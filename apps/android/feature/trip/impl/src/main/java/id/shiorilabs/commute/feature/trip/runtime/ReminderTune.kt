@@ -11,7 +11,9 @@ import android.os.SystemClock
 import androidx.annotation.RawRes
 import dagger.hilt.android.qualifiers.ApplicationContext
 import id.shiorilabs.commute.core.ext.sunda
+import id.shiorilabs.commute.feature.trip.PreviewTune
 import id.shiorilabs.commute.feature.trip.R
+import id.shiorilabs.commute.feature.trip.TunePreview
 import java.time.Duration
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -43,7 +45,7 @@ internal fun wakeVolume(elapsed: Duration): Float =
 @Singleton
 class ReminderTune @Inject constructor(
     @param:ApplicationContext private val context: Context,
-) {
+) : TunePreview {
 
     private val audio: AudioManager by lazy { context.getSystemService(AudioManager::class.sunda) }
 
@@ -79,6 +81,12 @@ class ReminderTune @Inject constructor(
     fun chime() {
         stop()
         runCatching { load(R.raw.door_chime, alarm = false)?.start() }.onFailure { stop() }
+    }
+
+    override fun play(tune: PreviewTune) = when (tune) {
+        PreviewTune.TRAIN -> play(alarm = false)
+        PreviewTune.BUS -> play(alarm = false, bus = true)
+        PreviewTune.DOORS -> chime()
     }
 
     /** [tune] ready to start, holding the rider's audio, ducked, until it's done. */
@@ -121,7 +129,7 @@ class ReminderTune @Inject constructor(
 
     /** The rider's off, or up: the tune stops where it is. */
     @Synchronized
-    fun stop() {
+    override fun stop() {
         handler.removeCallbacks(climb)
         val playing = player ?: return
         player = null

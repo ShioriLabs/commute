@@ -10,6 +10,8 @@ import id.shiorilabs.commute.core.startup.StartupWarmup
 import id.shiorilabs.commute.feature.trip.ActiveTripBar
 import id.shiorilabs.commute.feature.trip.SensorDataExport
 import id.shiorilabs.commute.feature.trip.TripLogExport
+import id.shiorilabs.commute.feature.trip.TunePreview
+import id.shiorilabs.commute.feature.trip.runtime.ReminderTune
 import id.shiorilabs.commute.feature.trip.runtime.FileTripLog
 import id.shiorilabs.commute.feature.trip.runtime.SensorRecorder
 import id.shiorilabs.commute.feature.trip.runtime.TripLog
@@ -52,6 +54,9 @@ abstract class TripModule {
 
     @Binds
     abstract fun bindSensorDataExport(impl: SensorRecorder): SensorDataExport
+
+    @Binds
+    abstract fun bindTunePreview(impl: ReminderTune): TunePreview
 
     @Binds
     abstract fun bindStopLocator(impl: DirectoryStopLocator): StopLocator

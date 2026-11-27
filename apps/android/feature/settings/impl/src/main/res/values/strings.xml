@@ -94,6 +94,9 @@
     <string name="settings_experimental_hint">Buat nyobain aplikasinya. Bisa bikin aneh-aneh, jadi pakai seperlunya aja</string>
     <string name="settings_experimental_force_trip">Paksa OTW</string>
     <string name="settings_experimental_force_trip_detail">Mulai perjalanan kapan aja, gak perlu nunggu 30 menit sebelum berangkat</string>
+    <string name="settings_otw_preview_train">Kereta</string>
+    <string name="settings_otw_preview_bus">Bus</string>
+    <string name="settings_otw_preview_doors">Bel pintu</string>
     <string name="settings_experimental_frost_tuner">Frost Tuner</string>
     <string name="settings_experimental_frost_tuner_detail">Tombol melayang buat ngatur efek frost di header</string>
     <string name="settings_experimental_manual_marks">Tandai Manual</string>
