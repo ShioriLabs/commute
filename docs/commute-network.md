@@ -117,6 +117,15 @@ mid-ride, always skippable:
 - Kepadatan: Lega / Lumayan / Penuh / Desak-desakan (per *ride*, never per car
   and never tied to who is in it)
 - Optional, rotating, one at a time: AC, cleanliness, announcements
+- KCI only, in the rotation: "Berapa SF keretanya?" SF8 / SF10 / SF12 / Gak tau.
+  Fallback when the rider picks Gak tau: "Kamu di gerbong nomor berapa?" Most
+  riders can read the car number on the door even when they don't know the SF.
+  **Store only what it proves, never the car number**: car 9+ means "not SF8",
+  car 11+ means SF12, anything else proves nothing and is dropped. A car number
+  next to a train number says where in the train a person sat, which fails rule
+  zero. Formation is a fact about the *train*, so aggregate per train number and
+  day type ("biasanya SF8" on a departure row). Paired with the Gapeka 2026
+  board, it shows the capacity cut east of Bekasi, not just the cut in train count
 
 **Fixed choices only, no free text**: nothing to spam with and nothing to
 moderate. Payload is `{ tripId, legRange, answers: enum[] }` under the same

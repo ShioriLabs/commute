@@ -15,9 +15,11 @@
 export const AIRPORT_TERMINUS_CODE = 'BST'
 
 export const AIRPORT_FARES: Record<string, number> = {
-  // Bogor runs start 2026-12-01 at a promotional Rp85.000. Depok Baru, the one
-  // other stop on them, has no published fare yet; assumed the same Rp85.000
-  // until KCI publishes one (decision 2026-11-30).
+  // Bogor runs start 2026-12-01 at a promotional Rp85.000 from both Bogor and
+  // Depok Baru. Normal fares once the promo ends (no end date published):
+  // BOO 130000, DPB 110000. Source: fare list posted on X 2026-11-30, matching
+  // a live DPB->SUDB ticket (Rp35.000) seen the same evening. Not yet on an
+  // official KCI page.
   BOO: 85000,
   DPB: 85000,
   MRI: 85000,
