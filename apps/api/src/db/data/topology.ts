@@ -391,16 +391,19 @@ export const TOPOLOGY: LineTopology[] = [
     path: [
       // GAPEKA 2026 (from 2026-12-01): some runs start at Bogor and stop only at
       // Depok Baru before Manggarai, the rest of the Bogor line is run through.
-      { station: 'BOO', pos: 'A01' },
-      { station: 'DPB', pos: 'A02' },
-      { station: 'MRI', pos: 'A03' },
-      { station: 'SUDB', pos: 'A04' },
-      { station: 'DU', pos: 'A05' },
-      { station: 'RW', pos: 'A06' },
-      { station: 'BPR', pos: 'A07' },
+      // A0X / A0Y are PLACEHOLDERS: KCI has not published numbers for the two
+      // new stops, so MRI..BST keep their existing A01..A06 (matching
+      // stationLines). Replace both here and in stationLines once published.
+      { station: 'BOO', pos: 'A0X' },
+      { station: 'DPB', pos: 'A0Y' },
+      { station: 'MRI', pos: 'A01' },
+      { station: 'SUDB', pos: 'A02' },
+      { station: 'DU', pos: 'A03' },
+      { station: 'RW', pos: 'A04' },
+      { station: 'BPR', pos: 'A05' },
       // Hand-added: absent from the kci.id station feed, see
       // db/scripts/kci_bst_station_insert.sql.
-      { station: 'BST', pos: 'A08' }
+      { station: 'BST', pos: 'A06' }
     ]
   },
 
