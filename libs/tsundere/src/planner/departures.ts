@@ -96,11 +96,42 @@ const TIMED_CHANGE_WALK_M: Readonly<Record<string, number>> = {
 }
 
 /*
- * Changes between two different platforms that take a walk across the
- * station, metres at AVERAGE pace. PLACEHOLDER (5 min), not timed.
+ * One flight of stairs to or from a concourse, as level metres at AVERAGE pace
+ * (~45 s). The climb alone is ~20-25 s for a ~6 m rise (NFPA 130: 0.25 m/s
+ * vertical; Fruin: ~0.57 m/s ascending free flow); the rest is the queue at
+ * the foot of packed stairs and escalators, which dominates at Jatinegara and
+ * Manggarai.
  */
-const CROSS_PLATFORM_WALK_M: Readonly<Record<string, number>> = {
-  'KCI-JNG': 360
+const STAIR_FLIGHT_M = 55
+
+/*
+ * Stations split into zones a change between costs a walk across, metres at
+ * AVERAGE pace. A train's zone comes from its line, else from its platform
+ * (PLATFORM_CODES). Measured on the map, not timed.
+ */
+interface StationZones {
+  byLine?: Readonly<Record<string, string>>
+  byPlatform?: Readonly<Record<string, string>>
+  crossM: number
+}
+const STATION_ZONES: Readonly<Record<string, StationZones>> = {
+  // Platforms 1/2 and 5/6: 120 m centre to centre, up to the concourse and down.
+  'KCI-JNG': {
+    byPlatform: { 1: 'MANGGARAI', 2: 'MANGGARAI', 5: 'SENEN', 6: 'SENEN' },
+    crossM: 120 + 2 * STAIR_FLIGHT_M
+  },
+  // C on floor 1, B on floor 3. Horizontal distance PLACEHOLDER (the in-station 100 m).
+  'KCI-MRI': {
+    byLine: { C: 'FLOOR_1', B: 'FLOOR_3' },
+    crossM: PAID_ZONE_TRANSFER_WALK_M + 2 * STAIR_FLIGHT_M
+  }
+}
+
+/** Which zone of `stationId` a train on `lineCode` uses, or undefined when unknown. */
+const zoneOf = (stationId: string, lineCode: string, platform: string | undefined): string | undefined => {
+  const zones = STATION_ZONES[stationId]
+  if (!zones) return undefined
+  return zones.byLine?.[lineCode] ?? (platform === undefined ? undefined : zones.byPlatform?.[platform])
 }
 
 /** Key into `ResolveDeparturesOptions.platforms`; `prevStationId` for platforms that depend on it. */
@@ -561,8 +592,8 @@ export function resolveDepartures(
   let earliestListedArrivalS: number | null = null
   // The level crossing the last transfer landed the rider in front of, for the next ride only.
   let crossingAhead: LevelCrossing | null = null
-  // The platform the last timed ride arrived on, when known.
-  let arrivedPlatform: string | undefined
+  // The station zone the last timed ride arrived in, when known (STATION_ZONES).
+  let arrivedZone: string | undefined
 
   for (const leg of legs) {
     if (leg.type === 'TRANSFER') {
@@ -604,11 +635,11 @@ export function resolveDepartures(
      */
     if (rodePrevious) {
       const change = changeSecondsAt(paceMs, crossesGate)
-      // Changing platforms where that means crossing the station costs the walk, if longer.
+      // Changing zones costs the walk across the station, if longer.
       const station = leg.stationIds[0]!
-      const boardPlatform = platformOf(platforms, station, leg.lineCode, leg.stationIds[1])
-      const crossS = arrivedPlatform !== undefined && boardPlatform !== undefined && arrivedPlatform !== boardPlatform
-        ? walkSecondsAt(CROSS_PLATFORM_WALK_M[station] ?? 0, paceMs)
+      const boardZone = zoneOf(station, leg.lineCode, platformOf(platforms, station, leg.lineCode, leg.stationIds[1]))
+      const crossS = arrivedZone !== undefined && boardZone !== undefined && arrivedZone !== boardZone
+        ? walkSecondsAt(STATION_ZONES[station]!.crossM, paceMs)
         : 0
       clockS += Math.max(change, crossS)
     }
@@ -674,7 +705,7 @@ export function resolveDepartures(
       clockS = alightS
       lastArrivalS = alightS
       lastListedArrivalS = alightS
-      arrivedPlatform = undefined
+      arrivedZone = undefined
       // An estimate has no earlier trains to connect from.
       earliestListedArrivalS = alightS
       rodePrevious = true
@@ -682,9 +713,11 @@ export function resolveDepartures(
     }
 
     const { trip, pattern, boardIndex, departure, cutoff } = best
-    // Keyed on where the train goes next, as the platform table is.
+    // Platforms are keyed on where the train goes next, as the platform table is.
+    const alightAt = leg.stationIds.at(-1)!
     const trainNext = pattern.stationIds[boardIndex + leg.stationIds.length]
-    arrivedPlatform = platformOf(platforms, leg.stationIds.at(-1)!, departure.lineCode, trainNext, leg.stationIds.at(-2))
+    arrivedZone = zoneOf(alightAt, departure.lineCode,
+      platformOf(platforms, alightAt, departure.lineCode, trainNext, leg.stationIds.at(-2)))
     /*
      * The previous leg's last listed train, plus the same change this leg was
      * boarded after. Nothing before the first ride, which has no list to cover.

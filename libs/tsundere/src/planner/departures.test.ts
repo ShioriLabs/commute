@@ -1037,3 +1037,33 @@ describe('resolveDepartures with platforms keyed by where a train came from', ()
     expect(timings[1]?.tripId).toBe('later')
   })
 })
+
+describe('resolveDepartures between floors at Manggarai', () => {
+  const at4 = (h: number, m = 0) => h * 3600 + m * 60
+  const options = { departureS: at4(8, 25), dayMask: ALL_DAYS }
+  const intoManggarai = (lineCode: string, prev: string): TripPattern => ({
+    lineCode,
+    stationIds: [prev, 'KCI-MRI'],
+    trips: [{ id: `in-${lineCode}`, dayMask: ALL_DAYS, departuresS: [at4(8, 29), at4(8, 33)] }]
+  })
+  const outOfManggarai = (lineCode: string, next: string): TripPattern => ({
+    lineCode,
+    stationIds: ['KCI-MRI', next],
+    trips: [
+      { id: 'soon', dayMask: ALL_DAYS, departuresS: [at4(8, 35), at4(8, 38)] },
+      { id: 'later', dayMask: ALL_DAYS, departuresS: [at4(8, 41), at4(8, 44)] }
+    ]
+  })
+
+  it('charges two flights from C on floor 1 to B on floor 3', () => {
+    const legs = [ride('C', ['KCI-MTR', 'KCI-MRI']), ride('B', ['KCI-MRI', 'KCI-TEB'])]
+    const timings = resolveDepartures(legs, index(intoManggarai('C', 'KCI-MTR'), outOfManggarai('B', 'KCI-TEB')), options)
+    expect(timings[1]?.tripId).toBe('later')
+  })
+
+  it('keeps the short change between two C trains', () => {
+    const legs = [ride('C', ['KCI-MTR', 'KCI-MRI']), ride('C', ['KCI-MRI', 'KCI-SUD'])]
+    const timings = resolveDepartures(legs, index(intoManggarai('C', 'KCI-MTR'), outOfManggarai('C', 'KCI-SUD')), options)
+    expect(timings[1]?.tripId).toBe('soon')
+  })
+})
