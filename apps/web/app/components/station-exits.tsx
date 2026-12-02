@@ -44,35 +44,31 @@ function SignLine({ sign }: { sign: ExitSign }) {
  * a section saying so would only advertise the gap.
  */
 export default function StationExits({ exits }: { exits: StationExit[] | undefined }) {
+  const HAS_OSM_DATA = useMemo(() => exits?.some(exit => exit.source === 'OSM') ?? false, [exits])
+
   if (!exits?.length) return null
 
-  const HAS_OSM_DATA = useMemo(() => {
-    for (const exit of exits) {
-      if (exit.source === 'OSM') return true
-    }
-
-    return false
-  }, [exits])
-
+  // The sign list starts under the badge, not under the title, so a long ref
+  // ('C·D·E·F') widens only its own header row instead of shifting the list.
   return (
     <section className="mt-8">
       <h2 className="font-semibold text-lg px-4">Pintu Keluar</h2>
-      <ul className="flex flex-col gap-4 mt-4">
+      <ul className="flex flex-col gap-5 mt-4">
         {exits.map(exit => (
-          <li key={exit.id} className="flex flex-row gap-3 px-4">
-            <ExitBadge code={exit.ref} className="mt-0.5" />
-            <div className="flex flex-col gap-1 min-w-0">
-              <span className="font-semibold mt-0.5">{exit.name ?? `Pintu ${exit.ref}`}</span>
-              {exit.signs?.length
-                ? (
-                    <ul className="flex flex-col gap-1">
-                      {exit.signs.map(sign => (
-                        <li key={sign.text}><SignLine sign={sign} /></li>
-                      ))}
-                    </ul>
-                  )
-                : null}
+          <li key={exit.id} className="flex flex-col gap-1.5 px-4">
+            <div className="flex flex-row items-center gap-2">
+              <ExitBadge code={exit.ref} />
+              <span className="font-semibold min-w-0">{exit.name ?? `Pintu ${exit.ref}`}</span>
             </div>
+            {exit.signs?.length
+              ? (
+                  <ul className="flex flex-col gap-1">
+                    {exit.signs.map(sign => (
+                      <li key={sign.text}><SignLine sign={sign} /></li>
+                    ))}
+                  </ul>
+                )
+              : null}
           </li>
         ))}
       </ul>
