@@ -1001,3 +1001,39 @@ describe('resolveDepartures changing platforms across the station', () => {
     expect(timings[1]?.tripId).toBe('5053')
   })
 })
+
+describe('resolveDepartures with platforms keyed by where a train came from', () => {
+  const at3 = (h: number, m = 0) => h * 3600 + m * 60
+  const platforms = new Map([
+    ['KCI-JNG:C:KCI-MTR', '2'],
+    ['KCI-JNG:C:KCI-POK', '5'],
+    ['KCI-JNG:C:KCI-KLD<KCI-MTR', '1'],
+    ['KCI-JNG:C:KCI-KLD<KCI-POK', '6']
+  ])
+  const options = { departureS: at3(8, 25), dayMask: ALL_DAYS, platforms }
+  const eastFrom = (prev: string): TripPattern => ({
+    lineCode: 'C',
+    stationIds: [prev, 'KCI-JNG', 'KCI-KLD'],
+    trips: [{ id: `east-${prev}`, dayMask: ALL_DAYS, departuresS: [at3(8, 29), at3(8, 33), at3(8, 36)] }]
+  })
+  const onwards = (next: string): TripPattern => ({
+    lineCode: 'C',
+    stationIds: ['KCI-JNG', next],
+    trips: [
+      { id: 'soon', dayMask: ALL_DAYS, departuresS: [at3(8, 35), at3(8, 38)] },
+      { id: 'later', dayMask: ALL_DAYS, departuresS: [at3(8, 41), at3(8, 44)] }
+    ]
+  })
+
+  it('charges the walk from the Senen side (6) to the Manggarai platform (2)', () => {
+    const legs = [ride('C', ['KCI-POK', 'KCI-JNG']), ride('C', ['KCI-JNG', 'KCI-MTR'])]
+    const timings = resolveDepartures(legs, index(eastFrom('KCI-POK'), onwards('KCI-MTR')), options)
+    expect(timings[1]?.tripId).toBe('later')
+  })
+
+  it('charges the walk from the Manggarai side (1) to the Senen platform (5)', () => {
+    const legs = [ride('C', ['KCI-MTR', 'KCI-JNG']), ride('C', ['KCI-JNG', 'KCI-POK'])]
+    const timings = resolveDepartures(legs, index(eastFrom('KCI-MTR'), onwards('KCI-POK')), options)
+    expect(timings[1]?.tripId).toBe('later')
+  })
+})

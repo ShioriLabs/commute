@@ -9,7 +9,7 @@
  */
 
 import type { RouteLeg } from '../router'
-import { journeyArrivalS, platformKey, resolveDepartures, type LegTiming, type ResolveDeparturesOptions } from './departures'
+import { journeyArrivalS, platformOf, resolveDepartures, type LegTiming, type ResolveDeparturesOptions } from './departures'
 import type { TripIndex } from './trips'
 
 type RideLeg = Extract<RouteLeg, { type: 'RIDE' }>
@@ -114,12 +114,11 @@ export function bestRideSplit(
   if (originSeat) return { changeIndex: originSeat.changeIndex, arrivalS: originSeat.arrivalS, hint: 'ORIGIN_SEAT' }
 
   // Both trains on the same platform per the platform table (Cakung westbound: 3/4).
-  const platformOf = (station: string, line: string, next: string | undefined) =>
-    next === undefined ? undefined : options.platforms?.get(platformKey(station, line, next))
   const samePlatform = fastest
     .filter((c) => {
-      const off = platformOf(stopOf(c), c.first.lineCode, nextStopOf(trips, c.first.tripId, stopOf(c)))
-      return off !== undefined && off === platformOf(stopOf(c), c.second.lineCode, leg.stationIds[c.changeIndex + 1])
+      const off = platformOf(options.platforms, stopOf(c), c.first.lineCode,
+        nextStopOf(trips, c.first.tripId, stopOf(c)), leg.stationIds[c.changeIndex - 1])
+      return off !== undefined && off === platformOf(options.platforms, stopOf(c), c.second.lineCode, leg.stationIds[c.changeIndex + 1])
     })
     .at(-1)
   if (samePlatform) return { changeIndex: samePlatform.changeIndex, arrivalS: samePlatform.arrivalS, hint: 'SAME_PLATFORM' }

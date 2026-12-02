@@ -34,11 +34,12 @@ const dayMaskFor = (at: Date): number => DAY_MASK[serviceDay(at)]
 // The engine keys lines by bare code; SEPARATELY_GATED_LINES is `operator:code`.
 const GATED_LINE_CODES: ReadonlySet<string> = new Set([...SEPARATELY_GATED_LINES].map(key => key.split(':')[1]!))
 
-// PLATFORM_CODES (`KCI-JNG:C:MTR`) keyed by full station ids, as the engine reads it.
+// PLATFORM_CODES (`KCI-JNG:C:MTR`, `KCI-JNG:C:KLD<POK`) keyed by full station ids, as the engine reads it.
 const PLATFORMS: ReadonlyMap<string, string> = new Map(Object.entries(PLATFORM_CODES).map(([key, platform]) => {
-  const [stationId, lineCode, nextCode] = key.split(':') as [string, string, string]
+  const [stationId, lineCode, hops] = key.split(':') as [string, string, string]
   const operator = stationId.slice(0, stationId.indexOf('-'))
-  return [platformKey(stationId, lineCode, `${operator}-${nextCode}`), platform]
+  const [nextCode, prevCode] = hops.split('<') as [string, string | undefined]
+  return [platformKey(stationId, lineCode, `${operator}-${nextCode}`, prevCode === undefined ? undefined : `${operator}-${prevCode}`), platform]
 }))
 
 /*

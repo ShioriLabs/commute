@@ -103,9 +103,22 @@ const CROSS_PLATFORM_WALK_M: Readonly<Record<string, number>> = {
   'KCI-JNG': 360
 }
 
-/** Key into `ResolveDeparturesOptions.platforms`. */
-export const platformKey = (stationId: string, lineCode: string, nextStationId: string) =>
-  `${stationId}:${lineCode}:${nextStationId}`
+/** Key into `ResolveDeparturesOptions.platforms`; `prevStationId` for platforms that depend on it. */
+export const platformKey = (stationId: string, lineCode: string, nextStationId: string, prevStationId?: string) =>
+  `${stationId}:${lineCode}:${nextStationId}${prevStationId === undefined ? '' : `<${prevStationId}`}`
+
+/** A train's platform: keyed by where it came from first, then by where it goes. */
+export const platformOf = (
+  platforms: ReadonlyMap<string, string> | undefined,
+  stationId: string,
+  lineCode: string,
+  nextStationId: string | undefined,
+  prevStationId?: string
+): string | undefined => {
+  if (!platforms || nextStationId === undefined) return undefined
+  return (prevStationId === undefined ? undefined : platforms.get(platformKey(stationId, lineCode, nextStationId, prevStationId)))
+    ?? platforms.get(platformKey(stationId, lineCode, nextStationId))
+}
 
 /*
  * The in-station time a change takes, over and above any measured walk.
@@ -276,7 +289,7 @@ export interface ResolveDeparturesOptions {
    */
   estimateUntimed?: (leg: Extract<RouteLeg, { type: 'RIDE' }>, atS: number) => { waitS: number, rideS: number } | null
   /**
-   * The platform a train uses, keyed by `platformKey(station, line, next stop)`.
+   * The platform a train uses, keyed by `platformKey(station, line, next stop[, previous stop])`.
    * Field data, so most stations are absent; absent never means "different".
    */
   platforms?: ReadonlyMap<string, string>
@@ -593,7 +606,7 @@ export function resolveDepartures(
       const change = changeSecondsAt(paceMs, crossesGate)
       // Changing platforms where that means crossing the station costs the walk, if longer.
       const station = leg.stationIds[0]!
-      const boardPlatform = platforms?.get(platformKey(station, leg.lineCode, leg.stationIds[1]!))
+      const boardPlatform = platformOf(platforms, station, leg.lineCode, leg.stationIds[1])
       const crossS = arrivedPlatform !== undefined && boardPlatform !== undefined && arrivedPlatform !== boardPlatform
         ? walkSecondsAt(CROSS_PLATFORM_WALK_M[station] ?? 0, paceMs)
         : 0
@@ -671,9 +684,7 @@ export function resolveDepartures(
     const { trip, pattern, boardIndex, departure, cutoff } = best
     // Keyed on where the train goes next, as the platform table is.
     const trainNext = pattern.stationIds[boardIndex + leg.stationIds.length]
-    arrivedPlatform = trainNext === undefined
-      ? undefined
-      : platforms?.get(platformKey(leg.stationIds.at(-1)!, departure.lineCode, trainNext))
+    arrivedPlatform = platformOf(platforms, leg.stationIds.at(-1)!, departure.lineCode, trainNext, leg.stationIds.at(-2))
     /*
      * The previous leg's last listed train, plus the same change this leg was
      * boarded after. Nothing before the first ride, which has no list to cover.
