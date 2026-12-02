@@ -432,7 +432,10 @@ export const CIKARANG_LOOP_LINE_INTERLINING_STATION_CODES = new Set([
 
 /**
  * Curated platform overlay for departure direction groups.
- * Key: `${stationId}:${lineCode}:${nextHopStationCode}` (e.g. 'KCI-CUK:C:KLDB').
+ * Key: `${stationId}:${lineCode}:${nextHopStationCode}` (e.g. 'KCI-CUK:C:KLDB'),
+ * optionally `<${prevStationCode}` where the platform also depends on where the
+ * train came from ('KCI-JNG:C:KLD<POK'). Only the router reads those; the
+ * boards look keys up exactly and never match them.
  * Value: bare platform identifier per GTFS convention ("3/4", not "Peron 3/4");
  * the UI adds the "Peron" prefix. Missing key -> no badge, direction still renders.
  *
@@ -505,7 +508,9 @@ export const PLATFORM_CODES: Record<string, string> = {
   // commuter services over jalur 1-6 and flags the assignment as provisional.
   'KCI-JNG:C:MTR': '2', // towards Manggarai/BNI City/Kampung Bandan
   'KCI-JNG:C:POK': '5', // towards Kramat/Pasar Senen/Kampung Bandan
-  // Eastbound (C:KLD) is deliberately unset — see the omissions note.
+  // Eastbound depends on the side a train came from (field check 2026-12-02).
+  'KCI-JNG:C:KLD<MTR': '1', // from Manggarai towards Bekasi/Cikarang
+  'KCI-JNG:C:KLD<POK': '6', // from Pasar Senen towards Bekasi/Cikarang (inferred)
 
   // ── From id.wikipedia layout diagrams ────────────────────────────────────
   // Matraman (Lin Cikarang) — single island platform, two tracks, unambiguous.

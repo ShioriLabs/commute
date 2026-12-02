@@ -200,6 +200,11 @@ export const RideLegSchema = v.pipe(
       v.optional(v.string()),
       v.description('Peron tempat naik, kalau datanya sudah diverifikasi. Bisa berupa rentang kalau peronnya pulau.'),
       v.metadata({ examples: ['1/2'] })
+    ),
+    // Why a same-line change is at this stop. Second ride only, per request.
+    changeHint: v.pipe(
+      v.optional(v.picklist(['ORIGIN_SEAT', 'SAME_PLATFORM'])),
+      v.description('Cuma ada di tahap kedua kalau ganti kereta di lin yang sama. `ORIGIN_SEAT` artinya kereta berikutnya berangkat dari stasiun ini, jadi lebih gampang dapat duduk. `SAME_PLATFORM` artinya keretanya datang di peron yang sama.')
     )
   }),
   v.title('FareRideLeg'),
