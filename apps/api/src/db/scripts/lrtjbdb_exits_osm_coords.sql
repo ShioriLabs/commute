@@ -1,16 +1,9 @@
--- Coordinates for the LRT Jabodebek exits seeded by lrtjbdb_exits_operator.sql,
--- taken from OpenStreetMap (c) OpenStreetMap contributors, ODbL. Overpass pull
--- 2026-12-02; node id in each comment. Kept in its own file so the OSM-derived
--- coordinates stay separable from the hand-transcribed signage: undo with
---   UPDATE stationExits SET latitude = NULL, longitude = NULL WHERE stationId LIKE 'LRTJBDB-%' AND source = 'OPERATOR';
--- Only touches OPERATOR rows, so a FIELD survey always wins. Run after the operator seed.
+-- OSM coordinates for the LRT Jabodebek exits in station_exits.sql (1c). ODbL,
+-- (c) OpenStreetMap contributors; node id per row. Local only, not on remote.
+-- Undo: UPDATE stationExits SET latitude = NULL, longitude = NULL WHERE stationId LIKE 'LRTJBDB-%' AND source = 'OPERATOR';
 --
--- NOT SET, deliberately:
---   * Split exits, where OSM maps two points for one signed exit: RAS C (C1/C2, ~80 m apart),
---     KUA C (C1/C2, ~50 m), PAN B (B1/B2, ~80 m), CWG A (A1/A2, ~50 m). The pairs are stairs
---     vs lift, or stairs going left vs right; whether one exit gets the midpoint, one of
---     the two points, or the pair splits into two rows is undecided.
---   * Not in OSM: DKA C, KUA B, CKK C·D·E·F (JPO), CIL B (ADHI Tower), CWG F (Halte Cawang).
+-- Unset: split exits (RAS C, KUA C, PAN B, CWG A: OSM has two points, choice pending)
+-- and exits missing from OSM (DKA C, KUA B, CKK C·D·E·F, CIL B, CWG F).
 UPDATE stationExits SET latitude = -6.2049219, longitude = 106.8253696, updatedAt = CURRENT_TIMESTAMP WHERE id = 'LRTJBDB-DKA:A' AND source = 'OPERATOR'; -- node 13784553059
 UPDATE stationExits SET latitude = -6.2046245, longitude = 106.8250622, updatedAt = CURRENT_TIMESTAMP WHERE id = 'LRTJBDB-DKA:B' AND source = 'OPERATOR'; -- node 13784634607
 UPDATE stationExits SET latitude = -6.2093471, longitude = 106.830047,  updatedAt = CURRENT_TIMESTAMP WHERE id = 'LRTJBDB-SET:A' AND source = 'OPERATOR'; -- node 11507279415
