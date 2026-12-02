@@ -9,6 +9,7 @@ import {
   type LegTiming,
   type ResolveDeparturesOptions
 } from './planner/departures'
+import { bestRideSplit, type RideSplit } from './planner/split'
 import {
   buildGraph,
   findRoute,
@@ -168,6 +169,12 @@ export class Tsundere {
     options: ResolveDeparturesOptions & Required<Pick<ResolveDeparturesOptions, 'estimateUntimed'>>
   ): JourneyEstimate | null {
     return estimateJourney(legs, this.#trips ?? buildTripIndex([]), options)
+  }
+
+  /** Where to change trains along ride `legIndex`, or null. See planner/split.ts. */
+  bestRideSplit(legs: readonly RouteLeg[], legIndex: number, options: ResolveDeparturesOptions): RideSplit | null {
+    if (!this.#trips) return null
+    return bestRideSplit(legs, legIndex, this.#trips, options)
   }
 
   /** When a journey ends, or null unless every ride leg was timed. */

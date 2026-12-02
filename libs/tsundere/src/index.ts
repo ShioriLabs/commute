@@ -61,10 +61,13 @@ export type { Trip, TripPattern } from './planner/trips'
  * private — so callers reach it through `Tsundere.timeJourney`. Only the shapes
  * that cross the boundary are here.
  */
-export { clockOf, type JourneyEstimate, type LegDeparture, type LegTiming, type ResolveDeparturesOptions } from './planner/departures'
+export { clockOf, platformKey, type JourneyEstimate, type LegDeparture, type LegTiming, type ResolveDeparturesOptions } from './planner/departures'
 
 /*
  * Graph inputs. Structural by design — apps/api passes Kysely rows straight in,
  * so these must never grow a field a database row would not have.
  */
 export type { EdgeInput, FindRouteOptions, ServiceBreak, TransferInput } from './router'
+
+// Same-line changes; the stop comes from `Tsundere.bestRideSplit`.
+export { splitLegsAt, type ChangeHint, type RideSplit } from './planner/split'

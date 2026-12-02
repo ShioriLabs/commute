@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FareJourney, TripResult } from '@commute/schemas'
 import type { FareContext } from '@commute/constants'
-import type { ResolveDeparturesOptions, RouteLeg, Tsundere } from '@commute/tsundere'
+import { loadGraph, type ResolveDeparturesOptions, type RouteLeg, type TripPattern, type Tsundere } from '@commute/tsundere'
 import { TJ_RUNTIMES } from 'db/data/runtimes.planner'
 import { byArrival, retimeTrips, toRouteLegs } from './journey-times'
 import { estimateTjLeg } from './observedRuntimes'
@@ -101,9 +101,10 @@ describe('retimeTrips after the last train', () => {
   const timetabled = {
     timeJourney: (_legs: unknown, { departureS }: { departureS: number }) =>
       departureS <= 4 * 3600 + 300 ? [{ departureS: 4 * 3600 + 300, arrivalS: 5 * 3600, stopsS: [4 * 3600 + 300, 5 * 3600], tripId: 'T1' }] : [null],
-    journeyArrival: () => null
+    journeyArrival: () => null,
+    bestRideSplit: () => null
   } as unknown as Tsundere
-  const untimetabled = { timeJourney: () => [null], journeyArrival: () => null } as unknown as Tsundere
+  const untimetabled = { timeJourney: () => [null], journeyArrival: () => null, bestRideSplit: () => null } as unknown as Tsundere
 
   it('says when a timetabled route starts again', () => {
     const [row] = retimeTrips(result, timetabled, context).journeys
@@ -180,7 +181,8 @@ describe('retimeTrips keeps the doors on a walk', () => {
     // loop that gathers later boardings stops.
     timeJourney: (_legs: unknown, { departureS }: { departureS: number }) =>
       departureS <= 7 * 3600 + 600 ? [timeLeg(7 * 3600 + 600, 'T1'), null, timeLeg(7 * 3600 + 1800, 'T2')] : [null, null, null],
-    journeyArrival: () => null
+    journeyArrival: () => null,
+    bestRideSplit: () => null
   } as unknown as Tsundere
 
   it('passes a timed journey\'s walk through with both exits', () => {
@@ -190,7 +192,7 @@ describe('retimeTrips keeps the doors on a walk', () => {
   })
 
   it('and so does a route the timetable never covers', () => {
-    const untimed = { timeJourney: () => [null, null, null], journeyArrival: () => null } as unknown as Tsundere
+    const untimed = { timeJourney: () => [null, null, null], journeyArrival: () => null, bestRideSplit: () => null } as unknown as Tsundere
     const [row] = retimeTrips(result, untimed, context).journeys
     expect(row!.legs[1]).toMatchObject({ fromExit: { ref: 'Utara' }, toExit: { ref: 'A' } })
   })
@@ -211,7 +213,8 @@ describe('retimeTrips keeps the doors on a walk', () => {
     const crossing = {
       timeJourney: (_legs: unknown, { departureS }: { departureS: number }) =>
         departureS <= 7 * 3600 + 600 ? [timeLeg(7 * 3600 + 600, 'T1'), null, second] : [null, null, null],
-      journeyArrival: () => null
+      journeyArrival: () => null,
+      bestRideSplit: () => null
     } as unknown as Tsundere
     const leg = retimeTrips(result, crossing, context).journeys[0]!.legs[2]!
     expect(leg).toMatchObject({ crossingVia: 'CONCOURSE' })
@@ -266,7 +269,8 @@ describe('retimeTrips on a shared trunk', () => {
       const train = trains.find(t => t.departureS >= departureS)
       return train ? [{ ...train, arrivalS: train.departureS + 180, stopsS: [train.departureS, train.departureS + 180] }] : [null]
     },
-    journeyArrival: (_legs: unknown, timings: { arrivalS: number }[]) => timings[0]?.arrivalS ?? null
+    journeyArrival: (_legs: unknown, timings: { arrivalS: number }[]) => timings[0]?.arrivalS ?? null,
+    bestRideSplit: () => null
   } as unknown as Tsundere
 
   it('offers the route once, with its later trains as more departures', () => {
@@ -339,7 +343,8 @@ describe('retimeTrips grouping boardings', () => {
           .map(t => ({ departureS: t.departureS, arrivalS: t.arrivalS ?? t.departureS + 600, tripId: t.tripId, lineCode: 'C' }))
       }]
     },
-    journeyArrival: (_legs: unknown, timings: Train[]) => (trains.length && timings[0] ? (trains.find(t => t.tripId === timings[0]!.tripId)!.arrivalS) : null)
+    journeyArrival: (_legs: unknown, timings: Train[]) => (trains.length && timings[0] ? (trains.find(t => t.tripId === timings[0]!.tripId)!.arrivalS) : null),
+    bestRideSplit: () => null
   } as unknown as Tsundere)
 
   const every10 = (count: number): Train[] => Array.from({ length: count }, (_, i) =>
@@ -396,7 +401,7 @@ describe('retimeTrips grouping boardings', () => {
 
   it('keeps every boarding when no arrival is known', () => {
     const untimedArrivals = every10(3).map(t => ({ ...t, arrivalS: null }))
-    const router = { ...routerOver(untimedArrivals), journeyArrival: () => null } as unknown as Tsundere
+    const router = { ...routerOver(untimedArrivals), journeyArrival: () => null, bestRideSplit: () => null } as unknown as Tsundere
     const [row] = retimeTrips(result, router, context).journeys
     expect(row!.arrivalAt).toBeUndefined()
     expect(row!.moreDepartures).toEqual([{ departureAt: stampAt(8, 15) }, { departureAt: stampAt(8, 25) }])
@@ -435,7 +440,7 @@ describe('retimeTrips grouping boardings', () => {
   })
 
   it('carries neither list on a route the timetable never covers', () => {
-    const untimetabled = { timeJourney: () => [null], journeyArrival: () => null } as unknown as Tsundere
+    const untimetabled = { timeJourney: () => [null], journeyArrival: () => null, bestRideSplit: () => null } as unknown as Tsundere
     const [row] = retimeTrips(result, untimetabled, context).journeys
     const leg = row!.legs[0]!
     expect(row!.moreDepartures).toBeUndefined()
@@ -629,5 +634,87 @@ describe('byArrival with estimated arrivals', () => {
       estimates({ est: '13:00' })
     )
     expect(idsOf(sorted)).toEqual(['a', 'b', 'est'])
+  })
+})
+
+// Same-line changes through a real engine. Cikarang to Senen: through 08:44, via Bekasi 08:08.
+describe('retimeTrips with a same-line change', () => {
+  const station = (id: string) => ({ id, name: id })
+  const t = (h: number, m: number) => h * 3600 + m * 60
+  const ALL = 0b111
+  const toSenen = ['KCI-CKR', 'KCI-BKST', 'KCI-BKS', 'KCI-CUK', 'KCI-KLDB', 'KCI-PSE']
+  const chain = (ids: string[]) => ids.slice(1).map((id, i) => ({ lineCode: 'C', fromStationId: ids[i]!, toStationId: id, distance: 5000 }))
+  const engine = (patterns: TripPattern[]) => loadGraph({
+    edges: [...chain(toSenen), ...chain(['KCI-KLDB', 'KCI-MRI'])],
+    transfers: [],
+    trips: patterns
+  })
+  const viaManggarai: TripPattern = {
+    lineCode: 'C',
+    stationIds: ['KCI-CKR', 'KCI-BKST', 'KCI-BKS', 'KCI-CUK', 'KCI-KLDB', 'KCI-MRI'],
+    trips: [{ id: '5047', dayMask: ALL, departuresS: [t(7, 1), t(7, 20), t(7, 25), t(7, 33), t(7, 37), t(7, 56)] }]
+  }
+  const throughSenen = (senenS = t(8, 44)): TripPattern => ({
+    lineCode: 'C',
+    stationIds: toSenen,
+    trips: [{ id: '6019', dayMask: ALL, departuresS: [t(7, 49), t(8, 6), t(8, 11), t(8, 19), t(8, 22), senenS] }]
+  })
+  const fromBekasi: TripPattern = {
+    lineCode: 'C',
+    stationIds: ['KCI-BKS', 'KCI-CUK', 'KCI-KLDB', 'KCI-PSE'],
+    trips: [{ id: '6015', dayMask: ALL, departuresS: [t(7, 32), t(7, 41), t(7, 44), t(8, 8)] }]
+  }
+  const card: FareJourney = {
+    legs: [{
+      type: 'RIDE',
+      line: 'KCI:C',
+      operator: 'KCI',
+      from: station('KCI-CKR'),
+      to: station('KCI-PSE'),
+      stationCount: 6,
+      stops: toSenen.map(station),
+      headsign: null,
+      distanceM: 25000
+    }],
+    segments: [],
+    totalFare: 5000,
+    totalDistanceM: 25000,
+    transferCount: 0,
+    labels: [],
+    boardings: 1,
+    walkDistanceM: 0
+  } as unknown as FareJourney
+  const result = { from: station('KCI-CKR'), to: station('KCI-PSE'), journeys: [card] } as unknown as TripResult
+  const context = { paymentMethod: 'KMT', departureAt: new Date('2026-12-02T07:00:00+07:00') } as unknown as FareContext
+  const rides = (j: FareJourney) => j.legs.flatMap(l => (l.type === 'RIDE' ? [`${l.from.id}>${l.to.id} ${l.tripId}`] : []))
+
+  it('adds the change as its own card, priced like the through ride, and keeps the through card', () => {
+    const rows = retimeTrips(result, engine([viaManggarai, throughSenen(), fromBekasi]), context).journeys
+    expect(rows.map(rides)).toEqual([
+      ['KCI-CKR>KCI-BKS 5047', 'KCI-BKS>KCI-PSE 6015'],
+      ['KCI-CKR>KCI-PSE 6019']
+    ])
+    const [split] = rows
+    expect(split!.arrivalAt).toBe('2026-12-02T08:08:00+07:00')
+    expect(split!.totalFare).toBe(5000)
+    expect(split!.boardings).toBe(2)
+    expect(split!.transferCount).toBe(0)
+    expect(split!.legs[1]!.type === 'RIDE' && split!.legs[1]!.changeHint).toBe('ORIGIN_SEAT')
+  })
+
+  it('does not suggest getting off for less than five minutes', () => {
+    const rows = retimeTrips(result, engine([viaManggarai, throughSenen(t(8, 12)), fromBekasi]), context).journeys
+    expect(rows.map(rides)).toEqual([['KCI-CKR>KCI-PSE 6019']])
+  })
+
+  it('times a rail card no single train runs through its change', () => {
+    const rows = retimeTrips(result, engine([viaManggarai, fromBekasi]), context).journeys
+    expect(rows.map(rides)).toEqual([['KCI-CKR>KCI-BKS 5047', 'KCI-BKS>KCI-PSE 6015']])
+  })
+
+  it('keeps an untimed rail card when it is the only answer', () => {
+    const rows = retimeTrips(result, engine([]), context).journeys
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.arrivalAt).toBeUndefined()
   })
 })

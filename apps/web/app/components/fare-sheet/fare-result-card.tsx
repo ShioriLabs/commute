@@ -170,6 +170,12 @@ function StopLine({ time, padding = 'py-0.5', children }: { time: string | null 
  * floated free of the dots it joins. The ride draws that half in the walk's
  * colour, because the ride is the one that knows where its node sits.
  */
+// Why a same-line change is at this stop. Never promise a seat.
+const CHANGE_HINT_COPY: Record<NonNullable<FareResultRideLeg['changeHint']>, string> = {
+  ORIGIN_SEAT: 'Keretanya berangkat dari sini',
+  SAME_PLATFORM: 'Keretanya bakal berangkat dari peron kamu'
+}
+
 const walkRailColor = (leg: FareResultLeg | undefined): string | null => {
   if (leg?.type !== 'TRANSFER') return null
   return leg.corridorLabel != null && leg.fare != null ? 'var(--color-rose-400)' : 'var(--color-slate-400)'
@@ -220,10 +226,13 @@ function RideLeg({ leg, isSameStationTransfer, walkBefore, walkAfter, timed, rid
               <div className="relative">
                 <Rail style={{ backgroundColor: 'var(--color-slate-300)' }} />
               </div>
-              <div className="flex items-center gap-1.5 text-sm text-slate-500 py-1.5">
-                <TransferIcon mode={leg.operator === OPERATORS.TJ.code ? 'bus' : 'train'} className="w-3.5 h-3.5" />
-                <span>{leg.operator === OPERATORS.TJ.code ? 'Pindah bus' : 'Pindah kereta'}</span>
-                {changeGap ? <ConnectionNote gapS={changeGap.gapS} tight={changeGap.tight} /> : null}
+              <div className="flex flex-col py-1.5">
+                <div className="flex items-center gap-1.5 text-sm text-slate-500 whitespace-nowrap">
+                  <TransferIcon mode={leg.operator === OPERATORS.TJ.code ? 'bus' : 'train'} className="w-3.5 h-3.5" />
+                  <span>{leg.operator === OPERATORS.TJ.code ? 'Pindah bus' : 'Pindah kereta'}</span>
+                  {changeGap ? <ConnectionNote gapS={changeGap.gapS} tight={changeGap.tight} /> : null}
+                </div>
+                {leg.changeHint ? <span className="pl-6 text-xs text-slate-500">{CHANGE_HINT_COPY[leg.changeHint]}</span> : null}
               </div>
             </div>
           )

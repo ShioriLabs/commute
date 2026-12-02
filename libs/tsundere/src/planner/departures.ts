@@ -96,6 +96,18 @@ const TIMED_CHANGE_WALK_M: Readonly<Record<string, number>> = {
 }
 
 /*
+ * Changes between two different platforms that take a walk across the
+ * station, metres at AVERAGE pace. PLACEHOLDER (5 min), not timed.
+ */
+const CROSS_PLATFORM_WALK_M: Readonly<Record<string, number>> = {
+  'KCI-JNG': 360
+}
+
+/** Key into `ResolveDeparturesOptions.platforms`. */
+export const platformKey = (stationId: string, lineCode: string, nextStationId: string) =>
+  `${stationId}:${lineCode}:${nextStationId}`
+
+/*
  * The in-station time a change takes, over and above any measured walk.
  *
  * Every interchange costs something the timetable does not record: off the
@@ -263,6 +275,11 @@ export interface ResolveDeparturesOptions {
    * are untimed. Only estimateJourney passes it.
    */
   estimateUntimed?: (leg: Extract<RouteLeg, { type: 'RIDE' }>, atS: number) => { waitS: number, rideS: number } | null
+  /**
+   * The platform a train uses, keyed by `platformKey(station, line, next stop)`.
+   * Field data, so most stations are absent; absent never means "different".
+   */
+  platforms?: ReadonlyMap<string, string>
 }
 
 /*
@@ -510,7 +527,7 @@ function earlierDepartures(
 export function resolveDepartures(
   legs: readonly RouteLeg[],
   trips: TripIndex,
-  { departureS, dayMask, walking = 'AVERAGE', gatedLines, upcomingPerLeg = 1, earlierWithinS = 0, estimateUntimed }: ResolveDeparturesOptions
+  { departureS, dayMask, walking = 'AVERAGE', gatedLines, upcomingPerLeg = 1, earlierWithinS = 0, estimateUntimed, platforms }: ResolveDeparturesOptions
 ): (LegTiming | null)[] {
   const timings: (LegTiming | null)[] = []
   let clockS: number | null = departureS
@@ -531,6 +548,8 @@ export function resolveDepartures(
   let earliestListedArrivalS: number | null = null
   // The level crossing the last transfer landed the rider in front of, for the next ride only.
   let crossingAhead: LevelCrossing | null = null
+  // The platform the last timed ride arrived on, when known.
+  let arrivedPlatform: string | undefined
 
   for (const leg of legs) {
     if (leg.type === 'TRANSFER') {
@@ -570,7 +589,16 @@ export function resolveDepartures(
      * charged, and without it the rider "catches" a train leaving the instant
      * they step off the last one.
      */
-    if (rodePrevious) clockS += changeSecondsAt(paceMs, crossesGate)
+    if (rodePrevious) {
+      const change = changeSecondsAt(paceMs, crossesGate)
+      // Changing platforms where that means crossing the station costs the walk, if longer.
+      const station = leg.stationIds[0]!
+      const boardPlatform = platforms?.get(platformKey(station, leg.lineCode, leg.stationIds[1]!))
+      const crossS = arrivedPlatform !== undefined && boardPlatform !== undefined && arrivedPlatform !== boardPlatform
+        ? walkSecondsAt(CROSS_PLATFORM_WALK_M[station] ?? 0, paceMs)
+        : 0
+      clockS += Math.max(change, crossS)
+    }
     // A plain number for the closures below, which TypeScript cannot narrow the loop's `clockS` into.
     const readyS: number = clockS
 
@@ -584,7 +612,7 @@ export function resolveDepartures(
       ? crossingGate(trips, crossing, dayMask, paceMs, lastArrivalS === null ? null : readyS - lastArrivalS)
       : undefined
 
-    let best: { trip: Trip, boardIndex: number, departure: LegDeparture, cutoff?: CrossingCutoff } | null = null
+    let best: { trip: Trip, pattern: IndexedPattern, boardIndex: number, departure: LegDeparture, cutoff?: CrossingCutoff } | null = null
     for (const pattern of candidatePatterns(trips, leg, gatedLines)) {
       const board = boardingIndexFor(pattern, leg.stationIds)
       if (board < 0) continue
@@ -606,7 +634,7 @@ export function resolveDepartures(
        * already established both go far enough.
        */
       if (best === null || departure.departureS < best.departure.departureS) {
-        best = { trip, boardIndex: board, departure, ...(cutoff ? { cutoff } : {}) }
+        best = { trip, pattern, boardIndex: board, departure, ...(cutoff ? { cutoff } : {}) }
       }
     }
 
@@ -633,13 +661,19 @@ export function resolveDepartures(
       clockS = alightS
       lastArrivalS = alightS
       lastListedArrivalS = alightS
+      arrivedPlatform = undefined
       // An estimate has no earlier trains to connect from.
       earliestListedArrivalS = alightS
       rodePrevious = true
       continue
     }
 
-    const { trip, boardIndex, departure, cutoff } = best
+    const { trip, pattern, boardIndex, departure, cutoff } = best
+    // Keyed on where the train goes next, as the platform table is.
+    const trainNext = pattern.stationIds[boardIndex + leg.stationIds.length]
+    arrivedPlatform = trainNext === undefined
+      ? undefined
+      : platforms?.get(platformKey(leg.stationIds.at(-1)!, departure.lineCode, trainNext))
     /*
      * The previous leg's last listed train, plus the same change this leg was
      * boarded after. Nothing before the first ride, which has no list to cover.

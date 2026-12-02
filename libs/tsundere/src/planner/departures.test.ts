@@ -964,3 +964,40 @@ describe('estimateJourney', () => {
     expect(estimate!.arrivalS).toBeGreaterThan(at(8, 50))
   })
 })
+
+describe('resolveDepartures changing platforms across the station', () => {
+  const at2 = (h: number, m = 0) => h * 3600 + m * 60
+  const towardsSenen: TripPattern = {
+    lineCode: 'C',
+    stationIds: ['KCI-KLD', 'KCI-JNG', 'KCI-POK'],
+    trips: [{ id: '6019', dayMask: ALL_DAYS, departuresS: [at2(8, 29), at2(8, 33), at2(8, 36)] }]
+  }
+  const towardsManggaraiThrough: TripPattern = {
+    lineCode: 'C',
+    stationIds: ['KCI-KLD', 'KCI-JNG', 'KCI-MTR'],
+    trips: [{ id: '5051', dayMask: ALL_DAYS, departuresS: [at2(8, 29), at2(8, 33), at2(8, 36)] }]
+  }
+  const fromJatinegara: TripPattern = {
+    lineCode: 'C',
+    stationIds: ['KCI-JNG', 'KCI-MTR', 'KCI-MRI'],
+    trips: [
+      { id: '5053', dayMask: ALL_DAYS, departuresS: [at2(8, 35), at2(8, 38), at2(8, 42)] },
+      { id: '5529', dayMask: ALL_DAYS, departuresS: [at2(8, 41), at2(8, 44), at2(8, 48)] }
+    ]
+  }
+  const legs = [ride('C', ['KCI-KLD', 'KCI-JNG']), ride('C', ['KCI-JNG', 'KCI-MTR', 'KCI-MRI'])]
+  const platforms = new Map([['KCI-JNG:C:KCI-MTR', '2'], ['KCI-JNG:C:KCI-POK', '5']])
+  const options = { departureS: at2(8, 25), dayMask: ALL_DAYS, platforms }
+
+  it('charges the walk across Jatinegara from the Senen platform to the Manggarai one', () => {
+    const timings = resolveDepartures(legs, index(towardsSenen, fromJatinegara), options)
+    expect(timings[0]?.tripId).toBe('6019')
+    expect(timings[1]?.tripId).toBe('5529')
+  })
+
+  it('keeps the short change on one platform', () => {
+    const timings = resolveDepartures(legs, index(towardsManggaraiThrough, fromJatinegara), options)
+    expect(timings[0]?.tripId).toBe('5051')
+    expect(timings[1]?.tripId).toBe('5053')
+  })
+})
