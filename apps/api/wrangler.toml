@@ -5,13 +5,9 @@ dev.port = 3000
 dev.inspector_port = 9230
 compatibility_date = "2025-10-18"
 
-# 0.8 rather than 1: near-complete visibility into hottest route / hottest
-# client / timings (see middleware/request-log.ts) while trimming volume a
-# touch under a crawl spike. Dashboard: Workers & Pages > commute-api >
-# Observability > Logs.
 [observability]
 enabled = true
-head_sampling_rate = 0.8
+head_sampling_rate = 0.4
 
 [[d1_databases]]
 binding = "DB" # available in your Worker on env.DB
@@ -20,7 +16,7 @@ database_id = "1d187383-95a3-4e34-aee8-7c99b45aeaa0"
 migrations_dir = "src/db/migrations"
 
 [vars]
-API_VERSION = "20261201"
+API_VERSION = "20261202"
 
 [[kv_namespaces]]
 binding = "KV"
