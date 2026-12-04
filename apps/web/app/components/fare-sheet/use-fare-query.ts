@@ -15,17 +15,14 @@ import { FARE_SWR_CONFIG, tripApiUrl } from 'utils/fare-api'
 import { isStaleDeparture, msUntilDepartureStale } from 'utils/departure-time'
 import { recordRecentRoute } from 'utils/recents'
 import { resolveStationId, toPickableStations, type PickableStation } from './pickable-station'
+import { FARE_PAGE_TITLE } from '~/lib/page-titles'
 
 /** Leading words of the tab title on the surfaces that own one. */
 const DOCUMENT_TITLE_PREFIX = 'Cek Tarif'
 
-/*
- * /fare's title before a pair is picked. Google renders the SPA, so this, not
- * the middleware's crawler title, is what it indexes. It carries the mode words
- * people actually search ("tarif KRL"); keep it in step with the `/fare` copy
- * in functions/_middleware.ts.
- */
-export const FARE_PAGE_TITLE = 'Cek Tarif KRL, MRT, LRT & TransJakarta - Commute'
+// /fare's title before a pair is picked. Lives in page-titles.ts, shared with
+// the middleware, because Google indexes the rendered title.
+export { FARE_PAGE_TITLE }
 
 export interface FareQueryOptions {
   // Station ids to preselect, from a `/fare?from=&to=` deep link. Applied once,

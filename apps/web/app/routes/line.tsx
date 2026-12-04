@@ -10,7 +10,7 @@ import LineStrip from '~/components/line-strip'
 import LineRoundel from '~/components/line-roundel'
 import EmptyState from '~/components/empty-state'
 import { useNetworkStatus } from '~/hooks/network'
-import { linePageTitle } from '~/lib/page-titles'
+import { linePageDescription, linePageTitle } from '~/lib/page-titles'
 
 const swrConfig = {
   dedupingInterval: import.meta.env.DEV ? 0 : 60 * 60 * 1000,
@@ -23,6 +23,10 @@ const swrConfig = {
 // crawler-rewritten title is replaced on hydration, and the real name only
 // arrives after an API fetch, so a placeholder here is what Google indexes
 // whenever its render snapshot wins that race.
+// The description needs the API data, so the page renders its own <meta>
+// (React 19 hoists it into <head>) instead of meta() returning one. The
+// middleware's crawler description is replaced on hydration, so without this
+// Google indexed the generic site description. See station.tsx.
 export function meta({ params }: Route.MetaArgs) {
   return [
     { title: linePageTitle(params.operator, params.lineCode, null) },
@@ -56,6 +60,7 @@ export default function LinePage({ params }: Route.ComponentProps) {
 
   return (
     <div className="bg-white w-full min-h-screen">
+      {detail && <meta name="description" content={linePageDescription(detail.line.name, detail.operator.name, detail.segments.reduce((n, s) => n + s.stations.length, 0))} />}
       <div className="w-full bg-white/50 backdrop-blur sticky top-0 z-10 border-b-2 border-b-gray-50/20">
         <div className="p-8 pb-4 max-w-3xl mx-auto pointer-events-auto flex gap-4 justify-between">
           <div className="flex flex-col min-w-0">

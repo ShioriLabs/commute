@@ -6,12 +6,16 @@ import { HUB_KIND_LABEL } from '@commute/constants'
 import HubContent, { HubContentSkeleton, HubPlaceContent, useHub } from '~/components/hub-content'
 import { HubMemberSummary, HubPlaceTitle, useHubSelection } from '~/components/hub-switcher'
 import { isPlaceHub, type HubMember } from '~/utils/hub-members'
-import { hubPageTitle } from '~/lib/page-titles'
+import { hubPageDescription, hubPageTitle } from '~/lib/page-titles'
 
 // A route-param title rather than a "loading" placeholder: the SPA shell's
 // crawler-rewritten title is replaced on hydration, and the real name only
 // arrives after an API fetch, so a placeholder here is what Google indexes
 // whenever its render snapshot wins that race.
+// The description needs the API data, so the page renders its own <meta>
+// (React 19 hoists it into <head>) instead of meta() returning one. The
+// middleware's crawler description is replaced on hydration, so without this
+// Google indexed the generic site description. See station.tsx.
 export function meta({ params }: Route.MetaArgs) {
   return [
     { title: `${params.slug} - Commute` },
@@ -59,6 +63,7 @@ export default function HubPage({ params }: Route.ComponentProps) {
 
   return (
     <div className="bg-white w-full min-h-screen">
+      {hub?.name && <meta name="description" content={hubPageDescription(hub.name, hub.kind, hub.members.map(m => m.name).filter(Boolean).join(', '))} />}
       <div className="w-full bg-white/50 backdrop-blur sticky top-0 z-10 border-b-2 border-b-gray-50/20">
         <div className="p-8 pb-4 max-w-3xl mx-auto pointer-events-auto flex flex-col gap-3">
           <div className="flex gap-4 justify-between items-center">

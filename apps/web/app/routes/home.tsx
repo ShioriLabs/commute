@@ -19,6 +19,7 @@ import { CARD_STAGGER, NAV_STAGGER, staggerDelay } from 'utils/stagger'
 import clsx from 'clsx'
 import SavedRouteCard from '~/components/saved-route-card'
 import { entryKey, isSavedRoute, readSavedEntries, type SavedEntry } from 'utils/saved-stations'
+import { HOME_PAGE_DESCRIPTION, HOME_PAGE_TITLE } from '~/lib/page-titles'
 
 const swrConfig = {
   dedupingInterval: import.meta.env.DEV ? 0 : 60 * 60 * 1000,
@@ -29,7 +30,8 @@ const swrConfig = {
 
 export function meta() {
   return [
-    { title: 'Commute' },
+    { title: HOME_PAGE_TITLE },
+    { name: 'description', content: HOME_PAGE_DESCRIPTION },
     { name: 'theme-color', content: '#FFF8F8' }
   ]
 }
@@ -263,7 +265,9 @@ export default function HomePage() {
   }
 
   return (
-    <main className="w-full min-h-screen">
+    // data-nosnippet: Googlebot renders the empty state, and without it the
+    // snippet was "Klik tombol Mau ke mana?…" instead of the description.
+    <main className="w-full min-h-screen" data-nosnippet>
       {networkStatus === 'OFFLINE' && (
         <div className="px-4 max-w-3xl mx-auto mt-8">
           <div className="text-amber-950 bg-amber-100 flex flex-row gap-2 rounded-xl p-4 font-semibold">

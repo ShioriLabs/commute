@@ -4,12 +4,17 @@ import { useNavigate, useNavigationType } from 'react-router'
 import { XIcon } from '@phosphor-icons/react'
 import { useStationHeader } from '~/components/station-content'
 import TimetableContent from '~/components/timetable-content'
-import { timetablePageTitle } from '~/lib/page-titles'
+import { stationPageDescription, timetablePageTitle } from '~/lib/page-titles'
 
 // A route-param title rather than a "loading" placeholder: the SPA shell's
 // crawler-rewritten title is replaced on hydration, and the real name only
 // arrives after an API fetch, so a placeholder here is what Google indexes
 // whenever its render snapshot wins that race.
+// The description needs the station name, which arrives after the API fetch,
+// so the page renders its own <meta> (React 19 hoists it into <head>) instead
+// of meta() returning one. The crawler middleware's description is replaced
+// on hydration, so without this Google indexed the generic site description
+// and quoted the header's line badges ("ALin Soekarno-Hatta…") as the snippet.
 export function meta({ params }: Route.MetaArgs) {
   return [
     { title: timetablePageTitle(params.operator, null, params.code) },
@@ -39,7 +44,9 @@ export default function TimetablePage({ params }: Route.ComponentProps) {
 
   return (
     <div className="bg-white w-full min-h-screen">
-      <div className="w-full bg-white/50 backdrop-blur sticky top-0 z-10 border-b-2 border-b-gray-50/20">
+      {header.name && <meta name="description" content={stationPageDescription(params.operator, header.name)} />}
+      {/* data-nosnippet: the line badges read as "ALin Soekarno-Hatta" in a snippet. */}
+      <div className="w-full bg-white/50 backdrop-blur sticky top-0 z-10 border-b-2 border-b-gray-50/20" data-nosnippet>
         <div className="p-8 pb-4 max-w-3xl mx-auto pointer-events-auto flex gap-4 justify-between">
           <div className="flex flex-col">
             {header.isLoading

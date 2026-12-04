@@ -38,6 +38,24 @@ export function vocabFor(operator: string): OperatorVocab {
 
 const SUFFIX = ' - Commute'
 
+/*
+ * Copy for the static pages: home, fare and map. Each route's meta() sets
+ * these AND the middleware puts them in the crawler shell, because Google
+ * indexes the rendered page. Without a description that matches the query,
+ * Google quoted UI text instead ("Klik tombol Mau ke mana?…", "DariPilih
+ * stasiun. KeTARawa Buaya…"). People search "tarif KRL" more than "Commuter
+ * Line", but both show up in queries, so the copy has both.
+ */
+export const HOME_PAGE_TITLE = `Commute - Jadwal & Tarif KRL, MRT, LRT & TransJakarta`
+export const HOME_PAGE_DESCRIPTION = 'Cek jadwal kereta, tarif, dan peta integrasi KRL Commuter Line, MRT, LRT, dan TransJakarta se-Jabodetabek. Simpen stasiun langgananmu, sekali buka langsung keliatan jam berangkatnya'
+
+/** /fare before a pair is picked. */
+export const FARE_PAGE_TITLE = `Cek Tarif KRL, MRT, LRT & TransJakarta${SUFFIX}`
+export const FARE_PAGE_DESCRIPTION = 'Cek tarif KRL Commuter Line, MRT, LRT, dan TransJakarta se-Jabodetabek kagak pake ribet, biar pas tap out gak ada drama saldo kurang'
+
+export const MAP_PAGE_TITLE = `Peta Integrasi KRL, MRT & LRT Jabodetabek${SUFFIX}`
+export const MAP_PAGE_DESCRIPTION = 'Cek peta integrasi KRL, MRT, LRT, dan Transjakarta se-Jabodetabek, kagak pake ribet'
+
 /**
  * "Jadwal KRL Stasiun Rawa Buaya - Commute". Before the station has loaded,
  * the route only knows the code: "Jadwal KRL RW - Commute".
@@ -47,6 +65,39 @@ export function stationPageTitle(operator: string, name: string | null, code: st
   return name
     ? `Jadwal ${mode} ${stop} ${name}${SUFFIX}`
     : `Jadwal ${mode} ${code.toUpperCase()}${SUFFIX}`
+}
+
+/**
+ * The station and timetable pages' description: "Cek jadwal lengkap KRL di
+ * Stasiun Rawa Buaya kagak pake ribet dan gratis di Commute, aplikasi jadwal
+ * kereta buat anak Jakarta". The user's wording, no trailing period.
+ */
+export function stationPageDescription(operator: string, name: string): string {
+  const { mode, stop } = vocabFor(operator)
+  return `Cek jadwal lengkap ${mode} di ${stop} ${name} ${DESCRIPTION_RIFF}`
+}
+
+/** The station description's sign-off, reused by the line and hub descriptions. */
+const DESCRIPTION_RIFF = 'kagak pake ribet dan gratis di Commute, aplikasi jadwal kereta buat anak Jakarta'
+
+/** "Cek rute, 24 stasiun, dan jam keberangkatan Lin Bogor (KAI Commuter) kagak pake ribet…" */
+export function linePageDescription(lineName: string, operatorName: string, stationCount: number): string {
+  return `Cek rute, ${stationCount} stasiun, dan jam keberangkatan ${lineName} (${operatorName}) ${DESCRIPTION_RIFF}`
+}
+
+/**
+ * "Cek jadwal kereta di Dukuh Atas kagak pake ribet…. Stasiun terintegrasi: …".
+ * A directional hub is one TransJakarta halte split by direction, so it talks
+ * about buses and a halte, never "stasiun terintegrasi".
+ */
+export function hubPageDescription(name: string, kind: HubTitleKind, memberNames: string): string {
+  if (kind === 'directional') {
+    const base = `Cek jadwal bus di Halte ${name} ${DESCRIPTION_RIFF}`
+    return memberNames ? `${base}. Dua arah: ${memberNames}` : base
+  }
+  return memberNames
+    ? `Cek jadwal kereta di ${name} ${DESCRIPTION_RIFF}. Stasiun terintegrasi: ${memberNames}`
+    : `Cek jadwal kereta di stasiun terintegrasi ${name} ${DESCRIPTION_RIFF}`
 }
 
 /** "Jadwal Lengkap KRL Stasiun Rawa Buaya - Commute" */

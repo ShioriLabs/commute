@@ -1,5 +1,18 @@
 import type { CompactGroupedTimetable, Hub, Line, LineDetail, OperatorWithLines, Station } from '@commute/schemas'
-import { hubHeading, hubPageTitle, linePageTitle, stationPageTitle, vocabFor } from '../app/lib/page-titles'
+import {
+  FARE_PAGE_DESCRIPTION,
+  FARE_PAGE_TITLE,
+  MAP_PAGE_DESCRIPTION,
+  MAP_PAGE_TITLE,
+  hubHeading,
+  hubPageDescription,
+  hubPageTitle,
+  linePageDescription,
+  linePageTitle,
+  stationPageDescription,
+  stationPageTitle,
+  vocabFor
+} from '../app/lib/page-titles'
 
 /**
  * Pages Function middleware: crawler-facing SEO for the client-rendered SPA.
@@ -107,9 +120,7 @@ export function hubCopy(hub: Pick<APIHub, 'name' | 'kind'>, memberNames: string)
       intro: `Halte ${hub.name}, dua arah dalam satu tempat.`,
       membersHeading: 'Sisi halte',
       schemaType: 'BusStation',
-      description: memberNames
-        ? `Cek jadwal bus di Halte ${hub.name} kagak pake ribet. Dua arah: ${memberNames}.`
-        : `Cek jadwal bus di Halte ${hub.name} kagak pake ribet.`
+      description: hubPageDescription(hub.name, hub.kind, memberNames)
     }
   }
   return {
@@ -117,9 +128,7 @@ export function hubCopy(hub: Pick<APIHub, 'name' | 'kind'>, memberNames: string)
     intro: `Stasiun terintegrasi ${hub.name} di Jabodetabek.`,
     membersHeading: 'Stasiun terhubung',
     schemaType: 'TrainStation',
-    description: memberNames
-      ? `Cek jadwal kereta di ${hub.name} kagak pake ribet. Stasiun terintegrasi: ${memberNames}.`
-      : `Cek jadwal kereta di stasiun terintegrasi ${hub.name} kagak pake ribet.`
+    description: hubPageDescription(hub.name, hub.kind, memberNames)
   }
 }
 
@@ -320,8 +329,9 @@ function buildHubBody(hub: APIHub, slug: string, memberNames: string): string {
  * People search "tarif KRL" far more than "Commuter Line", but both appear in
  * queries, so the generic copy carries "KRL Commuter Line". Without either in
  * the description Google built the snippet from the picker's UI text instead
- * ("DariPilih stasiun. KeTARawa Buaya..."). The generic title matches
- * FARE_PAGE_TITLE in the app, which is what Google indexes after rendering.
+ * ("DariPilih stasiun. KeTARawa Buaya..."). The generic title and description
+ * come from page-titles.ts, shared with the app's meta(), which is what Google
+ * indexes after rendering.
  *
  * A pair names its mode only when both ends share one ("Tarif KRL Bogor ke
  * Tebet"); a KRL-to-MRT pair has no single mode word that fits.
@@ -333,9 +343,9 @@ interface FarePairEnd {
 export function fareCopy(pair?: { from: FarePairEnd, to: FarePairEnd }) {
   if (!pair) {
     return {
-      title: 'Cek Tarif KRL, MRT, LRT & TransJakarta - Commute',
+      title: FARE_PAGE_TITLE,
       heading: 'Cek Tarif KRL Commuter Line, MRT, LRT, dan TransJakarta',
-      description: 'Cek tarif KRL Commuter Line, MRT, LRT, dan TransJakarta se-Jabodetabek kagak pake ribet, biar pas tap out gak ada drama saldo kurang.'
+      description: FARE_PAGE_DESCRIPTION
     }
   }
   const { from, to } = pair
@@ -343,7 +353,7 @@ export function fareCopy(pair?: { from: FarePairEnd, to: FarePairEnd }) {
   return {
     title: `Cek Tarif ${mode}${from.name} ke ${to.name} - Commute`,
     heading: `Tarif ${mode}${from.name} ke ${to.name}`,
-    description: `Cek tarif ${mode}dari ${from.name} ke ${to.name} kagak pake ribet, biar pas tap out gak ada drama saldo kurang.`
+    description: `Cek tarif ${mode}dari ${from.name} ke ${to.name} kagak pake ribet, biar pas tap out gak ada drama saldo kurang`
   }
 }
 
@@ -381,8 +391,8 @@ async function resolveOg(pathname: string, searchParams: URLSearchParams, env: E
   // Static pages need no API lookup - resolve before the API_BASE_URL guard.
   if (pathname === '/map') {
     return {
-      title: 'Peta Integrasi KRL, MRT & LRT Jabodetabek - Commute',
-      description: 'Cek peta integrasi KRL, MRT, LRT, dan Transjakarta se-Jabodetabek, kagak pake ribet.',
+      title: MAP_PAGE_TITLE,
+      description: MAP_PAGE_DESCRIPTION,
       image: `${SITE_ORIGIN}/img/og-map.png`
     }
   }
@@ -455,7 +465,7 @@ async function resolveOg(pathname: string, searchParams: URLSearchParams, env: E
     const stationCount = detail.segments.reduce((n, s) => n + s.stations.length, 0)
     return {
       title: linePageTitle(detail.operator.code, detail.line.lineCode, detail.line.name),
-      description: `Cek rute, ${stationCount} stasiun, dan jam keberangkatan ${detail.line.name} (${detail.operator.name}) kagak pake ribet.`,
+      description: linePageDescription(detail.line.name, detail.operator.name, stationCount),
       image: lineOgImage(detail.operator.code, detail.line.lineCode),
       bodyHtml: buildLineBody(detail, stationCount)
     }
@@ -471,10 +481,9 @@ async function resolveOg(pathname: string, searchParams: URLSearchParams, env: E
     ])
     if (!station) return null
     const name = station.name
-    const vocab = vocabFor(operator)
     return {
       title: stationPageTitle(operator, name, code),
-      description: `Cek jadwal & jam keberangkatan ${vocab.mode} di ${vocab.stop} ${name} kagak pake ribet, lengkap per jalur. Gratis di Commute.`,
+      description: stationPageDescription(operator, name),
       image: stationOgImage(station.id),
       bodyHtml: buildStationBody(station, operator, code, timetable)
     }
