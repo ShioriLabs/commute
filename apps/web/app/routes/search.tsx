@@ -1,9 +1,11 @@
 import { XIcon } from '@phosphor-icons/react'
 import SearchContent from '~/components/search-sheet/search-content'
+import { SITE_DESCRIPTION } from '~/lib/build-mode'
 
 export function meta() {
   return [
     { title: 'Cari Stasiun - Commute' },
+    { name: 'description', content: SITE_DESCRIPTION },
     { name: 'theme-color', content: '#FFFFFF' }
   ]
 }

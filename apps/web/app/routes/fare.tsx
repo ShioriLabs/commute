@@ -4,11 +4,12 @@ import { Dialog, DialogPanel } from '@headlessui/react'
 import { useNavigate } from 'react-router'
 import { readDismissContext, resolveDismiss } from '~/lib/sheet-route-dismiss'
 import { useIsEmbed } from '~/hooks/use-is-embed'
-import { FARE_PAGE_TITLE } from '~/components/fare-sheet/use-fare-query'
+import { FARE_PAGE_DESCRIPTION, FARE_PAGE_TITLE } from '~/lib/page-titles'
 
 export function meta() {
   return [
     { title: FARE_PAGE_TITLE },
+    { name: 'description', content: FARE_PAGE_DESCRIPTION },
     { name: 'theme-color', content: '#FFFFFF' }
   ]
 }
@@ -30,6 +31,10 @@ export default function FarePage() {
       <Dialog open onClose={dismiss}>
         <DialogPanel
           transition
+          // Keeps the picker's text ("DariPilih stasiun…") out of Google's
+          // snippet. The middleware's crawlable copy sits outside the React
+          // root, so it stays quotable.
+          data-nosnippet
           // h-dvh, not h-screen: 100vh is the *large* viewport, the height the
           // page would have with the browser toolbar retracted. On Android
           // Chrome/Edge, whose toolbar sits at the bottom, that puts the last

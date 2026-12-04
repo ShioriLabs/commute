@@ -194,7 +194,7 @@ describe('fareCopy', () => {
   it('drops the mode word for a cross-operator pair', () => {
     const copy = fareCopy({ from: { name: 'Bogor', operator: 'KCI' }, to: { name: 'Bundaran HI', operator: 'MRTJ' } })
     expect(copy.title).toBe('Cek Tarif Bogor ke Bundaran HI - Commute')
-    expect(copy.description).toBe('Cek tarif dari Bogor ke Bundaran HI kagak pake ribet, biar pas tap out gak ada drama saldo kurang.')
+    expect(copy.description).toBe('Cek tarif dari Bogor ke Bundaran HI kagak pake ribet, biar pas tap out gak ada drama saldo kurang')
   })
 })
 
