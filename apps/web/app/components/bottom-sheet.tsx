@@ -12,6 +12,18 @@ const FULL_FRACTION = 0.9
 const DISMISS_FRACTION = 0.18
 // Pointer-velocity (CSS px/ms) threshold for snap-on-flick.
 const FLICK_THRESHOLD = 0.5
+/*
+ * Below a flick, where a release lands is decided by intent rather than by
+ * position alone. Snapping on the midpoint between peek and full meant any
+ * short swipe moved the sheet and then pulled it back, which felt like jitter.
+ * - PROJECTION_MS: how far the release speed would have carried it, in ms of
+ *   travel at that speed, as iOS projects a decelerating gesture
+ * - COMMIT_PX: a deliberate drag this far toward the other snap takes it there
+ *   even when slow (between peek and full only; dismissing still needs a real
+ *   pull down or a flick, so the sheet is never thrown away by accident)
+ */
+const PROJECTION_MS = 200
+const COMMIT_PX = 40
 // Body-scroll fling: native momentum is unavailable here (we drive scrollTop
 // manually under touch-action:none), so we replay the release velocity with
 // exponential decay. TAU = glide length (ms); MIN = velocity floor (px/ms).
@@ -148,7 +160,6 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
   const fullPx = Math.round(hasFloating && floatingPx > 0
     ? Math.min(viewportH * FULL_FRACTION, viewportH - floatingPx)
     : viewportH * FULL_FRACTION)
-  const fullFraction = viewportH > 0 ? fullPx / viewportH : FULL_FRACTION
   const targetPx = snap === 'full' ? fullPx : snap === 'peek' ? peekPx : 0
 
   // Imperative DOM write: position the sheet and dim the backdrop. Used by
@@ -490,6 +501,11 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
 
     const current = heightRef.current
     const fraction = viewportH > 0 ? current / viewportH : 0
+    // Height gained since the drag started (negative = pulled down).
+    // `sheetTopAtStart` is the height the drag started from, re-based when a
+    // body scroll hands off to the sheet.
+    const travelled = current - start.sheetTopAtStart
+    const projected = current - vy * PROJECTION_MS
 
     // Flick decides direction over position when above threshold.
     let nextSnap: SnapState
@@ -497,10 +513,14 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
       nextSnap = fraction < PEEK_FRACTION * 0.9 ? 'closed' : 'peek'
     } else if (vy < -FLICK_THRESHOLD) {
       nextSnap = 'full'
+    } else if (viewportH > 0 && projected / viewportH < DISMISS_FRACTION) {
+      nextSnap = 'closed'
+    } else if (travelled >= COMMIT_PX && start.sheetTopAtStart < fullPx - 1) {
+      nextSnap = 'full'
+    } else if (travelled <= -COMMIT_PX && start.sheetTopAtStart > peekPx + 1) {
+      nextSnap = 'peek'
     } else {
-      if (fraction < DISMISS_FRACTION) nextSnap = 'closed'
-      else if (fraction < (PEEK_FRACTION + fullFraction) / 2) nextSnap = 'peek'
-      else nextSnap = 'full'
+      nextSnap = Math.abs(projected - peekPx) <= Math.abs(projected - fullPx) ? 'peek' : 'full'
     }
     if (nextSnap !== snap) haptic()
     setSnap(nextSnap)
