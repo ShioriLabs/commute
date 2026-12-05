@@ -137,6 +137,11 @@ const CHIP_CLEARANCE_PX = 88
 // of roundels and a name, plus padding. Replaced by the measured height as soon
 // as a sheet has floated one.
 const FLOATING_HEADER_FALLBACK_PX = 104
+// The OTW / pin row docked above a station or hub sheet on a phone: a 56px
+// button plus the dock's 12px bottom padding (BottomSheet `dock`,
+// StationActions `dock`). Fixed rather than measured: it is one row of fixed
+// buttons, and the camera needs it before the sheet has rendered.
+const DOCK_RESERVE_PX = 68
 // Viewport padding around the fitted route bounds.
 const FIT_BOUNDS_PAD_CSS_PX = 48
 
@@ -1610,6 +1615,9 @@ export default function MapPage() {
    */
   const floatingHeaderOpen = !isDesktop && !!(selectedStation || selectedHubSlug || openLineKey) && !surfaceDismissing
   const clampInsetT = floatingHeaderOpen ? (floatingHeaderPx || FLOATING_HEADER_FALLBACK_PX) : 0
+  // Station and hub sheets dock their actions above the peek; the line sheet
+  // doesn't.
+  const dockInsetPx = !isDesktop && !!(selectedStation || selectedHubSlug) && !surfaceDismissing ? DOCK_RESERVE_PX : 0
   /*
    * Derived in render rather than straight into the ref because the clamp needs
    * it too, and the clamp runs on the render path (updateTransform, flyToPoint)
@@ -1628,8 +1636,9 @@ export default function MapPage() {
     chipPx: CHIP_CLEARANCE_PX,
     // Only once it has actually grown past a pill — see RAIL_PILL_RESERVED_PX.
     railCardPx: railCardPx > RAIL_PILL_RESERVED_PX ? railCardPx : 0,
-    headerPx: clampInsetT
-  }), [isDesktop, detailSurfaceOpen, surfaceDismissing, routePair, viewportSize.h, railCardPx, clampInsetT])
+    headerPx: clampInsetT,
+    dockPx: dockInsetPx
+  }), [isDesktop, detailSurfaceOpen, surfaceDismissing, routePair, viewportSize.h, railCardPx, clampInsetT, dockInsetPx])
   /*
    * Screen the desktop pane takes off the left: what lets the map's left edge
    * slide out from under the pane so the western end of the network (Tangerang,
@@ -1656,7 +1665,7 @@ export default function MapPage() {
    * the backdrop takes pointer events so the map is not pannable anyway.
    */
   const clampInsetB = !isDesktop && detailSurfaceOpen && !surfaceDismissing
-    ? Math.round(viewportSize.h * PEEK_FRACTION)
+    ? Math.round(viewportSize.h * PEEK_FRACTION) + dockInsetPx
     : 0
   /*
    * The clamp's own view of the chrome, mirrored for the rAF tick. Separate
@@ -2309,7 +2318,8 @@ export default function MapPage() {
       panePx: SIDE_PANE_OCCUPIED_PX,
       peekFraction: PEEK_FRACTION,
       chipPx: CHIP_CLEARANCE_PX,
-      headerPx: floatingHeader && !isDesktop ? (floatingHeaderPx || FLOATING_HEADER_FALLBACK_PX) : 0
+      headerPx: floatingHeader && !isDesktop ? (floatingHeaderPx || FLOATING_HEADER_FALLBACK_PX) : 0,
+      dockPx: floatingHeader && !isDesktop ? DOCK_RESERVE_PX : 0
     })
     const to = clampTransform(
       {

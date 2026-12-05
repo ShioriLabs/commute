@@ -122,6 +122,10 @@ describe('surfaceInset', () => {
       .toEqual({ left: 0, top: 104, bottom: 240 })
   })
 
+  it('adds the docked actions to the peek', () => {
+    expect(surfaceInset({ ...base, surfaceOpen: true, dockPx: 68 }).bottom).toBe(240 + 68)
+  })
+
   it('ignores the header with no sheet open, and on desktop', () => {
     expect(surfaceInset({ ...base, headerPx: 104 }).top).toBe(0)
     expect(surfaceInset({ ...base, isDesktop: true, surfaceOpen: true, headerPx: 104 }).top).toBe(0)

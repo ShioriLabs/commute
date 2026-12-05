@@ -2,6 +2,8 @@ import { useMemo, useRef } from 'react'
 import { usePaneStack } from './pane-stack/context'
 import { XIcon, ArrowSquareOutIcon, ArrowLeftIcon } from '@phosphor-icons/react'
 import DetailSurface from './detail-surface'
+import StationActions from './station-actions'
+import { useIsDesktop } from '~/hooks/is-desktop'
 import ExitLink from './exit-link'
 import LineRoundel from './line-roundel'
 import StationContent, { useStationHeader } from './station-content'
@@ -66,6 +68,15 @@ export default function StationSheet({ operator, code, onClose, onDismissStart, 
       }
     : undefined), [onIsolateLine, stack?.canPush])
 
+  /*
+   * On a phone with the floating header, OTW and the pin dock above the sheet
+   * instead of sitting in its content, and Jadwal goes (the full page keeps
+   * it). The desktop pane keeps them inline. The id is the map's own
+   * `OPERATOR-CODE`, the same one the departure action pins.
+   */
+  const isDesktop = useIsDesktop()
+  const docked = !!floatingTints && !isDesktop
+
   return (
     <DetailSurface
       open={open}
@@ -73,6 +84,9 @@ export default function StationSheet({ operator, code, onClose, onDismissStart, 
       onDismissStart={onDismissStart}
       ariaLabel="Detail stasiun"
       floatingHeader={floatingTints ? { tints: floatingTints } : undefined}
+      dock={docked && operator && code
+        ? <StationActions variant="dock" stationId={`${operator}-${code}`} onSelectDeparture={handleSelectDeparture} />
+        : undefined}
       onFloatingHeaderHeight={onFloatingHeaderHeight}
       header={(close) => {
         animatedCloseRef.current = close
@@ -88,6 +102,7 @@ export default function StationSheet({ operator, code, onClose, onDismissStart, 
               code={code}
               onSelectDeparture={handleSelectDeparture}
               onIsolateLine={handleIsolateLine}
+              dockedActions={docked}
             />
           )
         : (

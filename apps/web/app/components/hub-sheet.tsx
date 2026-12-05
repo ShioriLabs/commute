@@ -3,6 +3,8 @@ import { XIcon, ArrowSquareOutIcon } from '@phosphor-icons/react'
 import { HUB_KIND_LABEL } from '@commute/constants'
 import type { Hub } from '@commute/schemas'
 import DetailSurface from './detail-surface'
+import StationActions from './station-actions'
+import { useIsDesktop } from '~/hooks/is-desktop'
 import ExitLink from './exit-link'
 import HubContent, { HubPlaceContent, useHub } from './hub-content'
 import { HubMemberSummary, HubPlaceTitle, type HubSelection, useHubSelection } from './hub-switcher'
@@ -68,6 +70,11 @@ export default function HubSheet({ slug, initialMemberId, onClose, onDismissStar
       }
     : undefined), [onIsolateLine, stack?.canPush])
 
+  // Same docking as StationSheet, for the side being shown. A plain hub (a
+  // member list) has no one station to act on, so nothing docks.
+  const isDesktop = useIsDesktop()
+  const docked = !!floating && !isDesktop && !!selection
+
   return (
     <DetailSurface
       open={open}
@@ -75,6 +82,9 @@ export default function HubSheet({ slug, initialMemberId, onClose, onDismissStar
       onDismissStart={onDismissStart}
       ariaLabel="Detail stasiun terintegrasi"
       floatingHeader={floating ? { tints } : undefined}
+      dock={docked && selection
+        ? <StationActions variant="dock" stationId={selection.member.id} onSelectDeparture={handleSelectDeparture} />
+        : undefined}
       onFloatingHeaderHeight={onFloatingHeaderHeight}
       header={(close) => {
         animatedCloseRef.current = close
@@ -97,6 +107,7 @@ export default function HubSheet({ slug, initialMemberId, onClose, onDismissStar
               selection={selection}
               onSelectDeparture={handleSelectDeparture}
               onIsolateLine={handleIsolateLine}
+              dockedActions={docked}
             />
           )
         }

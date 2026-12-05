@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import clsx from 'clsx'
 import { haptic } from 'utils/haptics'
 import { lineInk, lineScrim } from 'utils/oklch'
+import { sheetBackground } from 'utils/sheet-tint'
 
 // Sheet height as a fraction of viewport height. Peek is tall enough that
 // the content head + a few rows are visible without dragging. Exported so the
@@ -77,12 +78,42 @@ export interface BottomSheetProps {
   // The floating header's measured height, so the map can keep the selected
   // station out from under it.
   onFloatingHeaderHeight?: (px: number) => void
+  /*
+   * Phone map: actions riding just above the sheet's top edge (a station's OTW
+   * and pin), moving with it as it peeks and expands, the way Apple Maps docks
+   * buttons to its sheet. The full snap leaves room for them under the
+   * floating header. SidePane ignores it; the desktop pane keeps them inline.
+   */
+  dock?: ReactNode
 }
 
 // How far the scrim runs past the header before it has faded out.
 const SCRIM_FADE_PX = 48
+// The sheet's handle strip under a floating header: no grab bar, just room to
+// drag, transparent at the top of the colour's feather.
+const SHEET_FADE_PX = 32
+/*
+ * How the sheet's colour feathers in from the map (floating header only). It
+ * starts FEATHER_LIFT_PX above the sheet's top edge, behind the docked
+ * buttons, and reaches full strength FEATHER_PX below that, so the fade
+ * straddles the edge instead of all landing inside it.
+ *
+ * Eased, not linear: a straight ramp has a visible start and end, which read
+ * as an edge at 32px. These are the classic "easing gradient" stops, an
+ * ease-in-out alpha curve, so there is no point where the fade begins.
+ */
+const FEATHER_PX = 96
+const FEATHER_LIFT_PX = 48
+const EASED_ALPHA: [number, number][] = [
+  [0, 0], [0.081, 0.013], [0.155, 0.049], [0.225, 0.104], [0.29, 0.175],
+  [0.352, 0.259], [0.412, 0.352], [0.471, 0.45], [0.529, 0.55], [0.588, 0.648],
+  [0.648, 0.741], [0.71, 0.825], [0.775, 0.896], [0.845, 0.951], [0.919, 0.987], [1, 1]
+]
+const FEATHER_MASK = `linear-gradient(to bottom, ${EASED_ALPHA
+  .map(([at, alpha]) => `rgb(0 0 0 / ${alpha}) ${Math.round(at * FEATHER_PX)}px`)
+  .join(', ')})`
 
-export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, initialSnap, header, children, floatingHeader, onFloatingHeaderHeight }: BottomSheetProps) {
+export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, initialSnap, header, children, floatingHeader, onFloatingHeaderHeight, dock }: BottomSheetProps) {
   // Snap state controlled by parent open/close; persists open height across renders.
   const [snap, setSnap] = useState<SnapState>('closed')
   const [viewportH, setViewportH] = useState(0)
@@ -158,10 +189,24 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
     return () => observer.disconnect()
   }, [hasFloating, open, viewportH])
 
+  // The dock's height, measured, for the same reason: at full the sheet stops
+  // below header AND dock, so the actions never ride up under the header.
+  const dockRef = useRef<HTMLDivElement>(null)
+  const [dockPx, setDockPx] = useState(0)
+  const hasDock = !!dock
+  useLayoutEffect(() => {
+    const node = dockRef.current
+    if (!hasDock || !node) return
+    const observer = new ResizeObserver(() => setDockPx(node.offsetHeight))
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [hasDock, open, viewportH])
+
   // Compute target height in px for the active snap.
   const peekPx = Math.round(viewportH * PEEK_FRACTION)
-  const fullPx = Math.round(hasFloating && floatingPx > 0
-    ? Math.min(viewportH * FULL_FRACTION, viewportH - floatingPx)
+  const reservedTop = (hasFloating ? floatingPx : 0) + (hasDock ? dockPx : 0)
+  const fullPx = Math.round(reservedTop > 0
+    ? Math.min(viewportH * FULL_FRACTION, viewportH - reservedTop)
     : viewportH * FULL_FRACTION)
   const targetPx = snap === 'full' ? fullPx : snap === 'peek' ? peekPx : 0
 
@@ -587,6 +632,7 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
 
   const isFull = snap === 'full'
   const ink = floatingHeader ? lineInk(floatingHeader.tints) : null
+  const tint = floatingHeader ? sheetBackground(floatingHeader.tints) : null
 
   return (
     <>
@@ -674,8 +720,17 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
 
       <div
         ref={sheetRef}
-        className="fixed inset-x-0 bottom-0 z-detail-surface bg-white rounded-t-2xl shadow-2xl flex flex-col"
+        className={clsx(
+          'fixed inset-x-0 bottom-0 z-detail-surface flex flex-col',
+          // With a floating header the sheet has no hard top edge: its colour
+          // layer fades in from transparent, so a white card's corners and
+          // shadow would only draw the edge back.
+          floatingHeader ? 'isolate' : 'bg-white rounded-t-2xl shadow-2xl'
+        )}
         style={{
+          // The sticky jump bar inside goes translucent so it doesn't sit on
+          // the tint as a white band.
+          ...(floatingHeader ? { '--jump-bar-bg': 'oklch(100% 0 0 / 0.55)' } : {}),
           // Sheet is always sized to its `full` height; we translate it down
           // off-screen and only show the requested portion. This avoids
           // relaying out the (heavy) body on every drag frame.
@@ -704,17 +759,64 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
         role="dialog"
         aria-label={ariaLabel}
       >
+        {floatingHeader
+          ? (
+              /* The sheet's colour, Transit style: feathered in from the map
+                 (FEATHER_MASK, starting above the sheet's edge), then the line
+                 pastel (sheetBackground), deepening downward. Its own layer
+                 because the fade is a mask, and masking the sheet would clip
+                 the dock riding above it. White until the colours arrive. */
+              <div
+                aria-hidden
+                className="absolute inset-x-0 bottom-0 -z-10 pointer-events-none"
+                style={{
+                  top: -FEATHER_LIFT_PX,
+                  background: tint ?? 'white',
+                  maskImage: FEATHER_MASK
+                }}
+              />
+            )
+          : null}
+        {dock
+          ? (
+              /* Above the sheet's top edge, inside it so it travels with every
+                 drag and snap for free. Hidden while closed: the sheet slides
+                 off the bottom, but this would still peek above the edge. */
+              <div
+                ref={dockRef}
+                className="absolute inset-x-0 px-4 pb-3 transition-opacity duration-300 ease-ios-spring motion-reduce:transition-none"
+                style={{
+                  opacity: snap === 'closed' ? 0 : 1,
+                  // Half into the sheet's transparent top strip when there is
+                  // one, so the buttons sit where the map runs into the sheet
+                  // rather than floating above where its colour starts.
+                  bottom: floatingHeader ? `calc(100% - ${SHEET_FADE_PX / 2}px)` : '100%'
+                }}
+              >
+                {dock}
+              </div>
+            )
+          : null}
         <div
           data-sheet-handle
           className={clsx(
-            'shrink-0 px-6 pt-3 cursor-grab active:cursor-grabbing select-none',
-            floatingHeader ? 'pb-1' : 'pb-4 border-b border-slate-100'
+            'shrink-0 px-6 cursor-grab active:cursor-grabbing select-none',
+            // With a floating header: no grab bar, just the transparent fade
+            // strip, still draggable.
+            !floatingHeader && 'pt-3 pb-4 border-b border-slate-100'
           )}
+          style={floatingHeader ? { height: SHEET_FADE_PX } : undefined}
         >
-          <div className={clsx('flex justify-center', !floatingHeader && 'mb-2')}>
-            <div className="w-10 h-1 rounded-full bg-slate-300" />
-          </div>
-          {floatingHeader ? null : header(handleClose)}
+          {floatingHeader
+            ? null
+            : (
+                <>
+                  <div className="flex justify-center mb-2">
+                    <div className="w-10 h-1 rounded-full bg-slate-300" />
+                  </div>
+                  {header(handleClose)}
+                </>
+              )}
         </div>
         <div
           ref={bodyRef}

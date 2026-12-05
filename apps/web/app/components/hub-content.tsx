@@ -51,10 +51,12 @@ export function HubContentSkeleton() {
  * member so switching side or operator starts that station fresh instead of
  * carrying the previous one's expanded cards along.
  */
-export function HubPlaceContent({ selection, onSelectDeparture, onIsolateLine }: {
+export function HubPlaceContent({ selection, onSelectDeparture, onIsolateLine, dockedActions }: {
   selection: HubSelection
   onSelectDeparture?: (end: 'from' | 'to') => void
   onIsolateLine?: (key: string) => void
+  // See StationContent: the map sheet docks the actions itself.
+  dockedActions?: boolean
 }) {
   const { member } = selection
   return (
@@ -64,6 +66,7 @@ export function HubPlaceContent({ selection, onSelectDeparture, onIsolateLine }:
       code={member.code}
       onSelectDeparture={onSelectDeparture}
       onIsolateLine={onIsolateLine}
+      dockedActions={dockedActions}
     />
   )
 }

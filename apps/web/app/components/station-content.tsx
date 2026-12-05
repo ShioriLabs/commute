@@ -1,11 +1,10 @@
-import { memo, useMemo, type JSX, useEffect, useState, useCallback, useRef } from 'react'
+import { memo, useMemo, type JSX, useRef } from 'react'
 import { Link } from 'react-router'
 import useSWR from 'swr'
 import {
   ArrowSquareOutIcon,
   BabyIcon,
   BicycleIcon,
-  NavigationArrowIcon,
   BroadcastIcon,
   ElevatorIcon,
   EscalatorUpIcon,
@@ -16,10 +15,7 @@ import {
   StarAndCrescentIcon,
   ToiletIcon,
   WarningIcon,
-  WheelchairIcon,
-  PushPinSlashIcon,
-  PushPinIcon,
-  XIcon
+  WheelchairIcon
 } from '@phosphor-icons/react'
 import { OPERATORS, type AmenityType } from '@commute/constants'
 import type { StandardResponse } from '@schema/response'
@@ -41,6 +37,7 @@ import ExitLink from '~/components/exit-link'
 import ExitBadge from '~/components/exit-badge'
 import StationExits from '~/components/station-exits'
 import StationJumpBar, { type JumpSection } from '~/components/station-jump-bar'
+import StationActions from '~/components/station-actions'
 import { fetcher } from 'utils/fetcher'
 import { normalizeGroupedTimetable } from 'utils/timetable-shim'
 import { serviceDayOf } from 'utils/service-day'
@@ -50,9 +47,7 @@ import { useNetworkStatus } from '~/hooks/network'
 import { getUnservedStation } from '~/lib/unserved-stations'
 import { getRetiredStation } from '~/lib/retired-stations'
 import { useLines } from '~/hooks/use-lines'
-import { buildFareDestinationPath, buildFareOriginPath } from 'utils/fare-url'
 import PaneLink from '~/components/pane-stack/pane-link'
-import { readSavedStations, toggleSavedStation } from 'utils/saved-stations'
 import clsx from 'clsx'
 
 const swrConfig = {
@@ -119,6 +114,12 @@ interface StationContentProps {
   // Map-only: makes each line card's header isolate that line instead of
   // navigating to its page. Same stability requirement as onSelectDeparture.
   onIsolateLine?: (key: string) => void
+  /*
+   * Phone map: the sheet docks OTW and the pin above itself (BottomSheet
+   * `dock`), so the content skips its own action row, Jadwal included; the
+   * timetable stays a tap away on the full page.
+   */
+  dockedActions?: boolean
 }
 
 export interface StationHeader {
@@ -179,7 +180,7 @@ export function useStationHeader(operator: string, code: string): UseStationData
  */
 const JUMP_TARGET = 'scroll-mt-[calc(var(--station-sticky-top,0px)+3rem)]'
 
-const StationContent = memo(function StationContent({ operator, code, onSelectDeparture, onIsolateLine }: StationContentProps) {
+const StationContent = memo(function StationContent({ operator, code, onSelectDeparture, onIsolateLine, dockedActions }: StationContentProps) {
   const unserved = getUnservedStation(operator, code)
   const retired = getRetiredStation(operator, code)
 
@@ -240,29 +241,11 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
   // Line keys on stations and transfers resolve through the dictionary.
   const { lines: resolveLines } = useLines()
   const networkStatus = useNetworkStatus()
-  const [saved, setSaved] = useState(false)
-  // Whether OTW has been opened onto its "Dari Sini" / "Ke Sini" choices.
-  const [otwOpen, setOtwOpen] = useState(false)
   // The reference sections the jump bar scrolls to. Refs rather than ids: a
   // pane stack can mount two of these at once.
   const facilitiesRef = useRef<HTMLElement>(null)
   const exitsRef = useRef<HTMLDivElement>(null)
   const integrationRef = useRef<HTMLElement>(null)
-
-  useEffect(() => {
-    if (station.isLoading) return
-    if (!station.data?.data?.id) {
-      setSaved(false)
-      return
-    }
-
-    setSaved(readSavedStations().includes(station.data.data.id))
-  }, [station.isLoading, station?.data?.data])
-
-  const handleSaveStationButton = useCallback(() => {
-    if (!station.data?.data?.id) return
-    setSaved(toggleSavedStation(station.data?.data?.id).includes(station.data?.data?.id))
-  }, [station.data?.data?.id])
 
   if (unserved) {
     return (
@@ -281,115 +264,11 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
     )
   }
 
-  /*
-   * Planning a trip here has nothing to do with whether this station publishes
-   * a timetable — TransJakarta publishes none at all, and its haltes are
-   * exactly the ones a rider is most likely to be heading to. So this is built
-   * once and rendered beside the schedule when there is one, and on its own
-   * when there isn't.
-   *
-   * In the map sheet it primes departure picking on the map; on the full page
-   * it deep-links to /fare with this station as the destination. Built from the
-   * API id, not the route params — params are not case-normalised (see the
-   * Bekasi Timur fold above) and the id is canonical.
-   */
-  //
-  // OTW asks which end this station is first, the same "Dari Sini" / "Ke Sini"
-  // the search page's rows ask. The answer takes the button row's own slot
-  // (see withOtwChoices), so OTW itself only ever opens it.
+  // OTW and the pin (StationActions). Docked above the map's bottom sheet on
+  // a phone, where the sheet passes `dockedActions` and draws them itself;
+  // inline everywhere else. Built from the API id, not the route params, which
+  // are not case-normalised (see the Bekasi Timur fold above).
   const stationId = station.data?.data?.id
-  const canOtw = !!onSelectDeparture || !!stationId
-  const otwButton = canOtw
-    ? (
-        <button
-          type="button"
-          onClick={() => setOtwOpen(true)}
-          aria-expanded={otwOpen}
-          className="flex flex-row gap-2 justify-center bg-brand text-white font-bold p-4 rounded-xl text-center w-full text-sm cursor-pointer"
-        >
-          <NavigationArrowIcon className="w-5 h-5" weight="bold" mirrored aria-hidden />
-          OTW
-        </button>
-      )
-    : null
-  const otwChoices = (() => {
-    if (!canOtw) return null
-    const choiceClass = 'flex flex-1 items-center justify-center bg-[#F55875] text-white font-bold p-4 rounded-xl text-center text-sm cursor-pointer'
-    const ends = [
-      { end: 'from' as const, label: 'Dari Sini', path: buildFareOriginPath(stationId) },
-      { end: 'to' as const, label: 'Ke Sini', path: buildFareDestinationPath(stationId) }
-    ]
-    return (
-      <>
-        {ends.map(({ end, label, path }) => {
-          if (onSelectDeparture) {
-            return (
-              <button key={end} type="button" onClick={() => onSelectDeparture(end)} className={choiceClass}>
-                {label}
-              </button>
-            )
-          }
-          return path ? <Link key={end} to={path} className={choiceClass}>{label}</Link> : null
-        })}
-        <button
-          type="button"
-          onClick={() => setOtwOpen(false)}
-          aria-label="Batal OTW"
-          className="flex items-center justify-center bg-slate-200 text-brand p-4 rounded-xl cursor-pointer"
-        >
-          <XIcon weight="bold" className="w-6 h-6" />
-        </button>
-      </>
-    )
-  })()
-  /*
-   * The button row and the OTW choices share one slot: OTW slides the row up
-   * and out, and the choices up into its place; X plays it back. Both rows sit
-   * in the same grid cell, so the slot is as tall as the taller one and nothing
-   * below moves. The row out of view is `inert`, so neither a tab nor a screen
-   * reader can land on buttons nobody can see.
-   */
-  const withOtwChoices = (row: JSX.Element) => {
-    if (!otwChoices) return <div className="flex flex-row gap-2">{row}</div>
-    /*
-     * The rows travel one button-gap apart (gap-2, 0.5rem) rather than edge to
-     * edge, so they read as two rows passing instead of one block. Rounded like
-     * the buttons so the clip doesn't cut square corners into them as they pass.
-     *
-     * The fades are shaped so the slot is never empty. Fading both alike left
-     * each half-transparent at the same moment and the page's white flashed
-     * through. Now the leaving row holds and fades late (delayed), mostly once
-     * the clip has already taken it, while the arriving row fades in at once.
-     * Whatever is in view is close to opaque throughout. Everything rides
-     * --ease-ios-spring, the curve every other entrance in the app uses.
-     *
-     * Per-row inline transitions, because the leaving and arriving roles swap
-     * on every toggle and Tailwind's duration/delay can't differ per property.
-     * Reduced motion uses `!` to beat the inline style.
-     */
-    const EASE = 'var(--ease-ios-spring)'
-    const leaving = { transition: `translate 300ms ${EASE}, opacity 150ms ${EASE} 90ms` }
-    const arriving = { transition: `translate 300ms ${EASE}, opacity 200ms ${EASE}` }
-    const slide = 'col-start-1 row-start-1 flex flex-row gap-2 motion-reduce:transition-none!'
-    return (
-      <div className="grid overflow-hidden rounded-xl">
-        <div
-          className={clsx(slide, otwOpen && '-translate-y-[calc(100%+0.5rem)] opacity-0')}
-          style={otwOpen ? leaving : arriving}
-          inert={otwOpen}
-        >
-          {row}
-        </div>
-        <div
-          className={clsx(slide, !otwOpen && 'translate-y-[calc(100%+0.5rem)] opacity-0')}
-          style={otwOpen ? arriving : leaving}
-          inert={!otwOpen}
-        >
-          {otwChoices}
-        </div>
-      </div>
-    )
-  }
 
   const amenityGroups = groupAmenities(station.data?.data?.amenities ?? [])
 
@@ -437,30 +316,22 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
                 </div>
               )}
               <DensityBadge range={currentHourRange(density.data?.data, new Date())} />
-              {withOtwChoices(
-                <>
-                  {otwButton}
-                  <PaneLink
-                    pane={{ kind: 'timetable', operator, code }}
-                    className="flex flex-row gap-2 justify-center bg-slate-200 text-brand font-bold p-4 rounded-xl text-center text-sm"
-                  >
-                    Jadwal
-                  </PaneLink>
-                  <button
-                    onClick={handleSaveStationButton}
-                    aria-label={saved ? 'Hapus stasiun ini dari favorit' : 'Simpan stasiun ini ke favorit'}
-                    className={clsx('inline-flex flex-row gap-2 justify-center font-bold p-4 rounded-xl text-center text-sm', saved ? 'bg-brand text-white' : 'bg-slate-200 text-brand')}
-                  >
-                    {saved
-                      ? (
-                          <PushPinSlashIcon weight="bold" className="w-6 h-6" />
-                        )
-                      : (
-                          <PushPinIcon weight="bold" className="w-6 h-6" />
-                        )}
-                  </button>
-                </>
-              )}
+              {dockedActions
+                ? null
+                : (
+                    <StationActions
+                      stationId={stationId}
+                      onSelectDeparture={onSelectDeparture}
+                      extra={(
+                        <PaneLink
+                          pane={{ kind: 'timetable', operator, code }}
+                          className="flex flex-row gap-2 justify-center bg-slate-200 text-brand font-bold p-4 rounded-xl text-center text-sm"
+                        >
+                          Jadwal
+                        </PaneLink>
+                      )}
+                    />
+                  )}
               <ul className="flex flex-col gap-2 mt-4">
                 {timetableData.map(line => (
                   <LineCard key={line.line} line={line} operator={operator} onIsolateLine={onIsolateLine} nextDayLine={nextDayLine(line)} />
@@ -482,7 +353,9 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
           // and the frequency list can run long enough to push it off screen.
           return (
             <>
-              {otwButton && <div className="mb-4">{withOtwChoices(otwButton)}</div>}
+              {dockedActions
+                ? null
+                : <div className="mb-4"><StationActions stationId={stationId} onSelectDeparture={onSelectDeparture} save={false} /></div>}
               {frequencies.length > 0
                 ? <FrequencyList rows={frequencies} />
                 : <EmptyState mode="NO_SCHEDULE" />}

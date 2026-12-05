@@ -33,6 +33,11 @@ export interface SurfaceInsetInput {
    * `floatingHeader`).
    */
   headerPx?: number
+  /*
+   * Phone only: the actions docked above the sheet's top edge (BottomSheet
+   * `dock`), added to the peek so a selection is never framed behind them.
+   */
+  dockPx?: number
 }
 
 export interface SurfaceInset {
@@ -65,7 +70,8 @@ export function surfaceInset({
   peekFraction,
   chipPx,
   railCardPx = 0,
-  headerPx = 0
+  headerPx = 0,
+  dockPx = 0
 }: SurfaceInsetInput): SurfaceInset {
   if (isDesktop) {
     /*
@@ -102,6 +108,6 @@ export function surfaceInset({
   }
   // The floating station header (phone only) takes the top, the sheet the
   // bottom; the station is framed in what is left between them.
-  if (surfaceOpen) return { left: 0, top: headerPx, bottom: Math.round(viewportH * peekFraction) }
+  if (surfaceOpen) return { left: 0, top: headerPx, bottom: Math.round(viewportH * peekFraction) + dockPx }
   return { left: 0, top: 0, bottom: hasPair ? chipPx : 0 }
 }

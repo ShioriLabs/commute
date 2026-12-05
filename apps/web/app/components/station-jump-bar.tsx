@@ -99,7 +99,7 @@ export default function StationJumpBar({ sections }: { sections: JumpSection[] }
     <nav
       ref={barRef}
       aria-label="Lompat ke bagian"
-      className="sticky top-(--station-sticky-top,0px) z-5 -mx-4 px-4 py-2 mt-6 bg-white"
+      className="sticky top-(--station-sticky-top,0px) z-5 -mx-4 px-4 py-2 mt-6 bg-(--jump-bar-bg,white) backdrop-blur-md"
     >
       <ul className="flex flex-row gap-2 overflow-x-auto">
         {sections.map(section => (
