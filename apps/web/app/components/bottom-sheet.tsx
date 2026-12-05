@@ -24,6 +24,9 @@ const FLICK_THRESHOLD = 0.5
  */
 const PROJECTION_MS = 200
 const COMMIT_PX = 40
+// How long a wheel-triggered snap swallows further wheel input: about the
+// sheet's own ease, so a notched burst lands as one move.
+const WHEEL_SNAP_LOCK_MS = 350
 // Body-scroll fling: native momentum is unavailable here (we drive scrollTop
 // manually under touch-action:none), so we replay the release velocity with
 // exponential decay. TAU = glide length (ms); MIN = velocity floor (px/ms).
@@ -528,42 +531,47 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
 
   const handleClose = useCallback(() => setSnap('closed'), [])
 
-  // Wheel/trackpad: same Android-style handoff as touch. Wheel deltaY > 0
-  // (scrolling "down" in content terms) maps to swiping up — expand the sheet
-  // first, then scroll the body. Wheel deltaY < 0 maps to swiping down —
-  // scroll the body up until top, then shrink the sheet.
-  //
-  // Attached via native addEventListener with passive: false so preventDefault
-  // actually suppresses the native scroll. React's synthetic onWheel is
-  // passive by default in modern versions.
+  /*
+   * Wheel/trackpad: the same order as touch. Wheel down (scrolling "down" in
+   * content terms, a swipe up) expands the sheet before the body scrolls; wheel
+   * up scrolls the body to its top before the sheet shrinks.
+   *
+   * The sheet moves between snaps on the first wheel step rather than by the
+   * wheel's distance. Following the distance meant a notched wheel nudged the
+   * sheet one notch's worth and the lerp, still aimed at the old snap, pulled
+   * it back between notches: a bob instead of a scroll. Committing on intent
+   * matches the touch release rule (COMMIT_PX).
+   *
+   * While the sheet animates, the rest of that wheel burst is swallowed, so
+   * the notches that asked for the expansion don't also scroll the body
+   * straight away.
+   *
+   * Attached via native addEventListener with passive: false so preventDefault
+   * actually suppresses the native scroll. React's synthetic onWheel is
+   * passive by default in modern versions.
+   */
   useEffect(() => {
     const body = bodyRef.current
     if (!body) return
+    let lockUntil = 0
     const onWheel = (e: WheelEvent) => {
+      const now = performance.now()
+      if (now < lockUntil) {
+        e.preventDefault()
+        return
+      }
       const dy = e.deltaY
-      if (dy > 0) {
-        const headroom = fullPx - heightRef.current
-        if (headroom > 0.5) {
-          e.preventDefault()
-          const grow = Math.min(dy, headroom)
-          applyHeight(heightRef.current + grow)
-          if (heightRef.current >= fullPx - 0.5) setSnap('full')
-          const remainder = dy - grow
-          if (remainder > 0) body.scrollTop += remainder
-          // Wheel moved the sheet without a snap change — wake the (possibly
-          // parked) lerp so it keeps easing toward the committed snap.
-          lerpWakeRef.current()
-        }
-      } else if (dy < 0) {
-        if (body.scrollTop > 0) return
-        const shrinkable = heightRef.current - peekPx
-        if (shrinkable > 0.5) {
-          e.preventDefault()
-          const shrink = Math.min(-dy, shrinkable)
-          applyHeight(heightRef.current - shrink)
-          if (heightRef.current <= peekPx + 0.5) setSnap('peek')
-          lerpWakeRef.current()
-        }
+      const commit = (next: SnapState) => {
+        e.preventDefault()
+        lockUntil = now + WHEEL_SNAP_LOCK_MS
+        haptic()
+        setSnap(next)
+        lerpWakeRef.current()
+      }
+      if (dy > 0 && fullPx - heightRef.current > 0.5) {
+        commit('full')
+      } else if (dy < 0 && body.scrollTop <= 0 && heightRef.current - peekPx > 0.5) {
+        commit('peek')
       }
     }
     body.addEventListener('wheel', onWheel, { passive: false })
