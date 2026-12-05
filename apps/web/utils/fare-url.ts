@@ -68,3 +68,10 @@ export function buildFareDestinationPath(toId: string | null | undefined): strin
   if (!toId) return null
   return `/fare?${new URLSearchParams({ to: toId }).toString()}`
 }
+
+// The other half, for the station page's "Dari Sini": the origin is known and
+// /fare opens the destination picker on arrival. Same half-pair caveat as above.
+export function buildFareOriginPath(fromId: string | null | undefined): string | null {
+  if (!fromId) return null
+  return `/fare?${new URLSearchParams({ from: fromId }).toString()}`
+}

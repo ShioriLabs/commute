@@ -19,7 +19,7 @@ interface HubSheetProps {
   // its "Petunjuk Arah" and line-isolate actions behave exactly like there. The
   // map has no selectedStation while a hub is open, so the departure action is
   // told which member it is for.
-  onSelectDeparture?: (stationId: string) => void
+  onSelectDeparture?: (stationId: string, end: 'from' | 'to') => void
   onIsolateLine?: (key: string) => void
 }
 
@@ -37,8 +37,8 @@ export default function HubSheet({ slug, initialMemberId, onClose, onDismissStar
   const stack = usePaneStack()
   const memberId = selection?.member.id
   const handleSelectDeparture = useMemo(() => (onSelectDeparture && memberId
-    ? () => {
-        onSelectDeparture(memberId)
+    ? (end: 'from' | 'to') => {
+        onSelectDeparture(memberId, end)
         animatedCloseRef.current()
       }
     : undefined), [onSelectDeparture, memberId])

@@ -1019,17 +1019,18 @@ export default function MapPage() {
     if (lost) endIsolate()
   }, [])
 
-  const handleSelectDeparture = useCallback(() => {
+  const handleSelectDeparture = useCallback((end: 'from' | 'to') => {
     if (!selectedStation) return
-    // Pin the destination straight away so the map answers the tap with a pin
-    // instead of an empty prompt, and cancelling leaves that pin behind.
-    setRouteEndpoint('to', `${selectedStation.operator}-${selectedStation.code}`)
-    setPickingEndpoint('from')
+    // Pin the chosen end ("Dari Sini" / "Ke Sini") straight away so the map
+    // answers the tap with a pin instead of an empty prompt, and cancelling
+    // leaves that pin behind. Then arm the other end.
+    setRouteEndpoint(end, `${selectedStation.operator}-${selectedStation.code}`)
+    setPickingEndpoint(end === 'to' ? 'from' : 'to')
   }, [selectedStation, setRouteEndpoint])
   // The same action from a place hub's sheet, which names its member itself.
-  const handleHubSelectDeparture = useCallback((stationId: string) => {
-    setRouteEndpoint('to', stationId)
-    setPickingEndpoint('from')
+  const handleHubSelectDeparture = useCallback((stationId: string, end: 'from' | 'to') => {
+    setRouteEndpoint(end, stationId)
+    setPickingEndpoint(end === 'to' ? 'from' : 'to')
   }, [setRouteEndpoint])
 
   // Two transforms: `target` is where we want to be; `rendered` is what we

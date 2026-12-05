@@ -15,7 +15,7 @@ interface StationSheetProps {
   onDismissStart?: () => void
   // Map-only: primes the map's pick-a-departure mode. Passed through to
   // StationContent's "Petunjuk Arah" button, composed with an animated close.
-  onSelectDeparture?: () => void
+  onSelectDeparture?: (end: 'from' | 'to') => void
   onIsolateLine?: (key: string) => void
   // Map-only: isolate a line on the map. Closes the sheet on the way, like the
   // departure action, so the isolate it just produced is actually visible.
@@ -33,8 +33,8 @@ export default function StationSheet({ operator, code, onClose, onDismissStart, 
   // useMemo, not an inline arrow: StationContent is memoized against snap-drag
   // re-renders and this prop participates in its shallow compare.
   const handleSelectDeparture = useMemo(() => (onSelectDeparture
-    ? () => {
-        onSelectDeparture()
+    ? (end: 'from' | 'to') => {
+        onSelectDeparture(end)
         animatedCloseRef.current()
       }
     : undefined), [onSelectDeparture])

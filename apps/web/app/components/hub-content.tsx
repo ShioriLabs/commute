@@ -53,7 +53,7 @@ export function HubContentSkeleton() {
  */
 export function HubPlaceContent({ selection, onSelectDeparture, onIsolateLine }: {
   selection: HubSelection
-  onSelectDeparture?: () => void
+  onSelectDeparture?: (end: 'from' | 'to') => void
   onIsolateLine?: (key: string) => void
 }) {
   const { member } = selection

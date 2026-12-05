@@ -18,7 +18,8 @@ import {
   WarningIcon,
   WheelchairIcon,
   PushPinSlashIcon,
-  PushPinIcon
+  PushPinIcon,
+  XIcon
 } from '@phosphor-icons/react'
 import { AMENITY_TYPES, OPERATORS, type AmenityType } from '@commute/constants'
 import type { StandardResponse } from '@schema/response'
@@ -47,7 +48,7 @@ import { useNetworkStatus } from '~/hooks/network'
 import { getUnservedStation } from '~/lib/unserved-stations'
 import { getRetiredStation } from '~/lib/retired-stations'
 import { useLines } from '~/hooks/use-lines'
-import { buildFareDestinationPath } from 'utils/fare-url'
+import { buildFareDestinationPath, buildFareOriginPath } from 'utils/fare-url'
 import PaneLink from '~/components/pane-stack/pane-link'
 import { readSavedStations, toggleSavedStation } from 'utils/saved-stations'
 import clsx from 'clsx'
@@ -108,10 +109,11 @@ const AMENITY_ICONS: Record<AmenityType, JSX.Element> = {
 interface StationContentProps {
   operator: string
   code: string
-  // Map-only: "Petunjuk Arah" primes the map's pick-a-departure mode instead of
-  // linking to /fare. Supplied by StationSheet; the full station page leaves it
-  // unset. Must be referentially stable — it participates in the memo compare.
-  onSelectDeparture?: () => void
+  // Map-only: "Dari Sini"/"Ke Sini" pins this station as that end and primes
+  // the map to pick the other, instead of linking to /fare. Supplied by
+  // StationSheet; the full station page leaves it unset. Must be referentially
+  // stable — it participates in the memo compare.
+  onSelectDeparture?: (end: 'from' | 'to') => void
   // Map-only: makes each line card's header isolate that line instead of
   // navigating to its page. Same stability requirement as onSelectDeparture.
   onIsolateLine?: (key: string) => void
@@ -230,6 +232,8 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
   const { lines: resolveLines } = useLines()
   const networkStatus = useNetworkStatus()
   const [saved, setSaved] = useState(false)
+  // Whether OTW has been opened onto its "Dari Sini" / "Ke Sini" choices.
+  const [otwOpen, setOtwOpen] = useState(false)
 
   useEffect(() => {
     if (station.isLoading) return
@@ -275,25 +279,103 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
    * API id, not the route params — params are not case-normalised (see the
    * Bekasi Timur fold above) and the id is canonical.
    */
-  const otwButton = (() => {
-    const buttonClass = 'flex flex-row gap-2 justify-center bg-[#F55875] text-white font-bold p-4 rounded-xl text-center w-full text-sm cursor-pointer'
-    if (onSelectDeparture) {
-      return (
-        <button type="button" onClick={onSelectDeparture} className={buttonClass}>
+  //
+  // OTW asks which end this station is first, the same "Dari Sini" / "Ke Sini"
+  // the search page's rows ask. The answer takes the button row's own slot
+  // (see withOtwChoices), so OTW itself only ever opens it.
+  const stationId = station.data?.data?.id
+  const canOtw = !!onSelectDeparture || !!stationId
+  const otwButton = canOtw
+    ? (
+        <button
+          type="button"
+          onClick={() => setOtwOpen(true)}
+          aria-expanded={otwOpen}
+          className="flex flex-row gap-2 justify-center bg-brand text-white font-bold p-4 rounded-xl text-center w-full text-sm cursor-pointer"
+        >
           <NavigationArrowIcon className="w-5 h-5" weight="bold" mirrored aria-hidden />
           OTW
         </button>
       )
-    }
-    const farePath = buildFareDestinationPath(station.data?.data?.id)
-    if (!farePath) return null
+    : null
+  const otwChoices = (() => {
+    if (!canOtw) return null
+    const choiceClass = 'flex flex-1 items-center justify-center bg-[#F55875] text-white font-bold p-4 rounded-xl text-center text-sm cursor-pointer'
+    const ends = [
+      { end: 'from' as const, label: 'Dari Sini', path: buildFareOriginPath(stationId) },
+      { end: 'to' as const, label: 'Ke Sini', path: buildFareDestinationPath(stationId) }
+    ]
     return (
-      <Link to={farePath} className={buttonClass}>
-        <NavigationArrowIcon className="w-5 h-5" weight="bold" mirrored aria-hidden />
-        OTW
-      </Link>
+      <>
+        {ends.map(({ end, label, path }) => {
+          if (onSelectDeparture) {
+            return (
+              <button key={end} type="button" onClick={() => onSelectDeparture(end)} className={choiceClass}>
+                {label}
+              </button>
+            )
+          }
+          return path ? <Link key={end} to={path} className={choiceClass}>{label}</Link> : null
+        })}
+        <button
+          type="button"
+          onClick={() => setOtwOpen(false)}
+          aria-label="Batal OTW"
+          className="flex items-center justify-center bg-slate-200 text-brand p-4 rounded-xl cursor-pointer"
+        >
+          <XIcon weight="bold" className="w-6 h-6" />
+        </button>
+      </>
     )
   })()
+  /*
+   * The button row and the OTW choices share one slot: OTW slides the row up
+   * and out, and the choices up into its place; X plays it back. Both rows sit
+   * in the same grid cell, so the slot is as tall as the taller one and nothing
+   * below moves. The row out of view is `inert`, so neither a tab nor a screen
+   * reader can land on buttons nobody can see.
+   */
+  const withOtwChoices = (row: JSX.Element) => {
+    if (!otwChoices) return <div className="flex flex-row gap-2">{row}</div>
+    /*
+     * The rows travel one button-gap apart (gap-2, 0.5rem) rather than edge to
+     * edge, so they read as two rows passing instead of one block. Rounded like
+     * the buttons so the clip doesn't cut square corners into them as they pass.
+     *
+     * The fades are shaped so the slot is never empty. Fading both alike left
+     * each half-transparent at the same moment and the page's white flashed
+     * through. Now the leaving row holds and fades late (delayed), mostly once
+     * the clip has already taken it, while the arriving row fades in at once.
+     * Whatever is in view is close to opaque throughout. Everything rides
+     * --ease-ios-spring, the curve every other entrance in the app uses.
+     *
+     * Per-row inline transitions, because the leaving and arriving roles swap
+     * on every toggle and Tailwind's duration/delay can't differ per property.
+     * Reduced motion uses `!` to beat the inline style.
+     */
+    const EASE = 'var(--ease-ios-spring)'
+    const leaving = { transition: `translate 300ms ${EASE}, opacity 150ms ${EASE} 90ms` }
+    const arriving = { transition: `translate 300ms ${EASE}, opacity 200ms ${EASE}` }
+    const slide = 'col-start-1 row-start-1 flex flex-row gap-2 motion-reduce:transition-none!'
+    return (
+      <div className="grid overflow-hidden rounded-xl">
+        <div
+          className={clsx(slide, otwOpen && '-translate-y-[calc(100%+0.5rem)] opacity-0')}
+          style={otwOpen ? leaving : arriving}
+          inert={otwOpen}
+        >
+          {row}
+        </div>
+        <div
+          className={clsx(slide, !otwOpen && 'translate-y-[calc(100%+0.5rem)] opacity-0')}
+          style={otwOpen ? arriving : leaving}
+          inert={!otwOpen}
+        >
+          {otwChoices}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col max-w-3xl mx-auto pb-8 px-4 mt-4">
@@ -331,28 +413,30 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
                 </div>
               )}
               <DensityBadge range={currentHourRange(density.data?.data, new Date())} />
-              <div className="flex flex-row gap-2">
-                {otwButton}
-                <PaneLink
-                  pane={{ kind: 'timetable', operator, code }}
-                  className="flex flex-row gap-2 justify-center bg-slate-200 text-brand font-bold p-4 rounded-xl text-center text-sm"
-                >
-                  Jadwal
-                </PaneLink>
-                <button
-                  onClick={handleSaveStationButton}
-                  aria-label={saved ? 'Hapus stasiun ini dari favorit' : 'Simpan stasiun ini ke favorit'}
-                  className={clsx('inline-flex flex-row gap-2 justify-center font-bold p-4 rounded-xl text-center text-sm', saved ? 'bg-brand text-white' : 'bg-slate-200 text-brand')}
-                >
-                  {saved
-                    ? (
-                        <PushPinSlashIcon weight="bold" className="w-6 h-6" />
-                      )
-                    : (
-                        <PushPinIcon weight="bold" className="w-6 h-6" />
-                      )}
-                </button>
-              </div>
+              {withOtwChoices(
+                <>
+                  {otwButton}
+                  <PaneLink
+                    pane={{ kind: 'timetable', operator, code }}
+                    className="flex flex-row gap-2 justify-center bg-slate-200 text-brand font-bold p-4 rounded-xl text-center text-sm"
+                  >
+                    Jadwal
+                  </PaneLink>
+                  <button
+                    onClick={handleSaveStationButton}
+                    aria-label={saved ? 'Hapus stasiun ini dari favorit' : 'Simpan stasiun ini ke favorit'}
+                    className={clsx('inline-flex flex-row gap-2 justify-center font-bold p-4 rounded-xl text-center text-sm', saved ? 'bg-brand text-white' : 'bg-slate-200 text-brand')}
+                  >
+                    {saved
+                      ? (
+                          <PushPinSlashIcon weight="bold" className="w-6 h-6" />
+                        )
+                      : (
+                          <PushPinIcon weight="bold" className="w-6 h-6" />
+                        )}
+                  </button>
+                </>
+              )}
               <ul className="flex flex-col gap-2 mt-4">
                 {timetableData.map(line => (
                   <LineCard key={line.line} line={line} operator={operator} onIsolateLine={onIsolateLine} nextDayLine={nextDayLine(line)} />
@@ -370,12 +454,14 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
               ? <EmptyState mode="OFFLINE" onRetry={() => headway.mutate()} />
               : <EmptyState mode="ERROR" onRetry={() => headway.mutate()} />
           }
+          // OTW leads, as it does above a timetable: it is the one action here,
+          // and the frequency list can run long enough to push it off screen.
           return (
             <>
+              {otwButton && <div className="mb-4">{withOtwChoices(otwButton)}</div>}
               {frequencies.length > 0
                 ? <FrequencyList rows={frequencies} />
                 : <EmptyState mode="NO_SCHEDULE" />}
-              {otwButton && <div className="flex flex-row gap-2 mt-4">{otwButton}</div>}
             </>
           )
         }

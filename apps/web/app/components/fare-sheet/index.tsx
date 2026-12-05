@@ -132,12 +132,19 @@ export default function FareSheet() {
   // not re-trigger. Waiting for `destination` (not the raw param) guarantees
   // the station index has loaded, so the picker never opens against an empty
   // list; the always-mounted StationPickerDialog animates in normally.
+  //
+  // The mirror case, a from-only link ("Dari Sini"), opens the destination
+  // picker the same way.
   const wantsOriginPicker = useRef(!!searchParams.get('to') && !searchParams.get('from'))
+  const wantsDestinationPicker = useRef(!!searchParams.get('from') && !searchParams.get('to'))
   useEffect(() => {
-    if (!wantsOriginPicker.current) return
-    if (destination && !origin) {
+    if (wantsOriginPicker.current && destination && !origin) {
       wantsOriginPicker.current = false
       openPickerFor('origin')
+    }
+    if (wantsDestinationPicker.current && origin && !destination) {
+      wantsDestinationPicker.current = false
+      openPickerFor('destination')
     }
   }, [destination, origin, openPickerFor])
 
