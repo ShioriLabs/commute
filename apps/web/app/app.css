@@ -140,6 +140,13 @@ body {
       transparent 50% 100%
     );
   }
+
+  /* A station or line name inked from its lines (lineInk: a deep tone when
+     they agree, a tinted neutral when they don't), only while its header
+     floats over the phone map. Unset anywhere else, so the name stays plain. */
+  [data-floating-header] .floating-name-ink {
+    color: var(--name-ink, inherit);
+  }
 }
 
 /* Tap ripple on the map canvas: an expanding, fading ring at the tap point.

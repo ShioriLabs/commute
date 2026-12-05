@@ -137,7 +137,7 @@ export function LinePaneHeader({ operator, code, onClose, onBack }: LinePaneHead
                   />
                 )}
                 <div className="flex flex-col items-start min-w-0">
-                  <h2 className="font-bold text-xl truncate">{header.name}</h2>
+                  <h2 className="floating-name-ink font-bold text-xl truncate">{header.name}</h2>
                   {header.operatorName && (
                     <span className="text-sm font-semibold text-gray-600 truncate">{header.operatorName}</span>
                   )}

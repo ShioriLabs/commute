@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hexToOklch, lineScrim, oklchCss, rotateHue } from './oklch'
+import { hexToOklch, lineInk, lineScrim, oklchCss, rotateHue } from './oklch'
 
 describe('hexToOklch', () => {
   it('maps white and black to the ends of lightness with no chroma', () => {
@@ -77,7 +77,55 @@ describe('lineScrim', () => {
     expect(Math.min(...lightnesses)).toBeGreaterThanOrEqual(88)
   })
 
+  it('keeps the map wash far greyer than the header', () => {
+    const chromas = (scrim: string) => [...scrim.matchAll(/oklch\([\d.]+% ([\d.]+)/g)].map(m => Number(m[1]))
+    expect(Math.max(...chromas(lineScrim(['#e2001a'], 'wash')))).toBeLessThanOrEqual(0.04)
+    expect(Math.max(...chromas(lineScrim(['#e2001a'])))).toBeGreaterThan(0.04)
+  })
+
   it('blends in oklch', () => {
     expect(lineScrim(['#118f4a'])).toContain('in oklch')
+  })
+})
+
+describe('lineInk', () => {
+  const parse = (ink: string) => {
+    const [, l, c, h] = ink.match(/oklch\(([\d.]+)% ([\d.]+) ([\d.]+)\)/)!.map(Number)
+    return { l: l!, c: c!, h: h! }
+  }
+
+  it('is plain text without colours', () => {
+    expect(lineInk([])).toBeNull()
+  })
+
+  it('inks a one-line station in a deep tone of its line', () => {
+    expect(parse(lineInk(['#e2001a', '#E2001A'])!).l).toBe(40)
+  })
+
+  it('gives agreeing lines a deep tone of their shared hue', () => {
+    // Two TJ corridor greens.
+    const ink = parse(lineInk(['#1fa149', '#4cb050'])!)
+    expect(ink.l).toBe(40)
+    expect(ink.h).toBeGreaterThan(130)
+    expect(ink.h).toBeLessThan(150)
+  })
+
+  it('gives clashing lines a tinted neutral, not a colour', () => {
+    // Manggarai: navy, red, light blue.
+    const ink = parse(lineInk(['#26215c', '#e2001a', '#1ebbee'])!)
+    expect(ink.l).toBe(27)
+    expect(ink.c).toBeLessThan(0.035)
+  })
+
+  it('all but drops the cast for opposite hues, whose average means nothing', () => {
+    const ink = parse(lineInk(['#e2001a', '#00a5b5'])!)
+    expect(ink.c).toBeLessThan(0.02)
+  })
+
+  it('keeps yellow warm instead of olive: lighter, nudged toward orange', () => {
+    const yellow = hexToOklch('#f6c700')!
+    const ink = parse(lineInk(['#f6c700'])!)
+    expect(ink.l).toBe(50)
+    expect(ink.h).toBeLessThan(yellow.h)
   })
 })

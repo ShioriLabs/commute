@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { haptic } from 'utils/haptics'
-import { lineScrim } from 'utils/oklch'
+import { lineInk, lineScrim } from 'utils/oklch'
 
 // Sheet height as a fraction of viewport height. Peek is tall enough that
 // the content head + a few rows are visible without dragging. Exported so the
@@ -558,9 +558,31 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
   if (viewportH === 0) return null
 
   const isFull = snap === 'full'
+  const ink = floatingHeader ? lineInk(floatingHeader.tints) : null
 
   return (
     <>
+      {floatingHeader
+        ? (
+            /* The same colours washed over the whole map, multiplied: the
+               spotlight already fades the map toward white, and multiplying
+               tints that white while the lines underneath keep their own
+               colour. White (no colours yet) multiplies to nothing. Under the
+               backdrop and the sheet, and no taps. A faint cast, not a glow:
+               the barely chromatic 'wash' colours at low opacity, because
+               multiplying the header's pastels over coloured lines read as
+               neon. Experimental. */
+            <div
+              aria-hidden
+              className="fixed inset-0 pointer-events-none mix-blend-multiply transition-opacity duration-300 ease-ios-spring motion-reduce:transition-none"
+              style={{
+                zIndex: 'calc(var(--z-index-detail-surface) - 2)',
+                background: lineScrim(floatingHeader.tints, 'wash'),
+                opacity: snap === 'closed' || !floatingHeader.tints.length ? 0 : 0.15
+              }}
+            />
+          )
+        : null}
       {floatingHeader
         ? (
             /* Above the backdrop, so the expanded sheet dims the map but not
@@ -569,7 +591,13 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
                takes taps; the scrim's fade lets them through to the map. */
             <div
               className="fixed inset-x-0 top-0 z-detail-surface pointer-events-none transition-[opacity,translate] duration-300 ease-ios-spring motion-reduce:transition-none"
-              style={{ opacity: snap === 'closed' ? 0 : 1, translate: snap === 'closed' ? '0 -8px' : '0 0' }}
+              data-floating-header
+              style={{
+                opacity: snap === 'closed' ? 0 : 1,
+                translate: snap === 'closed' ? '0 -8px' : '0 0',
+                // The name's ink (lineInk), read by `.floating-name-ink`.
+                ...(ink ? { '--name-ink': ink } : {})
+              } as React.CSSProperties}
             >
               <div
                 aria-hidden

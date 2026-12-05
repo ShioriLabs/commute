@@ -142,7 +142,7 @@ export function StationPaneHeader({ operator, code, onClose, onBack }: StationPa
                     ))}
                   </ul>
                 )}
-                <h2 className="font-bold text-xl truncate">{header.name}</h2>
+                <h2 className="floating-name-ink font-bold text-xl truncate">{header.name}</h2>
               </>
             )}
       </div>

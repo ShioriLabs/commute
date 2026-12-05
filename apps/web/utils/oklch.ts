@@ -85,7 +85,17 @@ export function oklchCss({ l, c, h }: Oklch, alpha = 1): string {
 // shows the first few in display order.
 const MAX_FIELDS = 4
 
-export function lineScrim(hexes: readonly string[]): string {
+/*
+ * `wash` is the faint version laid over the whole map (multiplied): barely
+ * chromatic, so it shifts the map toward the station's colours, the way
+ * Transit's map takes on a line's cast, instead of glowing like the header.
+ */
+const CHROMA = {
+  header: { floor: 0.05, cap: 0.1 },
+  wash: { floor: 0.02, cap: 0.04 }
+} as const
+
+export function lineScrim(hexes: readonly string[], strength: keyof typeof CHROMA = 'header'): string {
   const colours = [...new Set(hexes.map(hex => hex.toLowerCase()))]
     .map(hexToOklch)
     .filter((colour): colour is Oklch => colour !== null)
@@ -105,7 +115,7 @@ export function lineScrim(hexes: readonly string[]): string {
     l,
     // Pastel: high lightness, a narrow chroma band. The floor still matters;
     // without it navy fades to grey.
-    c: Math.min(Math.max(colour.c * 0.6, 0.05), 0.1),
+    c: Math.min(Math.max(colour.c * 0.6, CHROMA[strength].floor), CHROMA[strength].cap),
     h: colour.h
   })
   const fields: Oklch[] = colours.length === 1
@@ -133,4 +143,60 @@ export function lineScrim(hexes: readonly string[]): string {
     ...radial,
     'linear-gradient(to bottom, oklch(100% 0 0 / 0.97), oklch(100% 0 0 / 0.9))'
   ].join(', ')
+}
+
+/*
+ * The station name's ink in the phone map's floating header. Never one colour
+ * per line: a name striped through an interchange's lines was tried and read
+ * as an RGB keyboard. Instead the lines' hues are averaged around the wheel,
+ * weighted by chroma (a greyish line should not pull the average), and how
+ * tightly they cluster decides what the name gets:
+ *
+ * - They agree (one line, or e.g. several green TJ corridors; within roughly
+ *   ±37° of each other): a DEEP tone of that hue, as readable on the pastel
+ *   scrim as plain slate (around L 0.4). Cikini is deep crimson.
+ * - They don't (Manggarai's navy, red and teal): a tinted neutral, near-black
+ *   with a faint cast of the average hue. It sits with the scrim without
+ *   claiming any one line. The cast fades as the hues spread, so opposite
+ *   colours, whose average means nothing, give almost plain slate.
+ *
+ * Yellow and orange deep tones stop at a lighter 0.5 and lean a few degrees
+ * toward orange: darkened further they turn olive.
+ *
+ * Null means plain text (no colours yet).
+ */
+
+// Mean resultant length at or above which the hues count as one colour:
+// cos(37°), i.e. two lines up to about 74° apart.
+const AGREE = 0.8
+
+export function lineInk(hexes: readonly string[]): string | null {
+  const colours = [...new Set(hexes.map(hex => hex.toLowerCase()))]
+    .map(hexToOklch)
+    .filter((colour): colour is Oklch => colour !== null)
+  if (colours.length === 0) return null
+
+  let x = 0
+  let y = 0
+  let weight = 0
+  let chroma = 0
+  for (const colour of colours) {
+    const w = Math.max(colour.c, 1e-3)
+    x += Math.cos(colour.h * Math.PI / 180) * w
+    y += Math.sin(colour.h * Math.PI / 180) * w
+    weight += w
+    chroma += colour.c
+  }
+  const agreement = Math.hypot(x, y) / weight
+  const hue = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360
+
+  if (agreement >= AGREE) {
+    const warm = hue >= 55 && hue <= 115
+    return oklchCss({
+      l: warm ? 0.5 : 0.4,
+      c: Math.min(Math.max(chroma / colours.length, 0.08), 0.16),
+      h: warm ? rotateHue(hue, -12) : hue
+    })
+  }
+  return oklchCss({ l: 0.27, c: 0.012 + 0.02 * agreement, h: hue })
 }
