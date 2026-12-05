@@ -1603,12 +1603,12 @@ export default function MapPage() {
   }))
   /*
    * The phone's floating station header (BottomSheet `floatingHeader`): the
-   * top band, mirror of clampInsetB. Only while a station or line sheet is
+   * top band, mirror of clampInsetB. Only while a station, hub or line sheet is
    * open and not leaving, since those are the sheets that float one. The
    * height is the last one measured, so a second selection is framed right
    * from its first frame.
    */
-  const floatingHeaderOpen = !isDesktop && !!(selectedStation || openLineKey) && !surfaceDismissing
+  const floatingHeaderOpen = !isDesktop && !!(selectedStation || selectedHubSlug || openLineKey) && !surfaceDismissing
   const clampInsetT = floatingHeaderOpen ? (floatingHeaderPx || FLOATING_HEADER_FALLBACK_PX) : 0
   /*
    * Derived in render rather than straight into the ref because the clamp needs
@@ -2296,7 +2296,7 @@ export default function MapPage() {
    * so has landed. The peek height is the sheet's own, for the same reason.
    */
   // `floatingHeader`: the selection opens a sheet that floats its header over
-  // the top (station, not hub), so frame it below that too.
+  // the top (station and hub sheets, on a phone), so frame it below that too.
   const flyToPoint = (p: Point, { floatingHeader = false }: { floatingHeader?: boolean } = {}) => {
     const cx = (p.ax + p.bx) / 2
     const cy = (p.ay + p.by) / 2
@@ -2327,6 +2327,26 @@ export default function MapPage() {
     )
     flyTo(to, FLY_POINT_MS)
   }
+
+  /*
+   * Re-frame the selection when the floating header turns out a different
+   * height from the one the tap flew for. The tap can only use the LAST header
+   * measured, and headers differ: a station's is one row, an integrated hub's
+   * adds operator tiles and Arah pills. Without this a hub tapped after a
+   * station would sit partly under its own header. The flight retargets from
+   * wherever the first one has got to, so it reads as one move.
+   *
+   * Keyed on the height alone; the line sheet has no spotlight and is skipped.
+   */
+  const flyToPointRef = useRef(flyToPoint)
+  useEffect(() => {
+    flyToPointRef.current = flyToPoint
+  })
+  useEffect(() => {
+    if (!floatingHeaderOpen || openLineKey) return
+    const point = spotlightRef.current?.point
+    if (point && spotlightRef.current?.phase !== 'out') flyToPointRef.current(point, { floatingHeader: true })
+  }, [floatingHeaderPx])
 
   /*
    * Isolate a line, or swap to another. Seeds the fade from whatever is already
@@ -2570,7 +2590,7 @@ export default function MapPage() {
           openDetailSurface({ kind: 'hub', hubSlug: slug })
           haptic()
           beginSpotlight(hit.point, hubColorById.get(hit.point.id) ?? SPOTLIGHT_NEUTRAL_COLOR)
-          flyToPoint(hit.point)
+          flyToPoint(hit.point, { floatingHeader: true })
         } else {
           console.warn('Unknown hub point id:', hit.point.id)
         }
@@ -2636,8 +2656,7 @@ export default function MapPage() {
           const anchor = hit.kind === 'label' ? labelAnchorPoint(hit.point, points) : hit.point
           // Halo starts neutral; re-tints when the station fetch resolves.
           beginSpotlight(anchor, SPOTLIGHT_NEUTRAL_COLOR)
-          // A directional halte opens the hub sheet, which keeps its header.
-          flyToPoint(anchor, { floatingHeader: !directionalHub })
+          flyToPoint(anchor, { floatingHeader: true })
         } else {
           console.warn('Unrecognized point id format:', hit.point.id)
         }
@@ -3523,6 +3542,8 @@ export default function MapPage() {
 
         <HubSheet
           slug={selectedHubSlug}
+          floating
+          onFloatingHeaderHeight={setFloatingHeaderPx}
           initialMemberId={selectedHubMember}
           onSelectDeparture={handleHubSelectDeparture}
           onIsolateLine={handleIsolateLine}

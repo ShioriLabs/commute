@@ -8,6 +8,8 @@ import HubContent, { HubPlaceContent, useHub } from './hub-content'
 import { HubMemberSummary, HubPlaceTitle, type HubSelection, useHubSelection } from './hub-switcher'
 import { usePaneStack } from './pane-stack/context'
 import { isPlaceHub } from '~/utils/hub-members'
+import { useLines } from '~/hooks/use-lines'
+import { sortLineKeysForDisplay } from '~/utils/lines'
 
 interface HubSheetProps {
   slug: string | null
@@ -21,15 +23,32 @@ interface HubSheetProps {
   // told which member it is for.
   onSelectDeparture?: (stationId: string, end: 'from' | 'to') => void
   onIsolateLine?: (key: string) => void
+  // Phone map: float the header over the map, as StationSheet does. The tint
+  // is the hub's own to work out (it follows the selected side), so this only
+  // says whether to float.
+  floating?: boolean
+  onFloatingHeaderHeight?: (px: number) => void
 }
 
-export default function HubSheet({ slug, initialMemberId, onClose, onDismissStart, onSelectDeparture, onIsolateLine }: HubSheetProps) {
+export default function HubSheet({ slug, initialMemberId, onClose, onDismissStart, onSelectDeparture, onIsolateLine, floating, onFloatingHeaderHeight }: HubSheetProps) {
   const open = !!slug
   const { hub } = useHub(slug)
   const place = hub && isPlaceHub(hub.kind) ? hub : null
   // Lives here, not in the header or body: the DetailSurface renders them as
   // two separate trees, and both must show the same member.
   const selection = useHubSelection(place, initialMemberId)
+
+  /*
+   * The scrim's colours: the lines of the side being shown, so switching Arah
+   * or operator re-tints it the way picking a station does. A plain hub (a
+   * member list, nothing selected) is all its members' lines.
+   */
+  const { lines: resolveLines } = useLines()
+  const tints = useMemo(() => {
+    const members = selection ? [selection.member] : hub?.members ?? []
+    return members.flatMap(member =>
+      resolveLines(sortLineKeysForDisplay(member.lines, member.operator)).map(line => line.colorCode))
+  }, [selection, hub, resolveLines])
 
   // Same reasoning as StationSheet: the surface unmounts the instant `open`
   // flips, so the departure action has to drive the animated close itself.
@@ -55,6 +74,8 @@ export default function HubSheet({ slug, initialMemberId, onClose, onDismissStar
       onClose={onClose}
       onDismissStart={onDismissStart}
       ariaLabel="Detail stasiun terintegrasi"
+      floatingHeader={floating ? { tints } : undefined}
+      onFloatingHeaderHeight={onFloatingHeaderHeight}
       header={(close) => {
         animatedCloseRef.current = close
         return slug
@@ -100,7 +121,7 @@ function SheetHeader({ slug, hub, selection, onClose }: { slug: string, hub: Hub
               ? <HubPlaceTitle hub={hub} selection={selection} as="h2" />
               : (
                   <>
-                    <h2 className="font-bold text-xl truncate">{hub.name}</h2>
+                    <h2 className="floating-name-ink font-bold text-xl truncate">{hub.name}</h2>
                     <span className="text-sm font-semibold text-gray-600">{HUB_KIND_LABEL[hub.kind]}</span>
                   </>
                 )}

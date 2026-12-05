@@ -143,7 +143,7 @@ function OperatorTile({ member, selected, onSelect }: { member: HubMember, selec
 function HubTitle({ name, as: Heading }: { name: string, as: 'h1' | 'h2' }) {
   const parts = splitKeepTogether(name)
   return (
-    <Heading className="font-bold text-xl leading-tight min-w-0">
+    <Heading className="floating-name-ink font-bold text-xl leading-tight min-w-0">
       {parts
         ? (
             <>
