@@ -21,7 +21,7 @@ import {
   PushPinIcon,
   XIcon
 } from '@phosphor-icons/react'
-import { AMENITY_TYPES, OPERATORS, type AmenityType } from '@commute/constants'
+import { OPERATORS, type AmenityType } from '@commute/constants'
 import type { StandardResponse } from '@schema/response'
 import type { Station } from '@commute/schemas'
 import type { CompactLineGroupedTimetable } from '@commute/schemas'
@@ -29,6 +29,7 @@ import type { Transfer, StationExit } from '@commute/schemas'
 import type { HeadwayRow } from '@commute/schemas'
 import type { StationDensity } from '@commute/schemas'
 import { directionalBaseName } from 'utils/directional-stations'
+import { groupAmenities } from 'utils/amenity-groups'
 import LineCard from '~/components/line-card'
 import LastDepartures from '~/components/last-departures'
 import LineRoundel from '~/components/line-roundel'
@@ -390,6 +391,8 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
     )
   }
 
+  const amenityGroups = groupAmenities(station.data?.data?.amenities ?? [])
+
   // Only the sections that render: exits and transfers are absent at most
   // stations, and a chip that scrolls nowhere is worse than none.
   const jumpSections: JumpSection[] = [
@@ -499,28 +502,52 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
           ordinary section spacing. */}
       <section ref={facilitiesRef} className={clsx(jumpSections.length < 2 ? 'mt-8' : 'mt-2', JUMP_TARGET)}>
         <h2 className="font-semibold text-lg px-4">Fasilitas</h2>
-        {station.data?.data?.amenities?.length
+        {amenityGroups.length
           ? (
               /* Icon over name, two columns to fit twice the list on screen.
-                 "Tersedia" is dropped, since being listed already says so; only
-                 a real detail ("Kedua sisi pintu masuk") is shown.
+                 Variants fold into one tile (Toilet + Aksesibel, Lift + its
+                 areas; see utils/amenity-groups.ts). "Tersedia" is dropped,
+                 since being listed already says so.
 
                  One bordered block rather than separate tiles: the 1px gap over
                  the container's colour draws the inner lines, and an odd count
                  gets a blank cell so the last row doesn't show a grey hole. */
               <ul className="grid grid-cols-2 gap-px mt-4 rounded-xl overflow-hidden border border-slate-200 bg-slate-200">
-                {station.data.data.amenities.map(amenity => (
-                  <li key={amenity.type} className="flex flex-col gap-2 p-4 bg-white">
-                    {AMENITY_ICONS[amenity.type]}
+                {amenityGroups.map(group => (
+                  /* min-h: a cell with one line of description, measured
+                     (110px), so a row of bare names doesn't sit squatter than
+                     its neighbours and the grid keeps an even rhythm. */
+                  <li key={group.key} className="flex flex-col gap-2 p-4 min-h-[6.875rem] bg-white">
+                    {AMENITY_ICONS[group.iconType]}
                     <span className="flex flex-col gap-0.5">
-                      <span className="font-bold leading-tight">{AMENITY_TYPES[amenity.type]}</span>
-                      {amenity.text
-                        ? <span className="text-sm text-slate-500">{amenity.text}</span>
-                        : null}
+                      <span className="font-bold leading-tight">{group.name}</span>
+                      {/* Each variant as key over value: its label in the
+                          heavier weight (with the wheelchair mark when
+                          accessible), its own qualifier under it. Separate
+                          lines, so a long qualifier wraps on its own instead
+                          of breaking up the label. The plain variant has no
+                          label, so only its qualifier shows, if any. */}
+                      {group.variants.map((variant, index) => (variant.label || variant.text
+                        ? (
+                            <span key={index} className="flex flex-col text-sm mt-1 first:mt-0.5">
+                              {variant.label
+                                ? (
+                                    <span className="font-semibold text-slate-700">
+                                      {variant.accessible
+                                        ? <WheelchairIcon weight="bold" className="inline w-3.5 h-3.5 me-1 align-[-2px] text-blue-500" aria-hidden />
+                                        : null}
+                                      {variant.label}
+                                    </span>
+                                  )
+                                : null}
+                              {variant.text ? <span className="text-slate-500">{variant.text}</span> : null}
+                            </span>
+                          )
+                        : null))}
                     </span>
                   </li>
                 ))}
-                {station.data.data.amenities.length % 2 === 1
+                {amenityGroups.length % 2 === 1
                   ? <li aria-hidden className="bg-white" />
                   : null}
               </ul>
