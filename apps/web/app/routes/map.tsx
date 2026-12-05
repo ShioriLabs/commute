@@ -137,11 +137,12 @@ const CHIP_CLEARANCE_PX = 88
 // of roundels and a name, plus padding. Replaced by the measured height as soon
 // as a sheet has floated one.
 const FLOATING_HEADER_FALLBACK_PX = 104
-// The OTW / pin row docked above a station or hub sheet on a phone: a 56px
-// button plus the dock's 12px bottom padding (BottomSheet `dock`,
-// StationActions `dock`). Fixed rather than measured: it is one row of fixed
-// buttons, and the camera needs it before the sheet has rendered.
-const DOCK_RESERVE_PX = 68
+// The OTW / pin pills docked above a station or hub sheet on a phone: a 48px
+// pill plus the dock's 12px bottom padding, less the 16px it tucks into the
+// sheet's top strip (BottomSheet `dock`, StationActions `dock`). Fixed rather
+// than measured: it is one row of fixed buttons, and the camera needs it
+// before the sheet has rendered.
+const DOCK_RESERVE_PX = 44
 // Viewport padding around the fitted route bounds.
 const FIT_BOUNDS_PAD_CSS_PX = 48
 

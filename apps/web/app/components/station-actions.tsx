@@ -62,6 +62,9 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
   if (!canOtw && !save) return null
 
   const raised = dock && 'inset-ring-1 inset-ring-black/5'
+  // Docked over the map they are pills: lighter objects floating on the map
+  // than the page's full-width blocks. The page keeps its rounded blocks.
+  const shape = dock ? 'rounded-full py-3' : 'rounded-xl p-4'
   const otwButton = canOtw
     ? (
         <button
@@ -69,8 +72,9 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
           onClick={() => setOtwOpen(true)}
           aria-expanded={otwOpen}
           className={clsx(
-            'flex flex-row gap-2 justify-center bg-brand text-white font-bold p-4 rounded-xl text-center text-sm cursor-pointer',
-            dock ? 'px-6' : 'w-full',
+            'flex flex-row gap-2 justify-center items-center bg-brand text-white font-bold text-center text-sm cursor-pointer',
+            shape,
+            dock ? 'px-5' : 'w-full',
             raised
           )}
         >
@@ -87,7 +91,8 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
           onClick={handleSave}
           aria-label={saved ? 'Hapus stasiun ini dari favorit' : 'Simpan stasiun ini ke favorit'}
           className={clsx(
-            'inline-flex flex-row gap-2 justify-center font-bold p-4 rounded-xl text-center text-sm cursor-pointer',
+            'inline-flex flex-row gap-2 justify-center items-center font-bold text-center text-sm cursor-pointer',
+            dock ? 'rounded-full p-3' : 'rounded-xl p-4',
             saved ? 'bg-brand text-white' : dock ? 'bg-white text-brand' : 'bg-slate-200 text-brand',
             dock && 'ms-auto',
             raised
@@ -109,7 +114,7 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
   )
   if (!canOtw) return <div className="flex flex-row gap-2">{row}</div>
 
-  const choiceClass = clsx('flex flex-1 items-center justify-center bg-brand text-white font-bold p-4 rounded-xl text-center text-sm cursor-pointer', raised)
+  const choiceClass = clsx('flex flex-1 items-center justify-center bg-brand text-white font-bold text-center text-sm cursor-pointer', shape, raised)
   const ends = [
     { end: 'from' as const, label: 'Dari Sini', path: buildFareOriginPath(stationId) },
     { end: 'to' as const, label: 'Ke Sini', path: buildFareDestinationPath(stationId) }
@@ -130,7 +135,7 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
         type="button"
         onClick={() => setOtwOpen(false)}
         aria-label="Batal OTW"
-        className={clsx('flex items-center justify-center text-brand p-4 rounded-xl cursor-pointer', dock ? 'bg-white' : 'bg-slate-200', raised)}
+        className={clsx('flex items-center justify-center text-brand cursor-pointer', dock ? 'bg-white rounded-full p-3' : 'bg-slate-200 rounded-xl p-4', raised)}
       >
         <XIcon weight="bold" className="w-6 h-6" />
       </button>
@@ -158,7 +163,7 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
   const arriving = { transition: `translate 300ms ${EASE}, opacity 200ms ${EASE}` }
   const slide = 'col-start-1 row-start-1 flex flex-row gap-2 motion-reduce:transition-none!'
   return (
-    <div className="grid overflow-hidden rounded-xl">
+    <div className={clsx('grid overflow-hidden', dock ? 'rounded-full' : 'rounded-xl')}>
       <div
         className={clsx(slide, otwOpen && '-translate-y-[calc(100%+0.5rem)] opacity-0')}
         style={otwOpen ? leaving : arriving}
