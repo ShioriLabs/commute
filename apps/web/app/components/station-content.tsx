@@ -1,4 +1,4 @@
-import { memo, useMemo, type JSX } from 'react'
+import { memo, useMemo, type JSX, useEffect, useState, useCallback } from 'react'
 import { Link } from 'react-router'
 import useSWR from 'swr'
 import {
@@ -16,7 +16,9 @@ import {
   StarAndCrescentIcon,
   ToiletIcon,
   WarningIcon,
-  WheelchairIcon
+  WheelchairIcon,
+  PushPinSlashIcon,
+  PushPinIcon
 } from '@phosphor-icons/react'
 import { AMENITY_TYPES, OPERATORS, type AmenityType } from '@commute/constants'
 import type { StandardResponse } from '@schema/response'
@@ -47,6 +49,8 @@ import { getRetiredStation } from '~/lib/retired-stations'
 import { useLines } from '~/hooks/use-lines'
 import { buildFareDestinationPath } from 'utils/fare-url'
 import PaneLink from '~/components/pane-stack/pane-link'
+import { readSavedStations, toggleSavedStation } from 'utils/saved-stations'
+import clsx from 'clsx'
 
 const swrConfig = {
   dedupingInterval: import.meta.env.DEV ? 0 : 60 * 60 * 1000,
@@ -58,26 +62,11 @@ const swrConfig = {
 /**
  * In memoriam block for Stasiun Bekasi Timur.
  *
- * On 27 April 2026 at ~20.57 WIB a KRL Commuter Line (PLB 5568A) struck a car
+ * On 27 April 2026 at ~20.57 WIB a KRL Commuter Line (5568A) struck a car
  * on level crossing JPL 85; the Argo Bromo Anggrek following behind could not
  * stop in time and hit the stationary KRL. Sixteen people were killed and
  * around ninety injured. Basarnas confirmed every one of the dead was a woman.
- *
- * Hard-coded by request rather than modelled as station data: this is the only
- * such block in the app, and inventing a general "memorial" schema off one
- * event would be over-engineering. If a second one is ever needed, lift this
- * into a keyed record then — do not shoehorn it into `amenities`, which is a
- * facilities inventory and renders as a list of things a station offers.
- *
- * Deliberately restrained: no icon, no colour accent, no card chrome. The
- * house voice is casual commuter Indonesian; that is wrong here, so this copy
- * is plain and factual. Widely reported that the victims were in the
- * women-only car, but the Indonesian Wikipedia account does not confirm the
- * car placement, so it is not asserted — only that all sixteen were women.
- *
- * The phrasing "sedang dalam perjalanan menuju suatu tempat" is the author's
- * and is load-bearing: they were commuters mid-journey, like whoever is
- * reading this page. Do not edit it down to a casualty count.
+ * May their memories lives.
  */
 function BekasiTimurMemorial() {
   return (
@@ -100,20 +89,10 @@ const AMENITY_ICONS: Record<AmenityType, JSX.Element> = {
   TOILET_ACCESSIBLE: (
     <div className="w-6 h-6 relative">
       <ToiletIcon weight="duotone" className="w-6 h-6" />
-      <WheelchairIcon weight="bold" className="w-4 h-4 absolute -bottom-0.5 -right-0.5 bg-blue-500 text-white p-[1px] rounded-full" />
+      <WheelchairIcon weight="bold" className="w-4 h-4 absolute -bottom-0.5 -right-0.5 bg-blue-500 text-white p-px rounded-full" />
     </div>
   ),
   CHARGING_STATION: <PlugIcon weight="duotone" className="w-6 h-6" />,
-  /*
-   * Both escalators share one glyph, the way the lift pair below does.
-   *
-   * In Jak Lingko's iconography the up and down escalator marks mean direction
-   * of travel (Eskalator Naik / Eskalator Turun — see docs/jaklingko-wayfinding.md),
-   * so spending them on paid-vs-unpaid told a rider "escalator going down" where
-   * we meant "escalator inside the gates". Phosphor has no neutral escalator, so
-   * we pick one rather than keep the pair carrying a meaning it doesn't have; the
-   * fare-zone distinction is already in the label.
-   */
   ESCALATOR_UNPAID: <EscalatorUpIcon weight="duotone" className="w-6 h-6" />,
   ESCALATOR_PAID: <EscalatorUpIcon weight="duotone" className="w-6 h-6" />,
   ELEVATOR_UNPAID: <ElevatorIcon weight="duotone" className="w-6 h-6" />,
@@ -192,26 +171,15 @@ export function useStationHeader(operator: string, code: string): UseStationData
 const StationContent = memo(function StationContent({ operator, code, onSelectDeparture, onIsolateLine }: StationContentProps) {
   const unserved = getUnservedStation(operator, code)
   const retired = getRetiredStation(operator, code)
-  // Route params are not case-normalised anywhere, so fold case here rather
-  // than let a lowercase URL silently drop the memorial.
+
   const isBekasiTimur = operator.toUpperCase() === 'KCI' && code.toUpperCase() === 'BKST'
   const stationUrl = useMemo(() =>
     new URL(`/stations/${operator}/${code}`, import.meta.env.VITE_API_BASE_URL).href,
   [operator, code]
   )
-  /*
-   * Asked for explicitly rather than left to the API, which resolves an absent
-   * `day` by calendar date: at 00:30 on a Saturday that is the SAT board, while
-   * Friday night's trains, last ones included, are still running off WD's.
-   * Recomputed per render but a plain string, so the URLs below only change
-   * when the service day actually turns over.
-   */
+
   const day = serviceDayOf(new Date())
-  /*
-   * TransJakarta publishes no timetable, only headways, so a TJ page never asks
-   * for one: the request could only 404, and the page used to hold its skeleton
-   * on that 404 before even reaching the headway it actually shows.
-   */
+
   const usesHeadway = operator === 'TJ'
   const timetableUrl = useMemo(() =>
     usesHeadway
@@ -261,6 +229,22 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
   // Line keys on stations and transfers resolve through the dictionary.
   const { lines: resolveLines } = useLines()
   const networkStatus = useNetworkStatus()
+  const [saved, setSaved] = useState(false)
+
+  useEffect(() => {
+    if (station.isLoading) return
+    if (!station.data?.data?.id) {
+      setSaved(false)
+      return
+    }
+
+    setSaved(readSavedStations().includes(station.data.data.id))
+  }, [station.isLoading, station?.data?.data])
+
+  const handleSaveStationButton = useCallback(() => {
+    if (!station.data?.data?.id) return
+    setSaved(toggleSavedStation(station.data?.data?.id).includes(station.data?.data?.id))
+  }, [station.data?.data?.id])
 
   if (unserved) {
     return (
@@ -297,7 +281,7 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
       return (
         <button type="button" onClick={onSelectDeparture} className={buttonClass}>
           <NavigationArrowIcon className="w-5 h-5" weight="bold" mirrored aria-hidden />
-          OTW Ke Sini
+          OTW
         </button>
       )
     }
@@ -306,7 +290,7 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
     return (
       <Link to={farePath} className={buttonClass}>
         <NavigationArrowIcon className="w-5 h-5" weight="bold" mirrored aria-hidden />
-        OTW Ke Sini
+        OTW
       </Link>
     )
   })()
@@ -351,10 +335,23 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
                 {otwButton}
                 <PaneLink
                   pane={{ kind: 'timetable', operator, code }}
-                  className="flex flex-row gap-2 justify-center bg-slate-200 text-brand font-bold p-4 rounded-xl text-center w-full text-sm"
+                  className="flex flex-row gap-2 justify-center bg-slate-200 text-brand font-bold p-4 rounded-xl text-center text-sm"
                 >
-                  Jadwal Lengkap
+                  Jadwal
                 </PaneLink>
+                <button
+                  onClick={handleSaveStationButton}
+                  aria-label={saved ? 'Hapus stasiun ini dari favorit' : 'Simpan stasiun ini ke favorit'}
+                  className={clsx('inline-flex flex-row gap-2 justify-center font-bold p-4 rounded-xl text-center text-sm', saved ? 'bg-brand text-white' : 'bg-slate-200 text-brand')}
+                >
+                  {saved
+                    ? (
+                        <PushPinSlashIcon weight="bold" className="w-6 h-6" />
+                      )
+                    : (
+                        <PushPinIcon weight="bold" className="w-6 h-6" />
+                      )}
+                </button>
               </div>
               <ul className="flex flex-col gap-2 mt-4">
                 {timetableData.map(line => (
@@ -366,21 +363,9 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
           )
         }
 
-        /*
-         * TransJakarta publishes no timetable: surface its headways, not a load
-         * error. The station is fully routable, so it keeps the OTW button: a
-         * missing schedule is a fact about the operator, not a reason to
-         * withhold trip planning.
-         *
-         * Checked before the offline branch so cached headways still show
-         * offline, and the skeleton above already waited for them, so "Jadwal
-         * Tidak Tersedia" only appears once the halte truly has none.
-         */
         if (usesHeadway) {
           const frequencies = headway.data?.data ?? []
           if (frequencies.length === 0 && headway.error) {
-            // No OTW button here: "we could not load this halte" means the fare
-            // lookup it leads to would likely fail the same way.
             return networkStatus === 'OFFLINE'
               ? <EmptyState mode="OFFLINE" onRetry={() => headway.mutate()} />
               : <EmptyState mode="ERROR" onRetry={() => headway.mutate()} />
@@ -396,9 +381,7 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
         }
         if (networkStatus === 'OFFLINE') return <EmptyState mode="OFFLINE" onRetry={() => timetable.mutate()} />
         if (timetable.error) return <EmptyState mode="ERROR" onRetry={() => timetable.mutate()} />
-        // A retired station has no schedule BY DEFINITION, and the banner above
-        // has already said so in plain words. "Jadwal Tidak Tersedia" under it
-        // would read as a load failure and invite a pointless retry.
+
         if (retired) return null
         return <EmptyState mode="NO_DATA" />
       })()}
@@ -533,9 +516,4 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
   )
 })
 
-// Memoized: the parent (StationSheet) re-renders on every snap change, but
-// this subtree only depends on operator + code. Without memo, each re-render
-// reconciles the whole timetable/amenity tree (~67ms) and freezes the sheet
-// at the release position for several frames before the snap animation can
-// start.
 export default StationContent

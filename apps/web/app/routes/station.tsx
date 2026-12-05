@@ -1,12 +1,11 @@
 import type { Route } from './+types/station'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect } from 'react'
 import { useNavigate, useNavigationType } from 'react-router'
-import { XIcon, PushPinIcon, PushPinSlashIcon } from '@phosphor-icons/react'
+import { XIcon } from '@phosphor-icons/react'
 import StationContent, { useStationHeader } from '~/components/station-content'
 import LineRoundel from '~/components/line-roundel'
 import { sortLineKeysForDisplay } from '~/utils/lines'
 import { useLines } from '~/hooks/use-lines'
-import { readSavedStations, toggleSavedStation } from 'utils/saved-stations'
 import { stationPageDescription, stationPageTitle } from '~/lib/page-titles'
 
 // A route-param title rather than a "loading" placeholder: the SPA shell's
@@ -30,21 +29,14 @@ export default function StationPage({ params }: Route.ComponentProps) {
   const { header } = useStationHeader(params.operator, params.code)
   const navigationType = useNavigationType()
   const navigate = useNavigate()
-  const [saved, setSaved] = useState(false)
 
   useEffect(() => {
-    if (header.isLoading) return
-    if (!header.stationId) {
-      setSaved(false)
-      return
-    }
-
-    setSaved(readSavedStations().includes(header.stationId))
+    if (header.isLoading || !header.stationId) return
 
     if (header.name) {
       document.title = stationPageTitle(params.operator, header.name, params.code)
     }
-  }, [header.isLoading, header.name, header.stationId, params.operator, params.code])
+  }, [header.isLoading, header.name, params.operator, params.code])
 
   const handleBackButton = useCallback(() => {
     if (navigationType === 'POP') {
@@ -53,11 +45,6 @@ export default function StationPage({ params }: Route.ComponentProps) {
       history.back()
     }
   }, [navigationType, navigate])
-
-  const handleSaveStationButton = useCallback(() => {
-    if (!header.stationId) return
-    setSaved(toggleSavedStation(header.stationId).includes(header.stationId))
-  }, [header.stationId])
 
   return (
     <div className="bg-white w-full min-h-screen">
@@ -87,27 +74,6 @@ export default function StationPage({ params }: Route.ComponentProps) {
                 )}
           </div>
           <div className="flex gap-4">
-            {header.isLoading
-              ? (
-                  <div className="animate-pulse w-8 h-8 bg-slate-200 rounded-full" />
-                )
-              : header.unserved
-                ? null
-                : (
-                    <button
-                      onClick={handleSaveStationButton}
-                      aria-label={saved ? 'Hapus stasiun ini dari favorit' : 'Simpan stasiun ini ke favorit'}
-                      className="rounded-full leading-0 flex items-center justify-center font-bold w-8 h-8 cursor-pointer"
-                    >
-                      {saved
-                        ? (
-                            <PushPinSlashIcon weight="bold" className="w-6 h-6" />
-                          )
-                        : (
-                            <PushPinIcon weight="bold" className="w-6 h-6" />
-                          )}
-                    </button>
-                  )}
             <button
               onClick={handleBackButton}
               aria-label="Tutup halaman stasiun"
