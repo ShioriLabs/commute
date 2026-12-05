@@ -20,15 +20,21 @@ function SignLine({ sign }: { sign: ExitSign }) {
   const Icon = sign.kind === 'BUS' ? BusIcon : TrainSimpleIcon
   const label = (
     <>
-      {sign.kind ? <Icon weight="bold" className="w-4 h-4 shrink-0" aria-hidden="true" /> : null}
+      {sign.kind
+        ? (
+            <span className="flex items-center h-lh shrink-0">
+              <Icon weight="bold" className="w-4 h-4" aria-hidden="true" />
+            </span>
+          )
+        : null}
       <span>{sign.text}</span>
     </>
   )
 
-  if (!pane) return <span className="flex items-center gap-1.5 text-gray-600">{label}</span>
+  if (!pane) return <span className="flex items-start gap-1.5 text-gray-600">{label}</span>
 
   return (
-    <PaneLink pane={pane} className="flex items-center gap-1.5 text-brand font-semibold">
+    <PaneLink pane={pane} className="flex items-start gap-1.5 text-brand font-semibold">
       {label}
     </PaneLink>
   )
@@ -48,16 +54,16 @@ export default function StationExits({ exits }: { exits: StationExit[] | undefin
 
   if (!exits?.length) return null
 
-  // The sign list starts under the badge, not under the title, so a long ref
-  // ('C·D·E·F') widens only its own header row instead of shifting the list.
   return (
     <section className="mt-8">
       <h2 className="font-semibold text-lg px-4">Pintu Keluar</h2>
       <ul className="flex flex-col gap-5 mt-4">
         {exits.map(exit => (
           <li key={exit.id} className="flex flex-col gap-1.5 px-4">
-            <div className="flex flex-row items-center gap-2">
-              <ExitBadge code={exit.ref} />
+            <div className="flex flex-row items-start gap-2">
+              <span className="flex items-center h-lh shrink-0">
+                <ExitBadge code={exit.ref} />
+              </span>
               <span className="font-semibold min-w-0">{exit.name ?? `Pintu ${exit.ref}`}</span>
             </div>
             {exit.signs?.length

@@ -529,7 +529,10 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
               <p className="mt-4 px-4 text-gray-600">Tidak ada data fasilitas untuk stasiun ini</p>
             )}
       </section>
-      <div ref={exitsRef} className={JUMP_TARGET}>
+      {/* The wrapper is the jump target, but StationExits' own section carries
+          mt-8 inside it, so it lands 2rem shorter to put that heading where
+          the other sections' headings land. */}
+      <div ref={exitsRef} className="scroll-mt-[calc(var(--station-sticky-top,0px)+1rem)]">
         <StationExits exits={exits.data?.data} />
       </div>
       {/* Outside the timetable branch on purpose: TJ stops have no timetable
@@ -557,9 +560,9 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
                 {transfers.data.data.map(transfer => (
                   <li key={transfer.id} className="flex flex-col px-4">
                     <div className="flex flex-col">
-                      <span className="font-semibold flex items-center">
-                        {transfer.toStation.name}
-                        <span className="text-gray-600 flex flex-row items-center ml-2">
+                      <span className="font-semibold flex items-start justify-between gap-3">
+                        <span className="min-w-0">{transfer.toStation.name}</span>
+                        <span className="text-gray-600 flex flex-row items-center h-lh shrink-0">
                           <PersonSimpleWalkIcon weight="bold" className="w-4 h-4" aria-label="Jarak transit" />
                           &nbsp;
                           {transfer.distanceM}
@@ -606,20 +609,20 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
                     </div>
                     {transfer.fromExit || (transfer.dataType === 'INTERNAL' && transfer.toExit)
                       ? (
-                          <p className="flex flex-row items-center gap-1.5 text-gray-600 mt-1">
+                          <p className="text-gray-600 mt-1">
                             {transfer.fromExit
                               ? (
                                   <>
-                                    <span>Keluar lewat pintu</span>
-                                    <ExitBadge code={transfer.fromExit.ref} />
+                                    {'Keluar lewat pintu '}
+                                    <ExitBadge code={transfer.fromExit.ref} className="align-middle" />
                                   </>
                                 )
                               : null}
                             {transfer.dataType === 'INTERNAL' && transfer.toExit
                               ? (
                                   <>
-                                    <span>{transfer.fromExit ? '· masuk lewat pintu' : 'Masuk lewat pintu'}</span>
-                                    <ExitBadge code={transfer.toExit.ref} />
+                                    {transfer.fromExit ? ', lalu masuk lewat pintu ' : 'Masuk lewat pintu '}
+                                    <ExitBadge code={transfer.toExit.ref} className="align-middle" />
                                   </>
                                 )
                               : null}
