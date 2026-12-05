@@ -22,6 +22,12 @@ interface Props {
   onSelectIndex?: (index: number) => void
   /** Open the result on the chosen journey, for a `?j=` link. */
   openOnDetail?: boolean
+  /*
+   * Whether to draw the Dari/Ke card and its "pick both" hint. The search page
+   * turns this off: its selector replaces the search bar in the sticky header,
+   * and it only shows this panel once both ends are set.
+   */
+  fields?: boolean
 }
 
 // The fare query body: the Dari/Ke pair, the swap control, and whichever of
@@ -32,7 +38,8 @@ export default function FarePanel({
   footer,
   selectedIndex,
   onSelectIndex,
-  openOnDetail
+  openOnDetail,
+  fields = true
 }: Props) {
   const {
     origin,
@@ -53,25 +60,29 @@ export default function FarePanel({
 
   return (
     <>
-      <div className="mt-4 relative flex flex-col rounded-xl border-2 border-stone-200/40 divide-y divide-stone-200/60 overflow-hidden">
-        <StationField label="Dari" station={origin} onClick={() => openPickerFor('origin')} />
-        <StationField label="Ke" station={destination} onClick={() => openPickerFor('destination')} />
-        <button
-          type="button"
-          onClick={handleSwap}
-          aria-label="Tukar stasiun asal dan tujuan"
-          className="absolute right-4 top-1/2 -translate-y-1/2 z-[1] rounded-full bg-white border-2 border-stone-200/60 shadow-sm p-3 cursor-pointer"
-        >
-          <ArrowsDownUpIcon weight="bold" className="w-5 h-5" />
-        </button>
-      </div>
+      {fields
+        ? (
+            <div className="mt-4 relative flex flex-col rounded-xl border-2 border-stone-200/40 divide-y divide-stone-200/60 overflow-hidden">
+              <StationField label="Dari" station={origin} onClick={() => openPickerFor('origin')} />
+              <StationField label="Ke" station={destination} onClick={() => openPickerFor('destination')} />
+              <button
+                type="button"
+                onClick={handleSwap}
+                aria-label="Tukar stasiun asal dan tujuan"
+                className="absolute right-4 top-1/2 -translate-y-1/2 z-[1] rounded-full bg-white border-2 border-stone-200/60 shadow-sm p-3 cursor-pointer"
+              >
+                <ArrowsDownUpIcon weight="bold" className="w-5 h-5" />
+              </button>
+            </div>
+          )
+        : null}
 
       <CriteriaBar
         criteria={criteria}
         onChange={setCriteria}
       />
 
-      {!origin || !destination
+      {fields && (!origin || !destination)
         ? (
             <div className="mt-12 flex flex-col items-center gap-2 text-slate-400">
               <MapPinIcon weight="duotone" className="w-12 h-12" />

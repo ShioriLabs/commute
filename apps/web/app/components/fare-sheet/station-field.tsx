@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react'
+import clsx from 'clsx'
 import type { PickableStation } from './pickable-station'
 import EndpointMark from './endpoint-mark'
 import { endpointRoundelLines } from './journeys'
@@ -6,6 +8,18 @@ interface Props {
   label: string
   station: PickableStation | null
   onClick: () => void
+  /*
+   * Armed, the field IS the search input, the way the map rail's EndpointRow
+   * works: the search page picks the other end inline from the list below
+   * rather than over a second screen. The rest of these only matter then.
+   */
+  armed?: boolean
+  query?: string
+  onQueryChange?: (value: string) => void
+  onCancel?: () => void
+  // Room on the right for two straddling controls (swap and close) rather
+  // than FarePanel's one.
+  wide?: boolean
 }
 
 /*
@@ -24,7 +38,7 @@ interface Props {
  * button's only accessible name, and "Dari"/"Ke" is what says which end this is
  * before a station has been picked at all.
  */
-export default function StationField({ label, station, onClick }: Props) {
+export default function StationField({ label, station, onClick, armed = false, query = '', onQueryChange, onCancel, wide = false }: Props) {
   /*
    * Two deep, where the map rail takes three: the stack grows leftward out of
    * the mark column, and this field has only its card's `px-4` to grow into
@@ -32,12 +46,50 @@ export default function StationField({ label, station, onClick }: Props) {
    * rounded corner — which reads as a rendering fault rather than as a deck.
    */
   const marks = endpointRoundelLines(station, null, 2)
+  const inputRef = useRef<HTMLInputElement>(null)
+  // On arming, not on mount: the field is mounted the whole time, and it is
+  // becoming the input that should take the caret.
+  useEffect(() => {
+    if (armed) inputRef.current?.focus()
+  }, [armed])
+
+  if (armed) {
+    return (
+      <label className={clsx('flex items-center gap-2 w-full px-4 py-2.5 bg-stone-100/80 focus-within:bg-white', wide ? 'pr-28' : 'pr-16')}>
+        <span className="w-8 shrink-0 text-sm font-semibold text-slate-500">{ label }</span>
+        <EndpointMark marks={marks} />
+        <input
+          ref={inputRef}
+          type="text"
+          value={query}
+          onChange={e => onQueryChange?.(e.target.value)}
+          // Backs out rather than clearing, like the rail: an emptied field the
+          // rider did not ask for reads as the app losing their work.
+          onKeyDown={e => e.key === 'Escape' && onCancel?.()}
+          placeholder={station ? station.name : 'Ketik nama stasiun'}
+          /*
+           * Armed but blurred (the rider tapped away without picking), a field
+           * that holds a station reads as filled again: its name in the
+           * button's weight, not as a hint. It stays armed rather than backing
+           * out on blur, because tapping a result row blurs first, and swapping
+           * the list out then would drop the very tap that picks.
+           */
+          className={clsx(
+            'flex-1 min-w-0 bg-transparent font-bold outline-none',
+            station
+              ? 'placeholder:text-slate-900 focus:placeholder:font-normal focus:placeholder:text-slate-400'
+              : 'placeholder:font-normal placeholder:text-slate-400'
+          )}
+        />
+      </label>
+    )
+  }
 
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center gap-2 w-full text-left px-4 py-2.5 pr-16 bg-stone-100/80 cursor-pointer"
+      className={clsx('flex items-center gap-2 w-full text-left px-4 py-2.5 bg-stone-100/80 cursor-pointer', wide ? 'pr-28' : 'pr-16')}
     >
       {/*
         * A fixed width, not an intrinsic one: "Dari" is wider than "Ke", so

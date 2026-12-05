@@ -4,6 +4,9 @@ const MAX_ENTRIES = 8
 export interface RecentEntry {
   type: 'STATION' | 'HUB'
   id: string // station.id, or hub.slug for hubs
+  // When it was recorded, so the search page can interleave stations and routes
+  // into one history. Absent on entries written before that list existed.
+  at?: number
 }
 
 // Legacy entries are plain station-ID strings; read them as stations. No
@@ -22,7 +25,7 @@ export function readRecents(): RecentEntry[] {
 
 export function recordRecent(entry: RecentEntry): void {
   const recents = [
-    entry,
+    { type: entry.type, id: entry.id, at: Date.now() },
     ...readRecents().filter(item => !(item.type === entry.type && item.id === entry.id))
   ].slice(0, MAX_ENTRIES)
 
@@ -44,6 +47,8 @@ const MAX_ROUTE_ENTRIES = 5
 export interface RecentRoute {
   from: string
   to: string
+  // See RecentEntry.at.
+  at?: number
 }
 
 export function readRecentRoutes(): RecentRoute[] {
@@ -62,7 +67,7 @@ export function readRecentRoutes(): RecentRoute[] {
 export function recordRecentRoute(route: RecentRoute): void {
   try {
     const routes = [
-      { from: route.from, to: route.to },
+      { from: route.from, to: route.to, at: Date.now() },
       ...readRecentRoutes().filter(item => !(item.from === route.from && item.to === route.to))
     ].slice(0, MAX_ROUTE_ENTRIES)
     localStorage.setItem(ROUTES_STORAGE_KEY, JSON.stringify(routes))
@@ -73,4 +78,39 @@ export function recordRecentRoute(route: RecentRoute): void {
 
 export function clearRecentRoutes(): void {
   localStorage.setItem(ROUTES_STORAGE_KEY, '[]')
+}
+
+export function clearHistory(): void {
+  clearRecents()
+  clearRecentRoutes()
+}
+
+/*
+ * Stations and routes as one history, newest first.
+ *
+ * The two stay in separate keys (see above) so neither can push the other out,
+ * and only meet here, for display. Entries from before timestamps existed sort
+ * after every stamped one, keeping their stored order: stations, then routes.
+ * They age out on their own as new entries replace them.
+ */
+export type HistoryItem
+  = | { kind: 'place', entry: RecentEntry }
+    | { kind: 'route', route: RecentRoute }
+
+const stampOf = (item: HistoryItem) => (item.kind === 'place' ? item.entry.at : item.route.at)
+
+export function mergeHistory(recents: RecentEntry[], routes: RecentRoute[]): HistoryItem[] {
+  const items: HistoryItem[] = [
+    ...recents.map(entry => ({ kind: 'place' as const, entry })),
+    ...routes.map(route => ({ kind: 'route' as const, route }))
+  ]
+  // Array.prototype.sort is stable, so unstamped items keep the order above.
+  return items.sort((a, b) => {
+    const atA = stampOf(a)
+    const atB = stampOf(b)
+    if (atA === undefined && atB === undefined) return 0
+    if (atA === undefined) return 1
+    if (atB === undefined) return -1
+    return atB - atA
+  })
 }
