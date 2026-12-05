@@ -1,5 +1,5 @@
 import type { Route } from './+types/station'
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useNavigationType } from 'react-router'
 import { XIcon } from '@phosphor-icons/react'
 import StationContent, { useStationHeader } from '~/components/station-content'
@@ -38,6 +38,22 @@ export default function StationPage({ params }: Route.ComponentProps) {
     }
   }, [header.isLoading, header.name, params.operator, params.code])
 
+  /*
+   * The content's jump bar pins under this page's own sticky header, whose
+   * height depends on whether it shows line roundels. Measured rather than
+   * guessed, unlike the timetable's fixed 6rem, so the bar sits flush. The map's
+   * surfaces leave the variable unset and pin at 0.
+   */
+  const headerRef = useRef<HTMLDivElement>(null)
+  const [headerHeight, setHeaderHeight] = useState(0)
+  useEffect(() => {
+    const node = headerRef.current
+    if (!node) return
+    const observer = new ResizeObserver(() => setHeaderHeight(node.offsetHeight))
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+
   const handleBackButton = useCallback(() => {
     if (navigationType === 'POP') {
       navigate('/')
@@ -47,10 +63,10 @@ export default function StationPage({ params }: Route.ComponentProps) {
   }, [navigationType, navigate])
 
   return (
-    <div className="bg-white w-full min-h-screen">
+    <div className="bg-white w-full min-h-screen" style={{ '--station-sticky-top': `${headerHeight}px` } as React.CSSProperties}>
       {header.name && <meta name="description" content={stationPageDescription(params.operator, header.name)} />}
       {/* data-nosnippet: the line badges read as "ALin Soekarno-Hatta" in a snippet. */}
-      <div className="w-full bg-white/50 backdrop-blur sticky top-0 z-10 border-b-2 border-b-gray-50/20" data-nosnippet>
+      <div ref={headerRef} className="w-full bg-white/50 backdrop-blur sticky top-0 z-10 border-b-2 border-b-gray-50/20" data-nosnippet>
         <div className="p-8 pb-4 max-w-3xl mx-auto pointer-events-auto flex gap-4 justify-between">
           <div className="flex flex-col gap-1">
             {header.isLoading

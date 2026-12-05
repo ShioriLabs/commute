@@ -1,4 +1,4 @@
-import { memo, useMemo, type JSX, useEffect, useState, useCallback } from 'react'
+import { memo, useMemo, type JSX, useEffect, useState, useCallback, useRef } from 'react'
 import { Link } from 'react-router'
 import useSWR from 'swr'
 import {
@@ -39,6 +39,7 @@ import { currentHourRange } from '~/components/density-badge/format'
 import ExitLink from '~/components/exit-link'
 import ExitBadge from '~/components/exit-badge'
 import StationExits from '~/components/station-exits'
+import StationJumpBar, { type JumpSection } from '~/components/station-jump-bar'
 import { fetcher } from 'utils/fetcher'
 import { normalizeGroupedTimetable } from 'utils/timetable-shim'
 import { serviceDayOf } from 'utils/service-day'
@@ -170,6 +171,13 @@ export function useStationHeader(operator: string, code: string): UseStationData
   }
 }
 
+/*
+ * Where a jumped-to heading lands: under the sticky header (standalone page
+ * only, else 0) plus the jump bar's own 3rem (py-2 around a 2rem chip), so it
+ * lands flush under the bar and its chip lights.
+ */
+const JUMP_TARGET = 'scroll-mt-[calc(var(--station-sticky-top,0px)+3rem)]'
+
 const StationContent = memo(function StationContent({ operator, code, onSelectDeparture, onIsolateLine }: StationContentProps) {
   const unserved = getUnservedStation(operator, code)
   const retired = getRetiredStation(operator, code)
@@ -234,6 +242,11 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
   const [saved, setSaved] = useState(false)
   // Whether OTW has been opened onto its "Dari Sini" / "Ke Sini" choices.
   const [otwOpen, setOtwOpen] = useState(false)
+  // The reference sections the jump bar scrolls to. Refs rather than ids: a
+  // pane stack can mount two of these at once.
+  const facilitiesRef = useRef<HTMLElement>(null)
+  const exitsRef = useRef<HTMLDivElement>(null)
+  const integrationRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
     if (station.isLoading) return
@@ -377,6 +390,14 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
     )
   }
 
+  // Only the sections that render: exits and transfers are absent at most
+  // stations, and a chip that scrolls nowhere is worse than none.
+  const jumpSections: JumpSection[] = [
+    { key: 'facilities', label: 'Fasilitas', ref: facilitiesRef },
+    ...(exits.data?.data?.length ? [{ key: 'exits', label: 'Pintu Keluar', ref: exitsRef }] : []),
+    ...(transfers.data?.data?.length ? [{ key: 'integration', label: 'Integrasi', ref: integrationRef }] : [])
+  ]
+
   return (
     <div className="flex flex-col max-w-3xl mx-auto pb-8 px-4 mt-4">
       {/*
@@ -472,27 +493,45 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
         return <EmptyState mode="NO_DATA" />
       })()}
       {isBekasiTimur && <BekasiTimurMemorial />}
-      <section className="mt-8">
+      <StationJumpBar sections={jumpSections} />
+      {/* Under the jump bar, mt-2 on top of the bar's own py-2 makes the same
+          4-unit gap as heading to grid below. Without a bar it keeps the
+          ordinary section spacing. */}
+      <section ref={facilitiesRef} className={clsx(jumpSections.length < 2 ? 'mt-8' : 'mt-2', JUMP_TARGET)}>
         <h2 className="font-semibold text-lg px-4">Fasilitas</h2>
         {station.data?.data?.amenities?.length
           ? (
-              <ul className="flex flex-col gap-2 mt-4">
+              /* Icon over name, two columns to fit twice the list on screen.
+                 "Tersedia" is dropped, since being listed already says so; only
+                 a real detail ("Kedua sisi pintu masuk") is shown.
+
+                 One bordered block rather than separate tiles: the 1px gap over
+                 the container's colour draws the inner lines, and an odd count
+                 gets a blank cell so the last row doesn't show a grey hole. */
+              <ul className="grid grid-cols-2 gap-px mt-4 rounded-xl overflow-hidden border border-slate-200 bg-slate-200">
                 {station.data.data.amenities.map(amenity => (
-                  <li key={amenity.type} className="flex items-center px-4 py-2 gap-2">
-                    <span className="font-bold gap-2 flex flex-row items-center">
-                      {AMENITY_ICONS[amenity.type]}
-                      {AMENITY_TYPES[amenity.type]}
+                  <li key={amenity.type} className="flex flex-col gap-2 p-4 bg-white">
+                    {AMENITY_ICONS[amenity.type]}
+                    <span className="flex flex-col gap-0.5">
+                      <span className="font-bold leading-tight">{AMENITY_TYPES[amenity.type]}</span>
+                      {amenity.text
+                        ? <span className="text-sm text-slate-500">{amenity.text}</span>
+                        : null}
                     </span>
-                    <span className="ml-auto text-gray-600">{amenity.text || 'Tersedia'}</span>
                   </li>
                 ))}
+                {station.data.data.amenities.length % 2 === 1
+                  ? <li aria-hidden className="bg-white" />
+                  : null}
               </ul>
             )
           : (
               <p className="mt-4 px-4 text-gray-600">Tidak ada data fasilitas untuk stasiun ini</p>
             )}
       </section>
-      <StationExits exits={exits.data?.data} />
+      <div ref={exitsRef} className={JUMP_TARGET}>
+        <StationExits exits={exits.data?.data} />
+      </div>
       {/* Outside the timetable branch on purpose: TJ stops have no timetable
           but still deserve a way to the physical halte. */}
       {station.data?.data?.latitude && station.data.data.longitude
@@ -512,7 +551,7 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
         : null}
       {transfers.data?.data?.length
         ? (
-            <section className="mt-8">
+            <section ref={integrationRef} className={clsx('mt-8', JUMP_TARGET)}>
               <h2 className="font-semibold text-lg px-4">Integrasi</h2>
               <ul className="flex flex-col gap-4 mt-4">
                 {transfers.data.data.map(transfer => (
