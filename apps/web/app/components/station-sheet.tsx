@@ -17,11 +17,18 @@ interface StationSheetProps {
   // StationContent's "Petunjuk Arah" button, composed with an animated close.
   onSelectDeparture?: (end: 'from' | 'to') => void
   onIsolateLine?: (key: string) => void
+  /*
+   * Phone map: float the header over the map, its scrim washed in these colours
+   * (the station's lines; empty = neutral). Undefined keeps the header in the
+   * sheet.
+   */
+  floatingTints?: readonly string[]
+  onFloatingHeaderHeight?: (px: number) => void
   // Map-only: isolate a line on the map. Closes the sheet on the way, like the
   // departure action, so the isolate it just produced is actually visible.
 }
 
-export default function StationSheet({ operator, code, onClose, onDismissStart, onSelectDeparture, onIsolateLine }: StationSheetProps) {
+export default function StationSheet({ operator, code, onClose, onDismissStart, onSelectDeparture, onIsolateLine, floatingTints, onFloatingHeaderHeight }: StationSheetProps) {
   const open = !!(operator && code)
 
   // The surface unmounts the instant `open` flips false, so closing via the
@@ -65,6 +72,8 @@ export default function StationSheet({ operator, code, onClose, onDismissStart, 
       onClose={onClose}
       onDismissStart={onDismissStart}
       ariaLabel="Detail stasiun"
+      floatingHeader={floatingTints ? { tints: floatingTints } : undefined}
+      onFloatingHeaderHeight={onFloatingHeaderHeight}
       header={(close) => {
         animatedCloseRef.current = close
         return operator && code

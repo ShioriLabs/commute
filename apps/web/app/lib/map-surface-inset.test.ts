@@ -116,4 +116,14 @@ describe('surfaceInset', () => {
     const both = surfaceInset({ ...base, surfaceOpen: true, hasPair: true })
     expect(both.bottom).toBe(240)
   })
+
+  it('takes the floating station header off the top of a phone with a sheet open', () => {
+    expect(surfaceInset({ ...base, surfaceOpen: true, headerPx: 104 }))
+      .toEqual({ left: 0, top: 104, bottom: 240 })
+  })
+
+  it('ignores the header with no sheet open, and on desktop', () => {
+    expect(surfaceInset({ ...base, headerPx: 104 }).top).toBe(0)
+    expect(surfaceInset({ ...base, isDesktop: true, surfaceOpen: true, headerPx: 104 }).top).toBe(0)
+  })
 })

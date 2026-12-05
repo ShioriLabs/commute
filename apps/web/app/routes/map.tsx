@@ -92,6 +92,7 @@ import labelPointsUrl from '../data/label-points.json?url'
 import corridorsUrl from '../data/map-corridors.json?url'
 import linesUrl from '../data/map-lines.json?url'
 import { MAP_PAGE_DESCRIPTION, MAP_PAGE_TITLE } from '~/lib/page-titles'
+import { sortLineKeysForDisplay } from '~/utils/lines'
 
 // Module scope on purpose: on a direct /map entry the skeleton geometry races the
 // overlay's decision to draw, and kicking the fetch here — the moment the route chunk
@@ -132,6 +133,10 @@ const ROUTE_FADE_MS = 250
 // The fit-bounds flight biases the route upward by this much so it clears the
 // fare chip floating at the bottom.
 const CHIP_CLEARANCE_PX = 88
+// The phone's floating station header before its first measurement: one row
+// of roundels and a name, plus padding. Replaced by the measured height as soon
+// as a sheet has floated one.
+const FLOATING_HEADER_FALLBACK_PX = 104
 // Viewport padding around the fitted route bounds.
 const FIT_BOUNDS_PAD_CSS_PX = 48
 
@@ -858,6 +863,8 @@ export default function MapPage() {
    * fade-out by a few hundred ms, and the sheet should not.
    */
   const [openLineKey, setOpenLineKey] = useState<string | null>(null)
+  // Measured height of the phone's floating station/line header; see clampInsetT.
+  const [floatingHeaderPx, setFloatingHeaderPx] = useState(0)
   const detailSurfaceOpen = isSurfaceOpen({
     station: selectedStation,
     hubSlug: selectedHubSlug,
@@ -1190,6 +1197,23 @@ export default function MapPage() {
     spot.color = hexToRgb01(color)
     markDirty()
   }, [spotlightStation, selectedStation, markDirty])
+
+  /*
+   * The colours washing the phone's floating header scrim: every line of the
+   * selected station, in display order, blended Apple Card style (lineScrim).
+   * Empty until the station loads, which shows the neutral scrim.
+   */
+  const stationTints = useMemo(() => {
+    const keys = spotlightStation?.data?.lines
+    if (!keys?.length || !selectedStation) return []
+    return sortLineKeysForDisplay(keys, selectedStation.operator)
+      .map(key => resolveLine(key)?.colorCode)
+      .filter((colour): colour is NonNullable<typeof colour> => !!colour)
+  }, [spotlightStation, selectedStation, resolveLine])
+  const lineTints = useMemo(() => {
+    const colour = resolveLine(openLineKey ?? undefined)?.colorCode
+    return colour ? [colour] : []
+  }, [openLineKey, resolveLine])
 
   // Fade the spotlight out from whatever it currently shows. No-ops when
   // there's no spotlight or it's already exiting.
@@ -1578,6 +1602,15 @@ export default function MapPage() {
     chipPx: CHIP_CLEARANCE_PX
   }))
   /*
+   * The phone's floating station header (BottomSheet `floatingHeader`): the
+   * top band, mirror of clampInsetB. Only while a station or line sheet is
+   * open and not leaving, since those are the sheets that float one. The
+   * height is the last one measured, so a second selection is framed right
+   * from its first frame.
+   */
+  const floatingHeaderOpen = !isDesktop && !!(selectedStation || openLineKey) && !surfaceDismissing
+  const clampInsetT = floatingHeaderOpen ? (floatingHeaderPx || FLOATING_HEADER_FALLBACK_PX) : 0
+  /*
    * Derived in render rather than straight into the ref because the clamp needs
    * it too, and the clamp runs on the render path (updateTransform, flyToPoint)
    * as well as inside the tick. One computation, mirrored into the ref below,
@@ -1594,8 +1627,9 @@ export default function MapPage() {
     peekFraction: PEEK_FRACTION,
     chipPx: CHIP_CLEARANCE_PX,
     // Only once it has actually grown past a pill — see RAIL_PILL_RESERVED_PX.
-    railCardPx: railCardPx > RAIL_PILL_RESERVED_PX ? railCardPx : 0
-  }), [isDesktop, detailSurfaceOpen, surfaceDismissing, routePair, viewportSize.h, railCardPx])
+    railCardPx: railCardPx > RAIL_PILL_RESERVED_PX ? railCardPx : 0,
+    headerPx: clampInsetT
+  }), [isDesktop, detailSurfaceOpen, surfaceDismissing, routePair, viewportSize.h, railCardPx, clampInsetT])
   /*
    * Screen the desktop pane takes off the left: what lets the map's left edge
    * slide out from under the pane so the western end of the network (Tangerang,
@@ -1630,12 +1664,12 @@ export default function MapPage() {
    * chip; these two must never disagree by a frame, so both are written in the
    * one effect below.
    */
-  const clampInsetRef = useRef({ l: 0, b: 0 })
+  const clampInsetRef = useRef({ l: 0, b: 0, t: 0 })
   useEffect(() => {
     surfaceInsetRef.current = surfaceInsetValue
-    clampInsetRef.current = { l: clampInsetL, b: clampInsetB }
+    clampInsetRef.current = { l: clampInsetL, b: clampInsetB, t: clampInsetT }
     dirtyRef.current = true
-  }, [surfaceInsetValue, clampInsetL, clampInsetB])
+  }, [surfaceInsetValue, clampInsetL, clampInsetB, clampInsetT])
 
   // Start both route ramps, and queue the one-per-pair fit flight.
   useEffect(() => {
@@ -1795,7 +1829,7 @@ export default function MapPage() {
         targetRef.current = clampTransform(
           { tx: target.tx + avgVx * dt, ty: target.ty + avgVy * dt, scale: target.scale },
           viewportSize.w, viewportSize.h, mapW, mapH, minScale,
-          clampInsetRef.current.l, clampInsetRef.current.b
+          clampInsetRef.current.l, clampInsetRef.current.b, clampInsetRef.current.t
         )
         inertia.vx *= decay
         inertia.vy *= decay
@@ -2037,7 +2071,7 @@ export default function MapPage() {
               scale
             },
             viewportSize.w, viewportSize.h, mapW, mapH, minScale,
-            insetL, clampInsetRef.current.b
+            insetL, clampInsetRef.current.b, clampInsetRef.current.t
           )
         } else {
           // Single pin: just bring it into view at the current zoom.
@@ -2049,7 +2083,7 @@ export default function MapPage() {
               scale: s
             },
             viewportSize.w, viewportSize.h, mapW, mapH, minScale,
-            insetL, clampInsetRef.current.b
+            insetL, clampInsetRef.current.b, clampInsetRef.current.t
           )
         }
         inertiaRef.current = null
@@ -2178,7 +2212,7 @@ export default function MapPage() {
   }, [viewportSize.w, viewportSize.h, mapW, mapH, minScale, authorMode, recovery, morph])
 
   const updateTransform = (next: Transform) => {
-    targetRef.current = clampTransform(next, viewportSize.w, viewportSize.h, mapW, mapH, minScale, clampInsetL, clampInsetB)
+    targetRef.current = clampTransform(next, viewportSize.w, viewportSize.h, mapW, mapH, minScale, clampInsetL, clampInsetB, clampInsetT)
     markDirty()
   }
 
@@ -2243,7 +2277,7 @@ export default function MapPage() {
 
     const target = targetRef.current
     const settled = clampTransform(
-      target, viewportSize.w, viewportSize.h, mapW, mapH, minScale, clampInsetL, clampInsetB
+      target, viewportSize.w, viewportSize.h, mapW, mapH, minScale, clampInsetL, clampInsetB, clampInsetT
     )
     if (settled.tx === target.tx && settled.ty === target.ty && settled.scale === target.scale) return
     targetRef.current = settled
@@ -2261,23 +2295,26 @@ export default function MapPage() {
    * runs on the tap that opens the surface, one commit before the state saying
    * so has landed. The peek height is the sheet's own, for the same reason.
    */
-  const flyToPoint = (p: Point) => {
+  // `floatingHeader`: the selection opens a sheet that floats its header over
+  // the top (station, not hub), so frame it below that too.
+  const flyToPoint = (p: Point, { floatingHeader = false }: { floatingHeader?: boolean } = {}) => {
     const cx = (p.ax + p.bx) / 2
     const cy = (p.ay + p.by) / 2
     const s = targetRef.current.scale
-    const { left: paneEdge, bottom: peekPx } = surfaceInset({
+    const { left: paneEdge, bottom: peekPx, top: headerPx } = surfaceInset({
       isDesktop,
       surfaceOpen: true,
       hasPair: false,
       viewportH: viewportSize.h,
       panePx: SIDE_PANE_OCCUPIED_PX,
       peekFraction: PEEK_FRACTION,
-      chipPx: CHIP_CLEARANCE_PX
+      chipPx: CHIP_CLEARANCE_PX,
+      headerPx: floatingHeader && !isDesktop ? (floatingHeaderPx || FLOATING_HEADER_FALLBACK_PX) : 0
     })
     const to = clampTransform(
       {
         tx: paneEdge + (viewportSize.w - paneEdge) / 2 - cx * s,
-        ty: (viewportSize.h - peekPx) / 2 - cy * s,
+        ty: headerPx + (viewportSize.h - headerPx - peekPx) / 2 - cy * s,
         scale: s
       },
       // The clamp knows about both bands, so a selection near the west edge
@@ -2286,7 +2323,7 @@ export default function MapPage() {
       // moves the sheet, not the camera, and the camera was what the bound was
       // stuck on. `peekPx` is chip-free by construction here (hasPair: false),
       // which is exactly the band the clamp wants.
-      viewportSize.w, viewportSize.h, mapW, mapH, minScale, paneEdge, peekPx
+      viewportSize.w, viewportSize.h, mapW, mapH, minScale, paneEdge, peekPx, headerPx
     )
     flyTo(to, FLY_POINT_MS)
   }
@@ -2396,7 +2433,7 @@ export default function MapPage() {
     let to: Transform
     if (t.scale >= MAX_SCALE * 0.98) {
       // At max zoom: toggle back to fit (clampTransform centers it).
-      to = clampTransform({ tx: 0, ty: 0, scale: minScale }, viewportSize.w, viewportSize.h, mapW, mapH, minScale, clampInsetL, clampInsetB)
+      to = clampTransform({ tx: 0, ty: 0, scale: minScale }, viewportSize.w, viewportSize.h, mapW, mapH, minScale, clampInsetL, clampInsetB, clampInsetT)
     } else {
       // Zoom a 2x step toward the tap point (world point under it stays put).
       const rect = getViewportRect()!
@@ -2407,7 +2444,7 @@ export default function MapPage() {
       const worldY = (py - t.ty) / t.scale
       to = clampTransform(
         { tx: px - worldX * nextScale, ty: py - worldY * nextScale, scale: nextScale },
-        viewportSize.w, viewportSize.h, mapW, mapH, minScale, clampInsetL, clampInsetB
+        viewportSize.w, viewportSize.h, mapW, mapH, minScale, clampInsetL, clampInsetB, clampInsetT
       )
     }
     haptic()
@@ -2599,7 +2636,8 @@ export default function MapPage() {
           const anchor = hit.kind === 'label' ? labelAnchorPoint(hit.point, points) : hit.point
           // Halo starts neutral; re-tints when the station fetch resolves.
           beginSpotlight(anchor, SPOTLIGHT_NEUTRAL_COLOR)
-          flyToPoint(anchor)
+          // A directional halte opens the hub sheet, which keeps its header.
+          flyToPoint(anchor, { floatingHeader: !directionalHub })
         } else {
           console.warn('Unrecognized point id format:', hit.point.id)
         }
@@ -2863,14 +2901,16 @@ export default function MapPage() {
         <div
           className={clsx(
             'map-chrome-enter absolute top-4 left-4 z-map-chrome max-w-[calc(100%-8rem)]',
-            !pillVisible && 'pointer-events-none'
+            (!pillVisible || floatingHeaderOpen) && 'pointer-events-none'
           )}
           style={{ animationDelay: staggerDelay(0, MAP_CHROME_STAGGER) }}
         >
           <h1
             className={clsx(
               'rounded-full bg-white/90 backdrop-blur shadow-lg px-4 py-2.5 font-bold text-base text-slate-800 truncate transition-opacity duration-200',
-              pillVisible ? 'opacity-100' : 'opacity-0'
+              // A floating station header takes this corner: it names what is
+              // selected, which is the pill's job while one is up.
+              pillVisible && !floatingHeaderOpen ? 'opacity-100' : 'opacity-0'
             )}
           >
             Peta Integrasi
@@ -3043,14 +3083,19 @@ export default function MapPage() {
           those are the one case where leaving is the point. */}
       {!IS_LITE && (
         <div
-          className="map-chrome-enter absolute top-4 right-4 z-map-chrome"
+          className={clsx('map-chrome-enter absolute top-4 right-4 z-map-chrome', floatingHeaderOpen && 'pointer-events-none')}
           style={{ animationDelay: staggerDelay(1, MAP_CHROME_STAGGER) }}
         >
+          {/* Steps aside for the floating station header, whose own close sits
+              in this corner; two X's stacked would leave the rider guessing
+              which closes what. Faded on the button, not on the entrance
+              wrapper, for the same fill-forwards reason as the title pill. */}
           <button
             type="button"
             onClick={handleBackButton}
             aria-label="Tutup halaman peta"
-            className={MAP_BUTTON_CLASS}
+            tabIndex={floatingHeaderOpen ? -1 : undefined}
+            className={clsx(MAP_BUTTON_CLASS, 'transition-opacity duration-200', floatingHeaderOpen ? 'opacity-0' : 'opacity-100')}
           >
             <XIcon weight="bold" className="w-5 h-5 text-slate-700" />
           </button>
@@ -3092,7 +3137,7 @@ export default function MapPage() {
                   onClick={() => {
                     haptic()
                     flyTo(
-                      clampTransform({ tx: 0, ty: 0, scale: minScale }, viewportSize.w, viewportSize.h, mapW, mapH, minScale, clampInsetL, clampInsetB),
+                      clampTransform({ tx: 0, ty: 0, scale: minScale }, viewportSize.w, viewportSize.h, mapW, mapH, minScale, clampInsetL, clampInsetB, clampInsetT),
                       FLY_POINT_MS
                     )
                   }}
@@ -3124,7 +3169,7 @@ export default function MapPage() {
                   onClick={() => {
                     haptic()
                     flyTo(
-                      clampTransform({ tx: 0, ty: 0, scale: minScale }, viewportSize.w, viewportSize.h, mapW, mapH, minScale, clampInsetL, clampInsetB),
+                      clampTransform({ tx: 0, ty: 0, scale: minScale }, viewportSize.w, viewportSize.h, mapW, mapH, minScale, clampInsetL, clampInsetB, clampInsetT),
                       FLY_POINT_MS
                     )
                   }}
@@ -3436,6 +3481,8 @@ export default function MapPage() {
         <StationSheet
           operator={selectedStation?.operator ?? null}
           code={selectedStation?.code ?? null}
+          floatingTints={stationTints}
+          onFloatingHeaderHeight={setFloatingHeaderPx}
           onClose={() => setSelectedStation(null)}
           onSelectDeparture={handleSelectDeparture}
           onIsolateLine={handleIsolateLine}
@@ -3491,6 +3538,8 @@ export default function MapPage() {
             would strand the rider in a state they cannot see out of. */}
         <LineSheet
           lineKey={openLineKey}
+          floatingTints={lineTints}
+          onFloatingHeaderHeight={setFloatingHeaderPx}
           closeSignal={lineCloseSignal}
           onClose={() => setOpenLineKey(null)}
           onDismissStart={() => {

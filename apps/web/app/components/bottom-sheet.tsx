@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import clsx from 'clsx'
 import { haptic } from 'utils/haptics'
+import { lineScrim } from 'utils/oklch'
 
 // Sheet height as a fraction of viewport height. Peek is tall enough that
 // the content head + a few rows are visible without dragging. Exported so the
@@ -48,9 +50,24 @@ export interface BottomSheetProps {
   // Body content, mounted only once the open animation lands (`ready`) so the
   // first render of heavy subtrees doesn't drop frames during the slide.
   children: (ready: boolean) => ReactNode
+  /*
+   * Phone map only: render `header` floating over the top of the screen,
+   * Transit style, instead of inside the sheet, over a scrim washed in the
+   * colours of what it shows (a station's lines; empty = neutral). The
+   * sheet keeps just its grab bar and opens straight onto its content.
+   *
+   * SidePane ignores it; the desktop pane has room for its own header.
+   */
+  floatingHeader?: { tints: readonly string[] }
+  // The floating header's measured height, so the map can keep the selected
+  // station out from under it.
+  onFloatingHeaderHeight?: (px: number) => void
 }
 
-export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, initialSnap, header, children }: BottomSheetProps) {
+// How far the scrim runs past the header before it has faded out.
+const SCRIM_FADE_PX = 48
+
+export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, initialSnap, header, children, floatingHeader, onFloatingHeaderHeight }: BottomSheetProps) {
   // Snap state controlled by parent open/close; persists open height across renders.
   const [snap, setSnap] = useState<SnapState>('closed')
   const [viewportH, setViewportH] = useState(0)
@@ -103,9 +120,35 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
     return () => window.removeEventListener('resize', update)
   }, [])
 
+  /*
+   * The floating header's height, measured. With one, `full` stops below it
+   * rather than at 90%, so the expanded sheet never slides under the header
+   * that names what it shows.
+   */
+  const floatingRef = useRef<HTMLDivElement>(null)
+  const [floatingPx, setFloatingPx] = useState(0)
+  const hasFloating = !!floatingHeader
+  const onFloatingHeaderHeightRef = useRef(onFloatingHeaderHeight)
+  useEffect(() => {
+    onFloatingHeaderHeightRef.current = onFloatingHeaderHeight
+  })
+  useLayoutEffect(() => {
+    const node = floatingRef.current
+    if (!hasFloating || !node) return
+    const observer = new ResizeObserver(() => {
+      setFloatingPx(node.offsetHeight)
+      onFloatingHeaderHeightRef.current?.(node.offsetHeight)
+    })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [hasFloating, open, viewportH])
+
   // Compute target height in px for the active snap.
   const peekPx = Math.round(viewportH * PEEK_FRACTION)
-  const fullPx = Math.round(viewportH * FULL_FRACTION)
+  const fullPx = Math.round(hasFloating && floatingPx > 0
+    ? Math.min(viewportH * FULL_FRACTION, viewportH - floatingPx)
+    : viewportH * FULL_FRACTION)
+  const fullFraction = viewportH > 0 ? fullPx / viewportH : FULL_FRACTION
   const targetPx = snap === 'full' ? fullPx : snap === 'peek' ? peekPx : 0
 
   // Imperative DOM write: position the sheet and dim the backdrop. Used by
@@ -456,7 +499,7 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
       nextSnap = 'full'
     } else {
       if (fraction < DISMISS_FRACTION) nextSnap = 'closed'
-      else if (fraction < (PEEK_FRACTION + FULL_FRACTION) / 2) nextSnap = 'peek'
+      else if (fraction < (PEEK_FRACTION + fullFraction) / 2) nextSnap = 'peek'
       else nextSnap = 'full'
     }
     if (nextSnap !== snap) haptic()
@@ -505,7 +548,10 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
     }
     body.addEventListener('wheel', onWheel, { passive: false })
     return () => body.removeEventListener('wheel', onWheel)
-  }, [fullPx, peekPx])
+    // `open` too: the sheet renders no body while closed, so an effect that ran
+    // then (the map mounts every sheet closed) found none, and nothing else
+    // changed on opening to run it again. Wheel-to-expand never attached.
+  }, [fullPx, peekPx, open])
 
   // When the sheet is fully closed AND the parent isn't requesting open, don't render.
   if (!open) return null
@@ -515,6 +561,41 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
 
   return (
     <>
+      {floatingHeader
+        ? (
+            /* Above the backdrop, so the expanded sheet dims the map but not
+               the header naming it. Fades with the sheet's own snap: in as it
+               opens, out the moment a close starts. Only the header block
+               takes taps; the scrim's fade lets them through to the map. */
+            <div
+              className="fixed inset-x-0 top-0 z-detail-surface pointer-events-none transition-[opacity,translate] duration-300 ease-ios-spring motion-reduce:transition-none"
+              style={{ opacity: snap === 'closed' ? 0 : 1, translate: snap === 'closed' ? '0 -8px' : '0 0' }}
+            >
+              <div
+                aria-hidden
+                className="absolute inset-x-0 top-0"
+                style={{
+                  height: floatingPx + SCRIM_FADE_PX,
+                  maskImage: `linear-gradient(to bottom, black calc(100% - ${SCRIM_FADE_PX}px), transparent)`
+                }}
+              >
+                <div className="absolute inset-0" style={{ background: lineScrim([]) }} />
+                {/* The colours over the neutral base, cross-faded, so they wash
+                    in when the station's lines arrive rather than snapping. */}
+                <div
+                  className="absolute inset-0 transition-opacity duration-300 ease-ios-spring motion-reduce:transition-none"
+                  style={{ background: lineScrim(floatingHeader.tints), opacity: floatingHeader.tints.length ? 1 : 0 }}
+                />
+              </div>
+              <div
+                ref={floatingRef}
+                className="relative pointer-events-auto px-6 pb-3 pt-[max(1rem,env(safe-area-inset-top))]"
+              >
+                {header(handleClose)}
+              </div>
+            </div>
+          )
+        : null}
       {/* Backdrop: pointer-events only when at or past peek-to-full progress.
           At peek the map remains interactive (pointer-events: none).
           Opacity is owned by `applyHeight` (imperative); not rendered from
@@ -569,12 +650,15 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
       >
         <div
           data-sheet-handle
-          className="shrink-0 px-6 pt-3 pb-4 border-b border-slate-100 cursor-grab active:cursor-grabbing select-none"
+          className={clsx(
+            'shrink-0 px-6 pt-3 cursor-grab active:cursor-grabbing select-none',
+            floatingHeader ? 'pb-1' : 'pb-4 border-b border-slate-100'
+          )}
         >
-          <div className="flex justify-center mb-2">
+          <div className={clsx('flex justify-center', !floatingHeader && 'mb-2')}>
             <div className="w-10 h-1 rounded-full bg-slate-300" />
           </div>
-          {header(handleClose)}
+          {floatingHeader ? null : header(handleClose)}
         </div>
         <div
           ref={bodyRef}

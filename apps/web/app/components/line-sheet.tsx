@@ -16,6 +16,10 @@ import LineContent, { useLineHeader } from './line-content'
 interface LineSheetProps {
   // `operator:code`, the key the map isolates by. Null when nothing is open.
   lineKey: string | null
+  // Phone map: float the header over the map, its scrim washed in the line's
+  // colour. Undefined keeps the header in the sheet.
+  floatingTints?: readonly string[]
+  onFloatingHeaderHeight?: (px: number) => void
   onClose: () => void
   onDismissStart?: () => void
   /*
@@ -37,7 +41,7 @@ interface LineSheetProps {
   closeSignal?: number
 }
 
-export default function LineSheet({ lineKey, onClose, onDismissStart, onBack, closeSignal }: LineSheetProps) {
+export default function LineSheet({ lineKey, onClose, onDismissStart, onBack, closeSignal, floatingTints, onFloatingHeaderHeight }: LineSheetProps) {
   const [operator, code] = lineKey ? lineKey.split(':') : [null, null]
   const open = !!(operator && code)
 
@@ -57,6 +61,8 @@ export default function LineSheet({ lineKey, onClose, onDismissStart, onBack, cl
       onClose={onClose}
       onDismissStart={onDismissStart}
       ariaLabel="Detail lin"
+      floatingHeader={floatingTints ? { tints: floatingTints } : undefined}
+      onFloatingHeaderHeight={onFloatingHeaderHeight}
       header={(close) => {
         animatedCloseRef.current = close
         return operator && code
