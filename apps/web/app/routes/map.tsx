@@ -137,12 +137,12 @@ const CHIP_CLEARANCE_PX = 88
 // of roundels and a name, plus padding. Replaced by the measured height as soon
 // as a sheet has floated one.
 const FLOATING_HEADER_FALLBACK_PX = 104
-// The OTW / pin pills docked above a station or hub sheet on a phone: a 48px
-// pill plus the dock's 12px bottom padding, less the 16px it tucks into the
-// sheet's top strip (BottomSheet `dock`, StationActions `dock`). Fixed rather
-// than measured: it is one row of fixed buttons, and the camera needs it
+// The OTW / pin pills docked on a station or hub sheet on a phone: centred
+// 16px into the sheet (BottomSheet DOCK_CENTRE_PX), so a 48px pill reaches
+// 24 - 16 = 8px above its edge. That is all the camera has to clear on top of
+// the peek. Fixed rather than measured: one row of fixed buttons, needed
 // before the sheet has rendered.
-const DOCK_RESERVE_PX = 44
+const DOCK_RESERVE_PX = 8
 // Viewport padding around the fitted route bounds.
 const FIT_BOUNDS_PAD_CSS_PX = 48
 
@@ -2815,7 +2815,7 @@ export default function MapPage() {
         <button
           type="button"
           onClick={() => { void mutateManifest() }}
-          className="mt-6 bg-[#F55875] text-white font-bold px-6 py-2 rounded-xl cursor-pointer"
+          className="mt-6 bg-brand text-white font-bold px-6 py-2 rounded-xl cursor-pointer"
         >
           Coba Lagi
         </button>
@@ -2896,7 +2896,7 @@ export default function MapPage() {
               recovery.reset()
               recovery.notifyLost()
             }}
-            className="mt-6 bg-[#F55875] text-white font-bold px-6 py-2 rounded-xl cursor-pointer"
+            className="mt-6 bg-brand text-white font-bold px-6 py-2 rounded-xl cursor-pointer"
           >
             Muat ulang peta
           </button>
@@ -2960,7 +2960,7 @@ export default function MapPage() {
       {isDesktop && (
         <div
           ref={railColumnRef}
-          className="map-chrome-enter absolute top-3 left-4 w-[25rem] z-map-chrome flex flex-col"
+          className="map-chrome-enter absolute top-3 left-4 w-100 z-map-chrome flex flex-col"
           style={{ animationDelay: staggerDelay(0, MAP_CHROME_STAGGER) }}
         >
           {/*
@@ -3249,7 +3249,7 @@ export default function MapPage() {
                     }}
                     // h-11 without a matching w-11: the label sets the width, but the
                     // 44px tap-target minimum the circles document still holds.
-                    className="rounded-full bg-[#F55875] text-white shadow-lg h-11 pl-4 pr-5 flex items-center gap-2 cursor-pointer font-bold text-sm transition-transform duration-150 ease-out active:scale-[0.98]"
+                    className="rounded-full bg-brand text-white shadow-lg h-11 pl-4 pr-5 flex items-center gap-2 cursor-pointer font-bold text-sm transition-transform duration-150 ease-out active:scale-[0.98]"
                   >
                     <ReceiptIcon weight="bold" className="w-5 h-5" />
                     <span>Cek rute dan tarif</span>

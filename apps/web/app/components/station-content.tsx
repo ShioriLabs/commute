@@ -1,4 +1,4 @@
-import { memo, useMemo, type JSX, useRef } from 'react'
+import { memo, useMemo, type JSX, type ReactNode, useRef } from 'react'
 import { Link } from 'react-router'
 import useSWR from 'swr'
 import {
@@ -38,6 +38,7 @@ import ExitBadge from '~/components/exit-badge'
 import StationExits from '~/components/station-exits'
 import StationJumpBar, { type JumpSection } from '~/components/station-jump-bar'
 import StationActions from '~/components/station-actions'
+import { useSheetSnap } from '~/components/bottom-sheet'
 import { fetcher } from 'utils/fetcher'
 import { normalizeGroupedTimetable } from 'utils/timetable-shim'
 import { serviceDayOf } from 'utils/service-day'
@@ -116,8 +117,9 @@ interface StationContentProps {
   onIsolateLine?: (key: string) => void
   /*
    * Phone map: the sheet docks OTW and the pin above itself (BottomSheet
-   * `dock`), so the content skips its own action row, Jadwal included; the
-   * timetable stays a tap away on the full page.
+   * `dock`). The page's own action row, Jadwal included, fades in as the sheet
+   * is dragged toward full, where the sheet has become the station page
+   * (DockedPageRow and the docked return below).
    */
   dockedActions?: boolean
 }
@@ -179,6 +181,33 @@ export function useStationHeader(operator: string, code: string): UseStationData
  * lands flush under the bar and its chip lights.
  */
 const JUMP_TARGET = 'scroll-mt-[calc(var(--station-sticky-top,0px)+3rem)]'
+
+/*
+ * The docked sheet's page row (see StationContent's `dockedActions`): how far
+ * the content moves down to make room as it fades in. The row is 56px (a p-4
+ * button) plus the 16px gap the page leaves under it.
+ */
+const DOCKED_ROW_SHIFT_PX = 72
+
+// The page row inside a docked sheet: faded in with the sheet's rise, tappable
+// once it has settled at full. See StationContent's docked return.
+function DockedPageRow({ children }: { children: ReactNode }) {
+  const settledFull = useSheetSnap() === 'full'
+  return (
+    <div
+      className="absolute inset-x-4 top-0"
+      style={{
+        // Second half of the rise only: the docked pills have gone by then
+        // (BottomSheet), so pills and row never overlap. Clamped by opacity.
+        opacity: 'calc(2 * var(--sheet-progress, 0) - 1)',
+        translate: '0 calc((1 - var(--sheet-progress, 0)) * 8px)'
+      }}
+      inert={!settledFull}
+    >
+      {children}
+    </div>
+  )
+}
 
 const StationContent = memo(function StationContent({ operator, code, onSelectDeparture, onIsolateLine, dockedActions }: StationContentProps) {
   const unserved = getUnservedStation(operator, code)
@@ -270,6 +299,25 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
   // are not case-normalised (see the Bekasi Timur fold above).
   const stationId = station.data?.data?.id
 
+  // The page's action row, per board: with Jadwal beside a timetable, OTW alone
+  // over a TJ halte's frequencies, none where neither loaded.
+  const timetableActions = (
+    <StationActions
+      stationId={stationId}
+      onSelectDeparture={onSelectDeparture}
+      extra={(
+        <PaneLink
+          pane={{ kind: 'timetable', operator, code }}
+          className="flex flex-row gap-2 justify-center bg-slate-200 text-brand font-bold p-4 rounded-xl text-center text-sm"
+        >
+          Jadwal
+        </PaneLink>
+      )}
+    />
+  )
+  const headwayActions = <StationActions stationId={stationId} onSelectDeparture={onSelectDeparture} save={false} />
+  const pageActions = timetableData?.length ? timetableActions : usesHeadway ? headwayActions : null
+
   const amenityGroups = groupAmenities(station.data?.data?.amenities ?? [])
 
   // Only the sections that render: exits and transfers are absent at most
@@ -280,8 +328,8 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
     ...(transfers.data?.data?.length ? [{ key: 'integration', label: 'Integrasi', ref: integrationRef }] : [])
   ]
 
-  return (
-    <div className="flex flex-col max-w-3xl mx-auto pb-8 px-4 mt-4">
+  const body = (
+    <>
       {/*
         * Retired-station notice. Sits above everything because it reframes the
         * whole page: the name, lines and facilities below are all still true of
@@ -316,22 +364,7 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
                 </div>
               )}
               <DensityBadge range={currentHourRange(density.data?.data, new Date())} />
-              {dockedActions
-                ? null
-                : (
-                    <StationActions
-                      stationId={stationId}
-                      onSelectDeparture={onSelectDeparture}
-                      extra={(
-                        <PaneLink
-                          pane={{ kind: 'timetable', operator, code }}
-                          className="flex flex-row gap-2 justify-center bg-slate-200 text-brand font-bold p-4 rounded-xl text-center text-sm"
-                        >
-                          Jadwal
-                        </PaneLink>
-                      )}
-                    />
-                  )}
+              {dockedActions ? null : timetableActions}
               <ul className="flex flex-col gap-2 mt-4">
                 {timetableData.map(line => (
                   <LineCard key={line.line} line={line} operator={operator} onIsolateLine={onIsolateLine} nextDayLine={nextDayLine(line)} />
@@ -353,9 +386,7 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
           // and the frequency list can run long enough to push it off screen.
           return (
             <>
-              {dockedActions
-                ? null
-                : <div className="mb-4"><StationActions stationId={stationId} onSelectDeparture={onSelectDeparture} save={false} /></div>}
+              {dockedActions ? null : <div className="mb-4">{headwayActions}</div>}
               {frequencies.length > 0
                 ? <FrequencyList rows={frequencies} />
                 : <EmptyState mode="NO_SCHEDULE" />}
@@ -540,6 +571,46 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
             </section>
           )
         : null}
+    </>
+  )
+
+  if (!dockedActions || !pageActions) {
+    return <div className="flex flex-col max-w-3xl mx-auto pb-8 px-4 mt-4">{body}</div>
+  }
+
+  /*
+   * Docked on the phone map, the sheet morphs into the station page as it is
+   * dragged up (BottomSheet's --sheet-progress, 0 at peek to 1 at full): the
+   * docked pills fade out above while the page's own row fades in here, and
+   * everything under it moves down to make room, all with the finger.
+   *
+   * Transform and opacity only. The row takes no space (absolute) and the
+   * content is TRANSLATED down rather than pushed, so nothing reflows per
+   * frame: the sheet's one rule. Two consequences, both handled:
+   * - a translated list still scrolls as if it had not moved, so a spacer of
+   *   the same height at the foot keeps its last stretch reachable at full
+   * - the jump bar is sticky inside the moved content, and sticky works in
+   *   layout terms, so it would pin that much lower too; its own offset
+   *   (--jump-bar-top) is shifted back by the same amount to cancel it. The
+   *   jump targets are left alone: scrollIntoView measures the translated
+   *   position already
+   *
+   * The row only takes taps once the sheet has settled at full: below that it
+   * is too faint to be what the rider meant to press.
+   */
+  return (
+    <div className="relative flex flex-col max-w-3xl mx-auto pb-8 px-4 mt-4">
+      <DockedPageRow>{pageActions}</DockedPageRow>
+      <div
+        className="flex flex-col"
+        style={{
+          'translate': `0 calc(var(--sheet-progress, 0) * ${DOCKED_ROW_SHIFT_PX}px)`,
+          '--jump-bar-top': `calc(var(--sheet-progress, 0) * -${DOCKED_ROW_SHIFT_PX}px)`
+        } as React.CSSProperties}
+      >
+        {body}
+      </div>
+      <div aria-hidden style={{ height: DOCKED_ROW_SHIFT_PX }} />
     </div>
   )
 })

@@ -143,9 +143,19 @@ body {
 
   /* A station or line name inked from its lines (lineInk: a deep tone when
      they agree, a tinted neutral when they don't), only while its header
-     floats over the phone map. Unset anywhere else, so the name stays plain. */
+     floats over the phone map. Unset anywhere else, so the name stays plain.
+
+     Floating, the name also shows in full: the header is no longer squeezed
+     into the sheet's top row, and it is measured, so a second line grows it
+     and the camera and full snap follow. Undoes `truncate`; balanced so a
+     two-line name breaks evenly ("Dukuh Atas / Bank Syariah Indonesia"). */
   [data-floating-header] .floating-name-ink {
     color: var(--name-ink, inherit);
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    text-wrap: balance;
+    line-height: 1.25;
   }
 }
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { haptic } from 'utils/haptics'
 import { lineInk, lineScrim } from 'utils/oklch'
@@ -35,6 +35,18 @@ const SCROLL_MOMENTUM_TAU = 325
 const SCROLL_MIN_VELOCITY = 0.02
 
 type SnapState = 'closed' | 'peek' | 'full'
+
+/*
+ * The sheet's snap, for content that changes LAYOUT with it: the station page's
+ * action row opens when a docked sheet settles at full (StationContent). Snap
+ * changes once per gesture, so this re-renders consumers once, never per
+ * frame; anything that follows the finger reads --sheet-progress instead.
+ * Null outside a sheet.
+ */
+const SheetSnapContext = createContext<SnapState | null>(null)
+export function useSheetSnap(): SnapState | null {
+  return useContext(SheetSnapContext)
+}
 
 // Exported because SidePane implements the same contract and DetailSurface
 // picks between the two by viewport width.
@@ -104,11 +116,31 @@ const SHEET_FADE_PX = 32
  */
 const FEATHER_PX = 96
 const FEATHER_LIFT_PX = 48
+// Where the docked pills' centre sits, below the sheet's top edge (floating
+// header only). Tuned by eye on a phone: centring on the feather's very start
+// (48px above the edge) floated them too high. Keep map.tsx's
+// DOCK_RESERVE_PX in step.
+const DOCK_CENTRE_PX = 16
 const EASED_ALPHA: [number, number][] = [
   [0, 0], [0.081, 0.013], [0.155, 0.049], [0.225, 0.104], [0.29, 0.175],
   [0.352, 0.259], [0.412, 0.352], [0.471, 0.45], [0.529, 0.55], [0.588, 0.648],
   [0.648, 0.741], [0.71, 0.825], [0.775, 0.896], [0.845, 0.951], [0.919, 0.987], [1, 1]
 ]
+/*
+ * Where the feathered colour layers sit. At peek the feather straddles the
+ * sheet's edge, so the edge itself is only about half opaque, which is what
+ * lets the map run into the sheet. As the sheet rises they slide up by the
+ * lift, so at full the feather lies entirely above the edge, under the
+ * header (which sits above the sheet), and the sheet is solid from its edge:
+ * no see-through strip, and no separate hard-edged layer to fade in. They
+ * reach the same distance below the sheet's foot so the slide never uncovers
+ * its bottom. A translate, so nothing reflows.
+ */
+const FEATHER_LAYER = {
+  top: -FEATHER_LIFT_PX,
+  bottom: -FEATHER_LIFT_PX,
+  translate: `0 calc(var(--sheet-progress, 0) * -${FEATHER_LIFT_PX}px)`
+}
 const FEATHER_MASK = `linear-gradient(to bottom, ${EASED_ALPHA
   .map(([at, alpha]) => `rgb(0 0 0 / ${alpha}) ${Math.round(at * FEATHER_PX)}px`)
   .join(', ')})`
@@ -189,22 +221,12 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
     return () => observer.disconnect()
   }, [hasFloating, open, viewportH])
 
-  // The dock's height, measured, for the same reason: at full the sheet stops
-  // below header AND dock, so the actions never ride up under the header.
-  const dockRef = useRef<HTMLDivElement>(null)
-  const [dockPx, setDockPx] = useState(0)
-  const hasDock = !!dock
-  useLayoutEffect(() => {
-    const node = dockRef.current
-    if (!hasDock || !node) return
-    const observer = new ResizeObserver(() => setDockPx(node.offsetHeight))
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [hasDock, open, viewportH])
-
   // Compute target height in px for the active snap.
   const peekPx = Math.round(viewportH * PEEK_FRACTION)
-  const reservedTop = (hasFloating ? floatingPx : 0) + (hasDock ? dockPx : 0)
+  // Only the header is reserved, not the dock: by full the docked pills have
+  // faded out (see --sheet-progress) and the page's own action row has taken
+  // their place inside the sheet.
+  const reservedTop = hasFloating ? floatingPx : 0
   const fullPx = Math.round(reservedTop > 0
     ? Math.min(viewportH * FULL_FRACTION, viewportH - reservedTop)
     : viewportH * FULL_FRACTION)
@@ -214,13 +236,29 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
   // both the rAF lerp and the drag move handler so we never round-trip
   // through React state during animation (which would re-render the heavy
   // body subtree on every frame).
+  /*
+   * Floating-header sheets also morph into the station page as they rise:
+   * peek-to-full progress goes out as --sheet-progress (0..1) on the three
+   * elements that change, and their styles read it through calc(). Written
+   * here, with the transform, so it follows the finger frame by frame without
+   * a React render.
+   */
+  const floatingLayerRef = useRef<HTMLDivElement>(null)
+  const washRef = useRef<HTMLDivElement>(null)
   const applyHeight = (h: number) => {
     heightRef.current = h
+    const progress = Math.max(0, Math.min(1, (h - peekPx) / Math.max(1, fullPx - peekPx)))
     if (sheetRef.current) {
       sheetRef.current.style.transform = `translateY(${fullPx - h}px)`
+      sheetRef.current.style.setProperty('--sheet-progress', String(progress))
     }
+    floatingLayerRef.current?.style.setProperty('--sheet-progress', String(progress))
+    // The open map between the header's bottom and the sheet's top. The
+    // header's page white fades across exactly this, so it is solid only
+    // once the sheet has closed the gap.
+    floatingLayerRef.current?.style.setProperty('--sheet-gap', `${Math.max(0, viewportH - h - floatingPx)}px`)
+    washRef.current?.style.setProperty('--sheet-progress', String(progress))
     if (backdropRef.current) {
-      const progress = Math.max(0, Math.min(1, (h - peekPx) / Math.max(1, fullPx - peekPx)))
       backdropRef.current.style.opacity = String(progress * 0.35)
     }
   }
@@ -647,14 +685,21 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
                multiplying the header's pastels over coloured lines read as
                neon. Experimental. */
             <div
+              ref={washRef}
               aria-hidden
               className="fixed inset-0 pointer-events-none mix-blend-multiply transition-opacity duration-300 ease-ios-spring motion-reduce:transition-none"
               style={{
                 zIndex: 'calc(var(--z-index-detail-surface) - 2)',
-                background: lineScrim(floatingHeader.tints, 'wash'),
                 opacity: snap === 'closed' || !floatingHeader.tints.length ? 0 : 0.15
               }}
-            />
+            >
+              {/* Drains as the sheet rises: the page it becomes has no map
+                  behind it to tint. */}
+              <div
+                className="absolute inset-0"
+                style={{ background: lineScrim(floatingHeader.tints, 'wash'), opacity: 'calc(1 - var(--sheet-progress, 0))' }}
+              />
+            </div>
           )
         : null}
       {floatingHeader
@@ -664,21 +709,32 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
                opens, out the moment a close starts. Only the header block
                takes taps; the scrim's fade lets them through to the map. */
             <div
-              className="fixed inset-x-0 top-0 z-detail-surface pointer-events-none transition-[opacity,translate] duration-300 ease-ios-spring motion-reduce:transition-none"
+              ref={floatingLayerRef}
+              className="fixed inset-x-0 top-0 pointer-events-none transition-[opacity,translate] duration-300 ease-ios-spring motion-reduce:transition-none"
               data-floating-header
               style={{
+                // One above the sheet. The sheet's colour layer reaches 48px
+                // above its edge (FEATHER_LIFT_PX), so at full, with the sheet
+                // risen to the header, it would wash over the header's last
+                // line (a two-line name) from underneath.
+                zIndex: 'calc(var(--z-index-detail-surface) + 1)',
                 opacity: snap === 'closed' ? 0 : 1,
                 translate: snap === 'closed' ? '0 -8px' : '0 0',
                 // The name's ink (lineInk), read by `.floating-name-ink`.
                 ...(ink ? { '--name-ink': ink } : {})
               } as React.CSSProperties}
             >
+              {/* The scrim, which drains away as the sheet rises. Its fade
+                  runs 48px past the header, onto the map; at full that same
+                  band would lie over the page's action row, so the whole
+                  scrim goes, not just its colour. */}
               <div
                 aria-hidden
                 className="absolute inset-x-0 top-0"
                 style={{
                   height: floatingPx + SCRIM_FADE_PX,
-                  maskImage: `linear-gradient(to bottom, black calc(100% - ${SCRIM_FADE_PX}px), transparent)`
+                  maskImage: `linear-gradient(to bottom, black calc(100% - ${SCRIM_FADE_PX}px), transparent)`,
+                  opacity: 'calc(1 - var(--sheet-progress, 0))'
                 }}
               >
                 <div className="absolute inset-0" style={{ background: lineScrim([]) }} />
@@ -689,6 +745,22 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
                   style={{ background: lineScrim(floatingHeader.tints), opacity: floatingHeader.tints.length ? 1 : 0 }}
                 />
               </div>
+              {/* In its place, page white rising with the sheet: solid under
+                  the header, then fading out across whatever map is still
+                  showing between the header and the sheet (--sheet-gap). An
+                  edge only belongs where it meets the sheet, so it reaches
+                  down to the sheet and dissolves there; as the gap closes the
+                  fade shrinks to nothing and the white ends exactly at the
+                  header's bottom, where the sheet begins. */}
+              <div
+                aria-hidden
+                className="absolute inset-x-0 top-0 bg-white"
+                style={{
+                  height: `calc(${floatingPx}px + var(--sheet-gap, 0px))`,
+                  maskImage: `linear-gradient(to bottom, black ${floatingPx}px, transparent 100%)`,
+                  opacity: 'var(--sheet-progress, 0)'
+                }}
+              />
               <div
                 ref={floatingRef}
                 className="relative pointer-events-auto px-6 pb-3 pt-[max(1rem,env(safe-area-inset-top))]"
@@ -766,15 +838,28 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
                  pastel (sheetBackground), deepening downward. Its own layer
                  because the fade is a mask, and masking the sheet would clip
                  the dock riding above it. White until the colours arrive. */
-              <div
-                aria-hidden
-                className="absolute inset-x-0 bottom-0 -z-10 pointer-events-none"
-                style={{
-                  top: -FEATHER_LIFT_PX,
-                  background: tint ?? 'white',
-                  maskImage: FEATHER_MASK
-                }}
-              />
+              <>
+                <div
+                  aria-hidden
+                  className="absolute inset-x-0 -z-10 pointer-events-none"
+                  style={{
+                    ...FEATHER_LAYER,
+                    background: tint ?? 'white',
+                    maskImage: FEATHER_MASK
+                  }}
+                />
+                {/* Page white over the tint, rising with the sheet, so at full
+                    it is the station page's white. */}
+                <div
+                  aria-hidden
+                  className="absolute inset-x-0 -z-10 pointer-events-none bg-white"
+                  style={{
+                    ...FEATHER_LAYER,
+                    maskImage: FEATHER_MASK,
+                    opacity: 'var(--sheet-progress, 0)'
+                  }}
+                />
+              </>
             )
           : null}
         {dock
@@ -783,17 +868,37 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
                  drag and snap for free. Hidden while closed: the sheet slides
                  off the bottom, but this would still peek above the edge. */
               <div
-                ref={dockRef}
-                className="absolute inset-x-0 px-4 pb-3 transition-opacity duration-300 ease-ios-spring motion-reduce:transition-none"
+                className={clsx(
+                  'absolute inset-x-0 px-4 transition-opacity duration-300 ease-ios-spring motion-reduce:transition-none',
+                  !floatingHeader && 'pb-3'
+                )}
                 style={{
                   opacity: snap === 'closed' ? 0 : 1,
-                  // Half into the sheet's transparent top strip when there is
-                  // one, so the buttons sit where the map runs into the sheet
-                  // rather than floating above where its colour starts.
-                  bottom: floatingHeader ? `calc(100% - ${SHEET_FADE_PX / 2}px)` : '100%'
+                  // Under a floating header the pills are CENTRED a little
+                  // into the sheet (DOCK_CENTRE_PX below its edge), inside the
+                  // feather where the tint is coming up: half on the map, half
+                  // on the colour. Centred by translating half its own height,
+                  // so it holds whatever the pills measure.
+                  ...(floatingHeader
+                    ? { bottom: `calc(100% - ${DOCK_CENTRE_PX}px)`, translate: '0 50%' }
+                    : { bottom: '100%' })
                 }}
               >
-                {dock}
+                {/* Fades and lifts away as the sheet rises; at full the page's
+                    own action row has opened inside the sheet in its place, so
+                    the pills stop taking taps there. */}
+                <div
+                  style={{
+                    // Gone by halfway; the page row only appears after it
+                    // (StationContent), so the two never show at once.
+                    // Opacity clamps, so going below 0 is harmless.
+                    opacity: 'calc(1 - 2 * var(--sheet-progress, 0))',
+                    translate: '0 calc(var(--sheet-progress, 0) * -8px)',
+                    pointerEvents: snap === 'full' ? 'none' : undefined
+                  }}
+                >
+                  {dock}
+                </div>
               </div>
             )
           : null}
@@ -824,9 +929,21 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
           // touch-action: none on the body too — overflow-y-auto would
           // otherwise let the browser do its own native pan-y scrolling
           // alongside our pointer-driven scroll, double-counting the gesture.
-          style={{ touchAction: 'none' }}
+          //
+          // Under a floating header the body also rises over the (invisible)
+          // drag strip as the sheet morphs into the page: at full that strip
+          // is dead space under the header. The body itself moves, not its
+          // content, because content moved above the body's own top would be
+          // clipped by its overflow. Leaves an equal strip at the sheet's foot,
+          // which the sheet's colour fills.
+          style={{
+            touchAction: 'none',
+            ...(floatingHeader ? { translate: `0 calc(var(--sheet-progress, 0) * -${SHEET_FADE_PX}px)` } : {})
+          }}
         >
-          {children(contentReady)}
+          <SheetSnapContext.Provider value={snap}>
+            {children(contentReady)}
+          </SheetSnapContext.Provider>
         </div>
       </div>
     </>

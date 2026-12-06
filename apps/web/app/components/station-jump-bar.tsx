@@ -30,6 +30,9 @@ function scrollParentOf(node: HTMLElement): HTMLElement | Window {
  *
  * Sticky at `--station-sticky-top`: 0 in the map's surfaces, the measured
  * header height on the standalone page (see routes/station.tsx).
+ * `--jump-bar-top` overrides the bar alone, for content that is translated
+ * (a docked map sheet mid-morph, see StationContent), where only sticky needs
+ * correcting: scrollIntoView already measures the translated position.
  *
  * The highlight follows scroll position, not an IntersectionObserver: the
  * observer's root would differ per host, and "the last section whose top has
@@ -99,7 +102,7 @@ export default function StationJumpBar({ sections }: { sections: JumpSection[] }
     <nav
       ref={barRef}
       aria-label="Lompat ke bagian"
-      className="sticky top-(--station-sticky-top,0px) z-5 -mx-4 px-4 py-2 mt-6 bg-(--jump-bar-bg,white) backdrop-blur-md"
+      className="sticky top-(--jump-bar-top,var(--station-sticky-top,0px)) z-5 -mx-4 px-4 py-2 mt-6 bg-(--jump-bar-bg,white) backdrop-blur-md"
     >
       <ul className="flex flex-row gap-2 overflow-x-auto">
         {sections.map(section => (
