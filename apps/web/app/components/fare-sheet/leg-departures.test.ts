@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FareLegDeparture, FareResultLeg } from '@commute/schemas'
 import type { FareJourney } from '@commute/schemas'
-import { changeAt, journeyClockOf, leaveInLabel, resolveTimedLegs, retimeJourney } from './leg-departures'
+import { changeAt, journeyClockOf, leaveInLabel, resolveTimedLegs, retimeJourney, tileLead } from './leg-departures'
 
 const at = (hhmm: string) => `2026-10-16T${hhmm}:00+07:00`
 const train = (tripId: string, dep: string, arr: string): FareLegDeparture => ({
@@ -289,5 +289,19 @@ describe('leaveInLabel', () => {
   })
   it('stays quiet when it is far off', () => {
     expect(leaveInLabel(at('09:00'), now)).toBeNull()
+  })
+})
+
+describe('tileLead', () => {
+  const now = Date.parse(at('07:08'))
+  it('counts minutes inside the hour', () => {
+    expect(tileLead(at('07:12'), now)).toEqual({ value: '4', unit: 'menit' })
+  })
+  it('says now when it is due or just gone', () => {
+    expect(tileLead(at('07:08'), now)).toEqual({ value: 'Sekarang', unit: null })
+    expect(tileLead(at('07:07'), now)).toEqual({ value: 'Sekarang', unit: null })
+  })
+  it('gives the clock an hour or more out', () => {
+    expect(tileLead(at('08:08'), now)).toEqual({ value: '08.08', unit: null })
   })
 })

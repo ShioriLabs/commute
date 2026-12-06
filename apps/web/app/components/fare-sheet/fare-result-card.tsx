@@ -9,40 +9,17 @@ import LineRoundel from '~/components/line-roundel'
 import TransferIcon from '~/components/transfer-icon'
 import { FARE_GUTTER_CLASS, FARE_RAIL_CENTER_PX, interlinedTrackFill, LINE_COLOR_FALLBACK, RAIL_WIDTH_PX } from '~/components/transit-geometry'
 import { useClock } from '~/hooks/clock'
-import { codeOfLineKey, useLines } from '~/hooks/use-lines'
 import DeparturePicker, { ConnectionNote } from './departure-picker'
 import { JOURNEY_LABELS } from './journey-labels'
 import { estimatedDurationOf, journeysOf, sortJourneyLabels, walkDistanceOf } from './journeys'
-import { changeAt, leaveInLabel, resolveTimedLegs, retimeJourney, type TimedLeg } from './leg-departures'
+import { changeAt, resolveTimedLegs, retimeJourney, type TimedLeg } from './leg-departures'
 import { useJourneyPager } from './journey-pager'
+import { CHANGE_HINT_COPY, JourneyCards, JourneySummary } from './journey-cards'
+import { RideChain, useLegLines } from './journey-chain'
 import RouteBar from './route-bar'
 import { routeBarSegments } from './route-bar-segments'
 
 const operatorName = (code: string) => (OPERATORS as Record<string, { name: string }>)[code as Operator]?.name ?? code
-
-/*
- * A leg's lines, resolved to display identity.
- *
- * Legs carry keys; names and colours live in the dictionary from /operators.
- * On interlined track (the LRT Jabodebek trunk) several service lines run the
- * same leg — any train works, and the primary leads. A leg without
- * `serviceLines` predates the field, so it stands in as its own single service.
- *
- * One resolver for the whole card: the timeline and the route bar were reading
- * the same dictionary through two different shapes, which is how they could
- * have come to disagree about a line's colour on one screen.
- */
-function useLegLines() {
-  const { line: lookupLine } = useLines()
-  return (leg: FareResultRideLeg) =>
-    (leg.serviceLines ?? [{ line: leg.line, headsign: leg.headsign }]).map(ref => ({
-      key: ref.line,
-      code: codeOfLineKey(ref.line),
-      name: lookupLine(ref.line)?.name ?? codeOfLineKey(ref.line),
-      color: lookupLine(ref.line)?.colorCode ?? LINE_COLOR_FALLBACK,
-      headsign: ref.headsign
-    }))
-}
 
 /*
  * The rail running down a timeline row.
@@ -172,10 +149,6 @@ function StopLine({ time, padding = 'py-0.5', children }: { time: string | null 
  * colour, because the ride is the one that knows where its node sits.
  */
 // Why a same-line change is at this stop. Never promise a seat.
-const CHANGE_HINT_COPY: Record<NonNullable<FareResultRideLeg['changeHint']>, string> = {
-  ORIGIN_SEAT: 'Keretanya berangkat dari sini',
-  SAME_PLATFORM: 'Keretanya bakal berangkat dari peron kamu'
-}
 
 const walkRailColor = (leg: FareResultLeg | undefined): string | null => {
   if (leg?.type !== 'TRANSFER') return null
@@ -845,33 +818,6 @@ function TokenLegend({ journeys }: { journeys: FareJourney[] }) {
   )
 }
 
-// The lines ridden, in order, chevron-joined; a shared trunk is one chip ("1 / 6B").
-function RideChain({ journey }: { journey: FareJourney }) {
-  const legLines = useLegLines()
-  const rides = journey.legs.filter((leg): leg is FareResultRideLeg => leg.type === 'RIDE')
-  return (
-    <span className="flex items-center gap-1 flex-wrap justify-end">
-      {rides.map((ride, index) => {
-        const lines = legLines(ride)
-        return (
-          <span key={index} className="inline-flex items-center gap-1">
-            {index > 0 ? <CaretRightIcon weight="bold" aria-hidden className="w-3 h-3 text-slate-400" /> : null}
-            <span className={clsx('inline-flex items-center gap-0.5', lines.length > 1 && 'rounded-full bg-white/80 px-0.5 py-0.5 ring-1 ring-black/5')}>
-              {lines.map((line, i) => (
-                <span key={line.key} className="inline-flex items-center gap-0.5">
-                  {i > 0 ? <span className="text-xs font-bold text-slate-400">/</span> : null}
-                  <LineRoundel size="SM" operator={ride.operator} code={line.code} color={line.color as `#${string}`} />
-                  <span className="sr-only">{line.name}</span>
-                </span>
-              ))}
-            </span>
-          </span>
-        )
-      })}
-    </span>
-  )
-}
-
 /*
  * One option in the list. Leads with when to go ("8 mnt lagi" within the hour,
  * else the clock), after Transit; the lines and fare on the right; where it
@@ -960,7 +906,6 @@ function JourneyDetail({ journey, timed, onPick }: {
   timed: TimedLeg[]
   onPick: (legIndex: number, tripId: string) => void
 }) {
-  const now = useClock()
   // Surcharged transfers (e.g. the Dukuh Atas corridor) aren't ride segments but
   // do contribute to totalFare, so they need their own breakdown rows for the
   // line items to reconcile with the total.
@@ -979,24 +924,9 @@ function JourneyDetail({ journey, timed, onPick }: {
    */
   const rides = journey.legs.filter(leg => leg.type === 'RIDE')
   const start = rides[0]
-  /*
-   * Only when it says something the legs do not.
-   *
-   * On a single-ride journey the strip would repeat that leg's own times
-   * verbatim, one line above them — the same figure twice, which reads as a
-   * rendering bug rather than a summary. With two or more rides the span
-   * genuinely spans something: the waiting and walking between them.
-   */
-  const journeyClock = journey.arrivalAt && rides.length > 1 && start?.type === 'RIDE' && start.departureAt
-    ? { departure: formatClock(start.departureAt), arrival: formatClock(journey.arrivalAt) }
-    : null
-
   const recapDuration = start?.type === 'RIDE' && start.departureAt && journey.arrivalAt
     ? formatDuration(start.departureAt, journey.arrivalAt)
     : estimatedDurationOf(journey)
-
-  // The countdown follows the journey as re-timed by the rider's picks.
-  const leaveIn = start?.type === 'RIDE' && start.departureAt ? leaveInLabel(start.departureAt, now) : null
 
   return (
     <>
@@ -1012,41 +942,7 @@ function JourneyDetail({ journey, timed, onPick }: {
             </p>
           )
         : null}
-      {leaveIn ? <b className="mt-4 px-4 block text-xl tracking-tight">{ leaveIn }</b> : null}
-      {/*
-        * Each time labelled by its own verb, rather than one phrase covering
-        * both: "berangkat sampai tiba" is a gloss nobody says out loud, and the
-        * rest of the timeline speaks in short verb phrases (Pindah kereta,
-        * Transit ke). `figure` stays on the numerals alone so they align with
-        * every other figure on the card.
-        */}
-      {journeyClock
-        ? (
-            <p className={`${leaveIn ? 'mt-1' : 'mt-4'} px-4 text-sm font-semibold text-slate-700`}>
-              {/* The countdown above already says "Berangkat", and the boarding
-                  row carries the departure time; repeating the verb read as
-                  the same fact twice. */}
-              {leaveIn
-                ? (
-                    <>
-                      {'Tiba '}
-                      <span className="figure">{ journeyClock.arrival }</span>
-                    </>
-                  )
-                : (
-                    <>
-                      Berangkat
-                      {' '}
-                      <span className="figure">{ journeyClock.departure }</span>
-                      , tiba
-                      {' '}
-                      <span className="figure">{ journeyClock.arrival }</span>
-                    </>
-                  )}
-            </p>
-          )
-        : null}
-      <JourneyTimeline legs={journey.legs} timed={timed} rideS={journey.estimate?.rideS} onPick={onPick} />
+      <JourneyCards journey={journey} timed={timed} onPick={onPick} />
 
       {/*
         * The journey in one line, after the itinerary that justifies it.
@@ -1135,9 +1031,7 @@ function JourneyPage({ journey }: { journey: FareJourney }) {
   const view = useMemo(() => retimeJourney(journey, timed), [journey, timed])
   return (
     <>
-      {/* Inert: on the detail page this is the journey being read,
-          not one of several being chosen between. */}
-      <JourneyCardFace journey={view} />
+      <JourneySummary journey={view} />
       <JourneyDetail
         journey={view}
         timed={timed}

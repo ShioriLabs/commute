@@ -32,7 +32,7 @@ export function ConnectionNote({ gapS, tight }: { gapS: number, tight: boolean }
  *
  * The last leg has no change to make, so it says when it arrives instead.
  */
-function optionNote(option: LegOption): { text: string, tight: boolean } {
+export function optionNote(option: LegOption): { text: string, tight: boolean } {
   if (option.blocked === 'MISSED') return { text: 'tak terkejar', tight: false }
   if (option.blocked === 'NO_ONWARD') return { text: 'tak tersambung', tight: false }
   if (option.gapToNextS === null) return { text: `tiba ${formatClock(option.departure.arrivalAt)}`, tight: false }
