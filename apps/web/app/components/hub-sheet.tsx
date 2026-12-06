@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { XIcon, ArrowSquareOutIcon } from '@phosphor-icons/react'
 import { HUB_KIND_LABEL } from '@commute/constants'
 import type { Hub } from '@commute/schemas'
@@ -32,9 +32,21 @@ interface HubSheetProps {
   // says whether to float.
   floating?: boolean
   onFloatingHeaderHeight?: (px: number) => void
+  /*
+   * Phone map: the route pill outside the sheet that rides up with it and
+   * becomes this station's OTW. `onFrame` feeds it the sheet's height each
+   * frame; `onDockChange` says whether this sheet has a dock to ride to;
+   * `otwOpen` / `onOtwOpenChange` / `otwTriggerOutside` hand the docked
+   * actions a trigger that lives on the map instead of in the row.
+   */
+  onFrame?: (heightPx: number, progress: number, dockCentreY: number | null) => void
+  onDockChange?: (docked: boolean) => void
+  otwOpen?: boolean
+  onOtwOpenChange?: (open: boolean) => void
+  otwTriggerOutside?: boolean
 }
 
-export default function HubSheet({ slug, initialMemberId, onClose, onDismissStart, onSelectDeparture, onIsolateLine, floating, onFloatingHeaderHeight }: HubSheetProps) {
+export default function HubSheet({ slug, initialMemberId, onClose, onDismissStart, onSelectDeparture, onIsolateLine, floating, onFloatingHeaderHeight, onFrame, onDockChange, otwOpen, onOtwOpenChange, otwTriggerOutside }: HubSheetProps) {
   const open = !!slug
   const { hub } = useHub(slug)
   const place = hub && isPlaceHub(hub.kind) ? hub : null
@@ -76,6 +88,10 @@ export default function HubSheet({ slug, initialMemberId, onClose, onDismissStar
   // member list) has no one station to act on, so nothing docks.
   const isDesktop = useIsDesktop()
   const docked = !!floating && !isDesktop && !!selection
+  // A plain member-list hub has no dock: the map's pill stays put for it.
+  useEffect(() => {
+    onDockChange?.(docked && open)
+  }, [docked, open, onDockChange])
 
   return (
     <DetailSurface
@@ -83,9 +99,17 @@ export default function HubSheet({ slug, initialMemberId, onClose, onDismissStar
       onClose={onClose}
       onDismissStart={onDismissStart}
       ariaLabel="Detail stasiun terintegrasi"
+      onFrame={onFrame}
       floatingHeader={floating ? { tints } : undefined}
       dock={docked && selection
-        ? <StationActions variant="dock" stationId={selection.member.id} onSelectDeparture={handleSelectDeparture} />
+        ? (
+            <StationActions
+              variant="dock"
+              stationId={selection.member.id}
+              onSelectDeparture={handleSelectDeparture}
+              {...(otwTriggerOutside ? { otwOpen: !!otwOpen, onOtwOpenChange, hideTrigger: true } : {})}
+            />
+          )
         : undefined}
       onFloatingHeaderHeight={onFloatingHeaderHeight}
       header={(close) => {

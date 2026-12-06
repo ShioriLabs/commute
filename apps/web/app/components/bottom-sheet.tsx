@@ -97,6 +97,16 @@ export interface BottomSheetProps {
    * floating header. SidePane ignores it; the desktop pane keeps them inline.
    */
   dock?: ReactNode
+  /*
+   * Called on every frame the sheet moves (drag, lerp, wheel) with its visible
+   * height, its peek-to-full progress and, when it has one, the dock's
+   * measured vertical centre on screen; imperatively, no React render. For
+   * something outside the sheet that has to travel with it frame for frame,
+   * like the map's route pill riding up to become the station's OTW: it lines
+   * itself up with the MEASURED dock rather than recomputing where the dock
+   * should be, so no size assumption can put the two out of step.
+   */
+  onFrame?: (heightPx: number, progress: number, dockCentreY: number | null) => void
 }
 
 // How far the scrim runs past the header before it has faded out.
@@ -145,7 +155,7 @@ const FEATHER_MASK = `linear-gradient(to bottom, ${EASED_ALPHA
   .map(([at, alpha]) => `rgb(0 0 0 / ${alpha}) ${Math.round(at * FEATHER_PX)}px`)
   .join(', ')})`
 
-export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, initialSnap, header, children, floatingHeader, onFloatingHeaderHeight, dock }: BottomSheetProps) {
+export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, initialSnap, header, children, floatingHeader, onFloatingHeaderHeight, dock, onFrame }: BottomSheetProps) {
   // Snap state controlled by parent open/close; persists open height across renders.
   const [snap, setSnap] = useState<SnapState>('closed')
   const [viewportH, setViewportH] = useState(0)
@@ -244,9 +254,29 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
    * a React render.
    */
   const floatingLayerRef = useRef<HTMLDivElement>(null)
+  // Ref-mirrored so the per-frame call always reaches the latest handler
+  // without it being a dependency of anything.
+  const dockSlotRef = useRef<HTMLDivElement>(null)
+  const onFrameRef = useRef(onFrame)
+  useEffect(() => {
+    onFrameRef.current = onFrame
+  })
   const washRef = useRef<HTMLDivElement>(null)
+  /*
+   * The geometry applyHeight places the sheet with, read through a ref. The
+   * open/snap lerp's rAF loop captures applyHeight once, when it starts, and
+   * runs on that copy until it lands. If the floating header grows meanwhile
+   * (the name and crowd badge arriving), `full` shrinks, and a copy still
+   * holding the old value placed the sheet that much too low until the next
+   * render corrected it: a visible jump when the content resolved, on slower
+   * devices where the lerp hadn't landed yet. Reading the current values
+   * here keeps even an early copy right.
+   */
+  const geometryRef = useRef({ peekPx, fullPx, viewportH, floatingPx, open })
+  geometryRef.current = { peekPx, fullPx, viewportH, floatingPx, open }
   const applyHeight = (h: number) => {
     heightRef.current = h
+    const { peekPx, fullPx, viewportH, floatingPx, open } = geometryRef.current
     const progress = Math.max(0, Math.min(1, (h - peekPx) / Math.max(1, fullPx - peekPx)))
     if (sheetRef.current) {
       sheetRef.current.style.transform = `translateY(${fullPx - h}px)`
@@ -260,6 +290,15 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
     washRef.current?.style.setProperty('--sheet-progress', String(progress))
     if (backdropRef.current) {
       backdropRef.current.style.opacity = String(progress * 0.35)
+    }
+    // Only while open: every sheet on the map stays mounted, and a closed one
+    // re-applies its 0 height on each render, which would read as "this sheet
+    // is at 0" to whatever is riding on a different, open one.
+    if (open && onFrameRef.current) {
+      // Read after the transform write above: transform-only, so nothing has
+      // to be laid out again to answer.
+      const dock = dockSlotRef.current?.getBoundingClientRect()
+      onFrameRef.current(h, progress, dock ? dock.top + dock.height / 2 : null)
     }
   }
 
@@ -871,6 +910,7 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
                  drag and snap for free. Hidden while closed: the sheet slides
                  off the bottom, but this would still peek above the edge. */
               <div
+                ref={dockSlotRef}
                 className={clsx(
                   'absolute inset-x-0 px-4 transition-opacity duration-300 ease-ios-spring motion-reduce:transition-none',
                   !floatingHeader && 'pb-3'

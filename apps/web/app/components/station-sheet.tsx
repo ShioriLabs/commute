@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { usePaneStack } from './pane-stack/context'
 import { XIcon, ArrowSquareOutIcon, ArrowLeftIcon } from '@phosphor-icons/react'
 import DetailSurface from './detail-surface'
@@ -27,11 +27,23 @@ interface StationSheetProps {
    */
   floatingTints?: readonly string[]
   onFloatingHeaderHeight?: (px: number) => void
+  /*
+   * Phone map: the route pill outside the sheet that rides up with it and
+   * becomes this station's OTW. `onFrame` feeds it the sheet's height each
+   * frame; `onDockChange` says whether this sheet has a dock to ride to;
+   * `otwOpen` / `onOtwOpenChange` / `otwTriggerOutside` hand the docked
+   * actions a trigger that lives on the map instead of in the row.
+   */
+  onFrame?: (heightPx: number, progress: number, dockCentreY: number | null) => void
+  onDockChange?: (docked: boolean) => void
+  otwOpen?: boolean
+  onOtwOpenChange?: (open: boolean) => void
+  otwTriggerOutside?: boolean
   // Map-only: isolate a line on the map. Closes the sheet on the way, like the
   // departure action, so the isolate it just produced is actually visible.
 }
 
-export default function StationSheet({ operator, code, onClose, onDismissStart, onSelectDeparture, onIsolateLine, floatingTints, onFloatingHeaderHeight }: StationSheetProps) {
+export default function StationSheet({ operator, code, onClose, onDismissStart, onSelectDeparture, onIsolateLine, floatingTints, onFloatingHeaderHeight, onFrame, onDockChange, otwOpen, onOtwOpenChange, otwTriggerOutside }: StationSheetProps) {
   const open = !!(operator && code)
 
   // The surface unmounts the instant `open` flips false, so closing via the
@@ -77,6 +89,9 @@ export default function StationSheet({ operator, code, onClose, onDismissStart, 
    */
   const isDesktop = useIsDesktop()
   const docked = !!floatingTints && !isDesktop
+  useEffect(() => {
+    onDockChange?.(docked && open)
+  }, [docked, open, onDockChange])
 
   return (
     <DetailSurface
@@ -84,9 +99,17 @@ export default function StationSheet({ operator, code, onClose, onDismissStart, 
       onClose={onClose}
       onDismissStart={onDismissStart}
       ariaLabel="Detail stasiun"
+      onFrame={onFrame}
       floatingHeader={floatingTints ? { tints: floatingTints } : undefined}
       dock={docked && operator && code
-        ? <StationActions variant="dock" stationId={`${operator}-${code}`} onSelectDeparture={handleSelectDeparture} />
+        ? (
+            <StationActions
+              variant="dock"
+              stationId={`${operator}-${code}`}
+              onSelectDeparture={handleSelectDeparture}
+              {...(otwTriggerOutside ? { otwOpen: !!otwOpen, onOtwOpenChange, hideTrigger: true } : {})}
+            />
+          )
         : undefined}
       onFloatingHeaderHeight={onFloatingHeaderHeight}
       header={(close) => {

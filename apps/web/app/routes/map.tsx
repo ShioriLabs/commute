@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useNavigationType, useSearchParams } from 'react-router'
-import { XIcon, InfoIcon, CornersInIcon, ReceiptIcon } from '@phosphor-icons/react'
+import { XIcon, InfoIcon, CornersInIcon, NavigationArrowIcon } from '@phosphor-icons/react'
 import useSWR from 'swr'
 import LineRoundel from '~/components/line-roundel'
 import LineSheet from '~/components/line-sheet'
@@ -143,6 +143,14 @@ const FLOATING_HEADER_FALLBACK_PX = 104
 // the peek. Fixed rather than measured: one row of fixed buttons, needed
 // before the sheet has rendered.
 const DOCK_RESERVE_PX = 8
+/*
+ * How far the route pill sits below where it rides to. At rest its centre is
+ * 16px (bottom-4) plus half its 44px height above the viewport's foot; on a
+ * docked sheet the OTW centre is 16px into the sheet (DOCK_CENTRE_PX). So for a
+ * sheet `h` tall the pill rises by `h - 54` once the sheet has reached it, and
+ * not before.
+ */
+const PILL_RIDE_OFFSET_PX = 16 + 22 + 16
 // Viewport padding around the fitted route bounds.
 const FIT_BOUNDS_PAD_CSS_PX = 48
 
@@ -306,6 +314,62 @@ function debugSegmentsToModel(segments: RouteSegment[]): RouteOverlayModel {
     overlay: { segments, pins: [] },
     bbox: segments.length > 0 ? { minX, minY, maxX, maxY } : { minX: 0, minY: 0, maxX: 0, maxY: 0 }
   }
+}
+
+/*
+ * The phone map's primary action: OTW. On the open map it plans a route
+ * (the fare sheet); on an open station it is that station's OTW, the same
+ * pill having ridden up with the sheet (see handlePillFrame). One word for
+ * both on purpose: "go somewhere" and "go from or to here" are one idea, and
+ * a label that stays put is what makes the ride read as one object.
+ *
+ * Only the accessible name changes, to say what a tap does in each place.
+ * `--pill-fade` is written per frame by the map while it rides; `hidden` is
+ * the Dari Sini / Ke Sini row taking its place.
+ */
+function RoutePill({ otw, hidden, onClick }: { otw: boolean, hidden: boolean, onClick: () => void }) {
+  /*
+   * Hiding is the dock row's slide (StationActions), so the pill moves as one
+   * with the pin beside it: up and out through the top edge when OTW opens
+   * its choices, back down the same way when they close. Same distance (its
+   * height plus the 0.5rem gap), curve and timings as the row.
+   *
+   * The slot crops its TOP edge only, as the row's clip does for the pin: the
+   * pill vanishes through it rather than being seen rising above its place.
+   * The bottom and sides stay open, so the shadow below is never cut, and the
+   * crop can simply stay on.
+   */
+  const EASE = 'var(--ease-ios-spring)'
+  return (
+    <div style={{ clipPath: 'inset(0 -24px -24px)' }}>
+      <div
+        className="motion-reduce:transition-none!"
+        style={{
+          translate: hidden ? '0 calc(-100% - 0.5rem)' : '0 0',
+          opacity: hidden ? 0 : 1,
+          transition: hidden
+            ? `translate 300ms ${EASE}, opacity 150ms ${EASE} 90ms`
+            : `translate 300ms ${EASE}, opacity 200ms ${EASE}`,
+          pointerEvents: hidden ? 'none' : undefined
+        }}
+      >
+        <button
+          type="button"
+          onClick={onClick}
+          aria-label={otw ? 'OTW dari atau ke stasiun ini' : 'Cek rute dan tarif'}
+          tabIndex={hidden ? -1 : undefined}
+          // h-11 without a matching w-11: the label sets the width, but the
+          // 44px tap-target minimum the circles document still holds.
+          className="rounded-full bg-brand text-white shadow-lg h-11 pl-4 pr-5 flex items-center gap-2 cursor-pointer font-bold text-sm transition-[scale] duration-150 ease-out active:scale-[0.98]"
+          // The ride's per-frame fade (handlePillFrame), never transitioned.
+          style={{ opacity: 'var(--pill-fade, 1)' }}
+        >
+          <NavigationArrowIcon weight="bold" mirrored className="w-5 h-5" />
+          OTW
+        </button>
+      </div>
+    </div>
+  )
 }
 
 export default function MapPage() {
@@ -871,6 +935,108 @@ export default function MapPage() {
   const [openLineKey, setOpenLineKey] = useState<string | null>(null)
   // Measured height of the phone's floating station/line header; see clampInsetT.
   const [floatingHeaderPx, setFloatingHeaderPx] = useState(0)
+  /*
+   * The phone's OTW pill (plan a route) becomes the open station's OTW: it
+   * rides up on a docked sheet and acts for that station.
+   * - dockActive: a sheet with a dock is open (StationSheet, or HubSheet with
+   *   a side selected), so the pill is the station's OTW
+   * - riding: the pill is off its resting spot, so it must stay above the
+   *   sheet; outlives dockActive while the closing sheet carries it back down
+   * - otwOpen: its Dari Sini / Ke Sini choices are showing in the dock
+   */
+  const [dockActive, setDockActive] = useState(false)
+  const [riding, setRiding] = useState(false)
+  const [otwOpen, setOtwOpen] = useState(false)
+  const pillWrapRef = useRef<HTMLDivElement>(null)
+  const ridingRef = useRef(false)
+  const dockActiveRef = useRef(false)
+  // The sheet's latest frame, kept even while not riding, so the pill can
+  // catch up at once when the dock turns active between frames (the sheet's
+  // lerp may already have parked by then and send no more).
+  const lastFrameRef = useRef<{ h: number, progress: number, dockCentreY: number | null }>({ h: 0, progress: 0, dockCentreY: null })
+  // The translate last written, so the pill's resting centre can be read back
+  // from its current box.
+  const pillTranslateRef = useRef(0)
+  // A new selection, or none, starts with the choices closed.
+  useEffect(() => {
+    setOtwOpen(false)
+  }, [selectedStation, selectedHubSlug])
+  /*
+   * Fed by the docked sheet every frame it moves, imperatively (BottomSheet
+   * onFrame), so the pill travels with the sheet frame for frame without a
+   * React render. Fades like the docked pills (1 - 2p), so by halfway to full
+   * the page's own action row has taken over.
+   */
+  /*
+   * Line the pill's centre up with the dock's measured centre. Both are read
+   * from the screen, so the pill follows the pin exactly whatever either one
+   * measures. The constant is only the fallback for a frame without a dock to
+   * measure (the sheet gone, easing home). Never below its resting spot.
+   */
+  const placePill = useCallback((h: number, progress: number, dockCentreY: number | null) => {
+    const wrap = pillWrapRef.current
+    if (!wrap) return
+    let target: number
+    if (dockCentreY !== null) {
+      const box = wrap.getBoundingClientRect()
+      const restCentreY = box.top + box.height / 2 - pillTranslateRef.current
+      target = dockCentreY - restCentreY
+    } else {
+      target = PILL_RIDE_OFFSET_PX - h
+    }
+    const translate = Math.min(0, target)
+    pillTranslateRef.current = translate
+    wrap.style.translate = `0 ${translate}px`
+    wrap.style.setProperty('--pill-fade', String(Math.max(0, 1 - 2 * progress)))
+  }, [])
+  const lastFrameAtRef = useRef(0)
+  const handlePillFrame = useCallback((h: number, progress: number, dockCentreY: number | null) => {
+    lastFrameRef.current = { h, progress, dockCentreY }
+    lastFrameAtRef.current = performance.now()
+    if (!ridingRef.current) return
+    placePill(h, progress, dockCentreY)
+    // Back on its spot with the sheet gone: stop riding, drop under the
+    // sheets. Only once the dock has gone, i.e. while CLOSING: an opening
+    // sheet also starts from 0.
+    if (h <= 0.5 && !dockActiveRef.current) {
+      ridingRef.current = false
+      setRiding(false)
+    }
+  }, [placePill])
+  useEffect(() => {
+    dockActiveRef.current = dockActive
+    if (dockActive) {
+      ridingRef.current = true
+      setRiding(true)
+      placePill(lastFrameRef.current.h, lastFrameRef.current.progress, lastFrameRef.current.dockCentreY)
+    }
+  }, [dockActive, placePill])
+  /*
+   * A sheet reporting its dock gone. Usually the pill is already home: a
+   * normal close animates the sheet down and its frames carry the pill with
+   * it. But some exits remove the sheet outright, with no frames to follow:
+   * opening a line from its card, or switching to a hub. Then the pill is
+   * left where the sheet last was, so it eases itself home on the same curve.
+   */
+  const handleDockChange = useCallback((docked: boolean) => {
+    setDockActive(docked)
+    if (docked) return
+    // Wait a beat before deciding: a sheet removed mid-close may have sent a
+    // frame just now, while one really closing keeps sending them.
+    window.setTimeout(() => {
+      const wrap = pillWrapRef.current
+      const stale = performance.now() - lastFrameAtRef.current > 100
+      if (!wrap || !ridingRef.current || !stale || dockActiveRef.current) return
+      wrap.style.transition = 'translate 300ms var(--ease-ios-spring)'
+      placePill(0, 0, null)
+      window.setTimeout(() => {
+        wrap.style.transition = ''
+        if (dockActiveRef.current) return
+        ridingRef.current = false
+        setRiding(false)
+      }, 300)
+    }, 150)
+  }, [placePill])
   const detailSurfaceOpen = isSurfaceOpen({
     station: selectedStation,
     hubSlug: selectedHubSlug,
@@ -3221,8 +3387,9 @@ export default function MapPage() {
                 * accent fill is the same argument SheetButton's `accent` prop makes
                 * for the home rail: the one action most people came for has to be
                 * visibly the primary one rather than one of several identical
-                * surfaces. The label is desktop's, so both form factors name the
-                * job in the same words.
+                * surfaces. It reads OTW, the same word as a station's OTW, which
+                * it becomes when a station opens (RoutePill); desktop's rail pill
+                * keeps "Cek rute dan tarif".
                 *
                 * Opaque, so no backdrop-blur: there is nothing to see through.
                 *
@@ -3232,13 +3399,26 @@ export default function MapPage() {
                 */}
               {!(routePair.fromId && routePair.toId) && (
                 <div
-                  className="map-chrome-enter absolute bottom-4 left-4 z-map-chrome"
-                  style={{ animationDelay: staggerDelay(3, MAP_CHROME_STAGGER) }}
+                  ref={pillWrapRef}
+                  className={clsx('map-chrome-enter absolute bottom-4 left-4', !riding && 'z-map-chrome')}
+                  style={{
+                    animationDelay: staggerDelay(3, MAP_CHROME_STAGGER),
+                    // Above the sheet while it rides on one; `translate` (set per
+                    // frame) is its own property, so it composes with the
+                    // entrance's transform instead of fighting it.
+                    ...(riding ? { zIndex: 'calc(var(--z-index-detail-surface) + 1)' } : {})
+                  }}
                 >
-                  <button
-                    type="button"
+                  <RoutePill
+                    otw={dockActive}
+                    hidden={otwOpen}
                     onClick={() => {
                       haptic()
+                      if (dockActive) {
+                        // The station's OTW: its choices open in the dock.
+                        setOtwOpen(true)
+                        return
+                      }
                       // Cancel a half-finished origin pick: the sheet is a second way to
                       // set the same pair, and leaving the mode armed behind it would make
                       // the next station tap do something the rider no longer expects.
@@ -3247,13 +3427,7 @@ export default function MapPage() {
                       // peek at and the next act is picking a station.
                       openFareSheet('full')
                     }}
-                    // h-11 without a matching w-11: the label sets the width, but the
-                    // 44px tap-target minimum the circles document still holds.
-                    className="rounded-full bg-brand text-white shadow-lg h-11 pl-4 pr-5 flex items-center gap-2 cursor-pointer font-bold text-sm transition-transform duration-150 ease-out active:scale-[0.98]"
-                  >
-                    <ReceiptIcon weight="bold" className="w-5 h-5" />
-                    <span>Cek rute dan tarif</span>
-                  </button>
+                  />
                 </div>
               )}
 
@@ -3511,6 +3685,11 @@ export default function MapPage() {
         <StationSheet
           operator={selectedStation?.operator ?? null}
           code={selectedStation?.code ?? null}
+          onFrame={handlePillFrame}
+          onDockChange={handleDockChange}
+          otwOpen={otwOpen}
+          onOtwOpenChange={setOtwOpen}
+          otwTriggerOutside={!(routePair.fromId && routePair.toId)}
           floatingTints={stationTints}
           onFloatingHeaderHeight={setFloatingHeaderPx}
           onClose={() => setSelectedStation(null)}
@@ -3521,6 +3700,8 @@ export default function MapPage() {
           // spotlight is already animating in.
           onDismissStart={() => {
             beginSurfaceDismiss()
+            // The pill turns back into the route button as it rides down.
+            setDockActive(false)
             if (!selectedHubSlug) beginSpotlightExit()
           }}
         />
@@ -3553,6 +3734,11 @@ export default function MapPage() {
 
         <HubSheet
           slug={selectedHubSlug}
+          onFrame={handlePillFrame}
+          onDockChange={handleDockChange}
+          otwOpen={otwOpen}
+          onOtwOpenChange={setOtwOpen}
+          otwTriggerOutside={!(routePair.fromId && routePair.toId)}
           floating
           onFloatingHeaderHeight={setFloatingHeaderPx}
           initialMemberId={selectedHubMember}
@@ -3561,6 +3747,7 @@ export default function MapPage() {
           onClose={() => setSelectedHubSlug(null)}
           onDismissStart={() => {
             beginSurfaceDismiss()
+            setDockActive(false)
             if (!selectedStation) beginSpotlightExit()
           }}
         />

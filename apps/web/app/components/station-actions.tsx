@@ -25,6 +25,15 @@ interface Props {
    * clip would cut off.
    */
   variant?: 'page' | 'dock'
+  /*
+   * Controlled OTW, for when the trigger lives outside: the phone map's route
+   * pill rides up with the sheet and becomes this station's OTW
+   * (`hideTrigger`), so the row draws no OTW button of its own, only the pin,
+   * and the choices open when the map says so. Uncontrolled everywhere else.
+   */
+  otwOpen?: boolean
+  onOtwOpenChange?: (open: boolean) => void
+  hideTrigger?: boolean
 }
 
 /*
@@ -42,14 +51,21 @@ interface Props {
  * it moves. The row out of view is `inert`, so neither a tab nor a screen
  * reader can land on buttons nobody can see.
  */
-export default function StationActions({ stationId, onSelectDeparture, extra, save = true, variant = 'page' }: Props) {
-  const [otwOpen, setOtwOpen] = useState(false)
+export default function StationActions({ stationId, onSelectDeparture, extra, save = true, variant = 'page', otwOpen: otwOpenProp, onOtwOpenChange, hideTrigger = false }: Props) {
+  const [otwOpenState, setOtwOpenState] = useState(false)
+  const controlled = otwOpenProp !== undefined
+  const otwOpen = controlled ? otwOpenProp : otwOpenState
+  const setOtwOpen = useCallback((open: boolean) => {
+    if (controlled) onOtwOpenChange?.(open)
+    else setOtwOpenState(open)
+  }, [controlled, onOtwOpenChange])
   const [saved, setSaved] = useState(false)
   const dock = variant === 'dock'
 
-  // A different station (a hub switching sides) starts closed and re-reads its pin.
+  // A different station (a hub switching sides) starts closed and re-reads its
+  // pin. A controlled owner resets its own open state.
   useEffect(() => {
-    setOtwOpen(false)
+    setOtwOpenState(false)
     setSaved(stationId ? readSavedStations().includes(stationId) : false)
   }, [stationId])
 
@@ -65,7 +81,7 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
   // Docked over the map they are pills: lighter objects floating on the map
   // than the page's full-width blocks. The page keeps its rounded blocks.
   const shape = dock ? 'rounded-full py-3' : 'rounded-xl p-4'
-  const otwButton = canOtw
+  const otwButton = canOtw && !hideTrigger
     ? (
         <button
           type="button"
