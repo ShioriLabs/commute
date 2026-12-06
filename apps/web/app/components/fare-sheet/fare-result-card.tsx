@@ -763,7 +763,8 @@ export function JourneyCardFace({ journey, onSelect }: {
 
   if (!onSelect) {
     return (
-      <div className={`${plate} bg-white`} style={{ '--plate-ground': 'var(--color-white)' } as CSSProperties}>
+      // The detail page's plate: the same box as the pair card and option rows, so it takes the sheet's tint.
+      <div className="rounded-xl border-2 border-stone-200/40 bg-stone-100/80 px-4 py-4" style={{ '--plate-ground': 'var(--color-stone-100)' } as CSSProperties}>
         { body }
       </div>
     )
@@ -782,6 +783,69 @@ export function JourneyCardFace({ journey, onSelect }: {
       style={{ '--plate-ground': 'var(--color-stone-100)' } as CSSProperties}
     >
       { body }
+    </button>
+  )
+}
+
+/*
+ * One option in the list: what it takes, when, the shape, what it costs, why
+ * it's here. The counts and headsign wait on the detail page's full plate.
+ */
+function JourneyOptionRow({ journey, onSelect }: { journey: FareJourney, onSelect: () => void }) {
+  const legLines = useLegLines()
+  const labels = sortJourneyLabels(journey.labels).slice(0, 2)
+  const lastTrain = journey.legs.some(leg => leg.type === 'RIDE' && leg.lastService)
+  const boarding = journey.legs.find(leg => leg.type === 'RIDE' && leg.departureAt)
+  const boardsAt = boarding?.type === 'RIDE' ? boarding.departureAt : undefined
+  const duration = boardsAt && journey.arrivalAt
+    ? formatDuration(boardsAt, journey.arrivalAt)
+    : estimatedDurationOf(journey)
+  const fareText = journey.totalFare !== null ? formatRupiah(journey.totalFare) : null
+
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className="w-full text-left px-4 py-3 cursor-pointer transition-colors hover:bg-stone-100"
+      style={{ '--plate-ground': 'var(--color-stone-100)' } as CSSProperties}
+    >
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="figure text-lg font-bold tracking-tight shrink-0 tabular-nums">
+          {duration ?? fareText ?? `transit ${journey.transferCount}x`}
+        </span>
+        {boardsAt
+          ? (
+              <span className="figure text-sm font-semibold text-slate-500 shrink-0 tabular-nums">
+                {formatClock(boardsAt)}
+                {journey.arrivalAt
+                  ? (
+                      <>
+                        <span className="text-slate-400">{' → '}</span>
+                        {formatClock(journey.arrivalAt)}
+                      </>
+                    )
+                  : null}
+              </span>
+            )
+          : null}
+      </div>
+      <div className="mt-2">
+        <RouteBar segments={routeBarSegments(journey.legs, leg => legLines(leg))} />
+      </div>
+      <div className="mt-2 flex items-baseline justify-between gap-2">
+        <span className="figure text-sm font-bold text-slate-700 shrink-0">
+          {fareText ?? 'Tarif tidak tersedia'}
+        </span>
+        {lastTrain || labels.length > 0
+          ? (
+              <span className="ml-auto text-xs font-bold truncate min-w-0 text-right">
+                {lastTrain ? <span className="text-amber-700">Kereta terakhir</span> : null}
+                {lastTrain && labels.length > 0 ? <span className="text-slate-400">{' · '}</span> : null}
+                <span className="text-rose-700">{labels.map(label => JOURNEY_LABELS[label]).join(' · ')}</span>
+              </span>
+            )
+          : null}
+      </div>
     </button>
   )
 }
@@ -1087,10 +1151,10 @@ export default function FareResultCard({
       <div ref={pageFadeRef} className="content-fade">
         {showing === 'options'
           ? (
-              <ul className="mt-2 flex flex-col gap-2">
+              <ul className="mt-2 rounded-xl border-2 border-stone-200/40 bg-stone-100/80 divide-y-2 divide-stone-200/60 overflow-hidden">
                 {journeys.map((option, index) => (
                   <li key={index}>
-                    <JourneyCardFace
+                    <JourneyOptionRow
                       journey={option}
                       onSelect={() => select(index)}
                     />
