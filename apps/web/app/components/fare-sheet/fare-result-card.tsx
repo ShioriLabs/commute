@@ -1,7 +1,8 @@
-import type { FareJourney, FareResult, FareResultLeg, FareResultRideLeg, FareResultTransferLeg, TripResult } from '@commute/schemas'
+import type { FareJourney, FareJourneyLabel, FareResult, FareResultLeg, FareResultRideLeg, FareResultTransferLeg, TripResult } from '@commute/schemas'
 import { OPERATORS, type Operator } from '@commute/constants'
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from 'react'
-import { CaretDownIcon, CaretLeftIcon, CaretRightIcon, PersonSimpleWalkIcon, TicketIcon } from '@phosphor-icons/react'
+import { ArmchairIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, CoinsIcon, LightningIcon, MoonIcon, PersonSimpleWalkIcon, TicketIcon } from '@phosphor-icons/react'
+import clsx from 'clsx'
 import { formatClock, formatDuration, formatEstimate, formatKm, formatRupiah } from 'utils/format'
 import { formatPlatformCode, joinLabels, shortStationName } from 'utils/labels'
 import LineRoundel from '~/components/line-roundel'
@@ -788,19 +789,112 @@ export function JourneyCardFace({ journey, onSelect }: {
 }
 
 /*
- * One option in the list: what it takes, when, the shape, what it costs, why
- * it's here. The counts and headsign wait on the detail page's full plate.
+ * The "why" as glyph tokens, after JR East's 早/楽/安. Named once by the legend
+ * above the list, and on each token for screen readers.
+ */
+const LABEL_TOKENS: Record<FareJourneyLabel, { icon: ReactNode, bg: string }> = {
+  CHEAPEST: { icon: <CoinsIcon weight="fill" />, bg: 'bg-amber-400' },
+  FEWEST_CHANGES: { icon: <ArmchairIcon weight="fill" />, bg: 'bg-emerald-500' },
+  LEAST_WALKING: { icon: <PersonSimpleWalkIcon weight="fill" />, bg: 'bg-sky-500' },
+  SHORTEST_WAIT: { icon: <LightningIcon weight="fill" />, bg: 'bg-violet-500' }
+}
+const LAST_TRAIN_TOKEN = { icon: <MoonIcon weight="fill" />, bg: 'bg-amber-700', name: 'Kereta terakhir' }
+
+function Token({ icon, bg, name, small = false }: { icon: ReactNode, bg: string, name?: string, small?: boolean }) {
+  return (
+    <span
+      title={name}
+      aria-label={name}
+      role={name ? 'img' : undefined}
+      className={clsx(
+        'shrink-0 rounded-full text-white flex items-center justify-center',
+        small ? 'w-4 h-4 [&_svg]:w-2.5 [&_svg]:h-2.5' : 'w-6 h-6 [&_svg]:w-3.5 [&_svg]:h-3.5',
+        bg
+      )}
+    >
+      {icon}
+    </span>
+  )
+}
+
+const isLastTrain = (journey: FareJourney) => journey.legs.some(leg => leg.type === 'RIDE' && leg.lastService)
+
+// Names only the tokens this answer uses, once, above the list.
+function TokenLegend({ journeys }: { journeys: FareJourney[] }) {
+  const used = new Set(journeys.flatMap(journey => journey.labels))
+  const lastTrain = journeys.some(isLastTrain)
+  const labels = (Object.keys(LABEL_TOKENS) as FareJourneyLabel[]).filter(label => used.has(label))
+  if (!labels.length && !lastTrain) return null
+  return (
+    <p className="px-4 pb-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-slate-500" aria-hidden>
+      {lastTrain
+        ? (
+            <span className="inline-flex items-center gap-1">
+              <Token {...LAST_TRAIN_TOKEN} name={undefined} small />
+              {LAST_TRAIN_TOKEN.name}
+            </span>
+          )
+        : null}
+      {labels.map(label => (
+        <span key={label} className="inline-flex items-center gap-1">
+          <Token {...LABEL_TOKENS[label]} small />
+          {JOURNEY_LABELS[label]}
+        </span>
+      ))}
+    </p>
+  )
+}
+
+// The lines ridden, in order, chevron-joined; a shared trunk is one chip ("1 / 6B").
+function RideChain({ journey }: { journey: FareJourney }) {
+  const legLines = useLegLines()
+  const rides = journey.legs.filter((leg): leg is FareResultRideLeg => leg.type === 'RIDE')
+  return (
+    <span className="flex items-center gap-1 flex-wrap justify-end">
+      {rides.map((ride, index) => {
+        const lines = legLines(ride)
+        return (
+          <span key={index} className="inline-flex items-center gap-1">
+            {index > 0 ? <CaretRightIcon weight="bold" aria-hidden className="w-3 h-3 text-slate-400" /> : null}
+            <span className={clsx('inline-flex items-center gap-0.5', lines.length > 1 && 'rounded-full bg-white/80 px-0.5 py-0.5 ring-1 ring-black/5')}>
+              {lines.map((line, i) => (
+                <span key={line.key} className="inline-flex items-center gap-0.5">
+                  {i > 0 ? <span className="text-xs font-bold text-slate-400">/</span> : null}
+                  <LineRoundel size="SM" operator={ride.operator} code={line.code} color={line.color as `#${string}`} />
+                  <span className="sr-only">{line.name}</span>
+                </span>
+              ))}
+            </span>
+          </span>
+        )
+      })}
+    </span>
+  )
+}
+
+/*
+ * One option in the list. Leads with when to go ("8 mnt lagi" within the hour,
+ * else the clock), after Transit; the lines and fare on the right; where it
+ * boards and the later trains, after Citymapper; transfers and the "why"
+ * tokens at the foot. Counts and the route bar live on the detail page.
  */
 function JourneyOptionRow({ journey, onSelect }: { journey: FareJourney, onSelect: () => void }) {
-  const legLines = useLegLines()
-  const labels = sortJourneyLabels(journey.labels).slice(0, 2)
-  const lastTrain = journey.legs.some(leg => leg.type === 'RIDE' && leg.lastService)
-  const boarding = journey.legs.find(leg => leg.type === 'RIDE' && leg.departureAt)
-  const boardsAt = boarding?.type === 'RIDE' ? boarding.departureAt : undefined
+  const now = useClock()
+  const labels = sortJourneyLabels(journey.labels)
+  const lastTrain = isLastTrain(journey)
+  const rides = journey.legs.filter((leg): leg is FareResultRideLeg => leg.type === 'RIDE')
+  const boardsAt = rides.find(leg => leg.departureAt)?.departureAt
   const duration = boardsAt && journey.arrivalAt
     ? formatDuration(boardsAt, journey.arrivalAt)
     : estimatedDurationOf(journey)
   const fareText = journey.totalFare !== null ? formatRupiah(journey.totalFare) : null
+  const minutesAway = boardsAt ? Math.floor((Date.parse(boardsAt) - now) / 60000) : null
+  const live = minutesAway !== null && minutesAway < 60
+  const lead = boardsAt
+    ? (minutesAway! <= 0 ? 'Sekarang' : live ? `${minutesAway} mnt lagi` : formatClock(boardsAt))
+    : duration ?? 'Tanpa jadwal'
+  const later = (journey.moreDepartures ?? []).slice(0, 2).map(departure => formatClock(departure.departureAt))
+  const from = rides[0]?.from.name
 
   return (
     <button
@@ -809,42 +903,52 @@ function JourneyOptionRow({ journey, onSelect }: { journey: FareJourney, onSelec
       className="w-full text-left px-4 py-3 cursor-pointer transition-colors hover:bg-stone-100"
       style={{ '--plate-ground': 'var(--color-stone-100)' } as CSSProperties}
     >
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="figure text-lg font-bold tracking-tight shrink-0 tabular-nums">
-          {duration ?? fareText ?? `transit ${journey.transferCount}x`}
-        </span>
-        {boardsAt
-          ? (
-              <span className="figure text-sm font-semibold text-slate-500 shrink-0 tabular-nums">
-                {formatClock(boardsAt)}
-                {journey.arrivalAt
-                  ? (
-                      <>
-                        <span className="text-slate-400">{' → '}</span>
-                        {formatClock(journey.arrivalAt)}
-                      </>
-                    )
-                  : null}
-              </span>
-            )
-          : null}
+      <div className="flex items-start gap-3">
+        <div className="flex-1 min-w-0">
+          <p className={clsx('figure text-2xl font-bold tracking-tight tabular-nums leading-tight', live && 'text-emerald-700')}>
+            {lead}
+          </p>
+          <p className="mt-0.5 text-sm font-semibold text-slate-500">
+            {boardsAt && live
+              ? (
+                  <>
+                    <span className="figure tabular-nums">
+                      {formatClock(boardsAt)}
+                      {journey.arrivalAt
+                        ? (
+                            <>
+                              <span className="text-slate-400">{' → '}</span>
+                              {formatClock(journey.arrivalAt)}
+                            </>
+                          )
+                        : null}
+                    </span>
+                    {duration ? ` · ${duration}` : ''}
+                  </>
+                )
+              : boardsAt
+                // The lead is already the clock: say when it lands instead.
+                ? [journey.arrivalAt ? `tiba ${formatClock(journey.arrivalAt)}` : null, duration].filter(Boolean).join(' · ')
+                : duration ? 'Bus tanpa jadwal, perkiraan' : 'Bus tanpa jadwal'}
+          </p>
+        </div>
+        <div className="shrink-0 flex flex-col items-end gap-1">
+          <RideChain journey={journey} />
+          <span className="figure text-sm font-bold text-slate-700">{fareText ?? 'Tarif tidak tersedia'}</span>
+        </div>
       </div>
-      <div className="mt-2">
-        <RouteBar segments={routeBarSegments(journey.legs, leg => legLines(leg))} />
-      </div>
-      <div className="mt-2 flex items-baseline justify-between gap-2">
-        <span className="figure text-sm font-bold text-slate-700 shrink-0">
-          {fareText ?? 'Tarif tidak tersedia'}
+      {from
+        ? <p className="mt-1 text-xs font-semibold text-slate-500 truncate">{`${later.length ? `lalu ${later.join(' · ')} ` : ''}dari ${from}`}</p>
+        : null}
+      <div className="mt-2 flex items-center gap-2">
+        <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 text-white px-2 py-0.5 text-[11px] font-bold">
+          <TransferIcon className="w-3 h-3" />
+          {journey.transferCount === 0 ? 'Langsung' : `${journey.transferCount}× pindah`}
         </span>
-        {lastTrain || labels.length > 0
-          ? (
-              <span className="ml-auto text-xs font-bold truncate min-w-0 text-right">
-                {lastTrain ? <span className="text-amber-700">Kereta terakhir</span> : null}
-                {lastTrain && labels.length > 0 ? <span className="text-slate-400">{' · '}</span> : null}
-                <span className="text-rose-700">{labels.map(label => JOURNEY_LABELS[label]).join(' · ')}</span>
-              </span>
-            )
-          : null}
+        <span className="ml-auto flex items-center gap-1">
+          {lastTrain ? <Token {...LAST_TRAIN_TOKEN} /> : null}
+          {labels.map(label => <Token key={label} {...LABEL_TOKENS[label]} name={JOURNEY_LABELS[label]} />)}
+        </span>
       </div>
     </button>
   )
@@ -1151,16 +1255,19 @@ export default function FareResultCard({
       <div ref={pageFadeRef} className="content-fade">
         {showing === 'options'
           ? (
-              <ul className="mt-2 rounded-xl border-2 border-stone-200/40 bg-stone-100/80 divide-y-2 divide-stone-200/60 overflow-hidden">
-                {journeys.map((option, index) => (
-                  <li key={index}>
-                    <JourneyOptionRow
-                      journey={option}
-                      onSelect={() => select(index)}
-                    />
-                  </li>
-                ))}
-              </ul>
+              <>
+                <TokenLegend journeys={journeys} />
+                <ul className="mt-2 rounded-xl border-2 border-stone-200/40 bg-stone-100/80 divide-y-2 divide-stone-200/60 overflow-hidden">
+                  {journeys.map((option, index) => (
+                    <li key={index}>
+                      <JourneyOptionRow
+                        journey={option}
+                        onSelect={() => select(index)}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </>
             )
           : (
               <JourneyPage key={selected} journey={journey} />
