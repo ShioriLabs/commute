@@ -511,6 +511,37 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
    */
   const tapRef = useRef<{ target: HTMLElement, x: number, y: number, at: number, pointerId: number } | null>(null)
   const pendingTapRef = useRef<HTMLElement | null>(null)
+  /*
+   * The stand-in's three steps, shared by the sheet and the floating header.
+   * The header is its own fixed layer outside the sheet, so its buttons (the
+   * close ✕) lost their first tap after a fling the same way and need the
+   * same cover.
+   */
+  const armTap = (e: React.PointerEvent) => {
+    tapRef.current = { target: e.target as HTMLElement, x: e.clientX, y: e.clientY, at: performance.now(), pointerId: e.pointerId }
+  }
+  const releaseTap = (e: React.PointerEvent) => {
+    const tap = tapRef.current
+    tapRef.current = null
+    if (
+      !tap
+      || tap.pointerId !== e.pointerId
+      || Math.hypot(e.clientX - tap.x, e.clientY - tap.y) >= TAP_SLOP_PX
+      || performance.now() - tap.at >= TAP_MAX_MS
+    ) return
+    const control = tap.target.closest<HTMLElement>('button, a[href], [role="button"], summary, label')
+    if (!control || control.closest('[inert]') || (control as HTMLButtonElement).disabled) return
+    pendingTapRef.current = control
+    window.setTimeout(() => {
+      if (pendingTapRef.current !== control) return
+      pendingTapRef.current = null
+      if (control.isConnected) control.click()
+    }, TAP_CLICK_GRACE_MS)
+  }
+  // A real click arrived: the stand-in stands down, so it never fires twice.
+  const standDownTap = () => {
+    pendingTapRef.current = null
+  }
   // rAF id for the post-release inertial body scroll (0 = none).
   const momentumRef = useRef(0)
   // Cancel any in-flight inertial scroll if the sheet unmounts mid-glide.
@@ -527,7 +558,7 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
     }
     suppressClickRef.current = false
     const target = e.target as HTMLElement
-    tapRef.current = { target, x: e.clientX, y: e.clientY, at: performance.now(), pointerId: e.pointerId }
+    armTap(e)
     const fromHandle = !!target.closest('[data-sheet-handle]')
     // Every pointerdown is a drag candidate, even on links and buttons — the
     // hub sheet's body is tiled edge-to-edge with member links, and bailing on
@@ -889,6 +920,10 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
               <div
                 ref={floatingRef}
                 className="relative pointer-events-auto px-6 pb-3 pt-[max(2rem,env(safe-area-inset-top))]"
+                onPointerDown={armTap}
+                onPointerUp={releaseTap}
+                onPointerCancel={standDownTap}
+                onClickCapture={standDownTap}
               >
                 {header(handleClose)}
               </div>
@@ -943,30 +978,12 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={(e) => {
-          const tap = tapRef.current
-          tapRef.current = null
-          if (
-            tap
-            && tap.pointerId === e.pointerId
-            && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < TAP_SLOP_PX
-            && performance.now() - tap.at < TAP_MAX_MS
-          ) {
-            const control = tap.target.closest<HTMLElement>('button, a[href], [role="button"], summary, label')
-            if (control && !control.closest('[inert]') && !(control as HTMLButtonElement).disabled) {
-              pendingTapRef.current = control
-              window.setTimeout(() => {
-                if (pendingTapRef.current !== control) return
-                pendingTapRef.current = null
-                if (control.isConnected) control.click()
-              }, TAP_CLICK_GRACE_MS)
-            }
-          }
+          releaseTap(e)
           handlePointerUp()
         }}
         onPointerCancel={handlePointerUp}
         onClickCapture={(e) => {
-          // A real click arrived: the tap stand-in (see tapRef) stands down.
-          pendingTapRef.current = null
+          standDownTap()
           if (!suppressClickRef.current) return
           suppressClickRef.current = false
           e.preventDefault()

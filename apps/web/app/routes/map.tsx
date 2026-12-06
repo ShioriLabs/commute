@@ -364,7 +364,7 @@ function RoutePill({ otw, hidden, onClick }: { otw: boolean, hidden: boolean, on
           // The ride's per-frame fade (handlePillFrame), never transitioned.
           // Takes taps only while shown; every box around it passes them
           // through (see the wrapper in the map).
-          style={{ opacity: 'var(--pill-fade, 1)', pointerEvents: hidden ? 'none' : 'auto' }}
+          style={{ opacity: 'var(--pill-fade, 1)', pointerEvents: hidden ? 'none' : 'var(--pill-events, auto)' as React.CSSProperties['pointerEvents'] }}
         >
           <NavigationArrowIcon weight="bold" mirrored className="w-5 h-5" />
           OTW
@@ -989,7 +989,12 @@ export default function MapPage() {
     const translate = Math.min(0, target)
     pillTranslateRef.current = translate
     wrap.style.translate = `0 ${translate}px`
-    wrap.style.setProperty('--pill-fade', String(Math.max(0, 1 - 2 * progress)))
+    const fade = Math.max(0, 1 - 2 * progress)
+    wrap.style.setProperty('--pill-fade', String(fade))
+    // Faded out is gone for taps too. At full the invisible pill sat over the
+    // top-left of the page row's own OTW and took its taps, opening the
+    // hidden dock's choices instead.
+    wrap.style.setProperty('--pill-events', fade > 0.05 ? 'auto' : 'none')
   }, [])
   const lastFrameAtRef = useRef(0)
   const handlePillFrame = useCallback((h: number, progress: number, dockCentreY: number | null) => {
