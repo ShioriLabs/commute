@@ -8,7 +8,7 @@ import useSWR from 'swr'
 import { fetcher } from 'utils/fetcher'
 import { FARE_SWR_CONFIG, tripApiUrl } from 'utils/fare-api'
 import { readFareCriteria } from 'utils/fare-criteria'
-import { DEPARTURE_SLOT_MINUTES } from 'utils/departure-time'
+import { DEPARTURE_SLOT_MINUTES, formatDepartureLabel } from 'utils/departure-time'
 import { getTintFromColor } from 'utils/colors'
 import { formatClock, formatDuration, formatRupiah } from 'utils/format'
 import { boardingClock, journeyKey } from 'utils/journey-key'
@@ -198,9 +198,19 @@ export default function SavedRouteCard({ from, to }: { from: string, to: string 
     [result, now]
   )
   const resumesAt = useMemo(() => (result ? resumeTimeOf(journeysOf(result)) : null), [result])
+  // Service over: ask again at the restart so the card shows those trains instead of "Udahan".
+  const nextUrl = result && rows.length === 0 && resumesAt
+    ? tripApiUrl(from, to, { ...readFareCriteria(), fareTime: resumesAt })
+    : null
+  const nextTrip = useSWR<StandardResponse<FareResult | TripResult>>(nextUrl, fetcher, swrConfig)
+  const nextRows = useMemo(
+    () => (nextTrip.data?.data ? upcomingJourneys(journeysOf(nextTrip.data.data), now, MAX_ROWS) : []),
+    [nextTrip.data, now]
+  )
+  const shownRows = rows.length > 0 ? rows : nextRows
   // Coloured by the soonest row, or once the night is over by the route that
   // starts again, so an ended card keeps its line's colour instead of greying.
-  const lead = rows[0]?.journey ?? (result ? journeysOf(result).find(journey => journey.resumesAt) : undefined)
+  const lead = shownRows[0]?.journey ?? (result ? journeysOf(result).find(journey => journey.resumesAt) : undefined)
   const firstRide = lead?.legs.find((leg): leg is FareResultRideLeg => leg.type === 'RIDE')
   const lineColor = (firstRide && lookupLine(firstRide.line)?.colorCode) ?? LINE_COLOR_FALLBACK
   const tint = getTintFromColor(lineColor, 0.3)
@@ -255,13 +265,22 @@ export default function SavedRouteCard({ from, to }: { from: string, to: string 
           className="rounded-xl shadow-lg border-t-[16px] overflow-hidden"
           style={{ borderTopColor: lineColor, backgroundColor: getTintFromColor(lineColor, 0.065) }}
         >
-          {rows.length > 0
+          {shownRows.length > 0
             ? (
-                <ul aria-label={`Keberangkatan berikutnya dari ${result.from.name} ke ${result.to.name}`}>
-                  {rows.map(row => (
-                    <JourneyRow key={`${journeyKey(row.journey)}@${row.departures[0]?.departureAt ?? ''}`} row={row} from={from} to={to} tint={tint} />
-                  ))}
-                </ul>
+                <>
+                  {rows.length === 0 && resumesAt
+                    ? (
+                        <p className="px-4 pt-3 -mb-1 text-xs font-semibold text-slate-500">
+                          {`Udahan, mulai lagi ${formatDepartureLabel(resumesAt)}`}
+                        </p>
+                      )
+                    : null}
+                  <ul aria-label={`Keberangkatan berikutnya dari ${result.from.name} ke ${result.to.name}`}>
+                    {shownRows.map(row => (
+                      <JourneyRow key={`${journeyKey(row.journey)}@${row.departures[0]?.departureAt ?? ''}`} row={row} from={from} to={to} tint={tint} />
+                    ))}
+                  </ul>
+                </>
               )
             : (
                 // Same words as a LineCard whose service is over, so the two
