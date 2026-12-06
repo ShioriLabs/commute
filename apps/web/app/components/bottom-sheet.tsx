@@ -385,18 +385,34 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
     if (viewportH === 0) return
     let raf = 0
     let scheduled = false
-    let last = performance.now()
+    /*
+     * The previous frame's rAF timestamp, or null right after a wake.
+     *
+     * Kept on the frames' own clock. This used to be reset to
+     * performance.now() on every reschedule, i.e. to wherever inside its frame
+     * the last callback happened to run. The next frame's dt then varied with
+     * that offset, so each step's size wandered (measured: one step ~4x its
+     * predecessor on a slide whose frames were all on time). A stutter with no
+     * dropped frame. Only a real wake from rest starts a fresh clock, and its
+     * first frame takes one nominal frame's step.
+     */
+    let last: number | null = null
     const TAU = 80
-    const schedule = () => {
+    const NOMINAL_FRAME_MS = 1000 / 60
+    const requestTick = () => {
       if (scheduled) return
       scheduled = true
-      // Fresh clock on a wake from parked: the gap was rest, not a stall.
-      last = performance.now()
       raf = requestAnimationFrame(tick)
+    }
+    // A wake from parked: the gap was rest, not a stall.
+    const schedule = () => {
+      if (scheduled) return
+      last = null
+      requestTick()
     }
     const tick = (now: number) => {
       scheduled = false
-      const dt = Math.min(64, now - last)
+      const dt = last === null ? NOMINAL_FRAME_MS : Math.min(64, Math.max(0, now - last))
       last = now
       if (dragStartRef.current || scrollDragRef.current) {
         // Pointer gesture in progress (dragging the sheet OR passthrough-
@@ -432,7 +448,7 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
       const alpha = 1 - Math.exp(-dt / TAU)
       const next = current + delta * alpha
       applyHeight(next)
-      schedule()
+      requestTick()
     }
     lerpWakeRef.current = schedule
     schedule()
