@@ -15,6 +15,8 @@ interface Props {
    * the link reopen on the same ROUTE rather than on whatever now sorts first.
    */
   journeyKey?: string | null
+  // Replaces the default round icon-button styling, for hosts with their own.
+  className?: string
 }
 
 /*
@@ -27,7 +29,7 @@ interface Props {
  * Renders nothing until both ends are set — there is no route to share yet, and
  * a disabled control would only ask the rider to wonder why.
  */
-export default function FareShareButton({ fromId, toId, criteria, journeyKey }: Props) {
+export default function FareShareButton({ fromId, toId, criteria, journeyKey, className }: Props) {
   const [copied, setCopied] = useState(false)
 
   if (!fromId || !toId) return null
@@ -58,7 +60,7 @@ export default function FareShareButton({ fromId, toId, criteria, journeyKey }: 
       type="button"
       onClick={handleShare}
       aria-label="Bagikan rute ini"
-      className="rounded-full leading-0 flex items-center justify-center w-8 h-8 cursor-pointer"
+      className={className ?? 'rounded-full leading-0 flex items-center justify-center w-8 h-8 cursor-pointer'}
     >
       {copied
         ? <span className="text-[10px] font-bold text-green-600">✓</span>

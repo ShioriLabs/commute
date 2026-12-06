@@ -1,3 +1,4 @@
+import clsx from 'clsx'
 import type { ReactNode, Ref } from 'react'
 import { lineInk, lineScrim } from 'utils/oklch'
 import { sheetBackground } from 'utils/sheet-tint'
@@ -27,11 +28,13 @@ export function MapWash({ tints, closed }: { tints: readonly string[], closed: b
   return (
     <div
       aria-hidden
-      className="fixed inset-0 pointer-events-none mix-blend-multiply transition-opacity duration-300 ease-ios-spring motion-reduce:transition-none"
-      style={{
-        zIndex: 'calc(var(--z-index-detail-surface) - 2)',
-        opacity: closed || !tints.length ? 0 : 0.15
-      }}
+      // Classes, not inline: @starting-style can't beat inline styles, and a
+      // sheet mounted already open (the fare sheet is keyed) never paints closed.
+      className={clsx(
+        'fixed inset-0 pointer-events-none mix-blend-multiply transition-opacity duration-300 ease-ios-spring motion-reduce:transition-none starting:opacity-0',
+        closed || !tints.length ? 'opacity-0' : 'opacity-15'
+      )}
+      style={{ zIndex: 'calc(var(--z-index-detail-surface) - 2)' }}
     >
       <div
         className="absolute inset-0"
@@ -54,13 +57,14 @@ export function FloatingHeader({ headerRef, tints, closed, headerPx, tapHandlers
   const ink = lineInk(tints)
   return (
     <div
-      className="fixed inset-x-0 top-0 pointer-events-none transition-[opacity,translate] duration-300 ease-ios-spring motion-reduce:transition-none"
+      className={clsx(
+        'fixed inset-x-0 top-0 pointer-events-none transition-[opacity,translate] duration-300 ease-ios-spring motion-reduce:transition-none starting:opacity-0 starting:-translate-y-2',
+        closed ? 'opacity-0 -translate-y-2' : 'opacity-100 translate-y-0'
+      )}
       data-floating-header
       style={{
         // Above the sheet: its feather reaches up over a two-line name at full.
         zIndex: 'calc(var(--z-index-detail-surface) + 1)',
-        opacity: closed ? 0 : 1,
-        translate: closed ? '0 -8px' : '0 0',
         ...(ink ? { '--name-ink': ink } : {})
       } as React.CSSProperties}
     >

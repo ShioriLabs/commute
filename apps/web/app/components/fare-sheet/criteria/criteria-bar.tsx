@@ -151,7 +151,7 @@ export default function CriteriaBar({ criteria, onChange }: Props) {
           }}
           aria-haspopup="dialog"
           aria-label={`Pengaturan tarif: ${PAYMENT_METHOD_LABELS[criteria.paymentMethod]}, ${MODES_LABELS[criteria.modes]}, ${WALKING_LABELS[criteria.walking]}`}
-          className="shrink-0 flex items-stretch rounded-2xl border-2 border-stone-200/70 bg-white overflow-hidden cursor-pointer transition-colors duration-150 hover:bg-rose-50/40"
+          className="shrink-0 flex items-stretch tinted-box-fill rounded-2xl border-2 border-stone-200/70 bg-white overflow-hidden cursor-pointer transition-colors duration-150 hover:bg-rose-50/40"
         >
           <ChipSegment
             icon={<CreditCardIcon weight="bold" className="w-4 h-4 shrink-0" />}
@@ -186,7 +186,7 @@ export default function CriteriaBar({ criteria, onChange }: Props) {
             'shrink-0 flex flex-col items-center justify-center gap-0.5 rounded-2xl px-3.5 py-1.5 border-2 cursor-pointer transition-colors duration-150',
             criteria.fareTime !== 'now'
               ? 'bg-rose-100 text-pink-800 border-rose-200'
-              : 'bg-white text-slate-500 border-stone-200/70'
+              : 'tinted-box-fill bg-white text-slate-500 border-stone-200/70'
           )}
         >
           <ClockIcon weight="bold" className="w-4 h-4 shrink-0" />

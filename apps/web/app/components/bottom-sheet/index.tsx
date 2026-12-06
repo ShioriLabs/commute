@@ -205,120 +205,120 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
   const closed = snap === 'closed'
 
   return (
-    <div ref={layersRef} className="contents">
-      {floatingHeader
-        ? (
-            <>
-              <MapWash tints={floatingHeader.tints} closed={closed} />
-              <FloatingHeader
-                headerRef={floatingRef}
-                tints={floatingHeader.tints}
-                closed={closed}
-                headerPx={floatingPx}
-                tapHandlers={headerTapHandlers}
-              >
-                {header(handleClose)}
-              </FloatingHeader>
-            </>
-          )
-        : null}
-      <div
-        className="fixed inset-0 bg-black"
-        style={{
-          zIndex: 'calc(var(--z-index-detail-surface) - 1)',
-          opacity: 'calc(var(--sheet-progress, 0) * 0.35)',
-          pointerEvents: snap === 'full' ? 'auto' : 'none'
-        }}
-        onClick={handleClose}
-        aria-hidden
-      />
-
-      <div
-        ref={sheetRef}
-        className={clsx(
-          'fixed inset-x-0 bottom-0 z-detail-surface flex flex-col',
-          floatingHeader ? 'isolate' : 'bg-white rounded-t-2xl shadow-2xl'
-        )}
-        style={{
-          ...(floatingHeader ? { '--jump-bar-bg': 'oklch(100% 0 0 / 0.55)' } : {}),
-          // Always full height and translated, so dragging never relayouts the body.
-          height: fullPx,
-          willChange: 'transform',
-          // Native pan-y would steal the pointer stream mid-drag.
-          touchAction: 'none'
-        }}
-        {...sheetHandlers}
-        role="dialog"
-        aria-label={ariaLabel}
-      >
-        {floatingHeader ? <SheetColour tints={floatingHeader.tints} /> : null}
-        {dock
+    <SheetSnapContext.Provider value={snap}>
+      <div ref={layersRef} className="contents">
+        {floatingHeader
           ? (
-              <div
-                ref={dockSlotRef}
-                className={clsx(
-                  'absolute inset-x-0 px-4 transition-opacity duration-300 ease-ios-spring motion-reduce:transition-none',
-                  !floatingHeader && 'pb-3'
-                )}
-                style={{
-                  opacity: closed ? 0 : 1,
-                  ...(floatingHeader
-                    ? { bottom: `calc(100% - ${DOCK_CENTRE_PX}px)`, translate: '0 50%' }
-                    : { bottom: '100%' })
-                }}
-              >
-                <div
-                  style={{
-                    opacity: 'calc(1 - 2 * var(--sheet-progress, 0))',
-                    translate: '0 calc(var(--sheet-progress, 0) * -8px)',
-                    pointerEvents: snap === 'full' ? 'none' : undefined
-                  }}
+              <>
+                <MapWash tints={floatingHeader.tints} closed={closed} />
+                <FloatingHeader
+                  headerRef={floatingRef}
+                  tints={floatingHeader.tints}
+                  closed={closed}
+                  headerPx={floatingPx}
+                  tapHandlers={headerTapHandlers}
                 >
-                  {dock}
-                </div>
-              </div>
+                  {header(handleClose)}
+                </FloatingHeader>
+              </>
             )
           : null}
         <div
-          data-sheet-handle
-          className={clsx(
-            'shrink-0 px-6 cursor-grab active:cursor-grabbing select-none',
-            !floatingHeader && 'pt-3 pb-4',
-            !floatingHeader && headerDivider && 'border-b',
-            !floatingHeader && headerDivider && !headerTint && 'border-slate-100',
-            !floatingHeader && headerTint && 'rounded-t-2xl'
-          )}
-          style={floatingHeader
-            ? { height: SHEET_FADE_PX }
-            : headerTint ? { ...lineHeaderTint(headerTint), borderBottomColor: lineHeaderDivider(headerTint) } : undefined}
-        >
-          {floatingHeader
-            ? null
-            : (
-                <>
-                  <div className="flex justify-center mb-2">
-                    <div className="w-10 h-1 rounded-full bg-slate-300" />
-                  </div>
-                  {header(handleClose)}
-                </>
-              )}
-        </div>
-        <div
-          ref={bodyRef}
-          className="flex-1 overflow-y-auto overscroll-contain"
+          className="fixed inset-0 bg-black"
           style={{
-            // Otherwise native scrolling double-counts our manual scroll.
-            touchAction: 'none',
-            // Rises over the drag strip as the sheet fills; reaches as far past
-            // the foot so at full it still ends at the screen's bottom edge.
-            ...(floatingHeader ? { translate: `0 calc(var(--sheet-progress, 0) * -${SHEET_FADE_PX}px)`, marginBottom: -SHEET_FADE_PX } : {})
+            zIndex: 'calc(var(--z-index-detail-surface) - 1)',
+            opacity: 'calc(var(--sheet-progress, 0) * 0.35)',
+            pointerEvents: snap === 'full' ? 'auto' : 'none'
           }}
+          onClick={handleClose}
+          aria-hidden
+        />
+
+        <div
+          ref={sheetRef}
+          className={clsx(
+            'fixed inset-x-0 bottom-0 z-detail-surface flex flex-col',
+            floatingHeader ? 'isolate' : 'bg-white rounded-t-2xl shadow-2xl'
+          )}
+          style={{
+            ...(floatingHeader ? { '--jump-bar-bg': 'oklch(100% 0 0 / 0.55)' } : {}),
+            // Always full height and translated, so dragging never relayouts the body.
+            height: fullPx,
+            willChange: 'transform',
+            // Native pan-y would steal the pointer stream mid-drag.
+            touchAction: 'none'
+          }}
+          {...sheetHandlers}
+          role="dialog"
+          aria-label={ariaLabel}
         >
-          <SheetSnapContext.Provider value={snap}>
+          {floatingHeader ? <SheetColour tints={floatingHeader.tints} /> : null}
+          {dock
+            ? (
+                <div
+                  ref={dockSlotRef}
+                  className={clsx(
+                    'absolute inset-x-0 px-4 transition-opacity duration-300 ease-ios-spring motion-reduce:transition-none',
+                    !floatingHeader && 'pb-3'
+                  )}
+                  style={{
+                    opacity: closed ? 0 : 1,
+                    ...(floatingHeader
+                      ? { bottom: `calc(100% - ${DOCK_CENTRE_PX}px)`, translate: '0 50%' }
+                      : { bottom: '100%' })
+                  }}
+                >
+                  <div
+                    style={{
+                      opacity: 'calc(1 - 2 * var(--sheet-progress, 0))',
+                      translate: '0 calc(var(--sheet-progress, 0) * -8px)',
+                      pointerEvents: snap === 'full' ? 'none' : undefined
+                    }}
+                  >
+                    {dock}
+                  </div>
+                </div>
+              )
+            : null}
+          <div
+            data-sheet-handle
+            className={clsx(
+              'shrink-0 px-6 cursor-grab active:cursor-grabbing select-none',
+              !floatingHeader && 'pt-3 pb-4',
+              !floatingHeader && headerDivider && 'border-b',
+              !floatingHeader && headerDivider && !headerTint && 'border-slate-100',
+              !floatingHeader && headerTint && 'rounded-t-2xl'
+            )}
+            style={floatingHeader
+              ? { height: SHEET_FADE_PX }
+              : headerTint ? { ...lineHeaderTint(headerTint), borderBottomColor: lineHeaderDivider(headerTint) } : undefined}
+          >
+            {floatingHeader
+              ? null
+              : (
+                  <>
+                    <div className="flex justify-center mb-2">
+                      <div className="w-10 h-1 rounded-full bg-slate-300" />
+                    </div>
+                    {header(handleClose)}
+                  </>
+                )}
+          </div>
+          <div
+            ref={bodyRef}
+            className="flex-1 overflow-y-auto overscroll-contain"
+            style={{
+            // Otherwise native scrolling double-counts our manual scroll.
+              touchAction: 'none',
+              // Rises over the drag strip as the sheet fills; reaches as far past
+              // the foot so at full it still ends at the screen's bottom edge.
+              ...(floatingHeader ? { translate: `0 calc(var(--sheet-progress, 0) * -${SHEET_FADE_PX}px)`, marginBottom: -SHEET_FADE_PX } : {})
+            }}
+          >
             {children(contentReady)}
-          </SheetSnapContext.Provider>
+          </div>
         </div>
       </div>
-    </div>
+    </SheetSnapContext.Provider>
   )
 }

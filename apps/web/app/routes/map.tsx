@@ -59,6 +59,7 @@ import Wordmark from '../components/wordmark'
 import MapFareSheet from '../components/map-fare-sheet'
 import { useFareQuery } from '../components/fare-sheet/use-fare-query'
 import { journeysOf } from '../components/fare-sheet/journeys'
+import { journeyKey } from 'utils/journey-key'
 import {
   createRecoveryController,
   MAX_RECOVERY_ATTEMPTS,
@@ -1412,6 +1413,16 @@ export default function MapPage() {
       .map(key => resolveLine(key)?.colorCode)
       .filter((colour): colour is NonNullable<typeof colour> => !!colour)
   }, [spotlightStation, selectedStation, resolveLine])
+  // The fare sheet's: the selected journey's ridden lines, in order.
+  const routeTints = useMemo(() => {
+    const colours: string[] = []
+    for (const leg of activeJourney?.legs ?? []) {
+      if (leg.type !== 'RIDE') continue
+      const colour = resolveLine(leg.line)?.colorCode
+      if (colour && colours[colours.length - 1] !== colour) colours.push(colour)
+    }
+    return colours
+  }, [activeJourney, resolveLine])
   const lineTints = useMemo(() => {
     const colour = resolveLine(openLineKey ?? undefined)?.colorCode
     return colour ? [colour] : []
@@ -1810,11 +1821,12 @@ export default function MapPage() {
    * height is the last one measured, so a second selection is framed right
    * from its first frame.
    */
-  const floatingHeaderOpen = !isDesktop && !!(selectedStation || selectedHubSlug || openLineKey) && !surfaceDismissing
+  const floatingHeaderOpen = !isDesktop && !!(selectedStation || selectedHubSlug || openLineKey || fareSheet) && !surfaceDismissing
   const clampInsetT = floatingHeaderOpen ? (floatingHeaderPx || FLOATING_HEADER_FALLBACK_PX) : 0
-  // Station and hub sheets dock their actions above the peek; the line sheet
-  // doesn't.
-  const dockInsetPx = !isDesktop && !!(selectedStation || selectedHubSlug) && !surfaceDismissing ? DOCK_RESERVE_PX : 0
+  // Station and hub sheets dock their actions above the peek, the fare sheet
+  // once it has a pair; the line sheet doesn't.
+  const fareDocked = !!fareSheet && !!(routePair.fromId && routePair.toId)
+  const dockInsetPx = !isDesktop && !!(selectedStation || selectedHubSlug || fareDocked) && !surfaceDismissing ? DOCK_RESERVE_PX : 0
   /*
    * Derived in render rather than straight into the ref because the clamp needs
    * it too, and the clamp runs on the render path (updateTransform, flyToPoint)
@@ -3457,9 +3469,8 @@ export default function MapPage() {
                       // set the same pair, and leaving the mode armed behind it would make
                       // the next station tap do something the rider no longer expects.
                       setPickingEndpoint(null)
-                      // Full, not peek: both fields may be empty, so there is nothing to
-                      // peek at and the next act is picking a station.
-                      openFareSheet('full')
+                      // Peek: the map stays visible behind the empty fields.
+                      openFareSheet('peek')
                     }}
                   />
                 </div>
@@ -3762,6 +3773,9 @@ export default function MapPage() {
           // Selection is the map's, not the card's: see where it is declared.
           selectedIndex={selectedJourney}
           onSelectIndex={setSelectedJourney}
+          shareKey={activeJourney ? journeyKey(activeJourney) : null}
+          floatingTints={routeTints}
+          onFloatingHeaderHeight={setFloatingHeaderPx}
           onDismissStart={beginSurfaceDismiss}
           onClose={() => setFareSheet(null)}
         />

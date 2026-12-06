@@ -167,6 +167,22 @@ body {
   [data-floating-header] .floating-header-lead {
     translate: calc(var(--sheet-progress, 0) * 8px) 0;
   }
+
+  /* Boxes on a tinted sheet: translucent black instead of opaque warm grey,
+     so they deepen the tint rather than mud it, and still read as stone-ish
+     once the sheet drains to white at full. Remaps the theme colours so every
+     stone-* utility inside follows, alpha modifiers included. */
+  [data-tinted-boxes] {
+    --color-stone-100: oklch(0% 0 0 / 0.075);
+    --color-stone-200: oklch(0% 0 0 / 0.1);
+    /* Same lightness as slate over white, but tint-coloured instead of blue-grey */
+    --color-slate-300: oklch(0% 0 0 / 0.17);
+    --color-slate-400: oklch(0% 0 0 / 0.47);
+    --color-slate-500: oklch(0% 0 0 / 0.55);
+  }
+  [data-tinted-boxes] .tinted-box-fill {
+    background-color: var(--color-stone-100);
+  }
 }
 
 /* Tap ripple on the map canvas: an expanding, fading ring at the tap point.

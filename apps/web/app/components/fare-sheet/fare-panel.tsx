@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import clsx from 'clsx'
 import { ArrowsDownUpIcon, MapPinIcon } from '@phosphor-icons/react'
 import { FetchError } from 'utils/fetcher'
 import CriteriaBar from './criteria/criteria-bar'
@@ -30,6 +31,25 @@ interface Props {
   fields?: boolean
 }
 
+// The Dari/Ke card and its swap control.
+function FareFields({ query, className }: { query: FareQuery, className?: string }) {
+  const { origin, destination, openPickerFor, handleSwap } = query
+  return (
+    <div className={clsx('relative flex flex-col rounded-xl border-2 border-stone-200/40 divide-y divide-stone-200/60 overflow-hidden', className ?? 'mt-4')}>
+      <StationField label="Dari" station={origin} onClick={() => openPickerFor('origin')} />
+      <StationField label="Ke" station={destination} onClick={() => openPickerFor('destination')} />
+      <button
+        type="button"
+        onClick={handleSwap}
+        aria-label="Tukar stasiun asal dan tujuan"
+        className="absolute right-2 top-1/2 -translate-y-1/2 z-[1] rounded-full bg-white border-2 border-stone-200/60 shadow-sm p-3 cursor-pointer"
+      >
+        <ArrowsDownUpIcon weight="bold" className="w-5 h-5" />
+      </button>
+    </div>
+  )
+}
+
 // The fare query body: the Dari/Ke pair, the swap control, and whichever of
 // empty/loading/error/result applies. Shared verbatim by the /fare route and the
 // search sheet's route mode, so the two can never drift apart visually.
@@ -46,10 +66,8 @@ export default function FarePanel({
     destination,
     pickerTarget,
     pickerOpen,
-    openPickerFor,
     closePicker,
     handleSelect,
-    handleSwap,
     pickableStations,
     criteria,
     setCriteria,
@@ -60,22 +78,7 @@ export default function FarePanel({
 
   return (
     <>
-      {fields
-        ? (
-            <div className="mt-4 relative flex flex-col rounded-xl border-2 border-stone-200/40 divide-y divide-stone-200/60 overflow-hidden">
-              <StationField label="Dari" station={origin} onClick={() => openPickerFor('origin')} />
-              <StationField label="Ke" station={destination} onClick={() => openPickerFor('destination')} />
-              <button
-                type="button"
-                onClick={handleSwap}
-                aria-label="Tukar stasiun asal dan tujuan"
-                className="absolute right-2 top-1/2 -translate-y-1/2 z-[1] rounded-full bg-white border-2 border-stone-200/60 shadow-sm p-3 cursor-pointer"
-              >
-                <ArrowsDownUpIcon weight="bold" className="w-5 h-5" />
-              </button>
-            </div>
-          )
-        : null}
+      {fields ? <FareFields query={query} /> : null}
 
       <CriteriaBar
         criteria={criteria}
@@ -86,7 +89,7 @@ export default function FarePanel({
         ? (
             <div className="mt-8 px-4 flex flex-col items-center gap-2 text-slate-400">
               <MapPinIcon weight="duotone" className="w-10 h-10" />
-              <p className="text-center text-sm">Pilih stasiun asal dan tujuan untuk melihat perkiraan tarif perjalananmu</p>
+              <p className="text-center text-sm font-semibold">Pilih stasiun asal dan tujuan untuk melihat perkiraan tarif perjalananmu</p>
             </div>
           )
         : null}
