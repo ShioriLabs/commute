@@ -73,6 +73,7 @@ export default function LineSheet({ lineKey, onClose, onDismissStart, onBack, cl
                 operator={operator}
                 code={code}
                 onClose={close}
+                docked={!!floatingTints}
                 // Run the same animated close on the way back, so the line
                 // slides out instead of vanishing under the station sheet.
                 onBack={onBack && (() => {
@@ -102,11 +103,14 @@ interface LinePaneHeaderProps {
   /** Present when this line is a card pushed over another one: shows a back
    * affordance, and `onClose` then means "dismiss the whole deck". */
   onBack?: () => void
+  // Phone map's floating header: dragging up is the full view, so no
+  // open-full-page button (as on the station and hub sheets).
+  docked?: boolean
 }
 
 // Exported for the same reason StationPaneHeader is: a line pushed onto the pane
 // stack gets this header rather than a near-copy of it.
-export function LinePaneHeader({ operator, code, onClose, onBack }: LinePaneHeaderProps) {
+export function LinePaneHeader({ operator, code, onClose, onBack, docked = false }: LinePaneHeaderProps) {
   const { header } = useLineHeader(operator, code)
   return (
     <div className="flex flex-col gap-3">
@@ -152,7 +156,7 @@ export function LinePaneHeader({ operator, code, onClose, onBack }: LinePaneHead
         TJ has no line-detail page, so the same rule the line cards use applies
         here: link out only where there is something to link to.
       */}
-        {operator !== 'TJ' && (
+        {operator !== 'TJ' && !docked && (
           <ExitLink
             to={`/lines/${operator}/${code}`}
             aria-label="Buka halaman lin lengkap"

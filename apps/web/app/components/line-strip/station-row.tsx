@@ -29,11 +29,10 @@ export const RAIL_CENTER_PX = 26
 export const GUTTER_PX = 52
 export const GUTTER_CLASS = 'grid-cols-[3.25rem_1fr]'
 
-// Rows are top-aligned: node and transfer roundels sit on the name's first
-// line, so a wrapping name grows downward. Line heights match the name classes.
+// Rows are top-aligned: the node sits on the name's first line, so a wrapping
+// name and the transfer roundels under it grow downward. Line heights match the name classes.
 const ROW_PAD_PX = 10
 const NAME_LINE_PX = { MAJOR: 28, REGULAR: 24, COMPACT: 20 }
-const ROUNDEL_PX = 24
 
 // FDTJ-map node: line letter stacked over the station number, one size for
 // every stop. TJ gets a plain dot.
@@ -52,7 +51,7 @@ function Node({ stationNumber, operator, color }: { stationNumber: string, opera
       style={{ borderColor: color }}
     >
       {planePrefix
-        ? <AirplaneIcon weight="fill" className="w-[9px] h-[9px]" />
+        ? <AirplaneIcon weight="fill" className="w-2.25 h-2.25" />
         : prefix && <span className="text-[8px]">{prefix}</span>}
       <span className="text-[11px]">{num}</span>
     </span>
@@ -117,7 +116,7 @@ export default function StationRow({
   const nodeCenter = ROW_PAD_PX + lineHeight / 2
   const name = (
     <span
-      className={`min-w-0 break-words ${major ? 'font-bold text-slate-900' : 'font-medium text-slate-600'} ${compact ? 'text-sm' : major ? 'text-lg' : 'text-base'}`}
+      className={`min-w-0 wrap-break-word ${major ? 'font-bold text-slate-900' : 'font-medium text-slate-600'} ${compact ? 'text-sm' : major ? 'text-lg' : 'text-base'}`}
       style={{ lineHeight: `${lineHeight}px` }}
     >
       {station.name}
@@ -184,12 +183,9 @@ export default function StationRow({
           {node}
         </span>
       </div>
-      <div className="pl-2 flex items-start justify-between gap-2" style={{ paddingBlock: ROW_PAD_PX }}>
+      <div className="pl-2 flex flex-col gap-1" style={{ paddingBlock: ROW_PAD_PX }}>
         {name}
-        {/* First row of roundels centred on the name's first line. */}
-        <div className="shrink-0 max-w-[45%]" style={{ marginTop: (lineHeight - ROUNDEL_PX) / 2 }}>
-          <Transfers station={station} compact={compact} align="end" />
-        </div>
+        <Transfers station={station} compact={compact} align="start" />
       </div>
     </div>
   )
