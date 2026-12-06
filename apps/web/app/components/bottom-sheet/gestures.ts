@@ -14,6 +14,12 @@ const WHEEL_SNAP_LOCK_MS = 350
 const SCROLL_MOMENTUM_TAU = 325
 const SCROLL_MIN_VELOCITY = 0.02 // px/ms
 
+// pending: pressed, not yet moved far enough to pick drag or scroll.
+type Gesture =
+  | { mode: 'pending', pointerId: number, y: number, startHeight: number, fromHandle: boolean }
+  | { mode: 'drag', y: number, startHeight: number }
+  | { mode: 'scroll', pointerId: number, lastY: number }
+
 interface SheetGestureOptions {
   sheetRef: RefObject<HTMLDivElement | null>
   bodyRef: RefObject<HTMLDivElement | null>
@@ -31,15 +37,8 @@ interface SheetGestureOptions {
 // The sheet is touch-action: none, so it drives both its own height and its
 // body's scroll by hand, including the fling.
 export function useSheetGestures({ sheetRef, bodyRef, heightRef, applyHeight, lerpWakeRef, snap, setSnap, open, viewportH, peekPx, fullPx }: SheetGestureOptions) {
-  const dragStartRef = useRef<{ y: number, sheetTopAtStart: number } | null>(null)
+  const gestureRef = useRef<Gesture | null>(null)
   const velocityRef = useRef<Array<{ t: number, y: number }>>([])
-  const dragCandidateRef = useRef<{
-    y: number
-    sheetTopAtStart: number
-    pointerId: number
-    fromHandle: boolean
-  } | null>(null)
-  const scrollDragRef = useRef<{ pointerId: number, lastY: number } | null>(null)
   const suppressClickRef = useRef(false)
   // Chrome drops the first click up to ~1s after a fling (tap suppression),
   // so a clean tap with no click is clicked on the browser's behalf.
@@ -98,39 +97,46 @@ export function useSheetGestures({ sheetRef, bodyRef, heightRef, applyHeight, le
     }
     suppressClickRef.current = false
     armTap(e)
+    // A second finger doesn't take over a gesture already under way.
+    if (gestureRef.current && gestureRef.current.mode !== 'pending') return
     // No pointer capture until the drag commits: capturing here would retarget
     // the click and break taps on links and buttons inside the sheet.
-    dragCandidateRef.current = {
-      y: e.clientY,
-      sheetTopAtStart: heightRef.current,
+    gestureRef.current = {
+      mode: 'pending',
       pointerId: e.pointerId,
+      y: e.clientY,
+      startHeight: heightRef.current,
       fromHandle: !!(e.target as HTMLElement).closest('[data-sheet-handle]')
     }
     velocityRef.current = []
   }
 
   const handlePointerMove = (e: React.PointerEvent) => {
-    if (dragStartRef.current) {
-      const start = dragStartRef.current
-      const wanted = start.sheetTopAtStart - (e.clientY - start.y)
+    const g = gestureRef.current
+    if (!g) return
+
+    if (g.mode === 'drag') {
+      const wanted = g.startHeight - (e.clientY - g.y)
       applyHeight(clampHeight(wanted))
       pushVelocity(e.timeStamp, e.clientY)
+      // Pushed past full: hand off to scrolling the body.
       if (wanted > fullPx && bodyRef.current) {
-        dragStartRef.current = null
-        scrollDragRef.current = { pointerId: e.pointerId, lastY: e.clientY }
+        gestureRef.current = { mode: 'scroll', pointerId: e.pointerId, lastY: e.clientY }
         if (snap !== 'full') setSnap('full')
       }
       return
     }
 
-    if (scrollDragRef.current && scrollDragRef.current.pointerId === e.pointerId) {
+    if (g.pointerId !== e.pointerId) return
+
+    if (g.mode === 'scroll') {
       const body = bodyRef.current
-      const dy = e.clientY - scrollDragRef.current.lastY
-      scrollDragRef.current.lastY = e.clientY
+      const dy = e.clientY - g.lastY
+      g.lastY = e.clientY
       if (!body) return
+      // Pulled down at the top: hand off to dragging the sheet.
       if (dy > 0 && body.scrollTop <= 0) {
-        scrollDragRef.current = null
-        dragStartRef.current = { y: e.clientY, sheetTopAtStart: fullPx }
+        gestureRef.current = { mode: 'drag', y: e.clientY, startHeight: fullPx }
         velocityRef.current = []
         pushVelocity(e.timeStamp, e.clientY)
         return
@@ -140,22 +146,19 @@ export function useSheetGestures({ sheetRef, bodyRef, heightRef, applyHeight, le
       return
     }
 
-    const cand = dragCandidateRef.current
-    if (!cand || cand.pointerId !== e.pointerId) return
-    const dy = e.clientY - cand.y
+    const dy = e.clientY - g.y
     if (Math.abs(dy) < DRAG_COMMIT_THRESHOLD) return
-    dragCandidateRef.current = null
     commitGesture(e.pointerId)
 
     const body = bodyRef.current
     const atTop = !body || body.scrollTop <= 0
-    if (!cand.fromHandle && snap === 'full' && (dy < 0 || !atTop)) {
-      scrollDragRef.current = { pointerId: e.pointerId, lastY: e.clientY }
+    if (!g.fromHandle && snap === 'full' && (dy < 0 || !atTop)) {
+      gestureRef.current = { mode: 'scroll', pointerId: e.pointerId, lastY: e.clientY }
       return
     }
 
-    dragStartRef.current = { y: cand.y, sheetTopAtStart: cand.sheetTopAtStart }
-    applyHeight(clampHeight(cand.sheetTopAtStart - dy))
+    gestureRef.current = { mode: 'drag', y: g.y, startHeight: g.startHeight }
+    applyHeight(clampHeight(g.startHeight - dy))
     pushVelocity(e.timeStamp, e.clientY)
   }
 
@@ -187,10 +190,8 @@ export function useSheetGestures({ sheetRef, bodyRef, heightRef, applyHeight, le
   }
 
   const handlePointerUp = () => {
-    dragCandidateRef.current = null
-    const wasScrolling = scrollDragRef.current !== null
-    scrollDragRef.current = null
-    const start = dragStartRef.current
+    const g = gestureRef.current
+    gestureRef.current = null
     lerpWakeRef.current()
 
     const samples = velocityRef.current
@@ -202,15 +203,12 @@ export function useSheetGestures({ sheetRef, bodyRef, heightRef, applyHeight, le
       if (dt >= 16) vy = (last.y - first.y) / dt
     }
 
-    if (!start) {
-      if (wasScrolling) startScrollMomentum(vy)
-      return
-    }
-    dragStartRef.current = null
+    if (g?.mode === 'scroll') startScrollMomentum(vy)
+    if (g?.mode !== 'drag') return
 
     const current = heightRef.current
     const fraction = viewportH > 0 ? current / viewportH : 0
-    const travelled = current - start.sheetTopAtStart
+    const travelled = current - g.startHeight
     const projected = current - vy * PROJECTION_MS
 
     let nextSnap: SnapState
@@ -220,9 +218,9 @@ export function useSheetGestures({ sheetRef, bodyRef, heightRef, applyHeight, le
       nextSnap = 'full'
     } else if (viewportH > 0 && projected / viewportH < DISMISS_FRACTION) {
       nextSnap = 'closed'
-    } else if (travelled >= COMMIT_PX && start.sheetTopAtStart < fullPx - 1) {
+    } else if (travelled >= COMMIT_PX && g.startHeight < fullPx - 1) {
       nextSnap = 'full'
-    } else if (travelled <= -COMMIT_PX && start.sheetTopAtStart > peekPx + 1) {
+    } else if (travelled <= -COMMIT_PX && g.startHeight > peekPx + 1) {
       nextSnap = 'peek'
     } else {
       nextSnap = Math.abs(projected - peekPx) <= Math.abs(projected - fullPx) ? 'peek' : 'full'
@@ -264,7 +262,7 @@ export function useSheetGestures({ sheetRef, bodyRef, heightRef, applyHeight, le
   }, [fullPx, peekPx, open, bodyRef, heightRef, lerpWakeRef, setSnap])
 
   return {
-    isGesturing: () => !!(dragStartRef.current || scrollDragRef.current),
+    isGesturing: () => gestureRef.current?.mode === 'drag' || gestureRef.current?.mode === 'scroll',
     sheetHandlers: {
       onPointerDown: handlePointerDown,
       onPointerMove: handlePointerMove,

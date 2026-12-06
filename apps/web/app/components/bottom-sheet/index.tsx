@@ -54,7 +54,8 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
   const [, startContentTransition] = useTransition()
   const sheetRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
-  const backdropRef = useRef<HTMLDivElement>(null)
+  // Wraps every layer (display: contents) so CSS variables reach them all.
+  const layersRef = useRef<HTMLDivElement>(null)
   // The only source of truth for height. A state mirror flashes stale values
   // on release, because the map re-renders mid-drag.
   const heightRef = useRef(0)
@@ -106,8 +107,6 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
   const holding = open && snap !== 'closed' && !contentReady && !holdExpired
   const targetPx = holding ? 0 : snap === 'full' ? fullPx : snap === 'peek' ? peekPx : 0
 
-  const floatingLayerRef = useRef<HTMLDivElement>(null)
-  const washRef = useRef<HTMLDivElement>(null)
   const dockSlotRef = useRef<HTMLDivElement>(null)
   // Read through a ref: the lerp loop keeps the applyHeight it started with,
   // and a stale fullPx would jump when the floating header resizes mid-slide.
@@ -119,17 +118,10 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
     heightRef.current = h
     const { peekPx, fullPx, viewportH, floatingPx, open } = geometryRef.current
     const p = Math.max(0, Math.min(1, (h - peekPx) / Math.max(1, fullPx - peekPx)))
-    const progress = String(p)
-    if (sheetRef.current) {
-      sheetRef.current.style.transform = `translateY(${fullPx - h}px)`
-      sheetRef.current.style.setProperty('--sheet-progress', progress)
-    }
-    floatingLayerRef.current?.style.setProperty('--sheet-progress', progress)
-    floatingLayerRef.current?.style.setProperty('--sheet-gap', `${Math.max(0, viewportH - h - floatingPx)}px`)
-    washRef.current?.style.setProperty('--sheet-progress', progress)
-    if (backdropRef.current) {
-      backdropRef.current.style.opacity = String(p * 0.35)
-    }
+    if (sheetRef.current) sheetRef.current.style.transform = `translateY(${fullPx - h}px)`
+    const layers = layersRef.current?.style
+    layers?.setProperty('--sheet-progress', String(p))
+    layers?.setProperty('--sheet-gap', `${Math.max(0, viewportH - h - floatingPx)}px`)
     // Closed sheets stay mounted and re-apply 0 on render; only the open one reports.
     if (open && onFrameRef.current) {
       const dock = dockSlotRef.current?.getBoundingClientRect()
@@ -209,13 +201,12 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
   const closed = snap === 'closed'
 
   return (
-    <>
+    <div ref={layersRef} className="contents">
       {floatingHeader
         ? (
             <>
-              <MapWash ref={washRef} tints={floatingHeader.tints} closed={closed} />
+              <MapWash tints={floatingHeader.tints} closed={closed} />
               <FloatingHeader
-                ref={floatingLayerRef}
                 headerRef={floatingRef}
                 tints={floatingHeader.tints}
                 closed={closed}
@@ -228,10 +219,10 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
           )
         : null}
       <div
-        ref={backdropRef}
         className="fixed inset-0 bg-black"
         style={{
           zIndex: 'calc(var(--z-index-detail-surface) - 1)',
+          opacity: 'calc(var(--sheet-progress, 0) * 0.35)',
           pointerEvents: snap === 'full' ? 'auto' : 'none'
         }}
         onClick={handleClose}
@@ -318,6 +309,6 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
           </SheetSnapContext.Provider>
         </div>
       </div>
-    </>
+    </div>
   )
 }

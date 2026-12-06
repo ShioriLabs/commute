@@ -2,8 +2,8 @@ import type { ReactNode, Ref } from 'react'
 import { lineInk, lineScrim } from 'utils/oklch'
 import { sheetBackground } from 'utils/sheet-tint'
 
-// These layers read --sheet-progress and --sheet-gap, written per frame by
-// BottomSheet's applyHeight.
+// These layers read --sheet-progress and --sheet-gap, inherited from
+// BottomSheet's layer wrapper.
 
 const SCRIM_FADE_PX = 48
 const FEATHER_PX = 96
@@ -23,10 +23,9 @@ const FEATHER_LAYER = {
     .join(', ')})`
 }
 
-export function MapWash({ ref, tints, closed }: { ref: Ref<HTMLDivElement>, tints: readonly string[], closed: boolean }) {
+export function MapWash({ tints, closed }: { tints: readonly string[], closed: boolean }) {
   return (
     <div
-      ref={ref}
       aria-hidden
       className="fixed inset-0 pointer-events-none mix-blend-multiply transition-opacity duration-300 ease-ios-spring motion-reduce:transition-none"
       style={{
@@ -43,7 +42,6 @@ export function MapWash({ ref, tints, closed }: { ref: Ref<HTMLDivElement>, tint
 }
 
 interface FloatingHeaderProps {
-  ref: Ref<HTMLDivElement>
   headerRef: Ref<HTMLDivElement>
   tints: readonly string[]
   closed: boolean
@@ -52,11 +50,10 @@ interface FloatingHeaderProps {
   children: ReactNode
 }
 
-export function FloatingHeader({ ref, headerRef, tints, closed, headerPx, tapHandlers, children }: FloatingHeaderProps) {
+export function FloatingHeader({ headerRef, tints, closed, headerPx, tapHandlers, children }: FloatingHeaderProps) {
   const ink = lineInk(tints)
   return (
     <div
-      ref={ref}
       className="fixed inset-x-0 top-0 pointer-events-none transition-[opacity,translate] duration-300 ease-ios-spring motion-reduce:transition-none"
       data-floating-header
       style={{
