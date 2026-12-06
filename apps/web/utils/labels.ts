@@ -21,3 +21,10 @@ export function joinLabels(labels: string[]): string {
 export function formatPlatformCode(code: string): string {
   return code.replace(/\s*\/\s*/g, '·')
 }
+
+const SHORT_WORDS: Record<string, string> = { Pasar: 'Ps.', Kampung: 'Kp.', Tanjung: 'Tj.' }
+
+// Signage-style short form for compact surfaces only: "Kampung Bandan" → "Kp. Bandan".
+export function shortStationName(name: string): string {
+  return name.replace(/\b(Pasar|Kampung|Tanjung)\s+/g, (_, word: string) => `${SHORT_WORDS[word]} `)
+}

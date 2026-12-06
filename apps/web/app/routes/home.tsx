@@ -143,7 +143,7 @@ function StationCard({ stationId, index = 0 }: { stationId: string, index?: numb
                   <div className="flex flex-col lg:grid lg:grid-cols-2 gap-4 mx-4 animate-pulse">
                     {/* A headway row is one short line, not a departure card. */}
                     {station.data.data.lines.slice(0, MAX_SKELETON_LINES).map(lineKey => (
-                      <div key={lineKey} className={clsx('bg-slate-200 rounded-xl', usesHeadway ? 'h-16' : 'h-[280px]')} />
+                      <div key={lineKey} className={clsx('bg-slate-200 rounded-xl', usesHeadway ? 'h-16' : 'h-60')} />
                     ))}
                   </div>
                 </div>
@@ -161,7 +161,7 @@ function StationCard({ stationId, index = 0 }: { stationId: string, index?: numb
                   // to soften the remaining difference.
                     <ul className="content-fade flex flex-col lg:grid lg:grid-cols-2 gap-4 mx-4">
                       {timetableData.map(line => (
-                        <LineCard key={line.line} line={line} nextDayLine={nextDayLine(line)} />
+                        <LineCard key={line.line} line={line} nextDayLine={nextDayLine(line)} compact />
                       ))}
                     </ul>
                   )

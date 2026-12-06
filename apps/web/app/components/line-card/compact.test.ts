@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest'
+import { compactDirections, type UpcomingGroup } from './compact'
+
+const identity = (minute: number) => minute
+
+const cakung: UpcomingGroup[] = [
+  {
+    key: 'east',
+    label: ['Bekasi', 'Cikarang'],
+    platformCode: '1/2',
+    destinations: [
+      { boundFor: 'Cikarang', via: null, schedules: [[null, 1270]], over: false },
+      { boundFor: 'Tambun', via: null, schedules: [[null, 1200]], over: true, restart: [null, 345] },
+      { boundFor: 'Bekasi', via: null, schedules: [[null, 1258]], over: false }
+    ]
+  },
+  {
+    key: 'west-mri',
+    label: ['Manggarai', 'BNI City'],
+    platformCode: '3/4',
+    destinations: [
+      { boundFor: 'Kampung Bandan', via: 'Manggarai', schedules: [[null, 1264]], over: false },
+      { boundFor: 'Angke', via: null, schedules: [[null, 1300]], over: false }
+    ]
+  },
+  {
+    key: 'west-pse',
+    label: ['Kramat', 'Pasar Senen'],
+    platformCode: '3/4',
+    destinations: [
+      { boundFor: 'Kampung Bandan', via: null, schedules: [[null, 1290]], over: false }
+    ]
+  }
+]
+
+describe('compactDirections', () => {
+  it('merges groups sharing a platform and lists the next trains in time order', () => {
+    const result = compactDirections(cakung, identity)
+    expect(result).toHaveLength(2)
+    expect(result[0].platformCode).toBe('1/2')
+    expect(result[0].multi).toBe(true)
+    expect(result[0].departures.map(d => d.boundFor)).toEqual(['Bekasi', 'Cikarang'])
+    expect(result[1].label).toEqual(['Manggarai', 'Kramat'])
+    expect(result[1].departures.map(d => [d.boundFor, d.via, d.schedule[1]])).toEqual([
+      ['Kampung Bandan', 'Manggarai', 1264],
+      ['Kampung Bandan', null, 1290],
+      ['Angke', null, 1300]
+    ])
+  })
+
+  it('collapses a fully ended direction to its earliest restart, sorted last', () => {
+    const groups: UpcomingGroup[] = [
+      {
+        key: 'a',
+        label: ['Bogor'],
+        platformCode: '1',
+        destinations: [
+          { boundFor: 'Bogor', via: null, schedules: [[null, 1400]], over: true, restart: [null, 300] },
+          { boundFor: 'Depok', via: null, schedules: [[null, 1380]], over: true, restart: [null, 280] }
+        ]
+      },
+      {
+        key: 'b',
+        label: ['Jakarta Kota'],
+        platformCode: '2',
+        destinations: [{ boundFor: 'Jakarta Kota', via: null, schedules: [[null, 1410]], over: false }]
+      }
+    ]
+    const result = compactDirections(groups, identity)
+    expect(result[0].key).toBe('platform:2')
+    expect(result[0].multi).toBe(false)
+    expect(result[1].departures).toEqual([])
+    expect(result[1].ended).toEqual({ boundFor: undefined, restart: [null, 280], last: [null, 1400] })
+  })
+
+  it('shows one train for a single terminus and caps several at three', () => {
+    const schedules: [null, number][] = [[null, 1], [null, 2], [null, 3], [null, 4]]
+    const single = compactDirections([
+      { key: 's', label: ['A'], platformCode: '1', destinations: [{ boundFor: 'A', via: null, schedules, over: false }] }
+    ], identity)
+    expect(single[0].departures).toHaveLength(1)
+    const many = compactDirections([
+      { key: 'm', label: ['A'], platformCode: '1', destinations: [
+        { boundFor: 'A', via: null, schedules, over: false },
+        { boundFor: 'B', via: null, schedules: [[null, 0]], over: false }
+      ] }
+    ], identity)
+    expect(many[0].departures.map(d => d.schedule[1])).toEqual([0, 1, 2])
+  })
+
+  it('collapses to one row when the next trains share a terminus', () => {
+    const result = compactDirections([
+      { key: 'b', label: ['Depok', 'Bogor'], platformCode: '11/12', destinations: [
+        { boundFor: 'Bogor', via: null, schedules: [[null, 1], [null, 2], [null, 3]], over: false },
+        { boundFor: 'Depok', via: null, schedules: [[null, 9]], over: false }
+      ] }
+    ], identity)
+    expect(result[0].multi).toBe(false)
+    expect(result[0].departures.map(d => d.schedule[1])).toEqual([1])
+  })
+
+  it('keeps groups without a platform separate', () => {
+    const groups: UpcomingGroup[] = [
+      { key: 'x', label: ['A'], platformCode: null, destinations: [{ boundFor: 'A', via: null, schedules: [[null, 10]], over: false }] },
+      { key: 'y', label: ['B'], platformCode: null, destinations: [{ boundFor: 'B', via: null, schedules: [[null, 5]], over: false }] }
+    ]
+    expect(compactDirections(groups, identity).map(d => d.key)).toEqual(['group:y', 'group:x'])
+  })
+})
+
+describe('shortStationName', () => {
+  it('abbreviates signage words wherever they start a word', async () => {
+    const { shortStationName } = await import('utils/labels')
+    expect(shortStationName('Kampung Bandan')).toBe('Kp. Bandan')
+    expect(shortStationName('Pasar Minggu Baru')).toBe('Ps. Minggu Baru')
+    expect(shortStationName('Tanjung Priok')).toBe('Tj. Priok')
+    expect(shortStationName('Jakarta Kota')).toBe('Jakarta Kota')
+  })
+})

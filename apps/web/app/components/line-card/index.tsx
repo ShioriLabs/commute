@@ -1,15 +1,16 @@
 import type { CompactLineTimetable, CompactSchedule } from '@commute/schemas'
 import { useMemo } from 'react'
-import { CaretRightIcon, NavigationArrowIcon } from '@phosphor-icons/react'
+import { ArrowCircleRightIcon, CaretRightIcon, NavigationArrowIcon } from '@phosphor-icons/react'
 import ExitLink from '~/components/exit-link'
 import PaneLink from '~/components/pane-stack/pane-link'
 import { usePaneStack } from '~/components/pane-stack/context'
 import { getForegroundColor, getTintFromColor } from 'utils/colors'
 import { departureSortKey, getRelativeDepartureLabel, isImminentDeparture, parseMinute } from 'utils/schedules'
-import { formatPlatformCode, joinLabels } from 'utils/labels'
+import { formatPlatformCode, joinLabels, shortStationName } from 'utils/labels'
 import { useClock } from '~/hooks/clock'
 import { firstDeparture, isServiceOver, lastDepartures, minuteOfDay, restartsToday, serviceStartMinute } from 'utils/service-day'
 import PidsChevrons from './pids-chevrons'
+import { compactDirections, type CompactDeparture, type UpcomingDestination, type UpcomingGroup } from './compact'
 import { codeOfLineKey, useLines } from '~/hooks/use-lines'
 
 function getNextSchedules(
@@ -57,9 +58,11 @@ interface Props {
    * or where the line does not run tomorrow; the row then says when it ended.
    */
   nextDayLine?: CompactLineTimetable
+  // Home glance: one row per platform direction, soonest train only.
+  compact?: boolean
 }
 
-export default function LineCard({ line, operator, onIsolateLine, nextDayLine }: Props) {
+export default function LineCard({ line, operator, onIsolateLine, nextDayLine, compact }: Props) {
   const stack = usePaneStack()
   // Shared 10s clock — one timer for the whole feed instead of one per card.
   const nowMs = useClock()
@@ -95,7 +98,7 @@ export default function LineCard({ line, operator, onIsolateLine, nextDayLine }:
     [nextDayLine]
   )
 
-  const upcomingGroups = useMemo(() => {
+  const upcomingGroups = useMemo((): UpcomingGroup[] => {
     const nowMinute = minuteOfDay(lastUpdated)
     return line.timetable
       .map((group) => {
@@ -148,6 +151,13 @@ export default function LineCard({ line, operator, onIsolateLine, nextDayLine }:
       })
       .filter(group => group.destinations.length > 0)
   }, [line.timetable, lastUpdated, serviceStart, nextDayLine, nextStart])
+
+  const compactList = useMemo(
+    () => compact
+      ? compactDirections(upcomingGroups, minute => departureSortKey(parseMinute(minute), lastUpdated))
+      : undefined,
+    [compact, upcomingGroups, lastUpdated]
+  )
 
   if (upcomingGroups.length === 0) return null
 
@@ -231,7 +241,44 @@ export default function LineCard({ line, operator, onIsolateLine, nextDayLine }:
         {heading}
       </article>
       <ul>
-        {upcomingGroups.map((group) => {
+        {compactList?.map(direction => (
+          <li
+            key={direction.key}
+            className="border-t first:border-t-0 px-4 py-3 flex flex-col gap-1.5"
+            style={{ borderTopColor: getTintFromColor(lineColor, 0.3) }}
+            aria-label={`Jadwal menuju ${direction.label.join(', ')}`}
+          >
+            {direction.multi && (
+              <span className="text-xs font-bold text-slate-700 uppercase tracking-wide truncate">
+                {joinLabels(direction.label.map(shortStationName))}
+              </span>
+            )}
+            <ul className="flex flex-col gap-1">
+              {direction.departures.map(departure => (
+                <CompactDepartureRow
+                  key={`${destinationKey(departure)}@${departure.schedule[1]}`}
+                  departure={departure}
+                  direction={direction.multi ? undefined : direction.label}
+                  large={!direction.multi}
+                  lineColor={lineColor}
+                  now={lastUpdated}
+                />
+              ))}
+              {direction.ended && (
+                <li className="flex items-baseline justify-between gap-3" aria-label={`Layanan sudah selesai, ${endedNote(direction.ended.restart, direction.ended.last)}`}>
+                  <span className="text-sm text-slate-800 truncate">{direction.ended.boundFor && shortStationName(direction.ended.boundFor)}</span>
+                  <span className="text-sm tabular-nums text-gray-600 shrink-0">
+                    <span className="font-bold text-slate-500">Udahan</span>
+                    {', '}
+                    {endedNote(direction.ended.restart, direction.ended.last)}
+                  </span>
+                </li>
+              )}
+            </ul>
+            {direction.platformCode && <PlatformPill platformCode={direction.platformCode} lineColor={lineColor} />}
+          </li>
+        ))}
+        {!compactList && upcomingGroups.map((group) => {
           // Synthetic/shimmed single-destination groups label themselves by
           // their terminus; a "menuju X" header over an "X" row is noise.
           // A platform badge still has to surface though, so keep the header
@@ -251,108 +298,167 @@ export default function LineCard({ line, operator, onIsolateLine, nextDayLine }:
               aria-label={`Jadwal menuju ${group.label.join(', ')}`}
             >
               {showHeader && (
-                <div
-                  className="px-4 py-1.5 flex items-center gap-2"
-                  style={{ backgroundColor: getTintFromColor(lineColor, 0.16) }}
-                >
-                  {!labelIsRedundant && (
-                    <NavigationArrowIcon weight="fill" className="w-3 h-3 rotate-90 shrink-0" style={{ color: lineColor }} />
-                  )}
-                  <span className="flex-grow min-w-0 text-xs font-bold text-slate-700 uppercase tracking-wide truncate">
-                    {labelIsRedundant ? '' : joinLabels(group.label)}
-                  </span>
-                  {group.platformCode && (
-                    <span
-                      className={`text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${getForegroundColor(lineColor) === 'LIGHT' ? 'text-white' : 'text-slate-900'}`}
-                      style={{ backgroundColor: lineColor }}
-                      aria-label={`Berangkat dari peron ${group.platformCode}`}
-                    >
-                      {'Peron '}
-                      {formatPlatformCode(group.platformCode)}
-                    </span>
-                  )}
-                </div>
+                <DirectionHeader label={labelIsRedundant ? undefined : group.label} platformCode={group.platformCode} lineColor={lineColor} />
               )}
               <ul>
-                {group.destinations.map((destination) => {
-                  if (destination.over) {
-                    const format = (minute: number) => parseMinute(minute).toLocaleTimeString('id-ID', { timeStyle: 'short' })
-                    // "mulai lagi" is what a rider can act on; the last time is
-                    // only the fallback for when tomorrow's board has not said.
-                    const note = destination.restart
-                      ? `mulai lagi ${format(destination.restart[1])}`
-                      : `terakhir ${format(destination.schedules[0][1])}`
-                    return (
-                      <li
-                        key={`${destination.boundFor}${destination.via ? `:${destination.via}` : ''}`}
-                        className="py-2.5 px-4 flex items-baseline justify-between gap-3"
-                        aria-label={`Layanan menuju ${destination.boundFor} sudah selesai, ${note}`}
-                      >
-                        <div className="flex flex-col min-w-0">
-                          <span className="text-sm text-slate-800 truncate">{destination.boundFor}</span>
-                          { /* eslint-disable-next-line @stylistic/jsx-one-expression-per-line */ }
-                          {destination.via && <span className="text-xs text-gray-500">via {destination.via}</span>}
-                        </div>
-                        <div className="text-right flex flex-col shrink-0">
-                          <span className="text-base font-bold leading-tight text-slate-500">Udahan</span>
-                          <span className="text-sm tabular-nums text-gray-600">{note}</span>
-                        </div>
-                      </li>
-                    )
-                  }
-
-                  const departure = parseMinute(destination.schedules[0][1])
-                  const relativeLabel = getRelativeDepartureLabel(lastUpdated, departure)
-                  const absoluteTime = departure.toLocaleTimeString('id-ID', { timeStyle: 'short' })
-                  const imminent = isImminentDeparture(lastUpdated, departure)
-
-                  return (
-                    <li
-                      key={`${destination.boundFor}${destination.via ? `:${destination.via}` : ''}`}
-                      className="py-2.5 px-4 flex items-baseline justify-between gap-3"
-                      aria-label={`Jadwal menuju ${destination.boundFor}`}
-                    >
-                      <div className="flex flex-col min-w-0">
-                        <span className="text-sm text-slate-800 truncate">{destination.boundFor}</span>
-                        { /* eslint-disable-next-line @stylistic/jsx-one-expression-per-line */ }
-                        {destination.via && <span className="text-xs text-gray-500">via {destination.via}</span>}
-                      </div>
-                      <div className="text-right flex flex-col shrink-0">
-                        <span className="flex items-center justify-end gap-1.5">
-                          {imminent && <PidsChevrons color={lineColor} />}
-                          {relativeLabel
-                            ? (
-                                <span className="text-2xl font-bold tabular-nums leading-tight" aria-label={relativeLabel === 'Sekarang' ? 'Keberangkatan berikutnya dalam beberapa menit' : `Keberangkatan berikutnya dalam ${relativeLabel.replace('mnt', 'menit')}`}>
-                                  {relativeLabel}
-                                </span>
-                              )
-                            : (
-                                <span className="text-2xl font-bold tabular-nums leading-tight" aria-label={`Keberangkatan berikutnya pada ${absoluteTime}`}>
-                                  {absoluteTime}
-                                </span>
-                              )}
-                        </span>
-                        {destination.schedules.length > 1
-                          ? (
-                              <span
-                                className="text-sm tabular-nums text-gray-600"
-                                aria-label={`Keberangkatan selanjutnya: ${destination.schedules.slice(1, 3).map(sched => parseMinute(sched[1]).toLocaleTimeString('id-ID', { timeStyle: 'short' })).join(', ')}`}
-                              >
-                                lalu
-                                {' '}
-                                {destination.schedules.slice(1, 3).map(sched => parseMinute(sched[1]).toLocaleTimeString('id-ID', { timeStyle: 'short' })).join(', ')}
-                              </span>
-                            )
-                          : null}
-                      </div>
-                    </li>
-                  )
-                })}
+                {group.destinations.map(destination => (
+                  destination.over
+                    ? <EndedRow key={destinationKey(destination)} boundFor={destination.boundFor} via={destination.via} note={endedNote(destination.restart, destination.schedules[0])} />
+                    : <DepartureRow key={destinationKey(destination)} destination={destination} lineColor={lineColor} now={lastUpdated} showFollowing />
+                ))}
               </ul>
             </li>
           )
         })}
       </ul>
+    </li>
+  )
+}
+
+const formatMinute = (minute: number) => parseMinute(minute).toLocaleTimeString('id-ID', { timeStyle: 'short' })
+
+const destinationKey = (destination: { boundFor: string, via: string | null }) =>
+  `${destination.boundFor}${destination.via ? `:${destination.via}` : ''}`
+
+// "mulai lagi" is what a rider can act on; the last time is only the fallback
+// for when tomorrow's board has not said.
+function endedNote(restart: CompactSchedule | undefined, last: CompactSchedule) {
+  return restart ? `mulai lagi ${formatMinute(restart[1])}` : `terakhir ${formatMinute(last[1])}`
+}
+
+function DirectionHeader({ label, platformCode, lineColor }: { label?: string[], platformCode?: string | null, lineColor: string }) {
+  return (
+    <div
+      className="px-4 py-1.5 flex items-center gap-2"
+      style={{ backgroundColor: getTintFromColor(lineColor, 0.16) }}
+    >
+      {label && (
+        <NavigationArrowIcon weight="fill" className="w-3 h-3 rotate-90 shrink-0" style={{ color: lineColor }} />
+      )}
+      <span className="flex-grow min-w-0 text-xs font-bold text-slate-700 uppercase tracking-wide truncate">
+        {label ? joinLabels(label) : ''}
+      </span>
+      {platformCode && <PlatformPill platformCode={platformCode} lineColor={lineColor} />}
+    </div>
+  )
+}
+
+function PlatformPill({ platformCode, lineColor }: { platformCode: string, lineColor: string }) {
+  return (
+    <span
+      className={`self-start text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${getForegroundColor(lineColor) === 'LIGHT' ? 'text-white' : 'text-slate-900'}`}
+      style={{ backgroundColor: lineColor }}
+      aria-label={`Berangkat dari peron ${platformCode}`}
+    >
+      {'Peron '}
+      {formatPlatformCode(platformCode)}
+    </span>
+  )
+}
+
+// With `direction`, the row reads "Direction (Terminus)" like Transit's single-terminus rows.
+function CompactDepartureRow({ departure, direction, large, lineColor, now }: {
+  departure: CompactDeparture
+  direction?: string[]
+  large: boolean
+  lineColor: string
+  now: Date
+}) {
+  const time = parseMinute(departure.schedule[1])
+  const relativeLabel = getRelativeDepartureLabel(now, time)
+  const label = relativeLabel ?? time.toLocaleTimeString('id-ID', { timeStyle: 'short' })
+  const imminent = isImminentDeparture(now, time)
+  const via = departure.via ? `via ${shortStationName(departure.via)}` : ''
+  const named = !direction || direction[direction.length - 1] === departure.boundFor
+  const terminus = named ? via : `(${[shortStationName(departure.boundFor), via].filter(Boolean).join(' ')})`
+
+  return (
+    <li className="flex items-center justify-between gap-3" aria-label={`Kereta menuju ${departure.boundFor}${departure.via ? ` via ${departure.via}` : ''}, ${label}`}>
+      <span className="flex items-center gap-1.5 min-w-0">
+        <ArrowCircleRightIcon weight="fill" className={`${large ? 'w-5 h-5' : 'w-4 h-4'} shrink-0`} style={{ color: lineColor }} />
+        <span className={`min-w-0 ${large ? '' : 'truncate'}`}>
+          <span className={`${large ? 'text-base' : 'text-sm'} font-semibold text-slate-800`}>{shortStationName(direction ? joinLabels(direction) : departure.boundFor)}</span>
+          {terminus && (
+            <span className="text-xs text-gray-500">
+              {' '}
+              {terminus}
+            </span>
+          )}
+        </span>
+      </span>
+      <span className="flex items-center gap-1.5 shrink-0" aria-hidden>
+        {imminent && <PidsChevrons color={lineColor} />}
+        <span className={`${large ? 'text-2xl' : 'text-lg'} font-bold tabular-nums leading-tight`}>{label}</span>
+      </span>
+    </li>
+  )
+}
+
+function DestinationName({ boundFor, via }: { boundFor?: string, via?: string | null }) {
+  return (
+    <div className="flex flex-col min-w-0">
+      {boundFor && <span className="text-sm text-slate-800 truncate">{boundFor}</span>}
+      { /* eslint-disable-next-line @stylistic/jsx-one-expression-per-line */ }
+      {via && <span className="text-xs text-gray-500">via {via}</span>}
+    </div>
+  )
+}
+
+function EndedRow({ boundFor, via, note }: { boundFor?: string, via?: string | null, note: string }) {
+  return (
+    <li
+      className="py-2.5 px-4 flex items-baseline justify-between gap-3"
+      aria-label={boundFor ? `Layanan menuju ${boundFor} sudah selesai, ${note}` : `Layanan sudah selesai, ${note}`}
+    >
+      <DestinationName boundFor={boundFor} via={via} />
+      <div className="text-right flex flex-col shrink-0">
+        <span className="text-base font-bold leading-tight text-slate-500">Udahan</span>
+        <span className="text-sm tabular-nums text-gray-600">{note}</span>
+      </div>
+    </li>
+  )
+}
+
+function DepartureRow({ destination, lineColor, now, showFollowing = false }: {
+  destination: UpcomingDestination
+  lineColor: string
+  now: Date
+  showFollowing?: boolean
+}) {
+  const departure = parseMinute(destination.schedules[0][1])
+  const relativeLabel = getRelativeDepartureLabel(now, departure)
+  const absoluteTime = departure.toLocaleTimeString('id-ID', { timeStyle: 'short' })
+  const imminent = isImminentDeparture(now, departure)
+  const following = showFollowing ? destination.schedules.slice(1, 3).map(sched => formatMinute(sched[1])).join(', ') : ''
+
+  return (
+    <li
+      className="py-2.5 px-4 flex items-baseline justify-between gap-3"
+      aria-label={`Jadwal menuju ${destination.boundFor}`}
+    >
+      <DestinationName boundFor={destination.boundFor} via={destination.via} />
+      <div className="text-right flex flex-col shrink-0">
+        <span className="flex items-center justify-end gap-1.5">
+          {imminent && <PidsChevrons color={lineColor} />}
+          {relativeLabel
+            ? (
+                <span className="text-2xl font-bold tabular-nums leading-tight" aria-label={relativeLabel === 'Sekarang' ? 'Keberangkatan berikutnya dalam beberapa menit' : `Keberangkatan berikutnya dalam ${relativeLabel.replace('mnt', 'menit')}`}>
+                  {relativeLabel}
+                </span>
+              )
+            : (
+                <span className="text-2xl font-bold tabular-nums leading-tight" aria-label={`Keberangkatan berikutnya pada ${absoluteTime}`}>
+                  {absoluteTime}
+                </span>
+              )}
+        </span>
+        {following && (
+          <span className="text-sm tabular-nums text-gray-600" aria-label={`Keberangkatan selanjutnya: ${following}`}>
+            {'lalu '}
+            {following}
+          </span>
+        )}
+      </div>
     </li>
   )
 }
