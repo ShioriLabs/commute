@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import clsx from 'clsx'
 import { ArrowsDownUpIcon, MapPinIcon } from '@phosphor-icons/react'
 import { FetchError } from 'utils/fetcher'
 import CriteriaBar from './criteria/criteria-bar'
@@ -29,23 +28,37 @@ interface Props {
    * and it only shows this panel once both ends are set.
    */
   fields?: boolean
+  // Replaces the "pick both" hint while the pair is incomplete.
+  empty?: ReactNode
 }
 
-// The Dari/Ke card and its swap control.
-function FareFields({ query, className }: { query: FareQuery, className?: string }) {
-  const { origin, destination, openPickerFor, handleSwap } = query
+// The Dari/Ke card, its swap control, and the criteria as its bottom row.
+function FareFields({ query }: { query: FareQuery }) {
+  const { origin, destination, openPickerFor, handleSwap, criteria, setCriteria } = query
   return (
-    <div className={clsx('relative flex flex-col rounded-xl border-2 border-stone-200/40 divide-y divide-stone-200/60 overflow-hidden', className ?? 'mt-4')}>
-      <StationField label="Dari" station={origin} onClick={() => openPickerFor('origin')} />
-      <StationField label="Ke" station={destination} onClick={() => openPickerFor('destination')} />
-      <button
-        type="button"
-        onClick={handleSwap}
-        aria-label="Tukar stasiun asal dan tujuan"
-        className="absolute right-2 top-1/2 -translate-y-1/2 z-[1] rounded-full bg-white border-2 border-stone-200/60 shadow-sm p-3 cursor-pointer"
-      >
-        <ArrowsDownUpIcon weight="bold" className="w-5 h-5" />
-      </button>
+    <div className="mt-4 flex flex-col rounded-xl border-2 border-stone-200/40 divide-y-2 divide-stone-200/60 overflow-hidden">
+      <div className="relative flex flex-col divide-y divide-stone-200/60">
+        <StationField label="Dari" station={origin} onClick={() => openPickerFor('origin')} />
+        <StationField label="Ke" station={destination} onClick={() => openPickerFor('destination')} />
+        <button
+          type="button"
+          onClick={handleSwap}
+          aria-label="Tukar stasiun asal dan tujuan"
+          className="absolute right-2 top-1/2 -translate-y-1/2 z-[1] rounded-full bg-white border-2 border-stone-200/60 shadow-sm p-3 cursor-pointer"
+        >
+          <ArrowsDownUpIcon weight="bold" className="w-5 h-5" />
+        </button>
+      </div>
+      <CriteriaBar criteria={criteria} onChange={setCriteria} attached />
+    </div>
+  )
+}
+
+export function PickBothHint() {
+  return (
+    <div className="mt-8 px-4 flex flex-col items-center gap-2 text-slate-400">
+      <MapPinIcon weight="duotone" className="w-10 h-10" />
+      <p className="text-center text-sm font-semibold">Pilih stasiun asal dan tujuan untuk melihat perkiraan tarif perjalananmu</p>
     </div>
   )
 }
@@ -59,7 +72,8 @@ export default function FarePanel({
   selectedIndex,
   onSelectIndex,
   openOnDetail,
-  fields = true
+  fields = true,
+  empty
 }: Props) {
   const {
     origin,
@@ -78,21 +92,11 @@ export default function FarePanel({
 
   return (
     <>
-      {fields ? <FareFields query={query} /> : null}
+      {fields
+        ? <FareFields query={query} />
+        : <CriteriaBar criteria={criteria} onChange={setCriteria} />}
 
-      <CriteriaBar
-        criteria={criteria}
-        onChange={setCriteria}
-      />
-
-      {fields && (!origin || !destination)
-        ? (
-            <div className="mt-8 px-4 flex flex-col items-center gap-2 text-slate-400">
-              <MapPinIcon weight="duotone" className="w-10 h-10" />
-              <p className="text-center text-sm font-semibold">Pilih stasiun asal dan tujuan untuk melihat perkiraan tarif perjalananmu</p>
-            </div>
-          )
-        : null}
+      {fields && (!origin || !destination) ? (empty ?? <PickBothHint />) : null}
 
       {/*
         * Traces the plate that is about to land: route bar, fare figure and

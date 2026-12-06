@@ -1,3 +1,4 @@
+import { useMemo, useRef } from 'react'
 import { ArrowSquareOutIcon, XIcon } from '@phosphor-icons/react'
 import { Link } from 'react-router'
 import { buildFarePath } from 'utils/fare-url'
@@ -5,6 +6,7 @@ import { useIsDesktop } from '~/hooks/is-desktop'
 import { useSheetSnap } from './bottom-sheet'
 import DetailSurface from './detail-surface'
 import FarePanel from './fare-sheet/fare-panel'
+import OtwShortcuts from './fare-sheet/otw-shortcuts'
 import FareShareButton from './fare-sheet/fare-share-button'
 import SaveRouteButton from './fare-sheet/save-route-button'
 import type { FareQuery } from './fare-sheet/use-fare-query'
@@ -46,6 +48,8 @@ interface MapFareSheetProps {
    */
   floatingTints?: readonly string[]
   onFloatingHeaderHeight?: (px: number) => void
+  // Phone map: arm the map's station pick for that end; the sheet closes first.
+  onPickOnMap?: (end: 'from' | 'to') => void
 }
 
 // Keep in step with --color-brand (app.css): the tint until a pair resolves.
@@ -91,7 +95,8 @@ export default function MapFareSheet({
   onClose,
   shareKey,
   floatingTints,
-  onFloatingHeaderHeight
+  onFloatingHeaderHeight,
+  onPickOnMap
 }: MapFareSheetProps) {
   const { pairFromId, pairToId, criteria } = query
   // Built from the fetched pair: TJ topology-only halte resolve to null.
@@ -100,6 +105,15 @@ export default function MapFareSheet({
   const docked = !!floatingTints && !isDesktop
   const hasPair = !!(pairFromId && pairToId && pairFromId !== pairToId)
   const hasDock = docked && hasPair
+
+  // The header render hands out the animated close; picking on the map uses it.
+  const closeRef = useRef<() => void>(() => {})
+  const pickOnMap = useMemo(() => (onPickOnMap
+    ? (end: 'from' | 'to') => {
+        closeRef.current()
+        onPickOnMap(end)
+      }
+    : undefined), [onPickOnMap])
 
   const save = (className?: string) => <SaveRouteButton fromId={pairFromId} toId={pairToId} className={className} />
   const share = (className?: string) => <FareShareButton fromId={pairFromId} toId={pairToId} criteria={criteria} journeyKey={shareKey} className={className} />
@@ -122,38 +136,41 @@ export default function MapFareSheet({
             </div>
           )
         : undefined}
-      header={close => (docked
-        ? (
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="floating-header-lead floating-name-ink flex-1 min-w-0 font-bold text-xl truncate">OTW</h2>
-              <PageActions>
-                {save(HEADER_BUTTON)}
-                {share(HEADER_BUTTON)}
-              </PageActions>
-              <button type="button" onClick={close} aria-label="Tutup cek tarif" className={HEADER_BUTTON}>
-                <XIcon weight="bold" className="w-5 h-5" />
-              </button>
-            </div>
-          )
-        : (
-            // px-2 on the handle strip's px-6 puts the title at 32px, over the
-            // text inside the boxes below it.
-            <div className="px-2 flex gap-4 items-center justify-between">
-              <h2 className="font-bold text-xl truncate">OTW</h2>
-              <div className="flex gap-4 shrink-0">
-                {save()}
-                {share()}
-                <button
-                  type="button"
-                  onClick={close}
-                  aria-label="Tutup cek tarif"
-                  className="rounded-full leading-0 flex items-center justify-center w-8 h-8 cursor-pointer"
-                >
-                  <XIcon weight="bold" className="w-6 h-6" />
+      header={(close) => {
+        closeRef.current = close
+        return docked
+          ? (
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="floating-header-lead floating-name-ink flex-1 min-w-0 font-bold text-xl truncate">OTW</h2>
+                <PageActions>
+                  {save(HEADER_BUTTON)}
+                  {share(HEADER_BUTTON)}
+                </PageActions>
+                <button type="button" onClick={close} aria-label="Tutup cek tarif" className={HEADER_BUTTON}>
+                  <XIcon weight="bold" className="w-5 h-5" />
                 </button>
               </div>
-            </div>
-          ))}
+            )
+          : (
+            // px-2 on the handle strip's px-6 puts the title at 32px, over the
+            // text inside the boxes below it.
+              <div className="px-2 flex gap-4 items-center justify-between">
+                <h2 className="font-bold text-xl truncate">OTW</h2>
+                <div className="flex gap-4 shrink-0">
+                  {save()}
+                  {share()}
+                  <button
+                    type="button"
+                    onClick={close}
+                    aria-label="Tutup cek tarif"
+                    className="rounded-full leading-0 flex items-center justify-center w-8 h-8 cursor-pointer"
+                  >
+                    <XIcon weight="bold" className="w-6 h-6" />
+                  </button>
+                </div>
+              </div>
+            )
+      }}
     >
       {ready => (ready
         ? (
@@ -164,6 +181,7 @@ export default function MapFareSheet({
                 query={query}
                 selectedIndex={selectedIndex}
                 onSelectIndex={onSelectIndex}
+                empty={docked ? <OtwShortcuts query={query} onPickOnMap={pickOnMap} /> : undefined}
                 // Docked, dragging up is the page.
                 footer={farePath && !docked
                   ? (

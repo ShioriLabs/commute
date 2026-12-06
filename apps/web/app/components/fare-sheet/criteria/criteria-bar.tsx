@@ -38,8 +38,8 @@ function ChipSegment({ icon, value, modified, last }: {
   return (
     <span
       className={clsx(
-        'flex flex-col items-center justify-center gap-0.5 px-3 py-1.5',
-        !last && 'border-r-2 border-stone-200/70',
+        'flex-1 basis-0 min-w-0 flex flex-col items-center justify-center gap-0.5 px-2 py-2',
+        !last && 'border-r-2 border-stone-200/60',
         modified ? 'bg-rose-100 text-pink-800' : 'text-slate-500'
       )}
     >
@@ -52,6 +52,8 @@ function ChipSegment({ icon, value, modified, last }: {
 interface Props {
   criteria: FareCriteria
   onChange: (criteria: FareCriteria) => void
+  // The bottom row of the Dari/Ke card, which supplies the border and corners.
+  attached?: boolean
 }
 
 // 'all' is the list sheet itself; the rest are the individual sheets it opens.
@@ -72,10 +74,10 @@ type OpenCriterion = 'all' | 'departure' | 'payment' | 'modes' | 'walking' | nul
  * least walk / cheapest", and each of those is another chip here rather than a
  * redesign.
  *
- * Chips are boxes, so the row sits flush with the panel's edge like the Dari/Ke
- * card above it; only the panel's free text takes the extra px-4.
+ * Attached, it is the Dari/Ke card's bottom row; alone (the search page), it
+ * is its own box at the panel's edge.
  */
-export default function CriteriaBar({ criteria, onChange }: Props) {
+export default function CriteriaBar({ criteria, onChange, attached = false }: Props) {
   const [open, setOpen] = useState<OpenCriterion>(null)
 
   const paymentOptions = useMemo<CriterionOption<FareCriteria['paymentMethod']>[]>(
@@ -141,8 +143,14 @@ export default function CriteriaBar({ criteria, onChange }: Props) {
   return (
     <>
       {/* Always rendered: revealing it once both stations land would jump the layout.
-          flex-wrap is the fallback for the longest departure ("Sen, 14 Sep 13.20"). */}
-      <div className="mt-3 flex items-stretch justify-between gap-2 flex-wrap">
+          Three equal settings cells, then the departure, weighted wider and never
+          narrower than its label ("Sen, 14 Sep 13.20"). */}
+      <div
+        className={clsx(
+          'flex items-stretch divide-x-2 divide-stone-200/60 bg-stone-100/80',
+          !attached && 'mt-3 rounded-xl border-2 border-stone-200/40 overflow-hidden'
+        )}
+      >
         <button
           type="button"
           onClick={() => {
@@ -151,7 +159,7 @@ export default function CriteriaBar({ criteria, onChange }: Props) {
           }}
           aria-haspopup="dialog"
           aria-label={`Pengaturan tarif: ${PAYMENT_METHOD_LABELS[criteria.paymentMethod]}, ${MODES_LABELS[criteria.modes]}, ${WALKING_LABELS[criteria.walking]}`}
-          className="shrink-0 flex items-stretch tinted-box-fill rounded-2xl border-2 border-stone-200/70 bg-white overflow-hidden cursor-pointer transition-colors duration-150 hover:bg-rose-50/40"
+          className="flex-[3_1_0%] min-w-0 flex items-stretch cursor-pointer transition-colors duration-150 hover:bg-rose-50/40"
         >
           <ChipSegment
             icon={<CreditCardIcon weight="bold" className="w-4 h-4 shrink-0" />}
@@ -182,11 +190,8 @@ export default function CriteriaBar({ criteria, onChange }: Props) {
           aria-haspopup="dialog"
           aria-label={`Berangkat ${formatDepartureLabel(criteria.fareTime).toLowerCase()}`}
           className={clsx(
-            // shrink-0, not min-w-0: a shrinkable item clips the departure day instead of wrapping.
-            'shrink-0 flex flex-col items-center justify-center gap-0.5 rounded-2xl px-3.5 py-1.5 border-2 cursor-pointer transition-colors duration-150',
-            criteria.fareTime !== 'now'
-              ? 'bg-rose-100 text-pink-800 border-rose-200'
-              : 'tinted-box-fill bg-white text-slate-500 border-stone-200/70'
+            'flex-[1.75_1_0%] min-w-fit flex flex-col items-center justify-center gap-0.5 px-3 py-2 cursor-pointer transition-colors duration-150',
+            criteria.fareTime !== 'now' ? 'bg-rose-100 text-pink-800' : 'text-slate-500 hover:bg-rose-50/40'
           )}
         >
           <ClockIcon weight="bold" className="w-4 h-4 shrink-0" />

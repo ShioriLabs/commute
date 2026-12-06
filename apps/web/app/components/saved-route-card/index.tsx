@@ -2,7 +2,7 @@ import type { FareJourney, FareResult, FareResultRideLeg, TripResult } from '@co
 import type { StandardResponse } from '@schema/response'
 import { ArrowRightIcon, CaretRightIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
-import { useMemo } from 'react'
+import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import useSWR from 'swr'
 import { fetcher } from 'utils/fetcher'
@@ -56,6 +56,22 @@ function fareUrl(from: string, to: string, journey?: FareJourney, boardsAt?: str
  */
 const NEXT_SHOWN = 2
 
+// Set when the card lives on a surface that handles the pair itself (the map's
+// OTW sheet): its links become buttons that call this instead of leaving for /fare.
+const SelectContext = createContext<(() => void) | null>(null)
+
+function Target({ to, className, children, ...rest }: { 'to': string, 'className': string, 'children': ReactNode, 'aria-label'?: string }) {
+  const onSelect = useContext(SelectContext)
+  if (onSelect) {
+    return (
+      <button type="button" onClick={onSelect} className={clsx(className, 'w-full text-left cursor-pointer')} {...rest}>
+        {children}
+      </button>
+    )
+  }
+  return <Link to={to} className={className} {...rest}>{children}</Link>
+}
+
 function JourneyRow({ row: { journey, departures }, from, to, tint }: { row: UpcomingRow, from: string, to: string, tint: string }) {
   const { line: lookupLine } = useLines()
   const rides = journey.legs.filter((leg): leg is FareResultRideLeg => leg.type === 'RIDE')
@@ -107,7 +123,7 @@ function JourneyRow({ row: { journey, departures }, from, to, tint }: { row: Upc
 
   return (
     <li className="border-t first:border-t-0" style={{ borderTopColor: tint }}>
-      <Link to={fareUrl(from, to, journey, boardsAt ?? undefined)} className="px-4 py-3 flex flex-col">
+      <Target to={fareUrl(from, to, journey, boardsAt ?? undefined)} className="px-4 py-3 flex flex-col">
         {/*
           * The lines ride above the clock rather than beside it: beside, a
           * three-leg row pushed the times inward and every row started at a
@@ -173,7 +189,7 @@ function JourneyRow({ row: { journey, departures }, from, to, tint }: { row: Upc
               </span>
             )
           : null}
-      </Link>
+      </Target>
     </li>
   )
 }
@@ -185,7 +201,9 @@ function JourneyRow({ row: { journey, departures }, from, to, tint }: { row: Upc
  * list, with the colour taken from the line the soonest row boards on. Each row
  * opens /fare on that exact route via its `?j=` key.
  */
-export default function SavedRouteCard({ from, to }: { from: string, to: string }) {
+// `flush`: the host already pads to the box margin (the OTW sheet), so the box
+// drops its own and the title stays on the text column, unstuck.
+export default function SavedRouteCard({ from, to, onSelect, flush = false }: { from: string, to: string, onSelect?: () => void, flush?: boolean }) {
   const url = tripApiUrl(from, to, { ...readFareCriteria(), fareTime: 'now' })
   const trip = useSWR<StandardResponse<FareResult | TripResult>>(url, fetcher, swrConfig)
   const { line: lookupLine } = useLines()
@@ -217,7 +235,7 @@ export default function SavedRouteCard({ from, to }: { from: string, to: string 
 
   if (trip.isLoading) {
     return (
-      <article className="content-fade mx-4">
+      <article className={clsx('content-fade', !flush && 'mx-4')}>
         <div className="animate-pulse">
           <div className="h-6 w-64 mt-4 mb-4 bg-slate-200 rounded" />
           <div className="lg:grid lg:grid-cols-2 gap-4">
@@ -230,7 +248,7 @@ export default function SavedRouteCard({ from, to }: { from: string, to: string 
 
   if (!result) {
     return (
-      <article className="mx-4 mt-4 p-4 bg-rose-50 rounded-xl flex flex-col gap-3 items-start">
+      <article className={clsx('mt-4 p-4 bg-rose-50 rounded-xl flex flex-col gap-3 items-start', !flush && 'mx-4')}>
         <span className="font-semibold text-slate-700">
           {networkStatus === 'OFFLINE'
             ? 'Tidak dapat memuat rute ini saat offline'
@@ -248,52 +266,54 @@ export default function SavedRouteCard({ from, to }: { from: string, to: string 
   }
 
   return (
-    <article className="content-fade">
-      <h1 className="font-bold text-xl flex px-4 py-4 sticky top-0 bg-rose-50/20 backdrop-blur-2xl z-10 lg:relative lg:backdrop-blur-none lg:bg-transparent">
-        <Link to={fareUrl(from, to)} className="group flex-grow flex items-center gap-2 min-w-0" aria-label={`Rute ${result.from.name} ke ${result.to.name}`}>
-          <span className="truncate">{result.from.name}</span>
-          <ArrowRightIcon weight="bold" className="w-4 h-4 shrink-0" />
-          <span className="truncate">{result.to.name}</span>
-          <CaretRightIcon weight="bold" className="inline w-4 h-4 shrink-0 group-hover:ml-1 ml-0 transition-[margin] duration-200" />
-        </Link>
-      </h1>
-      {/* The same two-column grid StationCard's LineCards sit in, so on
+    <SelectContext.Provider value={onSelect ?? null}>
+      <article className="content-fade">
+        <h1 className={clsx('font-bold text-xl flex px-4 py-4', !flush && 'sticky top-0 bg-rose-50/20 backdrop-blur-2xl z-10 lg:relative lg:backdrop-blur-none lg:bg-transparent')}>
+          <Target to={fareUrl(from, to)} className="group flex-grow flex items-center gap-2 min-w-0" aria-label={`Rute ${result.from.name} ke ${result.to.name}`}>
+            <span className="truncate">{result.from.name}</span>
+            <ArrowRightIcon weight="bold" className="w-4 h-4 shrink-0" />
+            <span className="truncate">{result.to.name}</span>
+            <CaretRightIcon weight="bold" className="inline w-4 h-4 shrink-0 group-hover:ml-1 ml-0 transition-[margin] duration-200" />
+          </Target>
+        </h1>
+        {/* The same two-column grid StationCard's LineCards sit in, so on
           desktop this card is one column wide like them rather than spanning
           both. */}
-      <div className="mx-4 lg:grid lg:grid-cols-2 gap-4">
-        <div
-          className="rounded-xl shadow-lg border-t-[16px] overflow-hidden"
-          style={{ borderTopColor: lineColor, backgroundColor: getTintFromColor(lineColor, 0.065) }}
-        >
-          {shownRows.length > 0
-            ? (
-                <>
-                  {rows.length === 0 && resumesAt
-                    ? (
-                        <p className="px-4 pt-3 -mb-1 text-xs font-semibold text-slate-500">
-                          {`Udahan, mulai lagi ${formatDepartureLabel(resumesAt)}`}
-                        </p>
-                      )
-                    : null}
-                  <ul aria-label={`Keberangkatan berikutnya dari ${result.from.name} ke ${result.to.name}`}>
-                    {shownRows.map(row => (
-                      <JourneyRow key={`${journeyKey(row.journey)}@${row.departures[0]?.departureAt ?? ''}`} row={row} from={from} to={to} tint={tint} />
-                    ))}
-                  </ul>
-                </>
-              )
-            : (
+        <div className={clsx('lg:grid lg:grid-cols-2 gap-4', !flush && 'mx-4')}>
+          <div
+            className="rounded-xl shadow-lg border-t-[16px] overflow-hidden"
+            style={{ borderTopColor: lineColor, backgroundColor: getTintFromColor(lineColor, 0.065) }}
+          >
+            {shownRows.length > 0
+              ? (
+                  <>
+                    {rows.length === 0 && resumesAt
+                      ? (
+                          <p className="px-4 pt-3 -mb-1 text-xs font-semibold text-slate-500">
+                            {`Udahan, mulai lagi ${formatDepartureLabel(resumesAt)}`}
+                          </p>
+                        )
+                      : null}
+                    <ul aria-label={`Keberangkatan berikutnya dari ${result.from.name} ke ${result.to.name}`}>
+                      {shownRows.map(row => (
+                        <JourneyRow key={`${journeyKey(row.journey)}@${row.departures[0]?.departureAt ?? ''}`} row={row} from={from} to={to} tint={tint} />
+                      ))}
+                    </ul>
+                  </>
+                )
+              : (
                 // Same words as a LineCard whose service is over, so the two
                 // read alike in one list.
-                <Link to={fareUrl(from, to)} className="px-4 py-3 flex flex-col">
-                  <span className="text-lg font-bold leading-tight text-slate-500">Udahan</span>
-                  <span className="text-xs font-semibold text-slate-500">
-                    {resumesAt ? `mulai lagi ${formatClock(resumesAt)}` : 'Udah gak ada keberangkatan lagi'}
-                  </span>
-                </Link>
-              )}
+                  <Target to={fareUrl(from, to)} className="px-4 py-3 flex flex-col">
+                    <span className="text-lg font-bold leading-tight text-slate-500">Udahan</span>
+                    <span className="text-xs font-semibold text-slate-500">
+                      {resumesAt ? `mulai lagi ${formatClock(resumesAt)}` : 'Udah gak ada keberangkatan lagi'}
+                    </span>
+                  </Target>
+                )}
+          </div>
         </div>
-      </div>
-    </article>
+      </article>
+    </SelectContext.Provider>
   )
 }

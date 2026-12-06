@@ -180,9 +180,6 @@ body {
     --color-slate-400: oklch(0% 0 0 / 0.47);
     --color-slate-500: oklch(0% 0 0 / 0.55);
   }
-  [data-tinted-boxes] .tinted-box-fill {
-    background-color: var(--color-stone-100);
-  }
 }
 
 /* Tap ripple on the map canvas: an expanding, fading ring at the tap point.

@@ -3776,6 +3776,7 @@ export default function MapPage() {
           shareKey={activeJourney ? journeyKey(activeJourney) : null}
           floatingTints={routeTints}
           onFloatingHeaderHeight={setFloatingHeaderPx}
+          onPickOnMap={setPickingEndpoint}
           onDismissStart={beginSurfaceDismiss}
           onClose={() => setFareSheet(null)}
         />
