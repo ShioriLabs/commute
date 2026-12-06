@@ -145,6 +145,46 @@ describe('retimeTrips after the last train', () => {
   })
 })
 
+describe('retimeTrips with one route returned twice', () => {
+  const station = (id: string) => ({ id, name: id })
+  // The engine can return a shared-trunk ride twice: boarding either corridor,
+  // and the first corridor alone. Same stations, same vehicles to board.
+  const either: FareJourney = {
+    legs: [{
+      type: 'RIDE',
+      line: 'TJ:1',
+      operator: 'TJ',
+      from: station('TJ-H00047P'),
+      to: station('TJ-H00022P'),
+      stationCount: 2,
+      stops: [station('TJ-H00047P'), station('TJ-H00022P')],
+      headsign: null,
+      distanceM: 1500,
+      serviceLines: [{ line: 'TJ:1', headsign: null }, { line: 'TJ:6B', headsign: null }]
+    }],
+    segments: [],
+    totalFare: 3500,
+    totalDistanceM: 1500,
+    transferCount: 0,
+    labels: [],
+    boardings: 1,
+    walkDistanceM: 0
+  }
+  const oneOnly: FareJourney = {
+    ...either,
+    legs: [{ ...either.legs[0]!, serviceLines: undefined } as FareJourney['legs'][number]]
+  }
+  const result = { from: station('TJ-H00047P'), to: station('TJ-H00022P'), journeys: [either, oneOnly] }
+  const context = { paymentMethod: 'KMT', departureAt: new Date('2026-10-05T08:00:00+07:00') } as unknown as FareContext
+  const untimed = { timeJourney: () => [null], journeyArrival: () => null, bestRideSplit: () => null } as unknown as Tsundere
+
+  it('offers it once, keeping the row that sorts first', () => {
+    const rows = retimeTrips(result, untimed, context).journeys
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.legs[0]!.type === 'RIDE' && rows[0]!.legs[0]!.serviceLines).toHaveLength(2)
+  })
+})
+
 describe('retimeTrips keeps the doors on a walk', () => {
   const station = (id: string) => ({ id, name: id })
   const exit = (id: string) => ({ id, ref: id.split(':')[1]!, name: null })
@@ -563,7 +603,10 @@ describe('TransJakarta estimates', () => {
 
   it('keeps the engine order between estimates closer than the margin', () => {
     // Two bus routes estimated alike, behind them a train: the buses keep their engine order.
-    const rows = [tjJourney('tj-a'), tjJourney('tj-b'), railJourney('rail', at('18:00'))]
+    // tj-b walks on to another stop: a different route, estimated the same.
+    const tjB = tjJourney('tj-b')
+    const walkOn = { type: 'TRANSFER', from: { id: stops.at(-1)! }, to: { id: 'TJ-ELSEWHERE' }, distanceM: 0 }
+    const rows = [tjJourney('tj-a'), { ...tjB, legs: [...tjB.legs, walkOn] } as unknown as FareJourney, railJourney('rail', at('18:00'))]
     const sorted = retimeTrips(result(...rows), engine, context, undefined, { mode: 'sort', ...inputs }).journeys
     expect(idsOf(sorted)).toEqual(['tj-a', 'tj-b', 'rail'])
   })

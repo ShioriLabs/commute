@@ -552,6 +552,23 @@ function withEstimate(
 }
 
 /** Every journey in a trips answer, timed against the request's own clock. */
+/*
+ * One route boarding the same vehicles is one choice. The engine can return a
+ * shared-trunk ride twice (either corridor, and one corridor alone) and the
+ * narrower row only waits longer. Keeps the first, which after the sort is the
+ * sooner. Different boardings of a route stay separate rows.
+ */
+function dropRepeatedRows(journeys: FareJourney[]): FareJourney[] {
+  const seen = new Set<string>()
+  return journeys.filter((j) => {
+    const boards = j.legs.map(l => (l.type === 'RIDE' ? l.departureAt ?? '' : '')).join(',')
+    const key = `${routeKeyOf(j)}@${boards}>${j.arrivalAt ?? ''}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
 export function retimeTrips(
   result: TripResult,
   router: Tsundere,
@@ -566,18 +583,18 @@ export function retimeTrips(
     context,
     walking
   )
-  if (!estimates || estimates.mode === 'off') return { ...result, journeys: relabel(byArrival(rows)) }
+  if (!estimates || estimates.mode === 'off') return { ...result, journeys: relabel(dropRepeatedRows(byArrival(rows))) }
 
   const estimated = rows.map(row => withEstimate(row, router, context, walking, estimates))
   const journeys = estimated.map(e => e.journey)
-  if (estimates.mode !== 'sort') return { ...result, journeys: relabel(byArrival(journeys)) }
+  if (estimates.mode !== 'sort') return { ...result, journeys: relabel(dropRepeatedRows(byArrival(journeys))) }
 
   const sortArrival = new Map<FareJourney, number>()
   const base = context.departureAt.getTime() - secondsSinceLocalMidnight(context.departureAt) * 1000
   estimated.forEach((e) => {
     if (e.sortArrivalS !== null) sortArrival.set(e.journey, base + e.sortArrivalS * 1000)
   })
-  return { ...result, journeys: relabel(byArrival(journeys, j => sortArrival.get(j))) }
+  return { ...result, journeys: relabel(dropRepeatedRows(byArrival(journeys, j => sortArrival.get(j)))) }
 }
 
 /*
