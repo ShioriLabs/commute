@@ -446,14 +446,25 @@ export function JourneyCards({ journey, timed, onPick }: {
         return [
           ...(sameStation
             ? [
-                <li key={`${index}-change`} className="relative pl-11 pr-4 pb-3 flex flex-col text-sm text-slate-500">
+                <li key={`${index}-change`} className="relative pb-3">
                   <RailStretch dotted top={-ALIGHT_NODE_FROM_BOTTOM_PX} />
-                  <span className="flex items-center gap-1.5">
-                    <TransferIcon mode={isTj(leg) ? 'bus' : 'train'} className="w-3.5 h-3.5" />
-                    {isTj(leg) ? 'Pindah bus' : 'Pindah kereta'}
-                    {gap ? <ConnectionNote gapS={gap.gapS} tight={gap.tight} /> : null}
-                  </span>
-                  {leg.changeHint ? <span className="pl-5 text-xs">{CHANGE_HINT_COPY[leg.changeHint]}</span> : null}
+                  {/* A change on the spot, set like a walk: node on the rail, where to, how long. */}
+                  <div className="relative pl-11 pr-4 py-2 flex flex-col text-sm">
+                    <RailNode top bordered={false} className="bg-slate-700 text-white">
+                      <TransferIcon mode={isTj(leg) ? 'bus' : 'train'} className="w-3.5 h-3.5" arrowsClassName="text-slate-700" />
+                    </RailNode>
+                    <p className="min-h-6 flex items-center font-bold text-slate-700">{isTj(leg) ? 'Pindah bus' : 'Pindah kereta'}</p>
+                    {leg.platformCode ? <Toward name={`Peron ${formatPlatformCode(leg.platformCode)}`} /> : null}
+                    {gap
+                      ? (
+                          <p className="mt-1.5 flex items-center gap-1.5">
+                            <ClockIcon weight="bold" aria-hidden className="w-4 h-4 text-slate-400" />
+                            <ConnectionNote gapS={gap.gapS} tight={gap.tight} />
+                          </p>
+                        )
+                      : null}
+                    {leg.changeHint ? <p className="mt-1 text-slate-500">{CHANGE_HINT_COPY[leg.changeHint]}</p> : null}
+                  </div>
                 </li>
               ]
             : []),
