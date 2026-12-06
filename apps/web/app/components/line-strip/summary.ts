@@ -12,17 +12,25 @@ export function lineSummary(detail: LineDetail): string | null {
   const continuation = detail.segments.find(s => s.kind === 'CONTINUATION' && s.joinsAtCode === trunkEnd.code)
   const loop = detail.segments.find(s => s.kind === 'LOOP' && s.joinsAtCode === trunkEnd.code)
   const turnaround = loop?.stations[Math.ceil(loop.stations.length / 2) - 1]
+  // A TJ corridor's official name is its ends ("Ragunan - Galunggung").
+  if (detail.operator.code === 'TJ') return detail.line.name.replace(/\s+-\s+/g, ' – ')
   const last = continuation?.stations.at(-1) ?? turnaround ?? trunkEnd
   return `${first.name} – ${last.name}`
 }
 
-// Other lines here, split for display: rail (same operator first) and TJ.
+// What riders call the line: TJ corridors by number, everything else by name.
+export function lineTitle(operator: string, line: { name: string, lineCode: string }): string {
+  return operator === 'TJ' ? `Koridor ${line.lineCode}` : line.name
+}
+
+// Other lines here, split by mode: rail (same operator first) and TJ, so a TJ
+// line's parallel corridors land with TJ, not rail.
 export function stationTransfers(station: LineDetailStation): { rail: string[], tj: string[] } {
   // transferLines is absent in responses cached before it existed.
-  const cross = station.transferLines ?? []
+  const all = [...station.otherLines, ...(station.transferLines ?? [])]
   return {
-    rail: [...station.otherLines, ...cross.filter(key => operatorOfLineKey(key) !== 'TJ')],
-    tj: cross.filter(key => operatorOfLineKey(key) === 'TJ')
+    rail: all.filter(key => operatorOfLineKey(key) !== 'TJ'),
+    tj: all.filter(key => operatorOfLineKey(key) === 'TJ')
   }
 }
 

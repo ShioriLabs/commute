@@ -7,7 +7,7 @@ import type { StandardResponse } from '@schema/response'
 import type { LineDetail } from '@commute/schemas'
 import { fetcher } from 'utils/fetcher'
 import LineStrip from '~/components/line-strip'
-import { lineSummary } from '~/components/line-strip/summary'
+import { lineSummary, lineTitle } from '~/components/line-strip/summary'
 import { lineHeaderDivider, lineHeaderTint } from 'utils/line-header-tint'
 import LineRoundel from '~/components/line-roundel'
 import EmptyState from '~/components/empty-state'
@@ -76,7 +76,7 @@ export default function LinePage({ params }: Route.ComponentProps) {
                     <div className="flex items-start gap-2 min-w-0">
                       <LineRoundel code={detail.line.lineCode} color={detail.line.colorCode} operator={detail.operator.code} />
                       <div className="flex flex-col items-start">
-                        <h1 className="font-bold text-xl truncate">{detail.line.name}</h1>
+                        <h1 className="font-bold text-xl truncate">{lineTitle(detail.operator.code, detail.line)}</h1>
                         <span className="text-sm font-semibold text-gray-600">{detail.operator.name}</span>
                       </div>
                     </div>

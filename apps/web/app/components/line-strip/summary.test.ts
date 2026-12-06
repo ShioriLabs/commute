@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LineDetail, LineDetailStation } from '@commute/schemas'
-import { hasRailTransfer, lineSummary, stationTransfers } from './summary'
+import { hasRailTransfer, lineSummary, lineTitle, stationTransfers } from './summary'
 
 function st(code: string, extra: Partial<LineDetailStation> = {}): LineDetailStation {
   return { id: `KCI-${code}`, code, name: code, stationNumber: code, isInterchange: false, otherLines: [], transferLines: [], ...extra }
@@ -32,6 +32,15 @@ describe('lineSummary', () => {
     expect(lineSummary(d)).toBe('CKR – KPB')
   })
 
+  it('uses a TJ corridor\'s official name for its ends', () => {
+    const d = detail([{ kind: 'TRUNK', joinsAtCode: null, stations: [st('A'), st('B')] }])
+    d.operator = { code: 'TJ', name: 'TransJakarta' } as LineDetail['operator']
+    d.line = { ...d.line, name: 'Ragunan - Galunggung' }
+    expect(lineSummary(d)).toBe('Ragunan – Galunggung')
+    expect(lineTitle('TJ', { name: 'Ragunan - Galunggung', lineCode: '6' })).toBe('Koridor 6')
+    expect(lineTitle('KCI', { name: 'Lin Bogor', lineCode: 'B' })).toBe('Lin Bogor')
+  })
+
   it('is null without a trunk', () => {
     expect(lineSummary(detail([]))).toBeNull()
   })
@@ -42,6 +51,12 @@ describe('stationTransfers', () => {
     const s = st('MRI', { otherLines: ['KCI:C'], transferLines: ['TJ:4', 'LRTJ:S'] })
     expect(stationTransfers(s)).toEqual({ rail: ['KCI:C', 'LRTJ:S'], tj: ['TJ:4'] })
     expect(hasRailTransfer(s)).toBe(true)
+  })
+
+  it('puts a TJ line\'s parallel corridors with TJ, not rail', () => {
+    const s = { ...st('H1', { otherLines: ['TJ:6A', 'TJ:6B'], transferLines: ['MRTJ:M'] }), id: 'TJ-H1' }
+    expect(stationTransfers(s)).toEqual({ rail: ['MRTJ:M'], tj: ['TJ:6A', 'TJ:6B'] })
+    expect(hasRailTransfer({ ...s, transferLines: [] })).toBe(false)
   })
 
   it('does not promote a stop for TJ alone, and tolerates a missing field', () => {

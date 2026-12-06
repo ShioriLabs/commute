@@ -36,8 +36,12 @@ const NAME_LINE_PX = { MAJOR: 28, REGULAR: 24, COMPACT: 20 }
 const ROUNDEL_PX = 24
 
 // FDTJ-map node: line letter stacked over the station number, one size for
-// every stop.
+// every stop. TJ gets a plain dot.
 function Node({ stationNumber, operator, color }: { stationNumber: string, operator?: string, color: string }) {
+  // TJ haltes have no station numbers worth showing: a dot on the rail.
+  if (operator === 'TJ') {
+    return <span data-strip-node className="block w-2 h-2 rounded-full bg-white" />
+  }
   const { prefix, num } = splitStationNumber(stationNumber)
   // The Kalayang stacks an aircraft over the stop position instead of a letter.
   const planePrefix = operator === 'APCGK'
@@ -107,6 +111,8 @@ export default function StationRow({
   compact = false
 }: StationRowProps) {
   const major = nodeKind !== 'REGULAR'
+  // TJ's dots sit inside the rail, so it runs wider.
+  const railWidth = operator === 'TJ' ? 14 : RAIL_WIDTH_PX
   const lineHeight = compact ? NAME_LINE_PX.COMPACT : major ? NAME_LINE_PX.MAJOR : NAME_LINE_PX.REGULAR
   const nodeCenter = ROW_PAD_PX + lineHeight / 2
   const name = (
@@ -159,12 +165,12 @@ export default function StationRow({
           className="absolute"
           style={{
             backgroundColor: color,
-            width: RAIL_WIDTH_PX,
-            left: RAIL_CENTER_PX - RAIL_WIDTH_PX / 2,
-            // 1px up into the row above: guards against a hairline seam where
-            // row edges land on fractional pixels.
-            top: railCap === 'START' ? nodeCenter : -1,
-            ...(railCap === 'END' ? { height: nodeCenter + 1 } : { bottom: 0 }),
+            width: railWidth,
+            left: RAIL_CENTER_PX - railWidth / 2,
+            // Ends round off centred on the end stop. Elsewhere 1px up into the
+            // row above guards against a hairline seam at fractional pixels.
+            top: railCap === 'START' ? nodeCenter - railWidth / 2 : -1,
+            ...(railCap === 'END' ? { height: nodeCenter + railWidth / 2 + 1 } : { bottom: 0 }),
             // Round only the strip's outer ends so consecutive rows read as one rail.
             borderRadius: railCap === 'START'
               ? '9999px 9999px 0 0'

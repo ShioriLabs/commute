@@ -6,7 +6,7 @@ import { fetcher } from 'utils/fetcher'
 import EmptyState from '~/components/empty-state'
 import LineStrip from '~/components/line-strip'
 import { useNetworkStatus } from '~/hooks/network'
-import { lineSummary } from '~/components/line-strip/summary'
+import { lineSummary, lineTitle } from '~/components/line-strip/summary'
 
 /*
  * A line's stop list, rendered inside a surface rather than on its own page.
@@ -53,7 +53,7 @@ export function useLineHeader(operator: string, code: string): { header: LineHea
   return {
     header: {
       isLoading: line.isLoading,
-      name: detail?.line.name ?? null,
+      name: detail ? lineTitle(detail.operator.code, detail.line) : null,
       colorCode: detail?.line.colorCode ?? null,
       lineCode: detail?.line.lineCode ?? null,
       operator: detail?.operator.code ?? null,
