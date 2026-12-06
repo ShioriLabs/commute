@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { haptic } from 'utils/haptics'
 import { lineInk, lineScrim } from 'utils/oklch'
@@ -9,6 +9,10 @@ import { sheetBackground } from 'utils/sheet-tint'
 // map's fly-to can center a selection in the area left visible above the sheet.
 export const PEEK_FRACTION = 0.3
 const FULL_FRACTION = 0.9
+// The longest an opening sheet waits at the bottom for its body before sliding
+// anyway, with the skeleton (see contentReady). Long enough for a cached
+// station to render on a phone, short enough that a tap still answers at once.
+const OPEN_HOLD_MS = 200
 // Below this fraction at gesture-end, dismiss.
 const DISMISS_FRACTION = 0.18
 // Pointer-velocity (CSS px/ms) threshold for snap-on-flick.
@@ -159,10 +163,30 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
   // Snap state controlled by parent open/close; persists open height across renders.
   const [snap, setSnap] = useState<SnapState>('closed')
   const [viewportH, setViewportH] = useState(0)
-  // Defer mounting the heavy body until the open animation finishes. Otherwise
-  // the first render of dozens of nodes happens during the 0→peek slide and
-  // drops frames.
+  /*
+   * Whether the heavy body is mounted, and how the open waits for it.
+   *
+   * History, because each simpler version failed one way:
+   * - Rendering it synchronously in the commit that opens the sheet dropped
+   *   frames off the 0→peek slide.
+   * - Waiting for the landing to start rendering it held a skeleton for the
+   *   whole slide on every open, even a re-open with its data cached.
+   * - Rendering it in the background and committing whenever done landed a
+   *   heavier frame mid-slide, while the sheet moved several px a frame: a hitch.
+   * - Pre-rendering it hidden and revealing near landing kept the skeleton for
+   *   most of the slide again.
+   *
+   * So the open prepares, then animates, as native sheets do: the body renders
+   * as a transition straight away, and the slide HOLDS at the bottom until it
+   * commits (`holding`), for at most OPEN_HOLD_MS. With cached data that is a
+   * ~0.1–0.2s wait, after which the sheet rises with its content already in
+   * it: no skeleton, nothing inserted mid-flight. Past the cap (a slow device,
+   * a heavy body) the slide goes anyway with the skeleton, so a tap never
+   * waits longer than that to answer.
+   */
   const [contentReady, setContentReady] = useState(false)
+  const [holdExpired, setHoldExpired] = useState(false)
+  const [, startContentTransition] = useTransition()
   const sheetRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const backdropRef = useRef<HTMLDivElement>(null)
@@ -195,10 +219,19 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
   useEffect(() => {
     if (open) {
       setContentReady(false)
+      setHoldExpired(false)
       setSnap(initialSnapRef.current ?? 'peek')
     } else {
       setSnap('closed')
     }
+  }, [open])
+  // Render the body in the background from the moment the sheet opens, and
+  // stop holding the slide for it after OPEN_HOLD_MS (see contentReady).
+  useEffect(() => {
+    if (!open) return
+    startContentTransition(() => setContentReady(true))
+    const timer = window.setTimeout(() => setHoldExpired(true), OPEN_HOLD_MS)
+    return () => window.clearTimeout(timer)
   }, [open])
 
   useLayoutEffect(() => {
@@ -240,7 +273,9 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
   const fullPx = Math.round(reservedTop > 0
     ? Math.min(viewportH * FULL_FRACTION, viewportH - reservedTop)
     : viewportH * FULL_FRACTION)
-  const targetPx = snap === 'full' ? fullPx : snap === 'peek' ? peekPx : 0
+  // Opening, the slide waits at the bottom for the body (see contentReady).
+  const holding = open && snap !== 'closed' && !contentReady && !holdExpired
+  const targetPx = holding ? 0 : snap === 'full' ? fullPx : snap === 'peek' ? peekPx : 0
 
   // Imperative DOM write: position the sheet and dim the backdrop. Used by
   // both the rAF lerp and the drag move handler so we never round-trip
@@ -378,8 +413,10 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
         if (current !== targetPx) {
           applyHeight(targetPx)
         }
-        // Animation landed — safe to mount the heavy content now.
-        if (snap !== 'closed') setContentReady(true)
+        // Animation landed — safe to mount the heavy content now. Not while
+        // holding: "landed" at the bottom is the wait for that very content,
+        // and mounting it here, synchronously, would undo the hold.
+        if (snap !== 'closed' && !holding) setContentReady(true)
         if (snap === 'closed' && current <= 0.5) {
           // Closed and settled — notify parent if this was a user-initiated
           // close (not the initial-mount close before we ever opened).
