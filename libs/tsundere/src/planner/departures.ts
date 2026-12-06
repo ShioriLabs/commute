@@ -38,7 +38,7 @@ import {
 } from './crossing'
 import { GATED_TRANSFER_WALK_M, PAID_ZONE_TRANSFER_WALK_M } from './plan'
 import { DAY_S } from './service-hours'
-import { nextTrip, tripsFrom, type IndexedPattern, type Trip, type TripIndex } from './trips'
+import { nextTrip, tripsFrom, type IndexedPattern, type ThroughTrip, type Trip, type TripIndex } from './trips'
 
 /**
  * Walking pace for the gap between two legs, in metres per second.
@@ -212,6 +212,8 @@ export interface LegTiming {
   changeBeforeS?: number
   /** Where that vehicle is signed for, when the feed says. See Trip.headsign. */
   headsign?: string
+  /** See LegDeparture.continuesAs. */
+  continuesAs?: { stationId: string, tripId: string }
   /**
    * The line the boarded trip runs on. Usually the leg's own, but on a trunk
    * two lines share it can be the other one — see candidatePatterns.
@@ -268,6 +270,8 @@ export interface LegDeparture {
   /** The line the trip runs on, which on a shared trunk may not be the leg's. */
   lineCode: string
   headsign?: string
+  /** The train changes number at `stationId` and runs on as `tripId`; riders stay on. */
+  continuesAs?: { stationId: string, tripId: string }
   /**
    * The latest the previous timed ride can arrive and still make this train,
    * on the same scale as `arrivalS`. Present only behind a level crossing,
@@ -370,8 +374,86 @@ function candidatePatterns(
 ): IndexedPattern[] {
   const gated = (line: string) => gatedLines?.has(line) ?? false
   const legGated = gated(leg.lineCode)
-  return (trips.byStop.get(leg.stationIds[0]!) ?? []).filter(pattern =>
+  const direct = (trips.byStop.get(leg.stationIds[0]!) ?? []).filter(pattern =>
     pattern.lineCode === leg.lineCode || (!legGated && !gated(pattern.lineCode)))
+  if (legGated || trips.continuationStations.size === 0) return direct
+  const through = throughPattern(trips, leg.stationIds)
+  return through ? [...direct, through] : direct
+}
+
+/*
+ * Trains that change number partway along the leg and carry on (Full Racket at
+ * Kampung Bandan), as one pattern over exactly the leg's stops. Built per leg,
+ * never stored: a joined run can pass a station twice round a loop, which a
+ * stored pattern's stopIndex cannot hold, while the leg's own stops never repeat.
+ *
+ * Each joined trip keeps the first trip's id (what the rider boards), the second
+ * trip's headsign (where the train really goes), and the hand-over in
+ * `continuesAs`. No change time is charged: nobody gets off.
+ */
+const throughCache = new WeakMap<TripIndex, Map<string, IndexedPattern | null>>()
+
+function throughPattern(trips: TripIndex, stationIds: readonly string[]): IndexedPattern | null {
+  let cache = throughCache.get(trips)
+  if (!cache) {
+    cache = new Map()
+    throughCache.set(trips, cache)
+  }
+  const key = stationIds.join('>')
+  const cached = cache.get(key)
+  if (cached !== undefined) return cached
+
+  const joined: ThroughTrip[] = []
+  let lineCode: string | undefined
+  for (let j = 1; j < stationIds.length - 1; j++) {
+    const changeAt = stationIds[j]!
+    if (!trips.continuationStations.has(changeAt)) continue
+    const head = stationIds.slice(0, j + 1)
+    const tail = stationIds.slice(j)
+    for (const pattern of trips.byStop.get(stationIds[0]!) ?? []) {
+      const board = boardingIndexFor(pattern, head)
+      if (board < 0) continue
+      for (const first of pattern.trips) {
+        const next = trips.continuations.get(first.id)
+        if (!next || next.stationId !== changeAt) continue
+        for (const { pattern: onward, trip: second } of trips.continuationTargets.get(next.toTripId) ?? []) {
+          const from = boardingIndexFor(onward, tail)
+          if (from < 0) continue
+          const dayMask = first.dayMask & second.dayMask
+          const handOverS = alightTimeOf(first, board + j)
+          if (dayMask === 0 || second.departuresS[from]! < handOverS) continue
+          const departuresS = [
+            ...first.departuresS.slice(board, board + j),
+            ...second.departuresS.slice(from, from + tail.length)
+          ]
+          const arrivalsS = stationIds.map((_, i) => (i === 0
+            ? first.departuresS[board]!
+            : i <= j ? alightTimeOf(first, board + i) : alightTimeOf(second, from + i - j)))
+          const headsign = second.headsign ?? first.headsign
+          joined.push({
+            id: first.id,
+            dayMask,
+            departuresS,
+            arrivalsS,
+            ...(headsign === undefined ? {} : { headsign }),
+            continuesAs: { stationId: changeAt, tripId: second.id }
+          })
+          lineCode ??= pattern.lineCode
+        }
+      }
+    }
+  }
+
+  const result: IndexedPattern | null = joined.length === 0 || lineCode === undefined
+    ? null
+    : {
+        lineCode,
+        stationIds: [...stationIds],
+        trips: joined.sort((a, b) => a.departuresS[0]! - b.departuresS[0]!),
+        stopIndex: new Map(stationIds.map((id, i) => [id, i]))
+      }
+  cache.set(key, result)
+  return result
 }
 
 /*
@@ -402,7 +484,8 @@ const departureOn = (
   arrivalS: alightTimeOf(trip, boardIndex + stopCount - 1),
   tripId: trip.id,
   lineCode,
-  ...(trip.headsign === undefined ? {} : { headsign: trip.headsign })
+  ...(trip.headsign === undefined ? {} : { headsign: trip.headsign }),
+  ...('continuesAs' in trip ? { continuesAs: (trip as ThroughTrip).continuesAs } : {})
 })
 
 /*

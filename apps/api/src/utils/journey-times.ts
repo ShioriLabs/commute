@@ -183,6 +183,7 @@ function timeOnce(
       // on the rider's walking pace.
       ...(timing.changeBeforeS === undefined ? {} : { minChangeS: timing.changeBeforeS }),
       ...(timing.headsign === undefined ? {} : { headsign: timing.headsign }),
+      ...continuesAsOf(leg, timing.continuesAs),
       // Per-request like the stamps: whether this is the last train depends on
       // which train was caught, never on the cached route.
       ...(timing.lastOfDay ? { lastService: true as const } : {}),
@@ -308,6 +309,13 @@ function earliestArrivalMs(j: FareJourney): number | null {
 const isUntimedRail = (j: FareJourney) =>
   j.arrivalAt === undefined && j.resumesAt === undefined
   && j.legs.some(l => l.type === 'RIDE' && l.departureAt === undefined)
+
+/** The hand-over a through train makes on this leg, with the station as the leg names it. */
+function continuesAsOf(leg: FareResultLeg, continuesAs: LegTiming['continuesAs']) {
+  if (!continuesAs || leg.type !== 'RIDE') return {}
+  const station = leg.stops.find(stop => stop.id === continuesAs.stationId)
+  return station ? { continuesAs: { tripId: continuesAs.tripId, station } } : {}
+}
 
 /** The wire twin of tsundere's `splitLegsAt`. Each half is one train, so `serviceLines` goes; `platformCode` stays on the first only. */
 function splitWireLegs(legs: readonly FareResultLeg[], legIndex: number, changeIndex: number, hint: ChangeHint | undefined): FareResultLeg[] {

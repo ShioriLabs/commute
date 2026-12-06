@@ -848,6 +848,8 @@ export interface LineDirection {
   termini: string[]
   // When set, the departure must also run through (or be "via") one of these stops.
   through?: string[]
+  // Occasional services: show only when the next train is within this many minutes.
+  showWithinMinutes?: number
 }
 
 /*
@@ -913,7 +915,11 @@ export const LINE_DIRECTION_SECTIONS: Record<string, { stations: string[], direc
       stations: ['AK', 'KPB', 'RJW'],
       directions: [
         { name: 'Manggarai, Bekasi & Cikarang', termini: [...C_EAST.termini, 'Manggarai'], through: ['Duri', 'Tanah Abang', 'Manggarai'] },
-        { name: 'Pasar Senen, Bekasi & Cikarang', termini: C_EAST.termini, through: ['Pasar Senen', 'Kramat'] }
+        { name: 'Pasar Senen, Bekasi & Cikarang', termini: C_EAST.termini, through: ['Pasar Senen', 'Kramat'] },
+        // Half Racket and the few Full Racket trips that end here (the API shows
+        // continuing Full Racket trains by their onward terminus, see THROUGH_RUNNING)
+        { name: 'Kampung Bandan', termini: ['Kampung Bandan'] },
+        { name: 'Jakarta Kota', termini: ['Jakarta Kota'], showWithinMinutes: 60 }
       ]
     },
     {
@@ -929,4 +935,55 @@ export const LINE_DIRECTION_SECTIONS: Record<string, { stations: string[], direc
 export function lineDirectionsAt(line: string, stationCode?: string): LineDirection[] {
   const section = stationCode ? LINE_DIRECTION_SECTIONS[line]?.find(s => s.stations.includes(stationCode)) : undefined
   return section?.directions ?? LINE_DIRECTIONS[line] ?? []
+}
+
+/*
+ * Which way round a loop a trip runs, by train-number prefix. 'along' follows
+ * the topology's loop order (KCI:C: Jatinegara → Pasar Senen → Kampung Bandan
+ * → Angke → Manggarai → Jatinegara); 'against' is the reverse.
+ *
+ * KAI Commuter (2025-04-04): 55/60 are Full Racket (loop through Kampung
+ * Bandan), 50/51 Half Racket (turn back there). 57 are Manggarai shuttles that
+ * also turn back. Revisit on each gapeka.
+ */
+export type LoopRotation = 'along' | 'against'
+
+export interface LoopTripRule {
+  prefixes: string[]
+  rotation?: LoopRotation
+  odd?: LoopRotation
+  even?: LoopRotation
+}
+
+export const LOOP_TRIP_ROTATIONS: Record<string, LoopTripRule[]> = {
+  'KCI:C': [
+    { prefixes: ['60'], rotation: 'along' },
+    { prefixes: ['55'], rotation: 'against' },
+    { prefixes: ['50', '51', '57'], odd: 'against', even: 'along' }
+  ]
+}
+
+export function loopRotationOf(line: string, tripNumber: string | null): LoopRotation | null {
+  if (!tripNumber) return null
+  const rule = LOOP_TRIP_ROTATIONS[line]?.find(r => r.prefixes.some(prefix => tripNumber.startsWith(prefix)))
+  if (!rule) return null
+  if (rule.rotation) return rule.rotation
+  const last = Number(tripNumber[tripNumber.length - 1])
+  if (Number.isNaN(last)) return null
+  return (last % 2 === 1 ? rule.odd : rule.even) ?? null
+}
+
+/*
+ * Trips that change number at a mid-loop station and run on as N+1 (Full
+ * Racket at Kampung Bandan). At `showAt` stations the board shows the onward
+ * terminus instead of the number-change station.
+ */
+export interface ThroughRunning {
+  station: string
+  prefixes: string[]
+  showAt: string[]
+}
+
+export const THROUGH_RUNNING: Record<string, ThroughRunning> = {
+  'KCI:C': { station: 'KPB', prefixes: ['55', '60'], showAt: ['AK', 'RJW'] }
 }

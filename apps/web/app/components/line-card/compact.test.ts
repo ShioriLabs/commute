@@ -171,3 +171,33 @@ describe('Cikarang loop sections', () => {
       .toEqual(['Kampung Bandan'])
   })
 })
+
+describe('occasional directions', () => {
+  const directions = [{ name: 'Jakarta Kota', termini: ['Jakarta Kota'], showWithinMinutes: 60 }]
+  const group = (minute: number, over = false): UpcomingGroup[] => [
+    { key: 'k', label: ['Jakarta Kota'], platformCode: null, destinations: [{ boundFor: 'Jakarta Kota', via: null, schedules: [[null, minute]], over }] }
+  ]
+  const until = (now: number) => (minute: number) => minute - now
+
+  it('shows only within the window', () => {
+    expect(compactDirections(group(100), identity, directions, until(50))).toHaveLength(1)
+    expect(compactDirections(group(200), identity, directions, until(50))).toHaveLength(0)
+  })
+
+  it('never shows an ended row', () => {
+    expect(compactDirections(group(100, true), identity, directions, until(50))).toHaveLength(0)
+  })
+})
+
+describe('Angke to Rajawali after through-running', () => {
+  it('files onward Full Racket trains by their real side and keeps turnbacks apart', async () => {
+    const { lineDirectionsAt } = await import('@commute/constants')
+    const ak: UpcomingGroup[] = [
+      { key: 'p', label: ['Kampung Bandan', 'Pasar Senen', 'Cikarang'], platformCode: null, destinations: [{ boundFor: 'Cikarang', via: null, schedules: [['5506', 1]], over: false }] },
+      { key: 'd', label: ['Duri', 'Tanah Abang', 'Cikarang'], platformCode: null, destinations: [{ boundFor: 'Bekasi', via: null, schedules: [['6002', 2]], over: false }] },
+      { key: 'k', label: ['Kampung Bandan'], platformCode: null, destinations: [{ boundFor: 'Kampung Bandan', via: null, schedules: [['5037', 3]], over: false }] }
+    ]
+    expect(compactDirections(ak, identity, lineDirectionsAt('KCI:C', 'AK')).map(d => d.label))
+      .toEqual(['Pasar Senen, Bekasi & Cikarang', 'Manggarai, Bekasi & Cikarang', 'Kampung Bandan'])
+  })
+})

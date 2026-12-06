@@ -1,6 +1,6 @@
 import { plan, type Journey, type PlanOptions } from './planner/plan'
 import type { ServiceWindow } from './planner/service-hours'
-import { buildTripIndex, type TripIndex, type TripPattern } from './planner/trips'
+import { buildTripIndex, type TripContinuation, type TripIndex, type TripPattern } from './planner/trips'
 import {
   estimateJourney,
   journeyArrivalS,
@@ -69,6 +69,8 @@ export interface LoadGraphInput {
    * path depends on it. See planner/trips.ts and docs/go-mode.md.
    */
   trips?: TripPattern[]
+  /** Trips that run on under a new number; see TripContinuation. Read with `trips` only. */
+  continuations?: TripContinuation[]
 }
 
 export class Tsundere {
@@ -208,12 +210,13 @@ export function loadGraph({
   serviceBreaks,
   headwaysS,
   serviceHours,
-  trips
+  trips,
+  continuations
 }: LoadGraphInput): Tsundere {
   return new Tsundere(
     buildGraph(edges, transfers, serviceBreaks),
     headwaysS,
     serviceHours,
-    trips ? buildTripIndex(trips) : undefined
+    trips ? buildTripIndex(trips, continuations) : undefined
   )
 }

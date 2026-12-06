@@ -9,6 +9,7 @@ import { loadGraph, type LoadGraphInput, type ServiceWindow, type Tsundere, type
 import { HEADWAYS_S, STOP_HEADWAYS_S } from 'db/data/headways'
 import { SERVICE_HOURS, type ServiceDay } from 'db/data/service-hours'
 import { TRIP_PATTERNS } from 'db/data/trips'
+import { buildContinuations } from 'utils/continuations'
 import { airportExclusion } from 'utils/airport'
 import { secondsSinceLocalMidnight, serviceDay } from 'utils/fare'
 import { doc, pathParam, queryParam } from 'schemas/describe'
@@ -83,7 +84,9 @@ export function routerFromInputs({ edges, transfers }: Pick<LoadGraphInput, 'edg
         departuresS: trip.s,
         arrivalsS: trip.a
       }))
-    }))
+    })),
+    // Full Racket trains run on through Kampung Bandan under a new number.
+    continuations: buildContinuations(TRIP_PATTERNS)
   })
 }
 

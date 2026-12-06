@@ -355,6 +355,21 @@ export class StationRepository extends Repository {
       .execute()
   }
 
+  // Where given trips head from one station, for trips that change number there.
+  async getBoundForByTripNumbers(stationId: string, dayMask: number, lineCode: string, tripNumbers: string[]) {
+    const results = await Promise.all(
+      chunkArray(tripNumbers, 40).map(chunk => db(this.d1)
+        .selectFrom('schedules')
+        .select(['tripNumber', 'boundFor'])
+        .where('stationId', '=', stationId)
+        .where('lineCode', '=', lineCode)
+        .where(sql<boolean>`("dayMask" & ${sql.lit(dayMask)}) != 0`)
+        .where('tripNumber', 'in', chunk)
+        .execute())
+    )
+    return results.flat()
+  }
+
   // Internal transfers' endpoints for many stations at once (line detail).
   async getTransferTargetsFromStationIds(ids: string[]) {
     const results = await Promise.all(

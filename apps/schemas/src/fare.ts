@@ -201,6 +201,14 @@ export const RideLegSchema = v.pipe(
       v.description('Peron tempat naik, kalau datanya sudah diverifikasi. Bisa berupa rentang kalau peronnya pulau.'),
       v.metadata({ examples: ['1/2'] })
     ),
+    // The train changes number partway and runs on; riders stay on. Per request.
+    continuesAs: v.pipe(
+      v.optional(v.object({
+        tripId: v.string(),
+        station: FareStationSchema
+      })),
+      v.description('Ada kalau keretanya ganti nomor di tengah jalan dan jalan terus (misalnya Full Racket di Kampung Bandan). Penumpang tetap di kereta.')
+    ),
     // Why a same-line change is at this stop. Second ride only, per request.
     changeHint: v.pipe(
       v.optional(v.picklist(['ORIGIN_SEAT', 'SAME_PLATFORM'])),

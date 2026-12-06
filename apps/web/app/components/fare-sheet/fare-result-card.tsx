@@ -3,7 +3,7 @@ import { OPERATORS, type Operator } from '@commute/constants'
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from 'react'
 import { CaretDownIcon, CaretLeftIcon, CaretRightIcon, PersonSimpleWalkIcon, TicketIcon } from '@phosphor-icons/react'
 import { formatClock, formatDuration, formatEstimate, formatKm, formatRupiah } from 'utils/format'
-import { formatPlatformCode, joinLabels } from 'utils/labels'
+import { formatPlatformCode, joinLabels, shortStationName } from 'utils/labels'
 import LineRoundel from '~/components/line-roundel'
 import TransferIcon from '~/components/transfer-icon'
 import { FARE_GUTTER_CLASS, FARE_RAIL_CENTER_PX, interlinedTrackFill, LINE_COLOR_FALLBACK, RAIL_WIDTH_PX } from '~/components/transit-geometry'
@@ -301,6 +301,15 @@ function RideLeg({ leg, isSameStationTransfer, walkBefore, walkAfter, timed, rid
                   arah
                   {' '}
                   { joinLabels(directions) }
+                </span>
+              )
+            : null}
+          {/* Full Racket at Kampung Bandan: one train, two numbers. No number here, a picked later train has its own */}
+          {leg.continuesAs
+            ? (
+                <span className="text-sm text-slate-500">
+                  <span aria-hidden>{`Ganti nomor di ${shortStationName(leg.continuesAs.station.name)}, tetap di kereta`}</span>
+                  <span className="sr-only">{`Kereta ganti nomor di ${leg.continuesAs.station.name}, tetap di kereta`}</span>
                 </span>
               )
             : null}

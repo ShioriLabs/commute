@@ -45,7 +45,8 @@ export const MULTI_LIMIT = 3
 export function compactDirections(
   groups: UpcomingGroup[],
   sortKey: (minute: number) => number,
-  lineDirections: LineDirection[] = []
+  lineDirections: LineDirection[] = [],
+  minutesUntil: (minute: number) => number = () => 0
 ): CompactDirection[] {
   const nameOf = (group: UpcomingGroup, destination: UpcomingDestination) => lineDirections.find(direction =>
     direction.termini.includes(destination.boundFor)
@@ -58,13 +59,16 @@ export function compactDirections(
   }
 
   const merged = new Map<string, UpcomingGroup[]>()
+  // Keyed per destination, so one group can split across named directions.
   for (const group of groups) {
-    const name = curated([group])
-    const key = name ? `direction:${name}` : group.platformCode ? `platform:${group.platformCode}` : `group:${group.key}`
-    merged.set(key, [...(merged.get(key) ?? []), group])
+    for (const destination of group.destinations) {
+      const name = nameOf(group, destination)
+      const key = name ? `direction:${name}` : group.platformCode ? `platform:${group.platformCode}` : `group:${group.key}`
+      merged.set(key, [...(merged.get(key) ?? []), { ...group, destinations: [destination] }])
+    }
   }
 
-  const directions = [...merged.entries()].map(([key, members]) => {
+  const directions = [...merged.entries()].flatMap(([key, members]) => {
     const destinations = members.flatMap(g => g.destinations)
     // Uncurated lines list their termini nearest first, by the route's stop list.
     const stops = members.flatMap(g => g.label)
@@ -87,17 +91,21 @@ export function compactDirections(
       direction.departures = mixed ? next : next.slice(0, 1)
       // A name listing several places stays a header over its (deduped) rows.
       direction.multi = mixed || /[,&]/.test(label)
-      return { direction, rank: sortKey(direction.departures[0].schedule[1]) }
+      const limit = lineDirections.find(d => d.name === label)?.showWithinMinutes
+      if (limit !== undefined && minutesUntil(direction.departures[0].schedule[1]) > limit) return []
+      return [{ direction, rank: sortKey(direction.departures[0].schedule[1]) }]
     }
 
     const restarts = destinations.flatMap(d => d.restart ? [d.restart] : [])
     const lasts = destinations.flatMap(d => d.schedules.slice(0, 1))
+    direction.multi = /[,&]/.test(label)
     direction.ended = {
       boundFor: destinations.length === 1 ? destinations[0].boundFor : undefined,
       restart: restarts.sort((a, b) => a[1] - b[1])[0],
       last: lasts.sort((a, b) => b[1] - a[1])[0]
     }
-    return { direction, rank: Number.POSITIVE_INFINITY }
+    if (lineDirections.find(d => d.name === label)?.showWithinMinutes !== undefined) return []
+    return [{ direction, rank: Number.POSITIVE_INFINITY }]
   })
 
   return directions

@@ -157,7 +157,9 @@ export default function LineCard({ line, operator, onIsolateLine, nextDayLine, c
 
   const compactList = useMemo(
     () => compact
-      ? compactDirections(upcomingGroups, minute => departureSortKey(parseMinute(minute), lastUpdated), lineDirectionsAt(line.line, stationCode))
+      ? compactDirections(upcomingGroups, minute => departureSortKey(parseMinute(minute), lastUpdated), lineDirectionsAt(line.line, stationCode),
+          minute => (departureSortKey(parseMinute(minute), lastUpdated) - lastUpdated.getTime()) / 60000
+        )
       : undefined,
     [compact, upcomingGroups, lastUpdated, line.line, stationCode]
   )
@@ -269,7 +271,7 @@ export default function LineCard({ line, operator, onIsolateLine, nextDayLine, c
               ))}
               {direction.ended && (
                 <li className="flex items-baseline justify-between gap-3" aria-label={`Layanan sudah selesai, ${endedNote(direction.ended.restart, direction.ended.last)}`}>
-                  <span className="text-sm text-slate-800 truncate">{direction.ended.boundFor && shortStationName(direction.ended.boundFor)}</span>
+                  <span className="text-sm text-slate-800 truncate">{shortStationName(direction.multi ? direction.ended.boundFor ?? '' : direction.label)}</span>
                   <span className="text-sm tabular-nums text-gray-600 shrink-0">
                     <span className="font-bold text-slate-500">Udahan</span>
                     {', '}

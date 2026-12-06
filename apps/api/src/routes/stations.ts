@@ -14,6 +14,7 @@ import { getLineByOperator } from 'utils/line'
 import { CIKARANG_LOOP_LINE_INTERLINING_STATION_CODES, OPERATORS, Operator, PLATFORM_CODES } from '@commute/constants'
 import { filterByWindow, mapSchedule, parseTimeWindow, windowCacheKey } from 'utils/schedules'
 import { findTopology } from 'utils/topology'
+import { applyThroughRunning } from 'utils/through-running'
 import {
   BoundForEntry,
   buildLineMembershipCount,
@@ -334,10 +335,25 @@ app.get(
         )
       }
 
+      // Direction derivation is KCI-only (per-line topology walks). Other
+      // operators keep one group per boundFor — same shape, unchanged rendering.
+      const isKCI = operator.code === OPERATORS.KCI.code
+      const nameIndex = isKCI ? await getNameIndex(operator.code, stationRepository) : null
+      const membershipCount = isKCI ? getMembershipCount(operator.code) : new Map<string, number>()
+
+      const rows: GroupingSchedule[] = nameIndex
+        ? await applyThroughRunning<GroupingSchedule>(schedules.value, {
+          operator: operator.code,
+          stationCode,
+          nameIndex,
+          onward: (id, lineCode, trips) => stationRepository.getBoundForByTripNumbers(id, DAY_MASK[day], lineCode, trips)
+        })
+        : schedules.value
+
       const isBekasiInterliningStation = operator.code === OPERATORS.KCI.code && CIKARANG_LOOP_LINE_INTERLINING_STATION_CODES.has(stationCode)
       const lineGroups: Map<string, { line: Line, boundForGroups: Map<string, GroupingSchedule[]> }> = new Map()
 
-      for (const schedule of schedules.value) {
+      for (const schedule of rows) {
         const line = getLineByOperator(operator.code, schedule.lineCode)
         if (!line) continue
 
@@ -368,12 +384,6 @@ app.get(
           lineGroup.boundForGroups.set(boundForKey, [schedule])
         }
       }
-
-      // Direction derivation is KCI-only (per-line topology walks). Other
-      // operators keep one group per boundFor — same shape, unchanged rendering.
-      const isKCI = operator.code === OPERATORS.KCI.code
-      const nameIndex = isKCI ? await getNameIndex(operator.code, stationRepository) : null
-      const membershipCount = isKCI ? getMembershipCount(operator.code) : new Map<string, number>()
 
       /*
        * One array typed as the union of both shapes. Declaring it via a ternary
