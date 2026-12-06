@@ -1,0 +1,323 @@
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from 'react'
+import clsx from 'clsx'
+import { PEEK_FRACTION, type SnapState } from './constants'
+import { FloatingHeader, MapWash, SheetColour } from './floating'
+import { useSheetGestures } from './gestures'
+
+export { PEEK_FRACTION }
+
+const FULL_FRACTION = 0.9
+const OPEN_HOLD_MS = 200
+const SHEET_FADE_PX = 32
+// Keep map.tsx's DOCK_RESERVE_PX in step.
+const DOCK_CENTRE_PX = 16
+const LERP_TAU = 80
+const NOMINAL_FRAME_MS = 1000 / 60
+
+const SheetSnapContext = createContext<SnapState | null>(null)
+export function useSheetSnap(): SnapState | null {
+  return useContext(SheetSnapContext)
+}
+
+function useLatest<T>(value: T) {
+  const ref = useRef(value)
+  useEffect(() => {
+    ref.current = value
+  })
+  return ref
+}
+
+export interface BottomSheetProps {
+  open: boolean
+  onClose: () => void
+  onDismissStart?: () => void
+  ariaLabel: string
+  // Read when `open` flips true only.
+  initialSnap?: 'peek' | 'full'
+  header: (close: () => void) => ReactNode
+  children: (ready: boolean) => ReactNode
+  floatingHeader?: { tints: readonly string[] }
+  headerDivider?: boolean
+  onFloatingHeaderHeight?: (px: number) => void
+  dock?: ReactNode
+  onFrame?: (heightPx: number, progress: number, dockCentreY: number | null) => void
+}
+
+export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, initialSnap, header, children, floatingHeader, onFloatingHeaderHeight, dock, onFrame, headerDivider = true }: BottomSheetProps) {
+  const [snap, setSnap] = useState<SnapState>('closed')
+  const [viewportH, setViewportH] = useState(0)
+  // The body renders as a transition on open while the slide holds at the
+  // bottom, up to OPEN_HOLD_MS. Rendering it any other way (sync, on landing,
+  // mid-slide, hidden) either dropped frames or showed the skeleton.
+  const [contentReady, setContentReady] = useState(false)
+  const [holdExpired, setHoldExpired] = useState(false)
+  const [, startContentTransition] = useTransition()
+  const sheetRef = useRef<HTMLDivElement>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const backdropRef = useRef<HTMLDivElement>(null)
+  // The only source of truth for height. A state mirror flashes stale values
+  // on release, because the map re-renders mid-drag.
+  const heightRef = useRef(0)
+
+  const initialSnapRef = useLatest(initialSnap)
+  const onFloatingHeaderHeightRef = useLatest(onFloatingHeaderHeight)
+  const onFrameRef = useLatest(onFrame)
+  const onDismissStartRef = useLatest(onDismissStart)
+  const onCloseRef = useLatest(onClose)
+
+  useEffect(() => {
+    if (!open) {
+      setSnap('closed')
+      return
+    }
+    setContentReady(false)
+    setHoldExpired(false)
+    setSnap(initialSnapRef.current ?? 'peek')
+    startContentTransition(() => setContentReady(true))
+    const timer = window.setTimeout(() => setHoldExpired(true), OPEN_HOLD_MS)
+    return () => window.clearTimeout(timer)
+  }, [open, initialSnapRef])
+
+  useLayoutEffect(() => {
+    const update = () => setViewportH(window.innerHeight)
+    update()
+    window.addEventListener('resize', update)
+    return () => window.removeEventListener('resize', update)
+  }, [])
+
+  const floatingRef = useRef<HTMLDivElement>(null)
+  const [floatingPx, setFloatingPx] = useState(0)
+  const hasFloating = !!floatingHeader
+  useLayoutEffect(() => {
+    const node = floatingRef.current
+    if (!hasFloating || !node) return
+    const observer = new ResizeObserver(() => {
+      setFloatingPx(node.offsetHeight)
+      onFloatingHeaderHeightRef.current?.(node.offsetHeight)
+    })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [hasFloating, open, viewportH, onFloatingHeaderHeightRef])
+
+  const peekPx = Math.round(viewportH * PEEK_FRACTION)
+  const fullPx = Math.round(hasFloating && floatingPx > 0
+    ? Math.min(viewportH * FULL_FRACTION, viewportH - floatingPx)
+    : viewportH * FULL_FRACTION)
+  const holding = open && snap !== 'closed' && !contentReady && !holdExpired
+  const targetPx = holding ? 0 : snap === 'full' ? fullPx : snap === 'peek' ? peekPx : 0
+
+  const floatingLayerRef = useRef<HTMLDivElement>(null)
+  const washRef = useRef<HTMLDivElement>(null)
+  const dockSlotRef = useRef<HTMLDivElement>(null)
+  // Read through a ref: the lerp loop keeps the applyHeight it started with,
+  // and a stale fullPx would jump when the floating header resizes mid-slide.
+  const geometryRef = useRef({ peekPx, fullPx, viewportH, floatingPx, open })
+  geometryRef.current = { peekPx, fullPx, viewportH, floatingPx, open }
+  // Writes to the DOM directly, never through React state, so frames don't
+  // re-render the body.
+  const applyHeight = (h: number) => {
+    heightRef.current = h
+    const { peekPx, fullPx, viewportH, floatingPx, open } = geometryRef.current
+    const p = Math.max(0, Math.min(1, (h - peekPx) / Math.max(1, fullPx - peekPx)))
+    const progress = String(p)
+    if (sheetRef.current) {
+      sheetRef.current.style.transform = `translateY(${fullPx - h}px)`
+      sheetRef.current.style.setProperty('--sheet-progress', progress)
+    }
+    floatingLayerRef.current?.style.setProperty('--sheet-progress', progress)
+    floatingLayerRef.current?.style.setProperty('--sheet-gap', `${Math.max(0, viewportH - h - floatingPx)}px`)
+    washRef.current?.style.setProperty('--sheet-progress', progress)
+    if (backdropRef.current) {
+      backdropRef.current.style.opacity = String(p * 0.35)
+    }
+    // Closed sheets stay mounted and re-apply 0 on render; only the open one reports.
+    if (open && onFrameRef.current) {
+      const dock = dockSlotRef.current?.getBoundingClientRect()
+      onFrameRef.current(h, p, dock ? dock.top + dock.height / 2 : null)
+    }
+  }
+
+  // Re-apply before paint on every render, or the render after release
+  // paints one frame at the pre-drag position.
+  useLayoutEffect(() => {
+    applyHeight(heightRef.current)
+  })
+
+  // Guards against the initial-mount close firing onDismissStart/onClose.
+  const wasOpenRef = useRef(false)
+  useEffect(() => {
+    if (snap !== 'closed') wasOpenRef.current = true
+    else if (wasOpenRef.current) onDismissStartRef.current?.()
+  }, [snap, onDismissStartRef])
+
+  const lerpWakeRef = useRef<() => void>(() => {})
+
+  const { isGesturing, sheetHandlers, headerTapHandlers } = useSheetGestures({
+    sheetRef, bodyRef, heightRef, applyHeight, lerpWakeRef, snap, setSnap, open, viewportH, peekPx, fullPx
+  })
+
+  // Parks while a gesture owns the height and once settled; lerpWakeRef restarts it.
+  useEffect(() => {
+    if (viewportH === 0) return
+    let raf = 0
+    let scheduled = false
+    // On the rAF clock, reset only on a wake: resetting on every reschedule
+    // made step sizes wander, a stutter with no dropped frames.
+    let last: number | null = null
+    const requestTick = () => {
+      if (scheduled) return
+      scheduled = true
+      raf = requestAnimationFrame(tick)
+    }
+    const schedule = () => {
+      if (scheduled) return
+      last = null
+      requestTick()
+    }
+    const tick = (now: number) => {
+      scheduled = false
+      const dt = last === null ? NOMINAL_FRAME_MS : Math.min(64, Math.max(0, now - last))
+      last = now
+      if (isGesturing()) return
+      const current = heightRef.current
+      const delta = targetPx - current
+      if (Math.abs(delta) < 0.5) {
+        if (current !== targetPx) applyHeight(targetPx)
+        // Not while holding: that would mount the body synchronously.
+        if (snap !== 'closed' && !holding) setContentReady(true)
+        if (snap === 'closed' && current <= 0.5 && wasOpenRef.current) {
+          wasOpenRef.current = false
+          onCloseRef.current()
+        }
+        return
+      }
+      applyHeight(current + delta * (1 - Math.exp(-dt / LERP_TAU)))
+      requestTick()
+    }
+    lerpWakeRef.current = schedule
+    schedule()
+    return () => {
+      lerpWakeRef.current = () => {}
+      cancelAnimationFrame(raf)
+    }
+  }, [targetPx, snap, viewportH])
+
+  const handleClose = useCallback(() => setSnap('closed'), [])
+
+  if (!open || viewportH === 0) return null
+
+  const closed = snap === 'closed'
+
+  return (
+    <>
+      {floatingHeader
+        ? (
+            <>
+              <MapWash ref={washRef} tints={floatingHeader.tints} closed={closed} />
+              <FloatingHeader
+                ref={floatingLayerRef}
+                headerRef={floatingRef}
+                tints={floatingHeader.tints}
+                closed={closed}
+                headerPx={floatingPx}
+                tapHandlers={headerTapHandlers}
+              >
+                {header(handleClose)}
+              </FloatingHeader>
+            </>
+          )
+        : null}
+      <div
+        ref={backdropRef}
+        className="fixed inset-0 bg-black"
+        style={{
+          zIndex: 'calc(var(--z-index-detail-surface) - 1)',
+          pointerEvents: snap === 'full' ? 'auto' : 'none'
+        }}
+        onClick={handleClose}
+        aria-hidden
+      />
+
+      <div
+        ref={sheetRef}
+        className={clsx(
+          'fixed inset-x-0 bottom-0 z-detail-surface flex flex-col',
+          floatingHeader ? 'isolate' : 'bg-white rounded-t-2xl shadow-2xl'
+        )}
+        style={{
+          ...(floatingHeader ? { '--jump-bar-bg': 'oklch(100% 0 0 / 0.55)' } : {}),
+          // Always full height and translated, so dragging never relayouts the body.
+          height: fullPx,
+          willChange: 'transform',
+          // Native pan-y would steal the pointer stream mid-drag.
+          touchAction: 'none'
+        }}
+        {...sheetHandlers}
+        role="dialog"
+        aria-label={ariaLabel}
+      >
+        {floatingHeader ? <SheetColour tints={floatingHeader.tints} /> : null}
+        {dock
+          ? (
+              <div
+                ref={dockSlotRef}
+                className={clsx(
+                  'absolute inset-x-0 px-4 transition-opacity duration-300 ease-ios-spring motion-reduce:transition-none',
+                  !floatingHeader && 'pb-3'
+                )}
+                style={{
+                  opacity: closed ? 0 : 1,
+                  ...(floatingHeader
+                    ? { bottom: `calc(100% - ${DOCK_CENTRE_PX}px)`, translate: '0 50%' }
+                    : { bottom: '100%' })
+                }}
+              >
+                <div
+                  style={{
+                    opacity: 'calc(1 - 2 * var(--sheet-progress, 0))',
+                    translate: '0 calc(var(--sheet-progress, 0) * -8px)',
+                    pointerEvents: snap === 'full' ? 'none' : undefined
+                  }}
+                >
+                  {dock}
+                </div>
+              </div>
+            )
+          : null}
+        <div
+          data-sheet-handle
+          className={clsx(
+            'shrink-0 px-6 cursor-grab active:cursor-grabbing select-none',
+            !floatingHeader && 'pt-3 pb-4',
+            !floatingHeader && headerDivider && 'border-b border-slate-100'
+          )}
+          style={floatingHeader ? { height: SHEET_FADE_PX } : undefined}
+        >
+          {floatingHeader
+            ? null
+            : (
+                <>
+                  <div className="flex justify-center mb-2">
+                    <div className="w-10 h-1 rounded-full bg-slate-300" />
+                  </div>
+                  {header(handleClose)}
+                </>
+              )}
+        </div>
+        <div
+          ref={bodyRef}
+          className="flex-1 overflow-y-auto overscroll-contain"
+          style={{
+            // Otherwise native scrolling double-counts our manual scroll.
+            touchAction: 'none',
+            ...(floatingHeader ? { translate: `0 calc(var(--sheet-progress, 0) * -${SHEET_FADE_PX}px)` } : {})
+          }}
+        >
+          <SheetSnapContext.Provider value={snap}>
+            {children(contentReady)}
+          </SheetSnapContext.Provider>
+        </div>
+      </div>
+    </>
+  )
+}
