@@ -378,7 +378,7 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
               {dockedActions ? null : timetableActions}
               <ul className="flex flex-col gap-2 mt-4">
                 {timetableData.map(line => (
-                  <LineCard key={line.line} line={line} operator={operator} onIsolateLine={onIsolateLine} nextDayLine={nextDayLine(line)} />
+                  <LineCard key={line.line} line={line} operator={operator} onIsolateLine={onIsolateLine} nextDayLine={nextDayLine(line)} stationCode={code.toUpperCase()} />
                 ))}
               </ul>
               <LastDepartures timetable={timetableData} />

@@ -37,6 +37,47 @@ export interface CompactDeparture {
 
 export const MULTI_LIMIT = 3
 
+export interface NamedDirection {
+  key: string
+  // The curated name (LINE_DIRECTIONS), when every destination in it has the same one.
+  name?: string
+  members: UpcomingGroup[]
+  destinations: UpcomingDestination[]
+  platformCode?: string | null
+}
+
+/*
+ * Board groups regrouped by curated direction, matched per destination so one
+ * group can split across names. Uncurated destinations merge by shared platform
+ * (`byPlatform`, the home card) or stay in their own group (the full board).
+ */
+export function mergeDirections(groups: UpcomingGroup[], lineDirections: LineDirection[], byPlatform: boolean): NamedDirection[] {
+  const nameOf = (group: UpcomingGroup, destination: UpcomingDestination) => lineDirections.find(direction =>
+    direction.termini.includes(destination.boundFor)
+    && (!direction.through || direction.through.some(stop => group.label.includes(stop) || destination.via === stop))
+  )?.name
+
+  const merged = new Map<string, { name?: string, members: UpcomingGroup[] }>()
+  for (const group of groups) {
+    for (const destination of group.destinations) {
+      const name = nameOf(group, destination)
+      const key = name
+        ? `direction:${name}`
+        : byPlatform && group.platformCode ? `platform:${group.platformCode}` : `group:${group.key}`
+      const entry = merged.get(key) ?? { ...(name ? { name } : {}), members: [] }
+      entry.members.push({ ...group, destinations: [destination] })
+      merged.set(key, entry)
+    }
+  }
+  return [...merged.entries()].map(([key, { name, members }]) => ({
+    key,
+    ...(name ? { name } : {}),
+    members,
+    destinations: members.flatMap(g => g.destinations),
+    platformCode: sharedPlatform(members)
+  }))
+}
+
 /*
  * Home-card view of a line, after Transit. Groups merge by their curated
  * direction (LINE_DIRECTIONS), else by shared platform. `sortKey` maps a
@@ -48,38 +89,17 @@ export function compactDirections(
   lineDirections: LineDirection[] = [],
   minutesUntil: (minute: number) => number = () => 0
 ): CompactDirection[] {
-  const nameOf = (group: UpcomingGroup, destination: UpcomingDestination) => lineDirections.find(direction =>
-    direction.termini.includes(destination.boundFor)
-    && (!direction.through || direction.through.some(stop => group.label.includes(stop) || destination.via === stop))
-  )?.name
-  const curated = (groups: UpcomingGroup[]) => {
-    const names = new Set(groups.flatMap(group => group.destinations.map(d => nameOf(group, d))))
-    const [only] = names
-    return names.size === 1 ? only : undefined
-  }
-
-  const merged = new Map<string, UpcomingGroup[]>()
-  // Keyed per destination, so one group can split across named directions.
-  for (const group of groups) {
-    for (const destination of group.destinations) {
-      const name = nameOf(group, destination)
-      const key = name ? `direction:${name}` : group.platformCode ? `platform:${group.platformCode}` : `group:${group.key}`
-      merged.set(key, [...(merged.get(key) ?? []), { ...group, destinations: [destination] }])
-    }
-  }
-
-  const directions = [...merged.entries()].flatMap(([key, members]) => {
-    const destinations = members.flatMap(g => g.destinations)
+  const directions = mergeDirections(groups, lineDirections, true).flatMap(({ key, name, members, destinations, platformCode }) => {
     // Uncurated lines list their termini nearest first, by the route's stop list.
     const stops = members.flatMap(g => g.label)
-    const position = (name: string) => {
-      const index = stops.indexOf(name)
+    const position = (stop: string) => {
+      const index = stops.indexOf(stop)
       return index === -1 ? stops.length : index
     }
-    const label = curated(members) ?? joinNames([...new Set(destinations.map(d => d.boundFor))]
+    const label = name ?? joinNames([...new Set(destinations.map(d => d.boundFor))]
       .sort((a, b) => position(a) - position(b)))
     const running = destinations.filter(d => !d.over && d.schedules.length > 0)
-    const direction: CompactDirection = { key, label, platformCode: sharedPlatform(members), departures: [], multi: false }
+    const direction: CompactDirection = { key, label, platformCode, departures: [], multi: false }
 
     if (running.length > 0) {
       const next = running

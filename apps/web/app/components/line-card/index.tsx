@@ -11,7 +11,7 @@ import { useClock } from '~/hooks/clock'
 import { firstDeparture, isServiceOver, lastDepartures, minuteOfDay, restartsToday, serviceStartMinute } from 'utils/service-day'
 import { lineDirectionsAt } from '@commute/constants'
 import PidsChevrons from './pids-chevrons'
-import { compactDirections, type CompactDeparture, type UpcomingDestination, type UpcomingGroup } from './compact'
+import { compactDirections, mergeDirections, type CompactDeparture, type UpcomingDestination, type UpcomingGroup } from './compact'
 import { codeOfLineKey, useLines } from '~/hooks/use-lines'
 
 function getNextSchedules(
@@ -164,6 +164,19 @@ export default function LineCard({ line, operator, onIsolateLine, nextDayLine, c
     [compact, upcomingGroups, lastUpdated, line.line, stationCode]
   )
 
+  // The full board under the same curated names; destinations no name covers keep their group.
+  const boardGroups = useMemo(
+    () => compact
+      ? []
+      : mergeDirections(upcomingGroups, lineDirectionsAt(line.line, stationCode), false).map(direction => ({
+          key: direction.key,
+          label: direction.name ? [direction.name] : direction.members[0]!.label,
+          platformCode: direction.platformCode,
+          destinations: direction.destinations
+        })),
+    [compact, upcomingGroups, line.line, stationCode]
+  )
+
   if (upcomingGroups.length === 0) return null
 
   const title = <h1 id={`line-name-${lineName}`} className="font-bold text-base">{lineName}</h1>
@@ -234,7 +247,7 @@ export default function LineCard({ line, operator, onIsolateLine, nextDayLine, c
 
   return (
     <li
-      className="rounded-xl w-full min-h-8 shadow-lg border-t-[16px] border-gray-100"
+      className="rounded-xl w-full min-h-8 shadow-lg border-t-16 border-gray-100"
       style={{ borderTopColor: lineColor, backgroundColor: getTintFromColor(lineColor, 0.065) }}
       aria-label={`Jadwal untuk jalur ${lineName}`}
     >
@@ -283,7 +296,7 @@ export default function LineCard({ line, operator, onIsolateLine, nextDayLine, c
             {direction.platformCode && <PlatformPill platformCode={direction.platformCode} lineColor={lineColor} />}
           </li>
         ))}
-        {!compactList && upcomingGroups.map((group) => {
+        {!compactList && boardGroups.map((group) => {
           // Synthetic/shimmed single-destination groups label themselves by
           // their terminus; a "menuju X" header over an "X" row is noise.
           // A platform badge still has to surface though, so keep the header
@@ -340,7 +353,7 @@ function DirectionHeader({ label, platformCode, lineColor }: { label?: string[],
       {label && (
         <NavigationArrowIcon weight="fill" className="w-3 h-3 rotate-90 shrink-0" style={{ color: lineColor }} />
       )}
-      <span className="flex-grow min-w-0 text-xs font-bold text-slate-700 uppercase tracking-wide truncate">
+      <span className="grow min-w-0 text-xs font-bold text-slate-700 uppercase tracking-wide truncate">
         {label ? joinLabels(label) : ''}
       </span>
       {platformCode && <PlatformPill platformCode={platformCode} lineColor={lineColor} />}
