@@ -161,7 +161,7 @@ function StationCard({ stationId, index = 0 }: { stationId: string, index?: numb
                   // to soften the remaining difference.
                     <ul className="content-fade flex flex-col lg:grid lg:grid-cols-2 gap-4 mx-4">
                       {timetableData.map(line => (
-                        <LineCard key={line.line} line={line} nextDayLine={nextDayLine(line)} compact />
+                        <LineCard key={line.line} line={line} nextDayLine={nextDayLine(line)} compact stationCode={station.data?.data?.code} />
                       ))}
                     </ul>
                   )

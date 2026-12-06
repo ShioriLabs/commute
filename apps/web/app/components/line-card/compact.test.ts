@@ -96,7 +96,8 @@ describe('compactDirections', () => {
         { boundFor: 'Depok', via: null, schedules: [[null, 9]], over: false }
       ] }
     ], identity)
-    expect(result[0].multi).toBe(false)
+    expect(result[0].multi).toBe(true)
+    expect(result[0].label).toBe('Depok & Bogor')
     expect(result[0].departures.map(d => d.schedule[1])).toEqual([1])
   })
 
@@ -153,5 +154,20 @@ describe('joinNames', () => {
     const { joinNames } = await import('utils/labels')
     expect(joinNames(['Jakarta Kota'])).toBe('Jakarta Kota')
     expect(joinNames(['Depok', 'Bogor', 'Nambo'])).toBe('Depok, Bogor & Nambo')
+  })
+})
+
+describe('Cikarang loop sections', () => {
+  it('splits Jatinegara by route and merges the stick', async () => {
+    const { lineDirectionsAt } = await import('@commute/constants')
+    const jng: UpcomingGroup[] = [
+      { key: 'e', label: ['Bekasi', 'Cikarang'], platformCode: null, destinations: [{ boundFor: 'Cikarang', via: null, schedules: [[null, 1]], over: false }] },
+      { key: 'm', label: ['Manggarai', 'BNI City', 'Kampung Bandan'], platformCode: '2', destinations: [{ boundFor: 'Kampung Bandan', via: 'Manggarai', schedules: [[null, 2]], over: false }] },
+      { key: 's', label: ['Kramat', 'Pasar Senen', 'Kampung Bandan'], platformCode: '5', destinations: [{ boundFor: 'Jakarta Kota', via: null, schedules: [[null, 3]], over: false }] }
+    ]
+    expect(compactDirections(jng, identity, lineDirectionsAt('KCI:C', 'JNG')).map(d => d.label))
+      .toEqual(['Bekasi & Cikarang', 'Manggarai & Kampung Bandan', 'Pasar Senen & Kampung Bandan'])
+    expect(compactDirections(jng.slice(1), identity, lineDirectionsAt('KCI:C', 'CUK')).map(d => d.label))
+      .toEqual(['Kampung Bandan'])
   })
 })

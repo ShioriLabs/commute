@@ -47,16 +47,19 @@ export function compactDirections(
   sortKey: (minute: number) => number,
   lineDirections: LineDirection[] = []
 ): CompactDirection[] {
-  const nameOf = (boundFor: string) => lineDirections.find(d => d.termini.includes(boundFor))?.name
-  const curated = (destinations: UpcomingDestination[]) => {
-    const names = new Set(destinations.map(d => nameOf(d.boundFor)))
+  const nameOf = (group: UpcomingGroup, destination: UpcomingDestination) => lineDirections.find(direction =>
+    direction.termini.includes(destination.boundFor)
+    && (!direction.through || direction.through.some(stop => group.label.includes(stop) || destination.via === stop))
+  )?.name
+  const curated = (groups: UpcomingGroup[]) => {
+    const names = new Set(groups.flatMap(group => group.destinations.map(d => nameOf(group, d))))
     const [only] = names
     return names.size === 1 ? only : undefined
   }
 
   const merged = new Map<string, UpcomingGroup[]>()
   for (const group of groups) {
-    const name = curated(group.destinations)
+    const name = curated([group])
     const key = name ? `direction:${name}` : group.platformCode ? `platform:${group.platformCode}` : `group:${group.key}`
     merged.set(key, [...(merged.get(key) ?? []), group])
   }
@@ -69,7 +72,7 @@ export function compactDirections(
       const index = stops.indexOf(name)
       return index === -1 ? stops.length : index
     }
-    const label = curated(destinations) ?? joinNames([...new Set(destinations.map(d => d.boundFor))]
+    const label = curated(members) ?? joinNames([...new Set(destinations.map(d => d.boundFor))]
       .sort((a, b) => position(a) - position(b)))
     const running = destinations.filter(d => !d.over && d.schedules.length > 0)
     const direction: CompactDirection = { key, label, platformCode: sharedPlatform(members), departures: [], multi: false }
@@ -80,8 +83,10 @@ export function compactDirections(
         .sort((a, b) => sortKey(a.schedule[1]) - sortKey(b.schedule[1]))
         .slice(0, MULTI_LIMIT)
       // Several termini on paper, but the next few all go one way: show it as one.
-      direction.multi = next.some(d => d.boundFor !== next[0].boundFor || d.via !== next[0].via)
-      direction.departures = direction.multi ? next : next.slice(0, 1)
+      const mixed = next.some(d => d.boundFor !== next[0].boundFor || d.via !== next[0].via)
+      direction.departures = mixed ? next : next.slice(0, 1)
+      // A name listing several places stays a header over its (deduped) rows.
+      direction.multi = mixed || /[,&]/.test(label)
       return { direction, rank: sortKey(direction.departures[0].schedule[1]) }
     }
 

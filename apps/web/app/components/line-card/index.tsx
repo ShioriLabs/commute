@@ -9,7 +9,7 @@ import { departureSortKey, getRelativeDepartureLabel, isImminentDeparture, parse
 import { formatPlatformCode, joinLabels, shortStationName } from 'utils/labels'
 import { useClock } from '~/hooks/clock'
 import { firstDeparture, isServiceOver, lastDepartures, minuteOfDay, restartsToday, serviceStartMinute } from 'utils/service-day'
-import { LINE_DIRECTIONS } from '@commute/constants'
+import { lineDirectionsAt } from '@commute/constants'
 import PidsChevrons from './pids-chevrons'
 import { compactDirections, type CompactDeparture, type UpcomingDestination, type UpcomingGroup } from './compact'
 import { codeOfLineKey, useLines } from '~/hooks/use-lines'
@@ -61,9 +61,11 @@ interface Props {
   nextDayLine?: CompactLineTimetable
   // Home glance: one row per platform direction, soonest train only.
   compact?: boolean
+  // Picks station-dependent direction names (LINE_DIRECTION_SECTIONS).
+  stationCode?: string
 }
 
-export default function LineCard({ line, operator, onIsolateLine, nextDayLine, compact }: Props) {
+export default function LineCard({ line, operator, onIsolateLine, nextDayLine, compact, stationCode }: Props) {
   const stack = usePaneStack()
   // Shared 10s clock — one timer for the whole feed instead of one per card.
   const nowMs = useClock()
@@ -155,9 +157,9 @@ export default function LineCard({ line, operator, onIsolateLine, nextDayLine, c
 
   const compactList = useMemo(
     () => compact
-      ? compactDirections(upcomingGroups, minute => departureSortKey(parseMinute(minute), lastUpdated), LINE_DIRECTIONS[line.line])
+      ? compactDirections(upcomingGroups, minute => departureSortKey(parseMinute(minute), lastUpdated), lineDirectionsAt(line.line, stationCode))
       : undefined,
-    [compact, upcomingGroups, lastUpdated, line.line]
+    [compact, upcomingGroups, lastUpdated, line.line, stationCode]
   )
 
   if (upcomingGroups.length === 0) return null
@@ -251,7 +253,7 @@ export default function LineCard({ line, operator, onIsolateLine, nextDayLine, c
           >
             {direction.multi && (
               <span className="text-xs font-bold text-slate-700 uppercase tracking-wide truncate">
-                {shortStationName(direction.label)}
+                {direction.label}
               </span>
             )}
             <ul className="flex flex-col gap-1">
@@ -259,7 +261,7 @@ export default function LineCard({ line, operator, onIsolateLine, nextDayLine, c
                 <CompactDepartureRow
                   key={`${destinationKey(departure)}@${departure.schedule[1]}`}
                   departure={departure}
-                  direction={direction.multi ? undefined : direction.label}
+                  direction={direction.label}
                   large={!direction.multi}
                   lineColor={lineColor}
                   now={lastUpdated}
@@ -357,7 +359,7 @@ function PlatformPill({ platformCode, lineColor }: { platformCode: string, lineC
   )
 }
 
-// With `direction`, the row reads "Direction (Terminus)" like Transit's single-terminus rows.
+// Large rows read "Direction (Terminus)" like Transit's single-terminus rows.
 function CompactDepartureRow({ departure, direction, large, lineColor, now }: {
   departure: CompactDeparture
   direction?: string
@@ -369,30 +371,37 @@ function CompactDepartureRow({ departure, direction, large, lineColor, now }: {
   const relativeLabel = getRelativeDepartureLabel(now, time)
   const label = relativeLabel ?? time.toLocaleTimeString('id-ID', { timeStyle: 'short' })
   const imminent = isImminentDeparture(now, time)
-  const via = departure.via ? `via ${shortStationName(departure.via)}` : ''
-  const named = !direction || direction === departure.boundFor
-  const terminus = named ? via : `(${[shortStationName(departure.boundFor), via].filter(Boolean).join(' ')})`
+  // Skip whatever the direction name already says.
+  const said = (stop: string) => direction?.includes(stop) ?? false
+  const name = large && direction ? direction : departure.boundFor
+  const via = departure.via && !said(departure.via) ? `via ${shortStationName(departure.via)}` : ''
+  const terminus = !large || said(departure.boundFor)
+    ? via
+    : `(${[shortStationName(departure.boundFor), via].filter(Boolean).join(' ')})`
+  const spoken = `Arah ${departure.boundFor}${departure.via ? ` via ${departure.via}` : ''}, tiba pukul ${time.toLocaleTimeString('id-ID', { timeStyle: 'short' })}`
 
+  // Readers get one sentence per row; everything visible is aria-hidden.
   return (
-    <li className="flex items-center justify-between gap-3" aria-label={`Kereta menuju ${departure.boundFor}${departure.via ? ` via ${departure.via}` : ''}, ${label}`}>
+    <li className="flex items-center justify-between gap-3">
+      <span className="sr-only">{spoken}</span>
       <span className={`flex items-start gap-1.5 min-w-0 ${large ? 'text-base' : 'text-sm'}`}>
         {/* h-lh keeps the arrow on the first line when the name wraps */}
         <span className="h-lh flex items-center shrink-0">
-          <ArrowCircleRightIcon weight="fill" className={large ? 'w-5 h-5' : 'w-4 h-4'} style={{ color: lineColor }} />
+          <ArrowCircleRightIcon weight="fill" aria-hidden className={large ? 'w-5 h-5' : 'w-4 h-4'} style={{ color: lineColor }} />
         </span>
         <span className={`min-w-0 ${large ? '' : 'truncate'}`}>
-          <span className={`${large ? 'text-base' : 'text-sm'} font-semibold text-slate-800`}>{shortStationName(direction ?? departure.boundFor)}</span>
+          <span className={`${large ? 'text-base' : 'text-sm'} font-semibold text-slate-800`} aria-hidden>{shortStationName(name)}</span>
           {terminus && (
-            <span className="text-xs text-gray-500">
+            <span className="text-xs text-gray-500" aria-hidden>
               {' '}
               {terminus}
             </span>
           )}
         </span>
       </span>
-      <span className="flex items-center gap-1.5 shrink-0" aria-hidden>
+      <span className="flex items-center gap-1.5 shrink-0">
         {imminent && <PidsChevrons color={lineColor} />}
-        <span className={`${large ? 'text-2xl' : 'text-lg'} font-bold tabular-nums leading-tight`}>{label}</span>
+        <span className={`${large ? 'text-2xl' : 'text-lg'} font-bold tabular-nums leading-tight`} aria-hidden>{label}</span>
       </span>
     </li>
   )

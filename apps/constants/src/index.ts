@@ -846,12 +846,14 @@ export const BOUND_FOR_STATION_ALIASES: Record<string, string> = {
 export interface LineDirection {
   name: string
   termini: string[]
+  // When set, the departure must also run through (or be "via") one of these stops.
+  through?: string[]
 }
 
 /*
  * Hand-named directions per line, for compact departure cards. A departure takes
- * the direction whose termini hold its boundFor. Unlisted lines (KCI:C pending)
- * fall back to listing their termini.
+ * the direction whose termini hold its boundFor. Loop lines vary by station
+ * (LINE_DIRECTION_SECTIONS). Unlisted lines fall back to listing their termini.
  */
 export const LINE_DIRECTIONS: Record<string, LineDirection[]> = {
   'KCI:A': [
@@ -874,4 +876,57 @@ export const LINE_DIRECTIONS: Record<string, LineDirection[]> = {
     { name: 'Tanjung Priok', termini: ['Tanjung Priok'] },
     { name: 'Jakarta Kota', termini: ['Jakarta Kota'] }
   ]
+}
+
+const C_EAST: LineDirection = { name: 'Bekasi & Cikarang', termini: ['Bekasi', 'Cikarang', 'Tambun'] }
+
+/*
+ * Station-dependent directions for loop lines. A station listed in a section
+ * uses that section; any other station on the line uses LINE_DIRECTIONS.
+ */
+export const LINE_DIRECTION_SECTIONS: Record<string, { stations: string[], directions: LineDirection[] }[]> = {
+  'KCI:C': [
+    {
+      // The lollipop stick, plus Matraman
+      stations: ['CKR', 'TLM', 'CIT', 'TB', 'BKST', 'BKS', 'KRI', 'CUK', 'KLDB', 'BUA', 'KLD', 'MTR'],
+      directions: [
+        { name: 'Kampung Bandan', termini: ['Kampung Bandan', 'Angke', 'Manggarai', 'Jakarta Kota'] },
+        C_EAST
+      ]
+    },
+    {
+      stations: ['JNG'],
+      directions: [
+        { name: 'Manggarai & Kampung Bandan', termini: ['Kampung Bandan', 'Angke', 'Manggarai'], through: ['Manggarai'] },
+        { name: 'Pasar Senen & Kampung Bandan', termini: ['Kampung Bandan', 'Jakarta Kota'], through: ['Pasar Senen', 'Kramat'] },
+        C_EAST
+      ]
+    },
+    {
+      stations: ['MRI', 'SUD', 'SUDB', 'THB', 'DU'],
+      directions: [
+        { name: 'Kampung Bandan', termini: ['Kampung Bandan', 'Angke'] },
+        { ...C_EAST, termini: [...C_EAST.termini, 'Manggarai'] }
+      ]
+    },
+    {
+      stations: ['AK', 'KPB', 'RJW'],
+      directions: [
+        { name: 'Manggarai, Bekasi & Cikarang', termini: [...C_EAST.termini, 'Manggarai'], through: ['Duri', 'Tanah Abang', 'Manggarai'] },
+        { name: 'Pasar Senen, Bekasi & Cikarang', termini: C_EAST.termini, through: ['Pasar Senen', 'Kramat'] }
+      ]
+    },
+    {
+      stations: ['KMO', 'PSE', 'GST', 'KMT', 'POK'],
+      directions: [
+        { name: 'Kampung Bandan', termini: ['Kampung Bandan', 'Jakarta Kota'] },
+        C_EAST
+      ]
+    }
+  ]
+}
+
+export function lineDirectionsAt(line: string, stationCode?: string): LineDirection[] {
+  const section = stationCode ? LINE_DIRECTION_SECTIONS[line]?.find(s => s.stations.includes(stationCode)) : undefined
+  return section?.directions ?? LINE_DIRECTIONS[line] ?? []
 }
