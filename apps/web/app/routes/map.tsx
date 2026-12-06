@@ -959,6 +959,8 @@ export default function MapPage() {
   // The translate last written, so the pill's resting centre can be read back
   // from its current box.
   const pillTranslateRef = useRef(0)
+  // The fade-out when a sheet is removed without closing (see handleDockChange).
+  const fadeOutRef = useRef<Animation | null>(null)
   // A new selection, or none, starts with the choices closed.
   useEffect(() => {
     setOtwOpen(false)
@@ -1013,37 +1015,55 @@ export default function MapPage() {
   useEffect(() => {
     dockActiveRef.current = dockActive
     if (dockActive) {
+      // Back on a dock (e.g. Back from the line) mid fade-out: show at once.
+      fadeOutRef.current?.cancel()
+      fadeOutRef.current = null
       ridingRef.current = true
       setRiding(true)
       placePill(lastFrameRef.current.h, lastFrameRef.current.progress, lastFrameRef.current.dockCentreY)
     }
   }, [dockActive, placePill])
   /*
-   * A sheet reporting its dock gone. Usually the pill is already home: a
-   * normal close animates the sheet down and its frames carry the pill with
-   * it. But some exits remove the sheet outright, with no frames to follow:
-   * opening a line from its card, or switching to a hub. Then the pill is
-   * left where the sheet last was, so it eases itself home on the same curve.
+   * Fade the pill out where it is, then reset it home under the sheets. For a
+   * sheet removed without closing (a line opened from its card): the sheet
+   * replacing it rises into the pill's corner, so sliding home would cross its
+   * content. Web Animation, because the entrance animation holds the wrap's
+   * opacity.
    */
+  const fadePillOut = useCallback(() => {
+    const wrap = pillWrapRef.current
+    if (!wrap || !ridingRef.current || fadeOutRef.current) return
+    const easing = getComputedStyle(wrap).getPropertyValue('--ease-ios-spring').trim() || 'ease-out'
+    const fade = wrap.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing, fill: 'forwards' })
+    fadeOutRef.current = fade
+    fade.onfinish = () => {
+      if (fadeOutRef.current !== fade) return
+      if (!dockActiveRef.current) {
+        placePill(0, 0, null)
+        ridingRef.current = false
+        setRiding(false)
+      }
+      // Two frames, so the drop under the sheets has committed before the
+      // pill shows again at its resting spot.
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (fadeOutRef.current !== fade) return
+        fadeOutRef.current = null
+        fade.cancel()
+      }))
+    }
+  }, [placePill])
+  // A sheet reporting its dock gone. A normal close animates the sheet down
+  // and its frames carry the pill home; an exit with no frames fades it.
   const handleDockChange = useCallback((docked: boolean) => {
     setDockActive(docked)
     if (docked) return
     // Wait a beat before deciding: a sheet removed mid-close may have sent a
     // frame just now, while one really closing keeps sending them.
     window.setTimeout(() => {
-      const wrap = pillWrapRef.current
       const stale = performance.now() - lastFrameAtRef.current > 100
-      if (!wrap || !ridingRef.current || !stale || dockActiveRef.current) return
-      wrap.style.transition = 'translate 300ms var(--ease-ios-spring)'
-      placePill(0, 0, null)
-      window.setTimeout(() => {
-        wrap.style.transition = ''
-        if (dockActiveRef.current) return
-        ridingRef.current = false
-        setRiding(false)
-      }, 300)
+      if (stale && !dockActiveRef.current) fadePillOut()
     }, 150)
-  }, [placePill])
+  }, [fadePillOut])
   const detailSurfaceOpen = isSurfaceOpen({
     station: selectedStation,
     hubSlug: selectedHubSlug,
@@ -1177,6 +1197,9 @@ export default function MapPage() {
     if (isDesktop) return
 
     setIsolateOrigin(selectedStation)
+    // The station sheet is replaced, not closed: fade the pill now rather
+    // than after handleDockChange's stale-frame wait.
+    fadePillOut()
     // The sheet is closing behind this, so drop the station spotlight with it:
     // the line is the answer now, and a halo left on one stop reads as a second
     // selection competing with it. Closing the station sheet itself is already
@@ -1185,7 +1208,7 @@ export default function MapPage() {
     beginSpotlightExit()
   // Deps are the manifests beginIsolate closes over, plus the origin we capture
   // and the deck gate that decides whether the station stays open behind.
-  }, [linesManifest, workingPoints, labelPointsManifest, selectedStation, isDesktop])
+  }, [linesManifest, workingPoints, labelPointsManifest, selectedStation, isDesktop, fadePillOut])
 
   /*
    * A pushed line card owns the isolate drawn under it, so the fade lifts when
