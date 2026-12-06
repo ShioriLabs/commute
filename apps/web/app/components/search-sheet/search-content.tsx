@@ -327,6 +327,11 @@ export default function SearchContent({ title, closeButton }: Props) {
     : route.armed ?? (!pairFromId ? 'origin' : !pairToId ? 'destination' : null)
   const picking = armed !== null
   const showAnswer = routeMode && !picking && pairComplete
+  // A recent pair would overwrite the end already filled, so only places once one is set.
+  const visibleHistory = useMemo(
+    () => pairFromId || pairToId ? history.filter(item => item.kind === 'place') : history,
+    [history, pairFromId, pairToId]
+  )
 
   // Only stations that can be a fare end, narrowed by the operator criterion
   // the same way the picker dialog is.
@@ -672,7 +677,7 @@ export default function SearchContent({ title, closeButton }: Props) {
                 ? (
                     <>
                       <HistoryList
-                        items={history}
+                        items={visibleHistory}
                         searchables={searchables}
                         pickableIds={picking ? pickableIds : null}
                         savedIds={savedIds}
@@ -690,7 +695,7 @@ export default function SearchContent({ title, closeButton }: Props) {
                       {!routeMode && history.length === 0 && savedStations.length === 0
                         ? <p className="mt-4 px-8 max-w-3xl mx-auto text-sm text-slate-500">Stasiun dan rute yang kamu cari bakal muncul di sini</p>
                         : null}
-                      {routeMode && history.length === 0
+                      {routeMode && visibleHistory.length === 0
                         ? (
                             <p className="mt-4 px-8 max-w-3xl mx-auto text-sm text-slate-500">
                               Ketik nama stasiun
