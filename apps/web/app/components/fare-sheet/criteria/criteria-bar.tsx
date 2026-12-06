@@ -79,9 +79,8 @@ type OpenCriterion = 'all' | 'departure' | 'payment' | 'modes' | 'walking' | nul
  * least walk / cheapest", and each of those is another chip here rather than a
  * redesign.
  *
- * Reuses the station picker's chip container verbatim so the two rails read as
- * one system. The -mx-8 px-8 bleed assumes 8-unit parent padding, which /fare
- * (p-8) and the search sheet (px-8) both provide.
+ * Chips are boxes, so the row sits flush with the panel's edge like the Dari/Ke
+ * card above it; only the panel's free text takes the extra px-4.
  */
 export default function CriteriaBar({ criteria, onChange }: Props) {
   const [open, setOpen] = useState<OpenCriterion>(null)

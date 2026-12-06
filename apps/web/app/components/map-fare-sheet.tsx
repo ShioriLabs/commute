@@ -78,8 +78,11 @@ export default function MapFareSheet({
       onDismissStart={onDismissStart}
       onClose={onClose}
       ariaLabel="Cek tarif"
+      headerDivider={false}
       header={close => (
-        <div className="flex gap-4 items-center justify-between">
+        // px-2 on the handle strip's px-6 puts the title at 32px, over the
+        // text inside the boxes below it.
+        <div className="px-2 flex gap-4 items-center justify-between">
           <h2 className="font-bold text-xl truncate">Cek Tarif</h2>
           <div className="flex gap-4 shrink-0">
             <SaveRouteButton fromId={pairFromId} toId={pairToId} />
@@ -98,11 +101,10 @@ export default function MapFareSheet({
     >
       {ready => (ready
         ? (
-            // px-8 matches /fare's p-8 and the search sheet's px-8, so the
-            // panel's fields and settings sit on the same margin on every
-            // surface. (It used to be load-bearing for CriteriaBar's bleeding
-            // chip rail; that rail is now a single button and no longer cares.)
-            <div className="px-8 pb-8">
+            // px-4, the box margin: the fields, chips and plates sit on it, and
+            // FarePanel insets its own free text by another px-4, so text lands
+            // at 32px here as on /fare, the search page and the station page.
+            <div className="px-4 pb-8">
               <FarePanel
                 query={query}
                 selectedIndex={selectedIndex}
@@ -122,7 +124,7 @@ export default function MapFareSheet({
             </div>
           )
         : (
-            <div className="px-8 pt-4">
+            <div className="px-4 pt-4">
               <div className="animate-pulse w-full h-32 bg-slate-200 rounded-lg" />
             </div>
           ))}

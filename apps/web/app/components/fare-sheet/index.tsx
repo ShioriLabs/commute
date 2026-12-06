@@ -150,8 +150,10 @@ export default function FareSheet() {
 
   return (
     <section className="bg-white w-screen h-full overflow-y-auto [scrollbar-gutter:stable]">
-      <div className="p-8 pb-4 max-w-3xl mx-auto">
-        <div className="flex gap-4 items-center justify-between">
+      {/* Boxes sit at px-4 and FarePanel insets its own text by another px-4,
+          so the title row, being text, takes both. */}
+      <div className="px-4 pt-8 pb-4 max-w-3xl mx-auto">
+        <div className="px-4 flex gap-4 items-center justify-between">
           <DialogTitle className="font-bold text-2xl">{ TITLE }</DialogTitle>
           <div className="flex gap-4">
             <SaveRouteButton fromId={origin?.id} toId={destination?.id} />

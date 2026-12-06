@@ -247,7 +247,7 @@ function LineChipList({ searchables, className }: { searchables: Searchable[], c
   return (
     <article className={`max-w-3xl mx-auto ${className}`}>
       <h1 className="text-sm font-bold text-slate-500 mx-8">Lin</h1>
-      <ul className="mt-2 flex flex-row flex-wrap gap-2 px-8">
+      <ul className="mt-2 flex flex-row flex-wrap gap-2 px-4">
         {lines.map((searchable) => {
           const line = searchable.line
           return (
@@ -564,8 +564,11 @@ export default function SearchContent({ title, closeButton }: Props) {
           *through* this header. And it has to beat z-[1], not merely have one:
           the selector's swap button and FarePanel's controls carry z-[1], so a
           header at the same level loses to them on paint order. */}
-      <div className="p-8 pb-4 sticky top-0 z-[2] max-w-3xl mx-auto bg-white">
-        <div className="flex gap-4 items-center justify-between">
+      <div className="px-4 pt-8 pb-4 sticky top-0 z-[2] max-w-3xl mx-auto bg-white">
+        {/* Boxes (the search bar, the Dari/Ke card, pinned chips) sit at the
+            header's px-4; the title row is text, so it takes another px-4 to
+            line up with the text inside them. */}
+        <div className="px-4 flex gap-4 items-center justify-between">
           { title }
           { closeButton }
         </div>
@@ -638,7 +641,7 @@ export default function SearchContent({ title, closeButton }: Props) {
 
       {showAnswer
         ? (
-            <div className="px-8 pb-4 max-w-3xl mx-auto">
+            <div className="px-4 pb-4 max-w-3xl mx-auto">
               <FarePanel
                 query={fareQuery}
                 fields={false}

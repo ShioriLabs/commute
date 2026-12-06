@@ -405,7 +405,7 @@ export function JourneyTimeline({ legs, timed = [], rideS, onPick = () => {} }: 
   const last = legs.at(-1)
   const changeGapAt = (index: number) => changeAt(legs, timed, index)
   return (
-    <ol className="mt-6 flex flex-col">
+    <ol className="mt-6 px-4 flex flex-col">
       {first?.type === 'TRANSFER' ? <EndpointStop name={first.from.name} cap="START" /> : null}
       {legs.map((leg, index) => {
         // Two consecutive rides through the same station = same-station
@@ -835,7 +835,7 @@ function JourneyDetail({ journey, timed, onPick }: {
             </p>
           )
         : null}
-      {leaveIn ? <b className="mt-4 block text-xl tracking-tight">{ leaveIn }</b> : null}
+      {leaveIn ? <b className="mt-4 px-4 block text-xl tracking-tight">{ leaveIn }</b> : null}
       {/*
         * Each time labelled by its own verb, rather than one phrase covering
         * both: "berangkat sampai tiba" is a gloss nobody says out loud, and the
@@ -845,7 +845,7 @@ function JourneyDetail({ journey, timed, onPick }: {
         */}
       {journeyClock
         ? (
-            <p className={`${leaveIn ? 'mt-1' : 'mt-4'} text-sm font-semibold text-slate-700`}>
+            <p className={`${leaveIn ? 'mt-1' : 'mt-4'} px-4 text-sm font-semibold text-slate-700`}>
               {/* The countdown above already says "Berangkat", and the boarding
                   row carries the departure time; repeating the verb read as
                   the same fact twice. */}
@@ -881,7 +881,7 @@ function JourneyDetail({ journey, timed, onPick }: {
         * formatDuration documents, or the ±-marked TransJakarta estimate; the
         * rest are always knowable.
         */}
-      <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 figure text-sm text-slate-500">
+      <div className="mt-6 px-4 flex flex-wrap items-center gap-x-3 gap-y-1 figure text-sm text-slate-500">
         {/* Not gated on journeyClock: that one is deliberately null on a
             single-ride journey (it would repeat the leg's own times), but a
             one-seat ride still has a duration worth stating here. The real
@@ -901,7 +901,7 @@ function JourneyDetail({ journey, timed, onPick }: {
       {journey.segments.length + surchargedTransfers.length > 1
         ? (
             <div className="mt-2">
-              <h2 className="font-bold text-lg">Rincian Tarif</h2>
+              <h2 className="px-4 font-bold text-lg">Rincian Tarif</h2>
               <ul className="mt-2 flex flex-col gap-2">
                 {journey.segments.map(segment => (
                   <li key={`${segment.from.id}-${segment.to.id}`} className="flex flex-row justify-between gap-4 bg-stone-100/80 rounded-sm px-4 py-3">
@@ -934,7 +934,7 @@ function JourneyDetail({ journey, timed, onPick }: {
           )
         : null}
 
-      <p className="mt-6 text-xs text-slate-400">
+      <p className="mt-6 px-4 text-xs text-slate-400">
         Estimasi berdasarkan tarif resmi per Oktober 2026. Tarif LRT Jabodebek mengikuti waktu berangkat: maksimal Rp20.000 pada jam sibuk (Senin–Jumat 06.00–08.59 dan 16.00–19.59), dan maksimal Rp10.000 di luar jam sibuk, akhir pekan, serta hari libur
       </p>
     </>
@@ -1052,7 +1052,7 @@ export default function FareResultCard({
         */}
       {hasOptions
         ? (
-            <div className="flex items-center h-8">
+            <div className="flex items-center h-8 px-4">
               {showing === 'detail'
                 ? (
                     <button

@@ -97,6 +97,12 @@ export interface BottomSheetProps {
    * SidePane ignores it; the desktop pane has room for its own header.
    */
   floatingHeader?: { tints: readonly string[] }
+  /*
+   * The hairline under the header. On by default; a sheet whose first content
+   * is a box (Cek Tarif's Dari/Ke card) turns it off, since the box already
+   * edges the header and a rule above it reads as a double border.
+   */
+  headerDivider?: boolean
   // The floating header's measured height, so the map can keep the selected
   // station out from under it.
   onFloatingHeaderHeight?: (px: number) => void
@@ -165,7 +171,7 @@ const FEATHER_MASK = `linear-gradient(to bottom, ${EASED_ALPHA
   .map(([at, alpha]) => `rgb(0 0 0 / ${alpha}) ${Math.round(at * FEATHER_PX)}px`)
   .join(', ')})`
 
-export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, initialSnap, header, children, floatingHeader, onFloatingHeaderHeight, dock, onFrame }: BottomSheetProps) {
+export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, initialSnap, header, children, floatingHeader, onFloatingHeaderHeight, dock, onFrame, headerDivider = true }: BottomSheetProps) {
   // Snap state controlled by parent open/close; persists open height across renders.
   const [snap, setSnap] = useState<SnapState>('closed')
   const [viewportH, setViewportH] = useState(0)
@@ -1050,7 +1056,8 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
             'shrink-0 px-6 cursor-grab active:cursor-grabbing select-none',
             // With a floating header: no grab bar, just the transparent fade
             // strip, still draggable.
-            !floatingHeader && 'pt-3 pb-4 border-b border-slate-100'
+            !floatingHeader && 'pt-3 pb-4',
+            !floatingHeader && headerDivider && 'border-b border-slate-100'
           )}
           style={floatingHeader ? { height: SHEET_FADE_PX } : undefined}
         >

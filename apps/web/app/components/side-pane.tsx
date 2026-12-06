@@ -1,3 +1,4 @@
+import clsx from 'clsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '~/hooks/reduced-motion'
 import type { BottomSheetProps } from './bottom-sheet'
@@ -45,7 +46,7 @@ type Phase = 'entering' | 'open' | 'exiting'
 // `initialSnap` is deliberately not destructured: this pane has exactly one
 // open state, and the props contract is shared with BottomSheet, so accepting
 // and ignoring the prop is the whole implementation.
-export default function SidePane({ open, onClose, onDismissStart, ariaLabel, header, children }: BottomSheetProps) {
+export default function SidePane({ open, onClose, onDismissStart, ariaLabel, header, children, headerDivider = true }: BottomSheetProps) {
   // Where this card sits in the deck. Defaults to the top of a stack of one, so
   // a pane rendered without a PaneStackProvider behaves exactly as it did before
   // the deck existed.
@@ -205,7 +206,7 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
       role="dialog"
       aria-label={ariaLabel}
     >
-      <div className="shrink-0 px-6 py-4 border-b border-slate-100">
+      <div className={clsx('shrink-0 px-6 py-4', headerDivider && 'border-b border-slate-100')}>
         {header(close)}
       </div>
       <div className="flex-1 overflow-y-auto overscroll-contain">

@@ -69,7 +69,7 @@ export default function FarePanel({
                 type="button"
                 onClick={handleSwap}
                 aria-label="Tukar stasiun asal dan tujuan"
-                className="absolute right-4 top-1/2 -translate-y-1/2 z-[1] rounded-full bg-white border-2 border-stone-200/60 shadow-sm p-3 cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 z-[1] rounded-full bg-white border-2 border-stone-200/60 shadow-sm p-3 cursor-pointer"
               >
                 <ArrowsDownUpIcon weight="bold" className="w-5 h-5" />
               </button>
@@ -84,9 +84,9 @@ export default function FarePanel({
 
       {fields && (!origin || !destination)
         ? (
-            <div className="mt-12 flex flex-col items-center gap-2 text-slate-400">
-              <MapPinIcon weight="duotone" className="w-12 h-12" />
-              <p className="text-center">Pilih stasiun asal dan tujuan untuk melihat perkiraan tarif perjalananmu</p>
+            <div className="mt-8 px-4 flex flex-col items-center gap-2 text-slate-400">
+              <MapPinIcon weight="duotone" className="w-10 h-10" />
+              <p className="text-center text-sm">Pilih stasiun asal dan tujuan untuk melihat perkiraan tarif perjalananmu</p>
             </div>
           )
         : null}
@@ -108,8 +108,10 @@ export default function FarePanel({
                 </div>
                 <div className="mt-1.5 h-3 w-40 bg-slate-200 rounded" />
               </div>
-              <div className="mt-6 h-4 w-48 bg-slate-200 rounded" />
-              <div className="mt-2 h-4 w-32 bg-slate-200 rounded" />
+              <div className="px-4">
+                <div className="mt-6 h-4 w-48 bg-slate-200 rounded" />
+                <div className="mt-2 h-4 w-32 bg-slate-200 rounded" />
+              </div>
             </div>
           )
         : null}
