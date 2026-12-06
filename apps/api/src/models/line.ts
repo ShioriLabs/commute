@@ -27,6 +27,8 @@ export interface LineDetailStation {
   // Other same-operator lines at this station (current line excluded), as line
   // keys. Cross-operator interchange lives in transfers.
   otherLines: string[]
+  // Lines of other operators reachable by an internal transfer from here.
+  transferLines: string[]
 }
 
 // TRUNK: the main path. CONTINUATION: a branch that extends the trunk's end

@@ -6,6 +6,7 @@ import { fetcher } from 'utils/fetcher'
 import EmptyState from '~/components/empty-state'
 import LineStrip from '~/components/line-strip'
 import { useNetworkStatus } from '~/hooks/network'
+import { lineSummary } from '~/components/line-strip/summary'
 
 /*
  * A line's stop list, rendered inside a surface rather than on its own page.
@@ -33,6 +34,8 @@ export interface LineHeader {
   operator: string | null
   /** The operator's display name, shown under the line's as on its own page. */
   operatorName: string | null
+  // "Jakarta Kota – Bogor"
+  summary: string | null
 }
 
 /*
@@ -54,9 +57,18 @@ export function useLineHeader(operator: string, code: string): { header: LineHea
       colorCode: detail?.line.colorCode ?? null,
       lineCode: detail?.line.lineCode ?? null,
       operator: detail?.operator.code ?? null,
-      operatorName: detail?.operator.name ?? null
+      operatorName: detail?.operator.name ?? null,
+      summary: detail ? lineSummary(detail) : null
     }
   }
+}
+
+// A line's colour, or null while loading or when there's no line (SWR dedupes
+// with the header's own read).
+export function useLineColour(operator: string | null | undefined, code: string | null | undefined): string | null {
+  const url = operator && code ? lineUrl(operator, code) : null
+  const line = useSWR<StandardResponse<LineDetail>>(url, fetcher, swrConfig)
+  return line.data?.data?.line.colorCode ?? null
 }
 
 interface LineContentProps {

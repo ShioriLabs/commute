@@ -4,6 +4,7 @@ import { useReducedMotion } from '~/hooks/reduced-motion'
 import type { BottomSheetProps } from './bottom-sheet'
 import { useDeckSlot } from './pane-stack/context'
 import { deckGeometry, deckZ } from './pane-stack/model'
+import { lineHeaderDivider, lineHeaderTint } from 'utils/line-header-tint'
 
 // Horizontal band the pane takes out of the viewport: left margin + card width
 // + an equal gap on its right. Exported so the map's fly-to can center a
@@ -46,7 +47,7 @@ type Phase = 'entering' | 'open' | 'exiting'
 // `initialSnap` is deliberately not destructured: this pane has exactly one
 // open state, and the props contract is shared with BottomSheet, so accepting
 // and ignoring the prop is the whole implementation.
-export default function SidePane({ open, onClose, onDismissStart, ariaLabel, header, children, headerDivider = true }: BottomSheetProps) {
+export default function SidePane({ open, onClose, onDismissStart, ariaLabel, header, children, headerDivider = true, headerTint }: BottomSheetProps) {
   // Where this card sits in the deck. Defaults to the top of a stack of one, so
   // a pane rendered without a PaneStackProvider behaves exactly as it did before
   // the deck existed.
@@ -206,7 +207,10 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
       role="dialog"
       aria-label={ariaLabel}
     >
-      <div className={clsx('shrink-0 px-6 py-4', headerDivider && 'border-b border-slate-100')}>
+      <div
+        className={clsx('shrink-0 px-6 py-4', headerDivider && 'border-b', headerDivider && !headerTint && 'border-slate-100')}
+        style={headerTint ? { ...lineHeaderTint(headerTint), borderBottomColor: lineHeaderDivider(headerTint) } : undefined}
+      >
         {header(close)}
       </div>
       <div className="flex-1 overflow-y-auto overscroll-contain">

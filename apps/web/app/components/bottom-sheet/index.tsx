@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { PEEK_FRACTION, type SnapState } from './constants'
 import { FloatingHeader, MapWash, SheetColour } from './floating'
 import { useSheetGestures } from './gestures'
+import { lineHeaderDivider, lineHeaderTint } from 'utils/line-header-tint'
 
 export { PEEK_FRACTION }
 
@@ -38,12 +39,15 @@ export interface BottomSheetProps {
   children: (ready: boolean) => ReactNode
   floatingHeader?: { tints: readonly string[] }
   headerDivider?: boolean
+  // A line's colour: tints the header region (not with a floating header,
+  // whose scrim is already the line's).
+  headerTint?: string
   onFloatingHeaderHeight?: (px: number) => void
   dock?: ReactNode
   onFrame?: (heightPx: number, progress: number, dockCentreY: number | null) => void
 }
 
-export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, initialSnap, header, children, floatingHeader, onFloatingHeaderHeight, dock, onFrame, headerDivider = true }: BottomSheetProps) {
+export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, initialSnap, header, children, floatingHeader, onFloatingHeaderHeight, dock, onFrame, headerDivider = true, headerTint }: BottomSheetProps) {
   const [snap, setSnap] = useState<SnapState>('closed')
   const [viewportH, setViewportH] = useState(0)
   // The body renders as a transition on open while the slide holds at the
@@ -280,9 +284,13 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
           className={clsx(
             'shrink-0 px-6 cursor-grab active:cursor-grabbing select-none',
             !floatingHeader && 'pt-3 pb-4',
-            !floatingHeader && headerDivider && 'border-b border-slate-100'
+            !floatingHeader && headerDivider && 'border-b',
+            !floatingHeader && headerDivider && !headerTint && 'border-slate-100',
+            !floatingHeader && headerTint && 'rounded-t-2xl'
           )}
-          style={floatingHeader ? { height: SHEET_FADE_PX } : undefined}
+          style={floatingHeader
+            ? { height: SHEET_FADE_PX }
+            : headerTint ? { ...lineHeaderTint(headerTint), borderBottomColor: lineHeaderDivider(headerTint) } : undefined}
         >
           {floatingHeader
             ? null
@@ -301,7 +309,9 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
           style={{
             // Otherwise native scrolling double-counts our manual scroll.
             touchAction: 'none',
-            ...(floatingHeader ? { translate: `0 calc(var(--sheet-progress, 0) * -${SHEET_FADE_PX}px)` } : {})
+            // Rises over the drag strip as the sheet fills; reaches as far past
+            // the foot so at full it still ends at the screen's bottom edge.
+            ...(floatingHeader ? { translate: `0 calc(var(--sheet-progress, 0) * -${SHEET_FADE_PX}px)`, marginBottom: -SHEET_FADE_PX } : {})
           }}
         >
           <SheetSnapContext.Provider value={snap}>

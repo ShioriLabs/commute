@@ -3,6 +3,7 @@ import type { LineDetail } from '@commute/schemas'
 import StationRow, { type NodeKind } from './station-row'
 import BranchRamp from './branch-ramp'
 import LoopSection from './loop-section'
+import { hasRailTransfer } from './summary'
 
 interface LineStripProps {
   detail: LineDetail
@@ -42,7 +43,7 @@ export default function LineStrip({ detail }: LineStripProps) {
               ? 'TERMINUS'
               : i === stick.length - 1
                 ? 'JUNCTION'
-                : station.isInterchange ? 'INTERCHANGE' : 'REGULAR'}
+                : hasRailTransfer(station) ? 'INTERCHANGE' : 'REGULAR'}
             // END-cap the junction row: the loop's svg stroke takes over at
             // the node's center, and the handoff hides behind the opaque
             // junction node (div rails and svg strokes pixel-snap
@@ -71,7 +72,7 @@ export default function LineStrip({ detail }: LineStripProps) {
     const station = main[index]
     if (station.code === junctionCode) return 'JUNCTION'
     if (index === 0 || index === main.length - 1) return 'TERMINUS'
-    return station.isInterchange ? 'INTERCHANGE' : 'REGULAR'
+    return hasRailTransfer(station) ? 'INTERCHANGE' : 'REGULAR'
   }
 
   return (

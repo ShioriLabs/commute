@@ -3,7 +3,7 @@ import { XIcon, ArrowSquareOutIcon, ArrowLeftIcon } from '@phosphor-icons/react'
 import DetailSurface from './detail-surface'
 import ExitLink from './exit-link'
 import LineRoundel from './line-roundel'
-import LineContent, { useLineHeader } from './line-content'
+import LineContent, { useLineColour, useLineHeader } from './line-content'
 
 /*
  * The line a rider tapped on the map, as a surface over it.
@@ -44,6 +44,7 @@ interface LineSheetProps {
 export default function LineSheet({ lineKey, onClose, onDismissStart, onBack, closeSignal, floatingTints, onFloatingHeaderHeight }: LineSheetProps) {
   const [operator, code] = lineKey ? lineKey.split(':') : [null, null]
   const open = !!(operator && code)
+  const colour = useLineColour(operator, code)
 
   // Same capture the station sheet uses for its departure action: the animated
   // close is only handed to the header render prop, so hold onto it.
@@ -63,6 +64,7 @@ export default function LineSheet({ lineKey, onClose, onDismissStart, onBack, cl
       ariaLabel="Detail lin"
       floatingHeader={floatingTints ? { tints: floatingTints } : undefined}
       onFloatingHeaderHeight={onFloatingHeaderHeight}
+      headerTint={colour ?? undefined}
       header={(close) => {
         animatedCloseRef.current = close
         return operator && code
@@ -107,65 +109,70 @@ interface LinePaneHeaderProps {
 export function LinePaneHeader({ operator, code, onClose, onBack }: LinePaneHeaderProps) {
   const { header } = useLineHeader(operator, code)
   return (
-    <div className="flex items-center justify-between gap-3">
-      {onBack && (
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label="Kembali"
-          className="floating-header-lead shrink-0 -ml-2 rounded-full flex items-center justify-center w-9 h-9 text-slate-700 hover:bg-slate-100 cursor-pointer"
-        >
-          <ArrowLeftIcon weight="bold" className="w-5 h-5" />
-        </button>
-      )}
-      {/* Roundel beside the name with the operator under it, the way the line's
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-3">
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Kembali"
+            className="floating-header-lead shrink-0 -ml-2 rounded-full flex items-center justify-center w-9 h-9 text-slate-700 hover:bg-slate-100 cursor-pointer"
+          >
+            <ArrowLeftIcon weight="bold" className="w-5 h-5" />
+          </button>
+        )}
+        {/* Roundel beside the name with the operator under it, the way the line's
           own page heads itself — a line reads the same whichever surface it is
           opened in. A station stacks its roundels ABOVE its name instead, but a
           station has several and a line has one. */}
-      <div className="floating-header-lead flex-1 min-w-0">
-        {header.isLoading
-          ? (
-              <div className="animate-pulse w-48 h-6 bg-slate-200 rounded-lg" />
-            )
-          : (
-              <div className="flex items-start gap-2 min-w-0">
-                {header.colorCode && (
-                  <LineRoundel
-                    code={header.lineCode ?? code}
-                    color={header.colorCode as `#${string}`}
-                    operator={header.operator ?? operator}
-                  />
-                )}
-                <div className="flex flex-col items-start min-w-0">
-                  <h2 className="floating-name-ink font-bold text-xl truncate">{header.name}</h2>
-                  {header.operatorName && (
-                    <span className="text-sm font-semibold text-gray-600 truncate">{header.operatorName}</span>
+        <div className="floating-header-lead flex-1 min-w-0">
+          {header.isLoading
+            ? (
+                <div className="animate-pulse w-48 h-6 bg-slate-200 rounded-lg" />
+              )
+            : (
+                <div className="flex items-start gap-2 min-w-0">
+                  {header.colorCode && (
+                    <LineRoundel
+                      code={header.lineCode ?? code}
+                      color={header.colorCode as `#${string}`}
+                      operator={header.operator ?? operator}
+                    />
                   )}
+                  <div className="flex flex-col items-start min-w-0">
+                    <h2 className="floating-name-ink font-bold text-xl truncate">{header.name}</h2>
+                    {header.operatorName && (
+                      <span className="text-sm font-semibold text-gray-600 truncate">{header.operatorName}</span>
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
-      </div>
-      {/*
+              )}
+        </div>
+        {/*
         TJ has no line-detail page, so the same rule the line cards use applies
         here: link out only where there is something to link to.
       */}
-      {operator !== 'TJ' && (
-        <ExitLink
-          to={`/lines/${operator}/${code}`}
-          aria-label="Buka halaman lin lengkap"
-          className="rounded-full flex items-center justify-center w-9 h-9 text-slate-700 hover:bg-slate-100"
+        {operator !== 'TJ' && (
+          <ExitLink
+            to={`/lines/${operator}/${code}`}
+            aria-label="Buka halaman lin lengkap"
+            className="rounded-full flex items-center justify-center w-9 h-9 text-slate-700 hover:bg-slate-100"
+          >
+            <ArrowSquareOutIcon weight="bold" className="w-5 h-5" />
+          </ExitLink>
+        )}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Tutup detail lin"
+          className="rounded-full flex items-center justify-center w-9 h-9 text-slate-700 hover:bg-slate-100 cursor-pointer"
         >
-          <ArrowSquareOutIcon weight="bold" className="w-5 h-5" />
-        </ExitLink>
+          <XIcon weight="bold" className="w-5 h-5" />
+        </button>
+      </div>
+      {header.summary && (
+        <p className="floating-header-lead text-sm font-semibold text-slate-700">{header.summary}</p>
       )}
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="Tutup detail lin"
-        className="rounded-full flex items-center justify-center w-9 h-9 text-slate-700 hover:bg-slate-100 cursor-pointer"
-      >
-        <XIcon weight="bold" className="w-5 h-5" />
-      </button>
     </div>
   )
 }

@@ -103,6 +103,25 @@ describe('buildLineDetail', () => {
     expect(b?.name).toBe('raw-b')
   })
 
+  it('fills transferLines from the map, empty where a station has none', () => {
+    const topo: LineTopology = {
+      operator: 'KCI',
+      lineCode: 'C',
+      path: [{ station: 'AAA', pos: 'C1' }, { station: 'BBB', pos: 'C2' }]
+    }
+    const detail = buildLineDetail(
+      topo,
+      LINE_C,
+      OPERATORS.KCI,
+      mapOf(station('AAA'), station('BBB')),
+      new Map([['KCI-AAA', ['MRTJ:M', 'TJ:1']]])
+    )
+    const [a, b] = detail.segments[0].stations
+    expect(a?.transferLines).toEqual(['MRTJ:M', 'TJ:1'])
+    expect(a?.isInterchange).toBe(false)
+    expect(b?.transferLines).toEqual([])
+  })
+
   it('marks a station as an interchange, excluding the current line from otherLines', () => {
     const topo: LineTopology = {
       operator: 'KCI',

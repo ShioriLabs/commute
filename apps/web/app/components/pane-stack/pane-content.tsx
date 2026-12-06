@@ -3,7 +3,7 @@ import SidePane from '../side-pane'
 import StationContent, { useStationHeader } from '../station-content'
 import { StationPaneHeader } from '../station-sheet'
 import TimetableContent from '../timetable-content'
-import LineContent from '../line-content'
+import LineContent, { useLineColour } from '../line-content'
 import { LinePaneHeader } from '../line-sheet'
 import { useDeckSlot } from './context'
 import type { PaneDescriptor } from './model'
@@ -27,12 +27,14 @@ interface PaneCardProps {
  */
 export default function PaneCard({ pane, onClose }: PaneCardProps) {
   const slot = useDeckSlot()
+  const lineColour = useLineColour(pane.kind === 'line' ? pane.operator : null, pane.kind === 'line' ? pane.code : null)
 
   return (
     <SidePane
       open
       onClose={onClose}
       ariaLabel={PANE_LABEL[pane.kind]}
+      headerTint={lineColour ?? undefined}
       header={() => {
         if (pane.kind === 'timetable') {
           return (

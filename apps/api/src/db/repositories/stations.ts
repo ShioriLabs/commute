@@ -355,6 +355,19 @@ export class StationRepository extends Repository {
       .execute()
   }
 
+  // Internal transfers' endpoints for many stations at once (line detail).
+  async getTransferTargetsFromStationIds(ids: string[]) {
+    const results = await Promise.all(
+      chunkArray(ids, 40).map(chunk => db(this.d1)
+        .selectFrom('transfers')
+        .select(['fromStationId', 'toStationId'])
+        .where('dataType', '=', 'INTERNAL')
+        .where('fromStationId', 'in', chunk)
+        .execute())
+    )
+    return results.flat().flatMap(t => t.toStationId ? [{ fromStationId: t.fromStationId, toStationId: t.toStationId }] : [])
+  }
+
   async getTransfersFromStationId(id: string) {
     const query = db(this.d1)
       .selectFrom('transfers')
