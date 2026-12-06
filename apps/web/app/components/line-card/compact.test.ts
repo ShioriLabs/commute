@@ -201,3 +201,14 @@ describe('Angke to Rajawali after through-running', () => {
       .toEqual(['Pasar Senen, Bekasi & Cikarang', 'Manggarai, Bekasi & Cikarang', 'Kampung Bandan'])
   })
 })
+
+describe('short-turns', () => {
+  it('keep the header when the next train stops short of the named place', () => {
+    const directions = [{ name: 'Kampung Bandan', termini: ['Kampung Bandan', 'Manggarai'] }]
+    const [direction] = compactDirections([
+      { key: 'w', label: ['Manggarai'], platformCode: '3/4', destinations: [{ boundFor: 'Manggarai', via: null, schedules: [['5179', 1], ['5181', 2]], over: false }] }
+    ], identity, directions)
+    expect(direction).toMatchObject({ label: 'Kampung Bandan', multi: true })
+    expect(direction!.departures.map(d => d.boundFor)).toEqual(['Manggarai'])
+  })
+})

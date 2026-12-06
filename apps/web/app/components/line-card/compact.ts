@@ -89,8 +89,9 @@ export function compactDirections(
       // Several termini on paper, but the next few all go one way: show it as one.
       const mixed = next.some(d => d.boundFor !== next[0].boundFor || d.via !== next[0].via)
       direction.departures = mixed ? next : next.slice(0, 1)
-      // A name listing several places stays a header over its (deduped) rows.
-      direction.multi = mixed || /[,&]/.test(label)
+      // A name listing several places stays a header over its (deduped) rows, and
+      // so does a short-turn: "Kampung Bandan (Manggarai)" reads as reaching Kampung Bandan.
+      direction.multi = mixed || /[,&]/.test(label) || !label.includes(next[0]!.boundFor)
       const limit = lineDirections.find(d => d.name === label)?.showWithinMinutes
       if (limit !== undefined && minutesUntil(direction.departures[0].schedule[1]) > limit) return []
       return [{ direction, rank: sortKey(direction.departures[0].schedule[1]) }]
