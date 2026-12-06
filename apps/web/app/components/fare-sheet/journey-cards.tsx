@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import clsx from 'clsx'
-import { ArrowCircleRightIcon, CaretDownIcon, MapPinIcon, PersonSimpleWalkIcon, SignInIcon, SignOutIcon, TicketIcon } from '@phosphor-icons/react'
+import { ArrowCircleRightIcon, CaretDownIcon, ClockIcon, MapPinIcon, PersonSimpleWalkIcon, SignInIcon, SignOutIcon, TicketIcon } from '@phosphor-icons/react'
 import { OPERATORS } from '@commute/constants'
 import type { FareJourney, FareResultLeg, FareResultRideLeg, FareResultTransferLeg } from '@commute/schemas'
 import { getForegroundColor, getTintFromColor } from 'utils/colors'
@@ -259,43 +259,36 @@ function RideCard({ leg, timed, rideS, onPick }: {
   )
 }
 
-function Exits({ leg }: { leg: FareResultTransferLeg }) {
-  if (!leg.fromExit && !leg.toExit) return null
+function ExitRow({ exit, way }: { exit: NonNullable<FareResultTransferLeg['fromExit']>, way: 'keluar' | 'masuk' }) {
+  const Icon = way === 'keluar' ? SignOutIcon : SignInIcon
   return (
-    <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600">
-      {leg.fromExit
-        ? (
-            <span className="inline-flex items-center gap-1.5">
-              <SignOutIcon weight="bold" aria-hidden className="w-4 h-4 opacity-60" />
-              keluar
-              <ExitBadge code={leg.fromExit.ref} />
-              {leg.fromExit.name ? <span className="opacity-70">{leg.fromExit.name}</span> : null}
-            </span>
-          )
-        : null}
-      {leg.toExit
-        ? (
-            <span className="inline-flex items-center gap-1.5">
-              <SignInIcon weight="bold" aria-hidden className="w-4 h-4 opacity-60" />
-              masuk
-              <ExitBadge code={leg.toExit.ref} />
-              {leg.toExit.name ? <span className="opacity-70">{leg.toExit.name}</span> : null}
-            </span>
-          )
-        : null}
-    </span>
+    <p className="flex flex-wrap items-center gap-x-1.5 text-slate-600">
+      <Icon weight="bold" aria-hidden className="w-4 h-4 opacity-60" />
+      {way}
+      <ExitBadge code={exit.ref} />
+      {exit.name ? <span className="opacity-70">{exit.name}</span> : null}
+    </p>
   )
 }
 
 // One stretch of the trip's rail, the full height of its step so the stretches
 // meet: solid in a line's colour on a ride, dotted grey on foot. Above card
 // backgrounds, under nodes and tiles.
-function RailStretch({ color, dotted = false, end = false }: { color?: string, dotted?: boolean, end?: boolean }) {
+function RailStretch({ color, dotted = false, end = false, top, bottom }: {
+  color?: string
+  dotted?: boolean
+  end?: boolean
+  // Explicit extents, in px from the step's top / bottom edge (a negative top reaches into the step above).
+  top?: number
+  bottom?: number
+}) {
   return (
     <span
       aria-hidden
-      className={clsx('absolute z-[1] top-0', end ? 'bottom-1/2' : 'bottom-0')}
+      className={clsx('absolute z-[1]', top === undefined && 'top-0', bottom === undefined && (end ? 'bottom-1/2' : 'bottom-0'))}
       style={{
+        ...(top !== undefined ? { top } : {}),
+        ...(bottom !== undefined ? { bottom } : {}),
         left: RAIL_INSET_PX,
         width: RAIL_PX,
         ...(dotted
@@ -312,9 +305,11 @@ function RailStretch({ color, dotted = false, end = false }: { color?: string, d
 
 // The step cards' border-2: an absolute `left` inside them starts past it.
 const CARD_BORDER_PX = 2
+// A ride step's alight node, up from the step's bottom: its pb-3, the stop list's py-3, half the row.
+const ALIGHT_NODE_FROM_BOTTOM_PX = 12 + 12 + 12
 
-// A step's mark on the rail: the walker, the ticket, the pin. Always inside a bordered card.
-function RailNode({ children, className, top = false }: { children: React.ReactNode, className?: string, top?: boolean }) {
+// A step's mark on the rail: the walker, the ticket, the pin. `bordered`: inside a border-2 card.
+function RailNode({ children, className, top = false, bordered = true }: { children: React.ReactNode, className?: string, top?: boolean, bordered?: boolean }) {
   return (
     <span
       aria-hidden
@@ -324,7 +319,7 @@ function RailNode({ children, className, top = false }: { children: React.ReactN
         top ? 'top-2' : 'top-1/2 -translate-y-1/2',
         className
       )}
-      style={{ left: RAIL_CENTRE_PX - CARD_BORDER_PX }}
+      style={{ left: RAIL_CENTRE_PX - (bordered ? CARD_BORDER_PX : 0) }}
     >
       {children}
     </span>
@@ -342,7 +337,11 @@ function Toward({ name }: { name: string }) {
   )
 }
 
-// A walk, set like a ride: the walker on the rail where a roundel sits, then where it goes.
+/*
+ * A walk, off the cards: just the dotted rail, the walker on it, and what to
+ * do beside it, as Transit, Naver and JR East set theirs. Boxing it made a grey
+ * card the rail had to cut through, competing with the rides it joins.
+ */
 function WalkCard({ leg, gap, viaConcourse }: {
   leg: FareResultTransferLeg
   gap: { gapS: number, tight: boolean } | null
@@ -351,28 +350,43 @@ function WalkCard({ leg, gap, viaConcourse }: {
   // A paid corridor (Dukuh Atas via KCI Sudirman) is a ticketed step, not a free walk.
   if (leg.corridorLabel != null && leg.fare != null) {
     return (
-      <div className="relative rounded-xl border-2 border-rose-200 bg-rose-50 pl-11 pr-4 py-2 flex flex-col">
-        <RailNode top className="bg-rose-500 text-white"><TicketIcon weight="fill" className="w-3.5 h-3.5" /></RailNode>
+      <div className="relative pl-11 pr-4 py-2 flex flex-col text-sm">
+        <RailNode top bordered={false} className="bg-rose-500 text-white"><TicketIcon weight="fill" className="w-3.5 h-3.5" /></RailNode>
         <p className="min-h-6 flex items-center gap-2 font-bold text-rose-700">
           <span className="min-w-0">{leg.corridorLabel}</span>
-          <span className="ml-auto shrink-0 figure">{formatRupiah(leg.fare)}</span>
+          <span className="shrink-0 figure">{`· ${formatRupiah(leg.fare)}`}</span>
         </p>
         <Toward name={leg.to.name} />
-        {leg.distanceM > 0 ? <p className="mt-1 text-sm text-slate-500">{`Jalan kaki ±${leg.distanceM} m`}</p> : null}
+        {leg.distanceM > 0 ? <p className="mt-0.5 text-slate-500">{`Jalan kaki ±${leg.distanceM} m`}</p> : null}
       </div>
     )
   }
   return (
-    <div className={clsx(CARD, 'relative pl-11 pr-4 py-2 flex flex-col')}>
-      <RailNode top className="bg-slate-700 text-white"><PersonSimpleWalkIcon weight="fill" className="w-3.5 h-3.5" /></RailNode>
-      <p className="min-h-6 flex items-center gap-2 font-bold">
-        <span className="min-w-0">{leg.distanceM > 0 ? `Jalan ${leg.distanceM} m` : 'Pindah'}</span>
-        {gap ? <span className="ml-auto shrink-0"><ConnectionNote gapS={gap.gapS} tight={gap.tight} /></span> : null}
+    <div className="relative pl-11 pr-4 py-2 flex flex-col text-sm">
+      <RailNode top bordered={false} className="bg-slate-700 text-white"><PersonSimpleWalkIcon weight="fill" className="w-3.5 h-3.5" /></RailNode>
+      <p className="min-h-6 flex items-center font-bold text-slate-700">
+        {leg.distanceM > 0 ? `Jalan ${leg.distanceM} m` : 'Pindah'}
       </p>
       <Toward name={leg.to.name} />
-      {leg.fromExit || leg.toExit ? <div className="mt-2"><Exits leg={leg} /></div> : null}
+      {/* In walking order: out of one station, the change's time, into the next. */}
+      {leg.fromExit || leg.toExit || gap
+        ? (
+            <div className="mt-1.5 flex flex-col gap-1">
+              {leg.fromExit ? <ExitRow exit={leg.fromExit} way="keluar" /> : null}
+              {gap
+                ? (
+                    <p className="flex items-center gap-1.5">
+                      <ClockIcon weight="bold" aria-hidden className="w-4 h-4 text-slate-400" />
+                      <ConnectionNote gapS={gap.gapS} tight={gap.tight} />
+                    </p>
+                  )
+                : null}
+              {leg.toExit ? <ExitRow exit={leg.toExit} way="masuk" /> : null}
+            </div>
+          )
+        : null}
       {/* The level crossing on the far side will be shut for a train: say which way round. */}
-      {viaConcourse ? <p className="mt-1 text-sm text-amber-700">Perlintasan ditutup, lewat atas</p> : null}
+      {viaConcourse ? <p className="mt-1 text-amber-700">Perlintasan ditutup, lewat atas</p> : null}
     </div>
   )
 }
@@ -397,7 +411,8 @@ export function JourneyCards({ journey, timed, onPick }: {
           const next = legs[index + 1]
           return [
             <li key={index} className="relative pb-3">
-              <RailStretch dotted />
+              {/* One element from the previous ride's alight node, so the dots never restart. */}
+              <RailStretch dotted top={legs[index - 1]?.type === 'RIDE' ? -ALIGHT_NODE_FROM_BOTTOM_PX : undefined} />
               <WalkCard
                 leg={leg}
                 gap={changeAt(legs, timed, index)}
@@ -415,7 +430,7 @@ export function JourneyCards({ journey, timed, onPick }: {
           ...(sameStation
             ? [
                 <li key={`${index}-change`} className="relative pl-11 pr-4 pb-3 flex flex-col text-sm text-slate-500">
-                  <RailStretch dotted />
+                  <RailStretch dotted top={-ALIGHT_NODE_FROM_BOTTOM_PX} />
                   <span className="flex items-center gap-1.5">
                     <TransferIcon mode={isTj(leg) ? 'bus' : 'train'} className="w-3.5 h-3.5" />
                     {isTj(leg) ? 'Pindah bus' : 'Pindah kereta'}
@@ -426,7 +441,11 @@ export function JourneyCards({ journey, timed, onPick }: {
               ]
             : []),
           <li key={index} className="relative pb-3">
-            <RailStretch color={color} />
+            {/* The line's colour ends on the alight node (the next step's dots reach up to
+                meet it); straight into the pin when it is the last ride. */}
+            {index === legs.length - 1
+              ? <RailStretch color={color} />
+              : <RailStretch color={color} bottom={ALIGHT_NODE_FROM_BOTTOM_PX} />}
             <RideCard
               leg={leg}
               timed={timed.find(entry => entry.index === index)}
