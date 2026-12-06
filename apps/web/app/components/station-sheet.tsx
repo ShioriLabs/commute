@@ -135,12 +135,12 @@ export function StationPaneHeader({ operator, code, onClose, onBack }: StationPa
           type="button"
           onClick={onBack}
           aria-label="Kembali"
-          className="shrink-0 -ml-2 rounded-full flex items-center justify-center w-9 h-9 text-slate-700 hover:bg-slate-100 cursor-pointer"
+          className="floating-header-lead shrink-0 -ml-2 rounded-full flex items-center justify-center w-9 h-9 text-slate-700 hover:bg-slate-100 cursor-pointer"
         >
           <ArrowLeftIcon weight="bold" className="w-5 h-5" />
         </button>
       )}
-      <div className="flex-1 min-w-0 flex flex-col gap-1">
+      <div className="floating-header-lead flex-1 min-w-0 flex flex-col gap-1">
         {header.isLoading
           ? (
               <div className="animate-pulse w-48 h-6 bg-slate-200 rounded-lg" />

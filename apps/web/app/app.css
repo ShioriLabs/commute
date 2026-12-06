@@ -157,6 +157,16 @@ body {
     text-wrap: balance;
     line-height: 1.25;
   }
+
+  /* As the sheet rises into the station page, the header's leading side
+     (title, roundels, back) slides from the floating header's inset onto the
+     page's text column: the line cards' text sits 8px further in (column 16px
+     plus the card's own 16px, against the header's 24px). A translate, so the
+     name's line breaks never change mid-drag. The trailing buttons already
+     line up with the cards' chevrons. */
+  [data-floating-header] .floating-header-lead {
+    translate: calc(var(--sheet-progress, 0) * 8px) 0;
+  }
 }
 
 /* Tap ripple on the map canvas: an expanding, fading ring at the tap point.

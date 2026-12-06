@@ -761,9 +761,12 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
                   opacity: 'var(--sheet-progress, 0)'
                 }}
               />
+              {/* Top padding matches the station page's header (p-8), so at
+                  full, when the sheet has become that page, the name sits
+                  where the page puts it. A notch's inset wins if larger. */}
               <div
                 ref={floatingRef}
-                className="relative pointer-events-auto px-6 pb-3 pt-[max(1rem,env(safe-area-inset-top))]"
+                className="relative pointer-events-auto px-6 pb-3 pt-[max(2rem,env(safe-area-inset-top))]"
               >
                 {header(handleClose)}
               </div>

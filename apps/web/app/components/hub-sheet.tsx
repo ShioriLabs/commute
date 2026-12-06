@@ -123,7 +123,7 @@ function SheetHeader({ slug, hub, selection, onClose }: { slug: string, hub: Hub
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
-        <div className="flex-1 min-w-0">
+        <div className="floating-header-lead flex-1 min-w-0">
           {!hub
             ? (
                 <div className="animate-pulse w-48 h-6 bg-slate-200 rounded-lg" />
