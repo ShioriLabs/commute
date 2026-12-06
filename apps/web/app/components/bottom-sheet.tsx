@@ -29,6 +29,12 @@ const FLICK_THRESHOLD = 0.5
  */
 const PROJECTION_MS = 200
 const COMMIT_PX = 40
+// A tap, for the dropped-click stand-in (tapRef): released within this far and
+// this soon of where and when it was pressed. How long to wait for the
+// browser's own click before standing in for it.
+const TAP_SLOP_PX = 10
+const TAP_MAX_MS = 500
+const TAP_CLICK_GRACE_MS = 80
 // How long a wheel-triggered snap swallows further wheel input: about the
 // sheet's own ease, so a notched burst lands as one move.
 const WHEEL_SNAP_LOCK_MS = 350
@@ -481,7 +487,24 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
   const commitGesture = (pointerId: number) => {
     sheetRef.current?.setPointerCapture(pointerId)
     suppressClickRef.current = true
+    tapRef.current = null
   }
+  /*
+   * A plain tap that the browser never turned into a click.
+   *
+   * Chrome treats the first tap shortly after a fling as "stop the fling" and
+   * drops its click (tap suppression), even though this sheet consumed the
+   * fling itself (touch-action: none). So right after flicking the sheet to
+   * full, the first tap on any of its buttons did nothing, for up to about a
+   * second (measured: lost at 100-700ms after release, fine from ~1s).
+   *
+   * Clean taps (pressed and released in place, quickly, never committed as a
+   * drag) are remembered; if no click follows within TAP_CLICK_GRACE_MS, the
+   * tapped control is clicked on the browser's behalf. A real click cancels
+   * the stand-in first, so it never fires twice.
+   */
+  const tapRef = useRef<{ target: HTMLElement, x: number, y: number, at: number, pointerId: number } | null>(null)
+  const pendingTapRef = useRef<HTMLElement | null>(null)
   // rAF id for the post-release inertial body scroll (0 = none).
   const momentumRef = useRef(0)
   // Cancel any in-flight inertial scroll if the sheet unmounts mid-glide.
@@ -498,6 +521,7 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
     }
     suppressClickRef.current = false
     const target = e.target as HTMLElement
+    tapRef.current = { target, x: e.clientX, y: e.clientY, at: performance.now(), pointerId: e.pointerId }
     const fromHandle = !!target.closest('[data-sheet-handle]')
     // Every pointerdown is a drag candidate, even on links and buttons — the
     // hub sheet's body is tiled edge-to-edge with member links, and bailing on
@@ -912,9 +936,31 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
         }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
+        onPointerUp={(e) => {
+          const tap = tapRef.current
+          tapRef.current = null
+          if (
+            tap
+            && tap.pointerId === e.pointerId
+            && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < TAP_SLOP_PX
+            && performance.now() - tap.at < TAP_MAX_MS
+          ) {
+            const control = tap.target.closest<HTMLElement>('button, a[href], [role="button"], summary, label')
+            if (control && !control.closest('[inert]') && !(control as HTMLButtonElement).disabled) {
+              pendingTapRef.current = control
+              window.setTimeout(() => {
+                if (pendingTapRef.current !== control) return
+                pendingTapRef.current = null
+                if (control.isConnected) control.click()
+              }, TAP_CLICK_GRACE_MS)
+            }
+          }
+          handlePointerUp()
+        }}
         onPointerCancel={handlePointerUp}
         onClickCapture={(e) => {
+          // A real click arrived: the tap stand-in (see tapRef) stands down.
+          pendingTapRef.current = null
           if (!suppressClickRef.current) return
           suppressClickRef.current = false
           e.preventDefault()

@@ -362,7 +362,9 @@ function RoutePill({ otw, hidden, onClick }: { otw: boolean, hidden: boolean, on
           // 44px tap-target minimum the circles document still holds.
           className="rounded-full bg-brand text-white shadow-lg h-11 pl-4 pr-5 flex items-center gap-2 cursor-pointer font-bold text-sm transition-[scale] duration-150 ease-out active:scale-[0.98]"
           // The ride's per-frame fade (handlePillFrame), never transitioned.
-          style={{ opacity: 'var(--pill-fade, 1)' }}
+          // Takes taps only while shown; every box around it passes them
+          // through (see the wrapper in the map).
+          style={{ opacity: 'var(--pill-fade, 1)', pointerEvents: hidden ? 'none' : 'auto' }}
         >
           <NavigationArrowIcon weight="bold" mirrored className="w-5 h-5" />
           OTW
@@ -3400,7 +3402,11 @@ export default function MapPage() {
               {!(routePair.fromId && routePair.toId) && (
                 <div
                   ref={pillWrapRef}
-                  className={clsx('map-chrome-enter absolute bottom-4 left-4', !riding && 'z-map-chrome')}
+                  // Taps only on the pill itself (RoutePill): this box stays in
+                  // the pill's slot while it slides out for the Dari Sini /
+                  // Ke Sini row, sitting above the sheet over that row's first
+                  // button, and swallowed taps on its left half.
+                  className={clsx('map-chrome-enter absolute bottom-4 left-4 pointer-events-none', !riding && 'z-map-chrome')}
                   style={{
                     animationDelay: staggerDelay(3, MAP_CHROME_STAGGER),
                     // Above the sheet while it rides on one; `translate` (set per
