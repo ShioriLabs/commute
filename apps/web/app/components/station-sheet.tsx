@@ -6,7 +6,8 @@ import StationActions from './station-actions'
 import { useIsDesktop } from '~/hooks/is-desktop'
 import ExitLink from './exit-link'
 import LineRoundel from './line-roundel'
-import StationContent, { useStationHeader } from './station-content'
+import StationContent, { useStationDensity, useStationHeader } from './station-content'
+import DensityBadge from './density-badge'
 import { sortLineKeysForDisplay } from '~/utils/lines'
 import { useLines } from '~/hooks/use-lines'
 
@@ -91,7 +92,7 @@ export default function StationSheet({ operator, code, onClose, onDismissStart, 
       header={(close) => {
         animatedCloseRef.current = close
         return operator && code
-          ? <StationPaneHeader operator={operator} code={code} onClose={close} />
+          ? <StationPaneHeader operator={operator} code={code} onClose={close} docked={docked} />
           : null
       }}
     >
@@ -121,11 +122,22 @@ interface StationPaneHeaderProps {
   /** Present when this station is a card pushed over another one: shows a back
    * affordance, and `onClose` then means "dismiss the whole deck". */
   onBack?: () => void
+  /*
+   * In the phone map's floating header (the docked sheet). There it:
+   * - carries the crowd forecast under the name, where it reads as the
+   *   station's own status; the content drops its copy (StationContent
+   *   `dockedActions`)
+   * - drops the open-full-page button: dragging the sheet up already becomes
+   *   the station page, in place
+   * Off elsewhere: the desktop pane and pushed cards keep both as they were.
+   */
+  docked?: boolean
 }
 
 // Exported so a station pushed onto the pane stack gets the same header as the
 // base card rather than a near-copy of it.
-export function StationPaneHeader({ operator, code, onClose, onBack }: StationPaneHeaderProps) {
+export function StationPaneHeader({ operator, code, onClose, onBack, docked }: StationPaneHeaderProps) {
+  const densityRange = useStationDensity(operator, code)
   const { lines: resolveLines } = useLines()
   const { header } = useStationHeader(operator, code)
   return (
@@ -158,16 +170,21 @@ export function StationPaneHeader({ operator, code, onClose, onBack }: StationPa
                   </ul>
                 )}
                 <h2 className="floating-name-ink font-bold text-xl truncate">{header.name}</h2>
+                {docked ? <DensityBadge range={densityRange} variant="header" /> : null}
               </>
             )}
       </div>
-      <ExitLink
-        to={`/stations/${operator}/${code}`}
-        aria-label="Buka halaman stasiun lengkap"
-        className="rounded-full flex items-center justify-center w-9 h-9 text-slate-700 hover:bg-slate-100"
-      >
-        <ArrowSquareOutIcon weight="bold" className="w-5 h-5" />
-      </ExitLink>
+      {docked
+        ? null
+        : (
+            <ExitLink
+              to={`/stations/${operator}/${code}`}
+              aria-label="Buka halaman stasiun lengkap"
+              className="rounded-full flex items-center justify-center w-9 h-9 text-slate-700 hover:bg-slate-100"
+            >
+              <ArrowSquareOutIcon weight="bold" className="w-5 h-5" />
+            </ExitLink>
+          )}
       <button
         type="button"
         onClick={onClose}

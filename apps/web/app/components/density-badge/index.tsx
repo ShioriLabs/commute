@@ -14,7 +14,15 @@ import { densityLabel } from './format'
  * the badge spending a row on them. Tapping opens the legend, which is how a
  * touch rider learns what the icons mean.
  */
-export default function DensityBadge({ range }: { range: DensityRange | null }) {
+export default function DensityBadge({ range, variant = 'page' }: {
+  range: DensityRange | null
+  /*
+   * `page`: right-aligned above the board, a hint. `header`: under the
+   * station's name in the phone map's floating header, where it reads as part
+   * of the station's own status ("Manggarai, crowded right now").
+   */
+  variant?: 'page' | 'header'
+}) {
   // Bumped per opening and used as the sheet's key: re-opening during the close
   // animation is otherwise a silent no-op (memory: bottom-sheet-reopen-race).
   const [opening, setOpening] = useState(0)
@@ -22,7 +30,7 @@ export default function DensityBadge({ range }: { range: DensityRange | null }) 
   const label = densityLabel(range)
   if (!range || !label) return null
   return (
-    <div className="flex flex-row justify-end mb-4">
+    <div className={variant === 'header' ? 'flex flex-row' : 'flex flex-row justify-end mb-4'}>
       <button
         type="button"
         // Starts with the visible words, so a voice-control rider can say what they see.
@@ -43,7 +51,7 @@ export default function DensityBadge({ range }: { range: DensityRange | null }) 
         )}
         <span
           role="tooltip"
-          className="pointer-events-none absolute right-0 top-full mt-2 z-10 hidden whitespace-nowrap rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-white group-hover:block group-focus-visible:block"
+          className={`pointer-events-none absolute ${variant === 'header' ? 'left-0' : 'right-0'} top-full mt-2 z-10 hidden whitespace-nowrap rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-white group-hover:block group-focus-visible:block`}
         >
           {label}
         </span>

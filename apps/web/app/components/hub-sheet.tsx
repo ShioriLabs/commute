@@ -7,6 +7,8 @@ import StationActions from './station-actions'
 import { useIsDesktop } from '~/hooks/is-desktop'
 import ExitLink from './exit-link'
 import HubContent, { HubPlaceContent, useHub } from './hub-content'
+import { useStationDensity } from './station-content'
+import DensityBadge from './density-badge'
 import { HubMemberSummary, HubPlaceTitle, type HubSelection, useHubSelection } from './hub-switcher'
 import { usePaneStack } from './pane-stack/context'
 import { isPlaceHub } from '~/utils/hub-members'
@@ -89,7 +91,7 @@ export default function HubSheet({ slug, initialMemberId, onClose, onDismissStar
       header={(close) => {
         animatedCloseRef.current = close
         return slug
-          ? <SheetHeader slug={slug} hub={hub} selection={selection} onClose={close} />
+          ? <SheetHeader slug={slug} hub={hub} selection={selection} onClose={close} docked={docked} />
           : null
       }}
     >
@@ -117,7 +119,16 @@ export default function HubSheet({ slug, initialMemberId, onClose, onDismissStar
   )
 }
 
-function SheetHeader({ slug, hub, selection, onClose }: { slug: string, hub: Hub | null, selection: HubSelection | null, onClose: () => void }) {
+function SheetHeader({ slug, hub, selection, onClose, docked }: {
+  slug: string
+  hub: Hub | null
+  selection: HubSelection | null
+  onClose: () => void
+  // As on StationPaneHeader: in the floating header it carries the shown side's
+  // crowd forecast (the content drops its copy) and no open-page button.
+  docked?: boolean
+}) {
+  const densityRange = useStationDensity(selection?.member.operator ?? null, selection?.member.code ?? null)
   // The full page opens on the same side the sheet is showing.
   const fullPage = selection ? `/hubs/${slug}?m=${encodeURIComponent(selection.member.id)}` : `/hubs/${slug}`
   return (
@@ -137,13 +148,19 @@ function SheetHeader({ slug, hub, selection, onClose }: { slug: string, hub: Hub
                   </>
                 )}
         </div>
-        <ExitLink
-          to={fullPage}
-          aria-label="Buka halaman stasiun terintegrasi lengkap"
-          className="rounded-full flex items-center justify-center w-9 h-9 shrink-0 text-slate-700 hover:bg-slate-100"
-        >
-          <ArrowSquareOutIcon weight="bold" className="w-5 h-5" />
-        </ExitLink>
+        {/* Not in the phone map's floating header: dragging the sheet up
+            already becomes the page there. */}
+        {docked
+          ? null
+          : (
+              <ExitLink
+                to={fullPage}
+                aria-label="Buka halaman stasiun terintegrasi lengkap"
+                className="rounded-full flex items-center justify-center w-9 h-9 shrink-0 text-slate-700 hover:bg-slate-100"
+              >
+                <ArrowSquareOutIcon weight="bold" className="w-5 h-5" />
+              </ExitLink>
+            )}
         <button
           type="button"
           onClick={onClose}
@@ -154,6 +171,7 @@ function SheetHeader({ slug, hub, selection, onClose }: { slug: string, hub: Hub
         </button>
       </div>
       {selection && <HubMemberSummary selection={selection} />}
+      {docked && selection ? <DensityBadge range={densityRange} variant="header" /> : null}
     </div>
   )
 }

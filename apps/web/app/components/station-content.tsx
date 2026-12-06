@@ -23,7 +23,7 @@ import type { Station } from '@commute/schemas'
 import type { CompactLineGroupedTimetable } from '@commute/schemas'
 import type { Transfer, StationExit } from '@commute/schemas'
 import type { HeadwayRow } from '@commute/schemas'
-import type { StationDensity } from '@commute/schemas'
+import type { DensityRange, StationDensity } from '@commute/schemas'
 import { directionalBaseName } from 'utils/directional-stations'
 import { groupAmenities } from 'utils/amenity-groups'
 import LineCard from '~/components/line-card'
@@ -209,6 +209,25 @@ function DockedPageRow({ children }: { children: ReactNode }) {
   )
 }
 
+/*
+ * This hour's crowd forecast for a station, or null. Rail only: the density
+ * model has no TransJakarta estimate (no usable departures per hour), so TJ
+ * skips the request. Shared by the content and the map's floating header,
+ * through the same URL and SWR config, so the two make one request.
+ */
+export function useStationDensity(operator: string | null, code: string | null): DensityRange | null {
+  const unserved = operator && code ? getUnservedStation(operator, code) : null
+  const day = serviceDayOf(new Date())
+  const densityUrl = useMemo(() =>
+    operator && code && operator !== 'TJ' && !unserved
+      ? new URL(`/stations/${operator}/${code}/density?day=${day}`, import.meta.env.VITE_API_BASE_URL).href
+      : null,
+  [operator, code, day, unserved]
+  )
+  const density = useSWR<StandardResponse<StationDensity>>(densityUrl, fetcher, swrConfig)
+  return currentHourRange(density.data?.data, new Date())
+}
+
 const StationContent = memo(function StationContent({ operator, code, onSelectDeparture, onIsolateLine, dockedActions }: StationContentProps) {
   const unserved = getUnservedStation(operator, code)
   const retired = getRetiredStation(operator, code)
@@ -248,16 +267,6 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
       : null,
   [operator, code, day, usesHeadway]
   )
-  /*
-   * Rail only, the mirror of headwayUrl: the density model has no TransJakarta
-   * estimate (no usable departures per hour), so TJ pages skip the request.
-   */
-  const densityUrl = useMemo(() =>
-    !usesHeadway
-      ? new URL(`/stations/${operator}/${code}/density?day=${day}`, import.meta.env.VITE_API_BASE_URL).href
-      : null,
-  [operator, code, day, usesHeadway]
-  )
 
   const station = useSWR<StandardResponse<Station>>(unserved ? null : stationUrl, fetcher, swrConfig)
   const timetable = useSWR<StandardResponse<CompactLineGroupedTimetable>>(unserved ? null : timetableUrl, fetcher, swrConfig)
@@ -266,7 +275,7 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
   const transfers = useSWR<StandardResponse<Transfer[]>>(unserved ? null : transfersUrl, fetcher, swrConfig)
   const exits = useSWR<StandardResponse<StationExit[]>>(unserved ? null : exitsUrl, fetcher, swrConfig)
   const headway = useSWR<StandardResponse<HeadwayRow[]>>(unserved ? null : headwayUrl, fetcher, swrConfig)
-  const density = useSWR<StandardResponse<StationDensity>>(unserved ? null : densityUrl, fetcher, swrConfig)
+  const densityRange = useStationDensity(operator, code)
   // Line keys on stations and transfers resolve through the dictionary.
   const { lines: resolveLines } = useLines()
   const networkStatus = useNetworkStatus()
@@ -363,7 +372,9 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
                   Kamu sedang offline, data mungkin tidak up-to-date
                 </div>
               )}
-              <DensityBadge range={currentHourRange(density.data?.data, new Date())} />
+              {/* Docked on the phone map, the badge lives in the floating
+                  header under the station's name instead (StationPaneHeader). */}
+              {dockedActions ? null : <DensityBadge range={densityRange} />}
               {dockedActions ? null : timetableActions}
               <ul className="flex flex-col gap-2 mt-4">
                 {timetableData.map(line => (
