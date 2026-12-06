@@ -46,6 +46,14 @@ describe('lastDepartures', () => {
     expect(lastDepartures(overnight.map(row), start).map(r => r[1]))
       .toEqual([hm(0, 0), hm(0, 34), hm(1, 7)])
   })
+
+  it('counts two departures in the same minute once, still giving n distinct times', () => {
+    const start = serviceStartMinute(overnight)!
+    // The last train duplicated, as a repeated timetable row would be.
+    const doubled = [...overnight.map(row), row(hm(1, 7))]
+    expect(lastDepartures(doubled, start).map(r => r[1]))
+      .toEqual([hm(0, 0), hm(0, 34), hm(1, 7)])
+  })
 })
 
 describe('isServiceOver', () => {
