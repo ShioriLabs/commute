@@ -842,3 +842,36 @@ export const BOUND_FOR_STATION_ALIASES: Record<string, string> = {
   tanjungpriuk: 'TPK',
   undefinedparungpanjang: 'PRP'
 }
+
+export interface LineDirection {
+  name: string
+  termini: string[]
+}
+
+/*
+ * Hand-named directions per line, for compact departure cards. A departure takes
+ * the direction whose termini hold its boundFor. Unlisted lines (KCI:C pending)
+ * fall back to listing their termini.
+ */
+export const LINE_DIRECTIONS: Record<string, LineDirection[]> = {
+  'KCI:A': [
+    { name: 'Bandara Soekarno-Hatta', termini: ['Bandara Soekarno-Hatta'] },
+    { name: 'Manggarai & Bogor', termini: ['BNI City', 'Manggarai', 'Bogor'] }
+  ],
+  'KCI:B': [
+    { name: 'Jakarta Kota', termini: ['Jakarta Kota', 'Manggarai'] },
+    { name: 'Bogor & Nambo', termini: ['Depok', 'Citayam', 'Bogor', 'Nambo'] }
+  ],
+  'KCI:R': [
+    { name: 'Tanah Abang', termini: ['Tanah Abang'] },
+    { name: 'Serpong, Parung Panjang & Rangkasbitung', termini: ['Serpong', 'Parung Panjang', 'Tigaraksa', 'Maja', 'Rangkasbitung'] }
+  ],
+  'KCI:T': [
+    { name: 'Tangerang', termini: ['Tangerang'] },
+    { name: 'Duri', termini: ['Duri'] }
+  ],
+  'KCI:TP': [
+    { name: 'Tanjung Priok', termini: ['Tanjung Priok'] },
+    { name: 'Jakarta Kota', termini: ['Jakarta Kota'] }
+  ]
+}

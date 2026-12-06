@@ -9,6 +9,7 @@ import { departureSortKey, getRelativeDepartureLabel, isImminentDeparture, parse
 import { formatPlatformCode, joinLabels, shortStationName } from 'utils/labels'
 import { useClock } from '~/hooks/clock'
 import { firstDeparture, isServiceOver, lastDepartures, minuteOfDay, restartsToday, serviceStartMinute } from 'utils/service-day'
+import { LINE_DIRECTIONS } from '@commute/constants'
 import PidsChevrons from './pids-chevrons'
 import { compactDirections, type CompactDeparture, type UpcomingDestination, type UpcomingGroup } from './compact'
 import { codeOfLineKey, useLines } from '~/hooks/use-lines'
@@ -154,9 +155,9 @@ export default function LineCard({ line, operator, onIsolateLine, nextDayLine, c
 
   const compactList = useMemo(
     () => compact
-      ? compactDirections(upcomingGroups, minute => departureSortKey(parseMinute(minute), lastUpdated))
+      ? compactDirections(upcomingGroups, minute => departureSortKey(parseMinute(minute), lastUpdated), LINE_DIRECTIONS[line.line])
       : undefined,
-    [compact, upcomingGroups, lastUpdated]
+    [compact, upcomingGroups, lastUpdated, line.line]
   )
 
   if (upcomingGroups.length === 0) return null
@@ -246,11 +247,11 @@ export default function LineCard({ line, operator, onIsolateLine, nextDayLine, c
             key={direction.key}
             className="border-t first:border-t-0 px-4 py-3 flex flex-col gap-1.5"
             style={{ borderTopColor: getTintFromColor(lineColor, 0.3) }}
-            aria-label={`Jadwal menuju ${direction.label.join(', ')}`}
+            aria-label={`Jadwal menuju ${direction.label}`}
           >
             {direction.multi && (
               <span className="text-xs font-bold text-slate-700 uppercase tracking-wide truncate">
-                {joinLabels(direction.label.map(shortStationName))}
+                {shortStationName(direction.label)}
               </span>
             )}
             <ul className="flex flex-col gap-1">
@@ -359,7 +360,7 @@ function PlatformPill({ platformCode, lineColor }: { platformCode: string, lineC
 // With `direction`, the row reads "Direction (Terminus)" like Transit's single-terminus rows.
 function CompactDepartureRow({ departure, direction, large, lineColor, now }: {
   departure: CompactDeparture
-  direction?: string[]
+  direction?: string
   large: boolean
   lineColor: string
   now: Date
@@ -369,15 +370,18 @@ function CompactDepartureRow({ departure, direction, large, lineColor, now }: {
   const label = relativeLabel ?? time.toLocaleTimeString('id-ID', { timeStyle: 'short' })
   const imminent = isImminentDeparture(now, time)
   const via = departure.via ? `via ${shortStationName(departure.via)}` : ''
-  const named = !direction || direction[direction.length - 1] === departure.boundFor
+  const named = !direction || direction === departure.boundFor
   const terminus = named ? via : `(${[shortStationName(departure.boundFor), via].filter(Boolean).join(' ')})`
 
   return (
     <li className="flex items-center justify-between gap-3" aria-label={`Kereta menuju ${departure.boundFor}${departure.via ? ` via ${departure.via}` : ''}, ${label}`}>
-      <span className="flex items-center gap-1.5 min-w-0">
-        <ArrowCircleRightIcon weight="fill" className={`${large ? 'w-5 h-5' : 'w-4 h-4'} shrink-0`} style={{ color: lineColor }} />
+      <span className={`flex items-start gap-1.5 min-w-0 ${large ? 'text-base' : 'text-sm'}`}>
+        {/* h-lh keeps the arrow on the first line when the name wraps */}
+        <span className="h-lh flex items-center shrink-0">
+          <ArrowCircleRightIcon weight="fill" className={large ? 'w-5 h-5' : 'w-4 h-4'} style={{ color: lineColor }} />
+        </span>
         <span className={`min-w-0 ${large ? '' : 'truncate'}`}>
-          <span className={`${large ? 'text-base' : 'text-sm'} font-semibold text-slate-800`}>{shortStationName(direction ? joinLabels(direction) : departure.boundFor)}</span>
+          <span className={`${large ? 'text-base' : 'text-sm'} font-semibold text-slate-800`}>{shortStationName(direction ?? departure.boundFor)}</span>
           {terminus && (
             <span className="text-xs text-gray-500">
               {' '}

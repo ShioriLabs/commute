@@ -40,7 +40,8 @@ describe('compactDirections', () => {
     expect(result[0].platformCode).toBe('1/2')
     expect(result[0].multi).toBe(true)
     expect(result[0].departures.map(d => d.boundFor)).toEqual(['Bekasi', 'Cikarang'])
-    expect(result[1].label).toEqual(['Manggarai', 'Kramat'])
+    expect(result[1].label).toBe('Kampung Bandan & Angke')
+    expect(result[0].label).toBe('Bekasi, Cikarang & Tambun')
     expect(result[1].departures.map(d => [d.boundFor, d.via, d.schedule[1]])).toEqual([
       ['Kampung Bandan', 'Manggarai', 1264],
       ['Kampung Bandan', null, 1290],
@@ -115,5 +116,42 @@ describe('shortStationName', () => {
     expect(shortStationName('Pasar Minggu Baru')).toBe('Ps. Minggu Baru')
     expect(shortStationName('Tanjung Priok')).toBe('Tj. Priok')
     expect(shortStationName('Jakarta Kota')).toBe('Jakarta Kota')
+  })
+})
+
+describe('direction label', () => {
+  it('orders termini nearest first by the route stop list', () => {
+    const [direction] = compactDirections([
+      { key: 'b', label: ['Depok', 'Citayam', 'Bogor'], platformCode: '11/12', destinations: [
+        { boundFor: 'Bogor', via: null, schedules: [[null, 1]], over: false },
+        { boundFor: 'Nambo', via: null, schedules: [[null, 2]], over: false },
+        { boundFor: 'Depok', via: null, schedules: [[null, 3]], over: false }
+      ] }
+    ], identity)
+    expect(direction.label).toBe('Depok, Bogor & Nambo')
+  })
+})
+
+describe('curated directions', () => {
+  it('names and merges groups by LINE_DIRECTIONS', () => {
+    const directions = [
+      { name: 'Jakarta Kota', termini: ['Jakarta Kota', 'Manggarai'] },
+      { name: 'Depok, Bogor & Nambo', termini: ['Depok', 'Bogor', 'Nambo'] }
+    ]
+    const result = compactDirections([
+      { key: 'a', label: ['Depok'], platformCode: '11', destinations: [{ boundFor: 'Bogor', via: null, schedules: [[null, 1]], over: false }] },
+      { key: 'b', label: ['Depok'], platformCode: null, destinations: [{ boundFor: 'Nambo', via: null, schedules: [[null, 2]], over: false }] },
+      { key: 'c', label: ['Kota'], platformCode: '9', destinations: [{ boundFor: 'Jakarta Kota', via: null, schedules: [[null, 3]], over: false }] }
+    ], identity, directions)
+    expect(result.map(d => d.label)).toEqual(['Depok, Bogor & Nambo', 'Jakarta Kota'])
+    expect(result[0].departures).toHaveLength(2)
+  })
+})
+
+describe('joinNames', () => {
+  it('joins like a sentence', async () => {
+    const { joinNames } = await import('utils/labels')
+    expect(joinNames(['Jakarta Kota'])).toBe('Jakarta Kota')
+    expect(joinNames(['Depok', 'Bogor', 'Nambo'])).toBe('Depok, Bogor & Nambo')
   })
 })

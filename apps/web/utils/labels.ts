@@ -28,3 +28,8 @@ const SHORT_WORDS: Record<string, string> = { Pasar: 'Ps.', Kampung: 'Kp.', Tanj
 export function shortStationName(name: string): string {
   return name.replace(/\b(Pasar|Kampung|Tanjung)\s+/g, (_, word: string) => `${SHORT_WORDS[word]} `)
 }
+
+// "Depok, Bogor & Nambo"
+export function joinNames(names: string[]): string {
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`
+}

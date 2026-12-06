@@ -1,4 +1,6 @@
 import type { CompactSchedule } from '@commute/schemas'
+import type { LineDirection } from '@commute/constants'
+import { joinNames } from 'utils/labels'
 
 export interface UpcomingDestination {
   boundFor: string
@@ -17,7 +19,7 @@ export interface UpcomingGroup {
 
 export interface CompactDirection {
   key: string
-  label: string[]
+  label: string
   platformCode?: string | null
   // One running terminus: its next train only. Several: the next MULTI_LIMIT
   // trains in time order, each naming its own terminus. Empty when all are over.
@@ -36,28 +38,41 @@ export interface CompactDeparture {
 export const MULTI_LIMIT = 3
 
 /*
- * Home-card view of a line, after Transit: groups sharing a platform are one
- * direction; a single terminus shows one train, several list the next few. `sortKey` maps a schedule minute
- * to a comparable time (departureSortKey in the app, so post-midnight sorts last).
+ * Home-card view of a line, after Transit. Groups merge by their curated
+ * direction (LINE_DIRECTIONS), else by shared platform. `sortKey` maps a
+ * schedule minute to a comparable time (departureSortKey in the app).
  */
 export function compactDirections(
   groups: UpcomingGroup[],
-  sortKey: (minute: number) => number
+  sortKey: (minute: number) => number,
+  lineDirections: LineDirection[] = []
 ): CompactDirection[] {
+  const nameOf = (boundFor: string) => lineDirections.find(d => d.termini.includes(boundFor))?.name
+  const curated = (destinations: UpcomingDestination[]) => {
+    const names = new Set(destinations.map(d => nameOf(d.boundFor)))
+    const [only] = names
+    return names.size === 1 ? only : undefined
+  }
+
   const merged = new Map<string, UpcomingGroup[]>()
   for (const group of groups) {
-    const key = group.platformCode ? `platform:${group.platformCode}` : `group:${group.key}`
+    const name = curated(group.destinations)
+    const key = name ? `direction:${name}` : group.platformCode ? `platform:${group.platformCode}` : `group:${group.key}`
     merged.set(key, [...(merged.get(key) ?? []), group])
   }
 
   const directions = [...merged.entries()].map(([key, members]) => {
-    // A lone group keeps its full label; merged ones name each route by its first stop.
-    const label = members.length === 1
-      ? members[0].label
-      : [...new Set(members.map(g => g.label[0]).filter(Boolean))]
     const destinations = members.flatMap(g => g.destinations)
+    // Uncurated lines list their termini nearest first, by the route's stop list.
+    const stops = members.flatMap(g => g.label)
+    const position = (name: string) => {
+      const index = stops.indexOf(name)
+      return index === -1 ? stops.length : index
+    }
+    const label = curated(destinations) ?? joinNames([...new Set(destinations.map(d => d.boundFor))]
+      .sort((a, b) => position(a) - position(b)))
     const running = destinations.filter(d => !d.over && d.schedules.length > 0)
-    const direction: CompactDirection = { key, label, platformCode: members[0].platformCode, departures: [], multi: false }
+    const direction: CompactDirection = { key, label, platformCode: sharedPlatform(members), departures: [], multi: false }
 
     if (running.length > 0) {
       const next = running
@@ -83,4 +98,10 @@ export function compactDirections(
   return directions
     .sort((a, b) => a.rank - b.rank)
     .map(entry => entry.direction)
+}
+
+// The pill only shows when every merged group leaves from the same platform.
+function sharedPlatform(members: UpcomingGroup[]) {
+  const codes = new Set(members.map(g => g.platformCode ?? null))
+  return codes.size === 1 ? members[0].platformCode : null
 }
