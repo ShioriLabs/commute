@@ -11,6 +11,7 @@ import LineRoundel from '~/components/line-roundel'
 import TransferIcon from '~/components/transfer-icon'
 import { LINE_COLOR_FALLBACK } from '~/components/transit-geometry'
 import { useClock } from '~/hooks/clock'
+import { useLines } from '~/hooks/use-lines'
 import { ConnectionNote, optionNote } from './departure-picker'
 import { RideChain, useLegLines } from './journey-chain'
 import { estimatedDurationOf } from './journeys'
@@ -28,10 +29,23 @@ const RAIL_INSET_PX = 16 - RAIL_PX / 2
 const RAIL_CENTRE_PX = RAIL_INSET_PX + RAIL_PX / 2
 const isTj = (leg: FareResultRideLeg) => leg.operator === OPERATORS.TJ.code
 
+/*
+ * A leg's lines with the one being ridden first. On a shared trunk (Bekasi /
+ * Cibubur) the picked train sets `leg.line` (retimeJourney), so the card, rail
+ * and roundels take the colour of the train the rider is actually boarding.
+ */
+function useRiddenLines() {
+  const legLines = useLegLines()
+  return (leg: FareResultRideLeg) => {
+    const lines = legLines(leg)
+    return [...lines.filter(line => line.key === leg.line), ...lines.filter(line => line.key !== leg.line)]
+  }
+}
+
 // Rides grow by their time (published, else the TJ estimate); walks are a fixed
 // three dots, so the bar never implies how long a walk takes.
 function ProportionBar({ journey }: { journey: FareJourney }) {
-  const legLines = useLegLines()
+  const legLines = useRiddenLines()
   return (
     <div className="flex items-center gap-1 h-3" aria-hidden>
       {journey.legs.map((leg, index) => {
@@ -94,6 +108,7 @@ function DepartureTiles({ leg, timed, color, onPick }: {
   onPick: (tripId: string) => void
 }) {
   const now = useClock()
+  const { line: lookupLine } = useLines()
   if (!timed) {
     return (
       <div className="relative z-10 -mb-5 flex">
@@ -103,7 +118,8 @@ function DepartureTiles({ leg, timed, color, onPick }: {
       </div>
     )
   }
-  const onColor = getForegroundColor(color) === 'LIGHT' ? 'text-white' : 'text-slate-900'
+  // Each train in its own line's colour: on a shared trunk the tiles mix Bekasi and Cibubur.
+  const colorOf = (key: string) => lookupLine(key)?.colorCode ?? color
   const elsewhereOf = (headsign: string | undefined) => (headsign && headsign !== leg.headsign ? headsign : null)
   // One tile naming another destination reserves that line on all, so the row keeps one height.
   const anyElsewhere = timed.options.some(option => elsewhereOf(option.departure.headsign))
@@ -114,6 +130,8 @@ function DepartureTiles({ leg, timed, color, onPick }: {
         const note = optionNote(option)
         const blocked = option.blocked !== null
         const elsewhere = elsewhereOf(option.departure.headsign)
+        const tileColor = colorOf(option.departure.line)
+        const onColor = getForegroundColor(tileColor) === 'LIGHT' ? 'text-white' : 'text-slate-900'
         return (
           <li key={option.departure.tripId} className="shrink-0 flex">
             <button
@@ -127,7 +145,7 @@ function DepartureTiles({ leg, timed, color, onPick }: {
                 option.selected ? clsx(onColor, 'shadow-md') : 'text-slate-800',
                 blocked ? 'opacity-50 cursor-default' : 'cursor-pointer'
               )}
-              style={{ background: option.selected ? color : getTintFromColor(color, 0.25) }}
+              style={{ background: option.selected ? tileColor : getTintFromColor(tileColor, 0.25) }}
             >
               <span className={clsx('figure font-black leading-none tabular-nums', lead.unit ? 'text-2xl' : 'text-lg', blocked && 'line-through')}>{lead.value}</span>
               {lead.unit ? <span className="text-[10px] font-bold">{lead.unit}</span> : null}
@@ -164,8 +182,7 @@ function RideCard({ leg, timed, rideS, onPick }: {
   onPick: (tripId: string) => void
 }) {
   const [expanded, setExpanded] = useState(false)
-  const legLines = useLegLines()
-  const lines = legLines(leg)
+  const lines = useRiddenLines()(leg)
   const color = lines[0]?.color ?? LINE_COLOR_FALLBACK
   const directions = [...new Set(lines.map(line => line.headsign).filter((h): h is string => h !== null))]
   const intermediate = leg.stops?.slice(1, -1) ?? []
@@ -401,7 +418,7 @@ export function JourneyCards({ journey, timed, onPick }: {
   timed: TimedLeg[]
   onPick: (legIndex: number, tripId: string) => void
 }) {
-  const legLines = useLegLines()
+  const legLines = useRiddenLines()
   const legs: FareResultLeg[] = journey.legs
   const last = legs.at(-1)
   return (
