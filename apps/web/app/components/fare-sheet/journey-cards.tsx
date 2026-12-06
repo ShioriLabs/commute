@@ -22,8 +22,10 @@ export const CHANGE_HINT_COPY: Record<NonNullable<FareResultRideLeg['changeHint'
 }
 
 const CARD = 'rounded-xl border-2 border-stone-200/40 bg-stone-100/80'
-const BAND_PX = 8
-const BAND_CENTRE_PX = BAND_PX / 2
+// The trip's rail, centred on the cards' 16px padding line.
+const RAIL_PX = 8
+const RAIL_INSET_PX = 16 - RAIL_PX / 2
+const RAIL_CENTRE_PX = RAIL_INSET_PX + RAIL_PX / 2
 const isTj = (leg: FareResultRideLeg) => leg.operator === OPERATORS.TJ.code
 
 // Rides grow by their time (published, else the TJ estimate); walks are a fixed
@@ -94,7 +96,7 @@ function DepartureTiles({ leg, timed, color, onPick }: {
   const now = useClock()
   if (!timed) {
     return (
-      <div className="relative z-10 -mb-5 px-1 flex">
+      <div className="relative z-10 -mb-5 flex">
         <span className="rounded-2xl px-3 py-2 text-sm font-bold text-slate-700" style={{ background: getTintFromColor(color, 0.3) }}>
           Tanpa jadwal
         </span>
@@ -106,7 +108,7 @@ function DepartureTiles({ leg, timed, color, onPick }: {
   // One tile naming another destination reserves that line on all, so the row keeps one height.
   const anyElsewhere = timed.options.some(option => elsewhereOf(option.departure.headsign))
   return (
-    <ul className="relative z-10 -mb-5 -mx-4 px-5 scroll-px-5 flex items-stretch gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Pilih kereta">
+    <ul className="relative z-10 -mb-5 -mx-4 px-4 scroll-px-4 flex items-stretch gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Pilih kereta">
       {timed.options.map((option) => {
         const lead = tileLead(option.departure.departureAt, now)
         const note = optionNote(option)
@@ -173,22 +175,15 @@ function RideCard({ leg, timed, rideS, onPick }: {
     ...(rideS !== null ? [formatEstimate(rideS)] : [])
   ].join(' · ')
 
-  // Nodes centre on the band: it is the rail. Rows start at the card's edge, so
-  // `left: BAND_CENTRE` is the band's middle; the card no longer clips (only the
-  // band's own layer does), so nodes can overhang it.
-  const node = 'absolute top-1/2 -translate-x-1/2 -translate-y-1/2'
-  const nodeAt = { left: BAND_CENTRE_PX }
+  // Rows start at the card's edge, so `left: RAIL_CENTRE_PX` is the rail's middle.
+  const node = 'absolute z-[2] top-1/2 -translate-x-1/2 -translate-y-1/2'
+  const nodeAt = { left: RAIL_CENTRE_PX }
 
   return (
     <div className="flex flex-col">
       <DepartureTiles leg={leg} timed={timed} color={color} onPick={onPick} />
       <div className="relative rounded-xl pt-7" style={{ background: getTintFromColor(color, 0.16) }}>
-        {/* A straight strip clipped by the card's corners, in its own layer so nothing else is clipped. */}
-        <span aria-hidden className="absolute inset-0 rounded-xl overflow-hidden pointer-events-none">
-          <span className="absolute inset-y-0 left-0" style={{ width: BAND_PX, background: color }} />
-        </span>
-
-        <div className="relative pl-7 pr-4 pb-3">
+        <div className="relative pl-11 pr-4 pb-3">
           {/* The line's roundel(s), on the band like the first node of the rail. */}
           <span className="absolute z-10 top-0 flex flex-col gap-1 -translate-x-1/2" style={nodeAt}>
             {lines.map(line => (
@@ -217,7 +212,7 @@ function RideCard({ leg, timed, rideS, onPick }: {
 
         {/* Board, ride, alight on the band: hollow where you get on, filled where you get off. */}
         <ol className="relative border-t-2 py-3 flex flex-col gap-2" style={{ borderColor: getTintFromColor(color, 0.3) }}>
-          <li className="relative pl-7 pr-4 flex items-center gap-3">
+          <li className="relative pl-11 pr-4 flex items-center gap-3">
             <span aria-hidden className={clsx(node, 'w-4 h-4 rounded-full bg-white border-4')} style={{ ...nodeAt, borderColor: color }} />
             <span className="flex-1 min-w-0 flex flex-wrap items-baseline gap-x-2">
               <span className="font-semibold">{leg.from.name}</span>
@@ -227,7 +222,7 @@ function RideCard({ leg, timed, rideS, onPick }: {
             </span>
             <span className="figure shrink-0 text-sm text-slate-500 tabular-nums">{leg.departureAt ? formatClock(leg.departureAt) : ''}</span>
           </li>
-          <li className="pl-7 pr-4">
+          <li className="pl-11 pr-4">
             {intermediate.length
               ? (
                   <button
@@ -244,7 +239,7 @@ function RideCard({ leg, timed, rideS, onPick }: {
           </li>
           {expanded
             ? intermediate.map((stop, index) => (
-                <li key={stop.id} className="relative pl-7 pr-4 flex items-center gap-3 text-sm text-slate-600">
+                <li key={stop.id} className="relative pl-11 pr-4 flex items-center gap-3 text-sm text-slate-600">
                   {/* A stop passed through: a dot on the band. */}
                   <span aria-hidden className={clsx(node, 'w-1.5 h-1.5 rounded-full bg-white')} style={nodeAt} />
                   <span className="flex-1 min-w-0">{stop.name}</span>
@@ -253,7 +248,7 @@ function RideCard({ leg, timed, rideS, onPick }: {
                 </li>
               ))
             : null}
-          <li className="relative pl-7 pr-4 flex items-center gap-3">
+          <li className="relative pl-11 pr-4 flex items-center gap-3">
             <span aria-hidden className={clsx(node, 'w-4 h-4 rounded-full border-4')} style={{ ...nodeAt, borderColor: color, background: color }} />
             <span className="flex-1 min-w-0 font-bold">{`Turun di ${leg.to.name}`}</span>
             <span className="figure shrink-0 text-sm font-semibold tabular-nums">{leg.arrivalAt ? formatClock(leg.arrivalAt) : ''}</span>
@@ -292,6 +287,62 @@ function Exits({ leg }: { leg: FareResultTransferLeg }) {
   )
 }
 
+// One stretch of the trip's rail, the full height of its step so the stretches
+// meet: solid in a line's colour on a ride, dotted grey on foot. Above card
+// backgrounds, under nodes and tiles.
+function RailStretch({ color, dotted = false, end = false }: { color?: string, dotted?: boolean, end?: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={clsx('absolute z-[1] top-0', end ? 'bottom-1/2' : 'bottom-0')}
+      style={{
+        left: RAIL_INSET_PX,
+        width: RAIL_PX,
+        ...(dotted
+          ? {
+              backgroundImage: 'radial-gradient(circle, var(--color-slate-400) 2.5px, transparent 3px)',
+              backgroundSize: `${RAIL_PX}px 10px`,
+              backgroundRepeat: 'repeat-y'
+            }
+          : { background: color })
+      }}
+    />
+  )
+}
+
+// The step cards' border-2: an absolute `left` inside them starts past it.
+const CARD_BORDER_PX = 2
+
+// A step's mark on the rail: the walker, the ticket, the pin. Always inside a bordered card.
+function RailNode({ children, className, top = false }: { children: React.ReactNode, className?: string, top?: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={clsx(
+        'absolute z-[2] -translate-x-1/2 w-6 h-6 rounded-full flex items-center justify-center',
+        // `top`: level with a card's first line, the way a ride's roundel sits.
+        top ? 'top-2' : 'top-1/2 -translate-y-1/2',
+        className
+      )}
+      style={{ left: RAIL_CENTRE_PX - CARD_BORDER_PX }}
+    >
+      {children}
+    </span>
+  )
+}
+
+// The step's destination, as a ride names its direction: the filled arrow stands in for "ke".
+function Toward({ name }: { name: string }) {
+  return (
+    <p className="mt-0.5 flex items-start gap-1 text-sm font-semibold text-slate-600">
+      <span className="h-lh flex items-center shrink-0"><ArrowCircleRightIcon weight="fill" aria-hidden className="w-4 h-4 text-slate-500" /></span>
+      <span className="sr-only">ke</span>
+      <span className="min-w-0">{name}</span>
+    </p>
+  )
+}
+
+// A walk, set like a ride: the walker on the rail where a roundel sits, then where it goes.
 function WalkCard({ leg, gap, viaConcourse }: {
   leg: FareResultTransferLeg
   gap: { gapS: number, tight: boolean } | null
@@ -300,78 +351,82 @@ function WalkCard({ leg, gap, viaConcourse }: {
   // A paid corridor (Dukuh Atas via KCI Sudirman) is a ticketed step, not a free walk.
   if (leg.corridorLabel != null && leg.fare != null) {
     return (
-      <li className="rounded-xl border-2 border-rose-200 bg-rose-50 px-4 py-3 flex items-start gap-2 text-sm">
-        <TicketIcon weight="fill" className="w-4 h-4 shrink-0 mt-0.5 text-rose-500" />
-        <span className="flex flex-col">
-          <span className="text-rose-700">
-            {leg.corridorLabel}
-            {' · '}
-            <b>{formatRupiah(leg.fare)}</b>
-          </span>
-          {leg.distanceM > 0 ? <span className="text-slate-500">{`Jalan kaki ±${leg.distanceM} m`}</span> : null}
-        </span>
-      </li>
+      <div className="relative rounded-xl border-2 border-rose-200 bg-rose-50 pl-11 pr-4 py-2 flex flex-col">
+        <RailNode top className="bg-rose-500 text-white"><TicketIcon weight="fill" className="w-3.5 h-3.5" /></RailNode>
+        <p className="min-h-6 flex items-center gap-2 font-bold text-rose-700">
+          <span className="min-w-0">{leg.corridorLabel}</span>
+          <span className="ml-auto shrink-0 figure">{formatRupiah(leg.fare)}</span>
+        </p>
+        <Toward name={leg.to.name} />
+        {leg.distanceM > 0 ? <p className="mt-1 text-sm text-slate-500">{`Jalan kaki ±${leg.distanceM} m`}</p> : null}
+      </div>
     )
   }
   return (
-    <li className={clsx(CARD, 'px-4 py-3 flex flex-col gap-2')}>
-      <p className="flex items-center gap-2 font-bold">
-        <span className="w-7 h-7 shrink-0 rounded-lg bg-slate-700 text-white flex items-center justify-center">
-          <PersonSimpleWalkIcon weight="fill" className="w-4 h-4" />
-        </span>
-        <span className="min-w-0">{leg.distanceM > 0 ? `Jalan ${leg.distanceM} m ke ${leg.to.name}` : `Pindah ke ${leg.to.name}`}</span>
-        {gap ? <span className="ml-auto"><ConnectionNote gapS={gap.gapS} tight={gap.tight} /></span> : null}
+    <div className={clsx(CARD, 'relative pl-11 pr-4 py-2 flex flex-col')}>
+      <RailNode top className="bg-slate-700 text-white"><PersonSimpleWalkIcon weight="fill" className="w-3.5 h-3.5" /></RailNode>
+      <p className="min-h-6 flex items-center gap-2 font-bold">
+        <span className="min-w-0">{leg.distanceM > 0 ? `Jalan ${leg.distanceM} m` : 'Pindah'}</span>
+        {gap ? <span className="ml-auto shrink-0"><ConnectionNote gapS={gap.gapS} tight={gap.tight} /></span> : null}
       </p>
-      <Exits leg={leg} />
+      <Toward name={leg.to.name} />
+      {leg.fromExit || leg.toExit ? <div className="mt-2"><Exits leg={leg} /></div> : null}
       {/* The level crossing on the far side will be shut for a train: say which way round. */}
-      {viaConcourse ? <p className="text-sm text-amber-700">Perlintasan ditutup, lewat atas</p> : null}
-    </li>
+      {viaConcourse ? <p className="mt-1 text-sm text-amber-700">Perlintasan ditutup, lewat atas</p> : null}
+    </div>
   )
 }
 
 /*
- * The trip as steps: a card per ride (its trains on top, the line's colour on
- * the band), a card per walk, the destination last.
+ * The trip as steps on one rail: a card per ride (its trains on top), a card
+ * per walk, the destination last. Steps touch (spacing is padding inside each)
+ * so their rail stretches join into one line.
  */
 export function JourneyCards({ journey, timed, onPick }: {
   journey: FareJourney
   timed: TimedLeg[]
   onPick: (legIndex: number, tripId: string) => void
 }) {
+  const legLines = useLegLines()
   const legs: FareResultLeg[] = journey.legs
   const last = legs.at(-1)
   return (
-    <ol className="mt-4 flex flex-col gap-3">
-      {legs.map((leg, index) => {
+    <ol className="mt-4 flex flex-col">
+      {legs.flatMap((leg, index) => {
         if (leg.type === 'TRANSFER') {
           const next = legs[index + 1]
-          return (
-            <WalkCard
-              key={index}
-              leg={leg}
-              gap={changeAt(legs, timed, index)}
-              viaConcourse={next?.type === 'RIDE' && next.crossingVia === 'CONCOURSE'}
-            />
-          )
+          return [
+            <li key={index} className="relative pb-3">
+              <RailStretch dotted />
+              <WalkCard
+                leg={leg}
+                gap={changeAt(legs, timed, index)}
+                viaConcourse={next?.type === 'RIDE' && next.crossingVia === 'CONCOURSE'}
+              />
+            </li>
+          ]
         }
         // Two rides through one station with no walk between: a change on the spot.
         const previous = index > 0 ? legs[index - 1] : null
         const sameStation = previous?.type === 'RIDE' && previous.to.id === leg.from.id
         const gap = sameStation ? changeAt(legs, timed, index) : null
-        return (
-          <li key={index} className="flex flex-col gap-3">
-            {sameStation
-              ? (
-                  <div className="px-4 flex flex-col text-sm text-slate-500">
-                    <span className="flex items-center gap-1.5">
-                      <TransferIcon mode={isTj(leg) ? 'bus' : 'train'} className="w-3.5 h-3.5" />
-                      {isTj(leg) ? 'Pindah bus' : 'Pindah kereta'}
-                      {gap ? <ConnectionNote gapS={gap.gapS} tight={gap.tight} /> : null}
-                    </span>
-                    {leg.changeHint ? <span className="pl-5 text-xs">{CHANGE_HINT_COPY[leg.changeHint]}</span> : null}
-                  </div>
-                )
-              : null}
+        const color = legLines(leg)[0]?.color ?? LINE_COLOR_FALLBACK
+        return [
+          ...(sameStation
+            ? [
+                <li key={`${index}-change`} className="relative pl-11 pr-4 pb-3 flex flex-col text-sm text-slate-500">
+                  <RailStretch dotted />
+                  <span className="flex items-center gap-1.5">
+                    <TransferIcon mode={isTj(leg) ? 'bus' : 'train'} className="w-3.5 h-3.5" />
+                    {isTj(leg) ? 'Pindah bus' : 'Pindah kereta'}
+                    {gap ? <ConnectionNote gapS={gap.gapS} tight={gap.tight} /> : null}
+                  </span>
+                  {leg.changeHint ? <span className="pl-5 text-xs">{CHANGE_HINT_COPY[leg.changeHint]}</span> : null}
+                </li>
+              ]
+            : []),
+          <li key={index} className="relative pb-3">
+            <RailStretch color={color} />
             <RideCard
               leg={leg}
               timed={timed.find(entry => entry.index === index)}
@@ -379,14 +434,18 @@ export function JourneyCards({ journey, timed, onPick }: {
               onPick={tripId => onPick(index, tripId)}
             />
           </li>
-        )
+        ]
       })}
       {last
         ? (
-            <li className={clsx(CARD, 'px-4 py-3 flex items-center gap-3')}>
-              <MapPinIcon weight="fill" className="w-6 h-6 shrink-0 text-brand" />
-              <span className="flex-1 min-w-0 font-bold">{last.to.name}</span>
-              <span className="figure font-bold tabular-nums">{journey.arrivalAt ? formatClock(journey.arrivalAt) : ''}</span>
+            <li className="relative">
+              {/* The rail ends on the pin. */}
+              <RailStretch dotted={last.type === 'TRANSFER'} color={last.type === 'RIDE' ? legLines(last)[0]?.color ?? LINE_COLOR_FALLBACK : undefined} end />
+              <div className={clsx(CARD, 'relative pl-11 pr-4 py-3 flex items-center gap-3')}>
+                <RailNode className="bg-white text-brand"><MapPinIcon weight="fill" className="w-5 h-5" /></RailNode>
+                <span className="flex-1 min-w-0 font-bold">{last.to.name}</span>
+                <span className="figure font-bold tabular-nums">{journey.arrivalAt ? formatClock(journey.arrivalAt) : ''}</span>
+              </div>
             </li>
           )
         : null}
