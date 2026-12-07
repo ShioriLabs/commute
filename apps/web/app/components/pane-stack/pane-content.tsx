@@ -89,10 +89,7 @@ function PaneBody({ pane }: { pane: PaneDescriptor }) {
   }
   if (pane.kind === 'timetable') {
     return (
-      // TimetableContent's section headers stick at `top-24`, the offset of the
-      // standalone page's tall sticky header. In a card the scroll container is
-      // the card body and there is nothing above them, so override it to 0 —
-      // the standalone page keeps the 6rem fallback.
+      // The direction tabs stick below the standalone page's 6rem header; nothing sits above them in a card.
       <div style={{ '--timetable-sticky-top': '0px' } as React.CSSProperties}>
         <TimetableContent operator={pane.operator} code={pane.code} />
       </div>

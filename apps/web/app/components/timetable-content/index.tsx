@@ -1,99 +1,27 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import useSWR from 'swr'
-import { Popover, PopoverButton, PopoverPanel } from '@headlessui/react'
-import { CaretDownIcon, WarningIcon } from '@phosphor-icons/react'
+import clsx from 'clsx'
+import { ArrowCircleRightIcon, CaretDownIcon, CaretUpIcon, WarningIcon } from '@phosphor-icons/react'
 import type { StandardResponse } from '@schema/response'
-import type { CompactLineGroupedTimetable, Line } from '@commute/schemas'
+import type { CompactLineGroupedTimetable } from '@commute/schemas'
 import EmptyState from '~/components/empty-state'
 import LineRoundel from '~/components/line-roundel'
 import { fetcher } from 'utils/fetcher'
 import { normalizeGroupedTimetable } from 'utils/timetable-shim'
 import { useNetworkStatus } from '~/hooks/network'
-import { codeOfLineKey, useLines } from '~/hooks/use-lines'
+import { useLines } from '~/hooks/use-lines'
 import { useClock } from '~/hooks/clock'
-import { departureSortKey, isImmediateDeparture, parseMinute } from 'utils/schedules'
-import { formatPlatformCode, joinLabels } from 'utils/labels'
+import { isImmediateDeparture } from 'utils/schedules'
+import { serviceDayOf } from 'utils/service-day'
+import { formatPlatformCode } from 'utils/labels'
+import { getForegroundColor } from 'utils/colors'
+import { buildGroups, destinationMarks, formatHourMinute, hourBlocks, serviceDayMidnight } from './grid'
 
 const swrConfig = {
   dedupingInterval: import.meta.env.DEV ? 0 : 60 * 60 * 1000,
   focusThrottleInterval: import.meta.env.DEV ? 0 : 60 * 60 * 1000,
   revalidateOnFocus: true,
   shouldRetryOnError: false
-}
-
-interface DepartureRow {
-  tripNumber: string | null
-  boundFor: string
-  via: string | null
-  minute: number
-  sortKey: number
-}
-
-interface DirectionSection {
-  key: string
-  lineCode: string
-  lineName: string
-  lineColor: `#${string}`
-  label: string[]
-  platformCode: string | null
-  rows: DepartureRow[]
-}
-
-/*
- * `resolveLine` turns the timetable's line key into its name and colour. Passed
- * in rather than looked up here so this stays a pure function.
- */
-function buildSections(
-  timetable: CompactLineGroupedTimetable,
-  now: Date,
-  resolveLine: (key: string) => Line | undefined
-): DirectionSection[] {
-  const sections: DirectionSection[] = []
-
-  for (const line of timetable) {
-    for (const group of line.timetable) {
-      const rows: DepartureRow[] = []
-      for (const destination of group.destinations) {
-        for (const schedule of destination.schedules) {
-          const parsed = parseMinute(schedule[1])
-          const sortKey = departureSortKey(parsed, now)
-          rows.push({
-            tripNumber: schedule[0],
-            boundFor: destination.boundFor,
-            via: destination.via,
-            minute: schedule[1],
-            sortKey
-          })
-        }
-      }
-      rows.sort((a, b) => a.sortKey - b.sortKey)
-      sections.push({
-        key: `${line.line}:${group.key}`,
-        lineCode: codeOfLineKey(line.line),
-        lineName: resolveLine(line.line)?.name ?? codeOfLineKey(line.line),
-        lineColor: resolveLine(line.line)?.colorCode ?? '#94a3b8',
-        label: group.label,
-        platformCode: group.platformCode,
-        rows
-      })
-    }
-  }
-
-  return sections
-}
-
-function findNearestIndex(rows: DepartureRow[], now: Date) {
-  const cutoff = now.getTime() - 60000
-  for (let i = 0; i < rows.length; i++) {
-    if (rows[i].sortKey >= cutoff) return i
-  }
-  return -1
-}
-
-interface LineMeta {
-  lineCode: string
-  name: string
-  colorCode: `#${string}`
 }
 
 interface Props {
@@ -103,92 +31,29 @@ interface Props {
 
 const TimetableContent = memo(function TimetableContent({ operator, code }: Props) {
   const { line: resolveLine } = useLines()
+  const nowMs = useClock()
+  const now = useMemo(() => new Date(nowMs), [nowMs])
+  // Same URL as the station board, so the two share a cache entry.
+  const day = serviceDayOf(now)
   const timetableUrl = useMemo(() =>
-    new URL(`/stations/${operator}/${code}/timetable/grouped?compact=1`, import.meta.env.VITE_API_BASE_URL).href,
-  [operator, code]
+    new URL(`/stations/${operator}/${code}/timetable/grouped?compact=1&day=${day}`, import.meta.env.VITE_API_BASE_URL).href,
+  [operator, code, day]
   )
 
   const timetable = useSWR<StandardResponse<CompactLineGroupedTimetable>>(timetableUrl, fetcher, swrConfig)
   const timetableData = useMemo(() => normalizeGroupedTimetable(timetable.data?.data), [timetable.data])
   const networkStatus = useNetworkStatus()
 
-  const nowMs = useClock()
-  const lastUpdated = useMemo(() => new Date(nowMs), [nowMs])
-
-  const lines: LineMeta[] = useMemo(() => {
+  // Rebuilt once per service day, not every 10s tick.
+  const serviceDayKey = serviceDayMidnight(now).getTime()
+  const groups = useMemo(() => {
     if (!timetableData) return []
-    return timetableData.map(line => ({
-      lineCode: codeOfLineKey(line.line),
-      name: resolveLine(line.line)?.name ?? codeOfLineKey(line.line),
-      colorCode: resolveLine(line.line)?.colorCode ?? '#94a3b8'
-    }))
-  }, [timetableData, resolveLine])
+    return buildGroups(timetableData, new Date(serviceDayKey), resolveLine, code)
+  }, [timetableData, serviceDayKey, resolveLine, code])
 
-  const [excludedLines, setExcludedLines] = useState<Set<string>>(new Set())
-
-  const toggleLine = useCallback((lineCode: string) => {
-    setExcludedLines((prev) => {
-      const next = new Set(prev)
-      if (next.has(lineCode)) {
-        next.delete(lineCode)
-      } else {
-        next.add(lineCode)
-      }
-      return next
-    })
-  }, [])
-
-  // buildSections reads the clock coarsely — parseMinute pins rows to today's
-  // date and departureSortKey branches on the late-night window (>= 21:00) —
-  // so key the rebuild on those boundaries, not the 10s tick that used to
-  // throw away and re-sort every section.
-  const dayKey = lastUpdated.toDateString()
-  const isLateNight = lastUpdated.getHours() >= 21
-  const allSections = useMemo(() => {
-    if (!timetableData) return []
-    const coarseNow = new Date(dayKey)
-    coarseNow.setHours(isLateNight ? 21 : 12)
-    return buildSections(timetableData, coarseNow, resolveLine)
-  }, [timetableData, dayKey, isLateNight, resolveLine])
-
-  const visibleSections = useMemo(() => {
-    if (excludedLines.size === 0) return allSections
-    return allSections.filter(section => !excludedLines.has(section.lineCode))
-  }, [allSections, excludedLines])
-
-  // Each section highlights its own next departure; the initial scroll lands
-  // on the globally soonest upcoming one across visible sections.
-  const nearestBySection = useMemo(() => {
-    const nearest = new Map<string, number>()
-    for (const section of visibleSections) {
-      nearest.set(section.key, findNearestIndex(section.rows, lastUpdated))
-    }
-    return nearest
-  }, [visibleSections, lastUpdated])
-
-  const globalNearest = useMemo(() => {
-    let best: { sectionKey: string, sortKey: number } | null = null
-    for (const section of visibleSections) {
-      const index = nearestBySection.get(section.key) ?? -1
-      if (index === -1) continue
-      const row = section.rows[index]
-      if (!best || row.sortKey < best.sortKey) {
-        best = { sectionKey: section.key, sortKey: row.sortKey }
-      }
-    }
-    return best
-  }, [visibleSections, nearestBySection])
-
-  const nearestRowRef = useRef<HTMLLIElement | null>(null)
-  const hasScrolledRef = useRef(false)
-
-  useEffect(() => {
-    if (hasScrolledRef.current) return
-    if (!timetableData?.length) return
-    if (!nearestRowRef.current) return
-    nearestRowRef.current.scrollIntoView({ block: 'center', behavior: 'auto' })
-    hasScrolledRef.current = true
-  }, [timetableData])
+  const [activeKey, setActiveKey] = useState<string | null>(null)
+  const [showPast, setShowPast] = useState(false)
+  const group = groups.find(g => g.key === activeKey) ?? groups[0]
 
   if (timetable.isLoading) {
     return (
@@ -198,145 +63,173 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
     )
   }
 
-  if (!timetableData?.length) {
+  if (!timetableData?.length || !group) {
     if (networkStatus === 'OFFLINE') return <EmptyState mode="OFFLINE" onRetry={() => timetable.mutate()} />
     if (timetable.error) return <EmptyState mode="ERROR" onRetry={() => timetable.mutate()} />
     return <EmptyState mode="NO_DATA" />
   }
 
+  const cutoff = nowMs - 60000
+  const nowHour = now.getHours()
+  const blocks = hourBlocks(group.rows)
+  const next = group.rows.find(r => r.sortKey >= cutoff)
+  // Fold leading hours that are fully gone, unless service is over for the day.
+  let pastHours = 0
+  if (next) {
+    while (pastHours < blocks.length) {
+      const b = blocks[pastHours]
+      if (b.hour === nowHour || b.rows[b.rows.length - 1].sortKey >= cutoff) break
+      pastHours++
+    }
+  }
+  const shownBlocks = showPast ? blocks : blocks.slice(pastHours)
+  const { primary, marks } = destinationMarks(group.rows)
+  const nextInk = getForegroundColor(group.lineColor) === 'LIGHT' ? 'text-white' : 'text-slate-900'
+  const panelId = `timetable-panel-${group.key}`
+
   return (
-    <div className="flex flex-col max-w-3xl mx-auto pb-8 mt-2">
+    <div className="flex flex-col max-w-3xl mx-auto pb-8">
       {networkStatus === 'OFFLINE' && (
-        <div className="mx-4 text-amber-950 bg-amber-100 flex flex-row gap-2 rounded-xl p-4 font-semibold mb-4">
+        <div className="mx-4 mt-2 text-amber-950 bg-amber-100 flex flex-row gap-2 rounded-xl p-4 font-semibold">
           <WarningIcon weight="duotone" className="w-6 h-6" />
           Kamu sedang offline, data mungkin tidak up-to-date
         </div>
       )}
 
-      <div className="px-4 mb-2 flex items-center">
-        <Popover className="relative">
-          <PopoverButton className="flex items-center gap-1.5 text-sm font-semibold text-slate-700 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F55875]">
-            Filter Jalur
-            {excludedLines.size > 0 && (
-              <span className="font-bold text-[#F55875]">
-                ·
-                {' '}
-                {lines.length - excludedLines.size}
-                /
-                {lines.length}
-              </span>
-            )}
-            <CaretDownIcon weight="bold" className="w-3 h-3" />
-          </PopoverButton>
-          <PopoverPanel
-            anchor="bottom start"
-            className="z-20 mt-2 min-w-56 rounded-xl bg-white shadow-lg border border-slate-100 p-2 flex flex-col gap-1 focus:outline-none"
-          >
-            {lines.map((line) => {
-              const isActive = !excludedLines.has(line.lineCode)
-              return (
-                <button
-                  key={line.lineCode}
-                  type="button"
-                  onClick={() => toggleLine(line.lineCode)}
-                  className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-slate-50 cursor-pointer text-left"
-                  aria-pressed={isActive}
-                >
-                  <LineRoundel code={line.lineCode} color={line.colorCode} operator={operator} dimmed={!isActive} />
-                  <span className={`text-sm font-semibold ${isActive ? 'text-slate-900' : 'text-slate-400 line-through'}`}>
-                    {line.name}
-                  </span>
-                </button>
-              )
-            })}
-          </PopoverPanel>
-        </Popover>
+      {/* 6rem clears the standalone page's sticky header; the pushed pane sets the var to 0. */}
+      <div className="sticky top-[var(--timetable-sticky-top,6rem)] z-[9] bg-white/90 backdrop-blur border-b border-slate-100">
+        <div role="tablist" aria-label="Pilih arah" className="flex gap-2 overflow-x-auto px-4 py-2 no-scrollbar">
+          {groups.map((g) => {
+            const isActive = g.key === group.key
+            return (
+              <button
+                key={g.key}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                aria-controls={isActive ? panelId : undefined}
+                aria-label={`${g.lineName} arah ${g.name}`}
+                onClick={() => {
+                  setActiveKey(g.key)
+                  setShowPast(false)
+                }}
+                className={clsx(
+                  'flex items-center gap-2 pl-1 pr-3 py-1 rounded-full text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors duration-200 ease-ios-spring',
+                  isActive ? 'text-slate-900' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+                )}
+                style={isActive ? { backgroundColor: `${g.lineColor}26`, boxShadow: `inset 0 0 0 1.5px ${g.lineColor}` } : undefined}
+              >
+                <LineRoundel code={g.lineCode} color={g.lineColor} operator={operator} size="SM" />
+                {g.name}
+              </button>
+            )
+          })}
+        </div>
       </div>
 
-      {visibleSections.length === 0
-        ? (
-            <p className="text-center text-gray-600 mt-8 px-4">Tidak ada jadwal untuk jalur yang dipilih</p>
-          )
-        : (
-            visibleSections.map((section) => {
-              const nearestIndex = nearestBySection.get(section.key) ?? -1
-              const isGlobalNearestSection = globalNearest?.sectionKey === section.key
-
-              return (
-                <section key={section.key} aria-label={`Keberangkatan ${section.lineName} menuju ${section.label.join(', ')}`}>
-                  {/* Sticks below the page header (p-8/pb-4 + two text lines = 6rem). */}
-                  {/* 6rem clears the standalone page's sticky header. Inside a
-                      pushed pane the scroll container is the card body and
-                      there is nothing above these, so the pane sets the var to
-                      0. */}
-                  <header className="sticky top-[var(--timetable-sticky-top,6rem)] z-[9] flex items-center gap-3 px-4 py-2.5 bg-white/90 backdrop-blur border-b border-slate-100">
-                    <LineRoundel code={section.lineCode} color={section.lineColor} operator={operator} />
-                    <span className="flex-grow min-w-0 text-sm font-bold text-slate-900 truncate">
-                      {'menuju '}
-                      {joinLabels(section.label)}
-                    </span>
-                    {section.platformCode && (
-                      <span
-                        className="text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap text-slate-900"
-                        style={{ backgroundColor: `${section.lineColor}33` }}
-                        aria-label={`Berangkat dari peron ${section.platformCode}`}
-                      >
-                        {'Peron '}
-                        {formatPlatformCode(section.platformCode)}
-                      </span>
-                    )}
-                  </header>
-                  <ul className="flex flex-col mb-4">
-                    {section.rows.map((row, index) => {
-                      const parsed = parseMinute(row.minute)
-                      const isNearest = index === nearestIndex
-                      const isImminent = isNearest && isImmediateDeparture(lastUpdated, parsed)
-                      const timeText = parsed.toLocaleTimeString('id-ID', { timeStyle: 'short' })
-
-                      let timeClass = 'tabular-nums text-sm font-semibold text-slate-700'
-                      let timeStyle: React.CSSProperties | undefined
-                      let ariaLabel = `${section.lineName} menuju ${row.boundFor}${row.via ? ` via ${row.via}` : ''} pada ${timeText}`
-
-                      if (isImminent) {
-                        timeClass = 'tabular-nums text-sm font-bold animate-pulse'
-                        timeStyle = { color: section.lineColor }
-                        ariaLabel = `Keberangkatan berikutnya: ${ariaLabel}, akan tiba sebentar lagi`
-                      } else if (isNearest) {
-                        timeClass = 'tabular-nums text-sm font-bold'
-                        timeStyle = { color: section.lineColor }
-                        ariaLabel = `Keberangkatan berikutnya: ${ariaLabel}`
-                      }
-
-                      return (
-                        <li
-                          key={`${section.key}:${row.tripNumber ?? index}`}
-                          ref={isNearest && isGlobalNearestSection ? nearestRowRef : undefined}
-                          className="flex items-center gap-3 px-4 py-3 border-b border-slate-100 last:border-b-0"
-                          aria-label={ariaLabel}
-                        >
-                          <div className="flex flex-col flex-grow min-w-0">
-                            <span className={`text-sm ${isNearest ? 'font-bold' : 'font-semibold'} text-slate-900 truncate`}>
-                              {row.boundFor}
-                            </span>
-                            {row.via && (
-                              <span className="text-xs text-slate-500 truncate">
-                                via
-                                {' '}
-                                {row.via}
-                              </span>
-                            )}
-                          </div>
-                          <span className={timeClass} style={timeStyle}>
-                            {timeText}
-                          </span>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                </section>
-              )
-            })
+      <div role="tabpanel" id={panelId}>
+        <div className="px-4 pt-3 pb-2 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-slate-500">{group.lineName}</p>
+            <h2 className="flex items-start gap-1.5 text-base font-bold text-slate-900">
+              <span className="sr-only">Arah</span>
+              {/* h-lh keeps the arrow on the first line when the name wraps */}
+              <span className="h-lh flex items-center shrink-0">
+                <ArrowCircleRightIcon weight="fill" aria-hidden className="w-5 h-5" style={{ color: group.lineColor }} />
+              </span>
+              <span className="min-w-0">{group.name}</span>
+            </h2>
+          </div>
+          {group.platformCode && (
+            <span
+              className="text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap text-slate-900 tabular-nums"
+              style={{ backgroundColor: `${group.lineColor}26` }}
+              aria-label={`Berangkat dari peron ${group.platformCode}`}
+            >
+              {'Peron '}
+              {formatPlatformCode(group.platformCode)}
+            </span>
           )}
+        </div>
+
+        {marks.size > 0 && (
+          <p className="px-4 pb-2 text-xs text-slate-500 flex flex-wrap gap-x-3 gap-y-1">
+            <span>
+              {'Tanpa tanda: '}
+              <b className="text-slate-700">{primary}</b>
+            </span>
+            {[...marks].map(([name, mark]) => (
+              <span key={name}>
+                <b style={{ color: group.lineColor }}>{mark}</b>
+                {' '}
+                {name}
+              </span>
+            ))}
+          </p>
+        )}
+
+        {pastHours > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowPast(v => !v)}
+            aria-expanded={showPast}
+            className="w-full flex items-center justify-center gap-1.5 py-2 text-sm font-semibold text-slate-500 cursor-pointer border-t border-slate-100"
+          >
+            {showPast ? <CaretUpIcon weight="bold" className="w-3 h-3" /> : <CaretDownIcon weight="bold" className="w-3 h-3" />}
+            {showPast ? 'Sembunyikan jam sebelumnya' : 'Tampilkan jam sebelumnya'}
+          </button>
+        )}
+
+        <ol className="border-t border-slate-100">
+          {shownBlocks.map((block) => {
+            const isNowHour = block.hour === nowHour
+            const hourText = String(block.hour).padStart(2, '0')
+            return (
+              <li
+                key={`${block.hour}:${block.rows[0].key}`}
+                aria-label={`Jam ${hourText}`}
+                className={clsx('flex border-b border-slate-100', isNowHour && 'bg-slate-50')}
+              >
+                <span className="w-12 shrink-0 pt-2 text-center text-lg font-bold tabular-nums text-slate-900" aria-hidden>
+                  {hourText}
+                </span>
+                <ul className="flex flex-wrap gap-x-3 gap-y-1.5 py-2 pr-3">
+                  {block.rows.map((row) => {
+                    const isPast = row.sortKey < cutoff
+                    const isNext = row.key === next?.key
+                    const isImminent = isNext && isImmediateDeparture(now, new Date(row.sortKey))
+                    const mark = marks.get(row.boundFor)
+                    const label = `${formatHourMinute(row.minute)} ke ${row.boundFor}`
+                    return (
+                      <li
+                        key={row.key}
+                        aria-label={isNext ? `Keberangkatan berikutnya: ${label}` : label}
+                        className={clsx(
+                          'min-w-7 text-center text-base leading-6 font-semibold tabular-nums rounded-md',
+                          isPast ? 'text-slate-300' : 'text-slate-900',
+                          isNext && clsx('px-1.5 font-bold', nextInk),
+                          isImminent && 'animate-pulse'
+                        )}
+                        style={isNext ? { backgroundColor: group.lineColor } : undefined}
+                      >
+                        {String(row.minute % 60).padStart(2, '0')}
+                        {mark && (
+                          <sup
+                            className={clsx('ml-px text-[9px] font-bold', isPast && 'text-slate-300')}
+                            style={!isNext && !isPast ? { color: group.lineColor } : undefined}
+                          >
+                            {mark}
+                          </sup>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+              </li>
+            )
+          })}
+        </ol>
+      </div>
     </div>
   )
 })
