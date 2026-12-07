@@ -8,7 +8,7 @@ import ExitLink from './exit-link'
 import LineRoundel from './line-roundel'
 import StationContent, { useStationDensity, useStationHeader } from './station-content'
 import DensityBadge from './density-badge'
-import { sortLineKeysForDisplay } from '~/utils/lines'
+import { deprioritizeLines, sortLineKeysForDisplay } from '~/utils/lines'
 import { useLines } from '~/hooks/use-lines'
 
 interface StationSheetProps {
@@ -184,7 +184,7 @@ export function StationPaneHeader({ operator, code, onClose, onBack, docked }: S
               <>
                 {header.lines.length > 0 && (
                   <ul className="flex flex-row gap-1 flex-wrap">
-                    {resolveLines(sortLineKeysForDisplay(header.lines, operator ?? undefined)).map(line => (
+                    {resolveLines(deprioritizeLines(sortLineKeysForDisplay(header.lines, operator ?? undefined), key => key, operator, code)).map(line => (
                       <li key={line.lineCode}>
                         <LineRoundel size="SM" code={line.lineCode} color={line.colorCode} operator={operator ?? undefined} />
                         <span className="sr-only">{line.name}</span>

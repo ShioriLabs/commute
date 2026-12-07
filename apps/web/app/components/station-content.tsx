@@ -43,7 +43,7 @@ import { fetcher } from 'utils/fetcher'
 import { normalizeGroupedTimetable } from 'utils/timetable-shim'
 import { serviceDayOf } from 'utils/service-day'
 import { useNextDayTimetable } from '~/hooks/use-next-day-timetable'
-import { sortLinesForDisplay } from '~/utils/lines'
+import { deprioritizeLines, sortLinesForDisplay } from '~/utils/lines'
 import { useNetworkStatus } from '~/hooks/network'
 import { getUnservedStation } from '~/lib/unserved-stations'
 import { getRetiredStation } from '~/lib/retired-stations'
@@ -377,7 +377,7 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
               {dockedActions ? null : <DensityBadge range={densityRange} />}
               {dockedActions ? null : timetableActions}
               <ul className="flex flex-col gap-2 mt-4">
-                {timetableData.map(line => (
+                {deprioritizeLines(timetableData, line => line.line, operator, code).map(line => (
                   <LineCard key={line.line} line={line} operator={operator} onIsolateLine={onIsolateLine} nextDayLine={nextDayLine(line)} stationCode={code.toUpperCase()} />
                 ))}
               </ul>

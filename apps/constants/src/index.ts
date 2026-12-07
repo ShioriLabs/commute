@@ -932,6 +932,15 @@ export const LINE_DIRECTION_SECTIONS: Record<string, { stations: string[], direc
   ]
 }
 
+/*
+ * Lines listed last at a station, keyed `OPERATOR:STATION`: thin or
+ * non-revenue service there that would otherwise crowd out the main line.
+ */
+export const DEPRIORITIZED_LINES: Record<string, string[]> = {
+  // Only late-night sapu jagat runs and repositioning trips
+  'KCI:JAKK': ['KCI:C']
+}
+
 export function lineDirectionsAt(line: string, stationCode?: string): LineDirection[] {
   const section = stationCode ? LINE_DIRECTION_SECTIONS[line]?.find(s => s.stations.includes(stationCode)) : undefined
   return section?.directions ?? LINE_DIRECTIONS[line] ?? []

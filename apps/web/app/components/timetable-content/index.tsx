@@ -15,6 +15,7 @@ import { isImmediateDeparture } from 'utils/schedules'
 import { serviceDayOf } from 'utils/service-day'
 import { formatPlatformCode } from 'utils/labels'
 import { getForegroundColor } from 'utils/colors'
+import { deprioritizeLines } from '~/utils/lines'
 import { buildGroups, destinationMarks, formatHourMinute, hourBlocks, serviceDayMidnight } from './grid'
 
 const swrConfig = {
@@ -48,8 +49,8 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
   const serviceDayKey = serviceDayMidnight(now).getTime()
   const groups = useMemo(() => {
     if (!timetableData) return []
-    return buildGroups(timetableData, new Date(serviceDayKey), resolveLine, code)
-  }, [timetableData, serviceDayKey, resolveLine, code])
+    return deprioritizeLines(buildGroups(timetableData, new Date(serviceDayKey), resolveLine, code), g => g.lineKey, operator, code)
+  }, [timetableData, serviceDayKey, resolveLine, operator, code])
 
   const [activeKey, setActiveKey] = useState<string | null>(null)
   const [showPast, setShowPast] = useState(false)

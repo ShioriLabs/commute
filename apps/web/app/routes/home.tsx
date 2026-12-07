@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { CompactLineGroupedTimetable, HeadwayRow, Station } from '@commute/schemas'
 import type { StandardResponse } from '@schema/response'
 import LineCard from '~/components/line-card'
+import { deprioritizeLines } from '~/utils/lines'
 import FrequencyList from '~/components/frequency-card'
 import useSWR from 'swr'
 import { fetcher } from 'utils/fetcher'
@@ -160,7 +161,7 @@ function StationCard({ stationId, index = 0 }: { stationId: string, index?: numb
                   // placeholders above get the height close, so this only has
                   // to soften the remaining difference.
                     <ul className="content-fade flex flex-col lg:grid lg:grid-cols-2 gap-4 mx-4">
-                      {timetableData.map(line => (
+                      {deprioritizeLines(timetableData, line => line.line, operator, code).map(line => (
                         <LineCard key={line.line} line={line} nextDayLine={nextDayLine(line)} compact stationCode={station.data?.data?.code} />
                       ))}
                     </ul>

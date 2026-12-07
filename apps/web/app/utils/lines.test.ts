@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compareTJLineCode, sortLineKeysForDisplay } from './lines'
+import { compareTJLineCode, deprioritizeLines, sortLineKeysForDisplay } from './lines'
 
 describe('compareTJLineCode', () => {
   it('orders corridors by number before letter suffix', () => {
@@ -63,5 +63,18 @@ describe('sortLineKeysForDisplay', () => {
       const keys = [undefined, 'KCI:C'] as unknown as string[]
       expect(sortLineKeysForDisplay(keys, 'KCI')).toEqual(['KCI:C'])
     })
+  })
+})
+
+describe('deprioritizeLines', () => {
+  const id = (key: string) => key
+
+  it('puts the Cikarang line last at Jakarta Kota', () => {
+    expect(deprioritizeLines(['KCI:C', 'KCI:B'], id, 'KCI', 'jakk')).toEqual(['KCI:B', 'KCI:C'])
+  })
+
+  it('leaves other stations alone', () => {
+    expect(deprioritizeLines(['KCI:C', 'KCI:B'], id, 'KCI', 'MRI')).toEqual(['KCI:C', 'KCI:B'])
+    expect(deprioritizeLines(['KCI:C', 'KCI:B'], id, 'KCI', undefined)).toEqual(['KCI:C', 'KCI:B'])
   })
 })

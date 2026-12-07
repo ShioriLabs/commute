@@ -4,7 +4,7 @@ import { useNavigate, useNavigationType } from 'react-router'
 import { XIcon } from '@phosphor-icons/react'
 import StationContent, { useStationHeader } from '~/components/station-content'
 import LineRoundel from '~/components/line-roundel'
-import { sortLineKeysForDisplay } from '~/utils/lines'
+import { deprioritizeLines, sortLineKeysForDisplay } from '~/utils/lines'
 import { useLines } from '~/hooks/use-lines'
 import { stationPageDescription, stationPageTitle } from '~/lib/page-titles'
 
@@ -77,7 +77,7 @@ export default function StationPage({ params }: Route.ComponentProps) {
                   <>
                     {header.lines.length > 0 && (
                       <ul className="flex flex-row gap-1 flex-wrap">
-                        {resolveLines(sortLineKeysForDisplay(header.lines, params.operator)).map(line => (
+                        {resolveLines(deprioritizeLines(sortLineKeysForDisplay(header.lines, params.operator), key => key, params.operator, params.code)).map(line => (
                           <li key={line.lineCode}>
                             <LineRoundel size="SM" code={line.lineCode} color={line.colorCode} operator={params.operator} />
                             <span className="sr-only">{line.name}</span>

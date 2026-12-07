@@ -15,6 +15,7 @@ export interface DepartureRow {
 
 export interface DirectionGroup {
   key: string
+  lineKey: string
   lineCode: string
   lineName: string
   lineColor: `#${string}`
@@ -67,6 +68,7 @@ export function buildGroups(
       rows.sort((a, b) => a.sortKey - b.sortKey)
       groups.push({
         key: `${line.line}:${group.key}`,
+        lineKey: line.line,
         lineCode,
         lineName: meta?.name ?? lineCode,
         lineColor: meta?.colorCode ?? '#94a3b8',
