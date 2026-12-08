@@ -1,9 +1,12 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import clsx from 'clsx'
 import { XIcon } from '@phosphor-icons/react'
 import { lineInk, lineScrim } from 'utils/oklch'
 
 // Matches the old header's p-8 row, so the close button keeps its spot.
 export const PAGE_BAR_PX = 80
+// Past this, a 3xl name wraps to three lines on a phone (Dukuh Atas Bank Syariah Indonesia).
+const LONG_TITLE_CHARS = 20
 
 interface PageHeaderProps {
   // Line colours behind the large title, blended like the map's floating header.
@@ -78,7 +81,7 @@ export default function PageHeader({ tints, isLoading, eyebrow, title, titleSlot
                 <>
                   {eyebrow}
                   <div ref={titleRef}>
-                    {titleSlot ?? <h1 className="font-bold text-3xl leading-tight" style={{ color: ink }}>{title}</h1>}
+                    {titleSlot ?? <h1 className={clsx('font-bold leading-tight', (title?.length ?? 0) > LONG_TITLE_CHARS ? 'text-2xl' : 'text-3xl')} style={{ color: ink }}>{title}</h1>}
                   </div>
                   {children}
                 </>
