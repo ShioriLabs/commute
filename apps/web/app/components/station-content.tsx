@@ -122,6 +122,8 @@ interface StationContentProps {
    * (DockedPageRow and the docked return below).
    */
   dockedActions?: boolean
+  // The page draws the crowd badge under the station name itself (PageHeader).
+  densityInHeader?: boolean
 }
 
 export interface StationHeader {
@@ -228,7 +230,7 @@ export function useStationDensity(operator: string | null, code: string | null):
   return currentHourRange(density.data?.data, new Date())
 }
 
-const StationContent = memo(function StationContent({ operator, code, onSelectDeparture, onIsolateLine, dockedActions }: StationContentProps) {
+const StationContent = memo(function StationContent({ operator, code, onSelectDeparture, onIsolateLine, dockedActions, densityInHeader }: StationContentProps) {
   const unserved = getUnservedStation(operator, code)
   const retired = getRetiredStation(operator, code)
 
@@ -372,9 +374,9 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
                   Kamu sedang offline, data mungkin tidak up-to-date
                 </div>
               )}
-              {/* Docked on the phone map, the badge lives in the floating
-                  header under the station's name instead (StationPaneHeader). */}
-              {dockedActions ? null : <DensityBadge range={densityRange} />}
+              {/* Docked on the phone map and on the station page, the badge
+                  lives under the station's name in the header instead. */}
+              {dockedActions || densityInHeader ? null : <DensityBadge range={densityRange} />}
               {dockedActions ? null : timetableActions}
               <ul className="flex flex-col gap-2 mt-4">
                 {deprioritizeLines(timetableData, line => line.line, operator, code).map(line => (

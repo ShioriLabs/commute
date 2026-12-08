@@ -18,7 +18,7 @@ export default function DensityBadge({ range, variant = 'page' }: {
   range: DensityRange | null
   /*
    * `page`: right-aligned above the board, a hint. `header`: under the
-   * station's name in the phone map's floating header, where it reads as part
+   * station's name (map floating header, station page), where it reads as part
    * of the station's own status ("Manggarai, crowded right now").
    */
   variant?: 'page' | 'header'

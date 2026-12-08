@@ -1,9 +1,12 @@
 import type { Route } from './+types/timetable'
 import { useCallback, useEffect } from 'react'
 import { useNavigate, useNavigationType } from 'react-router'
-import { XIcon } from '@phosphor-icons/react'
 import { useStationHeader } from '~/components/station-content'
 import TimetableContent from '~/components/timetable-content'
+import PageHeader, { PAGE_BAR_PX } from '~/components/page-header'
+import LineRoundel from '~/components/line-roundel'
+import { useLines } from '~/hooks/use-lines'
+import { deprioritizeLines, sortLineKeysForDisplay } from '~/utils/lines'
 import { stationPageDescription, timetablePageTitle } from '~/lib/page-titles'
 
 // A route-param title rather than a "loading" placeholder: the SPA shell's
@@ -24,6 +27,7 @@ export function meta({ params }: Route.MetaArgs) {
 
 export default function TimetablePage({ params }: Route.ComponentProps) {
   const { header } = useStationHeader(params.operator, params.code)
+  const { lines: resolveLines } = useLines()
   const navigationType = useNavigationType()
   const navigate = useNavigate()
 
@@ -42,35 +46,32 @@ export default function TimetablePage({ params }: Route.ComponentProps) {
     }
   }, [navigationType, navigate, params.operator, params.code])
 
+  const lines = resolveLines(deprioritizeLines(sortLineKeysForDisplay(header.lines, params.operator), key => key, params.operator, params.code))
+  const roundels = (size: 'SM' | 'MD') => lines.length > 0 && (
+    <ul className="flex flex-row items-center gap-1 flex-wrap shrink-0">
+      {lines.map(line => (
+        <li key={line.lineCode} className="flex">
+          <LineRoundel size={size} code={line.lineCode} color={line.colorCode} operator={params.operator} />
+          <span className="sr-only">{line.name}</span>
+        </li>
+      ))}
+    </ul>
+  )
+
   return (
-    <div className="bg-white w-full min-h-screen">
+    <div className="bg-white w-full min-h-screen" style={{ '--timetable-sticky-top': `${PAGE_BAR_PX}px` } as React.CSSProperties}>
       {header.name && <meta name="description" content={stationPageDescription(params.operator, header.name)} />}
-      {/* data-nosnippet: the line badges read as "ALin Soekarno-Hatta" in a snippet. */}
-      <div className="w-full bg-white/50 backdrop-blur sticky top-0 z-10 border-b-2 border-b-gray-50/20" data-nosnippet>
-        <div className="p-8 pb-4 max-w-3xl mx-auto pointer-events-auto flex gap-4 justify-between">
-          <div className="flex flex-col">
-            {header.isLoading
-              ? (
-                  <div className="animate-pulse w-64 h-6 bg-slate-200 rounded-lg" />
-                )
-              : (
-                  <>
-                    <h1 className="font-bold text-xl">{header.name}</h1>
-                    <p className="text-sm text-gray-600">Jadwal Lengkap</p>
-                  </>
-                )}
-          </div>
-          <div className="flex gap-4">
-            <button
-              onClick={handleBackButton}
-              aria-label="Tutup halaman jadwal lengkap"
-              className="rounded-full leading-0 flex items-center justify-center font-bold w-8 h-8 cursor-pointer"
-            >
-              <XIcon weight="bold" className="w-6 h-6" />
-            </button>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        tints={lines.map(line => line.colorCode)}
+        isLoading={header.isLoading}
+        eyebrow={roundels('MD')}
+        title={header.name}
+        compactExtra={roundels('SM')}
+        onClose={handleBackButton}
+        closeLabel="Tutup halaman jadwal lengkap"
+      >
+        <p className="text-sm font-semibold text-slate-600">Jadwal Lengkap</p>
+      </PageHeader>
       {/* The live board is noise as a search snippet ("22.0522.2222.52"), so
           Google is pointed at the meta description instead. */}
       <div data-nosnippet>

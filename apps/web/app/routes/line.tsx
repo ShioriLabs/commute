@@ -1,14 +1,13 @@
 import type { Route } from './+types/line'
 import { useCallback, useEffect, useMemo } from 'react'
 import { useNavigate, useNavigationType } from 'react-router'
-import { XIcon } from '@phosphor-icons/react'
 import useSWR from 'swr'
 import type { StandardResponse } from '@schema/response'
 import type { LineDetail } from '@commute/schemas'
 import { fetcher } from 'utils/fetcher'
 import LineStrip from '~/components/line-strip'
 import { lineSummary, lineTitle } from '~/components/line-strip/summary'
-import { lineHeaderDivider, lineHeaderTint } from 'utils/line-header-tint'
+import PageHeader from '~/components/page-header'
 import LineRoundel from '~/components/line-roundel'
 import EmptyState from '~/components/empty-state'
 import { useNetworkStatus } from '~/hooks/network'
@@ -64,38 +63,18 @@ export default function LinePage({ params }: Route.ComponentProps) {
   return (
     <div className="bg-white w-full min-h-screen">
       {detail && <meta name="description" content={linePageDescription(detail.line.name, detail.operator.name, detail.segments.reduce((n, s) => n + s.stations.length, 0))} />}
-      <div
-        className={detail ? 'w-full sticky top-0 z-10 border-b' : 'w-full bg-white/50 backdrop-blur sticky top-0 z-10 border-b-2 border-b-gray-50/20'}
-        style={detail ? { ...lineHeaderTint(detail.line.colorCode), borderBottomColor: lineHeaderDivider(detail.line.colorCode) } : undefined}
+      <PageHeader
+        tints={detail ? [detail.line.colorCode] : []}
+        isLoading={!detail}
+        eyebrow={detail && <LineRoundel code={detail.line.lineCode} color={detail.line.colorCode} operator={detail.operator.code} />}
+        title={detail ? lineTitle(detail.operator.code, detail.line) : null}
+        compactExtra={detail && <LineRoundel size="SM" code={detail.line.lineCode} color={detail.line.colorCode} operator={detail.operator.code} />}
+        onClose={handleBackButton}
+        closeLabel="Tutup halaman lin"
       >
-        <div className="p-8 pb-4 max-w-3xl mx-auto pointer-events-auto flex gap-4 justify-between">
-          <div className="flex flex-col min-w-0">
-            {detail
-              ? (
-                  <>
-                    <div className="flex items-start gap-2 min-w-0">
-                      <LineRoundel code={detail.line.lineCode} color={detail.line.colorCode} operator={detail.operator.code} />
-                      <div className="flex flex-col items-start">
-                        <h1 className="font-bold text-xl truncate">{lineTitle(detail.operator.code, detail.line)}</h1>
-                        <span className="text-sm font-semibold text-gray-600">{detail.operator.name}</span>
-                      </div>
-                    </div>
-                    {summary && <p className="mt-3 text-sm font-semibold text-slate-700">{summary}</p>}
-                  </>
-                )
-              : (
-                  <div className="animate-pulse w-64 h-6 bg-slate-200 rounded-lg" />
-                )}
-          </div>
-          <button
-            onClick={handleBackButton}
-            aria-label="Tutup halaman lin"
-            className="rounded-full leading-0 flex items-center justify-center font-bold w-8 h-8 cursor-pointer shrink-0"
-          >
-            <XIcon weight="bold" className="w-6 h-6" />
-          </button>
-        </div>
-      </div>
+        {detail && <span className="text-sm font-semibold text-slate-600">{detail.operator.name}</span>}
+        {summary && <p className="mt-1 text-sm font-semibold text-slate-700">{summary}</p>}
+      </PageHeader>
       <div className="max-w-3xl mx-auto px-4 py-6 pb-12">
         {isLoading && (
           <div className="max-w-md mx-auto flex flex-col gap-3" aria-hidden>
