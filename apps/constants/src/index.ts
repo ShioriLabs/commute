@@ -933,6 +933,40 @@ export const LINE_DIRECTION_SECTIONS: Record<string, { stations: string[], direc
 }
 
 /*
+ * Naming-rights sponsors, by the exact sponsored display name. Exact names, not
+ * a suffix list: sponsor words are also plain place names ("Menara Astra",
+ * "Graha Mandiri", "Museum Bank Indonesia"). An unlisted name stays whole.
+ * Matched ignoring case; the sponsor displays as written here (feeds say "Astra").
+ */
+export const STATION_SPONSORS: Record<string, string> = {
+  // MRT Jakarta
+  'Lebak Bulus Bank Syariah Indonesia': 'Bank Syariah Indonesia',
+  'Fatmawati Indomaret': 'Indomaret',
+  'Cipete Raya TUKU': 'TUKU',
+  'Blok A Visa': 'Visa',
+  'Blok M BCA': 'BCA',
+  'Senayan Mastercard': 'Mastercard',
+  'Istora Mandiri': 'Mandiri',
+  'Setiabudi Astra': 'Astra',
+  'Dukuh Atas BNI': 'BNI',
+  'Bundaran HI Bank Jakarta': 'Bank Jakarta',
+  // TransJakarta
+  'Bundaran HI ASTRA': 'ASTRA',
+  'Petukangan D\'MASIV': 'D\'MASIV',
+  'Setiabudi Integritas': 'Integritas',
+  'Grogol Grab': 'Grab', // planned
+  'Widya Chandra Telkomsel': 'Telkomsel',
+  'Senayan Bank Jakarta': 'Bank Jakarta',
+  'Swadarma ParagonCorp': 'ParagonCorp',
+  'Senen TOYOTA Rangga': 'TOYOTA Rangga',
+  'Pancoran bank bjb': 'bank bjb', // in the data, not on the 2026-12-08 roster
+  // LRT Jakarta and LRT Jabodebek
+  'Dukuh Atas Bank Syariah Indonesia': 'Bank Syariah Indonesia',
+  'Kuningan Visa': 'Visa', // planned
+  'Boulevard Utara Summarecon Mall': 'Summarecon Mall'
+}
+
+/*
  * Lines listed last at a station, keyed `OPERATOR:STATION`: thin or
  * non-revenue service there that would otherwise crowd out the main line.
  */

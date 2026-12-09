@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { XIcon } from '@phosphor-icons/react'
 import { lineInk, lineScrim } from 'utils/oklch'
+import { splitSponsor } from 'utils/labels'
 
 // Matches the old header's p-8 row, so the close button keeps its spot.
 export const PAGE_BAR_PX = 80
@@ -52,16 +53,18 @@ export default function PageHeader({ tints, isLoading, eyebrow, title, titleSlot
   }, [isLoading])
 
   const ink = lineInk(tints) ?? undefined
+  // The place leads; a naming-rights sponsor sits on its own smaller line.
+  const { name, sponsor } = splitSponsor(title ?? '')
 
   return (
     <div ref={rootRef} className="contents" data-nosnippet>
       <div className="sticky top-0 z-20 -mb-20 h-20 pointer-events-none">
-        <div className="absolute inset-0 bg-white/90 backdrop-blur border-b border-slate-100 opacity-[var(--bar-p,0)]" />
+        <div className="absolute inset-0 bg-white/90 backdrop-blur border-b border-slate-100 opacity-(--bar-p,0)" />
         <div className="relative h-full max-w-3xl mx-auto px-8 pt-8 pb-4 flex items-start gap-4">
           {/* Readers get the large h1; this is its visual echo. */}
-          <div aria-hidden className="flex-1 min-w-0 h-8 flex items-center gap-2 opacity-[var(--bar-p,0)] translate-y-[calc((1-var(--bar-p,0))*6px)]">
+          <div aria-hidden className="flex-1 min-w-0 h-8 flex items-center gap-2 opacity-(--bar-p,0) translate-y-[calc((1-var(--bar-p,0))*6px)]">
             {compactExtra}
-            <span className="font-bold text-base truncate">{title}</span>
+            <span className="font-bold text-base truncate" style={{ color: ink }}>{title}</span>
           </div>
           <button
             type="button"
@@ -81,7 +84,17 @@ export default function PageHeader({ tints, isLoading, eyebrow, title, titleSlot
                 <>
                   {eyebrow}
                   <div ref={titleRef}>
-                    {titleSlot ?? <h1 className={clsx('font-bold leading-tight', (title?.length ?? 0) > LONG_TITLE_CHARS ? 'text-2xl' : 'text-3xl')} style={{ color: ink }}>{title}</h1>}
+                    {titleSlot ?? (
+                      <h1 className={clsx('font-bold leading-tight', name.length > LONG_TITLE_CHARS ? 'text-2xl' : 'text-3xl')} style={{ color: ink }}>
+                        {name}
+                        {sponsor && (
+                          <>
+                            {' '}
+                            <span className="block text-lg font-semibold opacity-75">{sponsor}</span>
+                          </>
+                        )}
+                      </h1>
+                    )}
                   </div>
                   {children}
                 </>

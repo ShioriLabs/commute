@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { formatPlatformCode, joinLabels } from './labels'
+import { STATION_SPONSORS } from '@commute/constants'
+import { formatPlatformCode, joinLabels, splitSponsor } from './labels'
 
 describe('joinLabels', () => {
   it('joins station names with a spaced middot', () => {
@@ -33,5 +34,30 @@ describe('formatPlatformCode', () => {
 
   it('handles non-numeric platform identifiers', () => {
     expect(formatPlatformCode('2A/2B')).toBe('2A·2B')
+  })
+})
+
+describe('splitSponsor', () => {
+  it('splits a listed sponsored name', () => {
+    expect(splitSponsor('Dukuh Atas Bank Syariah Indonesia')).toEqual({ name: 'Dukuh Atas', sponsor: 'Bank Syariah Indonesia' })
+    expect(splitSponsor('Pancoran bank bjb')).toEqual({ name: 'Pancoran', sponsor: 'bank bjb' })
+    expect(splitSponsor('Kuningan Visa')).toEqual({ name: 'Kuningan', sponsor: 'Visa' })
+    expect(splitSponsor('Grogol Grab')).toEqual({ name: 'Grogol', sponsor: 'Grab' })
+  })
+
+  it('matches regardless of the feed\'s casing, showing the listed sponsor', () => {
+    expect(splitSponsor('Bundaran HI Astra')).toEqual({ name: 'Bundaran HI', sponsor: 'ASTRA' })
+    expect(splitSponsor('Senen TOYOTA Rangga')).toEqual({ name: 'Senen', sponsor: 'TOYOTA Rangga' })
+  })
+
+  it('leaves place names that only contain a sponsor word whole', () => {
+    expect(splitSponsor('Menara Astra')).toEqual({ name: 'Menara Astra', sponsor: null })
+    expect(splitSponsor('BNI City')).toEqual({ name: 'BNI City', sponsor: null })
+  })
+
+  it('has every sponsor at the end of its name', () => {
+    for (const [full, sponsor] of Object.entries(STATION_SPONSORS)) {
+      expect(full.endsWith(` ${sponsor}`), full).toBe(true)
+    }
   })
 })
