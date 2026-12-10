@@ -59,14 +59,14 @@ export function PageTitleBlock({ tints, isLoading, eyebrow, title, titleSlot, ch
           : (
               <>
                 {eyebrow}
-                <div ref={titleRef} data-page-title data-morph="name">
+                <div ref={titleRef} data-page-title data-morph={titleSlot ? 'name' : undefined}>
                   {titleSlot ?? (
                     <Heading className={clsx('font-bold leading-tight', name.length > LONG_TITLE_CHARS ? 'text-2xl' : 'text-3xl')} style={{ color: ink }}>
-                      {name}
+                      <span data-morph="name" data-morph-text className="block">{name}</span>
                       {sponsor && (
                         <>
                           {' '}
-                          <span className="block text-lg font-semibold opacity-75">{sponsor}</span>
+                          <span data-morph="sponsor" data-morph-text className="block text-lg font-semibold opacity-75">{sponsor}</span>
                         </>
                       )}
                     </Heading>

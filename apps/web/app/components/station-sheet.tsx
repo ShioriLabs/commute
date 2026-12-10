@@ -187,9 +187,15 @@ export function StationPaneHeader({ operator, code, onClose, onBack, docked }: S
           : (
               <>
                 <StationRoundels lines={lines} operator={operator} size="SM" morph="roundels" />
-                <h2 data-morph="name" className="floating-name-ink font-bold text-xl truncate">
-                  {docked ? name : header.name}
-                  {docked && sponsor && <span className="block text-sm font-semibold opacity-75">{sponsor}</span>}
+                <h2 className="floating-name-ink font-bold text-xl truncate">
+                  {docked
+                    ? (
+                        <>
+                          <span data-morph="name" data-morph-text className="block">{name}</span>
+                          {sponsor && <span data-morph="sponsor" data-morph-text className="block text-sm font-semibold opacity-75">{sponsor}</span>}
+                        </>
+                      )
+                    : header.name}
                 </h2>
                 {docked && densityRange ? <div data-morph="density"><DensityBadge range={densityRange} variant="header" /></div> : null}
               </>

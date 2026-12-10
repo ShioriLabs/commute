@@ -74,6 +74,10 @@ function morphScale(from: HTMLElement, to: HTMLElement): number {
   const fromHeading = from.matches('h1, h2') ? from : from.querySelector<HTMLElement>('h1, h2')
   const toHeading = to.matches('h1, h2') ? to : to.querySelector<HTMLElement>('h1, h2')
   if (fromHeading && toHeading) return parseFloat(getComputedStyle(toHeading).fontSize) / parseFloat(getComputedStyle(fromHeading).fontSize)
+  // Text that may wrap: height would count lines, the font size doesn't.
+  if (from.hasAttribute('data-morph-text') || to.hasAttribute('data-morph-text')) {
+    return parseFloat(getComputedStyle(to).fontSize) / parseFloat(getComputedStyle(from).fontSize)
+  }
   return from.offsetHeight > 0 ? to.offsetHeight / from.offsetHeight : 1
 }
 

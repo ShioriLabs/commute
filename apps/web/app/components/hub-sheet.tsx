@@ -175,7 +175,7 @@ function SheetHeader({ slug, hub, selection, onClose, docked, pageMode, tints }:
               ? <div data-morph="name"><HubPlaceTitle hub={hub} selection={selection} as="h2" /></div>
               : (
                   <>
-                    <h2 data-morph="name" className="floating-name-ink font-bold text-xl truncate">{hub.name}</h2>
+                    <h2 data-morph="name" data-morph-text className="floating-name-ink font-bold text-xl truncate">{hub.name}</h2>
                     <span data-morph="kind" className="block text-sm font-semibold text-gray-600">{HUB_KIND_LABEL[hub.kind]}</span>
                   </>
                 )}

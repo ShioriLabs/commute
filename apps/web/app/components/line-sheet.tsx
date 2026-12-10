@@ -150,7 +150,7 @@ export function LinePaneHeader({ operator, code, onClose, onBack, docked = false
                     </span>
                   )}
                   <div className="flex flex-col items-start min-w-0">
-                    <h2 data-morph="name" className="floating-name-ink font-bold text-xl truncate">{header.name}</h2>
+                    <h2 data-morph="name" data-morph-text className="floating-name-ink font-bold text-xl truncate">{header.name}</h2>
                     {header.operatorName && (
                       <span data-morph="operator" className="text-sm font-semibold text-gray-600 truncate">{header.operatorName}</span>
                     )}
