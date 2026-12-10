@@ -166,17 +166,17 @@ function SheetHeader({ slug, hub, selection, onClose, docked, pageMode, tints }:
   return (
     <div className="flex flex-col gap-3">
       <div className={clsx('relative flex justify-between gap-3', pageMode ? 'items-start' : 'items-center')}>
-        <div className="floating-header-lead floating-header-fade flex-1 min-w-0">
+        <div className="floating-header-lead flex-1 min-w-0">
           {!hub
             ? (
-                <div className="animate-pulse w-48 h-6 bg-slate-200 rounded-lg" />
+                <div data-morph="skeleton" className="animate-pulse w-48 h-6 bg-slate-200 rounded-lg" />
               )
             : selection
-              ? <HubPlaceTitle hub={hub} selection={selection} as="h2" />
+              ? <div data-morph="name"><HubPlaceTitle hub={hub} selection={selection} as="h2" /></div>
               : (
                   <>
-                    <h2 className="floating-name-ink font-bold text-xl truncate">{hub.name}</h2>
-                    <span className="text-sm font-semibold text-gray-600">{HUB_KIND_LABEL[hub.kind]}</span>
+                    <h2 data-morph="name" className="floating-name-ink font-bold text-xl truncate">{hub.name}</h2>
+                    <span data-morph="kind" className="block text-sm font-semibold text-gray-600">{HUB_KIND_LABEL[hub.kind]}</span>
                   </>
                 )}
         </div>
@@ -199,9 +199,9 @@ function SheetHeader({ slug, hub, selection, onClose, docked, pageMode, tints }:
         <SheetCloseButton docked={pageMode} onClick={onClose} label="Tutup detail stasiun terintegrasi" />
       </div>
       {selection && (
-        <div className="floating-header-lead floating-header-fade flex flex-col gap-3">
-          <HubMemberSummary selection={selection} />
-          {docked ? <DensityBadge range={densityRange} variant="header" /> : null}
+        <div className="floating-header-lead flex flex-col gap-3">
+          <div data-morph="summary"><HubMemberSummary selection={selection} /></div>
+          {docked && densityRange ? <div data-morph="density"><DensityBadge range={densityRange} variant="header" /></div> : null}
         </div>
       )}
     </div>
@@ -220,9 +220,9 @@ function HubPageTitle({ hub, selection, tints }: { hub: Hub | null, selection: H
       titleSlot={hub && selection ? <HubPlaceTitle hub={hub} selection={selection} as="h2" /> : undefined}
       className={SHEET_PAGE_TITLE_TOP}
     >
-      {hub && !selection && <span className="text-sm font-semibold text-slate-600">{HUB_KIND_LABEL[hub.kind]}</span>}
-      {selection && <HubMemberSummary selection={selection} />}
-      {selection && <DensityBadge range={densityRange} variant="header" />}
+      {hub && !selection && <span data-morph="kind" className="text-sm font-semibold text-slate-600">{HUB_KIND_LABEL[hub.kind]}</span>}
+      {selection && <div data-morph="summary"><HubMemberSummary selection={selection} /></div>}
+      {selection && densityRange && <div data-morph="density"><DensityBadge range={densityRange} variant="header" /></div>}
     </PageTitleBlock>
   )
 }

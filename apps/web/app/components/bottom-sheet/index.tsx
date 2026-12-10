@@ -50,6 +50,58 @@ export interface BottomSheetProps {
   onFrame?: (heightPx: number, progress: number, dockCentreY: number | null) => void
 }
 
+// Layout offset from `root`, ignoring transforms, so a morph in flight never skews it.
+function layoutOffset(el: HTMLElement, root: HTMLElement): { x: number, y: number } {
+  let x = 0
+  let y = 0
+  let node: HTMLElement | null = el
+  while (node && node !== root) {
+    x += node.offsetLeft
+    y += node.offsetTop
+    const parent: Element | null = node.offsetParent
+    if (!parent || !root.contains(parent)) {
+      // offsetParent skipped past root: express what's left relative to root.
+      const r = root.getBoundingClientRect()
+      const p = parent?.getBoundingClientRect() ?? { left: 0, top: 0 }
+      return { x: x + p.left - r.left, y: y + p.top - r.top }
+    }
+    node = parent as HTMLElement
+  }
+  return { x, y }
+}
+
+function morphScale(from: HTMLElement, to: HTMLElement): number {
+  const fromHeading = from.matches('h1, h2') ? from : from.querySelector<HTMLElement>('h1, h2')
+  const toHeading = to.matches('h1, h2') ? to : to.querySelector<HTMLElement>('h1, h2')
+  if (fromHeading && toHeading) return parseFloat(getComputedStyle(toHeading).fontSize) / parseFloat(getComputedStyle(fromHeading).fontSize)
+  return from.offsetHeight > 0 ? to.offsetHeight / from.offsetHeight : 1
+}
+
+/*
+ * Pairs [data-morph] pieces of the floating header with the page title's, and
+ * writes each peek piece's distance to its page spot. The page title's root
+ * sits at the screen's top-left at full, the header's at all times.
+ */
+function measureMorphs(header: HTMLElement, block: HTMLElement) {
+  const headerRoot = header.closest<HTMLElement>('[data-floating-header]') ?? header
+  for (const from of header.querySelectorAll<HTMLElement>('[data-morph]')) {
+    const to = block.querySelector<HTMLElement>(`[data-morph="${from.dataset.morph}"]`)
+    if (!to) {
+      from.style.removeProperty('--morph-x')
+      from.style.removeProperty('--morph-y')
+      from.style.removeProperty('--morph-s')
+      from.dataset.morphUnpaired = ''
+      continue
+    }
+    delete from.dataset.morphUnpaired
+    const a = layoutOffset(from, headerRoot)
+    const b = layoutOffset(to, block)
+    from.style.setProperty('--morph-x', `${b.x - a.x}px`)
+    from.style.setProperty('--morph-y', `${b.y - a.y}px`)
+    from.style.setProperty('--morph-s', String(morphScale(from, to)))
+  }
+}
+
 export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, initialSnap, header, children, floatingHeader, onFloatingHeaderHeight, dock, onFrame, headerDivider = true, headerTint, pageTitle }: BottomSheetProps) {
   const [snap, setSnap] = useState<SnapState>('closed')
   const [viewportH, setViewportH] = useState(0)
@@ -210,12 +262,30 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
   const pageTitleRef = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const block = pageTitleRef.current
-    if (!pageMode || !block) return
-    const observer = new ResizeObserver(() => {
-      pageShiftRef.current?.style.setProperty('--page-title-h', `${block.offsetHeight}px`)
-    })
+    const header = floatingRef.current
+    if (!pageMode || !block || !header) return
+    const update = () => {
+      layersRef.current?.style.setProperty('--page-title-h', `${block.offsetHeight}px`)
+      measureMorphs(header, block)
+    }
+    update()
+    const observer = new ResizeObserver(update)
     observer.observe(block)
-    return () => observer.disconnect()
+    observer.observe(header)
+    // Content can change in place (an Arah switch, data at the same height).
+    let raf = 0
+    const mutations = new MutationObserver(() => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(update)
+    })
+    const watch = { childList: true, subtree: true, characterData: true }
+    mutations.observe(block, watch)
+    mutations.observe(header, watch)
+    return () => {
+      observer.disconnect()
+      mutations.disconnect()
+      cancelAnimationFrame(raf)
+    }
   }, [pageMode, open, viewportH])
 
   const handlePageScroll = useCallback((event: React.UIEvent<HTMLDivElement>) => {
@@ -353,7 +423,7 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
                       '--station-sticky-top': `${PAGE_BAR_PX}px`
                     } as React.CSSProperties}
                   >
-                    <div ref={pageTitleRef} style={{ opacity: 'calc(2 * var(--sheet-progress, 0) - 1)' }} inert={snap !== 'full'}>
+                    <div ref={pageTitleRef} data-sheet-page-title className="relative" inert={snap !== 'full'}>
                       {pageTitle}
                     </div>
                     {children(contentReady)}

@@ -11,6 +11,7 @@ import DensityBadge from './density-badge'
 import { StationRoundels, useStationLines } from './station-roundels'
 import { CompactTitle, PageTitleBlock, SHEET_PAGE_TITLE_TOP } from './page-header'
 import SheetCloseButton from './sheet-close-button'
+import { splitSponsor } from 'utils/labels'
 
 interface StationSheetProps {
   operator: string | null
@@ -165,6 +166,7 @@ export function StationPaneHeader({ operator, code, onClose, onBack, docked }: S
   const densityRange = useStationDensity(operator, code)
   const { header } = useStationHeader(operator, code)
   const lines = useStationLines(operator, code, header.lines)
+  const { name, sponsor } = splitSponsor(header.name ?? '')
   return (
     <div className={clsx('relative flex justify-between gap-3', docked ? 'items-start' : 'items-center')}>
       {onBack && (
@@ -177,16 +179,19 @@ export function StationPaneHeader({ operator, code, onClose, onBack, docked }: S
           <ArrowLeftIcon weight="bold" className="w-5 h-5" />
         </button>
       )}
-      <div className="floating-header-lead floating-header-fade flex-1 min-w-0 flex flex-col gap-1">
+      <div className="floating-header-lead flex-1 min-w-0 flex flex-col gap-1">
         {header.isLoading
           ? (
-              <div className="animate-pulse w-48 h-6 bg-slate-200 rounded-lg" />
+              <div data-morph="skeleton" className="animate-pulse w-48 h-6 bg-slate-200 rounded-lg" />
             )
           : (
               <>
-                <StationRoundels lines={lines} operator={operator} size="SM" />
-                <h2 className="floating-name-ink font-bold text-xl truncate">{header.name}</h2>
-                {docked ? <DensityBadge range={densityRange} variant="header" /> : null}
+                <StationRoundels lines={lines} operator={operator} size="SM" morph="roundels" />
+                <h2 data-morph="name" className="floating-name-ink font-bold text-xl truncate">
+                  {docked ? name : header.name}
+                  {docked && sponsor && <span className="block text-sm font-semibold opacity-75">{sponsor}</span>}
+                </h2>
+                {docked && densityRange ? <div data-morph="density"><DensityBadge range={densityRange} variant="header" /></div> : null}
               </>
             )}
       </div>
@@ -224,11 +229,11 @@ function StationPageTitle({ operator, code }: { operator: string, code: string }
       as="h2"
       tints={lines.map(line => line.colorCode)}
       isLoading={header.isLoading}
-      eyebrow={<StationRoundels lines={lines} operator={operator} size="MD" />}
+      eyebrow={<StationRoundels lines={lines} operator={operator} size="MD" morph="roundels" />}
       title={header.name}
       className={SHEET_PAGE_TITLE_TOP}
     >
-      <DensityBadge range={densityRange} variant="header" />
+      {densityRange && <div data-morph="density"><DensityBadge range={densityRange} variant="header" /></div>}
     </PageTitleBlock>
   )
 }

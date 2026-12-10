@@ -97,6 +97,16 @@ export function FloatingHeader({ headerRef, tints, closed, headerPx, pageMode = 
         }}
       />
       {pageMode && (
+        // The page title's backdrop at its full-rise size, so the rising sheet shows no seam.
+        // Masked rather than faded to white: over the white sheet at full it equals pageTitleBackdrop.
+        <div
+          aria-hidden
+          data-page-backdrop
+          className="absolute inset-x-0 top-0 h-(--page-title-h)"
+          style={{ background: lineScrim(tints), maskImage: 'linear-gradient(to bottom, black 55%, transparent)' }}
+        />
+      )}
+      {pageMode && (
         <div
           aria-hidden
           className="absolute inset-x-0 top-0 h-[calc(max(2rem,env(safe-area-inset-top))+3rem)] bg-white/90 backdrop-blur border-b border-slate-100"

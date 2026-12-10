@@ -168,11 +168,34 @@ body {
     translate: calc(var(--sheet-progress, 0) * 8px) 0;
   }
 
-  /* Rising into a page: the peek title hands over to the page title in the
-     sheet body, the X moves onto the page's 32px inset, and only buttons keep
-     taps once the header lets the rest through at full. */
+  /* Rising into a page, each [data-morph] piece of the peek header travels
+     and grows onto its twin in the page title (distances measured by
+     BottomSheet), landing exactly at full, where the two swap. Ancestors must
+     not fade or slide, or the landing is off. */
+  [data-floating-header][data-page-mode] [data-morph] {
+    transform-origin: 0 0;
+    translate: calc(var(--sheet-progress, 0) * var(--morph-x, 0px)) calc(var(--sheet-progress, 0) * var(--morph-y, 0px));
+    scale: calc(1 + var(--sheet-progress, 0) * (var(--morph-s, 1) - 1));
+    opacity: clamp(0, (1 - var(--sheet-progress, 0)) * 1000, 1);
+  }
+
+  /* Stands in for the title's backdrop until full, where it lies exactly on it. */
+  [data-floating-header] [data-page-backdrop] {
+    opacity: min(var(--sheet-progress, 0), (1 - var(--sheet-progress, 0)) * 1000);
+  }
+
+  [data-floating-header][data-page-mode] [data-morph-unpaired],
   [data-floating-header][data-page-mode] .floating-header-fade {
     opacity: calc(1 - 2 * var(--sheet-progress, 0));
+  }
+
+  [data-floating-header][data-page-mode] .floating-header-lead:not(.floating-header-back, [data-morph]) {
+    translate: none;
+  }
+
+  [data-sheet-page-title] [data-morph],
+  [data-sheet-page-title] [data-page-title-backdrop] {
+    opacity: clamp(0, (var(--sheet-progress, 0) - 0.999) * 1000, 1);
   }
 
   [data-floating-header][data-page-mode] .floating-header-close {

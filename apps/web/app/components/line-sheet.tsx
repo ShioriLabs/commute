@@ -133,24 +133,26 @@ export function LinePaneHeader({ operator, code, onClose, onBack, docked = false
           own page heads itself — a line reads the same whichever surface it is
           opened in. A station stacks its roundels ABOVE its name instead, but a
           station has several and a line has one. */}
-        <div className="floating-header-lead floating-header-fade flex-1 min-w-0">
+        <div className="floating-header-lead flex-1 min-w-0">
           {header.isLoading
             ? (
-                <div className="animate-pulse w-48 h-6 bg-slate-200 rounded-lg" />
+                <div data-morph="skeleton" className="animate-pulse w-48 h-6 bg-slate-200 rounded-lg" />
               )
             : (
                 <div className="flex items-start gap-2 min-w-0">
                   {header.colorCode && (
-                    <LineRoundel
-                      code={header.lineCode ?? code}
-                      color={header.colorCode as `#${string}`}
-                      operator={header.operator ?? operator}
-                    />
+                    <span data-morph="roundel" className="flex shrink-0">
+                      <LineRoundel
+                        code={header.lineCode ?? code}
+                        color={header.colorCode as `#${string}`}
+                        operator={header.operator ?? operator}
+                      />
+                    </span>
                   )}
                   <div className="flex flex-col items-start min-w-0">
-                    <h2 className="floating-name-ink font-bold text-xl truncate">{header.name}</h2>
+                    <h2 data-morph="name" className="floating-name-ink font-bold text-xl truncate">{header.name}</h2>
                     {header.operatorName && (
-                      <span className="text-sm font-semibold text-gray-600 truncate">{header.operatorName}</span>
+                      <span data-morph="operator" className="text-sm font-semibold text-gray-600 truncate">{header.operatorName}</span>
                     )}
                   </div>
                 </div>
@@ -182,7 +184,7 @@ export function LinePaneHeader({ operator, code, onClose, onBack, docked = false
         <SheetCloseButton docked={docked} onClick={onClose} label="Tutup detail lin" />
       </div>
       {header.summary && (
-        <p className="floating-header-lead floating-header-fade text-sm font-semibold text-slate-700">{header.summary}</p>
+        <p data-morph="summary" className="floating-header-lead text-sm font-semibold text-slate-700">{header.summary}</p>
       )}
     </div>
   )
@@ -192,7 +194,9 @@ export function LinePaneHeader({ operator, code, onClose, onBack, docked = false
 function LinePageTitle({ operator, code, hasBack }: { operator: string, code: string, hasBack: boolean }) {
   const { header } = useLineHeader(operator, code)
   const roundel = header.colorCode && (
-    <LineRoundel code={header.lineCode ?? code} color={header.colorCode as `#${string}`} operator={header.operator ?? operator} />
+    <span data-morph="roundel" className="flex self-start">
+      <LineRoundel code={header.lineCode ?? code} color={header.colorCode as `#${string}`} operator={header.operator ?? operator} />
+    </span>
   )
   return (
     <PageTitleBlock
@@ -204,8 +208,8 @@ function LinePageTitle({ operator, code, hasBack }: { operator: string, code: st
       // The back button keeps the bar's row, so the eyebrow starts under it.
       className={hasBack ? 'pt-[calc(max(2rem,env(safe-area-inset-top))+3rem)]' : SHEET_PAGE_TITLE_TOP}
     >
-      {header.operatorName && <span className="text-sm font-semibold text-slate-600">{header.operatorName}</span>}
-      {header.summary && <p className="mt-1 text-sm font-semibold text-slate-700">{header.summary}</p>}
+      {header.operatorName && <span data-morph="operator" className="text-sm font-semibold text-slate-600">{header.operatorName}</span>}
+      {header.summary && <p data-morph="summary" className="mt-1 text-sm font-semibold text-slate-700">{header.summary}</p>}
     </PageTitleBlock>
   )
 }

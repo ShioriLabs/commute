@@ -36,20 +36,30 @@ interface PageTitleBlockProps {
   className?: string
 }
 
+export function pageTitleBackdrop(tints: readonly string[]): string {
+  return `linear-gradient(to bottom, rgb(255 255 255 / 0) 55%, #fff), ${lineScrim(tints)}`
+}
+
 /** The tinted large title that scrolls away with the page. */
 export function PageTitleBlock({ tints, isLoading, eyebrow, title, titleSlot, children, titleRef, as: Heading = 'h1', className }: PageTitleBlockProps) {
   const ink = lineInk(tints) ?? undefined
   // The place leads; a naming-rights sponsor sits on its own smaller line.
   const { name, sponsor } = splitSponsor(title ?? '')
   return (
-    <div style={{ background: `linear-gradient(to bottom, rgb(255 255 255 / 0) 55%, #fff), ${lineScrim(tints)}` }}>
-      <div className={clsx('max-w-3xl mx-auto pl-8 pr-20 pb-6 flex flex-col gap-2', className ?? 'pt-8')}>
+    <div className="relative">
+      <div
+        aria-hidden
+        data-page-title-backdrop
+        className="absolute inset-0"
+        style={{ background: pageTitleBackdrop(tints) }}
+      />
+      <div className={clsx('relative max-w-3xl mx-auto pl-8 pr-20 pb-6 flex flex-col gap-2', className ?? 'pt-8')}>
         {isLoading
-          ? <div className="animate-pulse w-64 h-8 bg-slate-200/70 rounded-lg" />
+          ? <div data-morph="skeleton" className="animate-pulse w-64 h-8 bg-slate-200/70 rounded-lg" />
           : (
               <>
                 {eyebrow}
-                <div ref={titleRef} data-page-title>
+                <div ref={titleRef} data-page-title data-morph="name">
                   {titleSlot ?? (
                     <Heading className={clsx('font-bold leading-tight', name.length > LONG_TITLE_CHARS ? 'text-2xl' : 'text-3xl')} style={{ color: ink }}>
                       {name}

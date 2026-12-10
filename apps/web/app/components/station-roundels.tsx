@@ -10,12 +10,12 @@ export function useStationLines(operator: string | null, code: string | null, li
   return resolveLines(deprioritizeLines(sortLineKeysForDisplay(lineKeys, operator ?? undefined), key => key, operator, code))
 }
 
-export function StationRoundels({ lines, operator, size }: { lines: readonly StationLine[], operator: string | null, size: 'SM' | 'MD' }) {
+export function StationRoundels({ lines, operator, size, morph }: { lines: readonly StationLine[], operator: string | null, size: 'SM' | 'MD', morph?: string }) {
   if (lines.length === 0) return null
   return (
     <ul className="flex flex-row items-center gap-1 flex-wrap shrink-0">
       {lines.map(line => (
-        <li key={line.lineCode} className="flex">
+        <li key={line.lineCode} data-morph={morph && `${morph}-${line.lineCode}`} className="flex">
           <LineRoundel size={size} code={line.lineCode} color={line.colorCode} operator={operator ?? undefined} />
           <span className="sr-only">{line.name}</span>
         </li>
