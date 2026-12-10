@@ -1,9 +1,12 @@
 import { useEffect, useRef } from 'react'
-import { XIcon, ArrowSquareOutIcon, ArrowLeftIcon } from '@phosphor-icons/react'
+import clsx from 'clsx'
+import { ArrowSquareOutIcon, ArrowLeftIcon } from '@phosphor-icons/react'
 import DetailSurface from './detail-surface'
 import ExitLink from './exit-link'
 import LineRoundel from './line-roundel'
 import LineContent, { useLineColour, useLineHeader } from './line-content'
+import { CompactTitle, PageTitleBlock, SHEET_PAGE_TITLE_TOP } from './page-header'
+import SheetCloseButton from './sheet-close-button'
 
 /*
  * The line a rider tapped on the map, as a surface over it.
@@ -65,6 +68,7 @@ export default function LineSheet({ lineKey, onClose, onDismissStart, onBack, cl
       floatingHeader={floatingTints ? { tints: floatingTints } : undefined}
       onFloatingHeaderHeight={onFloatingHeaderHeight}
       headerTint={colour ?? undefined}
+      pageTitle={floatingTints && operator && code ? <LinePageTitle operator={operator} code={code} hasBack={!!onBack} /> : undefined}
       header={(close) => {
         animatedCloseRef.current = close
         return operator && code
@@ -114,13 +118,13 @@ export function LinePaneHeader({ operator, code, onClose, onBack, docked = false
   const { header } = useLineHeader(operator, code)
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
+      <div className={clsx('relative flex justify-between gap-3', docked ? 'items-start' : 'items-center')}>
         {onBack && (
           <button
             type="button"
             onClick={onBack}
             aria-label="Kembali"
-            className="floating-header-lead shrink-0 -ml-2 rounded-full flex items-center justify-center w-9 h-9 text-slate-700 hover:bg-slate-100 cursor-pointer"
+            className="floating-header-lead floating-header-back shrink-0 -ml-2 rounded-full flex items-center justify-center w-9 h-9 text-slate-700 hover:bg-slate-100 cursor-pointer"
           >
             <ArrowLeftIcon weight="bold" className="w-5 h-5" />
           </button>
@@ -129,7 +133,7 @@ export function LinePaneHeader({ operator, code, onClose, onBack, docked = false
           own page heads itself — a line reads the same whichever surface it is
           opened in. A station stacks its roundels ABOVE its name instead, but a
           station has several and a line has one. */}
-        <div className="floating-header-lead flex-1 min-w-0">
+        <div className="floating-header-lead floating-header-fade flex-1 min-w-0">
           {header.isLoading
             ? (
                 <div className="animate-pulse w-48 h-6 bg-slate-200 rounded-lg" />
@@ -165,18 +169,43 @@ export function LinePaneHeader({ operator, code, onClose, onBack, docked = false
             <ArrowSquareOutIcon weight="bold" className="w-5 h-5" />
           </ExitLink>
         )}
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Tutup detail lin"
-          className="rounded-full flex items-center justify-center w-9 h-9 text-slate-700 hover:bg-slate-100 cursor-pointer"
-        >
-          <XIcon weight="bold" className="w-5 h-5" />
-        </button>
+        {docked && (
+          <CompactTitle
+            tints={header.colorCode ? [header.colorCode] : []}
+            title={header.name}
+            extra={header.colorCode && (
+              <LineRoundel size="SM" code={header.lineCode ?? code} color={header.colorCode as `#${string}`} operator={header.operator ?? operator} />
+            )}
+            className={clsx('floating-header-compact absolute top-0 right-14', onBack ? 'left-12' : 'left-2')}
+          />
+        )}
+        <SheetCloseButton docked={docked} onClick={onClose} label="Tutup detail lin" />
       </div>
       {header.summary && (
-        <p className="floating-header-lead text-sm font-semibold text-slate-700">{header.summary}</p>
+        <p className="floating-header-lead floating-header-fade text-sm font-semibold text-slate-700">{header.summary}</p>
       )}
     </div>
+  )
+}
+
+// The line page's large title, for the floating sheet at full.
+function LinePageTitle({ operator, code, hasBack }: { operator: string, code: string, hasBack: boolean }) {
+  const { header } = useLineHeader(operator, code)
+  const roundel = header.colorCode && (
+    <LineRoundel code={header.lineCode ?? code} color={header.colorCode as `#${string}`} operator={header.operator ?? operator} />
+  )
+  return (
+    <PageTitleBlock
+      as="h2"
+      tints={header.colorCode ? [header.colorCode] : []}
+      isLoading={header.isLoading}
+      eyebrow={roundel}
+      title={header.name}
+      // The back button keeps the bar's row, so the eyebrow starts under it.
+      className={hasBack ? 'pt-[calc(max(2rem,env(safe-area-inset-top))+3rem)]' : SHEET_PAGE_TITLE_TOP}
+    >
+      {header.operatorName && <span className="text-sm font-semibold text-slate-600">{header.operatorName}</span>}
+      {header.summary && <p className="mt-1 text-sm font-semibold text-slate-700">{header.summary}</p>}
+    </PageTitleBlock>
   )
 }

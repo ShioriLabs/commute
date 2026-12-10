@@ -4,6 +4,7 @@ import { PEEK_FRACTION, type SnapState } from './constants'
 import { FloatingHeader, MapWash, SheetColour } from './floating'
 import { useSheetGestures } from './gestures'
 import { lineHeaderDivider, lineHeaderTint } from 'utils/line-header-tint'
+import { barProgress, PAGE_BAR_PX } from '../page-header'
 
 export { PEEK_FRACTION }
 
@@ -38,6 +39,8 @@ export interface BottomSheetProps {
   header: (close: () => void) => ReactNode
   children: (ready: boolean) => ReactNode
   floatingHeader?: { tints: readonly string[] }
+  // With a floating header: the page's large title, at the top of the body. The sheet then rises to the screen top.
+  pageTitle?: ReactNode
   headerDivider?: boolean
   // A line's colour: tints the header region (not with a floating header,
   // whose scrim is already the line's).
@@ -47,7 +50,7 @@ export interface BottomSheetProps {
   onFrame?: (heightPx: number, progress: number, dockCentreY: number | null) => void
 }
 
-export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, initialSnap, header, children, floatingHeader, onFloatingHeaderHeight, dock, onFrame, headerDivider = true, headerTint }: BottomSheetProps) {
+export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, initialSnap, header, children, floatingHeader, onFloatingHeaderHeight, dock, onFrame, headerDivider = true, headerTint, pageTitle }: BottomSheetProps) {
   const [snap, setSnap] = useState<SnapState>('closed')
   const [viewportH, setViewportH] = useState(0)
   // The body renders as a transition on open while the slide holds at the
@@ -93,6 +96,7 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
   const floatingRef = useRef<HTMLDivElement>(null)
   const [floatingPx, setFloatingPx] = useState(0)
   const hasFloating = !!floatingHeader
+  const pageMode = hasFloating && !!pageTitle
   useLayoutEffect(() => {
     const node = floatingRef.current
     if (!hasFloating || !node) return
@@ -105,9 +109,11 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
   }, [hasFloating, open, viewportH, onFloatingHeaderHeightRef])
 
   const peekPx = Math.round(viewportH * PEEK_FRACTION)
-  const fullPx = Math.round(hasFloating && floatingPx > 0
-    ? Math.min(viewportH * FULL_FRACTION, viewportH - floatingPx)
-    : viewportH * FULL_FRACTION)
+  const fullPx = Math.round(pageMode
+    ? viewportH
+    : hasFloating && floatingPx > 0
+      ? Math.min(viewportH * FULL_FRACTION, viewportH - floatingPx)
+      : viewportH * FULL_FRACTION)
   const holding = open && snap !== 'closed' && !contentReady && !holdExpired
   const targetPx = holding ? 0 : snap === 'full' ? fullPx : snap === 'peek' ? peekPx : 0
 
@@ -120,12 +126,12 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
   // re-render the body.
   const applyHeight = (h: number) => {
     heightRef.current = h
-    const { peekPx, fullPx, viewportH, floatingPx, open } = geometryRef.current
+    const { peekPx, fullPx, viewportH, open } = geometryRef.current
     const p = Math.max(0, Math.min(1, (h - peekPx) / Math.max(1, fullPx - peekPx)))
     if (sheetRef.current) sheetRef.current.style.transform = `translateY(${fullPx - h}px)`
     const layers = layersRef.current?.style
     layers?.setProperty('--sheet-progress', String(p))
-    layers?.setProperty('--sheet-gap', `${Math.max(0, viewportH - h - floatingPx)}px`)
+    layers?.setProperty('--sheet-top', `${Math.max(0, viewportH - h)}px`)
     // Closed sheets stay mounted and re-apply 0 on render; only the open one reports.
     if (open && onFrameRef.current) {
       const dock = dockSlotRef.current?.getBoundingClientRect()
@@ -200,6 +206,25 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
 
   const handleClose = useCallback(() => setSnap('closed'), [])
 
+  const pageShiftRef = useRef<HTMLDivElement>(null)
+  const pageTitleRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const block = pageTitleRef.current
+    if (!pageMode || !block) return
+    const observer = new ResizeObserver(() => {
+      pageShiftRef.current?.style.setProperty('--page-title-h', `${block.offsetHeight}px`)
+    })
+    observer.observe(block)
+    return () => observer.disconnect()
+  }, [pageMode, open, viewportH])
+
+  const handlePageScroll = useCallback((event: React.UIEvent<HTMLDivElement>) => {
+    const body = event.currentTarget
+    const title = pageTitleRef.current?.querySelector('[data-page-title]')
+    const bottom = title ? title.getBoundingClientRect().bottom - body.getBoundingClientRect().top + body.scrollTop : 0
+    layersRef.current?.style.setProperty('--bar-p', String(title ? barProgress(body.scrollTop, bottom) : 0))
+  }, [])
+
   if (!open || viewportH === 0) return null
 
   const closed = snap === 'closed'
@@ -216,6 +241,8 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
                   tints={floatingHeader.tints}
                   closed={closed}
                   headerPx={floatingPx}
+                  pageMode={pageMode}
+                  full={snap === 'full'}
                   tapHandlers={headerTapHandlers}
                 >
                   {header(handleClose)}
@@ -306,6 +333,7 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
           </div>
           <div
             ref={bodyRef}
+            onScroll={pageMode ? handlePageScroll : undefined}
             className="flex-1 overflow-y-auto overscroll-contain"
             style={{
             // Otherwise native scrolling double-counts our manual scroll.
@@ -315,7 +343,23 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
               ...(floatingHeader ? { translate: `0 calc(var(--sheet-progress, 0) * -${SHEET_FADE_PX}px)`, marginBottom: -SHEET_FADE_PX } : {})
             }}
           >
-            {children(contentReady)}
+            {pageMode
+              ? (
+                  <div
+                    ref={pageShiftRef}
+                    style={{
+                      // Translated, not collapsed, so the rise never reflows: at peek the title sits above the body's top.
+                      'translate': '0 calc((var(--sheet-progress, 0) - 1) * var(--page-title-h, 0px))',
+                      '--station-sticky-top': `${PAGE_BAR_PX}px`
+                    } as React.CSSProperties}
+                  >
+                    <div ref={pageTitleRef} style={{ opacity: 'calc(2 * var(--sheet-progress, 0) - 1)' }} inert={snap !== 'full'}>
+                      {pageTitle}
+                    </div>
+                    {children(contentReady)}
+                  </div>
+                )
+              : children(contentReady)}
           </div>
         </div>
       </div>

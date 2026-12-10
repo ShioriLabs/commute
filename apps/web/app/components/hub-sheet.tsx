@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { XIcon, ArrowSquareOutIcon } from '@phosphor-icons/react'
+import { ArrowSquareOutIcon } from '@phosphor-icons/react'
+import clsx from 'clsx'
 import { HUB_KIND_LABEL } from '@commute/constants'
 import type { Hub } from '@commute/schemas'
 import DetailSurface from './detail-surface'
@@ -14,6 +15,8 @@ import { usePaneStack } from './pane-stack/context'
 import { isPlaceHub } from '~/utils/hub-members'
 import { useLines } from '~/hooks/use-lines'
 import { sortLineKeysForDisplay } from '~/utils/lines'
+import { CompactTitle, PageTitleBlock, SHEET_PAGE_TITLE_TOP } from './page-header'
+import SheetCloseButton from './sheet-close-button'
 
 interface HubSheetProps {
   slug: string | null
@@ -87,7 +90,8 @@ export default function HubSheet({ slug, initialMemberId, onClose, onDismissStar
   // Same docking as StationSheet, for the side being shown. A plain hub (a
   // member list) has no one station to act on, so nothing docks.
   const isDesktop = useIsDesktop()
-  const docked = !!floating && !isDesktop && !!selection
+  const pageMode = !!floating && !isDesktop
+  const docked = pageMode && !!selection
   // A plain member-list hub has no dock: the map's pill stays put for it.
   useEffect(() => {
     onDockChange?.(docked && open)
@@ -112,10 +116,11 @@ export default function HubSheet({ slug, initialMemberId, onClose, onDismissStar
           )
         : undefined}
       onFloatingHeaderHeight={onFloatingHeaderHeight}
+      pageTitle={pageMode ? <HubPageTitle hub={hub} selection={selection} tints={tints} /> : undefined}
       header={(close) => {
         animatedCloseRef.current = close
         return slug
-          ? <SheetHeader slug={slug} hub={hub} selection={selection} onClose={close} docked={docked} />
+          ? <SheetHeader slug={slug} hub={hub} selection={selection} onClose={close} docked={docked} pageMode={pageMode} tints={tints} />
           : null
       }}
     >
@@ -143,7 +148,7 @@ export default function HubSheet({ slug, initialMemberId, onClose, onDismissStar
   )
 }
 
-function SheetHeader({ slug, hub, selection, onClose, docked }: {
+function SheetHeader({ slug, hub, selection, onClose, docked, pageMode, tints }: {
   slug: string
   hub: Hub | null
   selection: HubSelection | null
@@ -151,14 +156,17 @@ function SheetHeader({ slug, hub, selection, onClose, docked }: {
   // As on StationPaneHeader: in the floating header it carries the shown side's
   // crowd forecast (the content drops its copy) and no open-page button.
   docked?: boolean
+  // Rises into the hub page: fades for the page title at full.
+  pageMode?: boolean
+  tints: readonly string[]
 }) {
   const densityRange = useStationDensity(selection?.member.operator ?? null, selection?.member.code ?? null)
   // The full page opens on the same side the sheet is showing.
   const fullPage = selection ? `/hubs/${slug}?m=${encodeURIComponent(selection.member.id)}` : `/hubs/${slug}`
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <div className="floating-header-lead flex-1 min-w-0">
+      <div className={clsx('relative flex justify-between gap-3', pageMode ? 'items-start' : 'items-center')}>
+        <div className="floating-header-lead floating-header-fade flex-1 min-w-0">
           {!hub
             ? (
                 <div className="animate-pulse w-48 h-6 bg-slate-200 rounded-lg" />
@@ -174,7 +182,7 @@ function SheetHeader({ slug, hub, selection, onClose, docked }: {
         </div>
         {/* Not in the phone map's floating header: dragging the sheet up
             already becomes the page there. */}
-        {docked
+        {pageMode
           ? null
           : (
               <ExitLink
@@ -185,17 +193,36 @@ function SheetHeader({ slug, hub, selection, onClose, docked }: {
                 <ArrowSquareOutIcon weight="bold" className="w-5 h-5" />
               </ExitLink>
             )}
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Tutup detail stasiun terintegrasi"
-          className="rounded-full flex items-center justify-center w-9 h-9 shrink-0 text-slate-700 hover:bg-slate-100 cursor-pointer"
-        >
-          <XIcon weight="bold" className="w-5 h-5" />
-        </button>
+        {pageMode && (
+          <CompactTitle tints={tints} title={hub?.name ?? null} className="floating-header-compact absolute top-0 left-2 right-14" />
+        )}
+        <SheetCloseButton docked={pageMode} onClick={onClose} label="Tutup detail stasiun terintegrasi" />
       </div>
-      {selection && <HubMemberSummary selection={selection} />}
-      {docked && selection ? <DensityBadge range={densityRange} variant="header" /> : null}
+      {selection && (
+        <div className="floating-header-lead floating-header-fade flex flex-col gap-3">
+          <HubMemberSummary selection={selection} />
+          {docked ? <DensityBadge range={densityRange} variant="header" /> : null}
+        </div>
+      )}
     </div>
+  )
+}
+
+// The hub page's large title, for the floating sheet at full.
+function HubPageTitle({ hub, selection, tints }: { hub: Hub | null, selection: HubSelection | null, tints: readonly string[] }) {
+  const densityRange = useStationDensity(selection?.member.operator ?? null, selection?.member.code ?? null)
+  return (
+    <PageTitleBlock
+      as="h2"
+      tints={tints}
+      isLoading={!hub}
+      title={hub?.name ?? null}
+      titleSlot={hub && selection ? <HubPlaceTitle hub={hub} selection={selection} as="h2" /> : undefined}
+      className={SHEET_PAGE_TITLE_TOP}
+    >
+      {hub && !selection && <span className="text-sm font-semibold text-slate-600">{HUB_KIND_LABEL[hub.kind]}</span>}
+      {selection && <HubMemberSummary selection={selection} />}
+      {selection && <DensityBadge range={densityRange} variant="header" />}
+    </PageTitleBlock>
   )
 }

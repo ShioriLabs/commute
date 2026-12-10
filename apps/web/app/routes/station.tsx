@@ -3,10 +3,8 @@ import { useCallback, useEffect } from 'react'
 import { useNavigate, useNavigationType } from 'react-router'
 import StationContent, { useStationDensity, useStationHeader } from '~/components/station-content'
 import DensityBadge from '~/components/density-badge'
-import LineRoundel from '~/components/line-roundel'
 import PageHeader, { PAGE_BAR_PX } from '~/components/page-header'
-import { deprioritizeLines, sortLineKeysForDisplay } from '~/utils/lines'
-import { useLines } from '~/hooks/use-lines'
+import { StationRoundels, useStationLines } from '~/components/station-roundels'
 import { stationPageDescription, stationPageTitle } from '~/lib/page-titles'
 
 // A route-param title rather than a "loading" placeholder: the SPA shell's
@@ -26,7 +24,6 @@ export function meta({ params }: Route.MetaArgs) {
 }
 
 export default function StationPage({ params }: Route.ComponentProps) {
-  const { lines: resolveLines } = useLines()
   const { header } = useStationHeader(params.operator, params.code)
   const densityRange = useStationDensity(params.operator, params.code)
   const navigationType = useNavigationType()
@@ -48,17 +45,7 @@ export default function StationPage({ params }: Route.ComponentProps) {
     }
   }, [navigationType, navigate])
 
-  const lines = resolveLines(deprioritizeLines(sortLineKeysForDisplay(header.lines, params.operator), key => key, params.operator, params.code))
-  const roundels = (size: 'SM' | 'MD') => lines.length > 0 && (
-    <ul className="flex flex-row items-center gap-1 flex-wrap shrink-0">
-      {lines.map(line => (
-        <li key={line.lineCode} className="flex">
-          <LineRoundel size={size} code={line.lineCode} color={line.colorCode} operator={params.operator} />
-          <span className="sr-only">{line.name}</span>
-        </li>
-      ))}
-    </ul>
-  )
+  const lines = useStationLines(params.operator, params.code, header.lines)
 
   return (
     <div className="bg-white w-full min-h-screen" style={{ '--station-sticky-top': `${PAGE_BAR_PX}px` } as React.CSSProperties}>
@@ -67,9 +54,9 @@ export default function StationPage({ params }: Route.ComponentProps) {
       <PageHeader
         tints={lines.map(line => line.colorCode)}
         isLoading={header.isLoading}
-        eyebrow={roundels('MD')}
+        eyebrow={<StationRoundels lines={lines} operator={params.operator} size="MD" />}
         title={header.name}
-        compactExtra={roundels('SM')}
+        compactExtra={<StationRoundels lines={lines} operator={params.operator} size="SM" />}
         onClose={handleBackButton}
         closeLabel="Tutup halaman stasiun"
       >

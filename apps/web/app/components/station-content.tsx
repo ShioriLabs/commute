@@ -184,12 +184,9 @@ export function useStationHeader(operator: string, code: string): UseStationData
  */
 const JUMP_TARGET = 'scroll-mt-[calc(var(--station-sticky-top,0px)+3rem)]'
 
-/*
- * The docked sheet's page row (see StationContent's `dockedActions`): how far
- * the content moves down to make room as it fades in. The row is 56px (a p-4
- * button) plus the 16px gap the page leaves under it.
- */
-const DOCKED_ROW_SHIFT_PX = 72
+// The docked sheet's page row (a p-4 button): the content moves down this much, plus any gap it lacks, as the row fades in.
+const DOCKED_ROW_PX = 56
+const DOCKED_ROW_GAP_PX = 16
 
 // The page row inside a docked sheet: faded in with the sheet's rise, tappable
 // once it has settled at full. See StationContent's docked return.
@@ -611,19 +608,21 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
    * The row only takes taps once the sheet has settled at full: below that it
    * is too faint to be what the rider meant to press.
    */
+  // The card list's own mt-4 already is the gap under the row; the headway list has none.
+  const rowShift = DOCKED_ROW_PX + (timetableData?.length ? 0 : DOCKED_ROW_GAP_PX)
   return (
     <div className="relative flex flex-col max-w-3xl mx-auto pb-8 px-4 mt-4">
       <DockedPageRow>{pageActions}</DockedPageRow>
       <div
         className="flex flex-col"
         style={{
-          'translate': `0 calc(var(--sheet-progress, 0) * ${DOCKED_ROW_SHIFT_PX}px)`,
-          '--jump-bar-top': `calc(var(--sheet-progress, 0) * -${DOCKED_ROW_SHIFT_PX}px)`
+          'translate': `0 calc(var(--sheet-progress, 0) * ${rowShift}px)`,
+          '--jump-bar-top': `calc(var(--station-sticky-top, 0px) - var(--sheet-progress, 0) * ${rowShift}px)`
         } as React.CSSProperties}
       >
         {body}
       </div>
-      <div aria-hidden style={{ height: DOCKED_ROW_SHIFT_PX }} />
+      <div aria-hidden style={{ height: rowShift }} />
     </div>
   )
 })

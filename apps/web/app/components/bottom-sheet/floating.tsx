@@ -3,7 +3,7 @@ import type { ReactNode, Ref } from 'react'
 import { lineInk, lineScrim } from 'utils/oklch'
 import { sheetBackground } from 'utils/sheet-tint'
 
-// These layers read --sheet-progress and --sheet-gap, inherited from
+// These layers read --sheet-progress, --sheet-top and --bar-p, inherited from
 // BottomSheet's layer wrapper.
 
 const SCRIM_FADE_PX = 48
@@ -49,11 +49,14 @@ interface FloatingHeaderProps {
   tints: readonly string[]
   closed: boolean
   headerPx: number
+  // The sheet rises into a page: at full only the buttons take taps, and the page's compact bar shows on scroll.
+  pageMode?: boolean
+  full?: boolean
   tapHandlers: React.HTMLAttributes<HTMLDivElement>
   children: ReactNode
 }
 
-export function FloatingHeader({ headerRef, tints, closed, headerPx, tapHandlers, children }: FloatingHeaderProps) {
+export function FloatingHeader({ headerRef, tints, closed, headerPx, pageMode = false, full = false, tapHandlers, children }: FloatingHeaderProps) {
   const ink = lineInk(tints)
   return (
     <div
@@ -62,6 +65,7 @@ export function FloatingHeader({ headerRef, tints, closed, headerPx, tapHandlers
         closed ? 'opacity-0 -translate-y-2' : 'opacity-100 translate-y-0'
       )}
       data-floating-header
+      data-page-mode={pageMode || undefined}
       style={{
         // Above the sheet: its feather reaches up over a two-line name at full.
         zIndex: 'calc(var(--z-index-detail-surface) + 1)',
@@ -87,15 +91,22 @@ export function FloatingHeader({ headerRef, tints, closed, headerPx, tapHandlers
         aria-hidden
         className="absolute inset-x-0 top-0 bg-white"
         style={{
-          height: `calc(${headerPx}px + var(--sheet-gap, 0px))`,
+          height: 'var(--sheet-top, 0px)',
           maskImage: `linear-gradient(to bottom, black ${headerPx}px, transparent 100%)`,
           opacity: 'var(--sheet-progress, 0)'
         }}
       />
+      {pageMode && (
+        <div
+          aria-hidden
+          className="absolute inset-x-0 top-0 h-[calc(max(2rem,env(safe-area-inset-top))+3rem)] bg-white/90 backdrop-blur border-b border-slate-100"
+          style={{ opacity: 'calc(var(--bar-p, 0) * var(--sheet-progress, 0))' }}
+        />
+      )}
       {/* pt-8 matches the station page header, so the name lines up at full */}
       <div
         ref={headerRef}
-        className="relative pointer-events-auto px-6 pb-3 pt-[max(2rem,env(safe-area-inset-top))]"
+        className={clsx('relative px-6 pb-3 pt-[max(2rem,env(safe-area-inset-top))]', pageMode && full ? 'pointer-events-none' : 'pointer-events-auto')}
         {...tapHandlers}
       >
         {children}

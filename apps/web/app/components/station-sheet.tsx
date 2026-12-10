@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useRef } from 'react'
+import clsx from 'clsx'
 import { usePaneStack } from './pane-stack/context'
-import { XIcon, ArrowSquareOutIcon, ArrowLeftIcon } from '@phosphor-icons/react'
+import { ArrowSquareOutIcon, ArrowLeftIcon } from '@phosphor-icons/react'
 import DetailSurface from './detail-surface'
 import StationActions from './station-actions'
 import { useIsDesktop } from '~/hooks/is-desktop'
 import ExitLink from './exit-link'
-import LineRoundel from './line-roundel'
 import StationContent, { useStationDensity, useStationHeader } from './station-content'
 import DensityBadge from './density-badge'
-import { deprioritizeLines, sortLineKeysForDisplay } from '~/utils/lines'
-import { useLines } from '~/hooks/use-lines'
+import { StationRoundels, useStationLines } from './station-roundels'
+import { CompactTitle, PageTitleBlock, SHEET_PAGE_TITLE_TOP } from './page-header'
+import SheetCloseButton from './sheet-close-button'
 
 interface StationSheetProps {
   operator: string | null
@@ -112,6 +113,7 @@ export default function StationSheet({ operator, code, onClose, onDismissStart, 
           )
         : undefined}
       onFloatingHeaderHeight={onFloatingHeaderHeight}
+      pageTitle={docked && operator && code ? <StationPageTitle operator={operator} code={code} /> : undefined}
       header={(close) => {
         animatedCloseRef.current = close
         return operator && code
@@ -161,42 +163,41 @@ interface StationPaneHeaderProps {
 // base card rather than a near-copy of it.
 export function StationPaneHeader({ operator, code, onClose, onBack, docked }: StationPaneHeaderProps) {
   const densityRange = useStationDensity(operator, code)
-  const { lines: resolveLines } = useLines()
   const { header } = useStationHeader(operator, code)
+  const lines = useStationLines(operator, code, header.lines)
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className={clsx('relative flex justify-between gap-3', docked ? 'items-start' : 'items-center')}>
       {onBack && (
         <button
           type="button"
           onClick={onBack}
           aria-label="Kembali"
-          className="floating-header-lead shrink-0 -ml-2 rounded-full flex items-center justify-center w-9 h-9 text-slate-700 hover:bg-slate-100 cursor-pointer"
+          className="floating-header-lead floating-header-back shrink-0 -ml-2 rounded-full flex items-center justify-center w-9 h-9 text-slate-700 hover:bg-slate-100 cursor-pointer"
         >
           <ArrowLeftIcon weight="bold" className="w-5 h-5" />
         </button>
       )}
-      <div className="floating-header-lead flex-1 min-w-0 flex flex-col gap-1">
+      <div className="floating-header-lead floating-header-fade flex-1 min-w-0 flex flex-col gap-1">
         {header.isLoading
           ? (
               <div className="animate-pulse w-48 h-6 bg-slate-200 rounded-lg" />
             )
           : (
               <>
-                {header.lines.length > 0 && (
-                  <ul className="flex flex-row gap-1 flex-wrap">
-                    {resolveLines(deprioritizeLines(sortLineKeysForDisplay(header.lines, operator ?? undefined), key => key, operator, code)).map(line => (
-                      <li key={line.lineCode}>
-                        <LineRoundel size="SM" code={line.lineCode} color={line.colorCode} operator={operator ?? undefined} />
-                        <span className="sr-only">{line.name}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                <StationRoundels lines={lines} operator={operator} size="SM" />
                 <h2 className="floating-name-ink font-bold text-xl truncate">{header.name}</h2>
                 {docked ? <DensityBadge range={densityRange} variant="header" /> : null}
               </>
             )}
       </div>
+      {docked && (
+        <CompactTitle
+          tints={lines.map(line => line.colorCode)}
+          title={header.name}
+          extra={<StationRoundels lines={lines} operator={operator} size="SM" />}
+          className={clsx('floating-header-compact absolute top-0 right-14', onBack ? 'left-12' : 'left-2')}
+        />
+      )}
       {docked
         ? null
         : (
@@ -208,14 +209,26 @@ export function StationPaneHeader({ operator, code, onClose, onBack, docked }: S
               <ArrowSquareOutIcon weight="bold" className="w-5 h-5" />
             </ExitLink>
           )}
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="Tutup detail stasiun"
-        className="rounded-full flex items-center justify-center w-9 h-9 text-slate-700 hover:bg-slate-100 cursor-pointer"
-      >
-        <XIcon weight="bold" className="w-5 h-5" />
-      </button>
+      <SheetCloseButton docked={docked} onClick={onClose} label="Tutup detail stasiun" />
     </div>
+  )
+}
+
+// The station page's large title, for the docked sheet at full.
+function StationPageTitle({ operator, code }: { operator: string, code: string }) {
+  const densityRange = useStationDensity(operator, code)
+  const { header } = useStationHeader(operator, code)
+  const lines = useStationLines(operator, code, header.lines)
+  return (
+    <PageTitleBlock
+      as="h2"
+      tints={lines.map(line => line.colorCode)}
+      isLoading={header.isLoading}
+      eyebrow={<StationRoundels lines={lines} operator={operator} size="MD" />}
+      title={header.name}
+      className={SHEET_PAGE_TITLE_TOP}
+    >
+      <DensityBadge range={densityRange} variant="header" />
+    </PageTitleBlock>
   )
 }
