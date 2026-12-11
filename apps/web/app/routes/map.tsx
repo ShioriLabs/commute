@@ -133,7 +133,7 @@ const HIDDEN_RELEASE_DELAY_MS = 3000
 const ROUTE_FADE_MS = 250
 // The fit-bounds flight biases the route upward by this much so it clears the
 // fare chip floating at the bottom.
-const CHIP_CLEARANCE_PX = 88
+const CHIP_CLEARANCE_PX = 228
 // The phone's floating station header before its first measurement: one row
 // of roundels and a name, plus padding. Replaced by the measured height as soon
 // as a sheet has floated one.
@@ -938,6 +938,8 @@ export default function MapPage() {
   const [openLineKey, setOpenLineKey] = useState<string | null>(null)
   // Measured height of the phone's floating station/line header; see clampInsetT.
   const [floatingHeaderPx, setFloatingHeaderPx] = useState(0)
+  // The phone's fare chip, measured: the corner buttons sit above it and the camera frames above it.
+  const [chipPx, setChipPx] = useState(0)
   /*
    * The phone's OTW pill (plan a route) becomes the open station's OTW: it
    * rides up on a docked sheet and acts for that station.
@@ -1865,6 +1867,11 @@ export default function MapPage() {
    * from its first frame.
    */
   const floatingHeaderOpen = !isDesktop && !!(selectedStation || selectedHubSlug || openLineKey || fareSheet) && !surfaceDismissing
+  const chipShown = !isDesktop && !!(routePair.fromId && routePair.toId) && !fareSheet
+  // Card height plus its 12px margin; the constant only until the first measure.
+  const chipClearancePx = chipPx > 0 ? chipPx + 12 : CHIP_CLEARANCE_PX
+  // Corner buttons ride above the card: its top edge plus an 8px gap.
+  const cornerLift = chipShown && chipPx > 0 ? { bottom: chipPx + 12 + 8 } : undefined
   const clampInsetT = floatingHeaderOpen ? (floatingHeaderPx || FLOATING_HEADER_FALLBACK_PX) : 0
   // Station and hub sheets dock their actions above the peek, the fare sheet
   // once it has a pair; the line sheet doesn't.
@@ -1885,12 +1892,12 @@ export default function MapPage() {
     viewportH: viewportSize.h,
     panePx: SIDE_PANE_OCCUPIED_PX,
     peekFraction: PEEK_FRACTION,
-    chipPx: CHIP_CLEARANCE_PX,
+    chipPx: chipClearancePx,
     // Only once it has actually grown past a pill — see RAIL_PILL_RESERVED_PX.
     railCardPx: railCardPx > RAIL_PILL_RESERVED_PX ? railCardPx : 0,
     headerPx: clampInsetT,
     dockPx: dockInsetPx
-  }), [isDesktop, detailSurfaceOpen, surfaceDismissing, routePair, viewportSize.h, railCardPx, clampInsetT, dockInsetPx])
+  }), [isDesktop, detailSurfaceOpen, surfaceDismissing, routePair, viewportSize.h, railCardPx, clampInsetT, dockInsetPx, chipClearancePx])
   /*
    * Screen the desktop pane takes off the left: what lets the map's left edge
    * slide out from under the pane so the western end of the network (Tangerang,
@@ -3443,7 +3450,7 @@ export default function MapPage() {
             <>
               <div
                 className="map-chrome-enter absolute bottom-4 right-16 z-map-chrome"
-                style={{ animationDelay: staggerDelay(2, MAP_CHROME_STAGGER) }}
+                style={{ animationDelay: staggerDelay(2, MAP_CHROME_STAGGER), ...cornerLift }}
               >
                 <button
                   type="button"
@@ -3521,7 +3528,7 @@ export default function MapPage() {
 
               <div
                 className="map-chrome-enter absolute bottom-4 right-4 z-map-chrome"
-                style={{ animationDelay: staggerDelay(4, MAP_CHROME_STAGGER) }}
+                style={{ animationDelay: staggerDelay(4, MAP_CHROME_STAGGER), ...cornerLift }}
               >
                 <button
                   type="button"
@@ -3736,23 +3743,23 @@ export default function MapPage() {
 
           Phones only — on desktop the rail pill grows into the same summary, in
           the column the rider's eye is already on. */}
-      {!isDesktop && routePair.fromId && routePair.toId && !fareSheet && (
+      {chipShown && (
         <MapFareChip
           // The same resolved pair the desktop rail card names, so both form
           // factors read the endpoints out of one place.
           endpoints={railEndpoints}
           // The selected journey, so the chip agrees with the corridor drawn
           // behind it rather than with whichever route the API listed first.
-          fare={activeJourney}
+          journey={activeJourney}
           hasError={!!fareError}
           isLoading={fareLoading}
-          // Peek, not full: a pair is already drawn, so there is a result to
-          // peek at — the same snap a route resolving in place asks for.
+          // Full: the card already shows what the peek would, so it opens on the route.
           onOpen={() => {
             haptic()
-            openFareSheet('peek')
+            openFareSheet('full')
           }}
           onClear={clearRoute}
+          onHeight={setChipPx}
         />
       )}
 

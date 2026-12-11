@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { ArrowCircleRightIcon, ArrowsDownUpIcon, CaretDownIcon, ClockIcon, MapPinIcon } from '@phosphor-icons/react'
+import { ArrowsDownUpIcon, CaretDownIcon, ClockIcon, MapPinIcon } from '@phosphor-icons/react'
 import { FetchError } from 'utils/fetcher'
 import { formatDepartureLabel } from 'utils/departure-time'
 import { LINE_COLOR_FALLBACK } from '~/components/transit-geometry'
@@ -8,6 +8,7 @@ import { journeysOf } from './journeys'
 import { MODES_LABELS, PAYMENT_METHOD_SHORT_LABELS, WALKING_SHORT_LABELS } from './criteria/labels'
 import CriteriaBar from './criteria/criteria-bar'
 import FareResultCard from './fare-result-card'
+import FoldedPairNames from './folded-pair-names'
 import StationField from './station-field'
 import StationPickerDialog from './station-picker'
 import type { FareQuery } from './use-fare-query'
@@ -90,13 +91,7 @@ function FoldedPair({ query, accent, onOpen }: { query: FareQuery, accent: strin
       className="mt-4 w-full flex items-start gap-3 rounded-xl border-2 border-stone-200/40 bg-stone-100/80 px-4 py-3 text-left cursor-pointer"
     >
       <span className="flex-1 min-w-0">
-        <span className="block font-bold leading-snug text-pretty">{origin.name}</span>
-        <span className="flex items-start gap-1.5 font-bold leading-snug">
-          <span className="h-lh flex items-center shrink-0">
-            <ArrowCircleRightIcon weight="fill" aria-hidden className="w-5 h-5" style={{ color: accent }} />
-          </span>
-          <span className="min-w-0 text-pretty">{destination.name}</span>
-        </span>
+        <FoldedPairNames from={origin.name} to={destination.name} accent={accent} />
         <span className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-slate-500">
           {settings}
           <span className="text-slate-300">·</span>

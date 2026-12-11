@@ -1,89 +1,119 @@
-import { ArrowRightIcon, XIcon } from '@phosphor-icons/react'
+import { useLayoutEffect, useRef } from 'react'
+import { CaretUpIcon, XIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
-import type { FareResult } from '@commute/schemas'
+import type { FareJourney, FareResultRideLeg } from '@commute/schemas'
+import { formatClock, formatDuration, formatRupiah } from 'utils/format'
+import { lineScrim } from 'utils/oklch'
+import { useClock } from '~/hooks/clock'
+import { LINE_COLOR_FALLBACK } from './transit-geometry'
 import type { PickableStation } from './fare-sheet/pickable-station'
-import FareSummary from './fare-summary'
+import FoldedPairNames from './fare-sheet/folded-pair-names'
+import { RideChain, useLegLines } from './fare-sheet/journey-chain'
+import { estimatedDurationOf } from './fare-sheet/journeys'
 
 interface MapFareChipProps {
-  /*
-   * The drawn pair's two ends, or nulls while the fare query is still resolving
-   * them. The same shape MapRailPill takes, from the same `railEndpoints` — the
-   * names live on the resolved stations, not in the points manifest.
-   */
+  // Null while the fare query is still resolving the pair's names.
   endpoints: { from: PickableStation | null, to: PickableStation | null }
-  // The selected journey's total, not necessarily the response's — see
-  // FareSummary.
-  fare: Pick<FareResult, 'totalFare' | 'transferCount'> | null
+  // The selected journey, so the card agrees with the corridor drawn behind it.
+  journey: FareJourney | null
   hasError: boolean
   isLoading: boolean
   onOpen: () => void
   onClear: () => void
+  // The card's height, for the corner buttons above it and the camera's bottom inset.
+  onHeight?: (px: number) => void
 }
 
 /*
- * The drawn route's summary on phones, shown while the fare sheet is closed —
- * the map route gates that, so this stays presentational.
- *
- * It names the pair above the price rather than showing a bare total. A number
- * floating over the map answers "how much" without saying what for, and once a
- * rider has panned away from the highlighted corridor it is the only thing on
- * screen that could tell them which route they are looking at. This is the same
- * job the desktop rail card does with its two endpoint rows, at the size a
- * phone's bottom edge allows: one line, an arrow between the ends, truncated.
- *
- * Pinned bottom-LEFT, in the corner the fare button occupies before a pair is
- * drawn, so the summary appears where the control that produced it was. Centred
- * it had to reserve width for the corner buttons on both sides; left-aligned it
- * only clears the bottom-right pair.
- *
- * The body is tappable, which reverses an earlier decision worth recording. It
- * once linked into /fare, which unmounted the map; that link was removed, and
- * with the map's corner fare button standing by as the way back in, a chip that
- * looked tappable but only repeated the sheet header was a second answer to the
- * same question. The corner button is now hidden whenever this chip is up — the
- * two share the bottom edge and only one may hold it — so the chip is the only
- * route back into the sheet, and being inert would strand the rider with no way
- * to reopen their own result short of re-picking both stations.
- *
- * The X stays a sibling, not a child: nesting a button in a button is invalid,
- * and open and clear are different verbs that must not share a target.
+ * The drawn route on phones while the fare sheet is closed: the OTW sheet's
+ * folded pair and option-row summary as one card, so tapping it opens into the
+ * same things. The only way back into the sheet, so the whole card opens it;
+ * the X is a sibling (open and clear are different verbs).
  */
-export default function MapFareChip({ endpoints, fare, hasError, isLoading, onOpen, onClear }: MapFareChipProps) {
+export default function MapFareChip({ endpoints, journey, hasError, isLoading, onOpen, onClear, onHeight }: MapFareChipProps) {
+  const now = useClock()
+  const legLines = useLegLines()
+  const ref = useRef<HTMLDivElement>(null)
+  const onHeightRef = useRef(onHeight)
+  onHeightRef.current = onHeight
+
+  useLayoutEffect(() => {
+    const node = ref.current
+    if (!node) return
+    const observer = new ResizeObserver(() => onHeightRef.current?.(node.offsetHeight))
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+
+  const rides = journey?.legs.filter((leg): leg is FareResultRideLeg => leg.type === 'RIDE') ?? []
+  const tints = rides.map(ride => legLines(ride)[0]?.color ?? LINE_COLOR_FALLBACK)
+  const accent = tints[0] ?? '#F55875'
+  const boardsAt = rides.find(leg => leg.departureAt)?.departureAt
+  const minutesAway = boardsAt ? Math.floor((Date.parse(boardsAt) - now) / 60000) : null
+  const live = minutesAway !== null && minutesAway < 60
+  const lead = boardsAt
+    ? (minutesAway! <= 0 ? 'Sekarang' : live ? `${minutesAway} mnt lagi` : formatClock(boardsAt))
+    : 'Tanpa jadwal'
+  const duration = journey && (boardsAt && journey.arrivalAt ? formatDuration(boardsAt, journey.arrivalAt) : estimatedDurationOf(journey))
+  const times = boardsAt && journey?.arrivalAt ? `${formatClock(boardsAt)} → ${formatClock(journey.arrivalAt)}` : null
+  const unavailable = hasError || (!isLoading && journey?.totalFare == null)
+
   return (
     <div
-      className={clsx(
-        'map-chrome-enter absolute bottom-4 left-4 z-map-chrome',
-        // Clears the bottom-right recenter/attribution pair: two 44px buttons,
-        // their 1rem margin, and a gap between them and this.
-        'max-w-[calc(100%-8.5rem)] rounded-2xl bg-white/90 backdrop-blur shadow-lg',
-        'flex items-center'
-      )}
+      ref={ref}
+      className="map-chrome-enter absolute inset-x-3 bottom-3 z-map-chrome rounded-3xl bg-white shadow-xl overflow-hidden"
     >
-      <button
-        type="button"
-        onClick={onOpen}
-        aria-label="Buka rincian tarif"
-        className="flex flex-col items-start gap-0.5 pl-4 pr-1 py-2 min-w-0 cursor-pointer rounded-l-2xl transition-transform duration-150 ease-out active:scale-[0.99]"
-      >
-        {/*
-          * Held at a fixed height while the names resolve, so the price below
-          * does not jump up and back down as they land.
-          */}
-        <span className="flex items-center gap-1 min-w-0 max-w-full h-4 text-xs font-semibold text-slate-500">
-          <span className="truncate">{endpoints.from?.name ?? '...'}</span>
-          <ArrowRightIcon weight="bold" aria-hidden className="w-3 h-3 shrink-0" />
-          <span className="truncate">{endpoints.to?.name ?? '...'}</span>
-        </span>
-        <FareSummary fare={fare} hasError={hasError} isLoading={isLoading} />
-      </button>
-      <button
-        type="button"
-        onClick={onClear}
-        aria-label="Hapus rute dari peta"
-        className="rounded-full flex items-center justify-center w-9 h-9 mr-1.5 ml-0.5 text-slate-700 hover:bg-slate-100 cursor-pointer shrink-0 transition-[background-color,transform] duration-150 ease active:scale-95"
-      >
-        <XIcon weight="bold" className="w-4 h-4" />
-      </button>
+      <div aria-hidden className="h-1.5" style={{ background: lineScrim(tints.length ? tints : [accent]) }} />
+      <div className="px-4 pt-2 pb-3 flex flex-col gap-2">
+        <div className="flex items-start gap-2">
+          <button type="button" onClick={onOpen} aria-label="Lihat rute" className="flex-1 min-w-0 pt-1 text-left cursor-pointer">
+            {/* Held at a line's height while the names resolve, so nothing below jumps. */}
+            {endpoints.from && endpoints.to
+              ? <FoldedPairNames from={endpoints.from.name} to={endpoints.to.name} accent={accent} />
+              : <span className="block h-12 w-40 animate-pulse rounded-lg bg-slate-200" />}
+          </button>
+          <button
+            type="button"
+            onClick={onClear}
+            aria-label="Hapus rute dari peta"
+            className="rounded-full flex items-center justify-center w-9 h-9 text-slate-600 hover:bg-slate-100 cursor-pointer shrink-0 transition-[background-color,transform] duration-150 ease active:scale-95"
+          >
+            <XIcon weight="bold" className="w-4 h-4" />
+          </button>
+        </div>
+
+        <button type="button" onClick={onOpen} tabIndex={-1} aria-hidden className="flex items-end gap-3 text-left cursor-pointer">
+          {isLoading
+            ? <span className="h-12 w-full animate-pulse rounded-lg bg-slate-200" />
+            : unavailable
+              ? <span className="text-sm text-slate-500">Tarif tidak tersedia</span>
+              : (
+                  <>
+                    <span className="flex-1 min-w-0">
+                      <span className={clsx('block text-2xl font-bold tabular-nums leading-tight', live && 'text-emerald-700')}>{lead}</span>
+                      <span className="block text-sm font-semibold text-slate-500 tabular-nums truncate">
+                        {[times, duration].filter(Boolean).join(' · ')}
+                      </span>
+                    </span>
+                    {journey && (
+                      <span className="shrink-0 flex flex-col items-end gap-1">
+                        <RideChain journey={journey} />
+                        <span className="text-sm font-bold text-slate-700">{formatRupiah(journey.totalFare!)}</span>
+                      </span>
+                    )}
+                  </>
+                )}
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpen}
+          className="mt-1 rounded-full bg-stone-100 py-2.5 flex items-center justify-center gap-1.5 text-sm font-bold text-slate-700 cursor-pointer transition-transform duration-150 ease-out active:scale-[0.99]"
+        >
+          <CaretUpIcon weight="bold" aria-hidden className="w-4 h-4" />
+          Lihat rute
+        </button>
+      </div>
     </div>
   )
 }
