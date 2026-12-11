@@ -13,6 +13,7 @@ import { buildFarePath } from 'utils/fare-url'
 import { haptic } from 'utils/haptics'
 import { LIST_STAGGER, staggerDelay } from 'utils/stagger'
 import FarePanel from '~/components/fare-sheet/fare-panel'
+import CriteriaBar from '~/components/fare-sheet/criteria/criteria-bar'
 import { resolveStationId } from '~/components/fare-sheet/pickable-station'
 import SaveRouteButton from '~/components/fare-sheet/save-route-button'
 import { useFareQuery } from '~/components/fare-sheet/use-fare-query'
@@ -590,6 +591,7 @@ export default function SearchContent({ title, closeButton }: Props) {
                   onCancel={handleCancelArm}
                   onSwap={handleSwap}
                   onClose={handleExitRoute}
+                  footer={showAnswer ? <CriteriaBar criteria={fareQuery.criteria} onChange={fareQuery.setCriteria} attached /> : undefined}
                 />
               )
             : (
@@ -646,7 +648,8 @@ export default function SearchContent({ title, closeButton }: Props) {
 
       {showAnswer
         ? (
-            <div className="px-4 pb-4 max-w-3xl mx-auto">
+            // The sticky header's padding already spaces the answer from the card.
+            <div className="px-4 pb-4 max-w-3xl mx-auto *:first:mt-0">
               <FarePanel
                 query={fareQuery}
                 fields={false}
@@ -698,8 +701,7 @@ export default function SearchContent({ title, closeButton }: Props) {
                       {routeMode && visibleHistory.length === 0
                         ? (
                             <p className="mt-4 px-8 max-w-3xl mx-auto text-sm text-slate-500">
-                              Ketik nama stasiun
-                              {armed === 'origin' ? 'asal' : 'tujuan'}
+                              {`Ketik nama stasiun ${armed === 'origin' ? 'asal' : 'tujuan'}`}
                             </p>
                           )
                         : null}

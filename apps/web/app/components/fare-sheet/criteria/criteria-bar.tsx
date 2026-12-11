@@ -63,8 +63,8 @@ type OpenCriterion = 'all' | 'departure' | null
  * least walk / cheapest", and each of those is another chip here rather than a
  * redesign.
  *
- * Attached, it is the Dari/Ke card's bottom row; alone (the search page), it
- * is its own box at the panel's edge.
+ * Attached, it is the Dari/Ke card's bottom row; alone (the map's rail pill),
+ * it is its own box.
  */
 export default function CriteriaBar({ criteria, onChange, attached = false }: Props) {
   const [open, setOpen] = useState<OpenCriterion>(null)

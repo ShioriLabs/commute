@@ -28,8 +28,8 @@ interface Props {
   openOnDetail?: boolean
   /*
    * Whether to draw the Dari/Ke card and its "pick both" hint. The search page
-   * turns this off: its selector replaces the search bar in the sticky header,
-   * and it only shows this panel once both ends are set.
+   * turns this off: its selector, criteria attached, replaces the search bar in
+   * the sticky header, and it only shows this panel once both ends are set.
    */
   fields?: boolean
   // Replaces the "pick both" hint while the pair is incomplete.
@@ -113,8 +113,6 @@ export default function FarePanel({
     closePicker,
     handleSelect,
     pickableStations,
-    criteria,
-    setCriteria,
     fare,
     error,
     isLoading
@@ -131,26 +129,24 @@ export default function FarePanel({
 
   return (
     <>
-      {!fields
-        ? <CriteriaBar criteria={criteria} onChange={setCriteria} />
-        : paired && !unfolded
-          ? <FoldedPair query={query} accent={accent} onOpen={() => setUnfolded(true)} />
-          : (
-              <>
-                <FareFields query={query} />
-                {paired
-                  ? (
-                      <button
-                        type="button"
-                        onClick={() => setUnfolded(false)}
-                        className="mt-2 w-full flex justify-center text-xs font-bold text-slate-500 cursor-pointer"
-                      >
-                        Lipat
-                      </button>
-                    )
-                  : null}
-              </>
-            )}
+      {fields && (paired && !unfolded
+        ? <FoldedPair query={query} accent={accent} onOpen={() => setUnfolded(true)} />
+        : (
+            <>
+              <FareFields query={query} />
+              {paired
+                ? (
+                    <button
+                      type="button"
+                      onClick={() => setUnfolded(false)}
+                      className="mt-2 w-full flex justify-center text-xs font-bold text-slate-500 cursor-pointer"
+                    >
+                      Lipat
+                    </button>
+                  )
+                : null}
+            </>
+          ))}
 
       {fields && (!origin || !destination) ? (empty ?? <PickBothHint />) : null}
 
