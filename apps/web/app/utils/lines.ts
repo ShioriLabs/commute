@@ -33,6 +33,14 @@ export function sortLinesForDisplay(lines: readonly Line[], operator?: string): 
     .sort((a, b) => compareTJLineCode(a.lineCode, b.lineCode))
 }
 
+// A list that may span operators (a hub): other lines keep their order, TJ corridors follow in corridor order.
+export function sortMixedLinesForDisplay<T extends { lineCode: string, operator: string }>(lines: readonly T[]): T[] {
+  const tj = lines
+    .filter(line => line.operator === 'TJ' && !HIDDEN_TJ_CODES.has(line.lineCode))
+    .sort((a, b) => compareTJLineCode(a.lineCode, b.lineCode))
+  return [...lines.filter(line => line.operator !== 'TJ'), ...tj]
+}
+
 /*
  * Same ordering, for the operator-qualified line keys (`TJ:6A`) that responses
  * now carry. Sorting before resolution means a list still orders correctly while

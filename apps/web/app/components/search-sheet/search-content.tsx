@@ -21,6 +21,7 @@ import { journeysOf } from '~/components/fare-sheet/journeys'
 import { useLines } from '~/hooks/use-lines'
 import SearchableItem, { SEARCH_BOX } from './searchable-item'
 import LineRoundel from '~/components/line-roundel'
+import { sortMixedLinesForDisplay } from '~/utils/lines'
 import FoldedPairNames from '~/components/fare-sheet/folded-pair-names'
 import { LINE_COLOR_FALLBACK } from '~/components/transit-geometry'
 import RouteSelector, { type RouteEnd } from './route-selector'
@@ -63,7 +64,7 @@ function PinnedRail({ ids, searchables, onClick }: { ids: string[], searchables:
       </SectionHeading>
       <ul className="mt-2 px-4 scroll-px-4 flex gap-2 overflow-x-auto snap-x">
         {saved.map((searchable) => {
-          const lines = searchable.type === 'LINE' ? [searchable.line] : searchable.lines
+          const lines = searchable.type === 'LINE' ? [searchable.line] : sortMixedLinesForDisplay(searchable.lines)
           return (
             <li key={searchable.to} className="shrink-0 snap-start">
               <Link

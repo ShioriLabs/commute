@@ -6,6 +6,8 @@ import clsx from 'clsx'
 import { LIST_STAGGER, staggerDelay } from 'utils/stagger'
 import HighlightMatch from '~/components/highlight-match'
 import LineRoundel from '~/components/line-roundel'
+import { roundelList } from '~/components/station-roundels'
+import { sortMixedLinesForDisplay } from '~/utils/lines'
 
 interface Props {
   // The resolved union: useSearchables swaps each entry's line keys for the
@@ -70,7 +72,7 @@ export default memo(function SearchableItem({
   const stationId = searchable.type === 'STATION' ? searchable.data?.['station-id'] : undefined
 
   // Marks sit under the name rather than beside it: a hub can carry a dozen lines.
-  const marks = lineBody ? [lineBody] : lines
+  const marks = lineBody ? [lineBody] : sortMixedLinesForDisplay(lines)
   const content = (
     <span className="flex flex-col gap-1 min-w-0">
       <span className="font-bold leading-tight">
@@ -79,9 +81,9 @@ export default memo(function SearchableItem({
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {marks.length > 0
           ? (
-              <ul className="flex flex-row gap-1 flex-wrap">
-                {marks.map(line => (
-                  <li key={line.lineCode} className="flex">
+              <ul className={roundelList(marks.length, 'SM').list}>
+                {marks.map((line, index) => (
+                  <li key={line.lineCode} {...roundelList(marks.length, 'SM').item(index)}>
                     {/* Read off the line itself, not the entry: a hub spans operators and carries none. */}
                     <LineRoundel size="SM" code={line.lineCode} color={line.colorCode} operator={line.operator} />
                     <span className="sr-only">{line.name}</span>

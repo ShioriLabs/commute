@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compareTJLineCode, deprioritizeLines, sortLineKeysForDisplay } from './lines'
+import { compareTJLineCode, deprioritizeLines, sortLineKeysForDisplay, sortMixedLinesForDisplay } from './lines'
 
 describe('compareTJLineCode', () => {
   it('orders corridors by number before letter suffix', () => {
@@ -76,5 +76,23 @@ describe('deprioritizeLines', () => {
   it('leaves other stations alone', () => {
     expect(deprioritizeLines(['KCI:C', 'KCI:B'], id, 'KCI', 'MRI')).toEqual(['KCI:C', 'KCI:B'])
     expect(deprioritizeLines(['KCI:C', 'KCI:B'], id, 'KCI', undefined)).toEqual(['KCI:C', 'KCI:B'])
+  })
+})
+
+describe('sortMixedLinesForDisplay', () => {
+  const line = (operator: string, lineCode: string) => ({ operator, lineCode })
+
+  it('orders TJ corridors by family, with L13E inside 13', () => {
+    const codes = sortMixedLinesForDisplay(['13E', '4D', '6', 'L13E', '6A'].map(code => line('TJ', code))).map(l => l.lineCode)
+    expect(codes).toEqual(['4D', '6', '6A', '13E', 'L13E'])
+  })
+
+  it('keeps other operators first and in their given order', () => {
+    const sorted = sortMixedLinesForDisplay([line('KCI', 'C'), line('TJ', '6B'), line('MRTJ', 'M'), line('TJ', '1')])
+    expect(sorted.map(l => `${l.operator}:${l.lineCode}`)).toEqual(['KCI:C', 'MRTJ:M', 'TJ:1', 'TJ:6B'])
+  })
+
+  it('drops the seasonal PRJ shuttles', () => {
+    expect(sortMixedLinesForDisplay([line('TJ', 'PRJ2'), line('TJ', '2')]).map(l => l.lineCode)).toEqual(['2'])
   })
 })
