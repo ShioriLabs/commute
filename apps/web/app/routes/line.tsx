@@ -1,6 +1,5 @@
 import type { Route } from './+types/line'
-import { useCallback, useEffect, useMemo } from 'react'
-import { useNavigate, useNavigationType } from 'react-router'
+import { useEffect, useMemo } from 'react'
 import useSWR from 'swr'
 import type { StandardResponse } from '@schema/response'
 import type { LineDetail } from '@commute/schemas'
@@ -12,6 +11,7 @@ import LineRoundel from '~/components/line-roundel'
 import EmptyState from '~/components/empty-state'
 import { useNetworkStatus } from '~/hooks/network'
 import { linePageDescription, linePageTitle } from '~/lib/page-titles'
+import { usePageClose } from '~/hooks/page-close'
 
 const swrConfig = {
   dedupingInterval: import.meta.env.DEV ? 0 : 60 * 60 * 1000,
@@ -42,8 +42,6 @@ export default function LinePage({ params }: Route.ComponentProps) {
   )
   const { data, error, isLoading, mutate } = useSWR<StandardResponse<LineDetail>>(url, fetcher, swrConfig)
   const networkStatus = useNetworkStatus()
-  const navigationType = useNavigationType()
-  const navigate = useNavigate()
 
   const detail = data?.data
   const summary = useMemo(() => (detail ? lineSummary(detail) : null), [detail])
@@ -52,13 +50,7 @@ export default function LinePage({ params }: Route.ComponentProps) {
     if (detail) document.title = linePageTitle(detail.operator.code, detail.line.lineCode, detail.line.name)
   }, [detail])
 
-  const handleBackButton = useCallback(() => {
-    if (navigationType === 'POP') {
-      navigate('/')
-    } else {
-      history.back()
-    }
-  }, [navigationType, navigate])
+  const handleBackButton = usePageClose('/')
 
   return (
     <div className="bg-white w-full min-h-screen">

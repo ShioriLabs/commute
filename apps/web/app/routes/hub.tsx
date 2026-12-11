@@ -1,6 +1,6 @@
 import type { Route } from './+types/hub'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate, useNavigationType, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { HUB_KIND_LABEL } from '@commute/constants'
 import HubContent, { HubContentSkeleton, HubPlaceContent, useHub } from '~/components/hub-content'
 import { HubMemberSummary, HubPlaceTitle, useHubSelection } from '~/components/hub-switcher'
@@ -9,6 +9,7 @@ import PageHeader, { PAGE_BAR_PX } from '~/components/page-header'
 import { useLines } from '~/hooks/use-lines'
 import { sortLineKeysForDisplay } from '~/utils/lines'
 import { hubPageDescription, hubPageTitle } from '~/lib/page-titles'
+import { usePageClose } from '~/hooks/page-close'
 
 // A route-param title rather than a "loading" placeholder: the SPA shell's
 // crawler-rewritten title is replaced on hydration, and the real name only
@@ -27,8 +28,6 @@ export function meta({ params }: Route.MetaArgs) {
 
 export default function HubPage({ params }: Route.ComponentProps) {
   const { hub, isLoading } = useHub(params.slug)
-  const navigationType = useNavigationType()
-  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
 
   /*
@@ -63,13 +62,7 @@ export default function HubPage({ params }: Route.ComponentProps) {
     if (hub?.name) document.title = hubPageTitle(hub.name, hub.kind)
   }, [hub?.name, hub?.kind])
 
-  const handleBackButton = useCallback(() => {
-    if (navigationType === 'POP') {
-      navigate('/')
-    } else {
-      history.back()
-    }
-  }, [navigationType, navigate])
+  const handleBackButton = usePageClose('/')
 
   return (
     <div className="bg-white w-full min-h-screen" style={{ '--station-sticky-top': `${PAGE_BAR_PX}px` } as React.CSSProperties}>

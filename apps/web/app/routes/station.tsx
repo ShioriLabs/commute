@@ -1,11 +1,11 @@
 import type { Route } from './+types/station'
-import { useCallback, useEffect } from 'react'
-import { useNavigate, useNavigationType } from 'react-router'
+import { useEffect } from 'react'
 import StationContent, { useStationDensity, useStationHeader } from '~/components/station-content'
 import DensityBadge from '~/components/density-badge'
 import PageHeader, { PAGE_BAR_PX } from '~/components/page-header'
 import { StationRoundels, useStationLines } from '~/components/station-roundels'
 import { stationPageDescription, stationPageTitle } from '~/lib/page-titles'
+import { usePageClose } from '~/hooks/page-close'
 
 // A route-param title rather than a "loading" placeholder: the SPA shell's
 // crawler-rewritten title is replaced on hydration, and the real name only
@@ -26,8 +26,6 @@ export function meta({ params }: Route.MetaArgs) {
 export default function StationPage({ params }: Route.ComponentProps) {
   const { header } = useStationHeader(params.operator, params.code)
   const densityRange = useStationDensity(params.operator, params.code)
-  const navigationType = useNavigationType()
-  const navigate = useNavigate()
 
   useEffect(() => {
     if (header.isLoading || !header.stationId) return
@@ -37,13 +35,7 @@ export default function StationPage({ params }: Route.ComponentProps) {
     }
   }, [header.isLoading, header.name, params.operator, params.code])
 
-  const handleBackButton = useCallback(() => {
-    if (navigationType === 'POP') {
-      navigate('/')
-    } else {
-      history.back()
-    }
-  }, [navigationType, navigate])
+  const handleBackButton = usePageClose('/')
 
   const lines = useStationLines(params.operator, params.code, header.lines)
 

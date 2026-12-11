@@ -1,6 +1,5 @@
 import type { Route } from './+types/timetable'
-import { useCallback, useEffect } from 'react'
-import { useNavigate, useNavigationType } from 'react-router'
+import { useEffect } from 'react'
 import { useStationHeader } from '~/components/station-content'
 import TimetableContent from '~/components/timetable-content'
 import PageHeader, { PAGE_BAR_PX } from '~/components/page-header'
@@ -8,6 +7,7 @@ import LineRoundel from '~/components/line-roundel'
 import { useLines } from '~/hooks/use-lines'
 import { deprioritizeLines, sortLineKeysForDisplay } from '~/utils/lines'
 import { stationPageDescription, timetablePageTitle } from '~/lib/page-titles'
+import { usePageClose } from '~/hooks/page-close'
 
 // A route-param title rather than a "loading" placeholder: the SPA shell's
 // crawler-rewritten title is replaced on hydration, and the real name only
@@ -28,8 +28,6 @@ export function meta({ params }: Route.MetaArgs) {
 export default function TimetablePage({ params }: Route.ComponentProps) {
   const { header } = useStationHeader(params.operator, params.code)
   const { lines: resolveLines } = useLines()
-  const navigationType = useNavigationType()
-  const navigate = useNavigate()
 
   useEffect(() => {
     if (header.isLoading) return
@@ -38,13 +36,7 @@ export default function TimetablePage({ params }: Route.ComponentProps) {
     }
   }, [header.isLoading, header.name, params.operator, params.code])
 
-  const handleBackButton = useCallback(() => {
-    if (navigationType === 'POP') {
-      navigate(`/stations/${params.operator}/${params.code}`)
-    } else {
-      history.back()
-    }
-  }, [navigationType, navigate, params.operator, params.code])
+  const handleBackButton = usePageClose(`/stations/${params.operator}/${params.code}`)
 
   const lines = resolveLines(deprioritizeLines(sortLineKeysForDisplay(header.lines, params.operator), key => key, params.operator, params.code))
   const roundels = (size: 'SM' | 'MD') => lines.length > 0 && (
