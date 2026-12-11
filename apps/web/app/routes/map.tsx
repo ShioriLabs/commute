@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link, useNavigate, useNavigationType, useSearchParams } from 'react-router'
 import { XIcon, InfoIcon, CornersInIcon, NavigationArrowIcon } from '@phosphor-icons/react'
 import useSWR from 'swr'
@@ -144,6 +144,7 @@ const FLOATING_HEADER_FALLBACK_PX = 104
 // the peek. Fixed rather than measured: one row of fixed buttons, needed
 // before the sheet has rendered.
 const DOCK_RESERVE_PX = 8
+const DOCK_PILL_PX = 48
 /*
  * How far the route pill sits below where it rides to. At rest its centre is
  * 16px (bottom-4) plus half its 44px height above the viewport's foot; on a
@@ -948,6 +949,15 @@ export default function MapPage() {
   const chipDragRef = useRef<{ startY: number, live: boolean, last: [number, number] | null } | null>(null)
   const [chipDragging, setChipDragging] = useState(false)
   const [chipGhosted, setChipGhosted] = useState(false)
+  // The fare sheet's save/share pills, rising from the chip, knock the corner buttons out as they reach them.
+  const cornerRef = useRef<HTMLDivElement>(null)
+  const [cornerKnocked, setCornerKnocked] = useState(false)
+  const handleFareFrame = useCallback((heightPx: number, _progress: number, dockCentreY: number | null) => {
+    const corner = cornerRef.current?.getBoundingClientRect()
+    if (!corner) return
+    const top = dockCentreY !== null ? dockCentreY - DOCK_PILL_PX / 2 : window.innerHeight - heightPx
+    setCornerKnocked(top < corner.bottom)
+  }, [])
   useEffect(() => {
     setChipInstant(false)
   }, [routePair.fromId, routePair.toId])
@@ -1883,7 +1893,13 @@ export default function MapPage() {
   // Card height plus its 12px margin; the constant only until the first measure.
   const chipClearancePx = chipPx > 0 ? chipPx + 12 : CHIP_CLEARANCE_PX
   // Corner buttons ride above the card: its top edge plus an 8px gap.
-  const cornerLift = chipShown && chipPx > 0 ? { bottom: chipPx + 12 + 8 } : undefined
+  // Held while the sheet is open from the chip, so a swipe back down brings them back in place.
+  const cornerLift = (chipShown || chipRects) && chipPx > 0 ? { bottom: chipPx + 12 + 8 } : undefined
+  // filter and scale, as the enter animation holds opacity and transform.
+  const cornerKnock: CSSProperties = {
+    transition: 'filter 200ms var(--ease-ios-spring), scale 200ms var(--ease-ios-spring)',
+    ...(cornerKnocked && { filter: 'opacity(0)', scale: '0.9', pointerEvents: 'none' })
+  }
   const clampInsetT = floatingHeaderOpen ? (floatingHeaderPx || FLOATING_HEADER_FALLBACK_PX) : 0
   // Station and hub sheets dock their actions above the peek, the fare sheet
   // once it has a pair; the line sheet doesn't.
@@ -3462,7 +3478,7 @@ export default function MapPage() {
             <>
               <div
                 className="map-chrome-enter absolute bottom-4 right-16 z-map-chrome"
-                style={{ animationDelay: staggerDelay(2, MAP_CHROME_STAGGER), ...cornerLift }}
+                style={{ animationDelay: staggerDelay(2, MAP_CHROME_STAGGER), ...cornerLift, ...cornerKnock }}
               >
                 <button
                   type="button"
@@ -3539,8 +3555,9 @@ export default function MapPage() {
               )}
 
               <div
+                ref={cornerRef}
                 className="map-chrome-enter absolute bottom-4 right-4 z-map-chrome"
-                style={{ animationDelay: staggerDelay(4, MAP_CHROME_STAGGER), ...cornerLift }}
+                style={{ animationDelay: staggerDelay(4, MAP_CHROME_STAGGER), ...cornerLift, ...cornerKnock }}
               >
                 <button
                   type="button"
@@ -3867,6 +3884,7 @@ export default function MapPage() {
             ? <MapFareChipGhost rects={chipRects} criteria={fareQuery.criteria} endpoints={railEndpoints} journey={activeJourney} hasError={!!fareError} isLoading={fareLoading} />
             : undefined}
           externalDragRef={externalDragRef}
+          onFrame={handleFareFrame}
           query={fareQuery}
           /*
            * Phones only, now — every remaining opener is behind a !isDesktop
@@ -3887,6 +3905,7 @@ export default function MapPage() {
             // Closed back into the chip: it reappears where the ghost already stands.
             setChipInstant(!!chipRects)
             setChipRects(null)
+            setCornerKnocked(false)
           }}
         />
 

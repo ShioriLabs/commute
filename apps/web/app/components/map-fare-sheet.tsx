@@ -17,6 +17,7 @@ interface MapFareSheetProps {
   morphFrom?: ReactNode
   // A drag begun on that chip, driving this sheet's height.
   externalDragRef?: MutableRefObject<ExternalDrag | null>
+  onFrame?: (heightPx: number, progress: number, dockCentreY: number | null) => void
   // Snap this opening lands on.
   initialSnap?: 'peek' | 'full'
   /*
@@ -94,6 +95,7 @@ export default function MapFareSheet({
   initialSnap,
   morphFrom,
   externalDragRef,
+  onFrame,
   query,
   selectedIndex,
   onSelectIndex,
@@ -129,6 +131,7 @@ export default function MapFareSheet({
       open={open}
       morphFrom={morphFrom}
       externalDragRef={externalDragRef}
+      onFrame={onFrame}
       initialSnap={initialSnap}
       onDismissStart={onDismissStart}
       onClose={onClose}
