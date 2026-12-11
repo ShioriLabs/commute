@@ -13,23 +13,23 @@ import { dayLabel, formatHeadway, serviceHoursLabel } from './index'
  */
 describe('formatHeadway', () => {
   it('rounds to whole minutes and marks the value as approximate', () => {
-    expect(formatHeadway(420)).toBe('Setiap ~7 menit')
-    expect(formatHeadway(600)).toBe('Setiap ~10 menit')
+    expect(formatHeadway(420)).toBe('tiap ~7 mnt')
+    expect(formatHeadway(600)).toBe('tiap ~10 mnt')
   })
 
   it('renders the clamped floor in the same form, not a special one', () => {
     // 120s is the generator's floor and ~37% of TJ pairs sit on it. It reads as
     // "about two minutes" rather than a bound the data cannot support.
-    expect(formatHeadway(120)).toBe('Setiap ~2 menit')
+    expect(formatHeadway(120)).toBe('tiap ~2 mnt')
   })
 
   it('never rounds down to zero minutes', () => {
-    expect(formatHeadway(20)).toBe('Setiap ~1 menit')
+    expect(formatHeadway(20)).toBe('tiap ~1 mnt')
   })
 
   it('rounds to nearest, not down', () => {
-    expect(formatHeadway(170)).toBe('Setiap ~3 menit') // 2.83 min
-    expect(formatHeadway(146)).toBe('Setiap ~2 menit') // 2.43 min
+    expect(formatHeadway(170)).toBe('tiap ~3 mnt') // 2.83 min
+    expect(formatHeadway(146)).toBe('tiap ~2 mnt') // 2.43 min
   })
 
   // House style: no trailing period on the last sentence of UI prose.
@@ -71,7 +71,7 @@ describe('dayLabel', () => {
 
 describe('serviceHoursLabel', () => {
   it('names the corridor window, never a last bus', () => {
-    expect(serviceHoursLabel({ start: '05:00', end: '22:00' })).toBe('operasional 05.00–22.00')
+    expect(serviceHoursLabel({ start: '05:00', end: '22:00' })).toBe('05.00–22.00')
   })
 
   it('says 24 jam only when the source says so', () => {
