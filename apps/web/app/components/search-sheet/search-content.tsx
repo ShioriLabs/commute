@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { getForegroundColor, getTintFromColor } from 'utils/colors'
+import { getTintFromColor } from 'utils/colors'
 import { filterBestTier, keywordScore, popularityTerm, SCORE_THRESHOLD } from 'utils/fuzzy-match'
 import type { Searchable } from '@commute/schemas'
 import { useSearchables } from '~/hooks/use-searchables'
-import { ArrowRightIcon, CaretRightIcon, MagnifyingGlassIcon, NavigationArrowIcon, PencilSimpleIcon, PushPinIcon, XCircleIcon } from '@phosphor-icons/react'
+import { CaretRightIcon, MagnifyingGlassIcon, NavigationArrowIcon, PencilSimpleIcon, PushPinIcon, XCircleIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
 import { clearHistory, mergeHistory, readRecentRoutes, readRecents, recordRecent, type HistoryItem, type RecentEntry, type RecentRoute } from 'utils/recents'
 import { entryKey, isSavedRoute, readSavedEntries, readSavedStations, toggleSavedRoute, toggleSavedStation } from 'utils/saved-stations'
@@ -17,7 +17,10 @@ import CriteriaBar from '~/components/fare-sheet/criteria/criteria-bar'
 import { resolveStationId } from '~/components/fare-sheet/pickable-station'
 import SaveRouteButton from '~/components/fare-sheet/save-route-button'
 import { useFareQuery } from '~/components/fare-sheet/use-fare-query'
-import SearchableItem from './searchable-item'
+import SearchableItem, { SEARCH_BOX } from './searchable-item'
+import LineRoundel from '~/components/line-roundel'
+import FoldedPairNames from '~/components/fare-sheet/folded-pair-names'
+import { LINE_COLOR_FALLBACK } from '~/components/transit-geometry'
 import RouteSelector, { type RouteEnd } from './route-selector'
 
 // Resolves mixed station/hub entries against the prebuilt index (already
@@ -42,47 +45,58 @@ function useResolved(items: RecentEntry[], searchables: Searchable[]) {
 
 const asStations = (ids: string[]): RecentEntry[] => ids.map(id => ({ type: 'STATION', id }))
 
-// Pinned stations as shortcut pills under the field, TfL Go style. Tinted from
-// each station's first line, like every other line-bearing surface. The
-// trailing pencil goes to the settings page, the one place pins are reordered.
-function SavedChips({ ids, searchables, onClick }: { ids: string[], searchables: Searchable[], onClick: (e: React.MouseEvent<HTMLAnchorElement>) => void }) {
+// Pinned stations as a sideways row of tiles, tinted from each station's first line.
+// The pencil goes to the settings page, the one place pins are reordered.
+function PinnedRail({ ids, searchables, onClick }: { ids: string[], searchables: Searchable[], onClick: (e: React.MouseEvent<HTMLAnchorElement>) => void }) {
   const entries = useMemo(() => asStations(ids), [ids])
   const saved = useResolved(entries, searchables)
   if (saved.length === 0) return null
 
   return (
-    <ul className="mt-3 flex flex-row flex-wrap gap-2">
-      {saved.map((searchable) => {
-        const line = searchable.type === 'LINE' ? searchable.line : searchable.lines[0]
-        const stationId = searchable.data?.['station-id']
-        return (
-          <li key={searchable.to}>
-            <Link
-              to={searchable.to}
-              onClick={onClick}
-              data-station-id={stationId}
-              className="flex items-center gap-1.5 text-sm font-bold px-3 py-1.5 rounded-full"
-              style={line
-                ? { backgroundColor: getTintFromColor(line.colorCode, 0.2, 'light'), color: line.colorCode }
-                : undefined}
-              replace
-            >
-              <PushPinIcon weight="fill" className="w-4 h-4" />
-              <span className={line ? 'text-slate-900' : undefined}>{searchable.title}</span>
-            </Link>
-          </li>
-        )
-      })}
-      <li>
-        <Link
-          to="/settings/saved-stations"
-          aria-label="Atur stasiun yang di-pin"
-          className="flex items-center justify-center h-full px-3.5 py-1.5 rounded-full bg-stone-100/80 text-slate-700"
-        >
+    <article className="mt-6 max-w-3xl mx-auto">
+      <SectionHeading title="Disimpan">
+        <Link to="/settings/saved-stations" aria-label="Atur yang disimpan" className="-m-2 p-2 text-slate-500">
           <PencilSimpleIcon weight="bold" className="w-4 h-4" />
         </Link>
-      </li>
-    </ul>
+      </SectionHeading>
+      <ul className="mt-2 px-4 scroll-px-4 flex gap-2 overflow-x-auto snap-x">
+        {saved.map((searchable) => {
+          const lines = searchable.type === 'LINE' ? [searchable.line] : searchable.lines
+          return (
+            <li key={searchable.to} className="shrink-0 snap-start">
+              <Link
+                to={searchable.to}
+                onClick={onClick}
+                data-station-id={searchable.data?.['station-id']}
+                className="w-36 h-24 rounded-xl p-3 flex flex-col justify-between"
+                style={{ backgroundColor: lines[0] ? getTintFromColor(lines[0].colorCode, 0.15, 'light') : 'var(--color-stone-100)' }}
+                replace
+              >
+                <span className="font-bold leading-tight line-clamp-2">{searchable.title}</span>
+                <span className="flex items-center gap-1">
+                  {lines.slice(0, PIN_ROUNDELS).map(line => (
+                    <LineRoundel key={line.lineCode} size="SM" code={line.lineCode} color={line.colorCode} operator={line.operator} />
+                  ))}
+                  {lines.length > PIN_ROUNDELS ? <span className="text-xs font-bold text-slate-500">{`+${lines.length - PIN_ROUNDELS}`}</span> : null}
+                </span>
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+    </article>
+  )
+}
+
+const PIN_ROUNDELS = 4
+
+// A section's small title, its text lined up with the text inside the boxes below.
+function SectionHeading({ title, children }: { title: string, children?: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between px-8">
+      <h2 className="text-sm font-bold text-slate-500">{title}</h2>
+      {children}
+    </div>
   )
 }
 
@@ -147,7 +161,7 @@ function HistoryList({
         const from = byId.get(`STATION:${item.route.from}`)
         const to = byId.get(`STATION:${item.route.to}`)
         if (!from || !to) continue
-        resolved.push({ kind: 'route', route: item.route, from: from.title, to: to.title })
+        resolved.push({ kind: 'route', route: item.route, from, to })
       }
     }
     return resolved
@@ -157,14 +171,13 @@ function HistoryList({
   const picking = pickableIds !== null
 
   return (
-    <article className="mt-4 max-w-3xl mx-auto">
-      <div className="flex items-center justify-between px-8">
-        <h1 className="text-sm font-bold text-slate-500">Terakhir dicari</h1>
+    <article className="mt-6 max-w-3xl mx-auto">
+      <SectionHeading title="Terakhir Dicari">
         <button type="button" onClick={onClear} className="text-sm font-bold text-[#F55875] cursor-pointer">
           Hapus
         </button>
-      </div>
-      <ul className="mt-1">
+      </SectionHeading>
+      <ul className={`mt-2 mx-4 ${SEARCH_BOX}`}>
         {rows.map((row, index) => {
           if (row.kind === 'place') {
             const { searchable } = row
@@ -187,28 +200,27 @@ function HistoryList({
 
           const { route, from, to } = row
           const saved = savedRouteKeys.has(entryKey({ type: 'ROUTE', from: route.from, to: route.to }))
-          const label = `${from} ke ${to}`
+          const label = `${from.title} ke ${to.title}`
+          const accent = (from.type === 'LINE' ? from.line : from.lines[0])?.colorCode ?? LINE_COLOR_FALLBACK
           // Same row frame as SearchableItem, so the two kinds read as one list.
           return (
             <li
               key={`route:${route.from}>${route.to}`}
-              className="search-result-enter relative flex items-center ps-8 pe-4 after:absolute after:bottom-0 after:left-8 after:right-0 after:h-px after:bg-stone-200/70 last:after:hidden"
+              className="search-result-enter flex items-center ps-4 pe-2"
               style={{ animationDelay: staggerDelay(index, LIST_STAGGER) }}
             >
               <button
                 type="button"
                 onClick={() => onRouteFill(route)}
                 aria-label={`Cek rute ${label}`}
-                className="flex-1 min-w-0 py-3 min-h-16 flex items-center gap-2 font-bold text-lg leading-tight text-left cursor-pointer"
+                className="flex-1 min-w-0 py-2.5 min-h-14 text-left cursor-pointer"
               >
-                <span className="truncate">{from}</span>
-                <ArrowRightIcon weight="bold" className="w-4 h-4 shrink-0 text-slate-500" />
-                <span className="truncate">{to}</span>
+                <FoldedPairNames from={from.title} to={to.title} accent={accent} />
               </button>
               <button
                 type="button"
                 onClick={() => onToggleSaveRoute(route)}
-                aria-label={saved ? `Lepas pin rute ${label}` : `Pin rute ${label}`}
+                aria-label={saved ? `Hapus rute ${label} dari simpanan` : `Simpan rute ${label}`}
                 aria-pressed={saved}
                 // Same pin as the station rows, so a pinned route and a pinned
                 // station read as the same state.
@@ -229,42 +241,44 @@ function HistoryList({
 
 type HistoryRow
   = | { kind: 'place', searchable: Searchable }
-    | { kind: 'route', route: RecentRoute, from: string, to: string }
+    | { kind: 'route', route: RecentRoute, from: Searchable, to: Searchable }
 
-// All rail lines as colored chips linking to their line pages, grouped in a
-// single wrap. Fed by the index's LINE entries, which already exclude TJ (its
-// line-detail pages aren't built yet — no topology).
-function LineChipList({ searchables, className }: { searchables: Searchable[], className?: string }) {
-  // Memoized: this scans the whole index, and the idle state it belongs to is
-  // gated on the live query — so without this it re-filtered every entry on the
-  // keystroke that dismisses it.
-  const lines = useMemo(
-    () => searchables.filter(searchable => searchable.type === 'LINE'),
-    [searchables]
-  )
+// Rail lines grouped by operator, linking to their line pages. Fed by the index's
+// LINE entries, which exclude TJ (no line pages without topology).
+function LineGroups({ searchables, className }: { searchables: Searchable[], className?: string }) {
+  // Memoized: scans the whole index, and the idle state re-renders on the keystroke that leaves it.
+  const groups = useMemo(() => {
+    const byOperator = new Map<string, Array<Extract<Searchable, { type: 'LINE' }>>>()
+    for (const searchable of searchables) {
+      if (searchable.type !== 'LINE') continue
+      const key = searchable.subtitle ?? searchable.operator
+      byOperator.set(key, [...(byOperator.get(key) ?? []), searchable])
+    }
+    return [...byOperator]
+  }, [searchables])
 
-  if (lines.length === 0) return null
+  if (groups.length === 0) return null
 
   return (
-    <article className={`max-w-3xl mx-auto ${className}`}>
-      <h1 className="text-sm font-bold text-slate-500 mx-8">Lin</h1>
-      <ul className="mt-2 flex flex-row flex-wrap gap-2 px-4">
-        {lines.map((searchable) => {
-          const line = searchable.line
-          return (
-            <li key={searchable.to}>
-              <Link
-                to={searchable.to}
-                className={`block text-sm font-semibold px-3 py-1 rounded-full ${getForegroundColor(line.colorCode) === 'LIGHT' ? 'text-white' : 'text-slate-900'}`}
-                style={{ backgroundColor: line.colorCode }}
-                replace
-              >
-                {line.name.replace(/Lin /g, '')}
-              </Link>
-            </li>
-          )
-        })}
-      </ul>
+    <article className={clsx('max-w-3xl mx-auto', className)}>
+      <SectionHeading title="Daftar Lin" />
+      <div className={`mt-2 mx-4 ${SEARCH_BOX}`}>
+        {groups.map(([operator, lines]) => (
+          <section key={operator} className="px-4 py-3">
+            <h3 className="text-xs font-bold text-slate-500">{operator}</h3>
+            <ul className="mt-1 flex flex-wrap gap-x-4">
+              {lines.map(({ line, to }) => (
+                <li key={to}>
+                  <Link to={to} className="flex items-center gap-1.5 py-1 text-sm font-bold" replace>
+                    <LineRoundel size="SM" code={line.lineCode} color={line.colorCode} operator={line.operator} />
+                    {line.name.replace(/^Lin /, '')}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
     </article>
   )
 }
@@ -598,22 +612,22 @@ export default function SearchContent({ title, closeButton }: Props) {
                 /* OTW sits inside the field, Google Maps style: the field is
                    where a trip starts either way, and a second box beside it
                    read as a separate control. */
-                <div className="relative">
-                  <MagnifyingGlassIcon weight="bold" className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none" />
-                  <input
-                    id="search-input"
-                    className={clsx(
-                      'w-full ps-11 py-2 rounded-xl bg-stone-100/80 border-2 border-stone-200/40 focus:outline-stone-300/60',
-                      searchQuery.length > 0 ? 'pe-20' : 'pe-11'
-                    )}
-                    type="text"
-                    placeholder="Mau cari apa?"
-                    value={searchQuery}
-                    onChange={e => setSearchQuery(e.target.value)}
-                    aria-label="Cari sesuatu berdasarkan kata kunci"
-                    ref={searchInputRef}
-                  />
-                  <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center">
+                <div className="flex gap-2">
+                  <div className="relative flex-1 min-w-0">
+                    <MagnifyingGlassIcon weight="bold" className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none" />
+                    <input
+                      id="search-input"
+                      className={clsx(
+                        'w-full ps-11 py-2.5 rounded-full bg-stone-100/80 border-2 border-stone-200/40 focus:outline-stone-300/60',
+                        searchQuery.length > 0 ? 'pe-11' : 'pe-4'
+                      )}
+                      type="text"
+                      placeholder="Cari stasiun atau lin"
+                      value={searchQuery}
+                      onChange={e => setSearchQuery(e.target.value)}
+                      aria-label="Cari sesuatu berdasarkan kata kunci"
+                      ref={searchInputRef}
+                    />
                     {searchQuery.length > 0
                       ? (
                           <button
@@ -623,27 +637,25 @@ export default function SearchContent({ title, closeButton }: Props) {
                               searchInputRef.current?.focus()
                             }}
                             aria-label="Hapus kata kunci"
-                            className="w-9 h-9 flex items-center justify-center text-slate-500 cursor-pointer"
+                            className="absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center text-slate-500 cursor-pointer"
                           >
                             <XCircleIcon weight="fill" className="w-6 h-6" />
                           </button>
                         )
                       : null}
-                    <button
-                      type="button"
-                      onClick={handleStartRoute}
-                      aria-label="Cari rute"
-                      className="w-9 h-9 flex items-center justify-center text-[#F55875] cursor-pointer"
-                    >
-                      <NavigationArrowIcon weight="fill" mirrored className="w-6 h-6" />
-                    </button>
                   </div>
+                  <button
+                    type="button"
+                    onClick={handleStartRoute}
+                    aria-label="Cari rute"
+                    className="shrink-0 rounded-full bg-[#F55875] text-white font-bold px-4 flex items-center gap-1.5 cursor-pointer transition-transform duration-150 ease-out active:scale-95"
+                  >
+                    <NavigationArrowIcon weight="fill" mirrored className="w-4 h-4" />
+                    OTW
+                  </button>
                 </div>
               )}
         </div>
-        {!routeMode && idle && railsMounted
-          ? <SavedChips ids={savedStations} searchables={searchables} onClick={handleSearchClick} />
-          : null}
       </div>
 
       {showAnswer
@@ -679,6 +691,7 @@ export default function SearchContent({ title, closeButton }: Props) {
               {idle && railsMounted
                 ? (
                     <>
+                      {!routeMode ? <PinnedRail ids={savedStations} searchables={searchables} onClick={handleSearchClick} /> : null}
                       <HistoryList
                         items={visibleHistory}
                         searchables={searchables}
@@ -705,7 +718,7 @@ export default function SearchContent({ title, closeButton }: Props) {
                             </p>
                           )
                         : null}
-                      {!routeMode ? <LineChipList searchables={searchables} className="mt-6 pb-8" /> : null}
+                      {!routeMode ? <LineGroups searchables={searchables} className="mt-6 pb-8" /> : null}
                     </>
                   )
                 : null}
@@ -729,7 +742,7 @@ export default function SearchContent({ title, closeButton }: Props) {
                 : null}
               {visibleResults.length > 0
                 ? (
-                    <ul className="mt-4 max-w-3xl mx-auto">
+                    <ul className={`mt-2 mx-4 md:mx-auto max-w-3xl ${SEARCH_BOX}`}>
                       {visibleResults.map((searchable, index) => {
                         const stationId = searchable.data?.['station-id'] ?? ''
                         return (

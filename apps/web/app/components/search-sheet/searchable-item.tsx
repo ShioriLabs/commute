@@ -3,7 +3,6 @@ import { memo, useMemo, type MouseEvent } from 'react'
 import { Link } from 'react-router'
 import { NavigationArrowIcon, PushPinIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
-import { getForegroundColor } from 'utils/colors'
 import { LIST_STAGGER, staggerDelay } from 'utils/stagger'
 import HighlightMatch from '~/components/highlight-match'
 import LineRoundel from '~/components/line-roundel'
@@ -70,51 +69,38 @@ export default memo(function SearchableItem({
   const lines = searchable.type === 'LINE' ? [] : searchable.lines
   const stationId = searchable.type === 'STATION' ? searchable.data?.['station-id'] : undefined
 
-  // Marks sit under the name rather than beside it: a hub can carry a dozen
-  // lines, which a right-aligned column cannot hold.
+  // Marks sit under the name rather than beside it: a hub can carry a dozen lines.
+  const marks = lineBody ? [lineBody] : lines
   const content = (
     <span className="flex flex-col gap-1 min-w-0">
-      <span className="font-bold text-lg leading-tight">
+      <span className="font-bold leading-tight">
         <HighlightMatch text={searchable.title} query={query} />
-        {searchable.subtitle
-          ? <span className="ms-2 text-sm font-semibold text-slate-500">{searchable.subtitle}</span>
-          : null}
       </span>
-      { lines.length > 0
-        ? (
-            <ul className="flex flex-row gap-1 flex-wrap">
-              {lines.map(line => (
-                <li key={line.lineCode}>
-                  {/* Drives TJ roundel style. Read off the line itself, not
-                      the entry: a hub spans operators and carries none. */}
-                  <LineRoundel size="SM" code={line.lineCode} color={line.colorCode} operator={line.operator} />
-                  <span className="sr-only">{line.name}</span>
-                </li>
-              ))}
-            </ul>
-          )
-        : null}
-      { lineBody
-        ? (
-            <span
-              className={`w-fit text-sm font-semibold px-3 py-0.5 rounded-full ${getForegroundColor(lineBody.colorCode) === 'LIGHT' ? 'text-white' : 'text-slate-900'}`}
-              style={{ backgroundColor: lineBody.colorCode }}
-            >
-              {lineBody.name.replace(/^Lin /, '')}
-            </span>
-          )
-        : null}
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        {marks.length > 0
+          ? (
+              <ul className="flex flex-row gap-1 flex-wrap">
+                {marks.map(line => (
+                  <li key={line.lineCode} className="flex">
+                    {/* Read off the line itself, not the entry: a hub spans operators and carries none. */}
+                    <LineRoundel size="SM" code={line.lineCode} color={line.colorCode} operator={line.operator} />
+                    <span className="sr-only">{line.name}</span>
+                  </li>
+                ))}
+              </ul>
+            )
+          : null}
+        {searchable.subtitle ? <span className="text-xs font-semibold text-slate-500">{searchable.subtitle}</span> : null}
+      </span>
     </span>
   )
 
   // Unlike the fare picker, every row animates — this list is short enough that
   // rows past the cap sharing the maximum delay reads fine.
-  //
-  // The hairline starts at the text edge and runs off the right, the way JR
-  // East's history list separates rows without boxing them in.
+  // Rows sit in a stone box (SEARCH_BOX), which draws the dividers.
   return (
     <li
-      className="search-result-enter relative ps-8 pe-4 after:absolute after:bottom-0 after:left-8 after:right-0 after:h-px after:bg-stone-200/70 last:after:hidden"
+      className="search-result-enter ps-4 pe-2"
       style={{ animationDelay: staggerDelay(index, LIST_STAGGER) }}
     >
       <div className="flex items-center">
@@ -122,7 +108,7 @@ export default memo(function SearchableItem({
           ? (
               <button
                 type="button"
-                className="flex flex-1 min-w-0 items-center py-3 min-h-16 text-left cursor-pointer"
+                className="flex flex-1 min-w-0 items-center py-2.5 min-h-14 text-left cursor-pointer"
                 onClick={onPick}
                 {...dataset}
               >
@@ -132,7 +118,7 @@ export default memo(function SearchableItem({
           : (
               <Link
                 to={searchable.to}
-                className="flex flex-1 min-w-0 items-center py-3 min-h-16"
+                className="flex flex-1 min-w-0 items-center py-2.5 min-h-14"
                 onClick={onClick}
                 replace
                 {...dataset}
@@ -164,7 +150,7 @@ export default memo(function SearchableItem({
                 onClick={onToggleSave}
                 data-station-id={stationId}
                 aria-pressed={saved}
-                aria-label={saved ? `Lepas pin ${searchable.title}` : `Pin ${searchable.title}`}
+                aria-label={saved ? `Hapus ${searchable.title} dari simpanan` : `Simpan ${searchable.title}`}
                 className={clsx(
                   'shrink-0 w-11 h-11 rounded-full flex items-center justify-center cursor-pointer transition-colors duration-150 ease',
                   saved ? 'text-[#F55875]' : 'text-slate-300 hover:text-slate-400'
@@ -177,13 +163,13 @@ export default memo(function SearchableItem({
       </div>
       {stationId && otwOpen && onOtwChoose
         ? (
-            <div className="search-result-enter flex gap-2 pb-3">
+            <div className="search-result-enter flex gap-2 pe-2 pb-3">
               <button
                 type="button"
                 onClick={onOtwChoose}
                 data-station-id={stationId}
                 data-end="origin"
-                className="flex-1 py-2.5 rounded-xl bg-stone-100/80 border-2 border-stone-200/40 font-bold cursor-pointer"
+                className="flex-1 py-2.5 rounded-xl bg-white border-2 border-stone-200/60 font-bold cursor-pointer"
               >
                 Dari Sini
               </button>
@@ -192,7 +178,7 @@ export default memo(function SearchableItem({
                 onClick={onOtwChoose}
                 data-station-id={stationId}
                 data-end="destination"
-                className="flex-1 py-2.5 rounded-xl bg-stone-100/80 border-2 border-stone-200/40 font-bold cursor-pointer"
+                className="flex-1 py-2.5 rounded-xl bg-white border-2 border-stone-200/60 font-bold cursor-pointer"
               >
                 Ke Sini
               </button>
@@ -202,3 +188,6 @@ export default memo(function SearchableItem({
     </li>
   )
 })
+
+// The stone box every search list sits in.
+export const SEARCH_BOX = 'rounded-xl border-2 border-stone-200/40 bg-stone-100/80 divide-y divide-stone-200/70 overflow-hidden'
