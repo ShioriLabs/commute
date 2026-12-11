@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
 import { haptic } from 'utils/haptics'
 import {
@@ -28,6 +27,7 @@ const ROW_H = 44
 const ROW_CLASS = 'h-11'
 /** Rows visible either side of the selected one. */
 const PADDING_ROWS = 2
+const PILL = 'flex-1 min-w-0 rounded-full bg-stone-100 py-2 text-sm font-semibold text-slate-600 whitespace-nowrap cursor-pointer'
 /*
  * How long one wheel notch locks out the next.
  *
@@ -279,7 +279,7 @@ function WheelColumn<T>({ items, selected, onSettle, render, label, wide }: {
 }
 
 /*
- * When to leave: a day, an hour and a minute, on three synced wheels.
+ * When to leave: a day from chips, then an hour and a minute on two synced wheels.
  *
  * After JR East's 経路検索 and Citymapper's Leave/Arrive sheet, which both land
  * on the same shape — wheels with the selection framed at the centre, quick
@@ -348,31 +348,38 @@ export default function DepartureSheet({ open, value, onSelect, onClose }: Props
   }
 
   return (
-    <CriteriaSheetShell open={open} title="Kapan Berangkat" onClose={onClose}>
-      <div className="px-8 max-w-3xl mx-auto">
-        {/*
-              * The wheels, with the selection framed rather than highlighted.
-              *
-              * The frame is one absolutely-positioned band behind the columns,
-              * not a style on the selected row: it has to span all three
-              * columns as a single object, which is what says "these are one
-              * value" rather than three independent lists.
-              */}
-        <div className="relative">
+    <CriteriaSheetShell open={open} title="Kapan berangkat" onClose={onClose}>
+      <div className="px-4 pb-6 max-w-3xl mx-auto flex flex-col gap-3">
+        {/* The day is a tap, not a spin: a handful of days, all visible at once. */}
+        <div role="radiogroup" aria-label="Tanggal berangkat" className="-mx-4 px-4 flex gap-2 overflow-x-auto no-scrollbar">
+          {days.map((day, index) => (
+            <button
+              key={day.toISOString()}
+              type="button"
+              role="radio"
+              aria-checked={index === dayIndex}
+              onClick={() => {
+                haptic()
+                setDay(index)
+              }}
+              className={clsx(
+                'shrink-0 rounded-full px-4 py-2 text-sm font-bold cursor-pointer transition-colors duration-150',
+                index === dayIndex ? 'bg-brand text-white' : 'bg-stone-100 text-slate-600'
+              )}
+            >
+              { formatDepartureDay(day) }
+            </button>
+          ))}
+        </div>
+
+        {/* One band behind both columns: they are one value, not two lists. */}
+        <div className="relative rounded-xl bg-stone-100 py-1 flex justify-center">
           <div
             aria-hidden
-            className="absolute inset-x-0 top-1/2 -translate-y-1/2 rounded-xl bg-stone-100/80 pointer-events-none"
+            className="absolute inset-x-3 top-1/2 -translate-y-1/2 rounded-lg bg-white pointer-events-none"
             style={{ height: ROW_H }}
           />
-          <div className="relative flex items-center gap-2 figure text-lg">
-            <WheelColumn
-              items={days}
-              selected={dayIndex}
-              onSettle={setDay}
-              label="Tanggal berangkat"
-              wide
-              render={day => <span className="truncate px-2">{ formatDepartureDay(day) }</span>}
-            />
+          <div className="relative flex items-center gap-8 figure text-lg">
             <WheelColumn
               items={DEPARTURE_HOURS}
               selected={hourIndex}
@@ -390,41 +397,26 @@ export default function DepartureSheet({ open, value, onSelect, onClose }: Props
           </div>
         </div>
 
-        {/*
-              * Nudges by one slot, after JR East's 5分前 / 現在時刻 / 5分後.
-              * One slot rather than five minutes, because a smaller step would
-              * move the label without moving the answer.
-              */}
-        <div className="mt-2 flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => nudge(-1)}
-            className="flex items-center gap-1 text-sm font-bold text-slate-500 rounded-lg px-2 py-1.5 cursor-pointer hover:bg-rose-50/60"
-          >
-            <CaretLeftIcon weight="bold" className="w-3.5 h-3.5 shrink-0" />
-            {`${DEPARTURE_SLOT_MINUTES} mnt awal`}
+        {/* Nudges move by whole slots; a smaller step would move the label, not the answer. */}
+        <div className="flex gap-2">
+          <button type="button" onClick={() => nudge(-1)} className={PILL}>
+            {`−${DEPARTURE_SLOT_MINUTES} mnt`}
           </button>
-          <button
-            type="button"
-            onClick={useNow}
-            className="text-sm font-bold text-brand rounded-lg px-2 py-1.5 cursor-pointer hover:bg-rose-50/60"
-          >
+          <button type="button" onClick={useNow} className={clsx(PILL, 'bg-rose-50! text-pink-700!')}>
             Sekarang
           </button>
-          <button
-            type="button"
-            onClick={() => nudge(1)}
-            className="flex items-center gap-1 text-sm font-bold text-slate-500 rounded-lg px-2 py-1.5 cursor-pointer hover:bg-rose-50/60"
-          >
-            {`${DEPARTURE_SLOT_MINUTES} mnt lagi`}
-            <CaretRightIcon weight="bold" className="w-3.5 h-3.5 shrink-0" />
+          <button type="button" onClick={() => nudge(1)} className={PILL}>
+            {`+${DEPARTURE_SLOT_MINUTES} mnt`}
+          </button>
+          <button type="button" onClick={() => nudge(60 / DEPARTURE_SLOT_MINUTES)} className={PILL}>
+            +1 jam
           </button>
         </div>
 
         <button
           type="button"
           onClick={commit}
-          className="mt-4 mb-8 w-full rounded-xl bg-brand text-white font-bold py-3.5 cursor-pointer"
+          className="mt-1 w-full rounded-full bg-brand text-white font-bold py-3.5 cursor-pointer"
         >
           Atur
         </button>
