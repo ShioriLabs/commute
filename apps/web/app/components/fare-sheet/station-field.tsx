@@ -20,6 +20,8 @@ interface Props {
   // Room on the right for two straddling controls (swap and close) rather
   // than FarePanel's one.
   wide?: boolean
+  // Tags for the search page's fold into the O/D summary (RouteSelector `collapse`).
+  morph?: 'from' | 'to'
 }
 
 /*
@@ -38,7 +40,7 @@ interface Props {
  * button's only accessible name, and "Dari"/"Ke" is what says which end this is
  * before a station has been picked at all.
  */
-export default function StationField({ label, station, onClick, armed = false, query = '', onQueryChange, onCancel, wide = false }: Props) {
+export default function StationField({ label, station, onClick, armed = false, query = '', onQueryChange, onCancel, wide = false, morph }: Props) {
   /*
    * Two deep, where the map rail takes three: the stack grows leftward out of
    * the mark column, and this field has only its card's `px-4` to grow into
@@ -97,10 +99,12 @@ export default function StationField({ label, station, onClick, armed = false, q
         * different x and left the card looking ragged down its left edge. Sized
         * to the longer of the two, which is what the column has to hold anyway.
         */}
-      <span className="w-8 shrink-0 text-sm font-semibold text-slate-500">{ label }</span>
-      <EndpointMark marks={marks} />
+      <span data-od-fade={morph ? '' : undefined} className="w-8 shrink-0 text-sm font-semibold text-slate-500">{ label }</span>
+      {morph
+        ? <span data-od-mark={morph} className="flex shrink-0"><EndpointMark marks={marks} /></span>
+        : <EndpointMark marks={marks} />}
       {station
-        ? <b className="truncate">{ station.name }</b>
+        ? <b data-od-name={morph} className="truncate">{ station.name }</b>
         : <span className="text-slate-400">Pilih stasiun</span>}
     </button>
   )

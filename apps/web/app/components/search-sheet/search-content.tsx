@@ -17,6 +17,8 @@ import CriteriaBar from '~/components/fare-sheet/criteria/criteria-bar'
 import { resolveStationId } from '~/components/fare-sheet/pickable-station'
 import SaveRouteButton from '~/components/fare-sheet/save-route-button'
 import { useFareQuery } from '~/components/fare-sheet/use-fare-query'
+import { journeysOf } from '~/components/fare-sheet/journeys'
+import { useLines } from '~/hooks/use-lines'
 import SearchableItem, { SEARCH_BOX } from './searchable-item'
 import LineRoundel from '~/components/line-roundel'
 import FoldedPairNames from '~/components/fare-sheet/folded-pair-names'
@@ -369,6 +371,13 @@ export default function SearchContent({ title, closeButton }: Props) {
   }, [])
 
   const searchInputRef = useRef<HTMLInputElement>(null)
+  const scrollRef = useRef<HTMLElement>(null)
+  const { line: lookupLine } = useLines()
+  // The folded card's arrow: the answer's first ridden line, as FarePanel's folded box.
+  const accent = useMemo(() => {
+    const ride = (fareQuery.fare?.data ? journeysOf(fareQuery.fare.data) : [])[0]?.legs.find(leg => leg.type === 'RIDE')
+    return (ride?.type === 'RIDE' ? lookupLine(ride.line)?.colorCode : undefined) ?? LINE_COLOR_FALLBACK
+  }, [fareQuery.fare, lookupLine])
 
   const filteredSearchables = useMemo(() => {
     if (searchables.length === 0 || deferredQuery.length < 2) return []
@@ -578,17 +587,24 @@ export default function SearchContent({ title, closeButton }: Props) {
   // reserved gutter the whole sheet shifts sideways each time the list
   // crosses one screen tall on classic-scrollbar platforms.
   return (
-    <section className="bg-white w-screen h-full overflow-y-auto pb-4 [scrollbar-gutter:stable]">
+    <section ref={scrollRef} className="bg-white w-screen h-full overflow-y-auto pb-4 [scrollbar-gutter:stable]">
       {/* z-index matters twice here. `sticky` alone does not raise an element
           above later siblings, so without one the content below scrolls
           *through* this header. And it has to beat z-[1], not merely have one:
           the selector's swap button and FarePanel's controls carry z-[1], so a
           header at the same level loses to them on paint order. */}
-      <div className="px-4 pt-8 pb-4 sticky top-0 z-[2] max-w-3xl mx-auto bg-white">
+      <div
+        data-od-host
+        className={clsx('px-4 pt-8 pb-4 sticky top-0 z-[2] max-w-3xl mx-auto', showAnswer ? 'pointer-events-none' : 'bg-white')}
+      >
+        {/* Folding, the card keeps its layout height; the white stops where it visibly ends. */}
+        {showAnswer
+          ? <div aria-hidden className="absolute inset-x-0 top-0 -z-10 bg-white" style={{ height: 'calc(100% - var(--od-p, 0) * var(--od-delta, 0px))' }} />
+          : null}
         {/* Boxes (the search bar, the Dari/Ke card, pinned chips) sit at the
             header's px-4; the title row is text, so it takes another px-4 to
             line up with the text inside them. */}
-        <div className="px-4 flex gap-4 items-center justify-between">
+        <div className="px-4 flex gap-4 items-center justify-between pointer-events-auto">
           { title }
           { closeButton }
         </div>
@@ -606,6 +622,7 @@ export default function SearchContent({ title, closeButton }: Props) {
                   onSwap={handleSwap}
                   onClose={handleExitRoute}
                   footer={showAnswer ? <CriteriaBar criteria={fareQuery.criteria} onChange={fareQuery.setCriteria} attached /> : undefined}
+                  collapse={showAnswer ? { scrollRef, criteria: fareQuery.criteria, accent } : undefined}
                 />
               )
             : (

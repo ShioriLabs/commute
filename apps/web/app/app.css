@@ -279,6 +279,60 @@ body {
     translate: 0 calc((1 - var(--bar-p, 0)) * 6px);
   }
 
+  /* Temukan's Dari/Ke card folding into the O/D summary as the answer scrolls
+     (--od-p). Names travel and widen onto their folded twins, which take over in
+     one step at 1; the destination's mark crossfades into the arrow on the way. */
+  [data-od-collapsible] [data-od-fade] {
+    opacity: clamp(0, 1 - 2 * var(--od-p, 0), 1);
+  }
+
+  [data-od-collapsible] [data-od-in] {
+    opacity: clamp(0, 2 * var(--od-p, 0) - 1, 1);
+  }
+
+  [data-od-collapsible] [data-od-name] {
+    flex-shrink: 0;
+    opacity: calc(1 - clamp(0, (var(--od-p, 0) - 0.9995) * 1000000000, 1));
+  }
+
+  [data-od-collapsible] [data-od-name="from"] {
+    translate: calc(var(--od-p, 0) * var(--od-from-dx, 0px)) calc(var(--od-p, 0) * var(--od-from-dy, 0px));
+    width: calc(var(--od-from-w0, auto) + var(--od-p, 0) * (var(--od-from-w, 0px) - var(--od-from-w0, 0px)));
+  }
+
+  [data-od-collapsible] [data-od-name="to"] {
+    translate: calc(var(--od-p, 0) * var(--od-to-dx, 0px)) calc(var(--od-p, 0) * var(--od-to-dy, 0px));
+    width: calc(var(--od-to-w0, auto) + var(--od-p, 0) * (var(--od-to-w, 0px) - var(--od-to-w0, 0px)));
+  }
+
+  [data-od-collapsible] [data-od-twin] {
+    opacity: clamp(0, (var(--od-p, 0) - 0.9995) * 1000000000, 1);
+  }
+
+  [data-od-collapsible] [data-od-mark="from"] {
+    opacity: clamp(0, 1 - 2 * var(--od-p, 0), 1);
+  }
+
+  [data-od-collapsible] [data-od-mark="to"] {
+    translate: calc(var(--od-p, 0) * var(--od-mark-dx, 0px)) calc(var(--od-p, 0) * var(--od-mark-dy, 0px));
+    opacity: clamp(0, 2 - 2 * var(--od-p, 0), 1);
+  }
+
+  [data-od-collapsible] [data-od-arrow] {
+    translate: calc((var(--od-p, 0) - 1) * var(--od-mark-dx, 0px)) calc((var(--od-p, 0) - 1) * var(--od-mark-dy, 0px));
+    opacity: clamp(0, 2 * var(--od-p, 0) - 1, 1);
+  }
+
+  [data-od-collapsible] [data-od-rows] > *,
+  [data-od-collapsible] [data-od-card] > * {
+    border-color: color-mix(in srgb, var(--color-stone-200) calc(60% * clamp(0, 1 - 2 * var(--od-p, 0), 1)), transparent);
+  }
+
+  /* The frame carries the box's fill, so it stays as the rows and criteria fade. */
+  [data-od-collapsible] [data-od-card] .bg-stone-100\/80 {
+    background-color: transparent;
+  }
+
   /* Boxes on a tinted sheet: translucent black instead of opaque warm grey,
      so they deepen the tint rather than mud it, and still read as stone-ish
      once the sheet drains to white at full. Remaps the theme colours so every
