@@ -1,14 +1,12 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { ArrowsDownUpIcon, CaretDownIcon, ClockIcon, MapPinIcon } from '@phosphor-icons/react'
+import { ArrowsDownUpIcon, CaretDownIcon, MapPinIcon } from '@phosphor-icons/react'
 import { FetchError } from 'utils/fetcher'
-import { formatDepartureLabel } from 'utils/departure-time'
 import { LINE_COLOR_FALLBACK } from '~/components/transit-geometry'
 import { useLines } from '~/hooks/use-lines'
 import { journeysOf } from './journeys'
-import { MODES_LABELS, PAYMENT_METHOD_SHORT_LABELS, WALKING_SHORT_LABELS } from './criteria/labels'
 import CriteriaBar from './criteria/criteria-bar'
 import FareResultCard from './fare-result-card'
-import FoldedPairNames from './folded-pair-names'
+import FoldedPairNames, { FoldedPairSettings } from './folded-pair-names'
 import StationField from './station-field'
 import StationPickerDialog from './station-picker'
 import type { FareQuery } from './use-fare-query'
@@ -78,11 +76,6 @@ export function PickBothHint() {
 function FoldedPair({ query, accent, onOpen }: { query: FareQuery, accent: string, onOpen: () => void }) {
   const { origin, destination, criteria } = query
   if (!origin || !destination) return null
-  const settings = [
-    PAYMENT_METHOD_SHORT_LABELS[criteria.paymentMethod],
-    criteria.modes === 'all' ? null : MODES_LABELS[criteria.modes],
-    criteria.walking === 'AVERAGE' ? null : `Jalan ${WALKING_SHORT_LABELS[criteria.walking].toLowerCase()}`
-  ].filter(Boolean).join(' · ')
   return (
     <button
       type="button"
@@ -93,14 +86,9 @@ function FoldedPair({ query, accent, onOpen }: { query: FareQuery, accent: strin
     >
       <span data-open-twin="pair" className="flex-1 min-w-0">
         <FoldedPairNames from={origin.name} to={destination.name} accent={accent} />
-        <span data-open-fade className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-          {settings}
-          <span className="text-slate-300">·</span>
-          <ClockIcon weight="bold" className="w-3.5 h-3.5 shrink-0" />
-          <span className="whitespace-nowrap">{formatDepartureLabel(criteria.fareTime)}</span>
-        </span>
+        <FoldedPairSettings criteria={criteria} />
       </span>
-      <CaretDownIcon data-open-fade weight="bold" className="mt-1 w-4 h-4 shrink-0 text-slate-400" />
+      <CaretDownIcon weight="bold" className="mt-1 w-4 h-4 shrink-0 text-slate-400" />
     </button>
   )
 }

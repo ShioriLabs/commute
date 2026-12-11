@@ -249,18 +249,15 @@ body {
     opacity: clamp(0, (var(--sheet-progress, 0) - 0.5) * 2, 1);
   }
 
-  /* The fare chip's ghost lands on these; they take over in the same step. */
+  /* The fare chip is the sheet's collapsed state: below peek its ghost stands
+     in for the folded Dari/Ke box; from peek up the box is real. One step at
+     peek height (--chip-q = 1), where the ghost sits exactly on it. */
   [data-open-morphing] [data-open-twin] {
-    opacity: clamp(0, (var(--open-q, 0) - 0.9995) * 1000000000, 1);
+    opacity: clamp(0, (var(--chip-q, 0) - 0.9995) * 1000000000, 1);
   }
 
-  /* Parts of the folded box the ghost doesn't carry: in once the morph ends. */
-  [data-open-fade] {
-    transition: opacity 250ms var(--ease-ios-spring);
-  }
-
-  [data-open-morphing] [data-open-fade] {
-    opacity: 0;
+  [data-open-morphing] [data-open-ghost] {
+    opacity: calc(1 - clamp(0, (var(--chip-q, 0) - 0.9995) * 1000000000, 1));
   }
 
   [data-sheet-page-title] [data-morph],
@@ -286,7 +283,8 @@ body {
      so they deepen the tint rather than mud it, and still read as stone-ish
      once the sheet drains to white at full. Remaps the theme colours so every
      stone-* utility inside follows, alpha modifiers included. */
-  [data-tinted-boxes] {
+  [data-tinted-boxes],
+  [data-open-twin-tinted] [data-open-ghost-tint] {
     --color-stone-100: oklch(0% 0 0 / 0.075);
     --color-stone-200: oklch(0% 0 0 / 0.1);
     /* Same lightness as slate over white, but tint-coloured instead of blue-grey */

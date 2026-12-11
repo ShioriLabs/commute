@@ -80,7 +80,7 @@ import PaneStackProvider from '../components/pane-stack'
 import type { PaneDescriptor } from '../components/pane-stack/model'
 import { MapPreviewBackdrop, useMapMorph } from '../components/map-morph'
 import { prefetchMapSkeleton } from '../components/map-skeleton'
-import { DOCK_CENTRE_PX, PEEK_FRACTION, type DockTarget } from '../components/bottom-sheet'
+import { DOCK_CENTRE_PX, PEEK_FRACTION, type DockTarget, type ExternalDrag } from '../components/bottom-sheet'
 import { RAIL_PILL_RESERVED_PX, SIDE_PANE_OCCUPIED_PX } from '../components/side-pane'
 import { useIsDesktop } from '~/hooks/is-desktop'
 // Imported as a URL (not as data) so Vite content-hashes it into /assets/. The
@@ -943,6 +943,11 @@ export default function MapPage() {
   // Set when the fare sheet opens from the chip: it grows out of (and closes back into) the card.
   const [chipRects, setChipRects] = useState<ChipRects | null>(null)
   const [chipInstant, setChipInstant] = useState(false)
+  // A drag up from the chip opens the sheet under the finger; moves before it mounts wait here.
+  const externalDragRef = useRef<ExternalDrag | null>(null)
+  const chipDragRef = useRef<{ startY: number, live: boolean, last: [number, number] | null } | null>(null)
+  const [chipDragging, setChipDragging] = useState(false)
+  const [chipGhosted, setChipGhosted] = useState(false)
   useEffect(() => {
     setChipInstant(false)
   }, [routePair.fromId, routePair.toId])
@@ -1873,7 +1878,8 @@ export default function MapPage() {
    * from its first frame.
    */
   const floatingHeaderOpen = !isDesktop && !!(selectedStation || selectedHubSlug || openLineKey || fareSheet) && !surfaceDismissing
-  const chipShown = !isDesktop && !!(routePair.fromId && routePair.toId) && !fareSheet
+  // Kept mounted through a drag from it: it holds the pointer capture.
+  const chipShown = !isDesktop && !!(routePair.fromId && routePair.toId) && (!fareSheet || chipDragging)
   // Card height plus its 12px margin; the constant only until the first measure.
   const chipClearancePx = chipPx > 0 ? chipPx + 12 : CHIP_CLEARANCE_PX
   // Corner buttons ride above the card: its top edge plus an 8px gap.
@@ -3768,6 +3774,42 @@ export default function MapPage() {
           onClear={clearRoute}
           onHeight={setChipPx}
           instant={chipInstant}
+          hidden={chipGhosted}
+          onDragStart={(rects, clientY) => {
+            setChipRects(rects)
+            chipDragRef.current = { startY: clientY, live: false, last: null }
+            setChipDragging(true)
+            openFareSheet('peek')
+          }}
+          onDragMove={(clientY, t) => {
+            const drag = chipDragRef.current
+            const sheet = externalDragRef.current
+            if (!drag) return
+            if (!sheet) {
+              drag.last = [clientY, t]
+              return
+            }
+            if (!drag.live) {
+              drag.live = true
+              sheet.start(drag.startY)
+              setChipGhosted(true)
+            }
+            sheet.move(clientY, t)
+          }}
+          onDragEnd={() => {
+            const drag = chipDragRef.current
+            const sheet = externalDragRef.current
+            chipDragRef.current = null
+            if (sheet && drag) {
+              if (!drag.live) {
+                sheet.start(drag.startY)
+                if (drag.last) sheet.move(...drag.last)
+              }
+              sheet.end()
+            }
+            setChipDragging(false)
+            setChipGhosted(false)
+          }}
         />
       )}
 
@@ -3822,8 +3864,9 @@ export default function MapPage() {
           open={!!fareSheet}
           initialSnap={fareSheet?.snap}
           morphFrom={chipRects
-            ? <MapFareChipGhost rects={chipRects} endpoints={railEndpoints} journey={activeJourney} hasError={!!fareError} isLoading={fareLoading} />
+            ? <MapFareChipGhost rects={chipRects} criteria={fareQuery.criteria} endpoints={railEndpoints} journey={activeJourney} hasError={!!fareError} isLoading={fareLoading} />
             : undefined}
+          externalDragRef={externalDragRef}
           query={fareQuery}
           /*
            * Phones only, now — every remaining opener is behind a !isDesktop

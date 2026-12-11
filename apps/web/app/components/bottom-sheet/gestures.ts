@@ -261,7 +261,45 @@ export function useSheetGestures({ sheetRef, bodyRef, heightRef, applyHeight, le
     // `open`: the body only exists while open, so the listener attaches then.
   }, [fullPx, peekPx, open, bodyRef, heightRef, lerpWakeRef, setSnap])
 
+  /*
+   * A drag that began outside the sheet (the map's fare chip, its collapsed
+   * state): the sheet opens from 0 and follows. Released by projection to the
+   * nearest of closed, peek and full, since it starts below peek.
+   */
+  const externalDrag = {
+    start: (clientY: number) => {
+      gestureRef.current = { mode: 'drag', y: clientY, startHeight: heightRef.current }
+      velocityRef.current = []
+    },
+    move: (clientY: number, t: number) => {
+      const g = gestureRef.current
+      if (g?.mode !== 'drag') return
+      applyHeight(clampHeight(g.startHeight - (clientY - g.y)))
+      pushVelocity(t, clientY)
+    },
+    end: () => {
+      gestureRef.current = null
+      lerpWakeRef.current()
+      const samples = velocityRef.current
+      let vy = 0
+      if (samples.length >= 2) {
+        const first = samples[0]!
+        const last = samples[samples.length - 1]!
+        if (last.t - first.t >= 16) vy = (last.y - first.y) / (last.t - first.t)
+      }
+      const projected = heightRef.current - vy * PROJECTION_MS
+      const next: SnapState = vy < -FLICK_THRESHOLD && heightRef.current > peekPx * 0.5
+        ? 'full'
+        : projected < peekPx * 0.5
+          ? 'closed'
+          : Math.abs(projected - peekPx) <= Math.abs(projected - fullPx) ? 'peek' : 'full'
+      if (next !== snap) haptic()
+      setSnap(next)
+    }
+  }
+
   return {
+    externalDrag,
     isGesturing: () => gestureRef.current?.mode === 'drag' || gestureRef.current?.mode === 'scroll',
     sheetHandlers: {
       onPointerDown: handlePointerDown,

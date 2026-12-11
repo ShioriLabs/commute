@@ -1,9 +1,9 @@
-import { useMemo, useRef, type ReactNode } from 'react'
+import { useMemo, useRef, type MutableRefObject, type ReactNode } from 'react'
 import { ArrowSquareOutIcon, XIcon } from '@phosphor-icons/react'
 import { Link } from 'react-router'
 import { buildFarePath } from 'utils/fare-url'
 import { useIsDesktop } from '~/hooks/is-desktop'
-import { useSheetSnap } from './bottom-sheet'
+import { useSheetSnap, type ExternalDrag } from './bottom-sheet'
 import DetailSurface from './detail-surface'
 import FarePanel from './fare-sheet/fare-panel'
 import OtwShortcuts from './fare-sheet/otw-shortcuts'
@@ -15,6 +15,8 @@ interface MapFareSheetProps {
   open: boolean
   // The map's fare chip, when this opening grew out of it.
   morphFrom?: ReactNode
+  // A drag begun on that chip, driving this sheet's height.
+  externalDragRef?: MutableRefObject<ExternalDrag | null>
   // Snap this opening lands on.
   initialSnap?: 'peek' | 'full'
   /*
@@ -91,6 +93,7 @@ export default function MapFareSheet({
   open,
   initialSnap,
   morphFrom,
+  externalDragRef,
   query,
   selectedIndex,
   onSelectIndex,
@@ -125,6 +128,7 @@ export default function MapFareSheet({
     <DetailSurface
       open={open}
       morphFrom={morphFrom}
+      externalDragRef={externalDragRef}
       initialSnap={initialSnap}
       onDismissStart={onDismissStart}
       onClose={onClose}

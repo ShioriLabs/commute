@@ -1,4 +1,7 @@
-import { ArrowCircleRightIcon } from '@phosphor-icons/react'
+import { ArrowCircleRightIcon, ClockIcon } from '@phosphor-icons/react'
+import { formatDepartureLabel } from 'utils/departure-time'
+import type { FareCriteria } from 'utils/fare-criteria'
+import { MODES_LABELS, PAYMENT_METHOD_SHORT_LABELS, WALKING_SHORT_LABELS } from './criteria/labels'
 
 /*
  * A route's two ends as two lines: origin, then the destination behind the
@@ -16,5 +19,22 @@ export default function FoldedPairNames({ from, to, accent }: { from: string, to
         <span className="min-w-0 text-pretty">{to}</span>
       </span>
     </>
+  )
+}
+
+// The criteria under the names: payment, then anything off its default, then the departure time.
+export function FoldedPairSettings({ criteria }: { criteria: FareCriteria }) {
+  const settings = [
+    PAYMENT_METHOD_SHORT_LABELS[criteria.paymentMethod],
+    criteria.modes === 'all' ? null : MODES_LABELS[criteria.modes],
+    criteria.walking === 'AVERAGE' ? null : `Jalan ${WALKING_SHORT_LABELS[criteria.walking].toLowerCase()}`
+  ].filter(Boolean).join(' · ')
+  return (
+    <span className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+      {settings}
+      <span className="text-slate-300">·</span>
+      <ClockIcon weight="bold" className="w-3.5 h-3.5 shrink-0" />
+      <span className="whitespace-nowrap">{formatDepartureLabel(criteria.fareTime)}</span>
+    </span>
   )
 }
