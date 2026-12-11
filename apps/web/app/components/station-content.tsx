@@ -195,12 +195,7 @@ function DockedPageRow({ children }: { children: ReactNode }) {
   return (
     <div
       className="absolute inset-x-4 top-0"
-      style={{
-        // Second half of the rise only: the docked pills have gone by then
-        // (BottomSheet), so pills and row never overlap. Clamped by opacity.
-        opacity: 'calc(2 * var(--sheet-progress, 0) - 1)',
-        translate: '0 calc((1 - var(--sheet-progress, 0)) * 8px)'
-      }}
+      data-docked-page-row
       inert={!settledFull}
     >
       {children}

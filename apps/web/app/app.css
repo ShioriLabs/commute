@@ -168,6 +168,8 @@ body {
     translate: calc(var(--sheet-progress, 0) * 8px) 0;
   }
 
+  /* Copies that coincide at full swap in one step (p > 0.9995), never
+     crossfade: two half-transparent layers only cover ~75%, a visible blink. */
   /* Rising into a page, each [data-morph] piece of the peek header travels
      and grows onto its twin in the page title (distances measured by
      BottomSheet), landing exactly at full, where the two swap. Ancestors must
@@ -176,12 +178,12 @@ body {
     transform-origin: 0 0;
     translate: calc(var(--sheet-progress, 0) * var(--morph-x, 0px)) calc(var(--sheet-progress, 0) * var(--morph-y, 0px));
     scale: calc(1 + var(--sheet-progress, 0) * (var(--morph-s, 1) - 1));
-    opacity: clamp(0, (1 - var(--sheet-progress, 0)) * 1000, 1);
+    opacity: calc(1 - clamp(0, (var(--sheet-progress, 0) - 0.9995) * 1000000000, 1));
   }
 
   /* Stands in for the title's backdrop until full, where it lies exactly on it. */
   [data-floating-header] [data-page-backdrop] {
-    opacity: min(var(--sheet-progress, 0), (1 - var(--sheet-progress, 0)) * 1000);
+    opacity: min(var(--sheet-progress, 0), calc(1 - clamp(0, (var(--sheet-progress, 0) - 0.9995) * 1000000000, 1)));
   }
 
   [data-floating-header][data-page-mode] [data-morph-unpaired],
@@ -193,9 +195,63 @@ body {
     translate: none;
   }
 
+  /* The docked pills (the dock's own, or the map's OTW pill, placed by the
+     map) grow into the page row's OTW and pin and swap with them at full;
+     Jadwal slides up to arrive with them. Without a row to land on, or with
+     OTW's choices open, the dock fades as before. */
+  [data-dock-fade] {
+    opacity: calc(1 - 2 * var(--sheet-progress, 0));
+    translate: 0 calc(var(--sheet-progress, 0) * -8px);
+  }
+
+  [data-dock-morph-ready] [data-dock-fade]:not(:has([data-otw-open])) {
+    opacity: 1;
+    translate: none;
+  }
+
+  [data-dock-morph-ready] [data-dock-root]:not([data-otw-open], [data-dock-measuring]) {
+    translate: 0 calc(var(--sheet-progress, 0) * var(--dock-dy, 0px));
+    border-radius: calc(24px - var(--sheet-progress, 0) * 12px);
+  }
+
+  [data-dock-morph-ready] [data-dock-root]:not([data-otw-open], [data-dock-measuring]) :is([data-dock-otw], [data-dock-pin]):not([data-dock-unpaired]) {
+    flex: none;
+    width: calc(var(--from-w) + var(--sheet-progress, 0) * (var(--to-w) - var(--from-w)));
+    height: calc(var(--from-h) + var(--sheet-progress, 0) * (var(--to-h) - var(--from-h)));
+    border-radius: calc(var(--from-h) / 2 + var(--sheet-progress, 0) * (12px - var(--from-h) / 2));
+    --tw-inset-ring-color: rgb(0 0 0 / calc(0.05 * (1 - var(--sheet-progress, 0))));
+    opacity: calc(1 - clamp(0, (var(--sheet-progress, 0) - 0.9995) * 1000000000, 1));
+  }
+
+  [data-dock-morph-ready] [data-dock-root]:not([data-otw-open], [data-dock-measuring]) [data-dock-pin]:not([data-saved], [data-dock-unpaired]) {
+    background-color: color-mix(in oklch, var(--color-slate-200) calc(var(--sheet-progress, 0) * 100%), white);
+  }
+
+  [data-dock-morph-ready] [data-dock-root]:not([data-otw-open], [data-dock-measuring]) [data-dock-unpaired] {
+    opacity: calc(1 - 2 * var(--sheet-progress, 0));
+  }
+
+  [data-docked-page-row] [data-dock-morph] {
+    opacity: calc(2 * var(--sheet-progress, 0) - 1);
+  }
+
+  [data-dock-morph-ready] [data-docked-page-row] [data-dock-morph] {
+    opacity: clamp(0, (var(--sheet-progress, 0) - 0.9995) * 1000000000, 1);
+  }
+
+  /* OTW's choices open: nothing morphs into the row, so it fades in instead. */
+  [data-dock-morph-ready]:has([data-dock-root][data-otw-open]) [data-docked-page-row] [data-dock-morph] {
+    opacity: calc(2 * var(--sheet-progress, 0) - 1);
+  }
+
+  [data-docked-page-row] :is(a, button):not([data-dock-morph]) {
+    translate: 0 calc((1 - var(--sheet-progress, 0)) * 24px);
+    opacity: clamp(0, (var(--sheet-progress, 0) - 0.5) * 2, 1);
+  }
+
   [data-sheet-page-title] [data-morph],
   [data-sheet-page-title] [data-page-title-backdrop] {
-    opacity: clamp(0, (var(--sheet-progress, 0) - 0.999) * 1000, 1);
+    opacity: clamp(0, (var(--sheet-progress, 0) - 0.9995) * 1000000000, 1);
   }
 
   [data-floating-header][data-page-mode] .floating-header-close {

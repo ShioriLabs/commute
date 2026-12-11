@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { usePaneStack } from './pane-stack/context'
 import { ArrowSquareOutIcon, ArrowLeftIcon } from '@phosphor-icons/react'
 import DetailSurface from './detail-surface'
+import type { DockTarget } from './bottom-sheet'
 import StationActions from './station-actions'
 import { useIsDesktop } from '~/hooks/is-desktop'
 import ExitLink from './exit-link'
@@ -36,7 +37,7 @@ interface StationSheetProps {
    * `otwOpen` / `onOtwOpenChange` / `otwTriggerOutside` hand the docked
    * actions a trigger that lives on the map instead of in the row.
    */
-  onFrame?: (heightPx: number, progress: number, dockCentreY: number | null) => void
+  onFrame?: (heightPx: number, progress: number, dockCentreY: number | null, otwTarget: DockTarget | null) => void
   onDockChange?: (docked: boolean) => void
   otwOpen?: boolean
   onOtwOpenChange?: (open: boolean) => void

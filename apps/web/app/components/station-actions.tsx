@@ -87,6 +87,8 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
           type="button"
           onClick={() => setOtwOpen(true)}
           aria-expanded={otwOpen}
+          data-dock-morph={dock ? undefined : 'otw'}
+          data-dock-otw={dock ? '' : undefined}
           className={clsx(
             'flex flex-row gap-2 justify-center items-center bg-brand text-white font-bold text-center text-sm cursor-pointer',
             shape,
@@ -105,6 +107,9 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
         <button
           type="button"
           onClick={handleSave}
+          data-dock-morph={dock ? undefined : 'pin'}
+          data-dock-pin={dock ? '' : undefined}
+          data-saved={saved ? '' : undefined}
           aria-label={saved ? 'Hapus stasiun ini dari favorit' : 'Simpan stasiun ini ke favorit'}
           className={clsx(
             'inline-flex flex-row gap-2 justify-center items-center font-bold text-center text-sm cursor-pointer',
@@ -179,7 +184,11 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
   const arriving = { transition: `translate 300ms ${EASE}, opacity 200ms ${EASE}` }
   const slide = 'col-start-1 row-start-1 flex flex-row gap-2 motion-reduce:transition-none!'
   return (
-    <div className={clsx('grid overflow-hidden', dock ? 'rounded-full' : 'rounded-xl')}>
+    <div
+      className={clsx('grid overflow-hidden', dock ? 'rounded-full' : 'rounded-xl')}
+      data-dock-root={dock ? '' : undefined}
+      data-otw-open={otwOpen ? '' : undefined}
+    >
       <div
         className={clsx(slide, otwOpen && '-translate-y-[calc(100%+0.5rem)] opacity-0')}
         style={otwOpen ? leaving : arriving}

@@ -7,6 +7,7 @@ import { lineHeaderDivider, lineHeaderTint } from 'utils/line-header-tint'
 import { barProgress, PAGE_BAR_PX } from '../page-header'
 
 export { PEEK_FRACTION }
+export { DOCK_CENTRE_PX }
 
 const FULL_FRACTION = 0.9
 const OPEN_HOLD_MS = 200
@@ -47,7 +48,7 @@ export interface BottomSheetProps {
   headerTint?: string
   onFloatingHeaderHeight?: (px: number) => void
   dock?: ReactNode
-  onFrame?: (heightPx: number, progress: number, dockCentreY: number | null) => void
+  onFrame?: (heightPx: number, progress: number, dockCentreY: number | null, otwTarget: DockTarget | null) => void
 }
 
 // Layout offset from `root`, ignoring transforms, so a morph in flight never skews it.
@@ -104,6 +105,66 @@ function measureMorphs(header: HTMLElement, block: HTMLElement) {
     from.style.setProperty('--morph-y', `${b.y - a.y}px`)
     from.style.setProperty('--morph-s', String(morphScale(from, to)))
   }
+}
+
+/** A page-row button's screen rect once the sheet is at full. */
+export interface DockTarget { x: number, y: number, w: number, h: number }
+
+/*
+ * Pairs the dock's pills with the docked page row's buttons (data-dock-morph)
+ * and writes each pill's start and end size; the dock root rides down by the
+ * row's distance from the dock centre. Returns the row OTW's rect for a pill
+ * that lives outside the sheet (the map's), or null.
+ */
+function measureDock(sheet: HTMLElement, body: HTMLElement, slot: HTMLElement | null, layers: HTMLElement): DockTarget | null {
+  // From screen rects, not offsetTop (whole pixels: a half-pixel jump at the swap), with the
+  // translates in between taken back out. At full only the body's lift over the drag strip remains.
+  const sheetBox = sheet.getBoundingClientRect()
+  const targetOf = (el: HTMLElement): DockTarget => {
+    const box = el.getBoundingClientRect()
+    let tx = 0
+    let ty = 0
+    for (let node: HTMLElement | null = el; node && node !== sheet; node = node.parentElement) {
+      const [x = '0', y = '0'] = getComputedStyle(node).translate.split(' ')
+      tx += parseFloat(x) || 0
+      ty += parseFloat(y) || 0
+    }
+    return { x: box.left - sheetBox.left - tx, y: box.top - sheetBox.top - ty - SHEET_FADE_PX, w: box.width, h: box.height }
+  }
+  const rowOtw = body.querySelector<HTMLElement>('[data-docked-page-row] [data-dock-morph="otw"]')
+  const rowPin = body.querySelector<HTMLElement>('[data-docked-page-row] [data-dock-morph="pin"]')
+  if (!rowOtw && !rowPin) {
+    delete layers.dataset.dockMorphReady
+    return null
+  }
+  layers.dataset.dockMorphReady = ''
+  const otwTarget = rowOtw ? targetOf(rowOtw) : null
+  const root = slot?.querySelector<HTMLElement>('[data-dock-root]')
+  if (!root) return otwTarget
+  // Natural pill sizes, with the morph's sizing off for the read.
+  root.dataset.dockMeasuring = ''
+  const pieces: Array<[HTMLElement | null, DockTarget | null]> = [
+    [root.querySelector<HTMLElement>('[data-dock-otw]'), otwTarget],
+    [root.querySelector<HTMLElement>('[data-dock-pin]'), rowPin ? targetOf(rowPin) : null]
+  ]
+  let dy: number | null = null
+  for (const [piece, target] of pieces) {
+    if (!piece) continue
+    if (!target) {
+      piece.dataset.dockUnpaired = ''
+      continue
+    }
+    delete piece.dataset.dockUnpaired
+    piece.style.setProperty('--from-w', `${piece.offsetWidth}px`)
+    piece.style.setProperty('--from-h', `${piece.offsetHeight}px`)
+    piece.style.setProperty('--to-w', `${target.w}px`)
+    piece.style.setProperty('--to-h', `${target.h}px`)
+    dy ??= target.y + target.h / 2 - DOCK_CENTRE_PX
+  }
+  delete root.dataset.dockMeasuring
+  root.style.setProperty('--dock-dy', `${dy ?? 0}px`)
+  // The map's pill stands in for a hidden dock OTW only.
+  return root.querySelector('[data-dock-otw]') ? null : otwTarget
 }
 
 export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, initialSnap, header, children, floatingHeader, onFloatingHeaderHeight, dock, onFrame, headerDivider = true, headerTint, pageTitle }: BottomSheetProps) {
@@ -174,6 +235,7 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
   const targetPx = holding ? 0 : snap === 'full' ? fullPx : snap === 'peek' ? peekPx : 0
 
   const dockSlotRef = useRef<HTMLDivElement>(null)
+  const otwTargetRef = useRef<DockTarget | null>(null)
   // Read through a ref: the lerp loop keeps the applyHeight it started with,
   // and a stale fullPx would jump when the floating header resizes mid-slide.
   const geometryRef = useRef({ peekPx, fullPx, viewportH, floatingPx, open })
@@ -191,7 +253,7 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
     // Closed sheets stay mounted and re-apply 0 on render; only the open one reports.
     if (open && onFrameRef.current) {
       const dock = dockSlotRef.current?.getBoundingClientRect()
-      onFrameRef.current(h, p, dock ? dock.top + dock.height / 2 : null)
+      onFrameRef.current(h, p, dock ? dock.top + dock.height / 2 : null, otwTargetRef.current)
     }
   }
 
@@ -292,6 +354,34 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
     }
   }, [pageMode, open, viewportH])
 
+  const hasDock = !!dock
+  useLayoutEffect(() => {
+    const sheet = sheetRef.current
+    const body = bodyRef.current
+    const layers = layersRef.current
+    if (!pageMode || !hasDock || !sheet || !body || !layers) return
+    const update = () => {
+      otwTargetRef.current = measureDock(sheet, body, dockSlotRef.current, layers)
+    }
+    update()
+    let raf = 0
+    const schedule = () => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(update)
+    }
+    const mutations = new MutationObserver(schedule)
+    mutations.observe(body, { childList: true, subtree: true })
+    if (dockSlotRef.current) mutations.observe(dockSlotRef.current, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-otw-open', 'data-saved'] })
+    const resize = new ResizeObserver(schedule)
+    resize.observe(sheet)
+    return () => {
+      mutations.disconnect()
+      resize.disconnect()
+      cancelAnimationFrame(raf)
+      otwTargetRef.current = null
+    }
+  }, [pageMode, hasDock, open, viewportH])
+
   const handlePageScroll = useCallback((event: React.UIEvent<HTMLDivElement>) => {
     const body = event.currentTarget
     const title = pageTitleRef.current?.querySelector('[data-page-title]')
@@ -369,13 +459,7 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
                       : { bottom: '100%' })
                   }}
                 >
-                  <div
-                    style={{
-                      opacity: 'calc(1 - 2 * var(--sheet-progress, 0))',
-                      translate: '0 calc(var(--sheet-progress, 0) * -8px)',
-                      pointerEvents: snap === 'full' ? 'none' : undefined
-                    }}
-                  >
+                  <div data-dock-fade style={{ pointerEvents: snap === 'full' ? 'none' : undefined }}>
                     {dock}
                   </div>
                 </div>

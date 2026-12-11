@@ -80,7 +80,7 @@ import PaneStackProvider from '../components/pane-stack'
 import type { PaneDescriptor } from '../components/pane-stack/model'
 import { MapPreviewBackdrop, useMapMorph } from '../components/map-morph'
 import { prefetchMapSkeleton } from '../components/map-skeleton'
-import { PEEK_FRACTION } from '../components/bottom-sheet'
+import { DOCK_CENTRE_PX, PEEK_FRACTION, type DockTarget } from '../components/bottom-sheet'
 import { RAIL_PILL_RESERVED_PX, SIDE_PANE_OCCUPIED_PX } from '../components/side-pane'
 import { useIsDesktop } from '~/hooks/is-desktop'
 // Imported as a URL (not as data) so Vite content-hashes it into /assets/. The
@@ -361,7 +361,7 @@ function RoutePill({ otw, hidden, onClick }: { otw: boolean, hidden: boolean, on
           tabIndex={hidden ? -1 : undefined}
           // h-11 without a matching w-11: the label sets the width, but the
           // 44px tap-target minimum the circles document still holds.
-          className="rounded-full bg-brand text-white shadow-lg h-11 pl-4 pr-5 flex items-center gap-2 cursor-pointer font-bold text-sm transition-[scale] duration-150 ease-out active:scale-[0.98]"
+          className="rounded-full bg-brand text-white shadow-lg h-11 pl-4 pr-5 flex items-center justify-center gap-2 cursor-pointer font-bold text-sm transition-[scale] duration-150 ease-out active:scale-[0.98]"
           // The ride's per-frame fade (handlePillFrame), never transitioned.
           // Takes taps only while shown; every box around it passes them
           // through (see the wrapper in the map).
@@ -956,7 +956,9 @@ export default function MapPage() {
   // The sheet's latest frame, kept even while not riding, so the pill can
   // catch up at once when the dock turns active between frames (the sheet's
   // lerp may already have parked by then and send no more).
-  const lastFrameRef = useRef<{ h: number, progress: number, dockCentreY: number | null }>({ h: 0, progress: 0, dockCentreY: null })
+  const lastFrameRef = useRef<{ h: number, progress: number, dockCentreY: number | null, otwTarget: DockTarget | null }>({ h: 0, progress: 0, dockCentreY: null, otwTarget: null })
+  // The pill's own box at rest, the morph's starting shape.
+  const pillRestRef = useRef<{ left: number, bottom: number, w: number, h: number } | null>(null)
   // The translate last written, so the pill's resting centre can be read back
   // from its current box.
   const pillTranslateRef = useRef(0)
@@ -978,9 +980,50 @@ export default function MapPage() {
    * measures. The constant is only the fallback for a frame without a dock to
    * measure (the sheet gone, easing home). Never below its resting spot.
    */
-  const placePill = useCallback((h: number, progress: number, dockCentreY: number | null) => {
+  const placePill = useCallback((h: number, progress: number, dockCentreY: number | null, otwTarget: DockTarget | null = null) => {
     const wrap = pillWrapRef.current
     if (!wrap) return
+    const button = wrap.querySelector<HTMLElement>('button')
+    const clearMorph = () => {
+      if (!button) return
+      for (const prop of ['width', 'height', 'border-radius', 'box-shadow']) button.style.removeProperty(prop)
+    }
+    // A page row to land on: grow into its OTW, swapping with it at full.
+    // Only above peek: below it (closing) the ride's own path keeps the pill from sinking past its spot.
+    if (otwTarget && dockCentreY !== null && button && progress > 0) {
+      if (!pillRestRef.current) {
+        clearMorph()
+        const translate = wrap.style.translate
+        wrap.style.translate = '0 0'
+        const box = button.getBoundingClientRect()
+        pillRestRef.current = { left: box.left, bottom: box.bottom, w: box.width, h: box.height }
+        wrap.style.translate = translate
+      }
+      const rest = pillRestRef.current
+      const lerp = (from: number, to: number) => from + (to - from) * progress
+      const height = lerp(rest.h, otwTarget.h)
+      const tx = lerp(rest.left, otwTarget.x) - rest.left
+      // Rides the sheet like the pin beside it, gaining its distance to the row as it rises.
+      // Anchored at its bottom edge, so a taller pill grows upward.
+      const centreY = dockCentreY + progress * (otwTarget.y + otwTarget.h / 2 - DOCK_CENTRE_PX)
+      const ty = centreY - (rest.bottom - height / 2)
+      pillTranslateRef.current = ty
+      wrap.style.translate = `${tx}px ${ty}px`
+      button.style.width = `${lerp(rest.w, otwTarget.w)}px`
+      button.style.height = `${height}px`
+      button.style.borderRadius = `${lerp(rest.h / 2, 12)}px`
+      const shadow = 0.1 * (1 - progress)
+      button.style.boxShadow = `0 10px 15px -3px rgb(0 0 0 / ${shadow}), 0 4px 6px -4px rgb(0 0 0 / ${shadow})`
+      // Swaps with the row's OTW in one step, at app.css's threshold. Taps pass to the row's
+      // OTW from well before that, so a sheet parked a hair short of full still opens the right one.
+      wrap.style.setProperty('--pill-fade', progress <= 0.9995 ? '1' : '0')
+      wrap.style.setProperty('--pill-events', progress <= 0.99 ? 'auto' : 'none')
+      return
+    }
+    if (pillRestRef.current) {
+      clearMorph()
+      pillRestRef.current = null
+    }
     let target: number
     if (dockCentreY !== null) {
       const box = wrap.getBoundingClientRect()
@@ -1000,11 +1043,11 @@ export default function MapPage() {
     wrap.style.setProperty('--pill-events', fade > 0.05 ? 'auto' : 'none')
   }, [])
   const lastFrameAtRef = useRef(0)
-  const handlePillFrame = useCallback((h: number, progress: number, dockCentreY: number | null) => {
-    lastFrameRef.current = { h, progress, dockCentreY }
+  const handlePillFrame = useCallback((h: number, progress: number, dockCentreY: number | null, otwTarget: DockTarget | null) => {
+    lastFrameRef.current = { h, progress, dockCentreY, otwTarget }
     lastFrameAtRef.current = performance.now()
     if (!ridingRef.current) return
-    placePill(h, progress, dockCentreY)
+    placePill(h, progress, dockCentreY, otwTarget)
     // Back on its spot with the sheet gone: stop riding, drop under the
     // sheets. Only once the dock has gone, i.e. while CLOSING: an opening
     // sheet also starts from 0.
@@ -1021,7 +1064,7 @@ export default function MapPage() {
       fadeOutRef.current = null
       ridingRef.current = true
       setRiding(true)
-      placePill(lastFrameRef.current.h, lastFrameRef.current.progress, lastFrameRef.current.dockCentreY)
+      placePill(lastFrameRef.current.h, lastFrameRef.current.progress, lastFrameRef.current.dockCentreY, lastFrameRef.current.otwTarget)
     }
   }, [dockActive, placePill])
   /*
