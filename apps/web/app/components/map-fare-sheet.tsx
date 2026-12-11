@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useMemo, useRef, type ReactNode } from 'react'
 import { ArrowSquareOutIcon, XIcon } from '@phosphor-icons/react'
 import { Link } from 'react-router'
 import { buildFarePath } from 'utils/fare-url'
@@ -13,6 +13,8 @@ import type { FareQuery } from './fare-sheet/use-fare-query'
 
 interface MapFareSheetProps {
   open: boolean
+  // The map's fare chip, when this opening grew out of it.
+  morphFrom?: ReactNode
   // Snap this opening lands on.
   initialSnap?: 'peek' | 'full'
   /*
@@ -88,6 +90,7 @@ function PageActions({ children }: { children: React.ReactNode }) {
 export default function MapFareSheet({
   open,
   initialSnap,
+  morphFrom,
   query,
   selectedIndex,
   onSelectIndex,
@@ -121,6 +124,7 @@ export default function MapFareSheet({
   return (
     <DetailSurface
       open={open}
+      morphFrom={morphFrom}
       initialSnap={initialSnap}
       onDismissStart={onDismissStart}
       onClose={onClose}

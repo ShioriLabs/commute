@@ -42,6 +42,9 @@ export interface BottomSheetProps {
   floatingHeader?: { tints: readonly string[] }
   // With a floating header: the page's large title, at the top of the body. The sheet then rises to the screen top.
   pageTitle?: ReactNode
+  // Something on the map this sheet grows out of (the fare chip): drawn over the sheet while it
+  // opens from it or closes back into it, moved by --open-q onto [data-open-twin] in the body.
+  morphFrom?: ReactNode
   headerDivider?: boolean
   // A line's colour: tints the header region (not with a floating header,
   // whose scrim is already the line's).
@@ -167,7 +170,7 @@ function measureDock(sheet: HTMLElement, body: HTMLElement, slot: HTMLElement | 
   return root.querySelector('[data-dock-otw]') ? null : otwTarget
 }
 
-export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, initialSnap, header, children, floatingHeader, onFloatingHeaderHeight, dock, onFrame, headerDivider = true, headerTint, pageTitle }: BottomSheetProps) {
+export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, initialSnap, header, children, floatingHeader, onFloatingHeaderHeight, dock, onFrame, headerDivider = true, headerTint, pageTitle, morphFrom }: BottomSheetProps) {
   const [snap, setSnap] = useState<SnapState>('closed')
   const [viewportH, setViewportH] = useState(0)
   // The body renders as a transition on open while the slide holds at the
@@ -190,6 +193,9 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
   const onDismissStartRef = useLatest(onDismissStart)
   const onCloseRef = useLatest(onClose)
 
+  const [morphActive, setMorphActive] = useState(false)
+  const hasMorphRef = useRef(false)
+  hasMorphRef.current = !!morphFrom
   useEffect(() => {
     if (!open) {
       setSnap('closed')
@@ -198,6 +204,7 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
     setContentReady(false)
     setHoldExpired(false)
     setSnap(initialSnapRef.current ?? 'peek')
+    setMorphActive(hasMorphRef.current)
     startContentTransition(() => setContentReady(true))
     const timer = window.setTimeout(() => setHoldExpired(true), OPEN_HOLD_MS)
     return () => window.clearTimeout(timer)
@@ -249,6 +256,7 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
     if (sheetRef.current) sheetRef.current.style.transform = `translateY(${fullPx - h}px)`
     const layers = layersRef.current?.style
     layers?.setProperty('--sheet-progress', String(p))
+    layers?.setProperty('--open-q', String(Math.max(0, Math.min(1, h / Math.max(1, fullPx)))))
     layers?.setProperty('--sheet-top', `${Math.max(0, viewportH - h)}px`)
     // Closed sheets stay mounted and re-apply 0 on render; only the open one reports.
     if (open && onFrameRef.current) {
@@ -265,9 +273,14 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
 
   // Guards against the initial-mount close firing onDismissStart/onClose.
   const wasOpenRef = useRef(false)
+  const prevSnapRef = useRef<SnapState>('closed')
   useEffect(() => {
     if (snap !== 'closed') wasOpenRef.current = true
     else if (wasOpenRef.current) onDismissStartRef.current?.()
+    // Closing from full plays the open morph backwards; from peek it would start halfway.
+    if (snap === 'closed' && prevSnapRef.current === 'full' && hasMorphRef.current) setMorphActive(true)
+    else if (snap === 'peek') setMorphActive(false)
+    prevSnapRef.current = snap
   }, [snap, onDismissStartRef])
 
   const lerpWakeRef = useRef<() => void>(() => {})
@@ -305,6 +318,8 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
         if (current !== targetPx) applyHeight(targetPx)
         // Not while holding: that would mount the body synchronously.
         if (snap !== 'closed' && !holding) setContentReady(true)
+        // Not during the open hold, which also 'settles' (on 0).
+        if (snap === 'full' && !holding && targetPx === fullPx) setMorphActive(false)
         if (snap === 'closed' && current <= 0.5 && wasOpenRef.current) {
           wasOpenRef.current = false
           onCloseRef.current()
@@ -355,6 +370,30 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
   }, [pageMode, open, viewportH])
 
   const hasDock = !!dock
+  // The twins' screen rects at full, for the ghost to land on.
+  useLayoutEffect(() => {
+    const sheet = sheetRef.current
+    const body = bodyRef.current
+    const layers = layersRef.current
+    if (!morphActive || !sheet || !body || !layers) return
+    const update = () => {
+      const top = viewportH - fullPx - (hasFloating ? SHEET_FADE_PX : 0)
+      for (const key of ['card', 'pair']) {
+        const twin = body.querySelector<HTMLElement>(`[data-open-twin="${key}"]`)
+        if (!twin) continue
+        const { x, y } = layoutOffset(twin, sheet)
+        layers.style.setProperty(`--twin-${key}-x`, `${x}px`)
+        layers.style.setProperty(`--twin-${key}-y`, `${y + top}px`)
+        layers.style.setProperty(`--twin-${key}-w`, `${twin.offsetWidth}px`)
+        layers.style.setProperty(`--twin-${key}-h`, `${twin.offsetHeight}px`)
+      }
+    }
+    update()
+    const observer = new MutationObserver(() => requestAnimationFrame(update))
+    observer.observe(body, { childList: true, subtree: true })
+    return () => observer.disconnect()
+  }, [morphActive, contentReady, viewportH, fullPx, hasFloating])
+
   useLayoutEffect(() => {
     const sheet = sheetRef.current
     const body = bodyRef.current
@@ -395,7 +434,14 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
 
   return (
     <SheetSnapContext.Provider value={snap}>
-      <div ref={layersRef} className="contents">
+      <div ref={layersRef} className="contents" data-open-morphing={morphActive || undefined}>
+        {morphActive && morphFrom
+          ? (
+              <div aria-hidden className="fixed inset-0 pointer-events-none" style={{ zIndex: 'calc(var(--z-index-detail-surface) + 2)' }}>
+                { morphFrom }
+              </div>
+            )
+          : null}
         {floatingHeader
           ? (
               <>

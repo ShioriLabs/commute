@@ -52,7 +52,7 @@ import { isBrtCorridor, type CorridorsManifest } from '../lib/map-corridors'
 import { surfaceInset } from '../lib/map-surface-inset'
 import { MAX_SCALE, clampTransform, minScaleFor } from '../lib/map-clamp-transform'
 import { useReducedMotion } from '~/hooks/reduced-motion'
-import MapFareChip from '../components/map-fare-chip'
+import MapFareChip, { MapFareChipGhost, type ChipRects } from '../components/map-fare-chip'
 import MapRailPill from '../components/map-rail-pill'
 import MapTripCard from '../components/map-trip-card'
 import Wordmark from '../components/wordmark'
@@ -940,6 +940,12 @@ export default function MapPage() {
   const [floatingHeaderPx, setFloatingHeaderPx] = useState(0)
   // The phone's fare chip, measured: the corner buttons sit above it and the camera frames above it.
   const [chipPx, setChipPx] = useState(0)
+  // Set when the fare sheet opens from the chip: it grows out of (and closes back into) the card.
+  const [chipRects, setChipRects] = useState<ChipRects | null>(null)
+  const [chipInstant, setChipInstant] = useState(false)
+  useEffect(() => {
+    setChipInstant(false)
+  }, [routePair.fromId, routePair.toId])
   /*
    * The phone's OTW pill (plan a route) becomes the open station's OTW: it
    * rides up on a docked sheet and acts for that station.
@@ -3754,12 +3760,14 @@ export default function MapPage() {
           hasError={!!fareError}
           isLoading={fareLoading}
           // Full: the card already shows what the peek would, so it opens on the route.
-          onOpen={() => {
+          onOpen={(rects) => {
             haptic()
+            setChipRects(rects)
             openFareSheet('full')
           }}
           onClear={clearRoute}
           onHeight={setChipPx}
+          instant={chipInstant}
         />
       )}
 
@@ -3813,6 +3821,9 @@ export default function MapPage() {
           key={fareSheet?.id ?? 'closed'}
           open={!!fareSheet}
           initialSnap={fareSheet?.snap}
+          morphFrom={chipRects
+            ? <MapFareChipGhost rects={chipRects} endpoints={railEndpoints} journey={activeJourney} hasError={!!fareError} isLoading={fareLoading} />
+            : undefined}
           query={fareQuery}
           /*
            * Phones only, now — every remaining opener is behind a !isDesktop
@@ -3828,7 +3839,12 @@ export default function MapPage() {
           onFloatingHeaderHeight={setFloatingHeaderPx}
           onPickOnMap={setPickingEndpoint}
           onDismissStart={beginSurfaceDismiss}
-          onClose={() => setFareSheet(null)}
+          onClose={() => {
+            setFareSheet(null)
+            // Closed back into the chip: it reappears where the ghost already stands.
+            setChipInstant(!!chipRects)
+            setChipRects(null)
+          }}
         />
 
         <HubSheet

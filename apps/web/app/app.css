@@ -249,6 +249,20 @@ body {
     opacity: clamp(0, (var(--sheet-progress, 0) - 0.5) * 2, 1);
   }
 
+  /* The fare chip's ghost lands on these; they take over in the same step. */
+  [data-open-morphing] [data-open-twin] {
+    opacity: clamp(0, (var(--open-q, 0) - 0.9995) * 1000000000, 1);
+  }
+
+  /* Parts of the folded box the ghost doesn't carry: in once the morph ends. */
+  [data-open-fade] {
+    transition: opacity 250ms var(--ease-ios-spring);
+  }
+
+  [data-open-morphing] [data-open-fade] {
+    opacity: 0;
+  }
+
   [data-sheet-page-title] [data-morph],
   [data-sheet-page-title] [data-page-title-backdrop] {
     opacity: clamp(0, (var(--sheet-progress, 0) - 0.9995) * 1000000000, 1);

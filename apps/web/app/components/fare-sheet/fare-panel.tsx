@@ -88,18 +88,19 @@ function FoldedPair({ query, accent, onOpen }: { query: FareQuery, accent: strin
       type="button"
       onClick={onOpen}
       aria-label={`Ubah rute: ${origin.name} ke ${destination.name}`}
+      data-open-twin="card"
       className="mt-4 w-full flex items-start gap-3 rounded-xl border-2 border-stone-200/40 bg-stone-100/80 px-4 py-3 text-left cursor-pointer"
     >
-      <span className="flex-1 min-w-0">
+      <span data-open-twin="pair" className="flex-1 min-w-0">
         <FoldedPairNames from={origin.name} to={destination.name} accent={accent} />
-        <span className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+        <span data-open-fade className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-slate-500">
           {settings}
           <span className="text-slate-300">·</span>
           <ClockIcon weight="bold" className="w-3.5 h-3.5 shrink-0" />
           <span className="whitespace-nowrap">{formatDepartureLabel(criteria.fareTime)}</span>
         </span>
       </span>
-      <CaretDownIcon weight="bold" className="mt-1 w-4 h-4 shrink-0 text-slate-400" />
+      <CaretDownIcon data-open-fade weight="bold" className="mt-1 w-4 h-4 shrink-0 text-slate-400" />
     </button>
   )
 }
