@@ -1,9 +1,10 @@
 import type { CompactLineGroupedTimetable } from '@commute/schemas'
 import { useMemo } from 'react'
-import { getTintFromColor } from 'utils/colors'
+import { getForegroundColor, getTintFromColor } from 'utils/colors'
 import { parseMinute } from 'utils/schedules'
-import { lastDepartures, serviceStartMinute } from 'utils/service-day'
-import { useLines } from '~/hooks/use-lines'
+import { lastDepartures, servicePosition, serviceStartMinute } from 'utils/service-day'
+import LineRoundel from '~/components/line-roundel'
+import { codeOfLineKey, operatorOfLineKey, useLines } from '~/hooks/use-lines'
 
 const formatMinute = (minute: number) =>
   parseMinute(minute).toLocaleTimeString('id-ID', { timeStyle: 'short' })
@@ -34,6 +35,8 @@ export default function LastDepartures({ timetable }: { timetable: CompactLineGr
       via: destination.via,
       times: lastDepartures(destination.schedules, start).map(schedule => schedule[1])
     }))).filter(destination => destination.times.length > 0)
+      // Earliest last train first: the one about to be missed leads.
+      .sort((a, b) => servicePosition(a.times[a.times.length - 1]!, start) - servicePosition(b.times[b.times.length - 1]!, start))
     return destinations.length > 0 ? [{ line: line.line, destinations }] : []
   }), [timetable])
 
@@ -42,10 +45,11 @@ export default function LastDepartures({ timetable }: { timetable: CompactLineGr
   return (
     <section className="mt-8">
       <h2 className="font-semibold text-lg px-4">Kereta terakhir</h2>
-      <ul className="flex flex-col gap-4 mt-4">
+      <ul className="flex flex-col gap-3 mt-4">
         {lines.map(({ line, destinations }) => {
           const resolved = lookupLine(line)
           const lineColor = resolved?.colorCode ?? '#94a3b8'
+          const chipInk = getForegroundColor(lineColor) === 'LIGHT' ? '#fff' : '#0f172a'
           return (
             <li
               key={line}
@@ -54,37 +58,34 @@ export default function LastDepartures({ timetable }: { timetable: CompactLineGr
               aria-label={`Keberangkatan terakhir ${resolved?.name ?? line}`}
             >
               <div
-                className="px-4 py-2 flex items-center gap-2 border-b-2"
+                className="px-4 py-1.5 flex items-center gap-2 border-b"
                 style={{ borderBottomColor: getTintFromColor(lineColor, 0.3) }}
               >
-                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: lineColor }} />
+                <LineRoundel size="SM" code={codeOfLineKey(line)} color={lineColor as `#${string}`} operator={operatorOfLineKey(line)} />
                 <span className="font-bold text-sm">{resolved?.name ?? line}</span>
               </div>
-              <ul>
-                {destinations.map(destination => (
-                  <li
-                    key={destination.key}
-                    className="px-4 py-2.5 flex items-baseline justify-between gap-3 border-t first:border-t-0"
-                    style={{ borderTopColor: getTintFromColor(lineColor, 0.3) }}
-                  >
-                    <div className="flex flex-col min-w-0">
-                      <span className="text-sm text-slate-800 truncate">{destination.boundFor}</span>
-                      { /* eslint-disable-next-line @stylistic/jsx-one-expression-per-line */ }
-                      {destination.via && <span className="text-xs text-gray-500">via {destination.via}</span>}
-                    </div>
-                    <span className="flex gap-3 shrink-0 tabular-nums text-base">
-                      {destination.times.map((minute, i) => (
-                        <span
-                          key={minute}
-                          className={i === destination.times.length - 1 ? 'font-bold text-slate-900' : 'text-slate-600'}
-                          aria-label={i === destination.times.length - 1 ? `Terakhir ${formatMinute(minute)}` : undefined}
-                        >
-                          {formatMinute(minute)}
-                        </span>
+              <ul className="py-1">
+                {destinations.map((destination) => {
+                  const last = destination.times[destination.times.length - 1]!
+                  return (
+                    <li key={destination.key} className="px-4 py-1.5 flex items-center gap-2">
+                      <span className="flex-1 min-w-0 truncate text-sm text-slate-800">
+                        {destination.boundFor}
+                        {destination.via && <span className="text-xs text-slate-500">{` via ${destination.via}`}</span>}
+                      </span>
+                      {destination.times.slice(0, -1).map(minute => (
+                        <span key={minute} className="text-xs text-slate-500 tabular-nums">{formatMinute(minute)}</span>
                       ))}
-                    </span>
-                  </li>
-                ))}
+                      <span
+                        className="rounded-md px-1.5 py-0.5 text-sm font-bold tabular-nums"
+                        style={{ backgroundColor: lineColor, color: chipInk }}
+                        aria-label={`Terakhir ${formatMinute(last)}`}
+                      >
+                        {formatMinute(last)}
+                      </span>
+                    </li>
+                  )
+                })}
               </ul>
             </li>
           )

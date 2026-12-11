@@ -265,6 +265,8 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
   const station = useSWR<StandardResponse<Station>>(unserved ? null : stationUrl, fetcher, swrConfig)
   const timetable = useSWR<StandardResponse<CompactLineGroupedTimetable>>(unserved ? null : timetableUrl, fetcher, swrConfig)
   const timetableData = useMemo(() => normalizeGroupedTimetable(timetable.data?.data), [timetable.data])
+  // Thin service last (DEPRIORITIZED_LINES), for the boards and the last trains alike.
+  const orderedLines = useMemo(() => deprioritizeLines(timetableData ?? [], line => line.line, operator, code), [timetableData, operator, code])
   const nextDayLine = useNextDayTimetable(operator, code)
   const transfers = useSWR<StandardResponse<Transfer[]>>(unserved ? null : transfersUrl, fetcher, swrConfig)
   const exits = useSWR<StandardResponse<StationExit[]>>(unserved ? null : exitsUrl, fetcher, swrConfig)
@@ -371,11 +373,11 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
               {dockedActions || densityInHeader ? null : <DensityBadge range={densityRange} />}
               {dockedActions ? null : timetableActions}
               <ul className="flex flex-col gap-2 mt-4">
-                {deprioritizeLines(timetableData, line => line.line, operator, code).map(line => (
+                {orderedLines.map(line => (
                   <LineCard key={line.line} line={line} operator={operator} onIsolateLine={onIsolateLine} nextDayLine={nextDayLine(line)} stationCode={code.toUpperCase()} />
                 ))}
               </ul>
-              <LastDepartures timetable={timetableData} />
+              <LastDepartures timetable={orderedLines} />
             </>
           )
         }
