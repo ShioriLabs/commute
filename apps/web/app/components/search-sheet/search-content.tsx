@@ -175,7 +175,7 @@ function HistoryList({
   return (
     <article className="mt-6 max-w-3xl mx-auto">
       <SectionHeading title="Terakhir Dicari">
-        <button type="button" onClick={onClear} className="text-sm font-bold text-[#F55875] cursor-pointer">
+        <button type="button" onClick={onClear} className="text-sm font-bold text-brand cursor-pointer">
           Hapus
         </button>
       </SectionHeading>
@@ -228,7 +228,7 @@ function HistoryList({
                 // station read as the same state.
                 className={clsx(
                   'shrink-0 w-11 h-11 rounded-full flex items-center justify-center cursor-pointer transition-colors duration-150 ease',
-                  saved ? 'text-[#F55875]' : 'text-slate-300 hover:text-slate-400'
+                  saved ? 'text-brand' : 'text-slate-300 hover:text-slate-400'
                 )}
               >
                 <PushPinIcon weight={saved ? 'fill' : 'bold'} className="w-6 h-6" />
@@ -587,7 +587,7 @@ export default function SearchContent({ title, closeButton }: Props) {
   // reserved gutter the whole sheet shifts sideways each time the list
   // crosses one screen tall on classic-scrollbar platforms.
   return (
-    <section ref={scrollRef} className="bg-white w-screen h-full overflow-y-auto pb-4 [scrollbar-gutter:stable]">
+    <section ref={scrollRef} className="bg-white w-screen h-full overflow-y-auto pb-4 scrollbar-gutter-stable">
       {/* z-index matters twice here. `sticky` alone does not raise an element
           above later siblings, so without one the content below scrolls
           *through* this header. And it has to beat z-[1], not merely have one:
@@ -595,7 +595,7 @@ export default function SearchContent({ title, closeButton }: Props) {
           header at the same level loses to them on paint order. */}
       <div
         data-od-host
-        className={clsx('px-4 pt-8 pb-4 sticky top-0 z-[2] max-w-3xl mx-auto', showAnswer ? 'pointer-events-none' : 'bg-white')}
+        className={clsx('px-4 pt-8 pb-4 sticky top-0 z-2 max-w-3xl mx-auto', showAnswer ? 'pointer-events-none' : 'bg-white')}
       >
         {/* Folding, the card keeps its layout height; the white stops where it visibly ends. */}
         {showAnswer
@@ -665,7 +665,7 @@ export default function SearchContent({ title, closeButton }: Props) {
                     type="button"
                     onClick={handleStartRoute}
                     aria-label="Cari rute"
-                    className="shrink-0 rounded-full bg-[#F55875] text-white font-bold px-4 flex items-center gap-1.5 cursor-pointer transition-transform duration-150 ease-out active:scale-95"
+                    className="shrink-0 rounded-full bg-brand text-white font-bold px-4 flex items-center gap-1.5 cursor-pointer transition-transform duration-150 ease-out active:scale-95"
                   >
                     <NavigationArrowIcon weight="fill" mirrored className="w-4 h-4" />
                     OTW
@@ -687,7 +687,7 @@ export default function SearchContent({ title, closeButton }: Props) {
                       <div className="mt-4 flex gap-2">
                         <Link
                           to={fareSharePath}
-                          className="flex-grow flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-stone-100/80 border-2 border-stone-200/40 font-bold cursor-pointer"
+                          className="grow flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-stone-100/80 border-2 border-stone-200/40 font-bold cursor-pointer"
                         >
                           Buka halaman tarif
                           <CaretRightIcon weight="bold" className="w-4 h-4" />
@@ -695,7 +695,7 @@ export default function SearchContent({ title, closeButton }: Props) {
                         <SaveRouteButton
                           fromId={pairFromId}
                           toId={pairToId}
-                          className="shrink-0 w-[52px] flex items-center justify-center rounded-xl bg-stone-100/80 border-2 border-stone-200/40 cursor-pointer"
+                          className="shrink-0 w-13 flex items-center justify-center rounded-xl bg-stone-100/80 border-2 border-stone-200/40 cursor-pointer"
                         />
                       </div>
                     )
@@ -704,7 +704,8 @@ export default function SearchContent({ title, closeButton }: Props) {
             </div>
           )
         : (
-            <div>
+            // Same as the answer: the sticky header's padding spaces the first section.
+            <div className="*:first:mt-0">
               {idle && railsMounted
                 ? (
                     <>
