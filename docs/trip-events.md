@@ -62,6 +62,23 @@ front reorder, walking preference). The route is the cached half, clock times
 the per-request half, exactly as v1 (`retime` stamps times on a cached body,
 never written to KV).
 
+### `inside`
+
+`?inside=1`: the rider is already inside the paid area at the origin (today's
+Android replan: the train left without them, they're on the platform, tapped
+in). The journey then has no origin ENTER and opens on BOARD; if the route
+leaves the station, it opens with `EXIT{tap OUT}` at the origin, which is the
+right instruction. It changes only the first steps, never the route search,
+so it is applied when the response is assembled (per-request half, like
+`retime`) and does not join the KV cache key.
+
+Android's `JourneyTripReplanner` maps onto v2 as is otherwise: ask
+`/otw/:from/:to?at=readyAt&inside=1`, rank by `arrivalAt` then the first BOARD's
+`line`, move onto a later first train via `departures.byBoard` (same
+`LegDeparture` fields as v1, `connectBy`/`changeBeforeS` included) patching
+`at` by step id. With `inside`, its "first leg must be a ride from here" filter
+can go, which lets in answers that walk out (e.g. to a TJ halte next door).
+
 ## Shape
 
 ```ts
@@ -79,7 +96,13 @@ OtwJourney = {
 }
 ```
 
-Stations are `FareStation` refs as in v1. Steps:
+Stations are `FareStation` refs as in v1. Every step has a stable `id`,
+derived from the route (leg position + step type, e.g. `r1.board`), so the same
+route always yields the same ids and anything that refers to a step (departures,
+live patches) uses the id, never the array index. Moment times (`at`) are
+SCHEDULED times; live expectations are a separate overlay (see Live).
+
+Steps:
 
 | type | kind | fields |
 |---|---|---|
@@ -184,7 +207,7 @@ move to one block, keyed to the BOARD step they are alternatives for:
 
 ```ts
 Departures = {
-  byBoard: { step: number, upcoming: LegDeparture[], earlier?: LegDeparture[] }[]
+  byBoard: { step: string /* BOARD step id */, upcoming: LegDeparture[], earlier?: LegDeparture[] }[]
   more?: JourneyDeparture[]
   resumesAt?: string
 }
@@ -192,6 +215,41 @@ Departures = {
 
 Same semantics and ordering rules as v1 (first `upcoming` is the planned one;
 `earlier` the 5-minute lookback for late trains).
+
+### Place-equivalent endpoints
+
+When the journey starts or ends at a station that is the same place as the one
+asked for (integrated hub, Arah pair; e.g. asked LRT Rasuna Said, arrives at TJ
+Rasuna Said), there is no extra WALK/EXIT to the asked station: the rider has
+arrived. `endpoints` already says which station the journey really ends at.
+Same at the origin: steps start at the equivalent station actually left from.
+
+## Live and replan
+
+Not built in v2; v2 only keeps the door open.
+
+- **Overlay, not route.** `/otw` stays a cacheable plan with scheduled `at`.
+  Live facts (delay per `tripId`, platform change, line disruption), sourced
+  from the Commute Network user-report feed, come from a separate feed keyed by
+  `tripId` / line / station that knows nothing of riders or plans.
+- **Pull, never push.** The phone downloads the whole (small, changes-only,
+  Jabodetabek-wide) feed and matches it against its own plan locally. Asking
+  "anything for 5047?" or pushing to riders of 5047 would tell the server who is
+  on which train: fails the stalker test (never enable stalking).
+- **The phone decides patch vs replan.** Expected ALIGHT + WALK `durationS`
+  vs the next BOARD's departure: connection holds, patch steps by `id`; broken,
+  try a later train from `departures.byBoard` on the same route; still broken,
+  replan.
+- **Replan is its own endpoint** (follow-up project), same `steps` shape but a
+  journey may start mid-ride: "on trip 5047, next stop Manggarai, ~08.01"
+  returns steps starting with a RIDE (no ENTER/BOARD). Step invariants must allow
+  that for replan answers. The request carries the rider's trip: anonymous, and
+  `tripId` + origin never logged together with anything identifying.
+- **Replan fares are partial (known limitation, v1 has it too).** A replan
+  prices from the replan station, but the rider's open segment started where
+  they first tapped in (one KCI distance fare, not two). Today's `inside`
+  answers share this. The replan endpoint fixes it, since it knows the trip so
+  far; until then clients shouldn't present a replan's `totalFare` as the trip's.
 
 ## Examples (golden tests)
 
@@ -205,9 +263,11 @@ From the prod snapshot the regression suite uses:
 6. Cakung same-platform and Bekasi origin-seat changes.
 7. LRT to Sudirman platform 2 (in-station WALK, `via: 'CROSSING'`/`'CONCOURSE'`).
 8. A TJ journey (untimed: no `at`, `durationS` from estimate).
+9. `inside=1` from Manggarai: opens on BOARD; a route that walks out opens on
+   `EXIT{tap OUT}`; same route ids/body otherwise as without `inside`.
 
 Invariant tests: steps alternate legally (no two spans adjacent; a RIDE is
-always bracketed by BOARD/STAY and ALIGHT/STAY); every tap's `segment` exists;
+always bracketed by BOARD/STAY and ALIGHT/STAY, except a replan answer may open on a RIDE); step ids unique and stable across two requests for the same route; every tap's `segment` exists;
 taps balance (each OUT closes an IN); v1 and v2 for the same request agree on
 totals, distances, stations ridden and clock times.
 

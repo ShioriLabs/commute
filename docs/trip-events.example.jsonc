@@ -1,7 +1,8 @@
 // GET /_internal/otw/KCI-CUK/LRTJBDB-RAS?at=2026-12-14T07:30:00+07:00
 // Hand-built from the real /_internal/trips answer for the same request
 // (local D1, 2026-12-12). Station refs trimmed to {id, name}; v2 keeps
-// latitude/longitude like v1. Exits are v1's ExitRef, signs trimmed.
+// latitude/longitude like v1. Step ids are `l<leg>.<type>` (leg = v1 leg
+// position); illustrative, the exact scheme is the builder's. Exits are v1's ExitRef, signs trimmed.
 {
   "status": 200,
   "data": {
@@ -11,12 +12,12 @@
       {
         // KRL C to Sudirman, walk through JPM, LRT Jabodebek to Rasuna Said
         "steps": [
-          /* 0 */ { "type": "ENTER", "station": { "id": "KCI-CUK", "name": "Cakung" },
+          /* 0 */ { "id": "l0.enter", "type": "ENTER", "station": { "id": "KCI-CUK", "name": "Cakung" },
                     "tap": { "direction": "IN", "operator": "KCI", "segment": 0 } },
-          /* 1 */ { "type": "BOARD", "station": { "id": "KCI-CUK", "name": "Cakung" },
+          /* 1 */ { "id": "l0.board", "type": "BOARD", "station": { "id": "KCI-CUK", "name": "Cakung" },
                     "line": "KCI:C", "headsign": "Angke", "platform": "3/4",
                     "at": "2026-12-14T07:33:00+07:00", "tripId": "5047" },
-          /* 2 */ { "type": "RIDE", "line": "KCI:C", "operator": "KCI", "headsign": "Angke",
+          /* 2 */ { "id": "l0.ride", "type": "RIDE", "line": "KCI:C", "operator": "KCI", "headsign": "Angke",
                     "distanceM": 14987, "durationS": 1560,
                     "stops": [
                       { "id": "KCI-CUK", "name": "Cakung" },
@@ -34,27 +35,27 @@
                       "2026-12-14T07:49:00+07:00", "2026-12-14T07:52:00+07:00",
                       "2026-12-14T07:56:00+07:00", "2026-12-14T07:59:00+07:00"
                     ] },
-          /* 3 */ { "type": "ALIGHT", "station": { "id": "KCI-SUD", "name": "Sudirman" },
+          /* 3 */ { "id": "l0.alight", "type": "ALIGHT", "station": { "id": "KCI-SUD", "name": "Sudirman" },
                     "at": "2026-12-14T07:59:00+07:00" },
           // The screenshot case: leaving is now its own step, not a walk sub-row
-          /* 4 */ { "type": "EXIT", "station": { "id": "KCI-SUD", "name": "Sudirman" },
+          /* 4 */ { "id": "l1.exit", "type": "EXIT", "station": { "id": "KCI-SUD", "name": "Sudirman" },
                     "exit": { "id": "KCI-SUD:C", "ref": "C", "name": null,
                               "signs": [{ "text": "JPM Dukuh Atas" }] },
                     "tap": { "direction": "OUT", "operator": "KCI", "segment": 0 } },
-          /* 5 */ { "type": "WALK",
+          /* 5 */ { "id": "l1.walk", "type": "WALK",
                     "from": { "id": "KCI-SUD", "name": "Sudirman" },
                     "to": { "id": "LRTJBDB-DKA", "name": "Dukuh Atas Bank Syariah Indonesia" },
                     "distanceM": 310, "durationS": 480 },
-          /* 6 */ { "type": "ENTER",
+          /* 6 */ { "id": "l1.enter", "type": "ENTER",
                     "station": { "id": "LRTJBDB-DKA", "name": "Dukuh Atas Bank Syariah Indonesia" },
                     "exit": { "id": "LRTJBDB-DKA:B", "ref": "B", "name": "JPM Dukuh Atas",
                               "signs": [{ "text": "JPM Dukuh Atas" }, { "text": "Jl. Galunggung" }] },
                     "tap": { "direction": "IN", "operator": "LRTJBDB", "segment": 1 } },
-          /* 7 */ { "type": "BOARD",
+          /* 7 */ { "id": "l2.board", "type": "BOARD",
                     "station": { "id": "LRTJBDB-DKA", "name": "Dukuh Atas Bank Syariah Indonesia" },
                     "line": "LRTJBDB:BK", "headsign": "Jatimulya",
                     "at": "2026-12-14T08:08:00+07:00", "tripId": "LRTJBDB-1031" },
-          /* 8 */ { "type": "RIDE", "line": "LRTJBDB:BK", "operator": "LRTJBDB", "headsign": "Jatimulya",
+          /* 8 */ { "id": "l2.ride", "type": "RIDE", "line": "LRTJBDB:BK", "operator": "LRTJBDB", "headsign": "Jatimulya",
                     "serviceLines": [
                       { "line": "LRTJBDB:BK", "headsign": "Jatimulya" },
                       { "line": "LRTJBDB:CB", "headsign": "Harjamukti" }
@@ -69,9 +70,9 @@
                       "2026-12-14T08:08:00+07:00", "2026-12-14T08:11:00+07:00",
                       "2026-12-14T08:14:00+07:00"
                     ] },
-          /* 9 */ { "type": "ALIGHT", "station": { "id": "LRTJBDB-RAS", "name": "Rasuna Said" },
+          /* 9 */ { "id": "l2.alight", "type": "ALIGHT", "station": { "id": "LRTJBDB-RAS", "name": "Rasuna Said" },
                     "at": "2026-12-14T08:14:00+07:00" },
-          /* 10 */ { "type": "EXIT", "station": { "id": "LRTJBDB-RAS", "name": "Rasuna Said" },
+          /* 10 */ { "id": "l2.exit", "type": "EXIT", "station": { "id": "LRTJBDB-RAS", "name": "Rasuna Said" },
                      "tap": { "direction": "OUT", "operator": "LRTJBDB", "segment": 1 } }
         ],
         "segments": [
@@ -90,7 +91,7 @@
         "arrivalAt": "2026-12-14T08:14:00+07:00",
         "departures": {
           "byBoard": [
-            { "step": 1,
+            { "step": "l0.board",
               "upcoming": [
                 { "departureAt": "2026-12-14T07:33:00+07:00", "arrivalAt": "2026-12-14T07:59:00+07:00",
                   "tripId": "5047", "line": "KCI:C", "headsign": "Angke" },
@@ -103,7 +104,7 @@
                 { "departureAt": "2026-12-14T07:27:00+07:00", "arrivalAt": "2026-12-14T07:54:00+07:00",
                   "tripId": "5045", "line": "KCI:C", "headsign": "Angke" }
               ] },
-            { "step": 7,
+            { "step": "l2.board",
               "upcoming": [
                 { "departureAt": "2026-12-14T08:08:00+07:00", "arrivalAt": "2026-12-14T08:14:00+07:00",
                   "tripId": "LRTJBDB-1031", "line": "LRTJBDB:BK", "headsign": "Jatimulya" },
@@ -129,46 +130,46 @@
       {
         // KRL C to Matraman, walk to TJ Matraman Baru, TJ 5 then 4D (same-halte change, no walk)
         "steps": [
-          /* 0 */ { "type": "ENTER", "station": { "id": "KCI-CUK", "name": "Cakung" },
+          /* 0 */ { "id": "l0.enter", "type": "ENTER", "station": { "id": "KCI-CUK", "name": "Cakung" },
                     "tap": { "direction": "IN", "operator": "KCI", "segment": 0 } },
-          /* 1 */ { "type": "BOARD", "station": { "id": "KCI-CUK", "name": "Cakung" },
+          /* 1 */ { "id": "l0.board", "type": "BOARD", "station": { "id": "KCI-CUK", "name": "Cakung" },
                     "line": "KCI:C", "headsign": "Angke", "platform": "3/4",
                     "at": "2026-12-14T07:33:00+07:00", "tripId": "5047" },
-          /* 2 */ { "type": "RIDE", "line": "KCI:C", "operator": "KCI", "headsign": "Angke",
+          /* 2 */ { "id": "l0.ride", "type": "RIDE", "line": "KCI:C", "operator": "KCI", "headsign": "Angke",
                     "distanceM": 10440, "durationS": 1140,
                     "stops": [ /* Cakung … Matraman, 6 stops */ ],
                     "stopTimes": [ /* 07:33 … 07:52 */ ] },
-          /* 3 */ { "type": "ALIGHT", "station": { "id": "KCI-MTR", "name": "Matraman" },
+          /* 3 */ { "id": "l0.alight", "type": "ALIGHT", "station": { "id": "KCI-MTR", "name": "Matraman" },
                     "at": "2026-12-14T07:52:00+07:00" },
-          /* 4 */ { "type": "EXIT", "station": { "id": "KCI-MTR", "name": "Matraman" },
+          /* 4 */ { "id": "l1.exit", "type": "EXIT", "station": { "id": "KCI-MTR", "name": "Matraman" },
                     "tap": { "direction": "OUT", "operator": "KCI", "segment": 0 } },
           // Timed at the walking setting even though the next ride is untimed.
           // Illustrative value: v1 never published it here (no minChangeS)
-          /* 5 */ { "type": "WALK",
+          /* 5 */ { "id": "l1.walk", "type": "WALK",
                     "from": { "id": "KCI-MTR", "name": "Matraman" },
                     "to": { "id": "TJ-H00104P", "name": "Matraman Baru" },
                     "distanceM": 180, "durationS": 300 },
-          /* 6 */ { "type": "ENTER", "station": { "id": "TJ-H00104P", "name": "Matraman Baru" },
+          /* 6 */ { "id": "l1.enter", "type": "ENTER", "station": { "id": "TJ-H00104P", "name": "Matraman Baru" },
                     "tap": { "direction": "IN", "operator": "TJ", "segment": 1 } },
           // Untimed: no at / tripId
-          /* 7 */ { "type": "BOARD", "station": { "id": "TJ-H00104P", "name": "Matraman Baru" },
+          /* 7 */ { "id": "l2.board", "type": "BOARD", "station": { "id": "TJ-H00104P", "name": "Matraman Baru" },
                     "line": "TJ:5", "headsign": "Ancol" },
-          /* 8 */ { "type": "RIDE", "line": "TJ:5", "operator": "TJ", "headsign": "Ancol",
+          /* 8 */ { "id": "l2.ride", "type": "RIDE", "line": "TJ:5", "operator": "TJ", "headsign": "Ancol",
                     "serviceLines": [{ "line": "TJ:5" }, { "line": "TJ:5C" }],
                     "distanceM": 524, "durationS": 92,       // was estimate.rideS[2]
                     "stops": [
                       { "id": "TJ-H00104P", "name": "Matraman Baru" },
                       { "id": "TJ-H00217P", "name": "Kesatrian" }
                     ] },
-          /* 9 */ { "type": "ALIGHT", "station": { "id": "TJ-H00217P", "name": "Kesatrian" } },
+          /* 9 */ { "id": "l2.alight", "type": "ALIGHT", "station": { "id": "TJ-H00217P", "name": "Kesatrian" } },
           // Plain change inside the halte: nothing between ALIGHT and BOARD
-          /* 10 */ { "type": "BOARD", "station": { "id": "TJ-H00217P", "name": "Kesatrian" },
+          /* 10 */ { "id": "l3.board", "type": "BOARD", "station": { "id": "TJ-H00217P", "name": "Kesatrian" },
                      "line": "TJ:4D", "headsign": "Patra Kuningan" },
-          /* 11 */ { "type": "RIDE", "line": "TJ:4D", "operator": "TJ", "headsign": "Patra Kuningan",
+          /* 11 */ { "id": "l3.ride", "type": "RIDE", "line": "TJ:4D", "operator": "TJ", "headsign": "Patra Kuningan",
                      "distanceM": 5246, "durationS": 999,    // was estimate.rideS[3]
                      "stops": [ /* Kesatrian … Rasuna Said, 8 stops */ ] },
-          /* 12 */ { "type": "ALIGHT", "station": { "id": "TJ-H00069P", "name": "Rasuna Said" } },
-          /* 13 */ { "type": "EXIT", "station": { "id": "TJ-H00069P", "name": "Rasuna Said" },
+          /* 12 */ { "id": "l3.alight", "type": "ALIGHT", "station": { "id": "TJ-H00069P", "name": "Rasuna Said" } },
+          /* 13 */ { "id": "l3.exit", "type": "EXIT", "station": { "id": "TJ-H00069P", "name": "Rasuna Said" },
                      "tap": { "direction": "OUT", "operator": "TJ", "segment": 1 } }
         ],
         "segments": [
@@ -186,7 +187,7 @@
         // Untimed (TJ), so no arrivalAt; estimate loses rideS (now on each RIDE)
         "estimate": { "durationS": 3593, "fromS": 180 },
         "departures": {
-          "byBoard": [ { "step": 1, "upcoming": [ /* as journey 0 */ ], "earlier": [ /* 5045 */ ] } ],
+          "byBoard": [ { "step": "l0.board", "upcoming": [ /* as journey 0 */ ], "earlier": [ /* 5045 */ ] } ],
           "more": [ { "departureAt": "2026-12-14T07:46:00+07:00" } /* … */ ]
         }
       }
