@@ -182,7 +182,10 @@ function RideCard({ leg, timed, rideS, onPick }: {
   onPick: (tripId: string) => void
 }) {
   const [expanded, setExpanded] = useState(false)
-  const lines = useRiddenLines()(leg)
+  const legLines = useRiddenLines()(leg)
+  // A picked train settles which line of a shared trunk this is; untimed legs still list them all.
+  const picked = legLines.filter(line => line.key === timed?.chosen.line)
+  const lines = picked.length ? picked : legLines
   const color = lines[0]?.color ?? LINE_COLOR_FALLBACK
   const directions = [...new Set(lines.map(line => line.headsign).filter((h): h is string => h !== null))]
   const intermediate = leg.stops?.slice(1, -1) ?? []
@@ -302,7 +305,8 @@ function RailStretch({ color, dotted = false, end = false, top, bottom }: {
   return (
     <span
       aria-hidden
-      className={clsx('absolute z-[1]', top === undefined && 'top-0', bottom === undefined && (end ? 'bottom-1/2' : 'bottom-0'))}
+      // Only a ride's top is ever bare: its bottom runs into the next stretch or under a node.
+      className={clsx('absolute z-[1]', !dotted && !end && 'rounded-t-full', top === undefined && 'top-0', bottom === undefined && (end ? 'bottom-1/2' : 'bottom-0'))}
       style={{
         ...(top !== undefined ? { top } : {}),
         ...(bottom !== undefined ? { bottom } : {}),
