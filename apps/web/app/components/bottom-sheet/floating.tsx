@@ -66,6 +66,7 @@ export function FloatingHeader({ headerRef, tints, closed, headerPx, pageMode = 
       )}
       data-floating-header
       data-page-mode={pageMode || undefined}
+      data-flip-root={pageMode || undefined}
       style={{
         // Above the sheet: its feather reaches up over a two-line name at full.
         zIndex: 'calc(var(--z-index-detail-surface) + 1)',

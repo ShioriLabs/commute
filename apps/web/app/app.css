@@ -168,17 +168,41 @@ body {
     translate: calc(var(--sheet-progress, 0) * 8px) 0;
   }
 
-  /* Copies that coincide at full swap in one step (p > 0.9995), never
-     crossfade: two half-transparent layers only cover ~75%, a visible blink. */
-  /* Rising into a page, each [data-morph] piece of the peek header travels
-     and grows onto its twin in the page title (distances measured by
-     BottomSheet), landing exactly at full, where the two swap. Ancestors must
-     not fade or slide, or the landing is off. */
-  [data-floating-header][data-page-mode] [data-morph] {
+  /* Shared FLIP pieces (app/lib/flip.ts), driven by --flip-p on a [data-flip-root].
+     Copies that coincide at 1 swap in one step (p > 0.9995), never crossfade:
+     two half-transparent layers only cover ~75%, a visible blink. */
+  [data-flip-root] [data-flip] {
+    translate: calc(var(--flip-p, 0) * var(--flip-dx, 0px)) calc(var(--flip-p, 0) * var(--flip-dy, 0px));
+    opacity: calc(1 - clamp(0, (var(--flip-p, 0) - 0.9995) * 1000000000, 1));
+  }
+
+  [data-flip-root] [data-flip="width"]:not([data-flip-measuring]) {
+    flex-shrink: 0;
+    width: calc(var(--flip-w0) + var(--flip-p, 0) * (var(--flip-w) - var(--flip-w0)));
+  }
+
+  [data-flip-root] [data-flip="scale"] {
     transform-origin: 0 0;
-    translate: calc(var(--sheet-progress, 0) * var(--morph-x, 0px)) calc(var(--sheet-progress, 0) * var(--morph-y, 0px));
-    scale: calc(1 + var(--sheet-progress, 0) * (var(--morph-s, 1) - 1));
-    opacity: calc(1 - clamp(0, (var(--sheet-progress, 0) - 0.9995) * 1000000000, 1));
+    scale: calc(1 + var(--flip-p, 0) * (var(--flip-s, 1) - 1));
+  }
+
+  [data-flip-root] [data-flip-to] {
+    opacity: clamp(0, (var(--flip-p, 0) - 0.9995) * 1000000000, 1);
+  }
+
+  [data-flip-root] :is([data-flip-out], [data-flip-unpaired]) {
+    opacity: clamp(0, 1 - 2 * var(--flip-p, 0), 1);
+  }
+
+  [data-flip-root] [data-flip-in] {
+    opacity: clamp(0, 2 * var(--flip-p, 0) - 1, 1);
+  }
+
+  /* Rising into a page, each [data-morph] piece of the peek header is a FLIP
+     piece onto its twin in the page title (paired by BottomSheet), landing
+     exactly at full. Ancestors must not fade or slide, or the landing is off. */
+  [data-floating-header][data-page-mode] {
+    --flip-p: var(--sheet-progress, 0);
   }
 
   /* Stands in for the title's backdrop until full, where it lies exactly on it. */
@@ -186,7 +210,6 @@ body {
     opacity: min(var(--sheet-progress, 0), calc(1 - clamp(0, (var(--sheet-progress, 0) - 0.9995) * 1000000000, 1)));
   }
 
-  [data-floating-header][data-page-mode] [data-morph-unpaired],
   [data-floating-header][data-page-mode] .floating-header-fade {
     opacity: calc(1 - 2 * var(--sheet-progress, 0));
   }
@@ -280,37 +303,10 @@ body {
   }
 
   /* Temukan's Dari/Ke card folding into the O/D summary as the answer scrolls
-     (--od-p). Names travel and widen onto their folded twins, which take over in
-     one step at 1; the destination's mark crossfades into the arrow on the way. */
-  [data-od-collapsible] [data-od-fade] {
-    opacity: clamp(0, 1 - 2 * var(--od-p, 0), 1);
-  }
-
-  [data-od-collapsible] [data-od-in] {
-    opacity: clamp(0, 2 * var(--od-p, 0) - 1, 1);
-  }
-
-  [data-od-collapsible] [data-od-name] {
-    flex-shrink: 0;
-    opacity: calc(1 - clamp(0, (var(--od-p, 0) - 0.9995) * 1000000000, 1));
-  }
-
-  [data-od-collapsible] [data-od-name="from"] {
-    translate: calc(var(--od-p, 0) * var(--od-from-dx, 0px)) calc(var(--od-p, 0) * var(--od-from-dy, 0px));
-    width: calc(var(--od-from-w0, auto) + var(--od-p, 0) * (var(--od-from-w, 0px) - var(--od-from-w0, 0px)));
-  }
-
-  [data-od-collapsible] [data-od-name="to"] {
-    translate: calc(var(--od-p, 0) * var(--od-to-dx, 0px)) calc(var(--od-p, 0) * var(--od-to-dy, 0px));
-    width: calc(var(--od-to-w0, auto) + var(--od-p, 0) * (var(--od-to-w, 0px) - var(--od-to-w0, 0px)));
-  }
-
-  [data-od-collapsible] [data-od-twin] {
-    opacity: clamp(0, (var(--od-p, 0) - 0.9995) * 1000000000, 1);
-  }
-
-  [data-od-collapsible] [data-od-mark="from"] {
-    opacity: clamp(0, 1 - 2 * var(--od-p, 0), 1);
+     (--od-p): the names are FLIP pieces; the destination's mark crossfades into
+     the arrow on the way. */
+  [data-od-collapsible] {
+    --flip-p: var(--od-p, 0);
   }
 
   [data-od-collapsible] [data-od-mark="to"] {

@@ -4,6 +4,7 @@ import clsx from 'clsx'
 import type { FareCriteria } from 'utils/fare-criteria'
 import StationField from '~/components/fare-sheet/station-field'
 import { FoldedPairSettings } from '~/components/fare-sheet/folded-pair-names'
+import { layoutOffset, writeFlip } from '~/lib/flip'
 import type { PickableStation } from '~/components/fare-sheet/pickable-station'
 
 export type RouteEnd = 'origin' | 'destination'
@@ -75,7 +76,7 @@ function Card({ origin, destination, armed, query, onQueryChange, onArm, onCance
         {/* Both controls ride the card's right edge, straddling the divider:
           swap acts on the pair, close on the whole selector, so neither
           belongs to one row. The fields reserve room for them (`wide`). */}
-        <div data-od-fade={morph ? '' : undefined} className="absolute right-2 top-1/2 -translate-y-1/2 z-[1] flex items-center gap-1">
+        <div data-flip-out={morph ? '' : undefined} className="absolute right-2 top-1/2 -translate-y-1/2 z-[1] flex items-center gap-1">
           <button
             type="button"
             onClick={onSwap}
@@ -94,27 +95,9 @@ function Card({ origin, destination, armed, query, onQueryChange, onArm, onCance
           </button>
         </div>
       </div>
-      {footer && morph ? <div data-od-fade>{footer}</div> : footer}
+      {footer && morph ? <div data-flip-out>{footer}</div> : footer}
     </div>
   )
-}
-
-// Layout offset inside `root`, so translates mid-fold don't skew the measure.
-function offsetIn(node: HTMLElement, root: HTMLElement) {
-  let x = 0
-  let y = 0
-  let current: HTMLElement | null = node
-  while (current && current !== root) {
-    x += current.offsetLeft
-    y += current.offsetTop
-    current = current.offsetParent as HTMLElement | null
-    // offsetLeft starts inside the parent's border.
-    if (current && current !== root) {
-      x += current.clientLeft
-      y += current.clientTop
-    }
-  }
-  return { x, y }
 }
 
 /*
@@ -145,24 +128,13 @@ function Collapsible({ collapse, ...props }: Omit<Props, 'collapse' | 'origin' |
       for (const key of ['from', 'to']) {
         const name = root.querySelector<HTMLElement>(`[data-od-name="${key}"]`)
         const twin = folded.querySelector<HTMLElement>(`[data-od-twin="${key}"]`)
-        if (!name || !twin) continue
-        // Its own resting width, free of the fold's width and no-shrink rules.
-        name.style.width = 'auto'
-        name.style.flexShrink = '1'
-        const a = offsetIn(name, root)
-        const b = offsetIn(twin, root)
-        set(`${key}-dx`, b.x - a.x)
-        set(`${key}-dy`, b.y - a.y)
-        set(`${key}-w0`, name.offsetWidth)
-        set(`${key}-w`, twin.offsetWidth)
-        name.style.width = ''
-        name.style.flexShrink = ''
+        if (name && twin) writeFlip(name, twin, { fromRoot: root, toRoot: root, size: 'width' })
       }
       const mark = root.querySelector<HTMLElement>('[data-od-mark="to"]')
       const arrow = folded.querySelector<HTMLElement>('[data-od-arrow]')
       if (mark && arrow) {
-        const a = offsetIn(mark, root)
-        const b = offsetIn(arrow, root)
+        const a = layoutOffset(mark, root)
+        const b = layoutOffset(arrow, root)
         set('mark-dx', b.x + arrow.offsetWidth / 2 - a.x - mark.offsetWidth / 2)
         set('mark-dy', b.y + arrow.offsetHeight / 2 - a.y - mark.offsetHeight / 2)
       }
@@ -194,6 +166,7 @@ function Collapsible({ collapse, ...props }: Omit<Props, 'collapse' | 'origin' |
     <div
       ref={rootRef}
       data-od-collapsible
+      data-flip-root
       className="relative pointer-events-auto"
       style={{ clipPath: 'inset(0 0 calc(var(--od-p, 0) * var(--od-delta, 0px)) 0 round 12px)' }}
     >
@@ -220,18 +193,18 @@ function Collapsible({ collapse, ...props }: Omit<Props, 'collapse' | 'origin' |
       >
         <span className="px-4 py-3 flex items-start gap-3">
           <span className="flex-1 min-w-0">
-            <span data-od-twin="from" className="block w-fit max-w-full font-bold truncate">{props.origin.name}</span>
+            <span data-od-twin="from" data-flip-to className="block w-fit max-w-full font-bold truncate">{props.origin.name}</span>
             <span className="flex items-center gap-1.5 font-bold">
               <span data-od-arrow className="shrink-0 flex">
                 <ArrowCircleRightIcon weight="fill" aria-hidden className="w-5 h-5" style={{ color: accent }} />
               </span>
-              <span data-od-twin="to" className="min-w-0 truncate">{props.destination.name}</span>
+              <span data-od-twin="to" data-flip-to className="min-w-0 truncate">{props.destination.name}</span>
             </span>
-            <span data-od-in className="block">
+            <span data-flip-in className="block">
               <FoldedPairSettings criteria={criteria} />
             </span>
           </span>
-          <CaretDownIcon data-od-in weight="bold" className="mt-1 w-4 h-4 shrink-0 text-slate-400" />
+          <CaretDownIcon data-flip-in weight="bold" className="mt-1 w-4 h-4 shrink-0 text-slate-400" />
         </span>
       </button>
     </div>

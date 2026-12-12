@@ -5,6 +5,7 @@ import { FloatingHeader, MapWash, SheetColour } from './floating'
 import { useSheetGestures } from './gestures'
 import { lineHeaderDivider, lineHeaderTint } from 'utils/line-header-tint'
 import { barProgress, PAGE_BAR_PX } from '../page-header'
+import { clearFlip, layoutOffset, writeFlip } from '~/lib/flip'
 
 export { PEEK_FRACTION }
 export { DOCK_CENTRE_PX }
@@ -56,37 +57,6 @@ export interface BottomSheetProps {
   onFrame?: (heightPx: number, progress: number, dockCentreY: number | null, otwTarget: DockTarget | null) => void
 }
 
-// Layout offset from `root`, ignoring transforms, so a morph in flight never skews it.
-function layoutOffset(el: HTMLElement, root: HTMLElement): { x: number, y: number } {
-  let x = 0
-  let y = 0
-  let node: HTMLElement | null = el
-  while (node && node !== root) {
-    x += node.offsetLeft
-    y += node.offsetTop
-    const parent: Element | null = node.offsetParent
-    if (!parent || !root.contains(parent)) {
-      // offsetParent skipped past root: express what's left relative to root.
-      const r = root.getBoundingClientRect()
-      const p = parent?.getBoundingClientRect() ?? { left: 0, top: 0 }
-      return { x: x + p.left - r.left, y: y + p.top - r.top }
-    }
-    node = parent as HTMLElement
-  }
-  return { x, y }
-}
-
-function morphScale(from: HTMLElement, to: HTMLElement): number {
-  const fromHeading = from.matches('h1, h2') ? from : from.querySelector<HTMLElement>('h1, h2')
-  const toHeading = to.matches('h1, h2') ? to : to.querySelector<HTMLElement>('h1, h2')
-  if (fromHeading && toHeading) return parseFloat(getComputedStyle(toHeading).fontSize) / parseFloat(getComputedStyle(fromHeading).fontSize)
-  // Text that may wrap: height would count lines, the font size doesn't.
-  if (from.hasAttribute('data-morph-text') || to.hasAttribute('data-morph-text')) {
-    return parseFloat(getComputedStyle(to).fontSize) / parseFloat(getComputedStyle(from).fontSize)
-  }
-  return from.offsetHeight > 0 ? to.offsetHeight / from.offsetHeight : 1
-}
-
 /*
  * Pairs [data-morph] pieces of the floating header with the page title's, and
  * writes each peek piece's distance to its page spot. The page title's root
@@ -96,19 +66,8 @@ function measureMorphs(header: HTMLElement, block: HTMLElement) {
   const headerRoot = header.closest<HTMLElement>('[data-floating-header]') ?? header
   for (const from of header.querySelectorAll<HTMLElement>('[data-morph]')) {
     const to = block.querySelector<HTMLElement>(`[data-morph="${from.dataset.morph}"]`)
-    if (!to) {
-      from.style.removeProperty('--morph-x')
-      from.style.removeProperty('--morph-y')
-      from.style.removeProperty('--morph-s')
-      from.dataset.morphUnpaired = ''
-      continue
-    }
-    delete from.dataset.morphUnpaired
-    const a = layoutOffset(from, headerRoot)
-    const b = layoutOffset(to, block)
-    from.style.setProperty('--morph-x', `${b.x - a.x}px`)
-    from.style.setProperty('--morph-y', `${b.y - a.y}px`)
-    from.style.setProperty('--morph-s', String(morphScale(from, to)))
+    if (to) writeFlip(from, to, { fromRoot: headerRoot, toRoot: block, size: 'scale' })
+    else clearFlip(from)
   }
 }
 

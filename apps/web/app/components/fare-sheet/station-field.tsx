@@ -99,9 +99,9 @@ export default function StationField({ label, station, onClick, armed = false, q
         * different x and left the card looking ragged down its left edge. Sized
         * to the longer of the two, which is what the column has to hold anyway.
         */}
-      <span data-od-fade={morph ? '' : undefined} className="w-8 shrink-0 text-sm font-semibold text-slate-500">{ label }</span>
+      <span data-flip-out={morph ? '' : undefined} className="w-8 shrink-0 text-sm font-semibold text-slate-500">{ label }</span>
       {morph
-        ? <span data-od-mark={morph} className="flex shrink-0"><EndpointMark marks={marks} /></span>
+        ? <span data-od-mark={morph} data-flip-out={morph === 'from' ? '' : undefined} className="flex shrink-0"><EndpointMark marks={marks} /></span>
         : <EndpointMark marks={marks} />}
       {station
         ? <b data-od-name={morph} className="truncate">{ station.name }</b>
