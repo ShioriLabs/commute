@@ -89,7 +89,7 @@ function EmptyState({ mode = 'NO_SAVED', railSide = 'bawah' }: { mode: 'NO_SAVED
 // warm revisit synchronously, meaning it would animate on some visits and not
 // others. Mounting one <li> for the card's whole life makes the entrance fire
 // exactly once, whatever is inside it.
-export function StationCard({ stationId, index = 0 }: { stationId: string, index?: number }) {
+function StationCard({ stationId, index = 0 }: { stationId: string, index?: number }) {
   const [operator, code] = stationId.split(/-/g)
   const station = useSWR<StandardResponse<Station>>(new URL(`/stations/${operator}/${code}`, import.meta.env.VITE_API_BASE_URL).href, fetcher, swrConfig)
   // The service day, not the calendar one; see station-content's timetableUrl.

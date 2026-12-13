@@ -7,6 +7,8 @@ import EndpointMark, { ROUNDEL_COL } from './fare-sheet/endpoint-mark'
 import StationSearchList from './fare-sheet/station-search-list'
 import type { PickableStation } from './fare-sheet/pickable-station'
 import FareSummary from './fare-summary'
+import MapSearchSuggestions from './map-search-suggestions'
+import { recordRecent } from 'utils/recents'
 import { Link } from 'react-router'
 import { ArrowSquareOutIcon } from '@phosphor-icons/react'
 import { buildFarePath } from 'utils/fare-url'
@@ -64,7 +66,7 @@ interface MapRailPillProps {
    * A station picked from the idle search bar: opens it on the map, the same
    * as tapping its marker. The route search moved to the OTW pill beside it.
    */
-  onSearchStation?: (station: PickableStation) => void
+  onSearchStation?: (stationId: string) => void
   // The searchable set the inline list ranks. Empty until the index arrives.
   stations: PickableStation[]
   onSelectStation: (field: 'from' | 'to', station: PickableStation) => void
@@ -111,6 +113,8 @@ const OTW_ICON = 20
 const OTW_PAD_L = (PILL_HEIGHT_PX - OTW_ICON) / 2
 const OTW_GAP = 8
 const OTW_PAD_R = 20
+// Room for the OTW pill's shadow inside the clip that folds it away.
+const SHADOW_ROOM_PX = 12
 
 /*
  * Shared by both states so the card reads as the pill having grown rather than
@@ -544,17 +548,27 @@ export default function MapRailPill({
         {searching && !open
           ? (
               <div className="content-fade border-t border-slate-100">
-                <StationSearchList
-                  field="from"
-                  stations={stations}
-                  query={stationQuery}
-                  current={null}
-                  onSelect={(station) => {
+                {(() => {
+                  const pick = (stationId: string) => {
                     stopSearching()
                     ;(document.activeElement as HTMLElement | null)?.blur()
-                    onSearchStation?.(station)
-                  }}
-                />
+                    recordRecent({ type: 'STATION', id: stationId })
+                    onSearchStation?.(stationId)
+                  }
+                  const list = (
+                    <StationSearchList
+                      field="from"
+                      stations={stations}
+                      query={stationQuery}
+                      current={null}
+                      onSelect={station => pick(station.id)}
+                    />
+                  )
+                  // Empty: Temukan's saved and recent stations; typing: the matches.
+                  return stationQuery.trim() === ''
+                    ? <MapSearchSuggestions onSelect={id => pick(id)} fallback={list} />
+                    : list
+                })()}
               </div>
             )
           : null}
@@ -812,7 +826,16 @@ export default function MapRailPill({
       * is a search; just its icon while the station search is open (the bar
       * grows into the room); folds away once a route card takes the column.
       */}
-      <div className={clsx('shrink-0 overflow-hidden transition-[max-width,opacity,margin] duration-200 ease-ios-spring', open ? 'max-w-0 opacity-0 ml-0' : 'max-w-32 opacity-100 ml-2')}>
+      {/*
+        * The clip is what folds the pill away, so it gets 12px of padding for the
+        * pill's shadow to fall inside, taken back by negative margins (the 8px
+        * gap is the left margin's remainder). Without it the shadow was cut off
+        * square at the button's own edges.
+        */}
+      <div
+        className={clsx('shrink-0 overflow-hidden p-3 -my-3 -mr-3 transition-[max-width,opacity,margin] duration-200 ease-ios-spring', open ? 'opacity-0' : 'opacity-100')}
+        style={{ maxWidth: open ? 0 : 160, marginLeft: open ? -SHADOW_ROOM_PX * 2 : 8 - SHADOW_ROOM_PX }}
+      >
         <button
           type="button"
           onClick={() => onPick('from')}

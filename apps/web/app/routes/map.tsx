@@ -3314,7 +3314,7 @@ export default function MapPage() {
                 setPickingEndpoint(field)
               }}
               onCancelPick={() => setPickingEndpoint(null)}
-              onSearchStation={station => openStationFromSearch(station.id)}
+              onSearchStation={openStationFromSearch}
               stations={fareQuery.pickableStations}
               onSelectStation={(field, station) => {
                 // The target was set when the field was armed, so this is the same
