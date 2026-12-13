@@ -36,8 +36,6 @@ const WHITE_MASK = `linear-gradient(to right, black ${WHITE_EDGE[0]}px, transpar
 // Slide duration, ms. Longer than a sheet snap because the travel is longer.
 const DURATION = 250
 
-type Phase = 'entering' | 'open' | 'exiting'
-
 // Desktop counterpart to BottomSheet: the same detail content as a floating
 // card down the left edge, with the map fully visible and interactive around
 // it. Deliberately static — no drag, no snap points, no backdrop; the body
@@ -73,8 +71,7 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
-  const [phase, setPhase] = useState<Phase>('entering')
-  // Drives the transition. Separate from `phase` because the entrance needs one
+  // Drives the transition. The entrance needs one
   // painted frame in the closed position before flipping to the open one.
   const [visible, setVisible] = useState(false)
   const duration = useReducedMotion() ? 0 : DURATION
@@ -112,7 +109,6 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
     closingRef.current = false
     hasOpenedRef.current = true
     setScrolled(false)
-    setPhase('entering')
     setVisible(false)
     // Two frames, not one: effects run before paint, so a single rAF would
     // apply the open styles in the same frame that first painted the closed
@@ -121,18 +117,15 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
     const outer = requestAnimationFrame(() => {
       inner = requestAnimationFrame(() => setVisible(true))
     })
-    const timer = setTimeout(() => setPhase('open'), duration)
     return () => {
       cancelAnimationFrame(outer)
       cancelAnimationFrame(inner)
-      clearTimeout(timer)
     }
-  }, [open, duration])
+  }, [open])
 
   const close = useCallback(() => {
     if (closingRef.current) return
     closingRef.current = true
-    setPhase('exiting')
     setVisible(false)
     // Before the animation, not after: the map hangs its spotlight exit off
     // this so the scrim lifts alongside the pane rather than once it lands.
@@ -229,7 +222,9 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
       )}
       <div
         className={clsx(
-          'fixed left-4 bottom-4 z-detail-surface w-108 rounded-2xl flex flex-col overflow-hidden',
+          'fixed left-4 z-detail-surface w-108 rounded-2xl flex flex-col overflow-hidden',
+          // Floating, the body scrolls to the screen's edge with the margin moved inside it (pb-4 below).
+          floating ? 'bottom-0 rounded-b-none' : 'bottom-4',
           floating ? 'shadow-none' : 'bg-white shadow-2xl'
         )}
         // Covered by another card: out of the tab order and out of the
@@ -281,12 +276,13 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
           data-tinted-boxes={floating || undefined}
           className={clsx(
             'flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin]',
+            floating && 'pb-4',
             floating && !scrolled ? '[scrollbar-color:transparent_transparent]' : '[scrollbar-color:var(--color-slate-300)_transparent]',
             // Scrolled rows fade out under the pills instead of being cut; the jump bar's lead covers the fade.
             floating && scrolled && 'mask-t-from-[calc(100%-16px)]'
           )}
           // The jump bar's background follows the wash: clear over the colour, white once it has whitened.
-          style={floating ? { '--jump-bar-lead': '16px', '--jump-bar-bg': 'rgb(255 255 255 / 0)' } as CSSProperties : undefined}
+          style={floating ? { '--jump-bar-lead': '16px', '--jump-bar-bg': 'rgb(255 255 255 / 0)', '--jump-bar-blur': '0px' } as CSSProperties : undefined}
           onScroll={(e) => {
             const y = e.currentTarget.scrollTop
             setScrolled(y > 0)
@@ -296,9 +292,10 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
             if (floating) e.currentTarget.style.setProperty('--jump-bar-bg', `rgb(255 255 255 / ${progress})`)
           }}
         >
-          {/* Content stays mounted through the exit so the pane doesn't empty
-            out as it slides away. */}
-          {children(phase !== 'entering')}
+          {/* Ready from the first frame, so a station whose data is cached arrives drawn. Not deferred
+            to a transition like the phone sheet: the map re-renders every frame of its fly-to,
+            which kept restarting it until long after the slide. */}
+          {children(true)}
         </div>
       </div>
     </>

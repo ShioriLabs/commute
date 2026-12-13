@@ -189,7 +189,8 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
   const slide = 'col-start-1 row-start-1 flex flex-row gap-2 motion-reduce:transition-none!'
   return (
     <div
-      className={clsx('grid overflow-hidden', round ? 'rounded-full' : 'rounded-xl')}
+      // Pills cast shadows the swap's clip would cut; padding cancelled by a negative margin gives them room.
+      className={clsx('grid overflow-hidden', round ? 'rounded-full' : 'rounded-xl', pill && 'p-2 -m-2')}
       data-dock-root={dock ? '' : undefined}
       data-otw-open={otwOpen ? '' : undefined}
     >

@@ -99,7 +99,7 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
 
       {/* 6rem clears the standalone page's sticky header; the pushed pane sets the var to 0. */}
       {/* --jump-bar-bg: the desktop map card clears it over its wash, like the station jump bar */}
-      <div className="sticky top-[var(--timetable-sticky-top,6rem)] z-[9] bg-(--jump-bar-bg,rgb(255_255_255/0.9)) backdrop-blur border-b border-slate-100">
+      <div className="sticky top-[var(--timetable-sticky-top,6rem)] z-[9] bg-(--jump-bar-bg,rgb(255_255_255/0.9)) backdrop-blur-[var(--jump-bar-blur,var(--blur-sm))] border-b border-slate-100">
         <div role="tablist" aria-label="Pilih arah" className="flex gap-2 overflow-x-auto px-4 py-2 no-scrollbar">
           {groups.map((g) => {
             const isActive = g.key === group.key
