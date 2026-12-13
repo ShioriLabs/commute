@@ -21,6 +21,7 @@ import clsx from 'clsx'
 import SavedRouteCard from '~/components/saved-route-card'
 import { entryKey, isSavedRoute, readSavedEntries, type SavedEntry } from 'utils/saved-stations'
 import { HOME_PAGE_DESCRIPTION, HOME_PAGE_TITLE } from '~/lib/page-titles'
+import { splitSponsor } from 'utils/labels'
 
 const swrConfig = {
   dedupingInterval: import.meta.env.DEV ? 0 : 60 * 60 * 1000,
@@ -45,15 +46,15 @@ const MAX_SKELETON_LINES = 3
 
 function EmptyState({ mode = 'NO_SAVED' }: { mode: 'NO_SAVED' | 'OFFLINE' }) {
   return (
-    <div className="home-enter w-full h-screen flex items-center justify-center flex-col p-2" aria-live="polite">
+    <div className="home-enter w-full h-screen flex items-center justify-center flex-col px-8 pb-40 text-center" aria-live="polite">
       <picture>
         <source srcSet="/img/station.webp" type="image/webp" />
-        <img src="/img/station.png" alt="Gambar peron stasiun dengan jembatan di atasnya" className="w-48 h-48 aspect-square object-contain" fetchPriority="high" />
+        <img src="/img/station.png" alt="Gambar peron stasiun dengan jembatan di atasnya" className="w-36 h-36 aspect-square object-contain" fetchPriority="high" />
       </picture>
       {mode === 'NO_SAVED' && (
         <>
-          <span className="text-2xl text-center font-bold mt-0">Belum Ada Stasiun atau Rute Disimpan</span>
-          <p className="text-center mt-2">
+          <span className="mt-4 text-xl font-bold leading-tight">Belum Ada Stasiun atau Rute Disimpan</span>
+          <p className="mt-2 text-sm text-slate-600">
             Klik tombol
             {' '}
             <b>Mau ke mana?</b>
@@ -65,8 +66,8 @@ function EmptyState({ mode = 'NO_SAVED' }: { mode: 'NO_SAVED' | 'OFFLINE' }) {
 
       {mode === 'OFFLINE' && (
         <>
-          <span className="text-2xl text-center font-bold mt-0">Jaringan Tidak Tersedia</span>
-          <p className="text-center mt-2">
+          <span className="mt-4 text-xl font-bold leading-tight">Jaringan Tidak Tersedia</span>
+          <p className="mt-2 text-sm text-slate-600">
             Silakan coba lagi beberapa saat lagi saat jaringan Anda tersambung
           </p>
         </>
@@ -117,14 +118,17 @@ function StationCard({ stationId, index = 0 }: { stationId: string, index?: numb
     }
 
     if (station.data?.data) {
+      const { name, sponsor } = splitSponsor(station.data.data.name)
       return (
         <article className="content-fade">
-          <h1 className="font-bold text-xl flex px-4 py-4 sticky top-0 bg-rose-50/20 backdrop-blur-2xl z-10 lg:relative lg:backdrop-blur-none lg:bg-transparent">
-            <Link to={`/stations/${station.data.data.operator}/${station.data.data.code}`} className="group flex-grow">
-              {usesHeadway ? 'Halte' : 'Stasiun'}
-              &nbsp;
-              { station.data.data.name }
-              <CaretRightIcon weight="bold" className="inline w-4 h-4 group-hover:ml-3 ml-2 transition-[margin] duration-200 mb-1" />
+          <h1 className="sticky top-0 z-10 px-4 pt-5 pb-3 bg-rose-50/20 backdrop-blur-2xl lg:relative lg:backdrop-blur-none lg:bg-transparent">
+            <Link to={`/stations/${station.data.data.operator}/${station.data.data.code}`} className="group px-4 flex items-center gap-3">
+              <span className="sr-only">{usesHeadway ? 'Halte ' : 'Stasiun '}</span>
+              <span className="min-w-0 flex flex-col">
+                <span className="font-bold text-xl leading-6 truncate">{name}</span>
+                {sponsor && <span className="text-xs font-semibold text-slate-500 truncate">{sponsor}</span>}
+              </span>
+              <CaretRightIcon weight="bold" className="ml-auto w-4 h-4 shrink-0 text-slate-400 transition-transform duration-200 group-hover:translate-x-1" />
             </Link>
           </h1>
           { board.isLoading

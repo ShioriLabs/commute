@@ -1,6 +1,6 @@
 import type { FareJourney, FareResult, FareResultRideLeg, TripResult } from '@commute/schemas'
 import type { StandardResponse } from '@schema/response'
-import { ArrowRightIcon, CaretRightIcon } from '@phosphor-icons/react'
+import { ArrowCircleRightIcon, ArrowRightIcon, CaretRightIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router'
@@ -21,6 +21,17 @@ import { codeOfLineKey, useLines } from '~/hooks/use-lines'
 import { useClock } from '~/hooks/clock'
 import { useNetworkStatus } from '~/hooks/network'
 import { resumeTimeOf, upcomingJourneys, type UpcomingRow } from './upcoming'
+import { splitSponsor } from 'utils/labels'
+
+function PairEnd({ name: full }: { name: string }) {
+  const { name, sponsor } = splitSponsor(full)
+  return (
+    <span className="min-w-0 truncate">
+      {name}
+      {sponsor && <span className="text-xs font-semibold text-slate-500">{` ${sponsor}`}</span>}
+    </span>
+  )
+}
 
 const MAX_ROWS = 3
 
@@ -268,12 +279,18 @@ export default function SavedRouteCard({ from, to, onSelect, flush = false }: { 
   return (
     <SelectContext.Provider value={onSelect ?? null}>
       <article className="content-fade">
-        <h1 className={clsx('font-bold text-xl flex px-4 py-4', !flush && 'sticky top-0 bg-rose-50/20 backdrop-blur-2xl z-10 lg:relative lg:backdrop-blur-none lg:bg-transparent')}>
-          <Target to={fareUrl(from, to)} className="group flex-grow flex items-center gap-2 min-w-0" aria-label={`Rute ${result.from.name} ke ${result.to.name}`}>
-            <span className="truncate">{result.from.name}</span>
-            <ArrowRightIcon weight="bold" className="w-4 h-4 shrink-0" />
-            <span className="truncate">{result.to.name}</span>
-            <CaretRightIcon weight="bold" className="inline w-4 h-4 shrink-0 group-hover:ml-1 ml-0 transition-[margin] duration-200" />
+        {/* The O/D grammar (fare chip, Temukan fold): origin, then arrow and destination
+            under it, a long sponsor small and grey after its name. Stacked, so nothing truncates. */}
+        <h1 className={clsx('px-4 pt-5 pb-3', !flush && 'sticky top-0 bg-rose-50/20 backdrop-blur-2xl z-10 lg:relative lg:backdrop-blur-none lg:bg-transparent')}>
+          <Target to={fareUrl(from, to)} className={clsx('group flex items-center gap-3', !flush && 'px-4')} aria-label={`Rute ${result.from.name} ke ${result.to.name}`}>
+            <span className="flex-1 min-w-0 flex flex-col font-bold text-xl leading-6">
+              <PairEnd name={result.from.name} />
+              <span className="flex items-center gap-1.5 min-w-0">
+                <ArrowCircleRightIcon weight="fill" aria-hidden className="w-5 h-5 shrink-0" style={{ color: lineColor }} />
+                <PairEnd name={result.to.name} />
+              </span>
+            </span>
+            <CaretRightIcon weight="bold" className="w-4 h-4 shrink-0 text-slate-400 transition-transform duration-200 group-hover:translate-x-1" />
           </Target>
         </h1>
         {/* The same two-column grid StationCard's LineCards sit in, so on
