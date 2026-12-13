@@ -26,6 +26,7 @@ export default function SettingsPage() {
           transition
           // See routes/fare.tsx: 100vh is the large viewport, so the bottom of
           // this scroller hides under a bottom browser toolbar.
+          aria-label="Pengaturan"
           className="overflow-hidden relative w-screen h-dvh mt-auto"
         >
           <SettingsSheet />

@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback } from 'react'
 import { createStore, get, keys as getAllKeys, clear } from 'idb-keyval'
 import { useMemo } from 'react'
-import { CaretLeftIcon, TrashIcon } from '@phosphor-icons/react'
+import { TrashIcon } from '@phosphor-icons/react'
 import { clearRecentRoutes, clearRecents, readRecentRoutes, readRecents } from 'utils/recents'
+import BackTitlePage from '~/components/back-title-page'
 
 export function meta() {
   return [
@@ -24,20 +25,21 @@ function DataEntryItem({ title, subtitle, onClearButtonClick, showClearButton = 
   }, [onClearButtonClick])
 
   return (
-    <li>
-      <article className="px-8 py-4 flex items-center gap-4 justify-between">
-        <div>
-          <h1 className="font-semibold text-lg flex">
-            { title }
-          </h1>
-          <h2 className="font-semibold text-sm text-slate-700">
-            { subtitle }
-          </h2>
-        </div>
-        <button onClick={handleClearButtonClick} className={!showClearButton ? 'hidden' : ''}>
-          <TrashIcon weight="fill" className="w-6 h-6 text-red-400" />
+    <li className="pl-4 pr-2 py-3 flex items-center gap-3 min-h-16">
+      <div className="flex-1 min-w-0 flex flex-col">
+        <span className="font-semibold text-base leading-5">{title}</span>
+        <span className="text-xs font-semibold text-slate-500">{subtitle}</span>
+      </div>
+      {showClearButton && (
+        <button
+          type="button"
+          onClick={handleClearButtonClick}
+          aria-label={`Hapus ${title}`}
+          className="w-9 h-9 shrink-0 flex items-center justify-center cursor-pointer"
+        >
+          <TrashIcon weight="fill" className="w-5 h-5 text-red-500" />
         </button>
-      </article>
+      )}
     </li>
   )
 }
@@ -125,41 +127,31 @@ export default function ManageDataSettingsPage() {
   }, [setCacheSize])
 
   return (
-    <main className="bg-white w-screen h-full min-h-screen overflow-y-auto pb-4">
-      {/* z-[1] so the list scrolls under this header rather than through it —
-          `sticky` on its own does not raise it above later siblings. */}
-      <div className="p-8 pb-4 sticky top-0 z-[1] max-w-3xl mx-auto bg-white">
-        <div className="flex gap-3 items-center -ml-2">
-          <button
-            aria-label="Kembali"
-            className="rounded-full leading-0 flex items-center justify-center w-8 h-8 cursor-pointer"
-            onClick={() => history.back()}
-          >
-            <CaretLeftIcon weight="bold" className="w-6 h-6" />
-          </button>
-          <h1 className="font-bold text-2xl">Atur Data</h1>
+    <main className="bg-white w-screen min-h-screen pb-8">
+      <BackTitlePage title="Atur Data" onBack={() => history.back()}>
+        <div className="max-w-3xl mx-auto">
+          <ul className="mx-4 rounded-2xl bg-stone-100 divide-y divide-white overflow-hidden">
+            <DataEntryItem
+              title="Riwayat Pencarian"
+              subtitle={recentlySearchedCount > 0 ? `${recentlySearchedCount} item` : 'Riwayat pencarian kosong'}
+              onClearButtonClick={handleClearRecentlySearched}
+              showClearButton={recentlySearchedCount > 0}
+            />
+            <DataEntryItem
+              title="Disimpan"
+              subtitle={savedStationsCount > 0 ? `${savedStationsCount} item` : 'Tidak ada stasiun atau rute disimpan'}
+              onClearButtonClick={handleClearSavedStation}
+              showClearButton={savedStationsCount > 0}
+            />
+            <DataEntryItem
+              title="Cache"
+              subtitle={cacheSizeSubtitle}
+              onClearButtonClick={handleClearCache}
+              showClearButton={cacheSize > 0}
+            />
+          </ul>
         </div>
-      </div>
-      <ul className="max-w-3xl mx-auto">
-        <DataEntryItem
-          title="Riwayat Pencarian"
-          subtitle={recentlySearchedCount > 0 ? `${recentlySearchedCount} item` : 'Riwayat pencarian kosong'}
-          onClearButtonClick={handleClearRecentlySearched}
-          showClearButton={recentlySearchedCount > 0}
-        />
-        <DataEntryItem
-          title="Stasiun & Rute Disimpan"
-          subtitle={savedStationsCount > 0 ? `${savedStationsCount} item` : 'Tidak ada stasiun atau rute disimpan'}
-          onClearButtonClick={handleClearSavedStation}
-          showClearButton={savedStationsCount > 0}
-        />
-        <DataEntryItem
-          title="Cache"
-          subtitle={cacheSizeSubtitle}
-          onClearButtonClick={handleClearCache}
-          showClearButton={cacheSize > 0}
-        />
-      </ul>
+      </BackTitlePage>
     </main>
   )
 }

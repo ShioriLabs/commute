@@ -1,5 +1,5 @@
 import { useEffect, useState, type SyntheticEvent } from 'react'
-import { CaretLeftIcon } from '@phosphor-icons/react'
+import BackTitlePage from '~/components/back-title-page'
 
 export function meta() {
   return [
@@ -77,42 +77,32 @@ export default function AndroidClosedTestSettingsPage() {
   }, [])
 
   return (
-    <main className="bg-white w-full h-full overflow-y-auto pb-4 min-h-screen">
-      <div className="p-8 pb-4 sticky top-0 max-w-3xl mx-auto bg-white">
-        <div className="flex gap-3 items-center -ml-2">
-          <button
-            aria-label="Kembali"
-            className="rounded-full leading-0 flex items-center justify-center w-8 h-8 cursor-pointer"
-            onClick={() => history.back()}
-          >
-            <CaretLeftIcon weight="bold" className="w-6 h-6" />
-          </button>
-          <h1 className="font-bold text-2xl">Closed Test Android</h1>
-        </div>
-      </div>
-      <div className="mt-4 max-w-3xl mx-auto bg-white px-8">
-        <h2 className="text-lg font-bold text-[#F55875]">Bantu kita ngetes Commute di Android</h2>
-        <p className="mt-4">
-          Commute versi Android lagi disiapin buat Play Store. Sebelum bisa rilis publik, Google minta aplikasinya dites dulu sama sekelompok tester selama beberapa waktu
-        </p>
-        <p className="mt-4">
-          Isi formnya pakai akun Gmail yang kamu pakai di Play Store ya, nanti kita kabarin kalau undangannya udah siap
-        </p>
+    <main className="bg-white w-full min-h-screen pb-8">
+      <BackTitlePage title="Closed Test Android" onBack={() => history.back()}>
+        <div className="mt-4 max-w-3xl mx-auto bg-white px-8">
+          <h2 className="text-lg font-bold text-[#F55875]">Bantu kita ngetes Commute di Android</h2>
+          <p className="mt-4">
+            Commute versi Android lagi disiapin buat Play Store. Sebelum bisa rilis publik, Google minta aplikasinya dites dulu sama sekelompok tester selama beberapa waktu
+          </p>
+          <p className="mt-4">
+            Isi formnya pakai akun Gmail yang kamu pakai di Play Store ya, nanti kita kabarin kalau undangannya udah siap
+          </p>
 
-        <section className="mt-8 relative">
-          {!formLoaded && <TallyFormSkeleton />}
-          {/* Tally insets its form 8px inside the frame; the negative margin
+          <section className="mt-8 relative">
+            {!formLoaded && <TallyFormSkeleton />}
+            {/* Tally insets its form 8px inside the frame; the negative margin
               lines the fields up with the copy above */}
-          <iframe
-            data-tally-src={TALLY_FORM_URL}
-            loading="lazy"
-            height={387}
-            title="Daftar Closed Test Commute Android"
-            onLoad={handleFormLoad}
-            className={`-mx-2 w-[calc(100%+1rem)] border-0 transition-opacity duration-300 ${formLoaded ? 'opacity-100' : 'opacity-0'}`}
-          />
-        </section>
-      </div>
+            <iframe
+              data-tally-src={TALLY_FORM_URL}
+              loading="lazy"
+              height={387}
+              title="Daftar Closed Test Commute Android"
+              onLoad={handleFormLoad}
+              className={`-mx-2 w-[calc(100%+1rem)] border-0 transition-opacity duration-300 ${formLoaded ? 'opacity-100' : 'opacity-0'}`}
+            />
+          </section>
+        </div>
+      </BackTitlePage>
     </main>
   )
 }

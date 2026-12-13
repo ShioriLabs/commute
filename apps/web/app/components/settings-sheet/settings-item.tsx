@@ -11,7 +11,12 @@ type Props = {
   | { href: string, to?: never }
 )
 
-const ITEM_CLASS_NAME = 'px-8 py-6 text-lg font-semibold w-full flex items-center gap-3'
+const ITEM_CLASS_NAME = 'px-4 py-3.5 text-base font-semibold w-full flex items-center gap-3'
+
+/** A box of settings rows; boxes stacked with a gap stand in for section titles. */
+export function SettingsGroup({ children }: { children: ReactNode }) {
+  return <ul className="mx-4 rounded-2xl bg-stone-100 divide-y divide-white overflow-hidden">{children}</ul>
+}
 
 export default function SettingsItem(props: Props) {
   // Outbound links leave the app entirely, so they get the standard
@@ -22,7 +27,7 @@ export default function SettingsItem(props: Props) {
       <li>
         <a href={props.href} target="_blank" rel="noreferrer" className={ITEM_CLASS_NAME}>
           {props.children}
-          <ArrowSquareOutIcon weight="bold" className="ml-auto w-6 h-6" />
+          <ArrowSquareOutIcon weight="bold" className="ml-auto w-4 h-4 shrink-0 text-slate-400" />
         </a>
       </li>
     )
@@ -32,7 +37,7 @@ export default function SettingsItem(props: Props) {
     <li>
       <Link to={props.to} className={ITEM_CLASS_NAME}>
         {props.children}
-        <CaretRightIcon weight="bold" className="ml-auto w-6 h-6" />
+        <CaretRightIcon weight="bold" className="ml-auto w-4 h-4 shrink-0 text-slate-400" />
       </Link>
     </li>
   )
