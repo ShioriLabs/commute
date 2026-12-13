@@ -11,7 +11,7 @@ import ExitLink from './exit-link'
 import HubContent, { HubPlaceContent, useHub } from './hub-content'
 import { useStationDensity } from './station-content'
 import DensityBadge from './density-badge'
-import { HubMemberSummary, HubPlaceTitle, type HubSelection, useHubSelection } from './hub-switcher'
+import { HubCompactExtra, HubMemberSummary, HubPlaceTitle, type HubSelection, useHubSelection } from './hub-switcher'
 import { usePaneStack } from './pane-stack/context'
 import { isPlaceHub } from '~/utils/hub-members'
 import { useLines } from '~/hooks/use-lines'
@@ -195,7 +195,7 @@ function SheetHeader({ slug, hub, selection, onClose, docked, pageMode, tints }:
               </ExitLink>
             )}
         {pageMode && (
-          <CompactTitle tints={tints} title={hub?.name ?? null} className="floating-header-compact absolute top-0 left-2 right-14" />
+          <CompactTitle tints={tints} title={hub?.name ?? null} extra={<HubCompactExtra hub={hub} selection={selection} />} className="floating-header-compact absolute top-0 left-2 right-14" />
         )}
         <SheetCloseButton docked={pageMode} onClick={onClose} label="Tutup detail stasiun terintegrasi" />
       </div>

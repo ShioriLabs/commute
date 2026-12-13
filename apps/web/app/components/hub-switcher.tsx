@@ -13,7 +13,7 @@ import {
   TramIcon
 } from '@phosphor-icons/react'
 import clsx from 'clsx'
-import LineRoundel from '~/components/line-roundel'
+import { StationRoundels } from '~/components/station-roundels'
 import { useLines } from '~/hooks/use-lines'
 import { sortLineKeysForDisplay } from '~/utils/lines'
 import {
@@ -234,16 +234,29 @@ export function HubMemberSummary({ selection }: { selection: HubSelection }) {
           ))}
         </div>
       )}
-      {member.lines.length > 0 && (
-        <ul className="flex flex-row gap-1 flex-wrap">
-          {resolveLines(sortLineKeysForDisplay(member.lines, member.operator)).map(line => (
-            <li key={line.lineCode}>
-              <LineRoundel size="SM" code={line.lineCode} color={line.colorCode} operator={member.operator} />
-              <span className="sr-only">{line.name}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <StationRoundels lines={resolveLines(sortLineKeysForDisplay(member.lines, member.operator))} operator={member.operator} size="SM" />
     </div>
+  )
+}
+
+/** Before the X in a hub's compact bar: the shown side's lines, or one mode icon per operator for a member list. */
+export function HubCompactExtra({ hub, selection }: { hub: Hub | null, selection: HubSelection | null }) {
+  const { lines: resolveLines } = useLines()
+  if (selection) {
+    const { member } = selection
+    return <StationRoundels lines={resolveLines(sortLineKeysForDisplay(member.lines, member.operator))} operator={member.operator} size="SM" />
+  }
+  if (!hub) return null
+  return (
+    <span className="flex gap-1 shrink-0">
+      {groupByOperator(hub.members).map((group) => {
+        const Vehicle = memberVehicleIcon(group.members[0]!)
+        return (
+          <span key={group.operator} className="w-6 h-6 rounded-md bg-slate-100 text-slate-500 flex items-center justify-center">
+            <Vehicle weight="fill" className="w-4 h-4" />
+          </span>
+        )
+      })}
+    </span>
   )
 }
