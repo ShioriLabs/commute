@@ -196,6 +196,9 @@ const WHEEL_ZOOM_INTENSITY = 0.0015
  */
 const FLY_POINT_MS = 450
 const FLY_ZOOM_STEP_MS = 350
+// How close a station picked from search is shown: names comfortably legible,
+// above the opening view's 0.5 floor. Never zooms out from closer.
+const SEARCH_FOCUS_SCALE = 0.8
 
 const SIDE_PANE_SETTLE_MS = 250
 // The same, for the phone's bottom sheet. BottomSheet has no fixed duration to
@@ -2593,10 +2596,13 @@ export default function MapPage() {
    */
   // `floatingHeader`: the selection opens a sheet that floats its header over
   // the top (station and hub sheets, on a phone), so frame it below that too.
-  const flyToPoint = (p: Point, { floatingHeader = false }: { floatingHeader?: boolean } = {}) => {
+  // `focusScale`: zoom in to at least this (never out). A tap happens zoomed in
+  // already; a search can start from the whole-map view, where centring alone
+  // barely moves the camera.
+  const flyToPoint = (p: Point, { floatingHeader = false, focusScale = 0 }: { floatingHeader?: boolean, focusScale?: number } = {}) => {
     const cx = (p.ax + p.bx) / 2
     const cy = (p.ay + p.by) / 2
-    const s = targetRef.current.scale
+    const s = Math.min(MAX_SCALE, Math.max(targetRef.current.scale, focusScale))
     const { left: paneEdge, bottom: peekPx, top: headerPx } = surfaceInset({
       isDesktop,
       surfaceOpen: true,
@@ -2762,7 +2768,7 @@ export default function MapPage() {
     const marker = points.find(p => p.id === stationId) ?? points.find(p => pointStationId(p) === stationId)
     if (!marker) return
     beginSpotlight(marker, SPOTLIGHT_NEUTRAL_COLOR)
-    flyToPoint(marker, { floatingHeader: true })
+    flyToPoint(marker, { floatingHeader: true, focusScale: SEARCH_FOCUS_SCALE })
   }
 
   const doubleTapZoom = (clientX: number, clientY: number) => {

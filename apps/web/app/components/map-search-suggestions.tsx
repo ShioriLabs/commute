@@ -1,5 +1,4 @@
 import { useMemo, type ReactNode } from 'react'
-import { OPERATORS } from '@commute/constants'
 import clsx from 'clsx'
 import type { ResolvedSearchableStation } from '@commute/schemas'
 import { getTintFromColor } from 'utils/colors'
@@ -9,14 +8,13 @@ import { readSavedStations } from 'utils/saved-stations'
 import { Link } from 'react-router'
 import LineRoundel from '~/components/line-roundel'
 import { useSearchables } from '~/hooks/use-searchables'
+import SearchableItem, { SEARCH_BOX } from '~/components/search-sheet/searchable-item'
 import { sortMixedLinesForDisplay } from '~/utils/lines'
 
 const TILE_ROUNDELS = 3
 // Two rows of three; the rest are a link away.
 const TILES_SHOWN = 6
 const RECENTS_SHOWN = 5
-
-const operatorName = (code: string) => (OPERATORS as Record<string, { name: string }>)[code]?.name ?? code
 
 /*
  * The desktop map search bar's empty state: Temukan's, trimmed to what the map
@@ -92,31 +90,18 @@ export default function MapSearchSuggestions({ onSelect, fallback }: { onSelect:
         </section>
       )}
       {recents.length > 0 && (
-        <section className="flex flex-col gap-1">
+        <section className="flex flex-col gap-2">
           <h3 className="px-4 text-xs font-bold text-slate-500">Terakhir Dicari</h3>
-          <ul>
-            {recents.map((station) => {
-              const lines = sortMixedLinesForDisplay(station.lines)
-              return (
-                <li key={idOf(station)}>
-                  <button
-                    type="button"
-                    onClick={() => onSelect(idOf(station))}
-                    className="w-full px-4 py-2 flex items-center gap-3 text-left cursor-pointer transition-colors duration-150 ease hover:bg-slate-50"
-                  >
-                    <span className="flex-1 min-w-0 flex flex-col">
-                      <span className="font-bold leading-5 truncate">{station.title}</span>
-                      <span className="text-sm text-slate-500 truncate">{operatorName(station.operator)}</span>
-                    </span>
-                    <span className="flex items-center gap-1 shrink-0">
-                      {lines.slice(0, TILE_ROUNDELS).map(line => (
-                        <LineRoundel key={line.lineCode} size="SM" code={line.lineCode} color={line.colorCode} operator={line.operator} />
-                      ))}
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
+          {/* Temukan's own rows and box, with only the pick wired (no pin, no OTW). */}
+          <ul className={clsx('mx-4', SEARCH_BOX)}>
+            {recents.map((station, index) => (
+              <SearchableItem
+                key={idOf(station)}
+                searchable={station}
+                index={index}
+                onPick={e => onSelect(e.currentTarget.dataset.stationId ?? '')}
+              />
+            ))}
           </ul>
         </section>
       )}

@@ -372,10 +372,57 @@ export default function MapRailPill({
     measure()
     void document.fonts?.ready.then(measure)
   }, [])
-  const stopSearching = () => {
-    setSearching(false)
-    setStationQuery('')
-  }
+  /*
+   * The dropdown's two phases: mounted (the list exists) and open (the clip is
+   * out). Opening mounts first and opens a frame later so there is a closed
+   * state to animate from; closing shuts the clip and unmounts on its
+   * transitionend (at once under reduced motion, where none fires).
+   */
+  const [searchMounted, setSearchMounted] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  useEffect(() => {
+    if (searching) {
+      setSearchMounted(true)
+      return
+    }
+    setSearchOpen(false)
+    if (reduced) setSearchMounted(false)
+  }, [searching, reduced])
+  const searchBodyRef = useRef<HTMLDivElement>(null)
+  const [searchBodyHeight, setSearchBodyHeight] = useState(0)
+  useLayoutEffect(() => {
+    const el = searchBodyRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const measure = () => setSearchBodyHeight(el.getBoundingClientRect().height)
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [searchMounted])
+  // Opens once the list has a height, so the slide starts from its own top
+  // edge rather than from nothing.
+  const measuredOpen = searching && searchMounted && searchBodyHeight > 0
+  useEffect(() => {
+    if (!measuredOpen || searchOpen) return
+    // Make the browser commit the closed offset before opening: on a first
+    // mount the list's height can land in the same frame, and the slide would
+    // start from where it ends.
+    searchBodyRef.current?.getBoundingClientRect()
+    let inner = 0
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => setSearchOpen(true))
+    })
+    return () => {
+      cancelAnimationFrame(outer)
+      cancelAnimationFrame(inner)
+    }
+  }, [measuredOpen, searchOpen])
+  // The query clears once the list has closed (below), so it does not swap
+  // from results to suggestions mid-collapse.
+  const stopSearching = () => setSearching(false)
+  useEffect(() => {
+    if (!searchMounted) setStationQuery('')
+  }, [searchMounted])
   // A route starting closes the station search.
   useEffect(() => {
     if (open) stopSearching()
@@ -418,7 +465,7 @@ export default function MapRailPill({
       * column if it has to.
       */}
       <div
-        className={clsx('shrink-0 overflow-hidden', !reduced && 'transition-[width] duration-200 ease-ios-spring', picking || searching ? SEARCH_SURFACE_CLASS : SURFACE_CLASS)}
+        className={clsx('shrink-0 overflow-hidden', !reduced && 'transition-[width] duration-200 ease-ios-spring', picking || searchMounted ? SEARCH_SURFACE_CLASS : SURFACE_CLASS)}
         style={{ width: open || searching ? '100%' : IDLE_BAR_WIDTH_PX }}
       >
         {/*
@@ -545,30 +592,50 @@ export default function MapRailPill({
               )}
         </div>
 
-        {searching && !open
+        {/*
+          * The station search opens like the route card below it: the clip
+          * carries the height (measured, never transitioned from auto) and the
+          * contents slide down inside it on the same spring; closing reverses
+          * both, and the list stays mounted until the clip has shut.
+          */}
+        {!open && searchMounted
           ? (
-              <div className="content-fade border-t border-slate-100">
-                {(() => {
-                  const pick = (stationId: string) => {
-                    stopSearching()
-                    ;(document.activeElement as HTMLElement | null)?.blur()
-                    recordRecent({ type: 'STATION', id: stationId })
-                    onSearchStation?.(stationId)
-                  }
-                  const list = (
-                    <StationSearchList
-                      field="from"
-                      stations={stations}
-                      query={stationQuery}
-                      current={null}
-                      onSelect={station => pick(station.id)}
-                    />
-                  )
-                  // Empty: Temukan's saved and recent stations; typing: the matches.
-                  return stationQuery.trim() === ''
-                    ? <MapSearchSuggestions onSelect={id => pick(id)} fallback={list} />
-                    : list
-                })()}
+              <div
+                className={clsx('overflow-hidden', !reduced && 'transition-[height] duration-200 ease-ios-spring')}
+                style={{ height: searchOpen ? searchBodyHeight : 0 }}
+                onTransitionEnd={(e) => {
+                  if (e.target === e.currentTarget && !searchOpen) setSearchMounted(false)
+                }}
+              >
+                <div
+                  ref={searchBodyRef}
+                  className={clsx(!reduced && 'transition-transform duration-200 ease-ios-spring will-change-transform')}
+                  style={{ transform: searchOpen || reduced ? 'translateY(0)' : `translateY(-${searchBodyHeight}px)` }}
+                >
+                  <div className="border-t border-slate-100">
+                    {(() => {
+                      const pick = (stationId: string) => {
+                        stopSearching()
+                        ;(document.activeElement as HTMLElement | null)?.blur()
+                        recordRecent({ type: 'STATION', id: stationId })
+                        onSearchStation?.(stationId)
+                      }
+                      const list = (
+                        <StationSearchList
+                          field="from"
+                          stations={stations}
+                          query={stationQuery}
+                          current={null}
+                          onSelect={station => pick(station.id)}
+                        />
+                      )
+                      // Empty: Temukan's saved and recent stations; typing: the matches.
+                      return stationQuery.trim() === ''
+                        ? <MapSearchSuggestions onSelect={id => pick(id)} fallback={list} />
+                        : list
+                    })()}
+                  </div>
+                </div>
               </div>
             )
           : null}
