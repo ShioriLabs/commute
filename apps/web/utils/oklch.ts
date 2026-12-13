@@ -92,6 +92,8 @@ const MAX_FIELDS = 4
  */
 const CHROMA = {
   header: { floor: 0.05, cap: 0.1 },
+  // The desktop card's aura: a whole side of the screen, so calmer than a phone header.
+  aura: { floor: 0.02, cap: 0.035 },
   wash: { floor: 0.02, cap: 0.04 }
 } as const
 

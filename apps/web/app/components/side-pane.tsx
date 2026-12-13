@@ -187,7 +187,7 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
   const { x, scale } = floating ? { x: 0, scale: 1 } : deckGeometry(slot.above)
   const covered = floating && slot.above > 0
 
-  const scrim = floatingHeader ? lineScrim(floatingHeader.tints) : undefined
+  const scrim = floatingHeader ? lineScrim(floatingHeader.tints, 'aura') : undefined
   const top = floating ? floatingHeaderPx : railYielded ? SIDE_PANE_TOP_PX : RAIL_PILL_RESERVED_PX
   const headerShown = visible && slot.above === 0
 
