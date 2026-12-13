@@ -126,6 +126,12 @@ export function DesktopPaneProvider({ children }: { children: ReactNode }) {
     depthRef.current = depth
     setDepth(depth)
     pathRef.current = next
+    // Back to the feed is urgent: nothing loads, and a transition only lets React put it off.
+    if (next === null) {
+      setDirection(nextDirection)
+      setPath(null)
+      return
+    }
     // A transition, so a page still loading keeps the current one on screen
     // instead of blanking the pane (the Suspense boundary sits outside the key).
     startTransition(() => {
@@ -133,6 +139,34 @@ export function DesktopPaneProvider({ children }: { children: ReactNode }) {
       setPath(next)
     })
   }, [])
+
+  // The feed again, where it was left. Held until it sticks: the masonry
+  // re-lays out after it is shown, and React Router's ScrollRestoration
+  // scrolls this never-left entry to the top. Any input hands scroll back.
+  const returnToFeed = useCallback(() => {
+    show(null, 0)
+    const target = feedScroll.current
+    const until = performance.now() + 1000
+    let settled = 0
+    let cancelled = false
+    const cancel = () => {
+      cancelled = true
+    }
+    window.addEventListener('wheel', cancel, { once: true, passive: true })
+    window.addEventListener('touchstart', cancel, { once: true, passive: true })
+    window.addEventListener('keydown', cancel, { once: true })
+    const hold = (now: number) => {
+      if (cancelled) return
+      if (Math.abs(window.scrollY - target) > 1) {
+        window.scrollTo(0, target)
+        settled = 0
+      } else {
+        settled++
+      }
+      if (now < until && settled < 6) requestAnimationFrame(hold)
+    }
+    requestAnimationFrame(hold)
+  }, [show])
 
   const open = useCallback((next: string) => {
     if (pathRef.current === next) return
@@ -164,9 +198,14 @@ export function DesktopPaneProvider({ children }: { children: ReactNode }) {
 
   const back = useCallback(() => window.history.back(), [])
 
+  // The feed shows at once; the rewind lands ~50ms later (history.go is async)
+  // and its pop finds the pane already closed.
   const close = useCallback(() => {
-    if (depthRef.current > 0) window.history.go(-depthRef.current)
-  }, [])
+    const depth = depthRef.current
+    if (depth === 0) return
+    returnToFeed()
+    window.history.go(-depth)
+  }, [returnToFeed])
 
   // Esc leaves the pane, like closing a sheet.
   useEffect(() => {
@@ -193,38 +232,14 @@ export function DesktopPaneProvider({ children }: { children: ReactNode }) {
     const onPop = (event: PopStateEvent) => {
       if (typeof event.state?.desktopPane === 'string') return
       if (pathRef.current === null) return
-      show(null, 0)
-      // Back on the feed: where it was left. Held until it sticks: the masonry
-      // re-lays out after it is shown, and React Router's ScrollRestoration
-      // scrolls this never-left entry to the top. Any input hands scroll back.
-      const target = feedScroll.current
-      const until = performance.now() + 1000
-      let settled = 0
-      let cancelled = false
-      const cancel = () => {
-        cancelled = true
-      }
-      window.addEventListener('wheel', cancel, { once: true, passive: true })
-      window.addEventListener('touchstart', cancel, { once: true, passive: true })
-      window.addEventListener('keydown', cancel, { once: true })
-      const hold = (now: number) => {
-        if (cancelled) return
-        if (Math.abs(window.scrollY - target) > 1) {
-          window.scrollTo(0, target)
-          settled = 0
-        } else {
-          settled++
-        }
-        if (now < until && settled < 6) requestAnimationFrame(hold)
-      }
-      requestAnimationFrame(hold)
+      returnToFeed()
     }
     window.addEventListener('popstate', onPop)
     return () => {
       setPaneHistoryHandler(null)
       window.removeEventListener('popstate', onPop)
     }
-  }, [show])
+  }, [show, returnToFeed])
 
   const value = useMemo(() => ({ path, direction, depth, open, select, back, close }), [path, direction, depth, open, select, back, close])
   return <PaneContext.Provider value={value}>{children}</PaneContext.Provider>
