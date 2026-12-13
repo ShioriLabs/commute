@@ -35,6 +35,8 @@ export default function PaneCard({ pane, onClose }: PaneCardProps) {
       onClose={onClose}
       ariaLabel={PANE_LABEL[pane.kind]}
       headerTint={lineColour ?? undefined}
+      // The station header's tint fades into the body; a rule would cut it.
+      headerDivider={pane.kind !== 'station'}
       header={() => {
         if (pane.kind === 'timetable') {
           return (
@@ -95,7 +97,8 @@ function PaneBody({ pane }: { pane: PaneDescriptor }) {
       </div>
     )
   }
-  return <StationContent operator={pane.operator} code={pane.code} />
+  // Same header as the base card (StationPaneHeader), so the same body flags.
+  return <StationContent operator={pane.operator} code={pane.code} densityInHeader pillActions />
 }
 
 interface TimetablePaneHeaderProps {

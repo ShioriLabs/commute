@@ -1219,6 +1219,8 @@ export default function MapPage() {
    * widened rather than growing a second mode beside it.
    */
   const [pickingEndpoint, setPickingEndpoint] = useState<'from' | 'to' | null>(null)
+  // The rail's station search is out: lifts the rail over an open card.
+  const [railSearching, setRailSearching] = useState(false)
   // Reads as it always did at the call sites that only care THAT a pick is
   // armed, not which end it fills.
   const pickingOrigin = pickingEndpoint !== null
@@ -3272,7 +3274,7 @@ export default function MapPage() {
       {isDesktop && (
         <div
           ref={railColumnRef}
-          className="map-chrome-enter absolute top-3 left-4 w-100 z-map-chrome flex flex-col"
+          className={clsx('map-chrome-enter absolute top-3 left-4 w-108 flex flex-col', railSearching ? 'z-map-search' : 'z-map-chrome')}
           style={{ animationDelay: staggerDelay(0, MAP_CHROME_STAGGER) }}
         >
           {/*
@@ -3321,6 +3323,7 @@ export default function MapPage() {
               }}
               onCancelPick={() => setPickingEndpoint(null)}
               onSearchStation={openStationFromSearch}
+              onSearchingChange={setRailSearching}
               stations={fareQuery.pickableStations}
               onSelectStation={(field, station) => {
                 // The target was set when the field was armed, so this is the same

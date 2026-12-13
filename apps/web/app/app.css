@@ -85,6 +85,9 @@
      would imply a relationship to these that does not exist. */
   --z-index-map-chrome: 20;
   --z-index-detail-surface: 30;
+  /* The desktop rail while its station search is open: the dropdown must clear
+     an open card, which otherwise sits on top of the rail it hangs from. */
+  --z-index-map-search: 35;
   --z-index-map-morph: 40;
   --z-index-boot-splash: 45;
   --z-index-modal: 50;

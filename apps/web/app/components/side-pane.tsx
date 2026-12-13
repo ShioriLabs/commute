@@ -7,10 +7,10 @@ import { deckGeometry, deckZ } from './pane-stack/model'
 import { lineHeaderDivider, lineHeaderTint } from 'utils/line-header-tint'
 
 // Horizontal band the pane takes out of the viewport: left margin + card width
-// + an equal gap on its right. Exported so the map's fly-to can center a
+// (w-108, 432px, the rail's search row) + an equal gap on its right. Exported so the map's fly-to can center a
 // selection in the area left visible beside the pane, the way PEEK_FRACTION
 // does for the sheet.
-export const SIDE_PANE_OCCUPIED_PX = 432
+export const SIDE_PANE_OCCUPIED_PX = 464
 /*
  * Vertical space the rail's fare pill claims above the pane: the pill's own
  * height plus the top margin above it and the gap below it.
@@ -172,7 +172,7 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
 
   return (
     <div
-      className="fixed left-4 bottom-4 z-detail-surface w-[25rem] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+      className="fixed left-4 bottom-4 z-detail-surface w-108 bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden"
       // Covered by another card: out of the tab order and out of the
       // accessibility tree, so exactly one dialog is reachable at any depth.
       inert={slot.above > 0}

@@ -2,6 +2,7 @@ import { memo, useMemo, type JSX, type ReactNode, useRef } from 'react'
 import { Link } from 'react-router'
 import useSWR from 'swr'
 import {
+  CalendarDotsIcon,
   ArrowSquareOutIcon,
   BabyIcon,
   BicycleIcon,
@@ -124,6 +125,8 @@ interface StationContentProps {
   dockedActions?: boolean
   // The page draws the crowd badge under the station name itself (PageHeader).
   densityInHeader?: boolean
+  // The desktop map card: OTW, Jadwal and the pin as pills (StationActions `pill`).
+  pillActions?: boolean
 }
 
 export interface StationHeader {
@@ -222,7 +225,7 @@ export function useStationDensity(operator: string | null, code: string | null):
   return currentHourRange(density.data?.data, new Date())
 }
 
-const StationContent = memo(function StationContent({ operator, code, onSelectDeparture, onIsolateLine, dockedActions, densityInHeader }: StationContentProps) {
+const StationContent = memo(function StationContent({ operator, code, onSelectDeparture, onIsolateLine, dockedActions, densityInHeader, pillActions }: StationContentProps) {
   const unserved = getUnservedStation(operator, code)
   const retired = getRetiredStation(operator, code)
 
@@ -310,17 +313,21 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
     <StationActions
       stationId={stationId}
       onSelectDeparture={onSelectDeparture}
+      variant={pillActions ? 'pill' : 'page'}
       extra={(
         <PaneLink
           pane={{ kind: 'timetable', operator, code }}
-          className="flex flex-row gap-2 justify-center bg-slate-200 text-brand font-bold p-4 rounded-xl text-center text-sm"
+          className={pillActions
+            ? 'shrink-0 flex flex-row gap-2 items-center justify-center px-5 rounded-full bg-white text-slate-700 inset-ring-1 inset-ring-black/10 font-bold text-sm'
+            : 'flex flex-row gap-2 justify-center bg-slate-200 text-brand font-bold p-4 rounded-xl text-center text-sm'}
         >
+          {pillActions ? <CalendarDotsIcon weight="bold" className="w-5 h-5" aria-hidden /> : null}
           Jadwal
         </PaneLink>
       )}
     />
   )
-  const headwayActions = <StationActions stationId={stationId} onSelectDeparture={onSelectDeparture} save={false} />
+  const headwayActions = <StationActions stationId={stationId} onSelectDeparture={onSelectDeparture} save={false} variant={pillActions ? 'pill' : 'page'} />
   const pageActions = timetableData?.length ? timetableActions : usesHeadway ? headwayActions : null
 
   const amenityGroups = groupAmenities(station.data?.data?.amenities ?? [])

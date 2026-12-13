@@ -10,7 +10,8 @@ import ExitLink from './exit-link'
 import StationContent, { useStationDensity, useStationHeader } from './station-content'
 import DensityBadge from './density-badge'
 import { StationRoundels, useStationLines } from './station-roundels'
-import { CompactTitle, PageTitleBlock, SHEET_PAGE_TITLE_TOP } from './page-header'
+import { CompactTitle, PageTitleBlock, SHEET_PAGE_TITLE_TOP, pageTitleBackdrop } from './page-header'
+import { lineInk } from 'utils/oklch'
 import SheetCloseButton from './sheet-close-button'
 import { splitSponsor } from 'utils/labels'
 
@@ -103,6 +104,8 @@ export default function StationSheet({ operator, code, onClose, onDismissStart, 
       onDismissStart={onDismissStart}
       ariaLabel="Detail stasiun"
       onFrame={onFrame}
+      // The desktop header's tint fades into the body; a rule would cut it.
+      headerDivider={docked}
       floatingHeader={floatingTints ? { tints: floatingTints } : undefined}
       dock={docked && operator && code
         ? (
@@ -131,6 +134,9 @@ export default function StationSheet({ operator, code, onClose, onDismissStart, 
               onSelectDeparture={handleSelectDeparture}
               onIsolateLine={handleIsolateLine}
               dockedActions={docked}
+              // Desktop card: the forecast moved into the header, actions are pills.
+              densityInHeader={!docked}
+              pillActions={!docked}
             />
           )
         : (
@@ -168,6 +174,21 @@ export function StationPaneHeader({ operator, code, onClose, onBack, docked }: S
   const { header } = useStationHeader(operator, code)
   const lines = useStationLines(operator, code, header.lines)
   const { name, sponsor } = splitSponsor(header.name ?? '')
+  if (!docked) {
+    return (
+      <DesktopStationHeader
+        operator={operator}
+        code={code}
+        onClose={onClose}
+        onBack={onBack}
+        isLoading={header.isLoading}
+        lines={lines}
+        name={name}
+        sponsor={sponsor}
+        densityRange={densityRange}
+      />
+    )
+  }
   return (
     <div className={clsx('relative flex justify-between gap-3', docked ? 'items-start' : 'items-center')}>
       {onBack && (
@@ -222,6 +243,68 @@ export function StationPaneHeader({ operator, code, onClose, onBack, docked }: S
             </ExitLink>
           )}
       <SheetCloseButton docked={docked} onClick={onClose} label="Tutup detail stasiun" />
+    </div>
+  )
+}
+
+// Past this a 3xl name wraps to three lines in the 400px card (as page-header.tsx).
+const LONG_NAME_CHARS = 20
+
+/*
+ * The desktop card's header, as the phone's station sheet: tinted with every
+ * line's colour, roundels over a large name in the blended ink, a long sponsor
+ * on its own line, the crowd forecast under it. The tint is a layer that bleeds
+ * over SidePane's header padding, so the frame itself is untouched. The actions
+ * follow as pills at the top of the body (StationContent `pillActions`).
+ */
+function DesktopStationHeader({ operator, code, onClose, onBack, isLoading, lines, name, sponsor, densityRange }: {
+  operator: string
+  code: string
+  onClose: () => void
+  onBack?: () => void
+  isLoading: boolean
+  lines: ReturnType<typeof useStationLines>
+  name: string
+  sponsor: string | null
+  densityRange: ReturnType<typeof useStationDensity>
+}) {
+  const tints = lines.map(line => line.colorCode)
+  const ink = lineInk(tints) ?? undefined
+  return (
+    <div className="relative isolate flex flex-col gap-3">
+      <div aria-hidden className="absolute -inset-x-6 -inset-y-4 -z-10" style={{ background: pageTitleBackdrop(tints) }} />
+      <div className="flex items-start gap-2">
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Kembali"
+            className="shrink-0 -ml-2 rounded-full flex items-center justify-center w-9 h-9 text-slate-700 hover:bg-white/60 cursor-pointer"
+          >
+            <ArrowLeftIcon weight="bold" className="w-5 h-5" />
+          </button>
+        )}
+        <div className="flex-1 min-w-0 pt-1">
+          {isLoading ? null : <StationRoundels lines={lines} operator={operator} size="MD" />}
+        </div>
+        <ExitLink
+          to={`/stations/${operator}/${code}`}
+          aria-label="Buka halaman stasiun lengkap"
+          className="shrink-0 rounded-full flex items-center justify-center w-9 h-9 text-slate-700 hover:bg-white/60"
+        >
+          <ArrowSquareOutIcon weight="bold" className="w-5 h-5" />
+        </ExitLink>
+        <span className="-mr-2"><SheetCloseButton onClick={onClose} label="Tutup detail stasiun" /></span>
+      </div>
+      {isLoading
+        ? <div className="animate-pulse w-48 h-8 bg-slate-200/70 rounded-lg" />
+        : (
+            <h2 className="flex flex-col font-bold leading-tight" style={{ color: ink }}>
+              <span className={name.length > LONG_NAME_CHARS ? 'text-2xl' : 'text-3xl'}>{name}</span>
+              {sponsor && <span className="text-lg font-semibold opacity-75">{sponsor}</span>}
+            </h2>
+          )}
+      {densityRange ? <DensityBadge range={densityRange} variant="header" /> : null}
     </div>
   )
 }

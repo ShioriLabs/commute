@@ -67,6 +67,8 @@ interface MapRailPillProps {
    * as tapping its marker. The route search moved to the OTW pill beside it.
    */
   onSearchStation?: (stationId: string) => void
+  // The dropdown's on-screen life, so the map can lift the rail over an open card.
+  onSearchingChange?: (searching: boolean) => void
   // The searchable set the inline list ranks. Empty until the index arrives.
   stations: PickableStation[]
   onSelectStation: (field: 'from' | 'to', station: PickableStation) => void
@@ -106,8 +108,9 @@ interface MapRailPillProps {
 // wrapper; together they make up RAIL_PILL_RESERVED_PX (12 + 52 + 12 = 76),
 // which is where the pane docks.
 const PILL_HEIGHT_PX = 52
-// The search bar's width at rest; it grows to the column's when focused.
-const IDLE_BAR_WIDTH_PX = 320
+// Between the bar and OTW at rest. The bar fills the rest of the column (the
+// card width below it, 432px), and grows to all of it when focused.
+const OTW_ROW_GAP_PX = 8
 // The OTW pill's insides: the icon's left inset centres it in the 52px square.
 const OTW_ICON = 20
 const OTW_PAD_L = (PILL_HEIGHT_PX - OTW_ICON) / 2
@@ -291,6 +294,7 @@ export default function MapRailPill({
   onPick,
   onCancelPick,
   onSearchStation,
+  onSearchingChange,
   stations,
   onSelectStation,
   onClear,
@@ -365,6 +369,7 @@ export default function MapRailPill({
   // The OTW label's own width, so the pill animates to an exact number.
   const labelRef = useRef<HTMLSpanElement>(null)
   const [labelWidth, setLabelWidth] = useState(0)
+  const otwIdleWidth = labelWidth ? OTW_PAD_L + OTW_ICON + OTW_GAP + labelWidth + OTW_PAD_R : PILL_HEIGHT_PX
   useLayoutEffect(() => {
     const label = labelRef.current
     if (!label) return
@@ -388,6 +393,9 @@ export default function MapRailPill({
     setSearchOpen(false)
     if (reduced) setSearchMounted(false)
   }, [searching, reduced])
+  useEffect(() => {
+    onSearchingChange?.(searchMounted)
+  }, [searchMounted, onSearchingChange])
   const searchBodyRef = useRef<HTMLDivElement>(null)
   const [searchBodyHeight, setSearchBodyHeight] = useState(0)
   useLayoutEffect(() => {
@@ -466,7 +474,7 @@ export default function MapRailPill({
       */}
       <div
         className={clsx('shrink-0 overflow-hidden', !reduced && 'transition-[width] duration-200 ease-ios-spring', picking || searchMounted ? SEARCH_SURFACE_CLASS : SURFACE_CLASS)}
-        style={{ width: open || searching ? '100%' : IDLE_BAR_WIDTH_PX }}
+        style={{ width: open || searching ? '100%' : `calc(100% - ${otwIdleWidth + OTW_ROW_GAP_PX}px)` }}
       >
         {/*
         * The idle row keeps its height in both states and turns into the card's
@@ -901,7 +909,7 @@ export default function MapRailPill({
         */}
       <div
         className={clsx('shrink-0 overflow-hidden p-3 -my-3 -mr-3 transition-[max-width,opacity,margin] duration-200 ease-ios-spring', open ? 'opacity-0' : 'opacity-100')}
-        style={{ maxWidth: open ? 0 : 160, marginLeft: open ? -SHADOW_ROOM_PX * 2 : 8 - SHADOW_ROOM_PX }}
+        style={{ maxWidth: open ? 0 : 160, marginLeft: open ? -SHADOW_ROOM_PX * 2 : OTW_ROW_GAP_PX - SHADOW_ROOM_PX }}
       >
         <button
           type="button"
@@ -916,7 +924,7 @@ export default function MapRailPill({
            */
           style={{
             height: PILL_HEIGHT_PX,
-            width: searching || !labelWidth ? PILL_HEIGHT_PX : OTW_PAD_L + OTW_ICON + OTW_GAP + labelWidth + OTW_PAD_R
+            width: searching ? PILL_HEIGHT_PX : otwIdleWidth
           }}
           className={clsx(
             'relative overflow-hidden rounded-2xl shadow-lg bg-[#F55875] text-white font-bold cursor-pointer whitespace-nowrap',
