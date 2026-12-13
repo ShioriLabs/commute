@@ -10,7 +10,7 @@ import { normalizeGroupedTimetable } from 'utils/timetable-shim'
 import { serviceDayOf } from 'utils/service-day'
 import { useNextDayTimetable } from '~/hooks/use-next-day-timetable'
 import SearchStationsButton from '~/components/nav-buttons/search-stations'
-import { CaretRightIcon, DownloadSimpleIcon, GearSixIcon, InfoIcon, WarningIcon } from '@phosphor-icons/react'
+import { CaretLeftIcon, CaretRightIcon, DownloadSimpleIcon, GearSixIcon, InfoIcon, WarningIcon } from '@phosphor-icons/react'
 import { Link } from 'react-router'
 import SettingsButton from '~/components/nav-buttons/settings'
 import MapButton from '~/components/nav-buttons/map'
@@ -24,6 +24,8 @@ import { HOME_PAGE_DESCRIPTION, HOME_PAGE_TITLE } from '~/lib/page-titles'
 import { splitSponsor } from 'utils/labels'
 import Masonry from '~/components/masonry'
 import RailCard from '~/components/nav-buttons/rail-card'
+import SettingsList from '~/components/settings-sheet/settings-list'
+import { SettingsListContext } from '~/components/settings-sheet/settings-item'
 import { DesktopPaneProvider, DesktopPaneView, prefetchPanePages, usePane } from '~/components/desktop-pane'
 import CommuteLogotype from 'public/img/logotype.svg'
 import { useIsDesktop } from '~/hooks/is-desktop'
@@ -260,7 +262,9 @@ function PaneSettingsCard() {
       ariaLabel="Pengaturan aplikasi"
       icon={<GearSixIcon weight="fill" className="w-12 h-12 text-slate-700" />}
       active={pane?.path?.startsWith('/settings') ?? false}
-      onClick={() => pane?.open('/settings')}
+      // Opens on the first page, like iPad and One UI Settings: the list moves
+      // into the panel, so the pane must never sit empty.
+      onClick={() => pane?.open('/settings/saved-stations')}
     />
   )
 }
@@ -280,6 +284,91 @@ function PaneOrFeed({ children }: { children: ReactNode }) {
   )
 }
 
+/*
+ * Desktop's left panel. Normally the wordmark over the rail; while Settings is
+ * open it drills in, iPad-style: "Pengaturan" with a way back, and the settings
+ * list (rows swap the pane's page in place) where the rail was.
+ *
+ * Each slot (header, body) stacks both versions in one grid cell and swaps them
+ * vertically: the outgoing one rises and fades, the incoming rises in from
+ * below; closing plays the same transitions backwards. Both stay mounted so the
+ * exit can animate and the rail keeps its state; the hidden one is inert.
+ */
+// The outgoing side fades fast and the incoming one waits until it is moving,
+// so the two never sit half-visible on top of each other; both slide on the spring.
+const SWAP = 'motion-reduce:translate-y-0'
+const swapOut = { transition: 'translate 240ms var(--ease-ios-spring), opacity 90ms linear' }
+const swapIn = (delayMs: number) => ({
+  transition: `translate 240ms var(--ease-ios-spring) ${delayMs}ms, opacity 150ms linear ${delayMs + 30}ms`
+})
+
+function PanelSwap({ showB, a, b, distance, delay }: { showB: boolean, a: ReactNode, b: ReactNode, distance: 'sm' | 'md', delay?: boolean }) {
+  // Away above (left behind) or below (yet to come); md for the taller body.
+  const up = distance === 'sm' ? '-translate-y-5' : '-translate-y-8'
+  const down = distance === 'sm' ? 'translate-y-5' : 'translate-y-8'
+  const inStyle = swapIn(delay ? 25 : 0)
+  return (
+    <div className="grid">
+      <div
+        inert={showB}
+        aria-hidden={showB || undefined}
+        className={clsx('[grid-area:1/1]', SWAP, showB ? `${up} opacity-0` : 'translate-y-0 opacity-100')}
+        style={showB ? swapOut : inStyle}
+      >
+        {a}
+      </div>
+      <div
+        inert={!showB}
+        aria-hidden={!showB || undefined}
+        className={clsx('[grid-area:1/1]', SWAP, showB ? 'translate-y-0 opacity-100' : `${down} opacity-0`)}
+        style={showB ? inStyle : swapOut}
+      >
+        {b}
+      </div>
+    </div>
+  )
+}
+
+function DesktopPanel({ rail }: { rail: ReactNode }) {
+  const pane = usePane()
+  const inSettings = pane?.path?.startsWith('/settings') ?? false
+  const list = useMemo(() => (pane ? { select: pane.select, activePath: pane.path } : { select: () => {}, activePath: null }), [pane])
+
+  return (
+    <div className="flex flex-col gap-3">
+      <PanelSwap
+        showB={inSettings}
+        distance="sm"
+        a={<img src={CommuteLogotype} alt="Commute" className="h-6 mb-3" />}
+        b={(
+          <div className="h-6 mb-3 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={pane?.close}
+              aria-label="Tutup pengaturan"
+              className="-ml-1 rounded-full w-7 h-7 flex items-center justify-center cursor-pointer hover:bg-rose-100 transition-colors"
+            >
+              <CaretLeftIcon weight="bold" className="w-5 h-5" />
+            </button>
+            <h2 className="font-bold text-xl leading-6">Pengaturan</h2>
+          </div>
+        )}
+      />
+      <PanelSwap
+        showB={inSettings}
+        distance="md"
+        delay
+        a={<div className="flex flex-col gap-3">{rail}</div>}
+        b={(
+          <SettingsListContext.Provider value={list}>
+            <SettingsList />
+          </SettingsListContext.Provider>
+        )}
+      />
+    </div>
+  )
+}
+
 export default function HomePage() {
   const [entries] = useState<SavedEntry[]>(readSavedEntries)
   const networkStatus = useNetworkStatus()
@@ -294,6 +383,12 @@ export default function HomePage() {
   })
   const canInstall = (isInstallable || showIOSInstructions) && !isStandalone
   const isDesktop = useIsDesktop()
+  // The rail's entrance has finished by then (3 cards, staggered, 300ms each).
+  const [railEntering, setRailEntering] = useState(true)
+  useEffect(() => {
+    const timer = setTimeout(() => setRailEntering(false), 1000)
+    return () => clearTimeout(timer)
+  }, [])
 
   // Built as a list so the rail's entrance stagger indexes cleanly off it.
   const navItems = [
@@ -368,20 +463,27 @@ export default function HomePage() {
         <main className="w-full min-h-screen" data-nosnippet>
           <div className="max-w-6xl mx-auto px-6 flex gap-8 items-start">
             {/* w-87: exactly two rail cards (2 × 168px + the 12px gap). */}
-            <aside className="w-87 shrink-0 sticky top-0 py-6 flex flex-col gap-3" aria-label="Navigasi utama">
-              <img src={CommuteLogotype} alt="Commute" className="h-6 self-start mb-3" />
-              <div className="grid grid-cols-2 gap-3">
-                {navItems.map((item, index) => (
-                  <div
-                    key={item.key}
-                    className={clsx('home-enter-nav', index === 0 && 'col-span-2')}
-                    style={{ animationDelay: staggerDelay(index, NAV_STAGGER) }}
-                  >
-                    {item.node}
-                  </div>
-                ))}
-              </div>
-              {notices}
+            <aside className="w-87 shrink-0 sticky top-0 py-6" aria-label="Navigasi utama">
+              <DesktopPanel
+                rail={(
+                  <>
+                    <div className="grid grid-cols-2 gap-3">
+                      {navItems.map((item, index) => (
+                        <div
+                          key={item.key}
+                          // The rise plays once: the rail is hidden, not unmounted, while
+                          // Settings has the panel, and showing it again would replay it.
+                          className={clsx(railEntering && 'home-enter-nav', index === 0 && 'col-span-2')}
+                          style={railEntering ? { animationDelay: staggerDelay(index, NAV_STAGGER) } : undefined}
+                        >
+                          {item.node}
+                        </div>
+                      ))}
+                    </div>
+                    {notices}
+                  </>
+                )}
+              />
             </aside>
             {/* pt-13: the first headings' text starts level with the search card, not the
               wordmark. Card top = py-6 24 + wordmark h-6 24 + mb-3 12 + gap-3 12 = 72,

@@ -63,15 +63,22 @@ export function paneHandles(path: string): boolean {
   return path === SETTINGS || path in PAGES
 }
 
-export type PaneDirection = 'forward' | 'back'
+// `swap`: a sibling picked from the panel's list, crossfaded in place.
+export type PaneDirection = 'forward' | 'back' | 'swap'
 
 interface Pane {
   path: string | null
   // Which way the last move went, so the page slides in from that side.
   direction: PaneDirection
+  // Pane pages deep: 1 for a page picked from the panel, more once pushed.
+  depth: number
   open: (path: string) => void
+  // Swaps the current page for a sibling without adding history.
+  select: (path: string) => void
   // History back: the previous pane page, or the feed from the first one.
   back: () => void
+  // Straight back to the feed, however deep.
+  close: () => void
 }
 
 const PaneContext = createContext<Pane | null>(null)
@@ -84,14 +91,16 @@ export function usePane(): Pane | null {
 export function DesktopPaneProvider({ children }: { children: ReactNode }) {
   const [path, setPath] = useState<string | null>(null)
   const [direction, setDirection] = useState<PaneDirection>('forward')
+  const [depth, setDepth] = useState(0)
   const pathRef = useRef<string | null>(null)
   // Pane pages deep in this visit (1 = the first); kept on each entry's state.
   const depthRef = useRef(0)
   const feedScroll = useRef(0)
 
-  const show = useCallback((next: string | null, depth: number) => {
-    const nextDirection: PaneDirection = depth >= depthRef.current ? 'forward' : 'back'
+  const show = useCallback((next: string | null, depth: number, swap = false) => {
+    const nextDirection: PaneDirection = swap ? 'swap' : depth >= depthRef.current ? 'forward' : 'back'
     depthRef.current = depth
+    setDepth(depth)
     pathRef.current = next
     // A transition, so a page still loading keeps the current one on screen
     // instead of blanking the pane (the Suspense boundary sits outside the key).
@@ -110,7 +119,31 @@ export function DesktopPaneProvider({ children }: { children: ReactNode }) {
     window.scrollTo(0, 0)
   }, [show])
 
+  const select = useCallback((next: string) => {
+    if (pathRef.current === null) {
+      open(next)
+      return
+    }
+    if (pathRef.current === next) return
+    window.history.replaceState({ desktopPane: next, desktopPaneDepth: depthRef.current }, '', next)
+    show(next, depthRef.current, true)
+    window.scrollTo(0, 0)
+  }, [open, show])
+
   const back = useCallback(() => window.history.back(), [])
+
+  const close = useCallback(() => {
+    if (depthRef.current > 0) window.history.go(-depthRef.current)
+  }, [])
+
+  // Esc leaves the pane, like closing a sheet.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && pathRef.current !== null && !event.defaultPrevented) close()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [close])
 
   useEffect(() => {
     // Pops onto a pane page arrive here via the guard, ahead of the router.
@@ -154,8 +187,14 @@ export function DesktopPaneProvider({ children }: { children: ReactNode }) {
     }
   }, [show])
 
-  const value = useMemo(() => ({ path, direction, open, back }), [path, direction, open, back])
+  const value = useMemo(() => ({ path, direction, depth, open, select, back, close }), [path, direction, depth, open, select, back, close])
   return <PaneContext.Provider value={value}>{children}</PaneContext.Provider>
+}
+
+const ENTER_CLASS: Record<PaneDirection, string> = {
+  forward: 'pane-enter-forward',
+  back: 'pane-enter-back',
+  swap: 'pane-enter-feed'
 }
 
 export function DesktopPaneView() {
@@ -165,7 +204,7 @@ export function DesktopPaneView() {
   // Keyed by path, so each move remounts the wrapper and replays its entrance.
   return (
     <Suspense fallback={null}>
-      <div key={pane.path} className={pane.direction === 'forward' ? 'pane-enter-forward' : 'pane-enter-back'}>
+      <div key={pane.path} className={ENTER_CLASS[pane.direction]}>
         {Page ? <Page /> : <SettingsSheet onClose={pane.back} />}
       </div>
     </Suspense>

@@ -1,5 +1,6 @@
 import { ArrowSquareOutIcon, CaretRightIcon } from '@phosphor-icons/react'
-import type { MouseEvent, ReactNode } from 'react'
+import { createContext, useContext, type MouseEvent, type ReactNode } from 'react'
+import clsx from 'clsx'
 import { paneHandles, usePane } from '~/components/desktop-pane'
 import type { To } from 'react-router'
 import { Link } from 'react-router'
@@ -14,19 +15,33 @@ type Props = {
 
 const ITEM_CLASS_NAME = 'px-4 py-3.5 text-base font-semibold w-full flex items-center gap-3'
 
+/*
+ * Set by the desktop Settings panel: rows swap the pane's page in place
+ * (`select`) instead of pushing, and the row whose page is showing is marked.
+ */
+export const SettingsListContext = createContext<{ select: (path: string) => void, activePath: string | null } | null>(null)
+
 /** A box of settings rows; boxes stacked with a gap stand in for section titles. */
 export function SettingsGroup({ children }: { children: ReactNode }) {
-  return <ul className="mx-4 rounded-2xl bg-stone-100 divide-y divide-white overflow-hidden">{children}</ul>
+  // Flush in the desktop panel, whose edges the rail cards already set.
+  const inPanel = useContext(SettingsListContext) !== null
+  return <ul className={clsx('rounded-2xl bg-stone-100 divide-y divide-white overflow-hidden', !inPanel && 'mx-4')}>{children}</ul>
 }
 
 export default function SettingsItem(props: Props) {
   const pane = usePane()
-  // Inside desktop home's pane, settings pages open in the pane too.
+  const list = useContext(SettingsListContext)
+  const to = typeof props.to === 'string' ? props.to : null
+  // Its page, or one under it (Legal for Kebijakan Privasi), is the pane's.
+  const active = !!(list && to && list.activePath && (list.activePath === to || list.activePath.startsWith(`${to}/`)))
+  // Inside desktop home, settings pages open in the pane: swapped in place from
+  // the panel's list, pushed from a page in the pane (Legal → Kebijakan Privasi).
   const openInPane = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (!pane || typeof props.to !== 'string' || !paneHandles(props.to)) return
+    if (!pane || !to || !paneHandles(to)) return
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
-    pane.open(props.to)
+    if (list) list.select(to)
+    else pane.open(to)
   }
 
   // Outbound links leave the app entirely, so they get the standard
@@ -45,7 +60,12 @@ export default function SettingsItem(props: Props) {
 
   return (
     <li>
-      <Link to={props.to} className={ITEM_CLASS_NAME} onClick={openInPane}>
+      <Link
+        to={props.to}
+        aria-current={active ? 'page' : undefined}
+        className={clsx(ITEM_CLASS_NAME, 'transition-colors duration-200', active && 'bg-rose-100 text-[#C9304E]')}
+        onClick={openInPane}
+      >
         {props.children}
         <CaretRightIcon weight="bold" className="ml-auto w-4 h-4 shrink-0 text-slate-400" />
       </Link>

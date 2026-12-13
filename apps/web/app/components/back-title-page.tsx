@@ -30,9 +30,10 @@ export default function BackTitlePage({ title, onBack, backLabel = 'Kembali', tr
   // The page body; the bar stays stuck over all of it.
   children?: ReactNode
 }) {
-  // In desktop home's pane, back steps the pane's own stack (one history entry).
+  // In desktop home's pane: a page picked from the panel has no back (the
+  // panel's own chevron leaves Settings); a page pushed under it steps back.
   const pane = usePane()
-  const handleBack = onBack && pane ? pane.back : onBack
+  const handleBack = onBack && pane ? (pane.depth > 1 ? pane.back : undefined) : onBack
   const rootRef = useRef<HTMLDivElement>(null)
   const barRef = useRef<HTMLDivElement>(null)
   const bigRef = useRef<HTMLHeadingElement>(null)
