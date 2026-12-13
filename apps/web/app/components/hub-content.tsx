@@ -39,7 +39,7 @@ export function useHub(slug: string | null): { hub: Hub | null, isLoading: boole
 export function HubContentSkeleton() {
   return (
     <ul className="max-w-3xl mx-auto px-4 animate-pulse">
-      <li className="rounded-2xl bg-stone-100 divide-y divide-white">
+      <li className="rounded-2xl bg-stone-900/4 divide-y divide-white">
         {[0, 1, 2].map(i => (
           <div key={i} className="px-4 py-4">
             <div className="h-4 w-40 bg-slate-200 rounded" />
@@ -91,7 +91,8 @@ const HubContent = memo(function HubContent({ hub }: { hub: Hub }) {
               <Vehicle weight="fill" className="w-4 h-4" />
               {OPERATORS[group.operator as keyof typeof OPERATORS]?.name ?? group.operator}
             </h3>
-            <ul className="rounded-2xl bg-stone-100 divide-y divide-white overflow-hidden">
+            {/* Translucent, not stone-100: same grey on white, but lets the desktop card's wash through */}
+            <ul className="rounded-2xl bg-stone-900/4 divide-y divide-white overflow-hidden">
               {group.members.map((member) => {
                 const { name, sponsor } = splitSponsor(member.name)
                 const lines = resolveLines(sortLineKeysForDisplay(member.lines, member.operator))
