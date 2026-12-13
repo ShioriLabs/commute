@@ -407,16 +407,25 @@ body {
   }
 }
 
-/* Desktop home's right pane (components/desktop-pane.tsx): a page slides in
-   from the side it comes from (deeper: right, back: left) and the feed fades
-   back when the pane closes. Ends on transform: none, so nothing inside keeps
-   a containing block once it has landed. */
+/* Desktop home's right pane (components/desktop-pane.tsx, PANE_SLIDE picks the
+   axis): a page enters from where it comes from (side: deeper from the right,
+   back from the left; up: deeper from below, back from above) and the feed
+   fades back when the pane closes. 240ms like the panel's swap. Ends on
+   transform: none, so nothing inside keeps a containing block once landed. */
 .pane-enter-forward {
-  animation: pane-enter-forward 320ms var(--ease-ios-spring) both;
+  animation: pane-enter-forward 240ms var(--ease-ios-spring) both;
 }
 
 .pane-enter-back {
-  animation: pane-enter-back 320ms var(--ease-ios-spring) both;
+  animation: pane-enter-back 240ms var(--ease-ios-spring) both;
+}
+
+.pane-enter-up {
+  animation: pane-enter-up 240ms var(--ease-ios-spring) both;
+}
+
+.pane-enter-down {
+  animation: pane-enter-down 240ms var(--ease-ios-spring) both;
 }
 
 .pane-enter-feed {
@@ -438,6 +447,28 @@ body {
   from {
     opacity: 0;
     transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pane-enter-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pane-enter-down {
+  from {
+    opacity: 0;
+    transform: translateY(-24px);
   }
   to {
     opacity: 1;
@@ -722,7 +753,9 @@ body {
 
   /* The pane keeps its fade, minus the slide. */
   .pane-enter-forward,
-  .pane-enter-back {
+  .pane-enter-back,
+  .pane-enter-up,
+  .pane-enter-down {
     animation-name: pane-enter-feed;
   }
 

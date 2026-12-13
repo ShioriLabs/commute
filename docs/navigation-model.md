@@ -1,6 +1,6 @@
 # Navigation model
 
-Status: proposal, 2026-12-13. Nothing here is built yet beyond what "Today" describes.
+Status: proposal, 2026-12-13. Nothing in "Target" is built; the desktop Settings drill-in exists on mechanism 4 (see below).
 
 ## Why
 
@@ -13,7 +13,7 @@ Four mechanisms write browser history in the web app, and each one works around 
 | 1 | React Router routes | `app/routes.ts`, two layouts | Real navigations. Pages close with `usePageClose` (`hooks/page-close.ts`: back if `state.idx > 0`, else replace to a fallback) or `resolveDismiss` (`lib/sheet-route-dismiss.ts`: back, or stay when embedded/no history) |
 | 2 | Rail sheets ("faked URL") | `components/nav-buttons/sheet-button.tsx` (`/search`, `/settings` on phone) | `pushState({ modalOpen, sheetEntryId, originalUrl })` while the router still thinks it is on `/`; closes by deferring `history.back()` until the morph has landed |
 | 3 | Map pane stack | `components/pane-stack/` (desktop map cards), `routes/map.tsx` | `pushState({ ...state, idx: idx + 1, paneEntryId })` per pushed card; `map.tsx` also mirrors selection into the query with `replaceState` |
-| 4 | Desktop home pane | `components/desktop-pane.tsx` + `lib/pane-history-guard.ts` | `pushState({ desktopPane: path })` per Settings page; the guard (registered from `root.tsx` before the router) swallows pops onto those entries |
+| 4 | Desktop home pane | `components/desktop-pane.tsx` + `lib/pane-history-guard.ts` | `pushState({ desktopPane, desktopPaneDepth })` per pushed page, `replaceState` for a sibling picked from the panel; the guard (registered from `root.tsx` before the router) swallows pops onto those entries and hands the pane the depth |
 
 Plus fourteen direct `history.back()` calls: every settings page's back chevron, `/search`'s X, `map.tsx`, `page-close.ts`.
 
@@ -53,11 +53,33 @@ Plus fourteen direct `history.back()` calls: every settings page's back chevron,
 - **Exit animations.** When the child route unmounts, the sheet's leave morph needs the last outlet element to keep rendering (snapshot `useOutlet()` while closing). This replaces (2)'s deferred `back()`.
 - **Direct access, decided per surface.** Instagram keeps a dedicated page; under this model `/settings` loaded directly could equally be "feed with Settings open". Pick one per surface; the model supports both (the dedicated variant is a sibling route outside the home layout).
 
+### Desktop Settings: the drill-in (built on mechanism 4, 2026-12-13)
+
+The presentation the Settings step should keep when it moves to routes. Desktop home only; phone keeps the sheet.
+
+| Surface | Shows |
+|---|---|
+| Left panel | Normally the wordmark over the rail cards. With Settings open: `< Pengaturan` over the settings list (`settings-sheet/settings-list.tsx`, shared with the phone sheet), the current row highlighted |
+| Right pane | The selected page. Opening Settings lands on Disimpan (`/settings/saved-stations`), never an empty pane |
+
+| Action | History | Motion (240ms, `--ease-ios-spring`) |
+|---|---|---|
+| Pengaturan card | push the first page | panel swaps vertically (wordmark and rail rise out, `< Pengaturan` and the list rise in, body 25ms after header); page rises in |
+| Panel row | replace (siblings share one entry) | page slides by list order: a lower row rises from below, a higher one drops from above (`LIST_ORDER` mirrors `settings-list.tsx`) |
+| Link inside a page (Legal → Kebijakan Privasi) | push | page rises from below; the page gets a back chevron (top-level pages have none: the panel's `<` is the way out) |
+| Page back chevron, browser back within Settings | pop | page drops from above |
+| Panel `<`, Esc, browser back from a top-level page | back to the feed's entry | panel swaps back down; feed fades in at its scroll position |
+| `/settings/...` loaded directly | — | the dedicated page, unchanged |
+
+Motion rules that made it feel right: the outgoing side fades fast (90ms) and the incoming waits (+30ms, 150ms), so the two are never half-visible together; the panel uses transitions (closing mid-swap reverses from where it is), the pane keyframes per page. `PANE_SLIDE` in `desktop-pane.tsx` switches the pane to sideways (`'side'`). Pane pages are prefetched at idle and on card hover, switched in a transition with Suspense outside the keyed wrapper, and rendered directly once loaded (a `lazy()` still suspends once and React holds its ~300ms reveal throttle).
+
+Under the target model this becomes a settings layout route: its element puts the list in the panel slot and `<Outlet />` in the pane, and the router's own history replaces the depth bookkeeping and the guard.
+
 ## Migration order
 
 Each step is shippable alone, and each deletes code.
 
-1. **Settings.** Home becomes a layout; settings routes become its children. Delete `desktop-pane.tsx`'s history code, `pane-history-guard.ts`, and the settings SheetButton. Decide direct access for `/settings`.
+1. **Settings.** Home becomes a layout; settings routes become its children, presented as the drill-in above on desktop. Delete `desktop-pane.tsx`'s history code, `pane-history-guard.ts`, and the settings SheetButton. Decide direct access for `/settings`. Sibling rows keep replacing rather than pushing (`navigate(…, { replace: true })`).
 2. **Temukan.** `/search` as a child. Its Dari/Ke and OTW state can then live in the URL through the router (today the faked URL makes that risky). Desktop gets Temukan in the pane.
 3. **Cek Tarif.** `/fare` as a child; drop `fare-sheet`'s `replaceState` workaround.
 4. **Remove SheetButton's history.** With 1–3 done it only animates; `modalOpen`/`sheetEntryId`/`originalUrl` go.

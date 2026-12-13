@@ -58,12 +58,30 @@ export function prefetchPanePages(): void {
 
 const SETTINGS = '/settings'
 
+// The panel list's order (settings-list.tsx), so a sibling picked lower down
+// enters from below and one higher up from above, as if the list scrolled.
+const LIST_ORDER = [
+  '/settings/saved-stations',
+  '/settings/manage-data',
+  '/settings/installation',
+  '/settings/support',
+  '/settings/android-closed-test',
+  '/settings/about',
+  '/settings/legal'
+]
+
+// Its row in the list, for pages under a row too (Kebijakan Privasi is Legal's).
+function listIndex(path: string | null): number {
+  if (!path) return -1
+  return LIST_ORDER.findIndex(row => path === row || path.startsWith(`${row}/`))
+}
+
 /** Whether the pane can show `path` in place. */
 export function paneHandles(path: string): boolean {
   return path === SETTINGS || path in PAGES
 }
 
-// `swap`: a sibling picked from the panel's list, crossfaded in place.
+// `swap`: a crossfade, for a sibling outside the panel's list order.
 export type PaneDirection = 'forward' | 'back' | 'swap'
 
 interface Pane {
@@ -96,9 +114,15 @@ export function DesktopPaneProvider({ children }: { children: ReactNode }) {
   // Pane pages deep in this visit (1 = the first); kept on each entry's state.
   const depthRef = useRef(0)
   const feedScroll = useRef(0)
+  // A panel row picked from below the top level, waiting for the rewind's pop.
+  const pendingSelect = useRef<string | null>(null)
 
-  const show = useCallback((next: string | null, depth: number, swap = false) => {
-    const nextDirection: PaneDirection = swap ? 'swap' : depth >= depthRef.current ? 'forward' : 'back'
+  const show = useCallback((next: string | null, depth: number, sibling = false) => {
+    const from = listIndex(pathRef.current)
+    const to = listIndex(next)
+    const nextDirection: PaneDirection = !sibling
+      ? (depth >= depthRef.current ? 'forward' : 'back')
+      : from < 0 || to < 0 ? 'swap' : to > from ? 'forward' : 'back'
     depthRef.current = depth
     setDepth(depth)
     pathRef.current = next
@@ -125,8 +149,16 @@ export function DesktopPaneProvider({ children }: { children: ReactNode }) {
       return
     }
     if (pathRef.current === next) return
-    window.history.replaceState({ desktopPane: next, desktopPaneDepth: depthRef.current }, '', next)
-    show(next, depthRef.current, true)
+    // A row is a top-level page: from under one (Legal → Kebijakan Privasi),
+    // rewind to the pane's first entry and swap it there, so it has no back
+    // chevron and back leaves Settings. The guard finishes it on that pop.
+    if (depthRef.current > 1) {
+      pendingSelect.current = next
+      window.history.go(-(depthRef.current - 1))
+      return
+    }
+    window.history.replaceState({ desktopPane: next, desktopPaneDepth: 1 }, '', next)
+    show(next, 1, true)
     window.scrollTo(0, 0)
   }, [open, show])
 
@@ -148,7 +180,14 @@ export function DesktopPaneProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // Pops onto a pane page arrive here via the guard, ahead of the router.
     setPaneHistoryHandler((next, depth) => {
-      show(next, depth)
+      const selected = pendingSelect.current
+      pendingSelect.current = null
+      if (selected !== null && depth === 1) {
+        window.history.replaceState({ desktopPane: selected, desktopPaneDepth: 1 }, '', selected)
+        show(selected, 1, true)
+      } else {
+        show(next, depth)
+      }
       window.scrollTo(0, 0)
     })
     const onPop = (event: PopStateEvent) => {
@@ -191,10 +230,16 @@ export function DesktopPaneProvider({ children }: { children: ReactNode }) {
   return <PaneContext.Provider value={value}>{children}</PaneContext.Provider>
 }
 
-const ENTER_CLASS: Record<PaneDirection, string> = {
-  forward: 'pane-enter-forward',
-  back: 'pane-enter-back',
-  swap: 'pane-enter-feed'
+/*
+ * Which axis pane pages travel on. 'up' matches the panel's vertical swap
+ * (deeper rises from below, back drops from above); 'side' slides from the
+ * right going deeper and from the left going back. Siblings always crossfade.
+ */
+export const PANE_SLIDE: 'up' | 'side' = 'up'
+
+const ENTER_CLASS: Record<'up' | 'side', Record<PaneDirection, string>> = {
+  up: { forward: 'pane-enter-up', back: 'pane-enter-down', swap: 'pane-enter-feed' },
+  side: { forward: 'pane-enter-forward', back: 'pane-enter-back', swap: 'pane-enter-feed' }
 }
 
 export function DesktopPaneView() {
@@ -204,7 +249,7 @@ export function DesktopPaneView() {
   // Keyed by path, so each move remounts the wrapper and replays its entrance.
   return (
     <Suspense fallback={null}>
-      <div key={pane.path} className={ENTER_CLASS[pane.direction]}>
+      <div key={pane.path} className={ENTER_CLASS[PANE_SLIDE][pane.direction]}>
         {Page ? <Page /> : <SettingsSheet onClose={pane.back} />}
       </div>
     </Suspense>

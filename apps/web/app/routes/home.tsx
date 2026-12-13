@@ -261,7 +261,6 @@ function PaneSettingsCard() {
       subtitle="Aplikasi"
       ariaLabel="Pengaturan aplikasi"
       icon={<GearSixIcon weight="fill" className="w-12 h-12 text-slate-700" />}
-      active={pane?.path?.startsWith('/settings') ?? false}
       // Opens on the first page, like iPad and One UI Settings: the list moves
       // into the panel, so the pane must never sit empty.
       onClick={() => pane?.open('/settings/saved-stations')}
