@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowDownIcon, ArrowsDownUpIcon, CaretDownIcon, MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react'
+import { ArrowDownIcon, ArrowsDownUpIcon, CaretDownIcon, MagnifyingGlassIcon, NavigationArrowIcon, XIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
 import type { FareJourney, FareResult, Line } from '@commute/schemas'
 import { useReducedMotion } from '~/hooks/reduced-motion'
@@ -60,6 +60,11 @@ interface MapRailPillProps {
   canSwap: boolean
   onPick: (field: 'from' | 'to') => void
   onCancelPick: () => void
+  /*
+   * A station picked from the idle search bar: opens it on the map, the same
+   * as tapping its marker. The route search moved to the OTW pill beside it.
+   */
+  onSearchStation?: (station: PickableStation) => void
   // The searchable set the inline list ranks. Empty until the index arrives.
   stations: PickableStation[]
   onSelectStation: (field: 'from' | 'to', station: PickableStation) => void
@@ -99,6 +104,13 @@ interface MapRailPillProps {
 // wrapper; together they make up RAIL_PILL_RESERVED_PX (12 + 52 + 12 = 76),
 // which is where the pane docks.
 const PILL_HEIGHT_PX = 52
+// The search bar's width at rest; it grows to the column's when focused.
+const IDLE_BAR_WIDTH_PX = 320
+// The OTW pill's insides: the icon's left inset centres it in the 52px square.
+const OTW_ICON = 20
+const OTW_PAD_L = (PILL_HEIGHT_PX - OTW_ICON) / 2
+const OTW_GAP = 8
+const OTW_PAD_R = 20
 
 /*
  * Shared by both states so the card reads as the pill having grown rather than
@@ -274,6 +286,7 @@ export default function MapRailPill({
   canSwap,
   onPick,
   onCancelPick,
+  onSearchStation,
   stations,
   onSelectStation,
   onClear,
@@ -341,6 +354,29 @@ export default function MapRailPill({
 
   const farePath = buildFarePath(pairFromId, pairToId, criteria)
 
+  // The idle bar's station search: its own query, and whether its list is out.
+  const [stationQuery, setStationQuery] = useState('')
+  const [searching, setSearching] = useState(false)
+  const rowRef = useRef<HTMLDivElement>(null)
+  // The OTW label's own width, so the pill animates to an exact number.
+  const labelRef = useRef<HTMLSpanElement>(null)
+  const [labelWidth, setLabelWidth] = useState(0)
+  useLayoutEffect(() => {
+    const label = labelRef.current
+    if (!label) return
+    const measure = () => setLabelWidth(label.getBoundingClientRect().width)
+    measure()
+    void document.fonts?.ready.then(measure)
+  }, [])
+  const stopSearching = () => {
+    setSearching(false)
+    setStationQuery('')
+  }
+  // A route starting closes the station search.
+  useEffect(() => {
+    if (open) stopSearching()
+  }, [open])
+
   /*
    * Replay the body's fade when it swaps between the search list and the fare
    * row.
@@ -371,26 +407,35 @@ export default function MapRailPill({
   }, [])
 
   return (
-    <div className={clsx('w-full overflow-hidden', picking ? SEARCH_SURFACE_CLASS : SURFACE_CLASS)}>
+    <div ref={rowRef} className="w-full flex items-start">
       {/*
+      * 320px at rest, the full column while searching or carrying a route card
+      * (the width the cards below share). OTW rides on its right edge, past the
+      * column if it has to.
+      */}
+      <div
+        className={clsx('shrink-0 overflow-hidden', !reduced && 'transition-[width] duration-200 ease-ios-spring', picking || searching ? SEARCH_SURFACE_CLASS : SURFACE_CLASS)}
+        style={{ width: open || searching ? '100%' : IDLE_BAR_WIDTH_PX }}
+      >
+        {/*
         * The idle row keeps its height in both states and turns into the card's
         * header, so nothing jumps as the rows below it open.
         */}
-      {/*
+        {/*
         * The head is a row, not one button, because while picking its icon is a
         * control of its own. Nesting a button inside a button is invalid, so the
         * two are siblings and the title takes the remaining width.
         */}
-      <div
-        style={{ height: PILL_HEIGHT_PX }}
-        className={clsx(
-          'flex items-center gap-3 px-4',
-          // Rounded on its own only while it IS the whole surface; once the card
-          // is open it is the top of a taller box.
-          open ? 'rounded-t-2xl' : 'rounded-2xl'
-        )}
-      >
-        {/*
+        <div
+          style={{ height: PILL_HEIGHT_PX }}
+          className={clsx(
+            'flex items-center gap-3 px-4',
+            // Rounded on its own only while it IS the whole surface; once the card
+            // is open it is the top of a taller box.
+            open ? 'rounded-t-2xl' : 'rounded-2xl'
+          )}
+        >
+          {/*
           * One fixed slot for both icons, so the title beside it never moves.
           *
           * The two used to swap as siblings of different widths — a w-5 glyph
@@ -399,10 +444,10 @@ export default function MapRailPill({
           * magnifier is decoration and the X is a control, but the rider should
           * only ever see one thing become the other in place.
           */}
-        <span className="relative w-8 h-8 -ml-1.5 shrink-0">
-          <button
-            type="button"
-            /*
+          <span className="relative w-8 h-8 -ml-1.5 shrink-0">
+            <button
+              type="button"
+              /*
              * The way out of search for anyone not reaching for Escape.
              *
              * Backs out of the FIELD only — whatever is already picked stays.
@@ -411,68 +456,110 @@ export default function MapRailPill({
              * accidental tap while editing a destination throw away the origin
              * too.
              */
-            onClick={onCancelPick}
-            aria-label="Tutup pencarian stasiun"
-            // Untabbable and inert when there is no search to close, so the
-            // slot is a plain icon the rest of the time.
-            tabIndex={picking ? 0 : -1}
-            aria-hidden={!picking}
-            className={clsx(
-              'absolute inset-0 rounded-full flex items-center justify-center text-slate-500',
-              'transition-[opacity,transform,background-color] duration-150 ease-out',
-              picking
-                ? 'opacity-100 hover:bg-slate-100 cursor-pointer active:scale-[0.97]'
-                : 'opacity-0 pointer-events-none scale-90'
-            )}
-          >
-            <XIcon weight="bold" className="w-5 h-5" />
-          </button>
-          <MagnifyingGlassIcon
-            weight="bold"
-            aria-hidden
-            className={clsx(
-              'absolute inset-0 m-auto w-5 h-5 text-slate-400 pointer-events-none',
-              'transition-[opacity,transform] duration-150 ease-out',
-              picking ? 'opacity-0 scale-90' : 'opacity-100'
-            )}
-          />
-        </span>
-
-        <button
-          type="button"
-          /*
-           * Arms the origin, drawn pair or not.
-           *
-           * It used to open the fare pane once a pair existed, under the label
-           * "Ubah rute" — which was never true: the rows directly below are how
-           * a route gets changed. Now that the criteria, the options, the
-           * share and the /fare link all live in this column, the
-           * pane has nothing of its own left to show on desktop, so there is
-           * nothing for this to open. Starting a new search is what a rider
-           * reaching for the card's title actually wants, and it is what the
-           * magnifier beside it has always promised.
-           *
-           * Inert while picking: the search below is already the answer to
-           * "what do you want to change", and re-arming the origin from here
-           * would yank a rider mid-way through choosing a destination.
-           */
-          onClick={() => onPick('from')}
-          disabled={picking !== null}
-          aria-label="Cari rute lain"
-          className={clsx(
-            'flex-1 min-w-0 h-full flex items-center text-left',
-            picking
-              ? 'cursor-default'
-              : 'cursor-pointer transition-transform duration-150 ease-out active:scale-[0.99]'
-          )}
-        >
-          <span className="font-bold text-base text-slate-800 truncate">
-            {hasPair ? 'Cari rute lain' : 'Cek rute dan tarif'}
+              onClick={onCancelPick}
+              aria-label="Tutup pencarian stasiun"
+              // Untabbable and inert when there is no search to close, so the
+              // slot is a plain icon the rest of the time.
+              tabIndex={picking ? 0 : -1}
+              aria-hidden={!picking}
+              className={clsx(
+                'absolute inset-0 rounded-full flex items-center justify-center text-slate-500',
+                'transition-[opacity,transform,background-color] duration-150 ease-out',
+                picking
+                  ? 'opacity-100 hover:bg-slate-100 cursor-pointer active:scale-[0.97]'
+                  : 'opacity-0 pointer-events-none scale-90'
+              )}
+            >
+              <XIcon weight="bold" className="w-5 h-5" />
+            </button>
+            <MagnifyingGlassIcon
+              weight="bold"
+              aria-hidden
+              className={clsx(
+                'absolute inset-0 m-auto w-5 h-5 text-slate-400 pointer-events-none',
+                'transition-[opacity,transform] duration-150 ease-out',
+                picking ? 'opacity-0 scale-90' : 'opacity-100'
+              )}
+            />
           </span>
-        </button>
-      </div>
 
-      {/*
+          {open
+            ? (
+                <button
+                  type="button"
+                  /*
+               * Arms the origin, drawn pair or not.
+               *
+               * It used to open the fare pane once a pair existed, under the label
+               * "Ubah rute" — which was never true: the rows directly below are how
+               * a route gets changed. Now that the criteria, the options, the
+               * share and the /fare link all live in this column, the
+               * pane has nothing of its own left to show on desktop, so there is
+               * nothing for this to open. Starting a new search is what a rider
+               * reaching for the card's title actually wants, and it is what the
+               * magnifier beside it has always promised.
+               *
+               * Inert while picking: the search below is already the answer to
+               * "what do you want to change", and re-arming the origin from here
+               * would yank a rider mid-way through choosing a destination.
+               */
+                  onClick={() => onPick('from')}
+                  disabled={picking !== null}
+                  aria-label="Cari rute lain"
+                  className={clsx(
+                    'flex-1 min-w-0 h-full flex items-center text-left',
+                    picking
+                      ? 'cursor-default'
+                      : 'cursor-pointer transition-transform duration-150 ease-out active:scale-[0.99]'
+                  )}
+                >
+                  <span className="font-bold text-base text-slate-800 truncate">
+                    {hasPair ? 'Cari rute lain' : 'Cek rute dan tarif'}
+                  </span>
+                </button>
+              )
+            : (
+                <input
+                  type="search"
+                  value={stationQuery}
+                  onChange={e => setStationQuery(e.target.value)}
+                  onFocus={() => setSearching(true)}
+                  onBlur={(e) => {
+                  // Picking a row moves focus into the list; anything else closes it.
+                    if (!rowRef.current?.contains(e.relatedTarget as Node | null)) stopSearching()
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      stopSearching()
+                      e.currentTarget.blur()
+                    }
+                  }}
+                  placeholder="Cari stasiun"
+                  aria-label="Cari stasiun di peta"
+                  className="flex-1 min-w-0 h-full bg-transparent font-bold text-base text-slate-800 placeholder:text-slate-800 focus:placeholder:text-slate-400 outline-none"
+                />
+              )}
+        </div>
+
+        {searching && !open
+          ? (
+              <div className="content-fade border-t border-slate-100">
+                <StationSearchList
+                  field="from"
+                  stations={stations}
+                  query={stationQuery}
+                  current={null}
+                  onSelect={(station) => {
+                    stopSearching()
+                    ;(document.activeElement as HTMLElement | null)?.blur()
+                    onSearchStation?.(station)
+                  }}
+                />
+              </div>
+            )
+          : null}
+
+        {/*
         * Two animations, because they do different jobs.
         *
         * The grid track carries the HEIGHT. `1fr`/`0fr` is the only way to reach
@@ -489,17 +576,17 @@ export default function MapRailPill({
         * .map-popover-enter and the rest of the map's chrome — a card on its own
         * curve is what made this feel foreign to the app around it.
         */}
-      <div
+        <div
         // The clipping window. `height` is the one layout property here and it
         // is set from a measurement, not transitioned — so opening and closing
         // never put the body's ~50 search rows back through layout.
-        className={clsx('overflow-hidden', !reduced && 'transition-[height] duration-200 ease-ios-spring')}
-        style={{ height: open ? bodyHeight : 0 }}
-      >
-        <div
-          ref={bodyRef}
-          className={clsx(!reduced && 'transition-transform duration-200 ease-ios-spring will-change-transform')}
-          style={{
+          className={clsx('overflow-hidden', !reduced && 'transition-[height] duration-200 ease-ios-spring')}
+          style={{ height: open ? bodyHeight : 0 }}
+        >
+          <div
+            ref={bodyRef}
+            className={clsx(!reduced && 'transition-transform duration-200 ease-ios-spring will-change-transform')}
+            style={{
             /*
              * The body slides up behind the window's edge rather than being
              * squashed by it. Composited, so the rows inside are moved as a
@@ -507,14 +594,14 @@ export default function MapRailPill({
              * the grid-template-rows version was doing, with a search list
              * mounted, twelve times a collapse.
              */
-            transform: open || reduced ? 'translateY(0)' : `translateY(-${bodyHeight}px)`
-          }}
-        >
-          {/* pt-3, not pt-1: the roundels are taller than a text row, and at a
+              transform: open || reduced ? 'translateY(0)' : `translateY(-${bodyHeight}px)`
+            }}
+          >
+            {/* pt-3, not pt-1: the roundels are taller than a text row, and at a
               tighter top padding the first one's ring was shaved by the card's
               own overflow-hidden. */}
-          <div className="px-4 pb-3 pt-3 border-t border-slate-100">
-            {/*
+            <div className="px-4 pb-3 pt-3 border-t border-slate-100">
+              {/*
               * The rows and the control that reverses them, in one positioned
               * box. The button sits at the right edge straddling both rows —
               * the same place the fare panel puts its own swap, so the two
@@ -522,21 +609,21 @@ export default function MapRailPill({
               * connector line, where an up-down arrow described a round trip
               * instead of an action.
               */}
-            <div className="relative">
-              <ol className="flex flex-col py-1 pr-9">
-                <EndpointRow
-                  station={endpoints.from}
-                  line={riddenFrom}
-                  placeholder="Dari mana?"
-                  armed={picking === 'from'}
-                  enabled={open}
-                  onClick={() => onPick('from')}
-                  query={query}
-                  onQueryChange={setQuery}
-                  onCancel={onCancelPick}
-                  label="Cari stasiun keberangkatan"
-                />
-                {/*
+              <div className="relative">
+                <ol className="flex flex-col py-1 pr-9">
+                  <EndpointRow
+                    station={endpoints.from}
+                    line={riddenFrom}
+                    placeholder="Dari mana?"
+                    armed={picking === 'from'}
+                    enabled={open}
+                    onClick={() => onPick('from')}
+                    query={query}
+                    onQueryChange={setQuery}
+                    onCancel={onCancelPick}
+                    label="Cari stasiun keberangkatan"
+                  />
+                  {/*
                 * Centred on the roundel column rather than nudged with padding:
                 * the arrow marks the line between the two stops, so it has to
                 * sit under the mark it joins whatever width that mark is.
@@ -546,83 +633,83 @@ export default function MapRailPill({
                 * the two stops reads as the trip itself being a round trip —
                 * this row's job is to say which way the journey runs.
                 */}
-                <li aria-hidden className="flex items-center h-3">
-                  <span className={clsx(ROUNDEL_COL, 'flex justify-center')}>
-                    <ArrowDownIcon weight="bold" className="w-3 h-3 text-slate-300" />
-                  </span>
-                </li>
-                <EndpointRow
-                  station={endpoints.to}
-                  line={riddenTo}
-                  placeholder="Mau ke mana?"
-                  emphasis
-                  armed={picking === 'to'}
-                  enabled={open}
-                  onClick={() => onPick('to')}
-                  query={query}
-                  onQueryChange={setQuery}
-                  onCancel={onCancelPick}
-                  label="Cari stasiun tujuan"
-                />
-              </ol>
-              <button
-                type="button"
-                onClick={onSwap}
-                aria-label="Tukar stasiun asal dan tujuan"
-                /*
+                  <li aria-hidden className="flex items-center h-3">
+                    <span className={clsx(ROUNDEL_COL, 'flex justify-center')}>
+                      <ArrowDownIcon weight="bold" className="w-3 h-3 text-slate-300" />
+                    </span>
+                  </li>
+                  <EndpointRow
+                    station={endpoints.to}
+                    line={riddenTo}
+                    placeholder="Mau ke mana?"
+                    emphasis
+                    armed={picking === 'to'}
+                    enabled={open}
+                    onClick={() => onPick('to')}
+                    query={query}
+                    onQueryChange={setQuery}
+                    onCancel={onCancelPick}
+                    label="Cari stasiun tujuan"
+                  />
+                </ol>
+                <button
+                  type="button"
+                  onClick={onSwap}
+                  aria-label="Tukar stasiun asal dan tujuan"
+                  /*
                  * Inert rather than absent while there is nothing to swap. A
                  * control that appeared as the pair completed would pop in at
                  * exactly the moment the rider's eye is on the fare landing.
                  */
-                disabled={!canSwap}
-                tabIndex={open && canSwap ? 0 : -1}
-                className={clsx(
-                  'absolute right-0 top-1/2 -translate-y-1/2',
-                  'w-8 h-8 rounded-full flex items-center justify-center',
-                  'transition-[background-color,transform,color] duration-150 ease',
-                  canSwap
-                    ? 'text-slate-500 cursor-pointer hover:bg-slate-100 active:scale-90'
-                    : 'text-slate-300 cursor-default'
-                )}
-              >
-                <ArrowsDownUpIcon weight="bold" className="w-4 h-4" />
-              </button>
-            </div>
+                  disabled={!canSwap}
+                  tabIndex={open && canSwap ? 0 : -1}
+                  className={clsx(
+                    'absolute right-0 top-1/2 -translate-y-1/2',
+                    'w-8 h-8 rounded-full flex items-center justify-center',
+                    'transition-[background-color,transform,color] duration-150 ease',
+                    canSwap
+                      ? 'text-slate-500 cursor-pointer hover:bg-slate-100 active:scale-90'
+                      : 'text-slate-300 cursor-default'
+                  )}
+                >
+                  <ArrowsDownUpIcon weight="bold" className="w-4 h-4" />
+                </button>
+              </div>
 
-            {/*
+              {/*
               * Search replaces the fare line rather than stacking under it: a
               * total for the pair you are halfway through changing is answering
               * a question nobody asked, and the column has to stay short enough
               * not to bury the pane docked below.
               */}
-            {/*
+              {/*
               * Faded on every swap. Same reasoning as the trip card below: this
               * body sits inside an animating height, and without the fade the
               * box glided while a whole search list appeared instantly inside
               * it. Restarted by hand for the same reason — see bodyFadeRef.
               */}
-            <div ref={bodyFadeRef} className="content-fade">
-              {picking
-                ? (
-                    <div className="-mx-4 border-t border-slate-100">
-                      <StationSearchList
+              <div ref={bodyFadeRef} className="content-fade">
+                {picking
+                  ? (
+                      <div className="-mx-4 border-t border-slate-100">
+                        <StationSearchList
                         /*
                          * NOT keyed on `picking`. Remounting per field reset the
                          * staged mount, so switching fields replayed the 12-row
                          * cap and the list visibly snapped to full height. The
                          * list resets its own scroll on the field instead.
                          */
-                        field={picking}
-                        stations={stations}
-                        query={query}
-                        current={picking === 'from' ? endpoints.from : endpoints.to}
-                        onSelect={station => onSelectStation(picking, station)}
-                      />
-                    </div>
-                  )
-                : (
-                    <>
-                      {/*
+                          field={picking}
+                          stations={stations}
+                          query={query}
+                          current={picking === 'from' ? endpoints.from : endpoints.to}
+                          onSelect={station => onSelectStation(picking, station)}
+                        />
+                      </div>
+                    )
+                  : (
+                      <>
+                        {/*
                       * The query's settings, above the answer they produce.
                       *
                       * No layout prop any more: CriteriaBar is one button that
@@ -631,9 +718,9 @@ export default function MapRailPill({
                       * stop its chip rail bleeding -mx-8 px-8 into padding this
                       * card does not have.
                       */}
-                      <CriteriaBar criteria={criteria} onChange={onCriteriaChange} />
+                        <CriteriaBar criteria={criteria} onChange={onCriteriaChange} />
 
-                      {/*
+                        {/*
                         * The answer, and the two things a rider does with it.
                         *
                         * Last in the card rather than first: the rows above ask
@@ -644,56 +731,56 @@ export default function MapRailPill({
                         * where the two cards meet, instead of stranding them
                         * mid-way up with settings below them.
                         */}
-                      <div className="mt-3 flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
-                        <div className="flex items-center min-w-0">
-                          <FareSummary fare={fare} hasError={hasError} isLoading={isLoading} />
-                        </div>
-                        <div className="flex items-center shrink-0 -mr-1.5">
-                          {/*
+                        <div className="mt-3 flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                          <div className="flex items-center min-w-0">
+                            <FareSummary fare={fare} hasError={hasError} isLoading={isLoading} />
+                          </div>
+                          <div className="flex items-center shrink-0 -mr-1.5">
+                            {/*
                             * Renders nothing without a pair, so it costs no width
                             * on the empty card — see FareShareButton.
                             */}
-                          <span className="flex items-center text-slate-700 [&>button]:w-9 [&>button]:h-9 [&_svg]:w-4 [&_svg]:h-4">
-                            <SaveRouteButton fromId={pairFromId} toId={pairToId} />
-                            <FareShareButton fromId={pairFromId} toId={pairToId} criteria={criteria} />
-                          </span>
-                          {/*
+                            <span className="flex items-center text-slate-700 [&>button]:w-9 [&>button]:h-9 [&_svg]:w-4 [&_svg]:h-4">
+                              <SaveRouteButton fromId={pairFromId} toId={pairToId} />
+                              <FareShareButton fromId={pairFromId} toId={pairToId} criteria={criteria} />
+                            </span>
+                            {/*
                             * Brings the trip card back, and is here only while it
                             * is away — expanded, that card's own chevron is the
                             * control, and two carets pointing at each other is a
                             * toggle the rider has to decode rather than an
                             * affordance.
                             */}
-                          {tripCollapsed && onExpandTrip
-                            ? (
-                                <button
-                                  type="button"
-                                  onClick={onExpandTrip}
-                                  aria-label="Tampilkan panel rute"
-                                  aria-expanded={false}
-                                  tabIndex={hasPair ? 0 : -1}
-                                  className="rounded-full flex items-center justify-center w-9 h-9 text-slate-700 cursor-pointer shrink-0 transition-[background-color,transform] duration-150 ease hover:bg-slate-100 active:scale-[0.97]"
-                                >
-                                  <CaretDownIcon weight="bold" className="w-4 h-4" />
-                                </button>
-                              )
-                            : null}
-                          <button
-                            type="button"
-                            onClick={onClear}
-                            aria-label="Hapus rute dari peta"
-                            // Untabbable while collapsed: the rows are still in the
-                            // DOM so they can animate, and a hidden control in the
-                            // tab order is a focus trap the rider cannot see.
-                            tabIndex={hasPair ? 0 : -1}
-                            className="rounded-full flex items-center justify-center w-9 h-9 text-slate-700 cursor-pointer shrink-0 transition-[background-color,transform] duration-150 ease hover:bg-slate-100 active:scale-[0.97]"
-                          >
-                            <XIcon weight="bold" className="w-4 h-4" />
-                          </button>
+                            {tripCollapsed && onExpandTrip
+                              ? (
+                                  <button
+                                    type="button"
+                                    onClick={onExpandTrip}
+                                    aria-label="Tampilkan panel rute"
+                                    aria-expanded={false}
+                                    tabIndex={hasPair ? 0 : -1}
+                                    className="rounded-full flex items-center justify-center w-9 h-9 text-slate-700 cursor-pointer shrink-0 transition-[background-color,transform] duration-150 ease hover:bg-slate-100 active:scale-[0.97]"
+                                  >
+                                    <CaretDownIcon weight="bold" className="w-4 h-4" />
+                                  </button>
+                                )
+                              : null}
+                            <button
+                              type="button"
+                              onClick={onClear}
+                              aria-label="Hapus rute dari peta"
+                              // Untabbable while collapsed: the rows are still in the
+                              // DOM so they can animate, and a hidden control in the
+                              // tab order is a focus trap the rider cannot see.
+                              tabIndex={hasPair ? 0 : -1}
+                              className="rounded-full flex items-center justify-center w-9 h-9 text-slate-700 cursor-pointer shrink-0 transition-[background-color,transform] duration-150 ease hover:bg-slate-100 active:scale-[0.97]"
+                            >
+                              <XIcon weight="bold" className="w-4 h-4" />
+                            </button>
+                          </div>
                         </div>
-                      </div>
 
-                      {/*
+                        {/*
                         * Out to the fare page proper.
                         *
                         * /fare owns the canonical URL — it is the one that is
@@ -702,22 +789,60 @@ export default function MapRailPill({
                         * It was the last thing the desktop pane still carried
                         * alone; with it here the pane has nothing of its own.
                         */}
-                      {farePath
-                        ? (
-                            <Link
-                              to={farePath}
-                              className="mt-2 flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-500 cursor-pointer transition-colors duration-150 ease hover:text-slate-700"
-                            >
-                              Buka halaman tarif
-                              <ArrowSquareOutIcon weight="bold" className="w-3.5 h-3.5" />
-                            </Link>
-                          )
-                        : null}
-                    </>
-                  )}
+                        {farePath
+                          ? (
+                              <Link
+                                to={farePath}
+                                className="mt-2 flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-500 cursor-pointer transition-colors duration-150 ease hover:text-slate-700"
+                              >
+                                Buka halaman tarif
+                                <ArrowSquareOutIcon weight="bold" className="w-3.5 h-3.5" />
+                              </Link>
+                            )
+                          : null}
+                      </>
+                    )}
+              </div>
             </div>
           </div>
         </div>
+      </div>
+      {/*
+      * The route search, where "Cek rute dan tarif" was. Beside the bar while it
+      * is a search; just its icon while the station search is open (the bar
+      * grows into the room); folds away once a route card takes the column.
+      */}
+      <div className={clsx('shrink-0 overflow-hidden transition-[max-width,opacity,margin] duration-200 ease-ios-spring', open ? 'max-w-0 opacity-0 ml-0' : 'max-w-32 opacity-100 ml-2')}>
+        <button
+          type="button"
+          onClick={() => onPick('from')}
+          tabIndex={open ? -1 : 0}
+          aria-label="OTW: cek rute dan tarif"
+          /*
+           * One property animates: the width, between two exact numbers. The icon
+           * sits 16px in either way, which is dead centre at the 52px square, so
+           * it never moves; the label is clipped by the closing edge and fades
+           * out early rather than squeezing.
+           */
+          style={{
+            height: PILL_HEIGHT_PX,
+            width: searching || !labelWidth ? PILL_HEIGHT_PX : OTW_PAD_L + OTW_ICON + OTW_GAP + labelWidth + OTW_PAD_R
+          }}
+          className={clsx(
+            'relative overflow-hidden rounded-2xl shadow-lg bg-[#F55875] text-white font-bold cursor-pointer whitespace-nowrap',
+            'transition-[width,transform] duration-200 ease-ios-spring active:scale-[0.97]'
+          )}
+        >
+          <NavigationArrowIcon weight="bold" mirrored aria-hidden className="absolute top-1/2 -translate-y-1/2 w-5 h-5" style={{ left: OTW_PAD_L }} />
+          <span
+            ref={labelRef}
+            aria-hidden
+            className={clsx('absolute top-1/2 -translate-y-1/2 transition-opacity ease-linear', searching ? 'opacity-0 duration-[90ms]' : 'opacity-100 duration-150 delay-75')}
+            style={{ left: OTW_PAD_L + OTW_ICON + OTW_GAP }}
+          >
+            OTW
+          </span>
+        </button>
       </div>
     </div>
   )

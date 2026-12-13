@@ -21,6 +21,7 @@ export default [
     // hard build failure. `/map` stays registered so existing links and
     // bookmarks into the deep URL keep resolving.
     IS_LITE_BUILD ? index('routes/map.tsx', { id: 'map-index' }) : index('routes/home.tsx'),
+    route('scratchpad', 'routes/scratchpad.tsx'),
     route('search', 'routes/search.tsx'),
     route('fare', 'routes/fare.tsx'),
     route('map', 'routes/map.tsx'),

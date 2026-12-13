@@ -2745,6 +2745,26 @@ export default function MapPage() {
     markDirty()
   }
 
+  /*
+   * A station picked from the rail's search: the same as tapping its marker
+   * (directional haltes open their hub on that side), minus the hit test. A stop
+   * with no marker on the artwork still opens its card, without a flight.
+   */
+  const openStationFromSearch = (stationId: string) => {
+    const dash = stationId.indexOf('-')
+    if (dash <= 0) return
+    const directionalHub = directionalHubByStation.get(stationId)
+    openDetailSurface(directionalHub
+      ? { kind: 'hub', hubSlug: directionalHub, memberId: stationId }
+      : { kind: 'station', station: { operator: stationId.slice(0, dash), code: stationId.slice(dash + 1) } })
+    haptic()
+    const points = hitPointsRef.current
+    const marker = points.find(p => p.id === stationId) ?? points.find(p => pointStationId(p) === stationId)
+    if (!marker) return
+    beginSpotlight(marker, SPOTLIGHT_NEUTRAL_COLOR)
+    flyToPoint(marker, { floatingHeader: true })
+  }
+
   const doubleTapZoom = (clientX: number, clientY: number) => {
     const t = targetRef.current
     let to: Transform
@@ -3294,6 +3314,7 @@ export default function MapPage() {
                 setPickingEndpoint(field)
               }}
               onCancelPick={() => setPickingEndpoint(null)}
+              onSearchStation={station => openStationFromSearch(station.id)}
               stations={fareQuery.pickableStations}
               onSelectStation={(field, station) => {
                 // The target was set when the field was armed, so this is the same
