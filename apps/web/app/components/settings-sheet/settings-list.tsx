@@ -64,7 +64,7 @@ export default function SettingsList() {
           Legal & Atribusi
         </SettingsItem>
       </SettingsGroup>
-      <span className={clsx('block font-mono text-xs text-slate-400', inPanel ? 'px-4' : 'px-8')}>
+      <span className={clsx('block font-mono text-xs text-slate-600', inPanel ? 'px-4' : 'px-8')}>
         @commute/web
         {' '}
         {__APP_VERSION__}

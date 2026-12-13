@@ -58,7 +58,7 @@ export default function AboutSettingsPage() {
             (tidak menerima curhatan soal percintaan)
           </p><br />
           <p>Suka sama Commute? <Link to="/settings/support" className="text-[#F55875] font-semibold">Dukung di sini</Link></p>
-          <div className="block mt-8 font-mono text-slate-500">
+          <div className="block mt-8 font-mono text-slate-600">
             {/* Deliberately styled as plain text — cursor-default so it doesn't
               advertise itself, select-none so rapid taps don't raise the mobile
               text-selection callout instead of registering. */}
@@ -67,12 +67,12 @@ export default function AboutSettingsPage() {
             </button><br />
             dari pekerja jakarta, oleh commuter jakarta, untuk pejuang jakarta
             {showTapHint && (
-              <span className="block mt-2 text-slate-400">
+              <span className="block mt-2 text-slate-600">
                 {UNLOCK_TAP_COUNT - tapCount} langkah lagi...
               </span>
             )}
             {isEnabled && (
-              <span className="block mt-2 text-slate-400">
+              <span className="block mt-2 text-slate-600">
                 Mode debug peta aktif{' '}
                 <button type="button" onClick={handleHideButtonClick} className="underline cursor-pointer">
                   Matikan

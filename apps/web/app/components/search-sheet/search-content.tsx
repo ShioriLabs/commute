@@ -58,7 +58,7 @@ function PinnedRail({ ids, searchables, onClick }: { ids: string[], searchables:
   return (
     <article className="mt-6 max-w-3xl mx-auto">
       <SectionHeading title="Disimpan">
-        <Link to="/settings/saved-stations" aria-label="Atur yang disimpan" className="-m-2 p-2 text-slate-500">
+        <Link to="/settings/saved-stations" aria-label="Atur yang disimpan" className="-m-2 p-2 text-slate-600">
           <PencilSimpleIcon weight="bold" className="w-4 h-4" />
         </Link>
       </SectionHeading>
@@ -80,7 +80,7 @@ function PinnedRail({ ids, searchables, onClick }: { ids: string[], searchables:
                   {lines.slice(0, PIN_ROUNDELS).map(line => (
                     <LineRoundel key={line.lineCode} size="SM" code={line.lineCode} color={line.colorCode} operator={line.operator} />
                   ))}
-                  {lines.length > PIN_ROUNDELS ? <span className="text-xs font-bold text-slate-500">{`+${lines.length - PIN_ROUNDELS}`}</span> : null}
+                  {lines.length > PIN_ROUNDELS ? <span className="text-xs font-bold text-slate-600">{`+${lines.length - PIN_ROUNDELS}`}</span> : null}
                 </span>
               </Link>
             </li>
@@ -97,7 +97,7 @@ const PIN_ROUNDELS = 4
 function SectionHeading({ title, children }: { title: string, children?: ReactNode }) {
   return (
     <div className="flex items-center justify-between px-8">
-      <h2 className="text-sm font-bold text-slate-500">{title}</h2>
+      <h2 className="text-sm font-bold text-slate-600">{title}</h2>
       {children}
     </div>
   )
@@ -229,7 +229,7 @@ function HistoryList({
                 // station read as the same state.
                 className={clsx(
                   'shrink-0 w-11 h-11 rounded-full flex items-center justify-center cursor-pointer transition-colors duration-150 ease',
-                  saved ? 'text-brand' : 'text-slate-300 hover:text-slate-400'
+                  saved ? 'text-brand' : 'text-slate-500 hover:text-slate-600'
                 )}
               >
                 <PushPinIcon weight={saved ? 'fill' : 'bold'} className="w-6 h-6" />
@@ -268,7 +268,7 @@ function LineGroups({ searchables, className }: { searchables: Searchable[], cla
       <div className={`mt-2 mx-4 ${SEARCH_BOX}`}>
         {groups.map(([operator, lines]) => (
           <section key={operator} className="px-4 py-3">
-            <h3 className="text-xs font-bold text-slate-500">{operator}</h3>
+            <h3 className="text-xs font-bold text-slate-600">{operator}</h3>
             <ul className="mt-1 flex flex-wrap gap-x-4">
               {lines.map(({ line, to }) => (
                 <li key={to}>
@@ -577,7 +577,7 @@ export default function SearchContent({ title, closeButton }: Props) {
                    read as a separate control. */
                 <div className="flex gap-2">
                   <div className="relative flex-1 min-w-0">
-                    <MagnifyingGlassIcon weight="bold" className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none" />
+                    <MagnifyingGlassIcon weight="bold" className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500 pointer-events-none" />
                     <input
                       id="search-input"
                       className={clsx(
@@ -600,7 +600,7 @@ export default function SearchContent({ title, closeButton }: Props) {
                               searchInputRef.current?.focus()
                             }}
                             aria-label="Hapus kata kunci"
-                            className="absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center text-slate-500 cursor-pointer"
+                            className="absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center text-slate-600 cursor-pointer"
                           >
                             <XCircleIcon weight="fill" className="w-6 h-6" />
                           </button>
@@ -673,11 +673,11 @@ export default function SearchContent({ title, closeButton }: Props) {
                         onClear={handleClearHistory}
                       />
                       {!routeMode && history.length === 0 && savedStations.length === 0
-                        ? <p className="mt-4 px-8 max-w-3xl mx-auto text-sm text-slate-500">Stasiun dan rute yang kamu cari bakal muncul di sini</p>
+                        ? <p className="mt-4 px-8 max-w-3xl mx-auto text-sm text-slate-600">Stasiun dan rute yang kamu cari bakal muncul di sini</p>
                         : null}
                       {routeMode && visibleHistory.length === 0
                         ? (
-                            <p className="mt-4 px-8 max-w-3xl mx-auto text-sm text-slate-500">
+                            <p className="mt-4 px-8 max-w-3xl mx-auto text-sm text-slate-600">
                               {`Ketik nama stasiun ${armed === 'origin' ? 'asal' : 'tujuan'}`}
                             </p>
                           )

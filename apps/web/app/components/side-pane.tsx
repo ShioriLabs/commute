@@ -274,6 +274,8 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
         {/* Thin always, so showing it never reflows the body; only its colour comes and goes. */}
         <div
           ref={bodyRef}
+          // Over the wash, greys go translucent (app.css) so boxes take its colour instead of sitting on it.
+          data-tinted-boxes={floating || undefined}
           className={clsx(
             'flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin]',
             floating && !scrolled ? '[scrollbar-color:transparent_transparent]' : '[scrollbar-color:var(--color-slate-300)_transparent]',

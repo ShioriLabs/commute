@@ -47,7 +47,7 @@ export default function OtwShortcuts({ query, onPickOnMap }: {
             <button
               type="button"
               onClick={() => onPickOnMap(origin ? 'to' : 'from')}
-              className="mt-4 w-full flex items-center gap-3 rounded-xl bg-stone-100/80 px-4 py-3 text-left text-sm font-semibold text-slate-500 cursor-pointer"
+              className="mt-4 w-full flex items-center gap-3 rounded-xl bg-stone-100/80 px-4 py-3 text-left text-sm font-semibold text-slate-600 cursor-pointer"
             >
               <MapPinIcon weight="duotone" className="w-6 h-6 shrink-0" />
               Pilih stasiun di peta
@@ -60,7 +60,7 @@ export default function OtwShortcuts({ query, onPickOnMap }: {
       {saved.length > 0
         ? (
             <section className="mt-6">
-              <h3 className="px-4 text-sm font-bold text-slate-500">Rute tersimpan</h3>
+              <h3 className="px-4 text-sm font-bold text-slate-600">Rute tersimpan</h3>
               {saved.map(route => (
                 <SavedRouteCard key={`${route.from}>${route.to}`} from={route.from} to={route.to} onSelect={() => pick(route.from, route.to)} flush />
               ))}
@@ -71,7 +71,7 @@ export default function OtwShortcuts({ query, onPickOnMap }: {
       {recent.length > 0
         ? (
             <section className="mt-6">
-              <h3 className="px-4 mb-1 text-sm font-bold text-slate-500">Terakhir dicari</h3>
+              <h3 className="px-4 mb-1 text-sm font-bold text-slate-600">Terakhir dicari</h3>
               <ul>
                 {recent.map(route => (
                   <li key={`${route.from}>${route.to}`}>
@@ -80,10 +80,10 @@ export default function OtwShortcuts({ query, onPickOnMap }: {
                       onClick={() => pick(route.from, route.to)}
                       className="w-full flex items-center gap-3 px-4 py-3 text-left cursor-pointer"
                     >
-                      <ClockCounterClockwiseIcon weight="bold" className="w-5 h-5 shrink-0 text-slate-400" />
+                      <ClockCounterClockwiseIcon weight="bold" className="w-5 h-5 shrink-0 text-slate-500" />
                       <span className="min-w-0 flex-1 flex items-center gap-1.5 font-semibold">
                         <span className="truncate">{byId.get(route.from)!.name}</span>
-                        <ArrowRightIcon weight="bold" className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                        <ArrowRightIcon weight="bold" className="w-3.5 h-3.5 shrink-0 text-slate-500" />
                         <span className="truncate">{byId.get(route.to)!.name}</span>
                       </span>
                     </button>

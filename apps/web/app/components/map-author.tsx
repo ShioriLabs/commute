@@ -157,7 +157,7 @@ export function AuthorOverlay({
         >
           Clear
         </button>
-        <span className="text-xs text-slate-500 ml-2">
+        <span className="text-xs text-slate-600 ml-2">
           tap empty space = new pill · tap pill = edit · shift-tap then tap empty space = extend to capsule
         </span>
       </div>
@@ -229,7 +229,7 @@ export function AuthorOverlay({
               <span />
             </div>
           </div>
-          <div className="text-xs font-mono text-slate-500">
+          <div className="text-xs font-mono text-slate-600">
             A (
             {editing.ax.toFixed(1)}
             ,

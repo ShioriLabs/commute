@@ -39,7 +39,7 @@ export default function DensityBadge({ range, variant = 'page' }: {
           setOpening(n => n + 1)
           setOpen(true)
         }}
-        className="group relative flex flex-row items-center gap-1.5 text-slate-500 cursor-pointer"
+        className="group relative flex flex-row items-center gap-1.5 text-slate-600 cursor-pointer"
       >
         <span className="text-sm font-semibold mr-0.5">Perkiraan Keramaian</span>
         <CrowdIcon level={range.min} className="w-5 h-5" />

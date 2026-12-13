@@ -92,7 +92,7 @@ export default memo(function SearchableItem({
               </ul>
             )
           : null}
-        {searchable.subtitle ? <span className="text-xs font-semibold text-slate-500">{searchable.subtitle}</span> : null}
+        {searchable.subtitle ? <span className="text-xs font-semibold text-slate-600">{searchable.subtitle}</span> : null}
       </span>
     </span>
   )
@@ -138,7 +138,7 @@ export default memo(function SearchableItem({
                 aria-label={`OTW dari atau ke ${searchable.title}`}
                 className={clsx(
                   'shrink-0 w-11 h-11 rounded-full flex items-center justify-center cursor-pointer transition-colors duration-150 ease',
-                  otwOpen ? 'text-[#F55875]' : 'text-slate-300 hover:text-slate-400'
+                  otwOpen ? 'text-[#F55875]' : 'text-slate-500 hover:text-slate-600'
                 )}
               >
                 <NavigationArrowIcon weight={otwOpen ? 'fill' : 'bold'} mirrored className="w-6 h-6" />
@@ -155,7 +155,7 @@ export default memo(function SearchableItem({
                 aria-label={saved ? `Hapus ${searchable.title} dari simpanan` : `Simpan ${searchable.title}`}
                 className={clsx(
                   'shrink-0 w-11 h-11 rounded-full flex items-center justify-center cursor-pointer transition-colors duration-150 ease',
-                  saved ? 'text-[#F55875]' : 'text-slate-300 hover:text-slate-400'
+                  saved ? 'text-[#F55875]' : 'text-slate-500 hover:text-slate-600'
                 )}
               >
                 <PushPinIcon weight={saved ? 'fill' : 'bold'} className="w-6 h-6" />

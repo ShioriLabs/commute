@@ -25,7 +25,7 @@ function PairEnd({ name: full }: { name: string }) {
   return (
     <span className="min-w-0 truncate">
       {name}
-      {sponsor && <span className="text-xs font-semibold text-slate-500">{` ${sponsor}`}</span>}
+      {sponsor && <span className="text-xs font-semibold text-slate-600">{` ${sponsor}`}</span>}
     </span>
   )
 }
@@ -163,7 +163,7 @@ export default function SavedRouteCard({ from, to, onSelect, flush = false }: { 
                 <PairEnd name={result.to.name} />
               </span>
             </span>
-            <CaretRightIcon weight="bold" className="w-4 h-4 shrink-0 text-slate-400 transition-transform duration-200 group-hover:translate-x-1" />
+            <CaretRightIcon weight="bold" className="w-4 h-4 shrink-0 text-slate-500 transition-transform duration-200 group-hover:translate-x-1" />
           </Target>
         </h1>
         <div className={clsx(!flush && 'mx-4')}>
@@ -173,7 +173,7 @@ export default function SavedRouteCard({ from, to, onSelect, flush = false }: { 
                   <>
                     {rows.length === 0 && resumesAt
                       ? (
-                          <p className="px-4 pt-3 -mb-1 text-xs font-semibold text-slate-500">
+                          <p className="px-4 pt-3 -mb-1 text-xs font-semibold text-slate-600">
                             {`Udahan, mulai lagi ${formatDepartureLabel(resumesAt)}`}
                           </p>
                         )
@@ -191,8 +191,8 @@ export default function SavedRouteCard({ from, to, onSelect, flush = false }: { 
                 // Same words as a LineCard whose service is over, so the two
                 // read alike in one list.
                   <Target to={fareUrl(from, to)} className="px-4 py-3 flex flex-col">
-                    <span className="text-lg font-bold leading-tight text-slate-500">Udahan</span>
-                    <span className="text-xs font-semibold text-slate-500">
+                    <span className="text-lg font-bold leading-tight text-slate-600">Udahan</span>
+                    <span className="text-xs font-semibold text-slate-600">
                       {resumesAt ? `mulai lagi ${formatClock(resumesAt)}` : 'Udah gak ada keberangkatan lagi'}
                     </span>
                   </Target>

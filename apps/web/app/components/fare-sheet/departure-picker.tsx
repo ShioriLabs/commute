@@ -14,7 +14,7 @@ const minutesOf = (gapS: number) => Math.round(gapS / 60)
  */
 export function ConnectionNote({ gapS, tight }: { gapS: number, tight: boolean }) {
   return (
-    <span className={clsx('figure text-xs', tight ? 'text-amber-700 font-bold' : 'text-slate-500')}>
+    <span className={clsx('figure text-xs', tight ? 'text-amber-700 font-bold' : 'text-slate-600')}>
       {tight ? `${minutesOf(gapS)} mnt · mepet` : `${minutesOf(gapS)} mnt`}
     </span>
   )
@@ -94,7 +94,7 @@ export default function DeparturePicker({ options, color, onPick }: {
                 style={tone.style}
               >
                 <b className={clsx('figure text-base tabular-nums', option.blocked !== null && 'line-through')}>{ formatClock(option.departure.departureAt) }</b>
-                <span className={clsx('figure text-xs truncate', option.selected ? 'opacity-80' : 'text-slate-500', note.tight && !option.selected && 'text-amber-700 font-bold')}>{ note.text }</span>
+                <span className={clsx('figure text-xs truncate', option.selected ? 'opacity-80' : 'text-slate-600', note.tight && !option.selected && 'text-amber-700 font-bold')}>{ note.text }</span>
               </button>
             </li>
           )
@@ -123,7 +123,7 @@ export default function DeparturePicker({ options, color, onPick }: {
               style={tone.style}
             >
               <b className={clsx('figure text-base leading-none tabular-nums', option.blocked !== null && 'line-through')}>{ formatClock(option.departure.departureAt) }</b>
-              <span className={clsx('figure text-[11px] leading-none whitespace-nowrap', option.selected ? 'opacity-80' : 'text-slate-500', note.tight && !option.selected && 'text-amber-700 font-bold')}>
+              <span className={clsx('figure text-[11px] leading-none whitespace-nowrap', option.selected ? 'opacity-80' : 'text-slate-600', note.tight && !option.selected && 'text-amber-700 font-bold')}>
                 { note.text }
               </span>
             </button>

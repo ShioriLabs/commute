@@ -234,7 +234,7 @@ function EndpointRow({
            * part a rider would not otherwise guess.
            */
           placeholder={station ? station.name : 'Ketik atau tap stasiun di peta'}
-          className="flex-1 min-w-0 bg-transparent text-sm outline-none placeholder:text-slate-400"
+          className="flex-1 min-w-0 bg-transparent text-sm outline-none placeholder:text-slate-500"
         />
       </li>
     )
@@ -258,7 +258,7 @@ function EndpointRow({
         <span className={clsx(
           'text-sm truncate',
           emphasis ? 'font-semibold text-slate-800' : 'text-slate-700',
-          !station && 'text-slate-400'
+          !station && 'text-slate-500'
         )}
         >
           {station?.name ?? placeholder}
@@ -522,7 +522,7 @@ export default function MapRailPill({
               tabIndex={picking ? 0 : -1}
               aria-hidden={!picking}
               className={clsx(
-                'absolute inset-0 rounded-full flex items-center justify-center text-slate-500',
+                'absolute inset-0 rounded-full flex items-center justify-center text-slate-600',
                 'transition-[opacity,transform,background-color] duration-150 ease-out',
                 picking
                   ? 'opacity-100 hover:bg-slate-100 cursor-pointer active:scale-[0.97]'
@@ -535,7 +535,7 @@ export default function MapRailPill({
               weight="bold"
               aria-hidden
               className={clsx(
-                'absolute inset-0 m-auto w-5 h-5 text-slate-400 pointer-events-none',
+                'absolute inset-0 m-auto w-5 h-5 text-slate-500 pointer-events-none',
                 'transition-[opacity,transform] duration-150 ease-out',
                 picking ? 'opacity-0 scale-90' : 'opacity-100'
               )}
@@ -595,7 +595,7 @@ export default function MapRailPill({
                   }}
                   placeholder="Cari stasiun"
                   aria-label="Cari stasiun di peta"
-                  className="flex-1 min-w-0 h-full bg-transparent font-bold text-base text-slate-800 placeholder:text-slate-800 focus:placeholder:text-slate-400 outline-none"
+                  className="flex-1 min-w-0 h-full bg-transparent font-bold text-base text-slate-800 placeholder:text-slate-800 focus:placeholder:text-slate-500 outline-none"
                 />
               )}
         </div>
@@ -757,7 +757,7 @@ export default function MapRailPill({
                     'w-8 h-8 rounded-full flex items-center justify-center',
                     'transition-[background-color,transform,color] duration-150 ease',
                     canSwap
-                      ? 'text-slate-500 cursor-pointer hover:bg-slate-100 active:scale-90'
+                      ? 'text-slate-600 cursor-pointer hover:bg-slate-100 active:scale-90'
                       : 'text-slate-300 cursor-default'
                   )}
                 >
@@ -882,7 +882,7 @@ export default function MapRailPill({
                           ? (
                               <Link
                                 to={farePath}
-                                className="mt-2 flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-500 cursor-pointer transition-colors duration-150 ease hover:text-slate-700"
+                                className="mt-2 flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-600 cursor-pointer transition-colors duration-150 ease hover:text-slate-700"
                               >
                                 Buka halaman tarif
                                 <ArrowSquareOutIcon weight="bold" className="w-3.5 h-3.5" />

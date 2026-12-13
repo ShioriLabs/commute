@@ -143,7 +143,7 @@ export default function StationSearchList({ stations, query, field, current, onS
         * is what the phone's picker already says.
         */}
       {!searching && (
-        <div className="px-4 pt-1 text-xs font-bold uppercase tracking-wide text-slate-400">
+        <div className="px-4 pt-1 text-xs font-bold uppercase tracking-wide text-slate-600">
           Sering dipilih
         </div>
       )}
@@ -209,7 +209,7 @@ export default function StationSearchList({ stations, query, field, current, onS
                 <span className="truncate text-sm font-bold">
                   <HighlightMatch text={station.name} query={searching ? deferredQuery : undefined} />
                 </span>
-                <span className="text-sm text-slate-500 truncate">
+                <span className="text-sm text-slate-600 truncate">
                   {OPERATORS[station.operator]?.name ?? station.operator}
                 </span>
               </span>
@@ -231,7 +231,7 @@ export default function StationSearchList({ stations, query, field, current, onS
         ))}
 
         {searching && shown.length === 0 && (
-          <li className="px-4 py-6 text-center text-sm text-slate-500">
+          <li className="px-4 py-6 text-center text-sm text-slate-600">
             Stasiun tidak ditemukan
           </li>
         )}

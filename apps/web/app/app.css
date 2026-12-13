@@ -344,6 +344,8 @@ body {
     --color-slate-300: oklch(0% 0 0 / 0.17);
     --color-slate-400: oklch(0% 0 0 / 0.47);
     --color-slate-500: oklch(0% 0 0 / 0.55);
+    /* Small text's grey: 6.6:1 over white, more over a pale tint (WCAG AA) */
+    --color-slate-600: oklch(0% 0 0 / 0.66);
   }
 }
 

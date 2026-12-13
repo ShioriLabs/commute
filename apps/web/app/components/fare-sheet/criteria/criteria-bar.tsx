@@ -34,7 +34,7 @@ function ChipSegment({ icon, value, modified, last }: {
       className={clsx(
         'flex-1 basis-0 min-w-0 flex flex-col items-center justify-center gap-0.5 px-2 py-2',
         !last && 'border-r-2 border-stone-200/60',
-        modified ? 'bg-rose-100 text-pink-800' : 'text-slate-500'
+        modified ? 'bg-rose-100 text-pink-800' : 'text-slate-600'
       )}
     >
       { icon }
@@ -120,7 +120,7 @@ export default function CriteriaBar({ criteria, onChange, attached = false }: Pr
           aria-label={`Berangkat ${formatDepartureLabel(criteria.fareTime).toLowerCase()}`}
           className={clsx(
             'flex-[1.75_1_0%] min-w-fit flex flex-col items-center justify-center gap-0.5 px-3 py-2 cursor-pointer transition-colors duration-150',
-            criteria.fareTime !== 'now' ? 'bg-rose-100 text-pink-800' : 'text-slate-500 hover:bg-rose-50/40'
+            criteria.fareTime !== 'now' ? 'bg-rose-100 text-pink-800' : 'text-slate-600 hover:bg-rose-50/40'
           )}
         >
           <ClockIcon weight="bold" className="w-4 h-4 shrink-0" />

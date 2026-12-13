@@ -238,7 +238,7 @@ const MAP_CHROME_STAGGER: StaggerOptions = { step: 60, maxIndex: 4, offset: 60 }
  * when the map is the whole site and the link leaves it.
  */
 function MapHomeEscape() {
-  const className = 'mt-3 px-4 py-2 text-sm text-slate-500'
+  const className = 'mt-3 px-4 py-2 text-sm text-slate-600'
 
   if (HOME_EXIT.kind === 'external') {
     return (
@@ -3127,7 +3127,7 @@ export default function MapPage() {
     return (
       <main className="w-screen h-screen flex items-center justify-center flex-col p-4 bg-[#FFF8F8]" aria-live="polite">
         <p className="text-center text-lg font-semibold text-slate-800">Gagal memuat peta integrasi</p>
-        <p className="mt-1 text-center text-sm text-slate-500">
+        <p className="mt-1 text-center text-sm text-slate-600">
           Periksa koneksimu, lalu coba lagi
         </p>
         <button
@@ -3206,7 +3206,7 @@ export default function MapPage() {
             className="absolute inset-0 z-detail-surface bg-[#FFF8F8] flex flex-col items-center justify-center p-4"
           >
             <p className="text-center text-lg font-semibold text-slate-800">Peta terputus</p>
-            <p className="mt-1 text-center text-sm text-slate-500">
+            <p className="mt-1 text-center text-sm text-slate-600">
               Perangkat kehabisan memori grafis. Tutup aplikasi lain, lalu coba lagi
             </p>
             <button
@@ -3662,7 +3662,7 @@ export default function MapPage() {
             <div className="text-xs text-slate-600">
               © Forum Diskusi Transportasi Jakarta (FDTJ)
             </div>
-            <div className="text-xs text-slate-500 mt-1">
+            <div className="text-xs text-slate-600 mt-1">
               Versi
               {' '}
               {manifest.version}

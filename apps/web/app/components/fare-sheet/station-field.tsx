@@ -58,7 +58,7 @@ export default function StationField({ label, station, onClick, armed = false, q
   if (armed) {
     return (
       <label className={clsx('flex items-center gap-2 w-full px-4 py-2.5 bg-stone-100/80 focus-within:bg-white', wide ? 'pr-28' : 'pr-16')}>
-        <span className="w-8 shrink-0 text-sm font-semibold text-slate-500">{ label }</span>
+        <span className="w-8 shrink-0 text-sm font-semibold text-slate-600">{ label }</span>
         <EndpointMark marks={marks} />
         <input
           ref={inputRef}
@@ -79,8 +79,8 @@ export default function StationField({ label, station, onClick, armed = false, q
           className={clsx(
             'flex-1 min-w-0 bg-transparent font-bold outline-none',
             station
-              ? 'placeholder:text-slate-900 focus:placeholder:font-normal focus:placeholder:text-slate-400'
-              : 'placeholder:font-normal placeholder:text-slate-400'
+              ? 'placeholder:text-slate-900 focus:placeholder:font-normal focus:placeholder:text-slate-500'
+              : 'placeholder:font-normal placeholder:text-slate-500'
           )}
         />
       </label>
@@ -99,13 +99,13 @@ export default function StationField({ label, station, onClick, armed = false, q
         * different x and left the card looking ragged down its left edge. Sized
         * to the longer of the two, which is what the column has to hold anyway.
         */}
-      <span data-flip-out={morph ? '' : undefined} className="w-8 shrink-0 text-sm font-semibold text-slate-500">{ label }</span>
+      <span data-flip-out={morph ? '' : undefined} className="w-8 shrink-0 text-sm font-semibold text-slate-600">{ label }</span>
       {morph
         ? <span data-od-mark={morph} data-flip-out={morph === 'from' ? '' : undefined} className="flex shrink-0"><EndpointMark marks={marks} /></span>
         : <EndpointMark marks={marks} />}
       {station
         ? <b data-od-name={morph} className="truncate">{ station.name }</b>
-        : <span className="text-slate-400">Pilih stasiun</span>}
+        : <span className="text-slate-500">Pilih stasiun</span>}
     </button>
   )
 }

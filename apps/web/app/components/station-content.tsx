@@ -461,7 +461,7 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
                                     </span>
                                   )
                                 : null}
-                              {variant.text ? <span className="text-slate-500">{variant.text}</span> : null}
+                              {variant.text ? <span className="text-slate-600">{variant.text}</span> : null}
                             </span>
                           )
                         : null))}

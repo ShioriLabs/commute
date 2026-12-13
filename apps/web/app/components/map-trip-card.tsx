@@ -226,12 +226,12 @@ export default function MapTripCard({
                   aria-label="Kembali ke pilihan rute"
                   className="flex-1 min-w-0 flex items-center gap-1 -ml-1 text-left rounded-lg px-1 py-1 cursor-pointer transition-colors duration-150 ease hover:bg-slate-100"
                 >
-                  <CaretLeftIcon weight="bold" className="w-3.5 h-3.5 shrink-0 text-slate-500" />
-                  <span className="font-bold text-sm text-slate-500 truncate">Rincian perjalanan</span>
+                  <CaretLeftIcon weight="bold" className="w-3.5 h-3.5 shrink-0 text-slate-600" />
+                  <span className="font-bold text-sm text-slate-600 truncate">Rincian perjalanan</span>
                 </button>
               )
             : (
-                <h2 className="flex-1 min-w-0 font-bold text-sm text-slate-500 truncate">
+                <h2 className="flex-1 min-w-0 font-bold text-sm text-slate-600 truncate">
                   {showing === 'options' ? `${journeys.length} pilihan rute` : 'Rincian perjalanan'}
                 </h2>
               )}

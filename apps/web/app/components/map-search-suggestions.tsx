@@ -49,7 +49,7 @@ export default function MapSearchSuggestions({ onSelect, fallback }: { onSelect:
     <div className="py-3 flex flex-col gap-4">
       {saved.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h3 className="px-4 text-xs font-bold text-slate-500">Disimpan</h3>
+          <h3 className="px-4 text-xs font-bold text-slate-600">Disimpan</h3>
           {/* A grid, not Temukan's sideways row: a mouse wheel cannot scroll one. */}
           <ul className="px-4 grid grid-cols-3 gap-2">
             {saved.slice(0, TILES_SHOWN).map((station) => {
@@ -68,7 +68,7 @@ export default function MapSearchSuggestions({ onSelect, fallback }: { onSelect:
                       return (
                         <span className="min-w-0 flex flex-col">
                           <span className={clsx('text-sm font-bold leading-tight', sponsor ? 'truncate' : 'line-clamp-2')}>{name}</span>
-                          {sponsor && <span className="text-[11px] leading-tight font-semibold text-slate-500 truncate">{sponsor}</span>}
+                          {sponsor && <span className="text-[11px] leading-tight font-semibold text-slate-600 truncate">{sponsor}</span>}
                         </span>
                       )
                     })()}
@@ -76,7 +76,7 @@ export default function MapSearchSuggestions({ onSelect, fallback }: { onSelect:
                       {lines.slice(0, TILE_ROUNDELS).map(line => (
                         <LineRoundel key={line.lineCode} size="SM" code={line.lineCode} color={line.colorCode} operator={line.operator} />
                       ))}
-                      {lines.length > TILE_ROUNDELS ? <span className="text-xs font-bold text-slate-500">{`+${lines.length - TILE_ROUNDELS}`}</span> : null}
+                      {lines.length > TILE_ROUNDELS ? <span className="text-xs font-bold text-slate-600">{`+${lines.length - TILE_ROUNDELS}`}</span> : null}
                     </span>
                   </button>
                 </li>
@@ -92,7 +92,7 @@ export default function MapSearchSuggestions({ onSelect, fallback }: { onSelect:
       )}
       {recents.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h3 className="px-4 text-xs font-bold text-slate-500">Terakhir Dicari</h3>
+          <h3 className="px-4 text-xs font-bold text-slate-600">Terakhir Dicari</h3>
           {/* Temukan's own rows and box, with only the pick wired (no pin, no OTW). */}
           <ul className={clsx('mx-4', SEARCH_BOX)}>
             {recents.map((station, index) => (
@@ -126,7 +126,7 @@ export function MapSearchResults({ query, onSelect }: { query: string, onSelect:
   )
   if (deferredQuery.trim().length < 2) return null
   if (results.length === 0) {
-    return <p className="px-4 py-4 text-sm font-semibold text-slate-500">{`Tidak ada stasiun "${deferredQuery.trim()}"`}</p>
+    return <p className="px-4 py-4 text-sm font-semibold text-slate-600">{`Tidak ada stasiun "${deferredQuery.trim()}"`}</p>
   }
   return (
     <div className="max-h-[60vh] overflow-y-auto overscroll-contain py-3">

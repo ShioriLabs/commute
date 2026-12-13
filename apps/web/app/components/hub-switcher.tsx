@@ -131,7 +131,7 @@ function OperatorTile({ member, selected, onSelect }: { member: HubMember, selec
       onClick={onSelect}
       className={clsx(
         'relative min-w-12 h-12 px-1.5 shrink-0 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors',
-        selected ? 'bg-gray-900 text-white' : 'bg-slate-100 text-gray-400'
+        selected ? 'bg-gray-900 text-white' : 'bg-slate-100 text-gray-600'
       )}
     >
       <Vehicle weight="fill" className="w-5 h-5" />
@@ -208,7 +208,7 @@ function DirectionPill({ member, selected, onSelect }: { member: HubMember, sele
       className={clsx(
         'inline-flex items-center gap-1 rounded-full py-0.5 text-sm font-bold cursor-pointer transition-colors',
         trailing ? 'pl-2.5 pr-0.5' : 'pl-0.5 pr-2.5',
-        selected ? 'bg-amber-400 text-gray-900' : 'bg-slate-100 text-gray-500'
+        selected ? 'bg-amber-400 text-gray-900' : 'bg-slate-100 text-gray-600'
       )}
     >
       {!trailing && badge}
@@ -252,7 +252,7 @@ export function HubCompactExtra({ hub, selection }: { hub: Hub | null, selection
       {groupByOperator(hub.members).map((group) => {
         const Vehicle = memberVehicleIcon(group.members[0]!)
         return (
-          <span key={group.operator} className="w-6 h-6 rounded-md bg-slate-100 text-slate-500 flex items-center justify-center">
+          <span key={group.operator} className="w-6 h-6 rounded-md bg-slate-100 text-slate-600 flex items-center justify-center">
             <Vehicle weight="fill" className="w-4 h-4" />
           </span>
         )

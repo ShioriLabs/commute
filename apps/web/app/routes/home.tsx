@@ -133,9 +133,9 @@ function StationCard({ stationId, index = 0 }: { stationId: string, index?: numb
               <span className="sr-only">{usesHeadway ? 'Halte ' : 'Stasiun '}</span>
               <span className="min-w-0 flex flex-col">
                 <span className="font-bold text-xl leading-6 truncate">{name}</span>
-                {sponsor && <span className="text-xs font-semibold text-slate-500 truncate">{sponsor}</span>}
+                {sponsor && <span className="text-xs font-semibold text-slate-600 truncate">{sponsor}</span>}
               </span>
-              <CaretRightIcon weight="bold" className="ml-auto w-4 h-4 shrink-0 text-slate-400 transition-transform duration-200 group-hover:translate-x-1" />
+              <CaretRightIcon weight="bold" className="ml-auto w-4 h-4 shrink-0 text-slate-500 transition-transform duration-200 group-hover:translate-x-1" />
             </Link>
           </h1>
           { board.isLoading

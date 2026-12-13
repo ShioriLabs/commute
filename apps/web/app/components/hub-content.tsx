@@ -39,7 +39,7 @@ export function useHub(slug: string | null): { hub: Hub | null, isLoading: boole
 export function HubContentSkeleton() {
   return (
     <ul className="max-w-3xl mx-auto px-4 animate-pulse">
-      <li className="rounded-2xl bg-stone-900/4 divide-y divide-white">
+      <li className="rounded-2xl bg-stone-100 divide-y divide-white">
         {[0, 1, 2].map(i => (
           <div key={i} className="px-4 py-4">
             <div className="h-4 w-40 bg-slate-200 rounded" />
@@ -87,12 +87,11 @@ const HubContent = memo(function HubContent({ hub }: { hub: Hub }) {
         const Vehicle = memberVehicleIcon(group.members[0]!)
         return (
           <section key={group.operator} className="flex flex-col gap-1.5">
-            <h3 className="px-4 flex items-center gap-1.5 text-xs font-bold text-slate-500 uppercase tracking-wide">
+            <h3 className="px-4 flex items-center gap-1.5 text-xs font-bold text-slate-600 uppercase tracking-wide">
               <Vehicle weight="fill" className="w-4 h-4" />
               {OPERATORS[group.operator as keyof typeof OPERATORS]?.name ?? group.operator}
             </h3>
-            {/* Translucent, not stone-100: same grey on white, but lets the desktop card's wash through */}
-            <ul className="rounded-2xl bg-stone-900/4 divide-y divide-white overflow-hidden">
+            <ul className="rounded-2xl bg-stone-100 divide-y divide-white overflow-hidden">
               {group.members.map((member) => {
                 const { name, sponsor } = splitSponsor(member.name)
                 const lines = resolveLines(sortLineKeysForDisplay(member.lines, member.operator))
@@ -105,7 +104,7 @@ const HubContent = memo(function HubContent({ hub }: { hub: Hub }) {
                     >
                       <div className="flex-1 min-w-0 flex flex-col">
                         <span className="font-bold text-base leading-5 truncate">{name}</span>
-                        {sponsor && <span className="text-xs font-semibold text-slate-500 truncate">{sponsor}</span>}
+                        {sponsor && <span className="text-xs font-semibold text-slate-600 truncate">{sponsor}</span>}
                       </div>
                       {lines.length > 0 && (
                         <ul className={list}>
@@ -117,7 +116,7 @@ const HubContent = memo(function HubContent({ hub }: { hub: Hub }) {
                           ))}
                         </ul>
                       )}
-                      <CaretRightIcon weight="bold" className="w-4 h-4 text-slate-400 shrink-0" />
+                      <CaretRightIcon weight="bold" className="w-4 h-4 text-slate-500 shrink-0" />
                     </PaneLink>
                   </li>
                 )

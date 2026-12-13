@@ -77,12 +77,12 @@ function ChipBody({ endpoints, journey, hasError, isLoading, onOpen, onClear, pa
           {isLoading
             ? <span className="h-12 w-full animate-pulse rounded-lg bg-slate-200" />
             : unavailable
-              ? <span className="text-sm text-slate-500">Tarif tidak tersedia</span>
+              ? <span className="text-sm text-slate-600">Tarif tidak tersedia</span>
               : (
                   <>
                     <span className="flex-1 min-w-0">
                       <span className={clsx('block text-2xl font-bold tabular-nums leading-tight', live && 'text-emerald-700')}>{lead}</span>
-                      <span className="block text-sm font-semibold text-slate-500 tabular-nums truncate">
+                      <span className="block text-sm font-semibold text-slate-600 tabular-nums truncate">
                         {[times, duration].filter(Boolean).join(' · ')}
                       </span>
                     </span>
@@ -251,7 +251,7 @@ export function MapFareChipGhost({ rects, criteria, ...body }: Omit<BodyProps, '
           <ChipBody {...body} hidePair />
         </div>
         {/* The box's caret: its border, padding and margin from the top right. */}
-        <CaretDownIcon data-open-ghost-tint weight="bold" aria-hidden className="absolute right-4.5 top-4.5 w-4 h-4 text-slate-400" style={late} />
+        <CaretDownIcon data-open-ghost-tint weight="bold" aria-hidden className="absolute right-4.5 top-4.5 w-4 h-4 text-slate-500" style={late} />
       </div>
       {body.endpoints.from && body.endpoints.to && (
         <span

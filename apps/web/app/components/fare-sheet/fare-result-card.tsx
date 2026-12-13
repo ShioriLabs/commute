@@ -53,7 +53,7 @@ export function TokenLegend({ journeys }: { journeys: FareJourney[] }) {
   const labels = (Object.keys(LABEL_TOKENS) as FareJourneyLabel[]).filter(label => used.has(label))
   if (!labels.length && !lastTrain) return null
   return (
-    <p className="px-4 pb-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-slate-500" aria-hidden>
+    <p className="px-4 pb-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-slate-600" aria-hidden>
       {lastTrain
         ? (
             <span className="inline-flex items-center gap-1">
@@ -116,7 +116,7 @@ export function JourneyOptionRow({ journey, onSelect, departures }: {
           <p className={clsx('figure text-2xl font-bold tracking-tight tabular-nums leading-tight', live && 'text-emerald-700')}>
             {lead}
           </p>
-          <p className="mt-0.5 text-sm font-semibold text-slate-500">
+          <p className="mt-0.5 text-sm font-semibold text-slate-600">
             {boardsAt && live
               ? (
                   <>
@@ -146,7 +146,7 @@ export function JourneyOptionRow({ journey, onSelect, departures }: {
         </div>
       </div>
       {from
-        ? <p className="mt-1 text-xs font-semibold text-slate-500 truncate">{`${later.length ? `lalu ${later.join(' · ')} ` : ''}dari ${from}`}</p>
+        ? <p className="mt-1 text-xs font-semibold text-slate-600 truncate">{`${later.length ? `lalu ${later.join(' · ')} ` : ''}dari ${from}`}</p>
         : null}
       <div className="mt-2 flex items-center gap-2">
         <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 text-white px-2 py-0.5 text-[11px] font-bold">
@@ -217,7 +217,7 @@ function JourneyDetail({ journey, timed, onPick }: {
         * formatDuration documents, or the ±-marked TransJakarta estimate; the
         * rest are always knowable.
         */}
-      <div className="mt-6 px-4 flex flex-wrap items-center gap-x-3 gap-y-1 figure text-sm text-slate-500">
+      <div className="mt-6 px-4 flex flex-wrap items-center gap-x-3 gap-y-1 figure text-sm text-slate-600">
         {/* Not gated on journeyClock: that one is deliberately null on a
             single-ride journey (it would repeat the leg's own times), but a
             one-seat ride still has a duration worth stating here. The real
@@ -243,7 +243,7 @@ function JourneyDetail({ journey, timed, onPick }: {
                   <li key={`${segment.from.id}-${segment.to.id}`} className="flex flex-row justify-between gap-4 bg-stone-100/80 rounded-sm px-4 py-3">
                     <div className="flex flex-col">
                       <b>{ operatorName(segment.operator) }</b>
-                      <span className="text-sm text-slate-500 flex flex-row flex-wrap items-center gap-1">
+                      <span className="text-sm text-slate-600 flex flex-row flex-wrap items-center gap-1">
                         { segment.from.name }
                         <CaretRightIcon weight="bold" className="w-3 h-3 shrink-0" />
                         { segment.to.name }
@@ -256,7 +256,7 @@ function JourneyDetail({ journey, timed, onPick }: {
                   <li key={`transfer-${index}`} className="flex flex-row justify-between gap-4 bg-stone-100/80 rounded-sm px-4 py-3">
                     <div className="flex flex-col">
                       <b>{ leg.corridorLabel }</b>
-                      <span className="text-sm text-slate-500 flex flex-row flex-wrap items-center gap-1">
+                      <span className="text-sm text-slate-600 flex flex-row flex-wrap items-center gap-1">
                         { leg.from.name }
                         <CaretRightIcon weight="bold" className="w-3 h-3 shrink-0" />
                         { leg.to.name }
@@ -270,7 +270,7 @@ function JourneyDetail({ journey, timed, onPick }: {
           )
         : null}
 
-      <p className="mt-6 px-4 text-xs text-slate-400">
+      <p className="mt-6 px-4 text-xs text-slate-600">
         Estimasi berdasarkan tarif resmi per Oktober 2026. Tarif LRT Jabodebek mengikuti waktu berangkat: maksimal Rp20.000 pada jam sibuk (Senin–Jumat 06.00–08.59 dan 16.00–19.59), dan maksimal Rp10.000 di luar jam sibuk, akhir pekan, serta hari libur
       </p>
     </>
@@ -395,12 +395,12 @@ export default function FareResultCard({
                       aria-label="Kembali ke pilihan rute"
                       className="flex items-center gap-1 -ml-1 rounded-lg px-1 py-1 cursor-pointer transition-colors duration-150 ease hover:bg-slate-100"
                     >
-                      <CaretLeftIcon weight="bold" className="w-3.5 h-3.5 shrink-0 text-slate-500" />
-                      <span className="font-bold text-sm text-slate-500">Rincian perjalanan</span>
+                      <CaretLeftIcon weight="bold" className="w-3.5 h-3.5 shrink-0 text-slate-600" />
+                      <span className="font-bold text-sm text-slate-600">Rincian perjalanan</span>
                     </button>
                   )
                 : (
-                    <h2 className="font-bold text-sm text-slate-500">
+                    <h2 className="font-bold text-sm text-slate-600">
                       {journeys.length}
                       {' pilihan rute'}
                     </h2>

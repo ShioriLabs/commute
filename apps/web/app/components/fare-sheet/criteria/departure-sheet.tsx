@@ -266,7 +266,7 @@ function WheelColumn<T>({ items, selected, onSettle, render, label, wide }: {
               'snap-center flex items-center justify-center cursor-pointer transition-colors duration-150',
               // The centre frame is drawn by the parent, so the rows carry only
               // weight and colour — a second box here would double the frame.
-              isSelected ? 'text-slate-900 font-bold' : 'text-slate-400'
+              isSelected ? 'text-slate-900 font-bold' : 'text-slate-500'
             )}
           >
             { render(item, isSelected) }

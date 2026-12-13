@@ -286,7 +286,7 @@ export default function LineCard({ line, operator, onIsolateLine, nextDayLine, c
                 <li className="flex items-baseline justify-between gap-3" aria-label={`Layanan sudah selesai, ${endedNote(direction.ended.restart, direction.ended.last)}`}>
                   <span className="text-sm text-slate-800 truncate">{shortStationName(direction.multi ? direction.ended.boundFor ?? '' : direction.label)}</span>
                   <span className="text-sm tabular-nums text-gray-600 shrink-0">
-                    <span className="font-bold text-slate-500">Udahan</span>
+                    <span className="font-bold text-slate-600">Udahan</span>
                     {', '}
                     {endedNote(direction.ended.restart, direction.ended.last)}
                   </span>
@@ -407,7 +407,7 @@ function CompactDepartureRow({ departure, direction, large, lineColor, now }: {
         <span className={`min-w-0 ${large ? '' : 'truncate'}`}>
           <span className={`${large ? 'text-base' : 'text-sm'} font-semibold text-slate-800`} aria-hidden>{shortStationName(name)}</span>
           {terminus && (
-            <span className="text-xs text-gray-500" aria-hidden>
+            <span className="text-xs text-gray-600" aria-hidden>
               {' '}
               {terminus}
             </span>
@@ -427,7 +427,7 @@ function DestinationName({ boundFor, via }: { boundFor?: string, via?: string | 
     <div className="flex flex-col min-w-0">
       {boundFor && <span className="text-sm text-slate-800 truncate">{boundFor}</span>}
       { /* eslint-disable-next-line @stylistic/jsx-one-expression-per-line */ }
-      {via && <span className="text-xs text-gray-500">via {via}</span>}
+      {via && <span className="text-xs text-gray-600">via {via}</span>}
     </div>
   )
 }
@@ -440,7 +440,7 @@ function EndedRow({ boundFor, via, note }: { boundFor?: string, via?: string | n
     >
       <DestinationName boundFor={boundFor} via={via} />
       <div className="text-right flex flex-col shrink-0">
-        <span className="text-base font-bold leading-tight text-slate-500">Udahan</span>
+        <span className="text-base font-bold leading-tight text-slate-600">Udahan</span>
         <span className="text-sm tabular-nums text-gray-600">{note}</span>
       </div>
     </li>

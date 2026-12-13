@@ -89,7 +89,7 @@ export function JourneySummary({ journey }: { journey: FareJourney }) {
         <span className={clsx(leaveIn && 'text-emerald-700')}>
           {leaveIn ?? (boardsAt ? `Berangkat ${formatClock(boardsAt)}` : 'Bus tanpa jadwal')}
         </span>
-        {journey.arrivalAt ? <span className="text-slate-500">{`Tiba ${formatClock(journey.arrivalAt)}`}</span> : null}
+        {journey.arrivalAt ? <span className="text-slate-600">{`Tiba ${formatClock(journey.arrivalAt)}`}</span> : null}
       </div>
       <div className="mt-3"><ProportionBar journey={journey} /></div>
     </div>
@@ -226,7 +226,7 @@ function RideCard({ leg, timed, rideS, onPick }: {
             {directions.length ? joinLabels(directions) : leg.to.name}
           </p>
           {leg.continuesAs
-            ? <p className="mt-0.5 text-sm text-slate-500">{`Ganti nomor di ${shortStationName(leg.continuesAs.station.name)}, tetap di kereta`}</p>
+            ? <p className="mt-0.5 text-sm text-slate-600">{`Ganti nomor di ${shortStationName(leg.continuesAs.station.name)}, tetap di kereta`}</p>
             : null}
         </div>
 
@@ -237,10 +237,10 @@ function RideCard({ leg, timed, rideS, onPick }: {
             <span className="flex-1 min-w-0 flex flex-wrap items-baseline gap-x-2">
               <span className="font-semibold">{leg.from.name}</span>
               {leg.platformCode
-                ? <span className="text-xs font-semibold text-slate-500" aria-label={`Berangkat dari peron ${leg.platformCode}`}>{`Peron ${formatPlatformCode(leg.platformCode)}`}</span>
+                ? <span className="text-xs font-semibold text-slate-600" aria-label={`Berangkat dari peron ${leg.platformCode}`}>{`Peron ${formatPlatformCode(leg.platformCode)}`}</span>
                 : null}
             </span>
-            <span className="figure shrink-0 text-sm text-slate-500 tabular-nums">{leg.departureAt ? formatClock(leg.departureAt) : ''}</span>
+            <span className="figure shrink-0 text-sm text-slate-600 tabular-nums">{leg.departureAt ? formatClock(leg.departureAt) : ''}</span>
           </li>
           <li className="pl-11 pr-4">
             {intermediate.length
@@ -249,13 +249,13 @@ function RideCard({ leg, timed, rideS, onPick }: {
                     type="button"
                     onClick={() => setExpanded(value => !value)}
                     aria-expanded={expanded}
-                    className="inline-flex items-center gap-1 text-sm font-semibold text-slate-500 cursor-pointer"
+                    className="inline-flex items-center gap-1 text-sm font-semibold text-slate-600 cursor-pointer"
                   >
                     {summary}
                     <CaretDownIcon weight="bold" className={clsx('w-3.5 h-3.5 transition-transform', expanded && 'rotate-180')} />
                   </button>
                 )
-              : <span className="text-sm text-slate-500">{summary}</span>}
+              : <span className="text-sm text-slate-600">{summary}</span>}
           </li>
           {expanded
             ? intermediate.map((stop, index) => (
@@ -264,7 +264,7 @@ function RideCard({ leg, timed, rideS, onPick }: {
                   <span aria-hidden className={clsx(node, 'w-1.5 h-1.5 rounded-full bg-white')} style={nodeAt} />
                   <span className="flex-1 min-w-0">{stop.name}</span>
                   {/* stopTimes is index-aligned with `stops`; intermediate starts one in. */}
-                  <span className="figure shrink-0 text-slate-500 tabular-nums">{leg.stopTimes?.[index + 1] ? formatClock(leg.stopTimes[index + 1]!) : ''}</span>
+                  <span className="figure shrink-0 text-slate-600 tabular-nums">{leg.stopTimes?.[index + 1] ? formatClock(leg.stopTimes[index + 1]!) : ''}</span>
                 </li>
               ))
             : null}
@@ -351,7 +351,7 @@ function RailNode({ children, className, top = false, bordered = true }: { child
 function Toward({ name }: { name: string }) {
   return (
     <p className="mt-0.5 flex items-start gap-1 text-sm font-semibold text-slate-600">
-      <span className="h-lh flex items-center shrink-0"><ArrowCircleRightIcon weight="fill" aria-hidden className="w-4 h-4 text-slate-500" /></span>
+      <span className="h-lh flex items-center shrink-0"><ArrowCircleRightIcon weight="fill" aria-hidden className="w-4 h-4 text-slate-600" /></span>
       <span className="sr-only">ke</span>
       <span className="min-w-0">{name}</span>
     </p>
@@ -378,7 +378,7 @@ function WalkCard({ leg, gap, viaConcourse }: {
           <span className="shrink-0 figure">{`· ${formatRupiah(leg.fare)}`}</span>
         </p>
         <Toward name={leg.to.name} />
-        {leg.distanceM > 0 ? <p className="mt-0.5 text-slate-500">{`Jalan kaki ±${leg.distanceM} m`}</p> : null}
+        {leg.distanceM > 0 ? <p className="mt-0.5 text-slate-600">{`Jalan kaki ±${leg.distanceM} m`}</p> : null}
       </div>
     )
   }
@@ -397,7 +397,7 @@ function WalkCard({ leg, gap, viaConcourse }: {
               {gap
                 ? (
                     <p className="flex items-center gap-1.5">
-                      <ClockIcon weight="bold" aria-hidden className="w-4 h-4 text-slate-400" />
+                      <ClockIcon weight="bold" aria-hidden className="w-4 h-4 text-slate-500" />
                       <ConnectionNote gapS={gap.gapS} tight={gap.tight} />
                     </p>
                   )
@@ -462,12 +462,12 @@ export function JourneyCards({ journey, timed, onPick }: {
                     {gap
                       ? (
                           <p className="mt-1.5 flex items-center gap-1.5">
-                            <ClockIcon weight="bold" aria-hidden className="w-4 h-4 text-slate-400" />
+                            <ClockIcon weight="bold" aria-hidden className="w-4 h-4 text-slate-500" />
                             <ConnectionNote gapS={gap.gapS} tight={gap.tight} />
                           </p>
                         )
                       : null}
-                    {leg.changeHint ? <p className="mt-1 text-slate-500">{CHANGE_HINT_COPY[leg.changeHint]}</p> : null}
+                    {leg.changeHint ? <p className="mt-1 text-slate-600">{CHANGE_HINT_COPY[leg.changeHint]}</p> : null}
                   </div>
                 </li>
               ]

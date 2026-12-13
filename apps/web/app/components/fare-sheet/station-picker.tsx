@@ -49,7 +49,7 @@ const StationRow = memo(function StationRow({ station, index, selected, query, o
           <span className={clsx('text-sm font-bold truncate', selected && 'text-pink-700')}>
             <HighlightMatch text={station.name} query={query} />
           </span>
-          <span className="text-xs text-slate-500 truncate">{ OPERATORS[station.operator]?.name ?? station.operator }</span>
+          <span className="text-xs text-slate-600 truncate">{ OPERATORS[station.operator]?.name ?? station.operator }</span>
         </span>
         {station.sortedLines?.length
           ? (
@@ -167,7 +167,7 @@ export default function StationPickerDialog({ open, title, stations, selectedId,
               </button>
             </div>
             <div className="relative">
-              <MagnifyingGlassIcon weight="bold" className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <MagnifyingGlassIcon weight="bold" className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
               <input
                 ref={searchInputRef}
                 className="w-full pl-11 pr-4 py-3 rounded-full bg-stone-100 focus:outline-2 focus:outline-brand/60"
@@ -182,7 +182,7 @@ export default function StationPickerDialog({ open, title, stations, selectedId,
           {ready && query.length < 2 && quickPicks.length > 0
             ? (
                 <div className="max-w-3xl mx-auto pb-3">
-                  <span className="block px-5 text-sm font-semibold text-slate-500">Sering dipilih</span>
+                  <span className="block px-5 text-sm font-semibold text-slate-600">Sering dipilih</span>
                   <div className="px-4 pt-2 flex gap-2 overflow-x-auto no-scrollbar">
                     {quickPicks.map(station => (
                       <button
@@ -221,7 +221,7 @@ export default function StationPickerDialog({ open, title, stations, selectedId,
               />
             ))}
             {ready && shownStations.length === 0
-              ? <li className="px-4 py-10 text-center text-sm text-slate-500">Stasiun tidak ditemukan</li>
+              ? <li className="px-4 py-10 text-center text-sm text-slate-600">Stasiun tidak ditemukan</li>
               : null}
           </ul>
         </DialogPanel>

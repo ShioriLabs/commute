@@ -88,7 +88,7 @@ export function CompactTitle({ tints, title, extra, className, style }: { tints:
     <div aria-hidden className={clsx('min-w-0 h-8 flex items-center gap-3', className)} style={style}>
       <div className="flex-1 min-w-0 flex flex-col justify-center">
         <span className="font-bold text-base leading-5 truncate" style={{ color: lineInk(tints) ?? undefined }}>{name}</span>
-        {sponsor && <span className="text-xs leading-3 font-semibold text-slate-500 truncate">{sponsor}</span>}
+        {sponsor && <span className="text-xs leading-3 font-semibold text-slate-600 truncate">{sponsor}</span>}
       </div>
       {extra}
     </div>

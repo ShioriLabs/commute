@@ -28,14 +28,14 @@ export default function FareSummary({ fare, hasError, isLoading }: FareSummaryPr
   }
 
   if (isUnavailable) {
-    return <span className="text-sm text-slate-500 truncate">Tarif tidak tersedia</span>
+    return <span className="text-sm text-slate-600 truncate">Tarif tidak tersedia</span>
   }
 
   return (
     <span className="min-w-0 flex items-baseline gap-1.5 truncate">
       <b className="text-base text-slate-800">{ formatRupiah(fare!.totalFare!) }</b>
       {transferCount > 0 && (
-        <span className="text-xs text-slate-500 whitespace-nowrap">
+        <span className="text-xs text-slate-600 whitespace-nowrap">
           {transferCount}
           x transit
         </span>

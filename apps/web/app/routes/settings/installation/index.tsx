@@ -28,7 +28,7 @@ export default function InstallationSettingsPage() {
       <BackTitlePage title="Instalasi" onBack={() => history.back()}>
         <div className="mt-4 max-w-3xl mx-auto bg-white px-8">
           <img src={CommuteLogotype} className="h-12" alt="Commute" />
-          <span className="block mt-4 font-mono text-slate-500">
+          <span className="block mt-4 font-mono text-slate-600">
             @commute/web {__APP_VERSION__}<br />
           </span>
           { isStandalone

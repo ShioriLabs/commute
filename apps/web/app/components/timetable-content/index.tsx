@@ -116,7 +116,7 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
                 }}
                 className={clsx(
                   'flex items-center gap-2 pl-1 pr-3 py-1 rounded-full text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors duration-200 ease-ios-spring',
-                  isActive ? 'text-slate-900' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+                  isActive ? 'text-slate-900' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 )}
                 style={isActive ? { backgroundColor: `${g.lineColor}26`, boxShadow: `inset 0 0 0 1.5px ${g.lineColor}` } : undefined}
               >
@@ -131,7 +131,7 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
       <div role="tabpanel" id={panelId}>
         <div className="px-4 pt-3 pb-2 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-slate-500">{group.lineName}</p>
+            <p className="text-xs font-semibold text-slate-600">{group.lineName}</p>
             <h2 className="flex items-start gap-1.5 text-base font-bold text-slate-900">
               <span className="sr-only">Arah</span>
               {/* h-lh keeps the arrow on the first line when the name wraps */}
@@ -154,7 +154,7 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
         </div>
 
         {marks.size > 0 && (
-          <p className="px-4 pb-2 text-xs text-slate-500 flex flex-wrap gap-x-3 gap-y-1">
+          <p className="px-4 pb-2 text-xs text-slate-600 flex flex-wrap gap-x-3 gap-y-1">
             <span>
               {'Tanpa tanda: '}
               <b className="text-slate-700">{primary}</b>
@@ -174,7 +174,7 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
             type="button"
             onClick={() => setShowPast(v => !v)}
             aria-expanded={showPast}
-            className="w-full flex items-center justify-center gap-1.5 py-2 text-sm font-semibold text-slate-500 cursor-pointer border-t border-slate-100"
+            className="w-full flex items-center justify-center gap-1.5 py-2 text-sm font-semibold text-slate-600 cursor-pointer border-t border-slate-100"
           >
             {showPast ? <CaretUpIcon weight="bold" className="w-3 h-3" /> : <CaretDownIcon weight="bold" className="w-3 h-3" />}
             {showPast ? 'Sembunyikan jam sebelumnya' : 'Tampilkan jam sebelumnya'}
@@ -207,7 +207,7 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
                         aria-label={isNext ? `Keberangkatan berikutnya: ${label}` : label}
                         className={clsx(
                           'min-w-7 text-center text-base leading-6 font-semibold tabular-nums rounded-md',
-                          isPast ? 'text-slate-300' : 'text-slate-900',
+                          isPast ? 'text-slate-500' : 'text-slate-900',
                           isNext && clsx('px-1.5 font-bold', nextInk),
                           isImminent && 'animate-pulse'
                         )}
@@ -216,7 +216,7 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
                         {String(row.minute % 60).padStart(2, '0')}
                         {mark && (
                           <sup
-                            className={clsx('ml-px text-[9px] font-bold', isPast && 'text-slate-300')}
+                            className={clsx('ml-px text-[9px] font-bold', isPast && 'text-slate-500')}
                             style={!isNext && !isPast ? { color: group.lineColor } : undefined}
                           >
                             {mark}

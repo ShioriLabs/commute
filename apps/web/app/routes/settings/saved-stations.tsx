@@ -58,7 +58,7 @@ function ItemRow({ label, removedLabel, id, isSaved, isFirst, isLast, onMove, on
   if (!isSaved) {
     return (
       <li className="pl-4 pr-2 py-3 flex items-center gap-3 min-h-16">
-        <span className="flex-1 min-w-0 truncate text-sm font-semibold text-slate-500">{`${removedLabel} dihapus`}</span>
+        <span className="flex-1 min-w-0 truncate text-sm font-semibold text-slate-600">{`${removedLabel} dihapus`}</span>
         <button
           type="button"
           onClick={() => onSaveButtonClick(id)}
@@ -79,7 +79,7 @@ function ItemRow({ label, removedLabel, id, isSaved, isFirst, isLast, onMove, on
           onClick={() => onMove(id, -1)}
           disabled={isFirst}
           aria-label={`Naikkan ${label}`}
-          className="w-8 h-6 flex items-center justify-center text-slate-500 cursor-pointer disabled:cursor-default disabled:text-slate-300"
+          className="w-8 h-6 flex items-center justify-center text-slate-600 cursor-pointer disabled:cursor-default disabled:text-slate-300"
         >
           <CaretUpIcon weight="bold" className="w-5 h-5" />
         </button>
@@ -88,7 +88,7 @@ function ItemRow({ label, removedLabel, id, isSaved, isFirst, isLast, onMove, on
           onClick={() => onMove(id, 1)}
           disabled={isLast}
           aria-label={`Turunkan ${label}`}
-          className="w-8 h-6 flex items-center justify-center text-slate-500 cursor-pointer disabled:cursor-default disabled:text-slate-300"
+          className="w-8 h-6 flex items-center justify-center text-slate-600 cursor-pointer disabled:cursor-default disabled:text-slate-300"
         >
           <CaretDownIcon weight="bold" className="w-5 h-5" />
         </button>
@@ -121,7 +121,7 @@ function SavedStationItem(props: ItemProps) {
       <div className="flex-1 min-w-0 flex flex-col">
         <span className="font-bold text-base leading-5 truncate">{name}</span>
         {sponsor && <span className="text-xs font-semibold text-slate-600 truncate">{sponsor}</span>}
-        <span className="text-xs font-semibold text-slate-500 truncate">{operatorName(data.operator)}</span>
+        <span className="text-xs font-semibold text-slate-600 truncate">{operatorName(data.operator)}</span>
       </div>
       <StationRoundels lines={lines} operator={operator} size="SM" />
     </ItemRow>
@@ -145,7 +145,7 @@ function SavedRouteItem({ route, ...props }: ItemProps & { route: SavedRoute }) 
       <ItemRow {...props} label={`rute ${fallback}`} removedLabel={fallback}>
         <div className="flex-1 min-w-0 flex flex-col">
           <span className="font-bold text-base leading-5 truncate">{fallback}</span>
-          <span className="text-xs font-semibold text-slate-500">Stasiun tidak ditemukan</span>
+          <span className="text-xs font-semibold text-slate-600">Stasiun tidak ditemukan</span>
         </div>
       </ItemRow>
     )
@@ -161,7 +161,7 @@ function SavedRouteItem({ route, ...props }: ItemProps & { route: SavedRoute }) 
           <ArrowCircleRightIcon weight="fill" aria-hidden className="w-5 h-5 shrink-0 text-[#F55875]" />
           <span className="truncate">{toName}</span>
         </span>
-        <span className="text-xs font-semibold text-slate-500">Rute</span>
+        <span className="text-xs font-semibold text-slate-600">Rute</span>
       </div>
     </ItemRow>
   )
@@ -235,10 +235,10 @@ export default function SavedStationsSettingsPage() {
                           : <SavedStationItem key={station.id} {...props} />
                       })}
                     </ul>
-                    <p className="px-8 pt-4 text-xs text-slate-500">Perubahan disimpan waktu kamu keluar dari halaman ini</p>
+                    <p className="px-8 pt-4 text-xs text-slate-600">Perubahan disimpan waktu kamu keluar dari halaman ini</p>
                   </>
                 )
-              : <p className="px-8 py-4 text-sm font-semibold text-slate-500">Tidak ada stasiun atau rute disimpan</p>}
+              : <p className="px-8 py-4 text-sm font-semibold text-slate-600">Tidak ada stasiun atau rute disimpan</p>}
         </div>
       </BackTitlePage>
     </main>

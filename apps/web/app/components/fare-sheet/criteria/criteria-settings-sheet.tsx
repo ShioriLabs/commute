@@ -24,9 +24,9 @@ interface Props {
 function Section({ title, hint, children }: { title: string, hint?: string, children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold text-slate-500">{ title }</h3>
+      <h3 className="text-sm font-semibold text-slate-600">{ title }</h3>
       { children }
-      {hint && <p className="px-1 text-xs text-slate-500">{ hint }</p>}
+      {hint && <p className="px-1 text-xs text-slate-600">{ hint }</p>}
     </section>
   )
 }
@@ -48,7 +48,7 @@ function Segmented<T extends string>({ label, options, value, onChange }: {
           onClick={() => onChange(option.value)}
           className={clsx(
             'flex-1 min-w-0 rounded-lg px-2 py-2 text-sm font-bold cursor-pointer transition-colors duration-150',
-            option.value === value ? 'bg-white text-pink-700 shadow-sm' : 'text-slate-500'
+            option.value === value ? 'bg-white text-pink-700 shadow-sm' : 'text-slate-600'
           )}
         >
           { option.label }
@@ -105,7 +105,7 @@ export default function CriteriaSettingsSheet({ open, criteria, onChange, onClos
                 >
                   <WalkingIcon level={walking} reserve={false} className="h-6 text-slate-600" />
                   <span className={clsx('text-sm font-bold', selected && 'text-pink-700')}>{ WALKING_LABELS[walking] }</span>
-                  <span className="text-xs text-slate-500">{ WALKING_DESCRIPTIONS[walking] }</span>
+                  <span className="text-xs text-slate-600">{ WALKING_DESCRIPTIONS[walking] }</span>
                 </button>
               )
             })}

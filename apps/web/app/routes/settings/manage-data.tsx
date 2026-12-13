@@ -28,7 +28,7 @@ function DataEntryItem({ title, subtitle, onClearButtonClick, showClearButton = 
     <li className="pl-4 pr-2 py-3 flex items-center gap-3 min-h-16">
       <div className="flex-1 min-w-0 flex flex-col">
         <span className="font-semibold text-base leading-5">{title}</span>
-        <span className="text-xs font-semibold text-slate-500">{subtitle}</span>
+        <span className="text-xs font-semibold text-slate-600">{subtitle}</span>
       </div>
       {showClearButton && (
         <button

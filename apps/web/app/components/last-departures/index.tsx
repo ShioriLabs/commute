@@ -74,11 +74,11 @@ export default function LastDepartures({ timetable }: { timetable: CompactLineGr
                         <span className="sr-only">{destination.via ? `${destination.boundFor} via ${destination.via}` : destination.boundFor}</span>
                         <span aria-hidden>
                           {shortStationName(destination.boundFor)}
-                          {destination.via && <span className="text-xs text-slate-500">{` via ${shortStationName(destination.via)}`}</span>}
+                          {destination.via && <span className="text-xs text-slate-600">{` via ${shortStationName(destination.via)}`}</span>}
                         </span>
                       </span>
                       {destination.times.slice(0, -1).map(minute => (
-                        <span key={minute} className="text-xs text-slate-500 tabular-nums">{formatMinute(minute)}</span>
+                        <span key={minute} className="text-xs text-slate-600 tabular-nums">{formatMinute(minute)}</span>
                       ))}
                       <span
                         className="rounded-md px-1.5 py-0.5 text-sm font-bold tabular-nums"

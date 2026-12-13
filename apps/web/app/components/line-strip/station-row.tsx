@@ -91,7 +91,7 @@ function Transfers({ station, compact, align }: { station: LineDetailStation, co
         )
       })}
       {tjMore > 0 && (
-        <li className="pointer-events-none text-xs font-bold text-slate-500 pl-0.5">
+        <li className="pointer-events-none text-xs font-bold text-slate-600 pl-0.5">
           +
           {tjMore}
         </li>

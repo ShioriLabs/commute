@@ -52,7 +52,7 @@ export default function SettingsItem(props: Props) {
       <li>
         <a href={props.href} target="_blank" rel="noreferrer" className={ITEM_CLASS_NAME}>
           {props.children}
-          <ArrowSquareOutIcon weight="bold" className="ml-auto w-4 h-4 shrink-0 text-slate-400" />
+          <ArrowSquareOutIcon weight="bold" className="ml-auto w-4 h-4 shrink-0 text-slate-500" />
         </a>
       </li>
     )
@@ -67,7 +67,7 @@ export default function SettingsItem(props: Props) {
         onClick={openInPane}
       >
         {props.children}
-        <CaretRightIcon weight="bold" className="ml-auto w-4 h-4 shrink-0 text-slate-400" />
+        <CaretRightIcon weight="bold" className="ml-auto w-4 h-4 shrink-0 text-slate-500" />
       </Link>
     </li>
   )

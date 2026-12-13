@@ -60,7 +60,7 @@ function FareFields({ query }: { query: FareQuery }) {
 
 export function PickBothHint() {
   return (
-    <div className="mt-8 px-4 flex flex-col items-center gap-2 text-slate-400">
+    <div className="mt-8 px-4 flex flex-col items-center gap-2 text-slate-600">
       <MapPinIcon weight="duotone" className="w-10 h-10" />
       <p className="text-center text-sm font-semibold">Pilih stasiun asal dan tujuan untuk melihat perkiraan tarif perjalananmu</p>
     </div>
@@ -88,7 +88,7 @@ function FoldedPair({ query, accent, onOpen }: { query: FareQuery, accent: strin
         <FoldedPairNames from={origin.name} to={destination.name} accent={accent} />
         <FoldedPairSettings criteria={criteria} />
       </span>
-      <CaretDownIcon weight="bold" className="mt-1 w-4 h-4 shrink-0 text-slate-400" />
+      <CaretDownIcon weight="bold" className="mt-1 w-4 h-4 shrink-0 text-slate-500" />
     </button>
   )
 }
@@ -139,7 +139,7 @@ export default function FarePanel({
                     <button
                       type="button"
                       onClick={() => setUnfolded(false)}
-                      className="mt-2 w-full flex justify-center text-xs font-bold text-slate-500 cursor-pointer"
+                      className="mt-2 w-full flex justify-center text-xs font-bold text-slate-600 cursor-pointer"
                     >
                       Lipat
                     </button>

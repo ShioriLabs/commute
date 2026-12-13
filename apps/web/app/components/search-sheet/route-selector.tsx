@@ -90,7 +90,7 @@ function Card({ origin, destination, armed, query, onQueryChange, onArm, onCance
             type="button"
             onClick={onClose}
             aria-label="Tutup rute"
-            className="w-10 h-10 rounded-full flex items-center justify-center text-slate-500 cursor-pointer"
+            className="w-10 h-10 rounded-full flex items-center justify-center text-slate-600 cursor-pointer"
           >
             <XIcon weight="bold" className="w-5 h-5" />
           </button>
@@ -226,7 +226,7 @@ function Collapsible({ collapse, ...props }: Omit<Props, 'collapse' | 'origin' |
               <FoldedPairSettings criteria={criteria} />
             </span>
           </span>
-          <CaretDownIcon data-flip-in weight="bold" className="mt-1 w-4 h-4 shrink-0 text-slate-400" />
+          <CaretDownIcon data-flip-in weight="bold" className="mt-1 w-4 h-4 shrink-0 text-slate-500" />
         </span>
       </button>
     </div>

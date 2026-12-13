@@ -30,7 +30,7 @@ export function FoldedPairSettings({ criteria }: { criteria: FareCriteria }) {
     criteria.walking === 'AVERAGE' ? null : `Jalan ${WALKING_SHORT_LABELS[criteria.walking].toLowerCase()}`
   ].filter(Boolean).join(' · ')
   return (
-    <span className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+    <span className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-slate-600">
       {settings}
       <span className="text-slate-300">·</span>
       <ClockIcon weight="bold" className="w-3.5 h-3.5 shrink-0" />

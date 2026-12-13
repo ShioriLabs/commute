@@ -198,7 +198,7 @@ export default function MapFareSheet({
                   ? (
                       <Link
                         to={farePath}
-                        className="mt-4 flex items-center justify-center gap-2 text-sm font-semibold text-slate-500 cursor-pointer"
+                        className="mt-4 flex items-center justify-center gap-2 text-sm font-semibold text-slate-600 cursor-pointer"
                       >
                         Buka halaman tarif
                         <ArrowSquareOutIcon weight="bold" className="w-4 h-4" />

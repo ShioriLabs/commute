@@ -39,7 +39,7 @@ export function RideChain({ journey }: { journey: FareJourney }) {
         const lines = legLines(ride)
         return (
           <span key={index} className="inline-flex items-center gap-1">
-            {index > 0 ? <CaretRightIcon weight="bold" aria-hidden className="w-3 h-3 text-slate-400" /> : null}
+            {index > 0 ? <CaretRightIcon weight="bold" aria-hidden className="w-3 h-3 text-slate-500" /> : null}
             <span className={clsx('inline-flex items-center gap-0.5', lines.length > 1 && 'rounded-full bg-white/80 px-0.5 py-0.5 ring-1 ring-black/5')}>
               {lines.map((line, i) => (
                 <span key={line.key} className="inline-flex items-center gap-0.5">

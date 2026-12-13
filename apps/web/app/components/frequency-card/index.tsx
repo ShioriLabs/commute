@@ -54,7 +54,7 @@ function Frequency({ row, lineColor }: { row: HeadwayRow, lineColor: string }) {
   if (row.headwayS === null) {
     const label = dayLabel(row.days)
     return (
-      <span className="ml-auto shrink-0 text-xs font-semibold text-slate-500 whitespace-nowrap">
+      <span className="ml-auto shrink-0 text-xs font-semibold text-slate-600 whitespace-nowrap">
         {label ? `${label.charAt(0).toUpperCase()}${label.slice(1)} saja` : 'Tidak beroperasi'}
       </span>
     )
@@ -68,7 +68,7 @@ function Frequency({ row, lineColor }: { row: HeadwayRow, lineColor: string }) {
       >
         {formatHeadway(row.headwayS)}
       </span>
-      {qualifier && <span className="text-[11px] text-slate-500 whitespace-nowrap">{qualifier}</span>}
+      {qualifier && <span className="text-[11px] text-slate-600 whitespace-nowrap">{qualifier}</span>}
     </span>
   )
 }
@@ -96,7 +96,7 @@ function CorridorRows({ rows }: { rows: readonly HeadwayRow[] }) {
         <LineRoundel code={lineCode} color={lineColor as `#${string}`} operator={operator} size="SM" />
         <span className="font-bold text-sm min-w-0 truncate">{lineName}</span>
         {hours && (
-          <span className="shrink-0 flex items-center gap-1 text-xs text-slate-500 tabular-nums">
+          <span className="shrink-0 flex items-center gap-1 text-xs text-slate-600 tabular-nums">
             <ClockIcon weight="bold" aria-hidden className="w-3.5 h-3.5" />
             <span className="sr-only">operasional</span>
             {hours}
