@@ -13,7 +13,7 @@ import { StationRoundels, useStationLines } from './station-roundels'
 import { CompactTitle, PageTitleBlock, SHEET_PAGE_TITLE_TOP, pageTitleBackdrop } from './page-header'
 import { lineInk } from 'utils/oklch'
 import SheetCloseButton from './sheet-close-button'
-import { RailYieldedContext, useFloatingPaneHeader } from './side-pane'
+import { PaneBackButton, RailYieldedContext, useFloatingPaneHeader } from './side-pane'
 import { splitSponsor } from 'utils/labels'
 
 interface StationSheetProps {
@@ -282,18 +282,10 @@ function DesktopStationHeader({ operator, code, onClose, onBack, isLoading, line
     <div className="relative isolate flex flex-col gap-3">
       {!floating && <div aria-hidden className="absolute -inset-x-6 -inset-y-4 -z-10" style={{ background: pageTitleBackdrop(tints) }} />}
       <div className="flex items-start gap-2">
-        {onBack && (
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label="Kembali"
-            className="shrink-0 -ml-2 rounded-full flex items-center justify-center w-9 h-9 text-slate-700 hover:bg-white/60 cursor-pointer"
-          >
-            <ArrowLeftIcon weight="bold" className="w-5 h-5" />
-          </button>
-        )}
+        {onBack && <PaneBackButton onClick={onBack} />}
+        {/* Stacked, the back takes this row and the roundels drop under it */}
         <div className="flex-1 min-w-0 pt-1">
-          {isLoading ? null : <StationRoundels lines={lines} operator={operator} size="MD" />}
+          {isLoading || onBack ? null : <StationRoundels lines={lines} operator={operator} size="MD" />}
         </div>
         <ExitLink
           to={`/stations/${operator}/${code}`}
@@ -304,6 +296,7 @@ function DesktopStationHeader({ operator, code, onClose, onBack, isLoading, line
         </ExitLink>
         <span className="-mr-2"><SheetCloseButton onClick={onClose} label="Tutup detail stasiun" /></span>
       </div>
+      {onBack && !isLoading ? <StationRoundels lines={lines} operator={operator} size="MD" /> : null}
       {isLoading
         ? <div className="animate-pulse w-48 h-8 bg-slate-200/70 rounded-lg" />
         : (

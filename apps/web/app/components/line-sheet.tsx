@@ -8,6 +8,7 @@ import LineContent, { useLineColour, useLineHeader } from './line-content'
 import { CompactTitle, PageTitleBlock, SHEET_PAGE_TITLE_TOP } from './page-header'
 import SheetCloseButton from './sheet-close-button'
 import { useIsDesktop } from '~/hooks/is-desktop'
+import { PaneBackButton } from './side-pane'
 
 /*
  * The line a rider tapped on the map, as a surface over it.
@@ -119,10 +120,30 @@ interface LinePaneHeaderProps {
 // stack gets this header rather than a near-copy of it.
 export function LinePaneHeader({ operator, code, onClose, onBack, docked = false }: LinePaneHeaderProps) {
   const { header } = useLineHeader(operator, code)
+  // Desktop stacked: back, open and close on their own row above the title, like the settings pages.
+  const backRow = !docked && !!onBack
+  // TJ has no line-detail page, so link out only where there is something to link to.
+  const exitLink = operator !== 'TJ' && !docked && (
+    <ExitLink
+      to={`/lines/${operator}/${code}`}
+      aria-label="Buka halaman lin lengkap"
+      className="rounded-full flex items-center justify-center w-9 h-9 text-slate-700 hover:bg-slate-100"
+    >
+      <ArrowSquareOutIcon weight="bold" className="w-5 h-5" />
+    </ExitLink>
+  )
   return (
     <div className="flex flex-col gap-3">
+      {backRow && (
+        <div className="flex items-center gap-2">
+          <PaneBackButton onClick={onBack} />
+          <div className="flex-1" />
+          {exitLink}
+          <SheetCloseButton onClick={onClose} label="Tutup detail lin" />
+        </div>
+      )}
       <div className={clsx('relative flex justify-between gap-3', docked ? 'items-start' : 'items-center')}>
-        {onBack && (
+        {onBack && docked && (
           <button
             type="button"
             onClick={onBack}
@@ -161,19 +182,7 @@ export function LinePaneHeader({ operator, code, onClose, onBack, docked = false
                 </div>
               )}
         </div>
-        {/*
-        TJ has no line-detail page, so the same rule the line cards use applies
-        here: link out only where there is something to link to.
-      */}
-        {operator !== 'TJ' && !docked && (
-          <ExitLink
-            to={`/lines/${operator}/${code}`}
-            aria-label="Buka halaman lin lengkap"
-            className="rounded-full flex items-center justify-center w-9 h-9 text-slate-700 hover:bg-slate-100"
-          >
-            <ArrowSquareOutIcon weight="bold" className="w-5 h-5" />
-          </ExitLink>
-        )}
+        {!backRow && exitLink}
         {docked && (
           <CompactTitle
             tints={header.colorCode ? [header.colorCode] : []}
@@ -184,7 +193,7 @@ export function LinePaneHeader({ operator, code, onClose, onBack, docked = false
             className={clsx('floating-header-compact absolute top-0 right-14', onBack ? 'left-12' : 'left-2')}
           />
         )}
-        <SheetCloseButton docked={docked} onClick={onClose} label="Tutup detail lin" />
+        {!backRow && <SheetCloseButton docked={docked} onClick={onClose} label="Tutup detail lin" />}
       </div>
       {header.summary && (
         <p data-morph="summary" className="floating-header-lead text-sm font-semibold text-slate-700">{header.summary}</p>

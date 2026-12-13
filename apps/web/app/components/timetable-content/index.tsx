@@ -98,7 +98,8 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
       )}
 
       {/* 6rem clears the standalone page's sticky header; the pushed pane sets the var to 0. */}
-      <div className="sticky top-[var(--timetable-sticky-top,6rem)] z-[9] bg-white/90 backdrop-blur border-b border-slate-100">
+      {/* --jump-bar-bg: the desktop map card clears it over its wash, like the station jump bar */}
+      <div className="sticky top-[var(--timetable-sticky-top,6rem)] z-[9] bg-(--jump-bar-bg,rgb(255_255_255/0.9)) backdrop-blur border-b border-slate-100">
         <div role="tablist" aria-label="Pilih arah" className="flex gap-2 overflow-x-auto px-4 py-2 no-scrollbar">
           {groups.map((g) => {
             const isActive = g.key === group.key
@@ -189,7 +190,7 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
               <li
                 key={`${block.hour}:${block.rows[0].key}`}
                 aria-label={`Jam ${hourText}`}
-                className={clsx('flex border-b border-slate-100', isNowHour && 'bg-slate-50')}
+                className={clsx('flex border-b border-black/5', isNowHour && 'bg-black/3')}
               >
                 <span className="w-12 shrink-0 pt-2 text-center text-lg font-bold tabular-nums text-slate-900" aria-hidden>
                   {hourText}

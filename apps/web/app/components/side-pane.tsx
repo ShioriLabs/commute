@@ -6,6 +6,7 @@ import { useDeckSlot } from './pane-stack/context'
 import { deckGeometry, deckZ } from './pane-stack/model'
 import { lineHeaderDivider, lineHeaderTint } from 'utils/line-header-tint'
 import { lineScrim } from 'utils/oklch'
+import { CaretLeftIcon } from '@phosphor-icons/react'
 
 // Horizontal band the pane takes out of the viewport: left margin + card width
 // (w-108, 432px, the rail's search row) + an equal gap on its right. Exported so the map's fly-to can center a
@@ -51,7 +52,7 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
   // the deck existed.
   const slot = useDeckSlot()
   const railYielded = useContext(RailYieldedContext)
-  const floating = !!floatingHeader && slot.role !== 'pushed' && railYielded
+  const floating = !!floatingHeader && railYielded
   const [floatingHeaderPx, setFloatingHeaderPx] = useState(0)
   const [scrolled, setScrolled] = useState(false)
   // Written per scroll event, not through state: no re-render per frame.
@@ -189,7 +190,9 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
 
   if (!open) return null
 
-  const { x, scale } = deckGeometry(slot.above)
+  // Floating cards don't deck: the one underneath fades out whole, aura and all.
+  const { x, scale } = floating ? { x: 0, scale: 1 } : deckGeometry(slot.above)
+  const covered = floating && slot.above > 0
 
   const scrim = floatingHeader ? lineScrim(floatingHeader.tints) : undefined
   const top = floating ? floatingHeaderPx : railYielded ? SIDE_PANE_TOP_PX : RAIL_PILL_RESERVED_PX
@@ -254,7 +257,7 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
           // over another card, where the same fade reads as a double exposure —
           // both sets of content legible through each other for the whole slide.
           // It stays opaque and lets the movement alone carry the entrance.
-          opacity: slot.role === 'pushed' || visible ? 1 : 0,
+          opacity: covered ? 0 : slot.role === 'pushed' || visible ? 1 : 0,
           transition: duration > 0
             ? `transform ${duration}ms cubic-bezier(0.32, 0.72, 0, 1), opacity ${duration}ms ease-out, top 240ms var(--ease-ios-spring)`
             : undefined,
@@ -299,5 +302,19 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
         </div>
       </div>
     </>
+  )
+}
+
+// A stacked card's back, on its own row above the title like the settings pages' (BackTitlePage).
+export function PaneBackButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label="Kembali"
+      className="shrink-0 -ml-2 rounded-full flex items-center justify-center w-9 h-9 text-slate-900 hover:bg-white/60 cursor-pointer"
+    >
+      <CaretLeftIcon weight="bold" className="w-6 h-6" />
+    </button>
   )
 }
