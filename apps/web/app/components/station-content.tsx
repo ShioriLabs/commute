@@ -127,6 +127,8 @@ interface StationContentProps {
   densityInHeader?: boolean
   // The desktop map card: OTW, Jadwal and the pin as pills (StationActions `pill`).
   pillActions?: boolean
+  // The desktop card floats its pills above the body (StationPillActions), so the body leaves them out.
+  actionsElsewhere?: boolean
 }
 
 export interface StationHeader {
@@ -185,7 +187,7 @@ export function useStationHeader(operator: string, code: string): UseStationData
  * only, else 0) plus the jump bar's own 3rem (py-2 around a 2rem chip), so it
  * lands flush under the bar and its chip lights.
  */
-const JUMP_TARGET = 'scroll-mt-[calc(var(--station-sticky-top,0px)+3rem)]'
+const JUMP_TARGET = 'scroll-mt-[calc(var(--station-sticky-top,0px)+var(--jump-bar-lead,0px)+3rem)]'
 
 // The docked sheet's page row (a p-4 button): the content moves down this much, plus any gap it lacks, as the row fades in.
 const DOCKED_ROW_PX = 56
@@ -225,7 +227,7 @@ export function useStationDensity(operator: string | null, code: string | null):
   return currentHourRange(density.data?.data, new Date())
 }
 
-const StationContent = memo(function StationContent({ operator, code, onSelectDeparture, onIsolateLine, dockedActions, densityInHeader, pillActions }: StationContentProps) {
+const StationContent = memo(function StationContent({ operator, code, onSelectDeparture, onIsolateLine, dockedActions, densityInHeader, pillActions, actionsElsewhere }: StationContentProps) {
   const unserved = getUnservedStation(operator, code)
   const retired = getRetiredStation(operator, code)
 
@@ -309,25 +311,26 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
 
   // The page's action row, per board: with Jadwal beside a timetable, OTW alone
   // over a TJ halte's frequencies, none where neither loaded.
-  const timetableActions = (
-    <StationActions
-      stationId={stationId}
-      onSelectDeparture={onSelectDeparture}
-      variant={pillActions ? 'pill' : 'page'}
-      extra={(
-        <PaneLink
-          pane={{ kind: 'timetable', operator, code }}
-          className={pillActions
-            ? 'shrink-0 flex flex-row gap-2 items-center justify-center px-5 rounded-full bg-white text-slate-700 inset-ring-1 inset-ring-black/10 font-bold text-sm'
-            : 'flex flex-row gap-2 justify-center bg-slate-200 text-brand font-bold p-4 rounded-xl text-center text-sm'}
-        >
-          {pillActions ? <CalendarDotsIcon weight="bold" className="w-5 h-5" aria-hidden /> : null}
-          Jadwal
-        </PaneLink>
-      )}
-    />
-  )
-  const headwayActions = <StationActions stationId={stationId} onSelectDeparture={onSelectDeparture} save={false} variant={pillActions ? 'pill' : 'page'} />
+  const timetableActions = actionsElsewhere
+    ? null
+    : pillActions
+      ? <StationPillActions operator={operator} code={code} stationId={stationId} onSelectDeparture={onSelectDeparture} />
+      : (
+          <StationActions
+            stationId={stationId}
+            onSelectDeparture={onSelectDeparture}
+            variant="page"
+            extra={(
+              <PaneLink
+                pane={{ kind: 'timetable', operator, code }}
+                className="flex flex-row gap-2 justify-center bg-slate-200 text-brand font-bold p-4 rounded-xl text-center text-sm"
+              >
+                Jadwal
+              </PaneLink>
+            )}
+          />
+        )
+  const headwayActions = actionsElsewhere ? null : <StationActions stationId={stationId} onSelectDeparture={onSelectDeparture} save={false} variant={pillActions ? 'pill' : 'page'} />
   const pageActions = timetableData?.length ? timetableActions : usesHeadway ? headwayActions : null
 
   const amenityGroups = groupAmenities(station.data?.data?.amenities ?? [])
@@ -400,7 +403,7 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
           // and the frequency list can run long enough to push it off screen.
           return (
             <>
-              {dockedActions ? null : <div className="mb-4">{headwayActions}</div>}
+              {dockedActions || !headwayActions ? null : <div className="mb-4">{headwayActions}</div>}
               {frequencies.length > 0
                 ? <FrequencyList rows={frequencies} />
                 : <EmptyState mode="NO_SCHEDULE" />}
@@ -632,3 +635,29 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
 })
 
 export default StationContent
+
+// The desktop card's pills: OTW, Jadwal (a timetable station's) and the pin. TJ haltes show frequencies, so no Jadwal.
+export function StationPillActions({ operator, code, stationId, onSelectDeparture }: {
+  operator: string
+  code: string
+  stationId: string | undefined
+  onSelectDeparture?: (end: 'from' | 'to') => void
+}) {
+  if (operator === 'TJ') return <StationActions stationId={stationId} onSelectDeparture={onSelectDeparture} save={false} variant="pill" />
+  return (
+    <StationActions
+      stationId={stationId}
+      onSelectDeparture={onSelectDeparture}
+      variant="pill"
+      extra={(
+        <PaneLink
+          pane={{ kind: 'timetable', operator, code }}
+          className="shrink-0 flex flex-row gap-2 items-center justify-center px-5 rounded-full bg-white text-slate-700 inset-ring-1 inset-ring-black/10 shadow-sm font-bold text-sm"
+        >
+          <CalendarDotsIcon weight="bold" className="w-5 h-5" aria-hidden />
+          Jadwal
+        </PaneLink>
+      )}
+    />
+  )
+}

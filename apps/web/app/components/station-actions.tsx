@@ -80,7 +80,7 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
   const canOtw = !!onSelectDeparture || !!stationId
   if (!canOtw && !save) return null
 
-  const raised = dock ? 'inset-ring-1 inset-ring-black/5' : pill && 'inset-ring-1 inset-ring-black/10'
+  const raised = dock ? 'inset-ring-1 inset-ring-black/5' : pill && 'inset-ring-1 inset-ring-black/10 shadow-sm'
   // Docked over the map they are pills: lighter objects floating on the map
   // than the page's full-width blocks. The page keeps its rounded blocks.
   const shape = round ? 'rounded-full py-3' : 'rounded-xl p-4'

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useContext, useEffect, useMemo, useRef } from 'react'
 import clsx from 'clsx'
 import { usePaneStack } from './pane-stack/context'
 import { ArrowSquareOutIcon, ArrowLeftIcon } from '@phosphor-icons/react'
@@ -7,12 +7,13 @@ import type { DockTarget } from './bottom-sheet'
 import StationActions from './station-actions'
 import { useIsDesktop } from '~/hooks/is-desktop'
 import ExitLink from './exit-link'
-import StationContent, { useStationDensity, useStationHeader } from './station-content'
+import StationContent, { StationPillActions, useStationDensity, useStationHeader } from './station-content'
 import DensityBadge from './density-badge'
 import { StationRoundels, useStationLines } from './station-roundels'
 import { CompactTitle, PageTitleBlock, SHEET_PAGE_TITLE_TOP, pageTitleBackdrop } from './page-header'
 import { lineInk } from 'utils/oklch'
 import SheetCloseButton from './sheet-close-button'
+import { RailYieldedContext, useFloatingPaneHeader } from './side-pane'
 import { splitSponsor } from 'utils/labels'
 
 interface StationSheetProps {
@@ -93,6 +94,9 @@ export default function StationSheet({ operator, code, onClose, onDismissStart, 
    */
   const isDesktop = useIsDesktop()
   const docked = !!floatingTints && !isDesktop
+  // Desktop with the rail stepped aside: SidePane floats the header, and the pills float under it.
+  const railYielded = useContext(RailYieldedContext)
+  const desktopFloat = !!floatingTints && isDesktop && railYielded
   useEffect(() => {
     onDockChange?.(docked && open)
   }, [docked, open, onDockChange])
@@ -107,15 +111,17 @@ export default function StationSheet({ operator, code, onClose, onDismissStart, 
       // The desktop header's tint fades into the body; a rule would cut it.
       headerDivider={docked}
       floatingHeader={floatingTints ? { tints: floatingTints } : undefined}
-      dock={docked && operator && code
-        ? (
-            <StationActions
-              variant="dock"
-              stationId={`${operator}-${code}`}
-              onSelectDeparture={handleSelectDeparture}
-              {...(otwTriggerOutside ? { otwOpen: !!otwOpen, onOtwOpenChange, hideTrigger: true } : {})}
-            />
-          )
+      dock={operator && code && (docked || desktopFloat)
+        ? docked
+          ? (
+              <StationActions
+                variant="dock"
+                stationId={`${operator}-${code}`}
+                onSelectDeparture={handleSelectDeparture}
+                {...(otwTriggerOutside ? { otwOpen: !!otwOpen, onOtwOpenChange, hideTrigger: true } : {})}
+              />
+            )
+          : <StationPillActions operator={operator} code={code} stationId={`${operator}-${code}`} onSelectDeparture={handleSelectDeparture} />
         : undefined}
       onFloatingHeaderHeight={onFloatingHeaderHeight}
       pageTitle={docked && operator && code ? <StationPageTitle operator={operator} code={code} /> : undefined}
@@ -137,6 +143,7 @@ export default function StationSheet({ operator, code, onClose, onDismissStart, 
               // Desktop card: the forecast moved into the header, actions are pills.
               densityInHeader={!docked}
               pillActions={!docked}
+              actionsElsewhere={desktopFloat}
             />
           )
         : (
@@ -270,9 +277,10 @@ function DesktopStationHeader({ operator, code, onClose, onBack, isLoading, line
 }) {
   const tints = lines.map(line => line.colorCode)
   const ink = lineInk(tints) ?? undefined
+  const floating = useFloatingPaneHeader()
   return (
     <div className="relative isolate flex flex-col gap-3">
-      <div aria-hidden className="absolute -inset-x-6 -inset-y-4 -z-10" style={{ background: pageTitleBackdrop(tints) }} />
+      {!floating && <div aria-hidden className="absolute -inset-x-6 -inset-y-4 -z-10" style={{ background: pageTitleBackdrop(tints) }} />}
       <div className="flex items-start gap-2">
         {onBack && (
           <button

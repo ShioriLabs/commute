@@ -1,39 +1,37 @@
 import clsx from 'clsx'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useReducedMotion } from '~/hooks/reduced-motion'
 import type { BottomSheetProps } from './bottom-sheet'
 import { useDeckSlot } from './pane-stack/context'
 import { deckGeometry, deckZ } from './pane-stack/model'
 import { lineHeaderDivider, lineHeaderTint } from 'utils/line-header-tint'
+import { lineScrim } from 'utils/oklch'
 
 // Horizontal band the pane takes out of the viewport: left margin + card width
 // (w-108, 432px, the rail's search row) + an equal gap on its right. Exported so the map's fly-to can center a
 // selection in the area left visible beside the pane, the way PEEK_FRACTION
 // does for the sheet.
 export const SIDE_PANE_OCCUPIED_PX = 464
-/*
- * Vertical space the rail's fare pill claims above the pane: the pill's own
- * height plus the top margin above it and the gap below it.
- *
- * The pane starts here rather than at the top margin so the pill and the card
- * read as one column. Covering the pill instead would take the map's primary
- * action away at exactly the moment a station is selected — the old title pill
- * could fade behind a pane because it was a label, but a control cannot.
- */
-/*
- * Vertical space the rail's pill claims above the pane: the pill's own height
- * plus the top margin above it and the gap below it.
- *
- * The pane starts here rather than at the top margin so the pill and the card
- * read as one column. Covering the pill instead would take the map's primary
- * action away at exactly the moment a station is selected — the old title pill
- * could fade behind a pane because it was a label, but a control cannot.
- *
- * Sized to the COLLAPSED pill on purpose. With a route drawn the rail's head
- * grows into a taller card that overlaps the pane, and pushing the pane clear
- * of that would break the column apart every time a route was set.
- */
+// Where the card docks below the rail's collapsed pill (12 + 52 + 12), used while a route is being set.
 export const RAIL_PILL_RESERVED_PX = 76
+// Where the card docks once the rail has stepped aside for it: the rail's own top margin.
+export const SIDE_PANE_TOP_PX = 12
+// Set by the map: true while the rail has stepped aside, so the base card may float its header there.
+export const RailYieldedContext = createContext(false)
+// True inside a header the pane floats over the map; the header drops its own backdrop then.
+export const FloatingPaneHeaderContext = createContext(false)
+export const useFloatingPaneHeader = () => useContext(FloatingPaneHeaderContext)
+const SCRIM_RIGHT_FADE_PX = 160
+// Scroll distance over which the aura turns white.
+const WHITEN_SCROLL_PX = 160
+// The colour stays opaque (a cross-fade dips through to the map) and its edge draws in to the white's as the body scrolls.
+const WHITE_EDGE: [number, number] = [SIDE_PANE_OCCUPIED_PX - 16, SIDE_PANE_OCCUPIED_PX + 16]
+const COLOUR_EDGE: [number, number] = [SIDE_PANE_OCCUPIED_PX, SIDE_PANE_OCCUPIED_PX + SCRIM_RIGHT_FADE_PX]
+const colourMask = (progress: number) => {
+  const at = (i: 0 | 1) => COLOUR_EDGE[i] + (WHITE_EDGE[i] - COLOUR_EDGE[i]) * progress
+  return `linear-gradient(to right, black ${at(0)}px, transparent ${at(1)}px)`
+}
+const WHITE_MASK = `linear-gradient(to right, black ${WHITE_EDGE[0]}px, transparent ${WHITE_EDGE[1]}px)`
 // Slide duration, ms. Longer than a sheet snap because the travel is longer.
 const DURATION = 250
 
@@ -47,11 +45,33 @@ type Phase = 'entering' | 'open' | 'exiting'
 // `initialSnap` is deliberately not destructured: this pane has exactly one
 // open state, and the props contract is shared with BottomSheet, so accepting
 // and ignoring the prop is the whole implementation.
-export default function SidePane({ open, onClose, onDismissStart, ariaLabel, header, children, headerDivider = true, headerTint }: BottomSheetProps) {
+export default function SidePane({ open, onClose, onDismissStart, ariaLabel, header, children, headerDivider = true, headerTint, floatingHeader, dock }: BottomSheetProps) {
   // Where this card sits in the deck. Defaults to the top of a stack of one, so
   // a pane rendered without a PaneStackProvider behaves exactly as it did before
   // the deck existed.
   const slot = useDeckSlot()
+  const railYielded = useContext(RailYieldedContext)
+  const floating = !!floatingHeader && slot.role !== 'pushed' && railYielded
+  const [floatingHeaderPx, setFloatingHeaderPx] = useState(0)
+  const [scrolled, setScrolled] = useState(false)
+  // Written per scroll event, not through state: no re-render per frame.
+  const whiteRef = useRef<HTMLDivElement>(null)
+  const colourRef = useRef<HTMLDivElement>(null)
+  // The body's scrollbar gutter: the floating header's right edge follows the rows', which end before it.
+  const [gutterPx, setGutterPx] = useState(0)
+  const bodyRef = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return
+    // Observed: the gutter only appears once the content loads and overflows.
+    const observer = new ResizeObserver(() => setGutterPx(el.offsetWidth - el.clientWidth))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  const floatingHeaderRef = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return
+    const observer = new ResizeObserver(() => setFloatingHeaderPx(el.offsetHeight))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
   const [phase, setPhase] = useState<Phase>('entering')
   // Drives the transition. Separate from `phase` because the entrance needs one
   // painted frame in the closed position before flipping to the open one.
@@ -90,6 +110,7 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
     if (!open) return
     closingRef.current = false
     hasOpenedRef.current = true
+    setScrolled(false)
     setPhase('entering')
     setVisible(false)
     // Two frames, not one: effects run before paint, so a single rAF would
@@ -170,54 +191,111 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
 
   const { x, scale } = deckGeometry(slot.above)
 
+  const scrim = floatingHeader ? lineScrim(floatingHeader.tints) : undefined
+  const top = floating ? floatingHeaderPx : railYielded ? SIDE_PANE_TOP_PX : RAIL_PILL_RESERVED_PX
+  const headerShown = visible && slot.above === 0
+
   return (
-    <div
-      className="fixed left-4 bottom-4 z-detail-surface w-108 bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden"
-      // Covered by another card: out of the tab order and out of the
-      // accessibility tree, so exactly one dialog is reachable at any depth.
-      inert={slot.above > 0}
-      style={{
-        // Docks below the rail's collapsed pill.
-        top: RAIL_PILL_RESERVED_PX,
-        // Paint order comes from the deck depth rather than from DOM order —
-        // see deckZ. This overrides the z-detail-surface class above, which is
-        // kept because it is what makes the card's layer legible at a glance;
-        // the two cannot disagree, since both resolve the same token.
-        zIndex: `calc(var(--z-index-detail-surface) + ${deckZ(slot.above)})`,
-        // Inline rather than Tailwind translate utilities: v4 emits those as
-        // the `translate` property, which would need a different transition
-        // property name than the `transform` this reads as. Same reason the
-        // deck's scale is composed into this string rather than applied as a
-        // `scale-*` utility.
-        transform: visible ? `translateX(${x}px) scale(${scale})` : enterFrom,
-        // Anchor the left edge, so scaling a covered card shows up as a shorter
-        // card rather than eating the sliver the deck offset just exposed.
-        transformOrigin: 'left center',
-        // The base card fades as it travels, because it arrives over the map and
-        // the fade softens it appearing out of nothing. A pushed card arrives
-        // over another card, where the same fade reads as a double exposure —
-        // both sets of content legible through each other for the whole slide.
-        // It stays opaque and lets the movement alone carry the entrance.
-        opacity: slot.role === 'pushed' || visible ? 1 : 0,
-        transition: duration > 0
-          ? `transform ${duration}ms cubic-bezier(0.32, 0.72, 0, 1), opacity ${duration}ms ease-out`
-          : undefined,
-        willChange: 'transform'
-      }}
-      role="dialog"
-      aria-label={ariaLabel}
-    >
+    <>
+      {floating && (
+        <div
+          className={clsx(
+            'fixed left-0 top-0 pointer-events-none transition-[opacity,translate] duration-240 ease-ios-spring motion-reduce:transition-none',
+            headerShown ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2'
+          )}
+          style={{ zIndex: `calc(var(--z-index-detail-surface) + ${deckZ(slot.above)})` }}
+          inert={slot.above > 0}
+        >
+          <div
+            aria-hidden
+            className="absolute left-0 top-0 h-dvh"
+            style={{ width: SIDE_PANE_OCCUPIED_PX + SCRIM_RIGHT_FADE_PX }}
+          >
+            {/* Scrolling fades white in over the colour, as the phone sheet's scrim whitens with its rise. */}
+            <div ref={colourRef} className="absolute inset-0" style={{ background: scrim, maskImage: colourMask(0) }} />
+            <div ref={whiteRef} className="absolute inset-0 bg-white" style={{ opacity: 0, maskImage: WHITE_MASK }} />
+          </div>
+          {/* Text on the rows' text inset (card left-4, body px-4, row px-4); the pills on the rows' edges. */}
+          <div ref={floatingHeaderRef} className="relative w-[calc(var(--spacing)*108+var(--spacing)*4)] pl-12 pt-6 pb-4 pointer-events-auto" style={{ paddingRight: 32 + gutterPx }}>
+            <FloatingPaneHeaderContext value>
+              {header(close)}
+            </FloatingPaneHeaderContext>
+            {dock ? <div className="mt-4 -mx-4">{dock}</div> : null}
+          </div>
+        </div>
+      )}
       <div
-        className={clsx('shrink-0 px-6 py-4', headerDivider && 'border-b', headerDivider && !headerTint && 'border-slate-100')}
-        style={headerTint ? { ...lineHeaderTint(headerTint), borderBottomColor: lineHeaderDivider(headerTint) } : undefined}
+        className={clsx(
+          'fixed left-4 bottom-4 z-detail-surface w-108 rounded-2xl flex flex-col overflow-hidden',
+          floating ? 'shadow-none' : 'bg-white shadow-2xl'
+        )}
+        // Covered by another card: out of the tab order and out of the
+        // accessibility tree, so exactly one dialog is reachable at any depth.
+        inert={slot.above > 0}
+        style={{
+        // Under the floating header, in the rail's spot, or below the rail while a route is being set.
+          top,
+          // Paint order comes from the deck depth rather than from DOM order —
+          // see deckZ. This overrides the z-detail-surface class above, which is
+          // kept because it is what makes the card's layer legible at a glance;
+          // the two cannot disagree, since both resolve the same token.
+          zIndex: `calc(var(--z-index-detail-surface) + ${deckZ(slot.above)})`,
+          // Inline rather than Tailwind translate utilities: v4 emits those as
+          // the `translate` property, which would need a different transition
+          // property name than the `transform` this reads as. Same reason the
+          // deck's scale is composed into this string rather than applied as a
+          // `scale-*` utility.
+          transform: visible ? `translateX(${x}px) scale(${scale})` : enterFrom,
+          // Anchor the left edge, so scaling a covered card shows up as a shorter
+          // card rather than eating the sliver the deck offset just exposed.
+          transformOrigin: 'left center',
+          // The base card fades as it travels, because it arrives over the map and
+          // the fade softens it appearing out of nothing. A pushed card arrives
+          // over another card, where the same fade reads as a double exposure —
+          // both sets of content legible through each other for the whole slide.
+          // It stays opaque and lets the movement alone carry the entrance.
+          opacity: slot.role === 'pushed' || visible ? 1 : 0,
+          transition: duration > 0
+            ? `transform ${duration}ms cubic-bezier(0.32, 0.72, 0, 1), opacity ${duration}ms ease-out, top 240ms var(--ease-ios-spring)`
+            : undefined,
+          willChange: 'transform'
+        }}
+        role="dialog"
+        aria-label={ariaLabel}
       >
-        {header(close)}
-      </div>
-      <div className="flex-1 overflow-y-auto overscroll-contain">
-        {/* Content stays mounted through the exit so the pane doesn't empty
+        {!floating && (
+          <div
+            className={clsx('shrink-0 px-6 py-4', headerDivider && 'border-b', headerDivider && !headerTint && 'border-slate-100')}
+            style={headerTint ? { ...lineHeaderTint(headerTint), borderBottomColor: lineHeaderDivider(headerTint) } : undefined}
+          >
+            {header(close)}
+          </div>
+        )}
+        {/* Thin always, so showing it never reflows the body; only its colour comes and goes. */}
+        <div
+          ref={bodyRef}
+          className={clsx(
+            'flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin]',
+            floating && !scrolled ? '[scrollbar-color:transparent_transparent]' : '[scrollbar-color:var(--color-slate-300)_transparent]',
+            // Scrolled rows fade out under the pills instead of being cut; the jump bar's lead covers the fade.
+            floating && scrolled && 'mask-t-from-[calc(100%-16px)]'
+          )}
+          // The jump bar's background follows the wash: clear over the colour, white once it has whitened.
+          style={floating ? { '--jump-bar-lead': '16px', '--jump-bar-bg': 'rgb(255 255 255 / 0)' } as CSSProperties : undefined}
+          onScroll={(e) => {
+            const y = e.currentTarget.scrollTop
+            setScrolled(y > 0)
+            const progress = Math.min(1, y / WHITEN_SCROLL_PX)
+            if (whiteRef.current) whiteRef.current.style.opacity = String(progress)
+            if (colourRef.current) colourRef.current.style.maskImage = colourMask(progress)
+            if (floating) e.currentTarget.style.setProperty('--jump-bar-bg', `rgb(255 255 255 / ${progress})`)
+          }}
+        >
+          {/* Content stays mounted through the exit so the pane doesn't empty
             out as it slides away. */}
-        {children(phase !== 'entering')}
+          {children(phase !== 'entering')}
+        </div>
       </div>
-    </div>
+    </>
   )
 }
