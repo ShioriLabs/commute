@@ -82,10 +82,15 @@ export function PageTitleBlock({ tints, isLoading, eyebrow, title, titleSlot, ch
 
 /** The compact bar's name echo: readers get the large heading instead. */
 export function CompactTitle({ tints, title, extra, className, style }: { tints: readonly string[], title: string | null, extra?: ReactNode, className?: string, style?: React.CSSProperties }) {
+  // Same split as the large title: a short sponsor stays on the name line.
+  const { name, sponsor } = splitSponsor(title ?? '')
   return (
-    <div aria-hidden className={clsx('min-w-0 h-8 flex items-center gap-2', className)} style={style}>
+    <div aria-hidden className={clsx('min-w-0 h-8 flex items-center gap-3', className)} style={style}>
+      <div className="flex-1 min-w-0 flex flex-col justify-center">
+        <span className="font-bold text-base leading-5 truncate" style={{ color: lineInk(tints) ?? undefined }}>{name}</span>
+        {sponsor && <span className="text-xs leading-3 font-semibold text-slate-500 truncate">{sponsor}</span>}
+      </div>
       {extra}
-      <span className="font-bold text-base truncate" style={{ color: lineInk(tints) ?? undefined }}>{title}</span>
     </div>
   )
 }
