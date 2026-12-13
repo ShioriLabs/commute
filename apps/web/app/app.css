@@ -729,6 +729,15 @@ body {
    the inline stagger delay it can no longer consume.
    .map-ripple keeps its fade: it is tap *feedback*, and reduced motion means
    fewer vestibular triggers, not less confirmation that a tap registered. */
+/* A list that changes as you type (the desktop map's search results): rows
+   appear in place rather than replaying their entrance on every keystroke. */
+.no-row-entrance .search-result-enter {
+  animation: none;
+  animation-delay: 0s;
+  opacity: 1;
+  transform: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .search-result-enter,
   .home-enter,

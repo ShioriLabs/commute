@@ -7,7 +7,7 @@ import EndpointMark, { ROUNDEL_COL } from './fare-sheet/endpoint-mark'
 import StationSearchList from './fare-sheet/station-search-list'
 import type { PickableStation } from './fare-sheet/pickable-station'
 import FareSummary from './fare-summary'
-import MapSearchSuggestions from './map-search-suggestions'
+import MapSearchSuggestions, { MapSearchResults } from './map-search-suggestions'
 import { recordRecent } from 'utils/recents'
 import { Link } from 'react-router'
 import { ArrowSquareOutIcon } from '@phosphor-icons/react'
@@ -629,10 +629,10 @@ export default function MapRailPill({
                           onSelect={station => pick(station.id)}
                         />
                       )
-                      // Empty: Temukan's saved and recent stations; typing: the matches.
-                      return stationQuery.trim() === ''
+                      // Under two letters: Temukan's saved and recent stations; then its ranked matches.
+                      return stationQuery.trim().length < 2
                         ? <MapSearchSuggestions onSelect={id => pick(id)} fallback={list} />
-                        : list
+                        : <MapSearchResults query={stationQuery} onSelect={id => pick(id)} />
                     })()}
                   </div>
                 </div>

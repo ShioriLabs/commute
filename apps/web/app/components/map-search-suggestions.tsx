@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import { useDeferredValue, useMemo, type ReactNode } from 'react'
 import clsx from 'clsx'
 import type { ResolvedSearchableStation } from '@commute/schemas'
 import { getTintFromColor } from 'utils/colors'
@@ -9,6 +9,7 @@ import { Link } from 'react-router'
 import LineRoundel from '~/components/line-roundel'
 import { useSearchables } from '~/hooks/use-searchables'
 import SearchableItem, { SEARCH_BOX } from '~/components/search-sheet/searchable-item'
+import { rankSearchables } from '~/components/search-sheet/rank-searchables'
 import { sortMixedLinesForDisplay } from '~/utils/lines'
 
 const TILE_ROUNDELS = 3
@@ -105,6 +106,42 @@ export default function MapSearchSuggestions({ onSelect, fallback }: { onSelect:
           </ul>
         </section>
       )}
+    </div>
+  )
+}
+
+// Enough to cover any real query; the box scrolls past it.
+const RESULTS_SHOWN = 30
+
+/*
+ * The bar's results while typing: Temukan's ranking and rows, stations only
+ * (hubs and lines are opened from Temukan), pick wired and nothing else.
+ */
+export function MapSearchResults({ query, onSelect }: { query: string, onSelect: (stationId: string) => void }) {
+  const { searchables } = useSearchables()
+  const deferredQuery = useDeferredValue(query)
+  const results = useMemo(
+    () => rankSearchables(searchables, deferredQuery.trim()).filter(s => s.type === 'STATION').slice(0, RESULTS_SHOWN),
+    [searchables, deferredQuery]
+  )
+  if (deferredQuery.trim().length < 2) return null
+  if (results.length === 0) {
+    return <p className="px-4 py-4 text-sm font-semibold text-slate-500">{`Tidak ada stasiun "${deferredQuery.trim()}"`}</p>
+  }
+  return (
+    <div className="max-h-[60vh] overflow-y-auto overscroll-contain py-3">
+      {/* No row entrance: the list changes per keystroke, and Temukan's stagger replayed on every letter. */}
+      <ul className={clsx('mx-4 no-row-entrance', SEARCH_BOX)}>
+        {results.map((station, index) => (
+          <SearchableItem
+            key={station.data?.['station-id'] ?? station.to}
+            searchable={station}
+            query={deferredQuery}
+            index={index}
+            onPick={e => onSelect(e.currentTarget.dataset.stationId ?? '')}
+          />
+        ))}
+      </ul>
     </div>
   )
 }
