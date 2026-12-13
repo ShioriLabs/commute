@@ -16,7 +16,7 @@ export default function SearchPage() {
   return (
     <main className="h-dvh bg-white">
       <SearchContent
-        title={<h1 className="font-bold text-2xl">Temukan</h1>}
+        title={<h1 className="font-bold text-2xl leading-tight">Temukan</h1>}
         closeButton={(
           <button
             onClick={() => history.back()}

@@ -154,7 +154,7 @@ export default function FareSheet() {
           so the title row, being text, takes both. */}
       <div className="px-4 pt-8 pb-4 max-w-3xl mx-auto">
         <div className="px-4 flex gap-4 items-center justify-between">
-          <DialogTitle className="font-bold text-2xl">{ TITLE }</DialogTitle>
+          <DialogTitle className="font-bold text-2xl leading-tight">{ TITLE }</DialogTitle>
           <div className="flex gap-4">
             <SaveRouteButton fromId={origin?.id} toId={destination?.id} />
             <FareShareButton fromId={origin?.id} toId={destination?.id} criteria={criteria} journeyKey={sharedKey} />
