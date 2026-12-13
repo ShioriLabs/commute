@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import type { CompactLineGroupedTimetable, HeadwayRow, Station } from '@commute/schemas'
 import type { StandardResponse } from '@schema/response'
 import LineCard from '~/components/line-card'
@@ -10,7 +10,7 @@ import { normalizeGroupedTimetable } from 'utils/timetable-shim'
 import { serviceDayOf } from 'utils/service-day'
 import { useNextDayTimetable } from '~/hooks/use-next-day-timetable'
 import SearchStationsButton from '~/components/nav-buttons/search-stations'
-import { CaretRightIcon, DownloadSimpleIcon, InfoIcon, WarningIcon } from '@phosphor-icons/react'
+import { CaretRightIcon, DownloadSimpleIcon, GearSixIcon, InfoIcon, WarningIcon } from '@phosphor-icons/react'
 import { Link } from 'react-router'
 import SettingsButton from '~/components/nav-buttons/settings'
 import MapButton from '~/components/nav-buttons/map'
@@ -23,6 +23,8 @@ import { entryKey, isSavedRoute, readSavedEntries, type SavedEntry } from 'utils
 import { HOME_PAGE_DESCRIPTION, HOME_PAGE_TITLE } from '~/lib/page-titles'
 import { splitSponsor } from 'utils/labels'
 import Masonry from '~/components/masonry'
+import RailCard from '~/components/nav-buttons/rail-card'
+import { DesktopPaneProvider, DesktopPaneView, usePane } from '~/components/desktop-pane'
 import CommuteLogotype from 'public/img/logotype.svg'
 import { useIsDesktop } from '~/hooks/is-desktop'
 
@@ -238,6 +240,33 @@ function SavedRouteItem({ from, to, index }: { from: string, to: string, index: 
   )
 }
 
+// Desktop: Pengaturan opens in the right pane instead of a sheet.
+function PaneSettingsCard() {
+  const pane = usePane()
+  return (
+    <RailCard
+      title="Pengaturan"
+      subtitle="Aplikasi"
+      ariaLabel="Pengaturan aplikasi"
+      icon={<GearSixIcon weight="fill" className="w-12 h-12 text-slate-700" />}
+      active={pane?.path?.startsWith('/settings') ?? false}
+      onClick={() => pane?.open('/settings')}
+    />
+  )
+}
+
+// The pane's page while one is open, else the feed. The feed stays mounted
+// (hidden) so its cards keep their data and the masonry its layout.
+function PaneOrFeed({ children }: { children: ReactNode }) {
+  const pane = usePane()
+  return (
+    <>
+      <div className={clsx('flex-1 min-w-0', pane?.path ? 'hidden' : 'contents')}>{children}</div>
+      {pane?.path ? <div className="flex-1 min-w-0"><DesktopPaneView /></div> : null}
+    </>
+  )
+}
+
 export default function HomePage() {
   const [entries] = useState<SavedEntry[]>(readSavedEntries)
   const networkStatus = useNetworkStatus()
@@ -259,7 +288,7 @@ export default function HomePage() {
     // wider card left a repaint smear in Edge at fractional display scaling.
     { key: 'search', railClassName: 'ml-4 lg:ml-2', node: <SearchStationsButton className={isDesktop ? 'w-full! max-w-none! lg:hover:scale-102!' : undefined} /> },
     { key: 'map', railClassName: '', node: <MapButton /> },
-    { key: 'settings', railClassName: canInstall ? '' : 'mr-4 lg:mr-2', node: <SettingsButton /> }
+    { key: 'settings', railClassName: canInstall ? '' : 'mr-4 lg:mr-2', node: isDesktop ? <PaneSettingsCard /> : <SettingsButton /> }
   ]
 
   const handleDismissInstallBannerButton = () => {
@@ -322,34 +351,38 @@ export default function HomePage() {
     // Desktop: the rail stands up as a panel on the left (the primary card full
     // width, the other two under it) and the saved places fill a masonry beside it.
     return (
-      <main className="w-full min-h-screen" data-nosnippet>
-        <div className="max-w-6xl mx-auto px-6 flex gap-8 items-start">
-          {/* w-87: exactly two rail cards (2 × 168px + the 12px gap). */}
-          <aside className="w-87 shrink-0 sticky top-0 py-6 flex flex-col gap-3" aria-label="Navigasi utama">
-            <img src={CommuteLogotype} alt="Commute" className="h-6 self-start mb-3" />
-            <div className="grid grid-cols-2 gap-3">
-              {navItems.map((item, index) => (
-                <div
-                  key={item.key}
-                  className={clsx('home-enter-nav', index === 0 && 'col-span-2')}
-                  style={{ animationDelay: staggerDelay(index, NAV_STAGGER) }}
-                >
-                  {item.node}
-                </div>
-              ))}
-            </div>
-            {notices}
-          </aside>
-          {/* pt-13: the first headings' text starts level with the search card, not the
+      <DesktopPaneProvider>
+        <main className="w-full min-h-screen" data-nosnippet>
+          <div className="max-w-6xl mx-auto px-6 flex gap-8 items-start">
+            {/* w-87: exactly two rail cards (2 × 168px + the 12px gap). */}
+            <aside className="w-87 shrink-0 sticky top-0 py-6 flex flex-col gap-3" aria-label="Navigasi utama">
+              <img src={CommuteLogotype} alt="Commute" className="h-6 self-start mb-3" />
+              <div className="grid grid-cols-2 gap-3">
+                {navItems.map((item, index) => (
+                  <div
+                    key={item.key}
+                    className={clsx('home-enter-nav', index === 0 && 'col-span-2')}
+                    style={{ animationDelay: staggerDelay(index, NAV_STAGGER) }}
+                  >
+                    {item.node}
+                  </div>
+                ))}
+              </div>
+              {notices}
+            </aside>
+            {/* pt-13: the first headings' text starts level with the search card, not the
               wordmark. Card top = py-6 24 + wordmark h-6 24 + mb-3 12 + gap-3 12 = 72,
               less the heading's own pt-5 20. */}
-          <div className="flex-1 min-w-0 pt-13 pb-10">
-            {entries.length > 0
-              ? <Masonry columns={2} gap={8} aria-label="Daftar stasiun dan rute tersimpan">{items}</Masonry>
-              : <EmptyState mode="NO_SAVED" railSide="kiri" />}
+            <PaneOrFeed>
+              <div className="flex-1 min-w-0 pt-13 pb-10">
+                {entries.length > 0
+                  ? <Masonry columns={2} gap={8} aria-label="Daftar stasiun dan rute tersimpan">{items}</Masonry>
+                  : <EmptyState mode="NO_SAVED" railSide="kiri" />}
+              </div>
+            </PaneOrFeed>
           </div>
-        </div>
-      </main>
+        </main>
+      </DesktopPaneProvider>
     )
   }
 

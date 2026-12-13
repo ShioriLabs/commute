@@ -8,22 +8,28 @@ declare const __APP_VERSION__: string
 
 const ICON = 'w-5 h-5 shrink-0 text-slate-700'
 
-export default function SettingsSheet() {
+const CLOSE_CLASS = 'rounded-full leading-0 flex items-center justify-center w-8 h-8 shrink-0 cursor-pointer'
+
+// `onClose`: shown in desktop home's pane, which scrolls the page; without it this
+// is the sheet's own scroller and closes through the Dialog.
+export default function SettingsSheet({ onClose }: { onClose?: () => void }) {
   const { isInstallable, showIOSInstructions } = useInstall()
 
   return (
-    <section className="bg-white w-screen h-full overflow-y-auto pb-8 [scrollbar-gutter:stable]">
+    <section className={onClose ? 'bg-white w-full min-h-screen pb-8' : 'bg-white w-screen h-full overflow-y-auto pb-8 [scrollbar-gutter:stable]'}>
       <BackTitlePage
         title="Pengaturan"
-        trailing={(
-          <CloseButton
-            aria-label="Tutup halaman pengaturan"
-            className="rounded-full leading-0 flex items-center justify-center w-8 h-8 shrink-0 cursor-pointer"
-            aria-expanded="false"
-          >
-            <XIcon weight="bold" className="w-6 h-6" />
-          </CloseButton>
-        )}
+        trailing={onClose
+          ? (
+              <button type="button" onClick={onClose} aria-label="Tutup halaman pengaturan" className={CLOSE_CLASS}>
+                <XIcon weight="bold" className="w-6 h-6" />
+              </button>
+            )
+          : (
+              <CloseButton aria-label="Tutup halaman pengaturan" className={CLOSE_CLASS} aria-expanded="false">
+                <XIcon weight="bold" className="w-6 h-6" />
+              </CloseButton>
+            )}
       >
         <div className="max-w-3xl mx-auto flex flex-col gap-4">
           <SettingsGroup>

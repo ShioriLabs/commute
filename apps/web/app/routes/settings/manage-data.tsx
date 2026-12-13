@@ -127,7 +127,7 @@ export default function ManageDataSettingsPage() {
   }, [setCacheSize])
 
   return (
-    <main className="bg-white w-screen min-h-screen pb-8">
+    <main className="bg-white w-full min-h-screen pb-8">
       <BackTitlePage title="Atur Data" onBack={() => history.back()}>
         <div className="max-w-3xl mx-auto">
           <ul className="mx-4 rounded-2xl bg-stone-100 divide-y divide-white overflow-hidden">

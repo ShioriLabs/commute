@@ -24,7 +24,7 @@ export default function InstallationSettingsPage() {
   }
 
   return (
-    <main className="bg-white w-screen min-h-screen pb-8">
+    <main className="bg-white w-full min-h-screen pb-8">
       <BackTitlePage title="Instalasi" onBack={() => history.back()}>
         <div className="mt-4 max-w-3xl mx-auto bg-white px-8">
           <img src={CommuteLogotype} className="h-12" alt="Commute" />

@@ -22,6 +22,8 @@ import {
 } from './lib/boot-watchdog'
 import { createBrowserDeps, registerServiceWorker } from './lib/register-service-worker'
 import { IS_LITE, OG_IMAGE_URL, SITE_DESCRIPTION, SITE_ORIGIN, SITE_TITLE } from './lib/build-mode'
+// Side effect: must register its popstate listener before the router's.
+import './lib/pane-history-guard'
 
 declare global {
   interface Window {

@@ -3,6 +3,7 @@ import { CaretLeftIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
 import { clearFlip, writeFlip } from '~/lib/flip'
 import { collapseSnap } from '~/lib/collapse-snap'
+import { usePane } from '~/components/desktop-pane'
 
 // The scroller of `el`: the nearest ancestor that scrolls, else the page.
 function scrollerOf(el: HTMLElement): HTMLElement | null {
@@ -29,6 +30,9 @@ export default function BackTitlePage({ title, onBack, backLabel = 'Kembali', tr
   // The page body; the bar stays stuck over all of it.
   children?: ReactNode
 }) {
+  // In desktop home's pane, back steps the pane's own stack (one history entry).
+  const pane = usePane()
+  const handleBack = onBack && pane ? pane.back : onBack
   const rootRef = useRef<HTMLDivElement>(null)
   const barRef = useRef<HTMLDivElement>(null)
   const bigRef = useRef<HTMLHeadingElement>(null)
@@ -101,17 +105,17 @@ export default function BackTitlePage({ title, onBack, backLabel = 'Kembali', tr
       <div ref={barRef} className="sticky top-0 z-20">
         <div className="absolute inset-0 bg-white/90 backdrop-blur border-b border-slate-100 opacity-(--flip-p,0)" />
         <div className="relative max-w-3xl mx-auto px-4 pt-8 pb-3 flex items-center gap-2">
-          {onBack && (
+          {handleBack && (
             <button
               type="button"
               aria-label={backLabel}
               className="rounded-full leading-0 flex items-center justify-center w-8 h-8 shrink-0 cursor-pointer"
-              onClick={onBack}
+              onClick={handleBack}
             >
               <CaretLeftIcon weight="bold" className="w-6 h-6" />
             </button>
           )}
-          <span ref={twinRef} aria-hidden data-flip-to className={clsx('flex-1 min-w-0 truncate font-bold text-xl leading-tight', !onBack && 'pl-4')}>{title}</span>
+          <span ref={twinRef} aria-hidden data-flip-to className={clsx('flex-1 min-w-0 truncate font-bold text-xl leading-tight', !handleBack && 'pl-4')}>{title}</span>
           {trailing}
         </div>
       </div>

@@ -1,5 +1,6 @@
 import { ArrowSquareOutIcon, CaretRightIcon } from '@phosphor-icons/react'
-import type { ReactNode } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
+import { paneHandles, usePane } from '~/components/desktop-pane'
 import type { To } from 'react-router'
 import { Link } from 'react-router'
 
@@ -19,6 +20,15 @@ export function SettingsGroup({ children }: { children: ReactNode }) {
 }
 
 export default function SettingsItem(props: Props) {
+  const pane = usePane()
+  // Inside desktop home's pane, settings pages open in the pane too.
+  const openInPane = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!pane || typeof props.to !== 'string' || !paneHandles(props.to)) return
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    pane.open(props.to)
+  }
+
   // Outbound links leave the app entirely, so they get the standard
   // external-link affordance instead of the chevron and open in a new context
   // — an installed PWA has no back button to return with otherwise.
@@ -35,7 +45,7 @@ export default function SettingsItem(props: Props) {
 
   return (
     <li>
-      <Link to={props.to} className={ITEM_CLASS_NAME}>
+      <Link to={props.to} className={ITEM_CLASS_NAME} onClick={openInPane}>
         {props.children}
         <CaretRightIcon weight="bold" className="ml-auto w-4 h-4 shrink-0 text-slate-400" />
       </Link>
