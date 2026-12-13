@@ -105,6 +105,8 @@ async function fold(browser: Awaited<ReturnType<typeof chromium.launch>>): Promi
     await page.waitForTimeout(800)
   }
   await page.waitForSelector('button[aria-label^="Ubah rute:"]', { state: 'attached', timeout: 15000 })
+  // The fold snaps to an end once scrolling stops; this samples it mid-flight.
+  await page.evaluate(() => document.documentElement.setAttribute('data-no-collapse-snap', ''))
   await page.waitForTimeout(2000)
   const delta = await page.evaluate(() => {
     const host = document.querySelector('button[aria-label^="Ubah rute:"]')?.closest<HTMLElement>('.sticky')

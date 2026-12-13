@@ -58,6 +58,12 @@ interface FlipOptions {
   size?: FlipSize
 }
 
+// Fractional, unlike offsetWidth: a 58.4px name held at 58px ellipsizes (Windows text is fractional).
+function usedWidth(el: HTMLElement): number {
+  const width = parseFloat(getComputedStyle(el).width)
+  return Number.isFinite(width) ? width : el.offsetWidth
+}
+
 /** Pairs `from` with its twin `to`: tags `from` and writes how far it travels. */
 export function writeFlip(from: HTMLElement, to: HTMLElement, { fromRoot, toRoot, size }: FlipOptions): void {
   delete from.dataset.flipUnpaired
@@ -70,9 +76,9 @@ export function writeFlip(from: HTMLElement, to: HTMLElement, { fromRoot, toRoot
   if (size === 'width') {
     // Its own resting width, with the morph's width rules off for the read.
     from.dataset.flipMeasuring = ''
-    from.style.setProperty('--flip-w0', `${from.offsetWidth}px`)
+    from.style.setProperty('--flip-w0', `${usedWidth(from)}px`)
     delete from.dataset.flipMeasuring
-    from.style.setProperty('--flip-w', `${to.offsetWidth}px`)
+    from.style.setProperty('--flip-w', `${usedWidth(to)}px`)
   }
 }
 

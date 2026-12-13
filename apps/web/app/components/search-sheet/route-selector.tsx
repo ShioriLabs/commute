@@ -6,6 +6,7 @@ import StationField from '~/components/fare-sheet/station-field'
 import { FoldedPairSettings } from '~/components/fare-sheet/folded-pair-names'
 import { layoutOffset, writeFlip } from '~/lib/flip'
 import type { PickableStation } from '~/components/fare-sheet/pickable-station'
+import { collapseSnap } from '~/lib/collapse-snap'
 
 export type RouteEnd = 'origin' | 'destination'
 
@@ -142,19 +143,40 @@ function Collapsible({ collapse, ...props }: Omit<Props, 'collapse' | 'origin' |
     }
     // The sheet scrolls the section; standalone /search scrolls the window past it.
     const scrolled = () => scroller.scrollTop + Math.max(0, -scroller.getBoundingClientRect().top)
+    // The section scrolls when it can, else the window carries the rest.
+    const snap = collapseSnap({
+      scrolled,
+      distance: () => delta,
+      scrollTo: (value) => {
+        const by = value - scrolled()
+        if (scroller.scrollHeight > scroller.clientHeight) scroller.scrollTop += by
+        else window.scrollBy(0, by)
+      },
+      maxScrolled: () => Math.max(0, scroller.scrollHeight - scroller.clientHeight)
+        + Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+    })
     const apply = () => {
       const p = delta > 0 ? Math.min(1, Math.max(0, scrolled() / delta)) : 0
       host.style.setProperty('--od-p', String(p))
       setCollapsed(p > 0.5)
+      snap.onScroll()
     }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(root)
     observer.observe(folded)
+    // A swap or a new pick changes the names without resizing the card.
+    const texts = new MutationObserver(measure)
+    texts.observe(root, { childList: true, characterData: true, subtree: true })
+    // Measured against a fallback font, the names would be held too narrow.
+    document.fonts?.addEventListener('loadingdone', measure)
     scroller.addEventListener('scroll', apply, { passive: true })
     window.addEventListener('scroll', apply, { passive: true })
     return () => {
       observer.disconnect()
+      texts.disconnect()
+      document.fonts?.removeEventListener('loadingdone', measure)
+      snap.dispose()
       scroller.removeEventListener('scroll', apply)
       window.removeEventListener('scroll', apply)
       host.style.setProperty('--od-p', '0')

@@ -2,12 +2,7 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { CaretLeftIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
 import { clearFlip, writeFlip } from '~/lib/flip'
-import { cubicBezierAt, type CubicBezier } from 'utils/morph'
-
-// --ease-ios-spring, sampled in JS because the snap drives the scroll position.
-const IOS_SPRING: CubicBezier = [0.36, 0.66, 0.04, 1]
-const SNAP_MS = 300
-const SUPPORTS_SCROLLEND = typeof window !== 'undefined' && 'onscrollend' in window
+import { collapseSnap } from '~/lib/collapse-snap'
 
 // The scroller of `el`: the nearest ancestor that scrolls, else the page.
 function scrollerOf(el: HTMLElement): HTMLElement | null {
@@ -49,51 +44,16 @@ export default function BackTitlePage({ title, onBack, backLabel = 'Kembali', tr
     let scroller: HTMLElement | null = null
 
     const scrollTop = () => scroller ? scroller.scrollTop : window.scrollY
-    const scrollToTop = (top: number) => scroller ? scroller.scrollTo(0, top) : window.scrollTo(0, top)
-    const progress = () => Math.min(1, Math.max(0, scrollTop() / distance))
-
-    // Like M3 and One UI: a title left mid-flight settles to the nearer end.
-    let frame = 0
-    let touching = false
-    let idle: ReturnType<typeof setTimeout> | undefined
-    const stopSnap = () => {
-      cancelAnimationFrame(frame)
-      frame = 0
-    }
-    const snap = () => {
-      const p = progress()
-      if (frame || touching || p <= 0 || p >= 1) return
-      const from = scrollTop()
-      const max = scroller ? scroller.scrollHeight - scroller.clientHeight : document.documentElement.scrollHeight - window.innerHeight
-      const to = p < 0.5 || max < distance ? 0 : distance
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        scrollToTop(to)
-        return
-      }
-      const start = performance.now()
-      const step = (now: number) => {
-        const t = Math.min(1, (now - start) / SNAP_MS)
-        scrollToTop(from + (to - from) * cubicBezierAt(IOS_SPRING, t))
-        frame = t < 1 ? requestAnimationFrame(step) : 0
-      }
-      frame = requestAnimationFrame(step)
-    }
-
+    const maxScroll = () => scroller ? scroller.scrollHeight - scroller.clientHeight : document.documentElement.scrollHeight - window.innerHeight
+    const snap = collapseSnap({
+      scrolled: scrollTop,
+      distance: () => distance,
+      scrollTo: top => scroller ? scroller.scrollTo(0, top) : window.scrollTo(0, top),
+      maxScrolled: maxScroll
+    })
     const apply = () => {
-      root.style.setProperty('--flip-p', String(progress()))
-      // Without scrollend, settle once scrolling has been quiet for a moment.
-      if (!SUPPORTS_SCROLLEND && !frame) {
-        clearTimeout(idle)
-        idle = setTimeout(snap, 120)
-      }
-    }
-    const onTouchStart = () => {
-      touching = true
-      stopSnap()
-    }
-    const onTouchEnd = () => {
-      touching = false
-      if (!SUPPORTS_SCROLLEND) idle = setTimeout(snap, 120)
+      root.style.setProperty('--flip-p', String(Math.min(1, Math.max(0, scrollTop() / distance))))
+      snap.onScroll()
     }
     const measure = () => {
       // A wrapped title can't shrink onto a one-line twin: crossfade instead.
@@ -117,8 +77,8 @@ export default function BackTitlePage({ title, onBack, backLabel = 'Kembali', tr
       // A page that scrolls at all must scroll far enough to collapse, or the
       // snap chases a position it can never reach. Short pages stay put.
       const pad = parseFloat(root.style.paddingBottom) || 0
-      const maxScroll = (scroller ? scroller.scrollHeight - scroller.clientHeight : document.documentElement.scrollHeight - window.innerHeight) - pad
-      const need = maxScroll > 0 && maxScroll < distance ? Math.ceil(distance - maxScroll) : 0
+      const reach = maxScroll() - pad
+      const need = reach > 0 && reach < distance ? Math.ceil(distance - reach) : 0
       if (need !== pad) root.style.paddingBottom = need ? `${need}px` : ''
       apply()
     }
@@ -128,22 +88,11 @@ export default function BackTitlePage({ title, onBack, backLabel = 'Kembali', tr
     observer.observe(root)
     // Capture: a scrolling container's events don't bubble to the document.
     document.addEventListener('scroll', apply, { capture: true, passive: true })
-    document.addEventListener('scrollend', snap, { capture: true })
-    window.addEventListener('touchstart', onTouchStart, { passive: true })
-    window.addEventListener('touchend', onTouchEnd, { passive: true })
-    window.addEventListener('touchcancel', onTouchEnd, { passive: true })
-    window.addEventListener('wheel', stopSnap, { passive: true })
     void document.fonts?.ready.then(measure)
     return () => {
       observer.disconnect()
-      stopSnap()
-      clearTimeout(idle)
+      snap.dispose()
       document.removeEventListener('scroll', apply, { capture: true })
-      document.removeEventListener('scrollend', snap, { capture: true })
-      window.removeEventListener('touchstart', onTouchStart)
-      window.removeEventListener('touchend', onTouchEnd)
-      window.removeEventListener('touchcancel', onTouchEnd)
-      window.removeEventListener('wheel', stopSnap)
     }
   }, [title])
 
