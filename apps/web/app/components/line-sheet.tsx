@@ -7,6 +7,7 @@ import LineRoundel from './line-roundel'
 import LineContent, { useLineColour, useLineHeader } from './line-content'
 import { CompactTitle, PageTitleBlock, SHEET_PAGE_TITLE_TOP } from './page-header'
 import SheetCloseButton from './sheet-close-button'
+import { useIsDesktop } from '~/hooks/is-desktop'
 
 /*
  * The line a rider tapped on the map, as a surface over it.
@@ -59,6 +60,7 @@ export default function LineSheet({ lineKey, onClose, onDismissStart, onBack, cl
     if (open) animatedCloseRef.current()
   }, [closeSignal, open])
 
+  const isDesktop = useIsDesktop()
   return (
     <DetailSurface
       open={open}
@@ -77,7 +79,8 @@ export default function LineSheet({ lineKey, onClose, onDismissStart, onBack, cl
                 operator={operator}
                 code={code}
                 onClose={close}
-                docked={!!floatingTints}
+                // Phone only: the desktop card floats this header too, but has no compact bar or drag-up page.
+                docked={!!floatingTints && !isDesktop}
                 // Run the same animated close on the way back, so the line
                 // slides out instead of vanishing under the station sheet.
                 onBack={onBack && (() => {

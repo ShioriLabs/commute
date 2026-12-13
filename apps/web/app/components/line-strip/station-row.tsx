@@ -116,7 +116,7 @@ export default function StationRow({
   const nodeCenter = ROW_PAD_PX + lineHeight / 2
   const name = (
     <span
-      className={`min-w-0 wrap-break-word ${major ? 'font-bold text-slate-900' : 'font-medium text-slate-600'} ${compact ? 'text-sm' : major ? 'text-lg' : 'text-base'}`}
+      className={`min-w-0 wrap-break-word ${major ? 'font-bold text-slate-900' : 'font-semibold text-slate-600'} ${compact ? 'text-sm' : major ? 'text-lg' : 'text-base'}`}
       style={{ lineHeight: `${lineHeight}px` }}
     >
       {station.name}
