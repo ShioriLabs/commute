@@ -1,6 +1,7 @@
 import type { CompactLineGroupedTimetable } from '@commute/schemas'
 import { useMemo } from 'react'
 import { getForegroundColor, getTintFromColor } from 'utils/colors'
+import { shortStationName } from 'utils/labels'
 import { parseMinute } from 'utils/schedules'
 import { lastDepartures, servicePosition, serviceStartMinute } from 'utils/service-day'
 import LineRoundel from '~/components/line-roundel'
@@ -70,8 +71,11 @@ export default function LastDepartures({ timetable }: { timetable: CompactLineGr
                   return (
                     <li key={destination.key} className="px-4 py-1.5 flex items-center gap-2">
                       <span className="flex-1 min-w-0 truncate text-sm text-slate-800">
-                        {destination.boundFor}
-                        {destination.via && <span className="text-xs text-slate-500">{` via ${destination.via}`}</span>}
+                        <span className="sr-only">{destination.via ? `${destination.boundFor} via ${destination.via}` : destination.boundFor}</span>
+                        <span aria-hidden>
+                          {shortStationName(destination.boundFor)}
+                          {destination.via && <span className="text-xs text-slate-500">{` via ${shortStationName(destination.via)}`}</span>}
+                        </span>
                       </span>
                       {destination.times.slice(0, -1).map(minute => (
                         <span key={minute} className="text-xs text-slate-500 tabular-nums">{formatMinute(minute)}</span>
