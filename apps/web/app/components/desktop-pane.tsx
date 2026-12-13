@@ -1,4 +1,4 @@
-import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react'
+import { createContext, lazy, startTransition, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react'
 import SettingsSheet from '~/components/settings-sheet'
 import { setPaneHistoryHandler } from '~/lib/pane-history-guard'
 
@@ -16,19 +16,44 @@ import { setPaneHistoryHandler } from '~/lib/pane-history-guard'
  * SheetButton faked-URL gotcha).
  */
 
-const PAGES: Record<string, LazyExoticComponent<ComponentType>> = {
-  '/settings/saved-stations': lazy(() => import('~/routes/settings/saved-stations')),
-  '/settings/manage-data': lazy(() => import('~/routes/settings/manage-data')),
-  '/settings/installation': lazy(() => import('~/routes/settings/installation')),
-  '/settings/android-closed-test': lazy(() => import('~/routes/settings/android-closed-test')),
-  '/settings/support': lazy(() => import('~/routes/settings/support')),
-  '/settings/about': lazy(() => import('~/routes/settings/about')),
-  '/settings/legal': lazy(() => import('~/routes/settings/legal')),
-  '/settings/legal/privacy-policy': lazy(() => import('~/routes/settings/legal/privacy-policy')),
-  '/settings/legal/terms-conditions': lazy(() => import('~/routes/settings/legal/terms-conditions')),
-  '/settings/legal/data-attributions': lazy(() => import('~/routes/settings/legal/data-attributions')),
-  '/settings/legal/oss-attributions': lazy(() => import('~/routes/settings/legal/oss-attributions')),
-  '/settings/legal/creative-assets-attributions': lazy(() => import('~/routes/settings/legal/creative-assets-attributions'))
+type PageModule = Promise<{ default: ComponentType }>
+
+const LOADERS: Record<string, () => PageModule> = {
+  '/settings/saved-stations': () => import('~/routes/settings/saved-stations'),
+  '/settings/manage-data': () => import('~/routes/settings/manage-data'),
+  '/settings/installation': () => import('~/routes/settings/installation'),
+  '/settings/android-closed-test': () => import('~/routes/settings/android-closed-test'),
+  '/settings/support': () => import('~/routes/settings/support'),
+  '/settings/about': () => import('~/routes/settings/about'),
+  '/settings/legal': () => import('~/routes/settings/legal'),
+  '/settings/legal/privacy-policy': () => import('~/routes/settings/legal/privacy-policy'),
+  '/settings/legal/terms-conditions': () => import('~/routes/settings/legal/terms-conditions'),
+  '/settings/legal/data-attributions': () => import('~/routes/settings/legal/data-attributions'),
+  '/settings/legal/oss-attributions': () => import('~/routes/settings/legal/oss-attributions'),
+  '/settings/legal/creative-assets-attributions': () => import('~/routes/settings/legal/creative-assets-attributions')
+}
+
+const PAGES: Record<string, LazyExoticComponent<ComponentType>> = Object.fromEntries(
+  Object.entries(LOADERS).map(([path, load]) => [path, lazy(load)])
+)
+
+// Pages whose chunk has already arrived, rendered directly: a lazy() only
+// learns it is ready by suspending once, and React then holds the transition
+// for its ~300ms Suspense reveal throttle even though the code is in memory.
+const LOADED: Record<string, ComponentType> = {}
+
+/**
+ * Fetches every pane page's chunk ahead of a click (first opens otherwise wait
+ * on the network, or on Vite compiling it in dev). Idempotent: the browser and
+ * the bundler cache each import.
+ */
+export function prefetchPanePages(): void {
+  for (const [path, load] of Object.entries(LOADERS)) {
+    if (LOADED[path]) continue
+    void load().then((module) => {
+      LOADED[path] = module.default
+    }).catch(() => {})
+  }
 }
 
 const SETTINGS = '/settings'
@@ -38,8 +63,12 @@ export function paneHandles(path: string): boolean {
   return path === SETTINGS || path in PAGES
 }
 
+export type PaneDirection = 'forward' | 'back'
+
 interface Pane {
   path: string | null
+  // Which way the last move went, so the page slides in from that side.
+  direction: PaneDirection
   open: (path: string) => void
   // History back: the previous pane page, or the feed from the first one.
   back: () => void
@@ -54,19 +83,30 @@ export function usePane(): Pane | null {
 
 export function DesktopPaneProvider({ children }: { children: ReactNode }) {
   const [path, setPath] = useState<string | null>(null)
+  const [direction, setDirection] = useState<PaneDirection>('forward')
   const pathRef = useRef<string | null>(null)
+  // Pane pages deep in this visit (1 = the first); kept on each entry's state.
+  const depthRef = useRef(0)
   const feedScroll = useRef(0)
 
-  const show = useCallback((next: string | null) => {
+  const show = useCallback((next: string | null, depth: number) => {
+    const nextDirection: PaneDirection = depth >= depthRef.current ? 'forward' : 'back'
+    depthRef.current = depth
     pathRef.current = next
-    setPath(next)
+    // A transition, so a page still loading keeps the current one on screen
+    // instead of blanking the pane (the Suspense boundary sits outside the key).
+    startTransition(() => {
+      setDirection(nextDirection)
+      setPath(next)
+    })
   }, [])
 
   const open = useCallback((next: string) => {
     if (pathRef.current === next) return
     if (pathRef.current === null) feedScroll.current = window.scrollY
-    window.history.pushState({ desktopPane: next }, '', next)
-    show(next)
+    const depth = depthRef.current + 1
+    window.history.pushState({ desktopPane: next, desktopPaneDepth: depth }, '', next)
+    show(next, depth)
     window.scrollTo(0, 0)
   }, [show])
 
@@ -74,14 +114,14 @@ export function DesktopPaneProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // Pops onto a pane page arrive here via the guard, ahead of the router.
-    setPaneHistoryHandler((next) => {
-      show(next)
+    setPaneHistoryHandler((next, depth) => {
+      show(next, depth)
       window.scrollTo(0, 0)
     })
     const onPop = (event: PopStateEvent) => {
       if (typeof event.state?.desktopPane === 'string') return
       if (pathRef.current === null) return
-      show(null)
+      show(null, 0)
       // Back on the feed: where it was left. Held until it sticks: the masonry
       // re-lays out after it is shown, and React Router's ScrollRestoration
       // scrolls this never-left entry to the top. Any input hands scroll back.
@@ -114,17 +154,20 @@ export function DesktopPaneProvider({ children }: { children: ReactNode }) {
     }
   }, [show])
 
-  const value = useMemo(() => ({ path, open, back }), [path, open, back])
+  const value = useMemo(() => ({ path, direction, open, back }), [path, direction, open, back])
   return <PaneContext.Provider value={value}>{children}</PaneContext.Provider>
 }
 
 export function DesktopPaneView() {
   const pane = usePane()
   if (!pane?.path) return null
-  const Page = PAGES[pane.path]
+  const Page = LOADED[pane.path] ?? PAGES[pane.path]
+  // Keyed by path, so each move remounts the wrapper and replays its entrance.
   return (
     <Suspense fallback={null}>
-      {Page ? <Page key={pane.path} /> : <SettingsSheet onClose={pane.back} />}
+      <div key={pane.path} className={pane.direction === 'forward' ? 'pane-enter-forward' : 'pane-enter-back'}>
+        {Page ? <Page /> : <SettingsSheet onClose={pane.back} />}
+      </div>
     </Suspense>
   )
 }

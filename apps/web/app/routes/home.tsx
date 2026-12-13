@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { CompactLineGroupedTimetable, HeadwayRow, Station } from '@commute/schemas'
 import type { StandardResponse } from '@schema/response'
 import LineCard from '~/components/line-card'
@@ -24,7 +24,7 @@ import { HOME_PAGE_DESCRIPTION, HOME_PAGE_TITLE } from '~/lib/page-titles'
 import { splitSponsor } from 'utils/labels'
 import Masonry from '~/components/masonry'
 import RailCard from '~/components/nav-buttons/rail-card'
-import { DesktopPaneProvider, DesktopPaneView, usePane } from '~/components/desktop-pane'
+import { DesktopPaneProvider, DesktopPaneView, prefetchPanePages, usePane } from '~/components/desktop-pane'
 import CommuteLogotype from 'public/img/logotype.svg'
 import { useIsDesktop } from '~/hooks/is-desktop'
 
@@ -243,8 +243,18 @@ function SavedRouteItem({ from, to, index }: { from: string, to: string, index: 
 // Desktop: Pengaturan opens in the right pane instead of a sheet.
 function PaneSettingsCard() {
   const pane = usePane()
+  // Warm the settings pages at idle, like the map and search cards warm theirs.
+  useEffect(() => {
+    if (typeof requestIdleCallback !== 'function') {
+      const timer = setTimeout(prefetchPanePages, 2000)
+      return () => clearTimeout(timer)
+    }
+    const idle = requestIdleCallback(prefetchPanePages)
+    return () => cancelIdleCallback(idle)
+  }, [])
   return (
     <RailCard
+      onIntent={prefetchPanePages}
       title="Pengaturan"
       subtitle="Aplikasi"
       ariaLabel="Pengaturan aplikasi"
@@ -256,12 +266,15 @@ function PaneSettingsCard() {
 }
 
 // The pane's page while one is open, else the feed. The feed stays mounted
-// (hidden) so its cards keep their data and the masonry its layout.
+// (hidden) so its cards keep their data and the masonry its layout, and fades
+// back in when the pane closes (not on first load: the cards have their own entrance).
 function PaneOrFeed({ children }: { children: ReactNode }) {
   const pane = usePane()
+  const [returned, setReturned] = useState(false)
+  if (pane?.path && !returned) setReturned(true)
   return (
     <>
-      <div className={clsx('flex-1 min-w-0', pane?.path ? 'hidden' : 'contents')}>{children}</div>
+      <div className={clsx('flex-1 min-w-0', pane?.path ? 'hidden' : returned && 'pane-enter-feed')}>{children}</div>
       {pane?.path ? <div className="flex-1 min-w-0"><DesktopPaneView /></div> : null}
     </>
   )

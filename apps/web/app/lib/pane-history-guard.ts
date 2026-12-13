@@ -8,7 +8,7 @@
  * the router handles the pop as a normal navigation.
  */
 
-type PaneHandler = (path: string) => void
+type PaneHandler = (path: string, depth: number) => void
 
 let handler: PaneHandler | null = null
 
@@ -21,6 +21,6 @@ if (typeof window !== 'undefined') {
     const path: unknown = event.state?.desktopPane
     if (typeof path !== 'string' || !handler) return
     event.stopImmediatePropagation()
-    handler(path)
+    handler(path, Number(event.state?.desktopPaneDepth) || 1)
   })
 }

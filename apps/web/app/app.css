@@ -407,6 +407,53 @@ body {
   }
 }
 
+/* Desktop home's right pane (components/desktop-pane.tsx): a page slides in
+   from the side it comes from (deeper: right, back: left) and the feed fades
+   back when the pane closes. Ends on transform: none, so nothing inside keeps
+   a containing block once it has landed. */
+.pane-enter-forward {
+  animation: pane-enter-forward 320ms var(--ease-ios-spring) both;
+}
+
+.pane-enter-back {
+  animation: pane-enter-back 320ms var(--ease-ios-spring) both;
+}
+
+.pane-enter-feed {
+  animation: pane-enter-feed 240ms var(--ease-ios-spring) both;
+}
+
+@keyframes pane-enter-forward {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pane-enter-back {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pane-enter-feed {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 /* Nav rail cards, staggered in after the station feed (delay set inline).
    Applied to a wrapper around each card, never to the card itself: the button
    carries `scale-100 lg:hover:scale-105 transition-transform` and its face runs
@@ -671,6 +718,12 @@ body {
      wait out the blank window and then fade in without the rise. */
   .wordmark-letter {
     animation-name: wordmark-letter-reduced;
+  }
+
+  /* The pane keeps its fade, minus the slide. */
+  .pane-enter-forward,
+  .pane-enter-back {
+    animation-name: pane-enter-feed;
   }
 
   @keyframes wordmark-letter-reduced {
