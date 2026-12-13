@@ -198,7 +198,6 @@ const FLY_ZOOM_STEP_MS = 350
 // How close a station picked from search is shown: names comfortably legible,
 // above the opening view's 0.5 floor. Never zooms out from closer.
 const SEARCH_FOCUS_SCALE = 0.8
-const IDLE_ENDPOINTS = { from: null, to: null }
 
 const SIDE_PANE_SETTLE_MS = 250
 // The same, for the phone's bottom sheet. BottomSheet has no fixed duration to
@@ -706,18 +705,6 @@ export default function MapPage() {
    * answer is not option three of the new one.
    */
   useEffect(() => setSelectedJourney(0), [fareResponse])
-
-  /*
-   * Whether the rider has put the trip card away.
-   *
-   * Reset alongside the journey selection, and for the same reason: a collapse
-   * is an opinion about the route currently drawn, so carrying it into the next
-   * one would answer a question this rider never asked — they would draw a
-   * route and be shown no legs, with the control that brings them back sitting
-   * in a card they have no reason to be looking at.
-   */
-  const [tripCollapsed, setTripCollapsed] = useState(false)
-  useEffect(() => setTripCollapsed(false), [routePair])
 
   /*
    * The two stops the rail card names, each with the lines serving it.
@@ -3275,75 +3262,13 @@ export default function MapPage() {
             */}
               <div className="relative z-10">
                 <MapRailPill
-                  // Always idle: OTW opens the card (MapFareSheet), as on the phone.
-                  endpoints={IDLE_ENDPOINTS}
-                  hasPair={false}
                   onOtw={() => {
                     haptic()
                     openFareSheet('full')
                   }}
-                  // The selected journey, so the card agrees with the corridor drawn
-                  // behind it rather than with whichever route the API listed first.
-                  // It also signs each endpoint row with the line ridden there.
-                  fare={activeJourney}
-                  journey={activeJourney}
-                  hasError={!!fareError}
-                  isLoading={fareLoading}
-                  picking={null}
-                  /*
-               * Gated on the resolved stations, not routePair's raw ids:
-               * handleSwap commits the two RESOLVED endpoints, so a pair whose
-               * stop is missing from the search index would swap in a null and
-               * silently drop that end. Also inert mid-pick, where the list
-               * below is already answering which end is being filled.
-               */
-                  canSwap={!!(fareQuery.origin && fareQuery.destination) && pickingEndpoint === null}
-                  onSwap={() => {
-                    haptic()
-                    fareQuery.handleSwap()
-                  }}
-                  /*
-               * Arming a field arms the MAP with it: the inline list and a tap on
-               * a station are two ways to answer the same question, so opening one
-               * must not leave the other pointing somewhere else.
-               *
-               * aimPickerAt, not openPickerFor: the rail searches inline, and the
-               * latter would also raise the phone's full-screen picker over the
-               * map behind this card.
-               */
-                  onPick={(field) => {
-                    haptic()
-                    fareQuery.aimPickerAt(field === 'from' ? 'origin' : 'destination')
-                    setPickingEndpoint(field)
-                  }}
-                  onCancelPick={() => setPickingEndpoint(null)}
                   onSearchStation={openStationFromSearch}
                   onSearchingChange={setRailSearching}
                   stations={fareQuery.pickableStations}
-                  onSelectStation={(field, station) => {
-                    // The target was set when the field was armed, so this is the same
-                    // path a tap on the map takes — swap-on-same-station included.
-                    fareQuery.handleSelect(station)
-                    /*
-                 * Straight on to the other end if it is still empty: filling one
-                 * half of a pair is never the whole errand, and making the rider
-                 * click the second row to carry on is a step that answers nothing.
-                 * Both filled, the card rests and prices what it has.
-                 */
-                    const otherEmpty = field === 'from' ? !routePair.toId : !routePair.fromId
-                    setPickingEndpoint(otherEmpty ? (field === 'from' ? 'to' : 'from') : null)
-                    if (otherEmpty) fareQuery.aimPickerAt(field === 'from' ? 'destination' : 'origin')
-                  }}
-                  onClear={clearRoute}
-                  tripCollapsed={tripCollapsed}
-                  onExpandTrip={() => {
-                    haptic()
-                    setTripCollapsed(false)
-                  }}
-                  criteria={fareQuery.criteria}
-                  onCriteriaChange={fareQuery.setCriteria}
-                  pairFromId={fareQuery.pairFromId}
-                  pairToId={fareQuery.pairToId}
                 />
               </div>
               {/* The drawn route under the search row while no card is open; a click reopens the OTW card. */}
