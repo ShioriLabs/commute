@@ -122,7 +122,7 @@ export default function SavedRouteCard({ from, to, onSelect, flush = false }: { 
       <article className={clsx('content-fade', !flush && 'mx-4')}>
         <div className="animate-pulse">
           <div className="h-6 w-64 mt-4 mb-4 bg-slate-200 rounded" />
-          <div className="lg:grid lg:grid-cols-2 gap-4">
+          <div>
             <div className="w-full h-[200px] bg-slate-200 rounded-xl" />
           </div>
         </div>
@@ -166,10 +166,7 @@ export default function SavedRouteCard({ from, to, onSelect, flush = false }: { 
             <CaretRightIcon weight="bold" className="w-4 h-4 shrink-0 text-slate-400 transition-transform duration-200 group-hover:translate-x-1" />
           </Target>
         </h1>
-        {/* The same two-column grid StationCard's LineCards sit in, so on
-          desktop this card is one column wide like them rather than spanning
-          both. */}
-        <div className={clsx('lg:grid lg:grid-cols-2 gap-4', !flush && 'mx-4')}>
+        <div className={clsx(!flush && 'mx-4')}>
           <div className="rounded-2xl bg-stone-100 overflow-hidden">
             {shownRows.length > 0
               ? (

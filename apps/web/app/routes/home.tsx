@@ -22,6 +22,9 @@ import SavedRouteCard from '~/components/saved-route-card'
 import { entryKey, isSavedRoute, readSavedEntries, type SavedEntry } from 'utils/saved-stations'
 import { HOME_PAGE_DESCRIPTION, HOME_PAGE_TITLE } from '~/lib/page-titles'
 import { splitSponsor } from 'utils/labels'
+import Masonry from '~/components/masonry'
+import CommuteLogotype from 'public/img/logotype.svg'
+import { useIsDesktop } from '~/hooks/is-desktop'
 
 const swrConfig = {
   dedupingInterval: import.meta.env.DEV ? 0 : 60 * 60 * 1000,
@@ -44,7 +47,8 @@ export function meta() {
 // other way when it resolves.
 const MAX_SKELETON_LINES = 3
 
-function EmptyState({ mode = 'NO_SAVED' }: { mode: 'NO_SAVED' | 'OFFLINE' }) {
+// `railSide`: where the rail sits, so the hint points at it (below on phone, left on desktop).
+function EmptyState({ mode = 'NO_SAVED', railSide = 'bawah' }: { mode: 'NO_SAVED' | 'OFFLINE', railSide?: 'bawah' | 'kiri' }) {
   return (
     <div className="home-enter w-full h-screen flex items-center justify-center flex-col px-8 pb-40 text-center" aria-live="polite">
       <picture>
@@ -58,8 +62,7 @@ function EmptyState({ mode = 'NO_SAVED' }: { mode: 'NO_SAVED' | 'OFFLINE' }) {
             Klik tombol
             {' '}
             <b>Mau ke mana?</b>
-            {' '}
-            di bawah untuk cari jadwal, cek tarif & simpan stasiun atau rute!
+            {` di ${railSide} untuk cari jadwal, cek tarif & simpan stasiun atau rute!`}
           </p>
         </>
       )}
@@ -145,7 +148,7 @@ function StationCard({ stationId, index = 0 }: { stationId: string, index?: numb
                 // direction groups. Close beats exact here — the crossfade
                 // absorbs what's left.
                 <div className="content-fade">
-                  <div className="flex flex-col lg:grid lg:grid-cols-2 gap-4 mx-4 animate-pulse">
+                  <div className="flex flex-col gap-4 mx-4 animate-pulse">
                     {/* A headway row is one short line, not a departure card. */}
                     {station.data.data.lines.slice(0, MAX_SKELETON_LINES).map(lineKey => (
                       <div key={lineKey} className={clsx('bg-slate-200 rounded-xl', usesHeadway ? 'h-16' : 'h-60')} />
@@ -164,7 +167,7 @@ function StationCard({ stationId, index = 0 }: { stationId: string, index?: numb
                   // Fades in over the skeleton it replaces. The per-line
                   // placeholders above get the height close, so this only has
                   // to soften the remaining difference.
-                    <ul className="content-fade flex flex-col lg:grid lg:grid-cols-2 gap-4 mx-4">
+                    <ul className="content-fade flex flex-col gap-4 mx-4">
                       {deprioritizeLines(timetableData, line => line.line, operator, code).map(line => (
                         <LineCard key={line.line} line={line} nextDayLine={nextDayLine(line)} compact stationCode={station.data?.data?.code} />
                       ))}
@@ -248,10 +251,13 @@ export default function HomePage() {
     }
   })
   const canInstall = (isInstallable || showIOSInstructions) && !isStandalone
+  const isDesktop = useIsDesktop()
 
   // Built as a list so the rail's entrance stagger indexes cleanly off it.
   const navItems = [
-    { key: 'search', railClassName: 'ml-4 lg:ml-2', node: <SearchStationsButton /> },
+    // Wide on desktop: 2% hover zoom (~7px, like the small cards' 5%). At 5% the
+    // wider card left a repaint smear in Edge at fractional display scaling.
+    { key: 'search', railClassName: 'ml-4 lg:ml-2', node: <SearchStationsButton className={isDesktop ? 'w-full! max-w-none! lg:hover:scale-102!' : undefined} /> },
     { key: 'map', railClassName: '', node: <MapButton /> },
     { key: 'settings', railClassName: canInstall ? '' : 'mr-4 lg:mr-2', node: <SettingsButton /> }
   ]
@@ -269,55 +275,96 @@ export default function HomePage() {
     }
   }
 
-  return (
-    // data-nosnippet: Googlebot renders the empty state, and without it the
-    // snippet was "Klik tombol Mau ke mana?…" instead of the description.
-    <main className="w-full min-h-screen" data-nosnippet>
+  const notices = (
+    <>
       {networkStatus === 'OFFLINE' && (
-        <div className="px-4 max-w-3xl mx-auto mt-8">
-          <div className="text-amber-950 bg-amber-100 flex flex-row gap-2 rounded-xl p-4 font-semibold">
-            <WarningIcon weight="duotone" className="w-6 h-6" />
-            Kamu sedang offline, data mungkin tidak up-to-date
-          </div>
+        <div className="text-amber-950 bg-amber-100 flex flex-row gap-2 rounded-xl p-4 font-semibold">
+          <WarningIcon weight="duotone" className="w-6 h-6" />
+          Kamu sedang offline, data mungkin tidak up-to-date
         </div>
       )}
 
       {showInstallBanner && canInstall && (
-        <div className="px-4 max-w-3xl mx-auto mt-8">
-          <div className="text-amber-950 bg-rose-100 flex flex-col gap-3 rounded-xl p-4 font-semibold">
-            { isInstallable && (
-              <>
-                Instal Commute ke perangkatmu biar tinggal tap kalo mau cek jadwal!
-                <button onClick={handleInstallBannerButton} className="flex flex-row text-center bg-[#F55875] text-white items-center justify-center rounded-lg px-4 py-2 gap-2 cursor-pointer">
-                  <DownloadSimpleIcon weight="bold" className="w-6 h-6" />
-                  {' '}
-                  Instal Sekarang
-                </button>
-              </>
-            )}
-            { showIOSInstructions && (
-              <>
-                Tambahkan Commute ke Home Screen iPhone-mu biar tinggal tap kalo mau cek jadwal!
-                <Link to="/settings/installation" className="flex flex-row text-center bg-[#F55875] text-white items-center justify-center rounded-lg px-4 py-2 gap-2 cursor-pointer">
-                  <InfoIcon weight="bold" className="w-6 h-6" />
-                  {' '}
-                  Lihat Caranya
-                </Link>
-              </>
-            )}
-            <button onClick={handleDismissInstallBannerButton} className="flex flex-row text-center bg-rose-50 text-[#F55875] items-center justify-center rounded-lg px-4 py-2 gap-2 font-bold cursor-pointer">
-              Nanti Saja
-            </button>
+        <div className="text-amber-950 bg-rose-100 flex flex-col gap-3 rounded-xl p-4 font-semibold">
+          { isInstallable && (
+            <>
+              Instal Commute ke perangkatmu biar tinggal tap kalo mau cek jadwal!
+              <button onClick={handleInstallBannerButton} className="flex flex-row text-center bg-[#F55875] text-white items-center justify-center rounded-lg px-4 py-2 gap-2 cursor-pointer">
+                <DownloadSimpleIcon weight="bold" className="w-6 h-6" />
+                {' '}
+                Instal Sekarang
+              </button>
+            </>
+          )}
+          { showIOSInstructions && (
+            <>
+              Tambahkan Commute ke Home Screen iPhone-mu biar tinggal tap kalo mau cek jadwal!
+              <Link to="/settings/installation" className="flex flex-row text-center bg-[#F55875] text-white items-center justify-center rounded-lg px-4 py-2 gap-2 cursor-pointer">
+                <InfoIcon weight="bold" className="w-6 h-6" />
+                {' '}
+                Lihat Caranya
+              </Link>
+            </>
+          )}
+          <button onClick={handleDismissInstallBannerButton} className="flex flex-row text-center bg-rose-50 text-[#F55875] items-center justify-center rounded-lg px-4 py-2 gap-2 font-bold cursor-pointer">
+            Nanti Saja
+          </button>
+        </div>
+      )}
+    </>
+  )
+
+  const items = entries.map((entry, index) => isSavedRoute(entry)
+    ? <SavedRouteItem key={entryKey(entry)} from={entry.from} to={entry.to} index={index} />
+    : <StationCard key={entry} stationId={entry} index={index} />)
+
+  if (isDesktop) {
+    // Desktop: the rail stands up as a panel on the left (the primary card full
+    // width, the other two under it) and the saved places fill a masonry beside it.
+    return (
+      <main className="w-full min-h-screen" data-nosnippet>
+        <div className="max-w-6xl mx-auto px-6 flex gap-8 items-start">
+          {/* w-87: exactly two rail cards (2 × 168px + the 12px gap). */}
+          <aside className="w-87 shrink-0 sticky top-0 py-6 flex flex-col gap-3" aria-label="Navigasi utama">
+            <img src={CommuteLogotype} alt="Commute" className="h-6 self-start mb-3" />
+            <div className="grid grid-cols-2 gap-3">
+              {navItems.map((item, index) => (
+                <div
+                  key={item.key}
+                  className={clsx('home-enter-nav', index === 0 && 'col-span-2')}
+                  style={{ animationDelay: staggerDelay(index, NAV_STAGGER) }}
+                >
+                  {item.node}
+                </div>
+              ))}
+            </div>
+            {notices}
+          </aside>
+          {/* pt-13: the first headings' text starts level with the search card, not the
+              wordmark. Card top = py-6 24 + wordmark h-6 24 + mb-3 12 + gap-3 12 = 72,
+              less the heading's own pt-5 20. */}
+          <div className="flex-1 min-w-0 pt-13 pb-10">
+            {entries.length > 0
+              ? <Masonry columns={2} gap={8} aria-label="Daftar stasiun dan rute tersimpan">{items}</Masonry>
+              : <EmptyState mode="NO_SAVED" railSide="kiri" />}
           </div>
         </div>
+      </main>
+    )
+  }
+
+  return (
+    // data-nosnippet: Googlebot renders the empty state, and without it the
+    // snippet was "Klik tombol Mau ke mana?…" instead of the description.
+    <main className="w-full min-h-screen" data-nosnippet>
+      {(networkStatus === 'OFFLINE' || (showInstallBanner && canInstall)) && (
+        <div className="px-4 max-w-3xl mx-auto mt-8 flex flex-col gap-4">{notices}</div>
       )}
 
       {entries.length > 0
         ? (
             <ul className="flex flex-col gap-5 pb-42 max-w-3xl mx-auto" aria-label="Daftar stasiun dan rute tersimpan">
-              {entries.map((entry, index) => isSavedRoute(entry)
-                ? <SavedRouteItem key={entryKey(entry)} from={entry.from} to={entry.to} index={index} />
-                : <StationCard key={entry} stationId={entry} index={index} />)}
+              {items}
             </ul>
           )
         : (
