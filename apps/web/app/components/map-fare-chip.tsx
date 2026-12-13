@@ -26,6 +26,8 @@ interface BodyProps {
   pairRef?: Ref<HTMLSpanElement>
   // The ghost draws the names itself, so they can travel on their own.
   hidePair?: boolean
+  // Desktop: the card opens below the search row, so the caret points down.
+  opensDown?: boolean
 }
 
 function useAccent(journey: FareJourney | null) {
@@ -35,7 +37,7 @@ function useAccent(journey: FareJourney | null) {
   return { rides, tints, accent: tints[0] ?? '#F55875' }
 }
 
-function ChipBody({ endpoints, journey, hasError, isLoading, onOpen, onClear, pairRef, hidePair = false }: BodyProps) {
+function ChipBody({ endpoints, journey, hasError, isLoading, onOpen, onClear, pairRef, hidePair = false, opensDown = false }: BodyProps) {
   const now = useClock()
   const { rides, tints, accent } = useAccent(journey)
   const boardsAt = rides.find(leg => leg.departureAt)?.departureAt
@@ -101,7 +103,9 @@ function ChipBody({ endpoints, journey, hasError, isLoading, onOpen, onClear, pa
           onClick={onOpen}
           className="mt-1 rounded-full bg-stone-100 py-2.5 flex items-center justify-center gap-1.5 text-sm font-bold text-slate-700 cursor-pointer transition-transform duration-150 ease-out active:scale-[0.99]"
         >
-          <CaretUpIcon weight="bold" aria-hidden className="w-4 h-4" />
+          {opensDown
+            ? <CaretDownIcon weight="bold" aria-hidden className="w-4 h-4" />
+            : <CaretUpIcon weight="bold" aria-hidden className="w-4 h-4" />}
           Lihat rute
         </button>
       </div>
@@ -122,6 +126,8 @@ interface MapFareChipProps extends Omit<BodyProps, 'onOpen' | 'pairRef' | 'hideP
   onDragEnd?: () => void
   // The ghost has taken over mid-drag.
   hidden?: boolean
+  // Desktop: in flow in the rail column, under the search row.
+  docked?: 'phone' | 'desktop'
 }
 
 // Upward travel before a press on the chip becomes a drag of the sheet.
@@ -133,11 +139,11 @@ const rectOf = (node: Element): ChipRect => {
 }
 
 /*
- * The drawn route on phones while the fare sheet is closed: the OTW sheet's
+ * The drawn route while the OTW sheet or card is closed: the OTW sheet's
  * folded pair and option-row summary as one card. The only way back into the
  * sheet, so the whole card opens it; the X is a sibling.
  */
-export default function MapFareChip({ onOpen, onHeight, instant = false, onDragStart, onDragMove, onDragEnd, hidden = false, ...body }: MapFareChipProps) {
+export default function MapFareChip({ onOpen, onHeight, instant = false, onDragStart, onDragMove, onDragEnd, hidden = false, docked = 'phone', ...body }: MapFareChipProps) {
   const ref = useRef<HTMLDivElement>(null)
   const drag = useRef<{ y: number, id: number, active: boolean } | null>(null)
   const suppressClick = useRef(false)
@@ -201,12 +207,14 @@ export default function MapFareChip({ onOpen, onHeight, instant = false, onDragS
         event.stopPropagation()
       }}
       className={clsx(
-        'absolute inset-x-3 bottom-3 z-map-chrome rounded-3xl bg-white shadow-xl overflow-hidden touch-none',
+        'z-map-chrome bg-white overflow-hidden touch-none',
+        // Desktop: the search bar's corners and shadow, the column it sits in.
+        docked === 'desktop' ? 'relative mt-3 rounded-2xl shadow-lg' : 'absolute inset-x-3 bottom-3 rounded-3xl shadow-xl',
         !instant && 'map-chrome-enter',
         hidden && 'opacity-0'
       )}
     >
-      <ChipBody {...body} onOpen={open} pairRef={pairRef} />
+      <ChipBody {...body} onOpen={open} pairRef={pairRef} opensDown={docked === 'desktop'} />
     </div>
   )
 }

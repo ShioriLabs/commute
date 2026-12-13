@@ -69,6 +69,8 @@ interface MapRailPillProps {
   onSearchStation?: (stationId: string) => void
   // The dropdown's on-screen life, so the map can lift the rail over an open card.
   onSearchingChange?: (searching: boolean) => void
+  // The OTW pill: opens the map's OTW card instead of arming the rail's own route fields.
+  onOtw?: () => void
   // The searchable set the inline list ranks. Empty until the index arrives.
   stations: PickableStation[]
   onSelectStation: (field: 'from' | 'to', station: PickableStation) => void
@@ -295,6 +297,7 @@ export default function MapRailPill({
   onCancelPick,
   onSearchStation,
   onSearchingChange,
+  onOtw,
   stations,
   onSelectStation,
   onClear,
@@ -913,7 +916,7 @@ export default function MapRailPill({
       >
         <button
           type="button"
-          onClick={() => onPick('from')}
+          onClick={() => (onOtw ? onOtw() : onPick('from'))}
           tabIndex={open ? -1 : 0}
           aria-label="OTW: cek rute dan tarif"
           /*

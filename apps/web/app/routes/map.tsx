@@ -54,7 +54,6 @@ import { MAX_SCALE, clampTransform, minScaleFor } from '../lib/map-clamp-transfo
 import { useReducedMotion } from '~/hooks/reduced-motion'
 import MapFareChip, { MapFareChipGhost, type ChipRects } from '../components/map-fare-chip'
 import MapRailPill from '../components/map-rail-pill'
-import MapTripCard from '../components/map-trip-card'
 import Wordmark from '../components/wordmark'
 import MapFareSheet from '../components/map-fare-sheet'
 import { useFareQuery } from '../components/fare-sheet/use-fare-query'
@@ -199,6 +198,7 @@ const FLY_ZOOM_STEP_MS = 350
 // How close a station picked from search is shown: names comfortably legible,
 // above the opening view's 0.5 floor. Never zooms out from closer.
 const SEARCH_FOCUS_SCALE = 0.8
+const IDLE_ENDPOINTS = { from: null, to: null }
 
 const SIDE_PANE_SETTLE_MS = 250
 // The same, for the phone's bottom sheet. BottomSheet has no fixed duration to
@@ -1221,8 +1221,8 @@ export default function MapPage() {
   const [pickingEndpoint, setPickingEndpoint] = useState<'from' | 'to' | null>(null)
   // The rail's station search is out: lifts the rail over an open card.
   const [railSearching, setRailSearching] = useState(false)
-  // Desktop: an open card takes the rail's spot, the way the phone's floating header does, unless a route is being set.
-  const paneAtTop = paneCoversChrome && !routePair.fromId && !routePair.toId && pickingEndpoint === null
+  // Desktop: an open card takes the rail's spot, the way the phone's floating header does.
+  const paneAtTop = paneCoversChrome && pickingEndpoint === null
   // Back as the card starts leaving, while the card itself keeps its top for the slide out.
   const railYields = paneAtTop && !surfaceDismissing
   // Reads as it always did at the call sites that only care THAT a pick is
@@ -2946,29 +2946,9 @@ export default function MapPage() {
             if (stationId === otherId || getUnservedStation(operator, code)) return false
             haptic()
             setRouteEndpoint(pickingEndpoint, stationId)
-            /*
-             * Where the answer goes differs by form factor, because the two
-             * have different places to put it.
-             *
-             * Desktop has the rail card, which is already showing this pair and
-             * will price it in place — opening the fare pane on top would cover
-             * the map the rider just picked from to repeat what the card says.
-             * So the card keeps the answer, and an empty other end simply arms
-             * itself next, exactly as picking from the inline list does.
-             *
-             * Phones have no rail, so the sheet IS the answer. Peek, not full:
-             * the route has just been drawn, so it reports the total while
-             * leaving the map visible behind it.
-             */
-            if (isDesktop) {
-              const otherEmpty = pickingEndpoint === 'from' ? !routePair.toId : !routePair.fromId
-              const next = pickingEndpoint === 'from' ? 'to' : 'from'
-              setPickingEndpoint(otherEmpty ? next : null)
-              if (otherEmpty) fareQuery.aimPickerAt(next === 'from' ? 'origin' : 'destination')
-            } else {
-              setPickingEndpoint(null)
-              openFareSheet('peek')
-            }
+            // The OTW card is the answer, on desktop as on the phone.
+            setPickingEndpoint(null)
+            openFareSheet('peek')
             // No station sheet, no spotlight, no flyTo — the route's fit flight
             // owns the camera from here.
             return false
@@ -3295,8 +3275,13 @@ export default function MapPage() {
             */}
               <div className="relative z-10">
                 <MapRailPill
-                  endpoints={railEndpoints}
-                  hasPair={!!(routePair.fromId && routePair.toId)}
+                  // Always idle: OTW opens the card (MapFareSheet), as on the phone.
+                  endpoints={IDLE_ENDPOINTS}
+                  hasPair={false}
+                  onOtw={() => {
+                    haptic()
+                    openFareSheet('full')
+                  }}
                   // The selected journey, so the card agrees with the corridor drawn
                   // behind it rather than with whichever route the API listed first.
                   // It also signs each endpoint row with the line ridden there.
@@ -3304,7 +3289,7 @@ export default function MapPage() {
                   journey={activeJourney}
                   hasError={!!fareError}
                   isLoading={fareLoading}
-                  picking={pickingEndpoint}
+                  picking={null}
                   /*
                * Gated on the resolved stations, not routePair's raw ids:
                * handleSwap commits the two RESOLVED endpoints, so a pair whose
@@ -3361,6 +3346,21 @@ export default function MapPage() {
                   pairToId={fareQuery.pairToId}
                 />
               </div>
+              {/* The drawn route under the search row while no card is open; a click reopens the OTW card. */}
+              {routePair.fromId && routePair.toId && !pickingEndpoint && !railSearching && (
+                <MapFareChip
+                  docked="desktop"
+                  endpoints={railEndpoints}
+                  journey={activeJourney}
+                  hasError={!!fareError}
+                  isLoading={fareLoading}
+                  onOpen={() => {
+                    haptic()
+                    openFareSheet('full')
+                  }}
+                  onClear={clearRoute}
+                />
+              )}
               {/*
             * The drawn route's legs, under the card that names its ends.
             *
@@ -3373,18 +3373,6 @@ export default function MapPage() {
             * so editing criteria does not blink the legs out and drop the
             * column's height — the overlay behind it keeps drawing too.
             */}
-              {activeJourney && !pickingEndpoint && (
-                <MapTripCard
-                  journeys={journeys}
-                  selectedIndex={selectedJourney}
-                  onSelectIndex={setSelectedJourney}
-                  open={!tripCollapsed}
-                  onCollapse={() => {
-                    haptic()
-                    setTripCollapsed(true)
-                  }}
-                />
-              )}
             </div>
           </div>
         )}
@@ -3404,13 +3392,8 @@ export default function MapPage() {
 
         {/* Endpoint-pick prompt. A mode indicator, so like the close button it
           ignores `chromeVisible` — the user must always see the map is in a
-          different state and have a way out of it.
-
-          Phones only. On desktop the rail's armed field is the indicator: it
-          says which end is being filled, in the place the rider is already
-          looking, and a second banner floating over the map would be the same
-          sentence twice. */}
-        {!isDesktop && pickingEndpoint && (
+          different state and have a way out of it. */}
+        {pickingEndpoint && (
           <div className="map-chrome-enter absolute inset-x-4 top-16 z-map-chrome flex justify-center pointer-events-none">
             <div className="pointer-events-auto rounded-full bg-white/90 backdrop-blur shadow-lg pl-4 pr-1.5 py-1.5 flex items-center gap-2">
               <span className="font-bold text-sm text-slate-800 truncate">
@@ -3809,10 +3792,7 @@ export default function MapPage() {
         )}
 
         {/* Closed-only: the sheet header carries the same total, and at peek the
-          sheet sits exactly where the chip does.
-
-          Phones only — on desktop the rail pill grows into the same summary, in
-          the column the rider's eye is already on. */}
+          sheet sits exactly where the chip does. */}
         {chipShown && (
           <MapFareChip
           // The same resolved pair the desktop rail card names, so both form
@@ -3927,12 +3907,7 @@ export default function MapPage() {
             externalDragRef={externalDragRef}
             onFrame={handleFareFrame}
             query={fareQuery}
-            /*
-           * Phones only, now — every remaining opener is behind a !isDesktop
-           * branch, because desktop's rail column carries the criteria, the
-           * options, the share and the /fare link itself. The sheet is still the
-           * whole fare surface here, where there is no rail to move any of it to.
-           */
+            // The whole OTW surface on both: a sheet on phones, the floating card on desktop (the rail's OTW opens it).
             // Selection is the map's, not the card's: see where it is declared.
             selectedIndex={selectedJourney}
             onSelectIndex={setSelectedJourney}

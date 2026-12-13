@@ -2,6 +2,7 @@ import { useMemo, useRef, type MutableRefObject, type ReactNode } from 'react'
 import { ArrowSquareOutIcon, XIcon } from '@phosphor-icons/react'
 import { Link } from 'react-router'
 import { buildFarePath } from 'utils/fare-url'
+import { lineInk } from 'utils/oklch'
 import { useIsDesktop } from '~/hooks/is-desktop'
 import { useSheetSnap, type ExternalDrag } from './bottom-sheet'
 import DetailSurface from './detail-surface'
@@ -137,7 +138,8 @@ export default function MapFareSheet({
       onClose={onClose}
       ariaLabel="Cek tarif"
       headerDivider={false}
-      floatingHeader={docked ? { tints: floatingTints.length ? floatingTints : BRAND_TINT } : undefined}
+      // Desktop floats too (SidePane's aura card); only the phone docks save/share and becomes a page.
+      floatingHeader={floatingTints ? { tints: floatingTints.length ? floatingTints : BRAND_TINT } : undefined}
       onFloatingHeaderHeight={onFloatingHeaderHeight}
       dock={hasDock
         ? (
@@ -149,6 +151,20 @@ export default function MapFareSheet({
         : undefined}
       header={(close) => {
         closeRef.current = close
+        if (isDesktop && floatingTints) {
+          return (
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="flex-1 min-w-0 font-bold text-3xl truncate" style={{ color: lineInk(floatingTints.length ? floatingTints : BRAND_TINT) ?? undefined }}>OTW</h2>
+              <div className="flex gap-1 shrink-0 -mr-2">
+                {save(HEADER_BUTTON)}
+                {share(HEADER_BUTTON)}
+                <button type="button" onClick={close} aria-label="Tutup cek tarif" className={HEADER_BUTTON}>
+                  <XIcon weight="bold" className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+          )
+        }
         return docked
           ? (
               <div className="flex items-center justify-between gap-3">
@@ -192,7 +208,7 @@ export default function MapFareSheet({
                 query={query}
                 selectedIndex={selectedIndex}
                 onSelectIndex={onSelectIndex}
-                empty={docked ? <OtwShortcuts query={query} onPickOnMap={pickOnMap} /> : undefined}
+                empty={floatingTints ? <OtwShortcuts query={query} onPickOnMap={pickOnMap} /> : undefined}
                 // Docked, dragging up is the page.
                 footer={farePath && !docked
                   ? (
