@@ -357,7 +357,8 @@ app.get(
       // No criteria and no labels: findRoute produces neither, and a single
       // answer has nothing to be labelled against anyway.
       const plan = timing.measureSync('plan', () => planJourney(rawLegs, null, [], context))
-      const namer = await hydrate(plan.stationIds)
+      // The asked-for ends too: a route may end at a place-equivalent member.
+      const namer = await hydrate([...new Set([fromId, toId, ...plan.stationIds])])
       const journey = timing.measureSync('assemble', () => assembleJourney(plan, namer, context))
 
       return {

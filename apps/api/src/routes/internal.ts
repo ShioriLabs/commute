@@ -306,7 +306,9 @@ app.get('/trips/:from/:to', async c => handleJourneyRequest<TripResult>(c, getRo
      * `/stations`, so this answer is the only place their coordinates reach it.
      */
     const [namer, exitsOf] = await Promise.all([
-      hydrate([...new Set(plans.flatMap(p => p.stationIds))], { coordinates: true }),
+      // The asked-for ends too: an answer may end at a place-equivalent member
+      // (TJ Kota for KCI-JAKK) and never pass the station the title names.
+      hydrate([...new Set([fromId, toId, ...plans.flatMap(p => p.stationIds)])], { coordinates: true }),
       transferExits()
     ])
 
