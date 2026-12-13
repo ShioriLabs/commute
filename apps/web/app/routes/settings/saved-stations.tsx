@@ -1,12 +1,15 @@
 import { OPERATORS } from '@commute/constants'
-import { ArrowRightIcon, CaretDownIcon, CaretLeftIcon, CaretUpIcon, PushPinIcon, PushPinSlashIcon } from '@phosphor-icons/react'
+import { ArrowCircleRightIcon, CaretDownIcon, CaretUpIcon, MinusCircleIcon } from '@phosphor-icons/react'
 import type { StandardResponse } from '@schema/response'
 import type { Station } from '@commute/schemas'
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, type ReactNode } from 'react'
 import useSWR from 'swr'
 import { fetcher } from 'utils/fetcher'
 import { entryKey, isSavedRoute, moveEntry, readSavedEntries, writeSavedEntries, type SavedEntry, type SavedRoute } from 'utils/saved-stations'
 import { useSearchables } from '~/hooks/use-searchables'
+import BackTitlePage from '~/components/back-title-page'
+import { StationRoundels, useStationLines } from '~/components/station-roundels'
+import { splitSponsor } from 'utils/labels'
 
 export function meta() {
   return [
@@ -15,8 +18,8 @@ export function meta() {
   ]
 }
 
-interface SavedStationItemProps {
-  stationId: string
+interface ItemProps {
+  id: string
   isSaved: boolean
   onSaveButtonClick: (id: string) => void
   // Ends of the list disable the matching chevron rather than wrapping around.
@@ -31,154 +34,136 @@ interface SavedStationObject {
   isSaved: boolean
 }
 
-function SavedStationItem({ stationId, isSaved, onSaveButtonClick, isFirst, isLast, onMove }: SavedStationItemProps) {
-  const [operator, code] = stationId.split(/-/g)
-  const station = useSWR<StandardResponse<Station>>(new URL(`/stations/${operator}/${code}`, import.meta.env.VITE_API_BASE_URL).href, fetcher)
+const operatorName = (operator?: string) => (operator ? (OPERATORS as Record<string, { name: string }>)[operator]?.name ?? operator : '')
 
-  const handleSaveStationButton = useCallback(() => {
-    onSaveButtonClick(stationId)
-  }, [stationId, onSaveButtonClick])
-
-  if (station.isLoading) {
-    return (
-      <li className="animate-pulse">
-        <article className="px-8 py-4 flex items-center gap-4 justify-between">
-          <div>
-            <div className="h-4 w-64 bg-slate-200 rounded" />
-            <div className="h-3 w-32 mt-1 bg-slate-200 rounded" />
-          </div>
-          <div className="w-6 h-6 bg-slate-200 rounded" />
-        </article>
-      </li>
-    )
-  }
-
-  if (station.error || station.data === undefined || station.data.data === undefined) {
-    return null
-  }
-
+function RowSkeleton() {
   return (
-    <li>
-      <article className="px-8 py-4 flex items-center gap-4 justify-between">
-        <div>
-          <h1 className="font-semibold text-lg flex">
-            { station.data.data.name }
-          </h1>
-          <h2 className="font-semibold text-sm text-slate-700">
-            {OPERATORS[station.data.data.operator]?.name ?? station.data.data.operator}
-          </h2>
-        </div>
-        <ItemControls name={station.data.data.name} id={stationId} isSaved={isSaved} isFirst={isFirst} isLast={isLast} onMove={onMove} onToggle={handleSaveStationButton} />
-      </article>
+    <li className="animate-pulse pl-4 pr-2 py-3 flex items-center gap-3">
+      <div className="flex-1">
+        <div className="h-4 w-40 bg-slate-200 rounded" />
+        <div className="h-3 w-24 mt-1.5 bg-slate-200 rounded" />
+      </div>
+      <div className="w-6 h-6 bg-slate-200 rounded-full" />
     </li>
   )
 }
 
-// Reorder chevrons and the pin, shared by station and route rows. Ends of the
-// list disable the matching chevron rather than wrapping around.
-function ItemControls({ name, id, isSaved, isFirst, isLast, onMove, onToggle }: {
-  name: string
-  id: string
-  isSaved: boolean
-  isFirst: boolean
-  isLast: boolean
-  onMove: (id: string, offset: -1 | 1) => void
-  onToggle: () => void
+// One row: the text, then reorder chevrons and remove. A removed row turns into
+// an undo line until the page is left.
+function ItemRow({ label, removedLabel, id, isSaved, isFirst, isLast, onMove, onSaveButtonClick, children }: ItemProps & {
+  label: string
+  removedLabel: string
+  children: ReactNode
 }) {
+  if (!isSaved) {
+    return (
+      <li className="pl-4 pr-2 py-3 flex items-center gap-3 min-h-16">
+        <span className="flex-1 min-w-0 truncate text-sm font-semibold text-slate-500">{`${removedLabel} dihapus`}</span>
+        <button
+          type="button"
+          onClick={() => onSaveButtonClick(id)}
+          aria-label={`Urungkan hapus ${label}`}
+          className="px-2 h-9 shrink-0 text-sm font-bold text-[#F55875] cursor-pointer"
+        >
+          Urungkan
+        </button>
+      </li>
+    )
+  }
   return (
-    <div className="flex items-center gap-1 shrink-0">
+    <li className="pl-4 pr-2 py-3 flex items-center gap-3 min-h-16">
+      {children}
+      <div className="flex flex-col shrink-0 -my-1">
+        <button
+          type="button"
+          onClick={() => onMove(id, -1)}
+          disabled={isFirst}
+          aria-label={`Naikkan ${label}`}
+          className="w-8 h-6 flex items-center justify-center text-slate-500 cursor-pointer disabled:cursor-default disabled:text-slate-300"
+        >
+          <CaretUpIcon weight="bold" className="w-5 h-5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => onMove(id, 1)}
+          disabled={isLast}
+          aria-label={`Turunkan ${label}`}
+          className="w-8 h-6 flex items-center justify-center text-slate-500 cursor-pointer disabled:cursor-default disabled:text-slate-300"
+        >
+          <CaretDownIcon weight="bold" className="w-5 h-5" />
+        </button>
+      </div>
       <button
         type="button"
-        onClick={() => onMove(id, -1)}
-        disabled={isFirst}
-        aria-label={`Naikkan ${name}`}
-        className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer disabled:cursor-default disabled:text-slate-300"
+        onClick={() => onSaveButtonClick(id)}
+        aria-label={`Hapus ${label}`}
+        className="w-9 h-9 -ml-1 shrink-0 flex items-center justify-center cursor-pointer"
       >
-        <CaretUpIcon weight="bold" className="w-5 h-5" />
+        <MinusCircleIcon weight="fill" className="w-6 h-6 text-red-500" />
       </button>
-      <button
-        type="button"
-        onClick={() => onMove(id, 1)}
-        disabled={isLast}
-        aria-label={`Turunkan ${name}`}
-        className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer disabled:cursor-default disabled:text-slate-300"
-      >
-        <CaretDownIcon weight="bold" className="w-5 h-5" />
-      </button>
-      <button onClick={onToggle} aria-label={isSaved ? `Hapus ${name}` : `Simpan lagi ${name}`} className="ms-2 cursor-pointer">
-        {isSaved
-          ? <PushPinSlashIcon weight="fill" className="w-6 h-6 text-red-400" />
-          : <PushPinIcon weight="fill" className="w-6 h-6" />}
-      </button>
-    </div>
+    </li>
   )
 }
 
-interface SavedRouteItemProps extends Omit<SavedStationItemProps, 'stationId'> {
-  route: SavedRoute
-  id: string
+function SavedStationItem(props: ItemProps) {
+  const [operator, code] = props.id.split(/-/g) as [string, string]
+  const station = useSWR<StandardResponse<Station>>(new URL(`/stations/${operator}/${code}`, import.meta.env.VITE_API_BASE_URL).href, fetcher)
+  const data = station.data?.data
+  const lines = useStationLines(operator, code, data?.lines ?? [])
+
+  if (station.isLoading) return <RowSkeleton />
+  if (station.error || !data) return null
+
+  // The sponsor stays with the name; the operator comes after.
+  const { name, sponsor } = splitSponsor(data.name)
+  return (
+    <ItemRow {...props} label={data.name} removedLabel={name}>
+      <div className="flex-1 min-w-0 flex flex-col">
+        <span className="font-bold text-base leading-5 truncate">{name}</span>
+        {sponsor && <span className="text-xs font-semibold text-slate-600 truncate">{sponsor}</span>}
+        <span className="text-xs font-semibold text-slate-500 truncate">{operatorName(data.operator)}</span>
+      </div>
+      <StationRoundels lines={lines} operator={operator} size="SM" />
+    </ItemRow>
+  )
 }
 
 // Names come from the search index rather than two /stations fetches per row;
 // it is already cached for the search sheet.
-function SavedRouteItem({ route, id, isSaved, onSaveButtonClick, isFirst, isLast, onMove }: SavedRouteItemProps) {
+function SavedRouteItem({ route, ...props }: ItemProps & { route: SavedRoute }) {
   const { searchables, isLoading } = useSearchables()
   const lookup = (stationId: string) => searchables.find(item => item.type === 'STATION' && item.data?.['station-id'] === stationId)
   const from = lookup(route.from)
   const to = lookup(route.to)
-  const operatorName = (operator?: string) => (operator ? (OPERATORS as Record<string, { name: string }>)[operator]?.name ?? operator : '')
-
-  // A pair whose station left the index (a retired stop) still has to be
-  // removable here, so it falls back to its ids instead of loading forever.
-  if (!isLoading && (!from || !to)) {
-    return (
-      <li>
-        <article className="px-8 py-4 flex items-center gap-4 justify-between">
-          <div className="min-w-0">
-            <h1 className="font-semibold text-lg truncate">{`${route.from} → ${route.to}`}</h1>
-            <h2 className="font-semibold text-sm text-slate-700">Stasiun tidak ditemukan</h2>
-          </div>
-          <ItemControls name={`rute ${route.from} ke ${route.to}`} id={id} isSaved={isSaved} isFirst={isFirst} isLast={isLast} onMove={onMove} onToggle={() => onSaveButtonClick(id)} />
-        </article>
-      </li>
-    )
-  }
 
   if (!from || !to) {
+    if (isLoading) return <RowSkeleton />
+    // A pair whose station left the index (a retired stop) still has to be
+    // removable here, so it falls back to its ids instead of loading forever.
+    const fallback = `${route.from} → ${route.to}`
     return (
-      <li className="animate-pulse">
-        <article className="px-8 py-4 flex items-center gap-4 justify-between">
-          <div>
-            <div className="h-4 w-64 bg-slate-200 rounded" />
-            <div className="h-3 w-32 mt-1 bg-slate-200 rounded" />
-          </div>
-          <div className="w-6 h-6 bg-slate-200 rounded" />
-        </article>
-      </li>
+      <ItemRow {...props} label={`rute ${fallback}`} removedLabel={fallback}>
+        <div className="flex-1 min-w-0 flex flex-col">
+          <span className="font-bold text-base leading-5 truncate">{fallback}</span>
+          <span className="text-xs font-semibold text-slate-500">Stasiun tidak ditemukan</span>
+        </div>
+      </ItemRow>
     )
   }
 
-  const fromOperator = from.type === 'STATION' ? from.operator : undefined
-  const toOperator = to.type === 'STATION' ? to.operator : undefined
-  const operators = fromOperator === toOperator
-    ? operatorName(fromOperator)
-    : `${operatorName(fromOperator)} · ${operatorName(toOperator)}`
-  const name = `rute ${from.title} ke ${to.title}`
-
+  const fromName = splitSponsor(from.title).name
+  const toName = splitSponsor(to.title).name
   return (
-    <li>
-      <article className="px-8 py-4 flex items-center gap-4 justify-between">
-        <div className="min-w-0">
-          <h1 className="font-semibold text-lg flex items-center gap-2 min-w-0">
-            <span className="truncate">{from.title}</span>
-            <ArrowRightIcon weight="bold" className="w-4 h-4 shrink-0" />
-            <span className="truncate">{to.title}</span>
-          </h1>
-          <h2 className="font-semibold text-sm text-slate-700">{operators}</h2>
-        </div>
-        <ItemControls name={name} id={id} isSaved={isSaved} isFirst={isFirst} isLast={isLast} onMove={onMove} onToggle={() => onSaveButtonClick(id)} />
-      </article>
-    </li>
+    <ItemRow {...props} label={`rute ${from.title} ke ${to.title}`} removedLabel={`${fromName} → ${toName}`}>
+      <div className="flex-1 min-w-0 flex flex-col">
+        <span className="font-bold text-base leading-5 truncate">{fromName}</span>
+        <span className="flex items-center gap-1.5 font-bold text-base leading-5 min-w-0">
+          <ArrowCircleRightIcon weight="fill" aria-hidden className="w-5 h-5 shrink-0 text-[#F55875]" />
+          <span className="truncate">{toName}</span>
+        </span>
+        <span className="text-xs font-semibold text-slate-500">Rute</span>
+      </div>
+    </ItemRow>
   )
 }
 
@@ -223,60 +208,39 @@ export default function SavedStationsSettingsPage() {
   }
 
   return (
-    <main className="bg-white w-full h-full min-h-screen overflow-y-auto pb-4">
-      <div className="p-8 pb-4 sticky top-0 max-w-3xl mx-auto bg-white">
-        <div className="flex gap-3 items-center -ml-2">
-          <button
-            aria-label="Kembali"
-            className="rounded-full leading-0 flex items-center justify-center w-8 h-8 cursor-pointer"
-            onClick={() => history.back()}
-          >
-            <CaretLeftIcon weight="bold" className="w-6 h-6" />
-          </button>
-          <h1 className="font-bold text-2xl">Stasiun & Rute Disimpan</h1>
+    <main className="bg-white w-full min-h-screen pb-8">
+      <BackTitlePage title="Disimpan" onBack={() => history.back()}>
+        <div className="max-w-3xl mx-auto">
+          {!isReady
+            ? (
+                <div className="flex items-center justify-center p-8">
+                  <div className="rounded-full border-4 border-slate-600 border-t-transparent w-12 h-12 m-auto animate-spin" aria-label="Memuat data..." />
+                </div>
+              )
+            : stations.length > 0
+              ? (
+                  <>
+                    <ul className="mx-4 rounded-2xl bg-stone-100 divide-y divide-white">
+                      {stations.map((station, index) => {
+                        const props = {
+                          id: station.id,
+                          isSaved: station.isSaved,
+                          onSaveButtonClick: handleSaveStationButton,
+                          isFirst: index === 0,
+                          isLast: index === stations.length - 1,
+                          onMove: handleMove
+                        }
+                        return isSavedRoute(station.entry)
+                          ? <SavedRouteItem key={station.id} route={station.entry} {...props} />
+                          : <SavedStationItem key={station.id} {...props} />
+                      })}
+                    </ul>
+                    <p className="px-8 pt-4 text-xs text-slate-500">Perubahan disimpan waktu kamu keluar dari halaman ini</p>
+                  </>
+                )
+              : <p className="px-8 py-4 text-sm font-semibold text-slate-500">Tidak ada stasiun atau rute disimpan</p>}
         </div>
-        <h2 className="mt-4 text-sm">Perubahan pada stasiun dan rute di bawah ini akan disimpan pada saat meninggalkan halaman ini</h2>
-      </div>
-      {!isReady
-        ? (
-            <div className="flex items-center justify-center mt-4 p-8 max-w-3xl mx-auto">
-              <div className="rounded-full border-4 border-slate-600 border-t-transparent w-12 h-12 m-auto animate-spin" aria-label="Memuat data..." />
-            </div>
-          )
-        : (
-            <ul className="max-w-3xl mx-auto">
-              {stations.length > 0
-                ? (
-                    stations.map((station, index) => isSavedRoute(station.entry)
-                      ? (
-                          <SavedRouteItem
-                            route={station.entry}
-                            id={station.id}
-                            key={station.id}
-                            onSaveButtonClick={handleSaveStationButton}
-                            isSaved={station.isSaved}
-                            isFirst={index === 0}
-                            isLast={index === stations.length - 1}
-                            onMove={handleMove}
-                          />
-                        )
-                      : (
-                          <SavedStationItem
-                            stationId={station.id}
-                            key={station.id}
-                            onSaveButtonClick={handleSaveStationButton}
-                            isSaved={station.isSaved}
-                            isFirst={index === 0}
-                            isLast={index === stations.length - 1}
-                            onMove={handleMove}
-                          />
-                        ))
-                  )
-                : (
-                    <li className="px-8 py-4 font-bold">Tidak ada stasiun atau rute disimpan</li>
-                  )}
-            </ul>
-          )}
+      </BackTitlePage>
     </main>
   )
 }
