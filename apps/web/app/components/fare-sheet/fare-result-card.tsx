@@ -1,4 +1,4 @@
-import type { FareJourney, FareJourneyLabel, FareResult, FareResultLeg, FareResultRideLeg, FareResultTransferLeg, TripResult } from '@commute/schemas'
+import type { FareJourneyDeparture, FareJourney, FareJourneyLabel, FareResult, FareResultLeg, FareResultRideLeg, FareResultTransferLeg, TripResult } from '@commute/schemas'
 import { OPERATORS, type Operator } from '@commute/constants'
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from 'react'
 import { ArmchairIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, CoinsIcon, LightningIcon, MoonIcon, PersonSimpleWalkIcon, TicketIcon } from '@phosphor-icons/react'
@@ -824,14 +824,22 @@ function TokenLegend({ journeys }: { journeys: FareJourney[] }) {
  * boards and the later trains, after Citymapper; transfers and the "why"
  * tokens at the foot. Counts and the route bar live on the detail page.
  */
-function JourneyOptionRow({ journey, onSelect }: { journey: FareJourney, onSelect: () => void }) {
+export function JourneyOptionRow({ journey, onSelect, departures }: {
+  journey: FareJourney
+  onSelect: () => void
+  // Live boardings, soonest first (home's saved routes): the answer is cached per
+  // slot, so the journey's own train may have left; lead with [0] instead.
+  departures?: readonly FareJourneyDeparture[]
+}) {
   const now = useClock()
   const labels = sortJourneyLabels(journey.labels)
   const lastTrain = isLastTrain(journey)
   const rides = journey.legs.filter((leg): leg is FareResultRideLeg => leg.type === 'RIDE')
-  const boardsAt = rides.find(leg => leg.departureAt)?.departureAt
-  const duration = boardsAt && journey.arrivalAt
-    ? formatDuration(boardsAt, journey.arrivalAt)
+  const live0 = departures?.[0]
+  const boardsAt = live0?.departureAt ?? rides.find(leg => leg.departureAt)?.departureAt
+  const arrivalAt = live0 ? live0.arrivalAt : journey.arrivalAt
+  const duration = boardsAt && arrivalAt
+    ? formatDuration(boardsAt, arrivalAt)
     : estimatedDurationOf(journey)
   const fareText = journey.totalFare !== null ? formatRupiah(journey.totalFare) : null
   const minutesAway = boardsAt ? Math.floor((Date.parse(boardsAt) - now) / 60000) : null
@@ -839,7 +847,7 @@ function JourneyOptionRow({ journey, onSelect }: { journey: FareJourney, onSelec
   const lead = boardsAt
     ? (minutesAway! <= 0 ? 'Sekarang' : live ? `${minutesAway} mnt lagi` : formatClock(boardsAt))
     : duration ?? 'Tanpa jadwal'
-  const later = (journey.moreDepartures ?? []).slice(0, 2).map(departure => formatClock(departure.departureAt))
+  const later = (departures ? departures.slice(1) : journey.moreDepartures ?? []).slice(0, 2).map(departure => formatClock(departure.departureAt))
   const from = rides[0]?.from.name
 
   return (
@@ -860,11 +868,11 @@ function JourneyOptionRow({ journey, onSelect }: { journey: FareJourney, onSelec
                   <>
                     <span className="figure tabular-nums">
                       {formatClock(boardsAt)}
-                      {journey.arrivalAt
+                      {arrivalAt
                         ? (
                             <>
                               <span className="text-slate-400">{' → '}</span>
-                              {formatClock(journey.arrivalAt)}
+                              {formatClock(arrivalAt)}
                             </>
                           )
                         : null}
@@ -874,7 +882,7 @@ function JourneyOptionRow({ journey, onSelect }: { journey: FareJourney, onSelec
                 )
               : boardsAt
                 // The lead is already the clock: say when it lands instead.
-                ? [journey.arrivalAt ? `tiba ${formatClock(journey.arrivalAt)}` : null, duration].filter(Boolean).join(' · ')
+                ? [arrivalAt ? `tiba ${formatClock(arrivalAt)}` : null, duration].filter(Boolean).join(' · ')
                 : duration ? 'Bus tanpa jadwal, perkiraan' : 'Bus tanpa jadwal'}
           </p>
         </div>
@@ -888,7 +896,8 @@ function JourneyOptionRow({ journey, onSelect }: { journey: FareJourney, onSelec
         : null}
       <div className="mt-2 flex items-center gap-2">
         <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 text-white px-2 py-0.5 text-[11px] font-bold">
-          <TransferIcon className="w-3 h-3" />
+          {/* White badge on the dark chip: the arrows take the chip's colour. */}
+          <TransferIcon className="w-3 h-3" arrowsClassName="text-slate-800" />
           {journey.transferCount === 0 ? 'Langsung' : `${journey.transferCount}× pindah`}
         </span>
         <span className="ml-auto flex items-center gap-1">

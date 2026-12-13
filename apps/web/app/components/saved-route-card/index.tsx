@@ -1,26 +1,23 @@
 import type { FareJourney, FareResult, FareResultRideLeg, TripResult } from '@commute/schemas'
 import type { StandardResponse } from '@schema/response'
-import { ArrowCircleRightIcon, ArrowRightIcon, CaretRightIcon } from '@phosphor-icons/react'
+import { ArrowCircleRightIcon, CaretRightIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import useSWR from 'swr'
 import { fetcher } from 'utils/fetcher'
 import { FARE_SWR_CONFIG, tripApiUrl } from 'utils/fare-api'
 import { readFareCriteria } from 'utils/fare-criteria'
 import { DEPARTURE_SLOT_MINUTES, formatDepartureLabel } from 'utils/departure-time'
-import { getTintFromColor } from 'utils/colors'
-import { formatClock, formatDuration, formatRupiah } from 'utils/format'
+import { formatClock } from 'utils/format'
 import { boardingClock, journeyKey } from 'utils/journey-key'
-import LineRoundel from '~/components/line-roundel'
 import { LINE_COLOR_FALLBACK } from '~/components/transit-geometry'
-import { estimatedDurationOf, journeysOf } from '~/components/fare-sheet/journeys'
-import { WalkChip } from '~/components/fare-sheet/route-bar'
-import { routeBarSegments } from '~/components/fare-sheet/route-bar-segments'
-import { codeOfLineKey, useLines } from '~/hooks/use-lines'
+import { journeysOf } from '~/components/fare-sheet/journeys'
+import { useLines } from '~/hooks/use-lines'
 import { useClock } from '~/hooks/clock'
 import { useNetworkStatus } from '~/hooks/network'
 import { resumeTimeOf, upcomingJourneys, type UpcomingRow } from './upcoming'
+import { JourneyOptionRow } from '~/components/fare-sheet/fare-result-card'
 import { splitSponsor } from 'utils/labels'
 
 function PairEnd({ name: full }: { name: string }) {
@@ -34,6 +31,8 @@ function PairEnd({ name: full }: { name: string }) {
 }
 
 const MAX_ROWS = 3
+// Rows shown; the rest stay a tap away in Temukan.
+const ROWS_SHOWN = 1
 
 /*
  * Same key as /fare, so a pair checked there is already warm here. The
@@ -60,13 +59,6 @@ function fareUrl(from: string, to: string, journey?: FareJourney, boardsAt?: str
   return `/fare?${params.toString()}`
 }
 
-/*
- * How many of a route's later trains a row names after the one it leads with.
- * Two, like the reference apps: enough to see whether missing this one costs
- * five minutes or twenty, without the row turning into a timetable.
- */
-const NEXT_SHOWN = 2
-
 // Set when the card lives on a surface that handles the pair itself (the map's
 // OTW sheet): its links become buttons that call this instead of leaving for /fare.
 const SelectContext = createContext<(() => void) | null>(null)
@@ -83,134 +75,12 @@ function Target({ to, className, children, ...rest }: { 'to': string, 'className
   return <Link to={to} className={className} {...rest}>{children}</Link>
 }
 
-function JourneyRow({ row: { journey, departures }, from, to, tint }: { row: UpcomingRow, from: string, to: string, tint: string }) {
-  const { line: lookupLine } = useLines()
-  const rides = journey.legs.filter((leg): leg is FareResultRideLeg => leg.type === 'RIDE')
-  const segments = routeBarSegments(journey.legs, (leg) => {
-    const code = codeOfLineKey(leg.line)
-    const line = lookupLine(leg.line)
-    return [{ code, name: line?.name ?? code, color: line?.colorCode ?? LINE_COLOR_FALLBACK }]
-  })
-  /*
-   * The soonest train still to come, which is the route's own unless that one
-   * has left while the body was held — then the next one riding along with it,
-   * with that train's own arrival.
-   */
-  const lead = departures[0]
-  const boardsAt = lead?.departureAt ?? null
-  const arrivalAt = lead?.arrivalAt
-  // Published, or else the ±-marked TransJakarta estimate counted the same way.
-  const duration = boardsAt && arrivalAt ? formatDuration(boardsAt, arrivalAt) : estimatedDurationOf(journey)
-  const next = departures.slice(1, 1 + NEXT_SHOWN)
-  const headsign = rides[0]?.headsign ?? null
-  const lastTrain = rides.some(leg => leg.lastService)
-
-  /*
-   * The figures on the right sit on the line they belong to rather than
-   * centred on the row: the duration beside the clock it is measured from, the
-   * fare beneath it. A row with neither a published nor an estimated duration
-   * has nothing for that slot, so the fare moves up to
-   * the headline's line instead of floating beside an empty one.
-   */
-  const fare = journey.totalFare !== null ? formatRupiah(journey.totalFare) : null
-  const headlineFigure = duration ?? fare
-  const secondFigure = duration ? fare : null
-  /*
-   * Last train and later trains never meet — the last has nothing after it —
-   * so they share one line. The last train wins it, because it changes what a
-   * rider does. No change count or headsign: the roundels already say how many
-   * vehicles and which lines, and the row is about when.
-   */
-  const nextLine = next.length > 0
-    ? (
-        <span className="figure text-xs font-semibold text-slate-500 tabular-nums truncate">
-          {`berikutnya ${next.map(departure => formatClock(departure.departureAt)).join(', ')}`}
-        </span>
-      )
-    : null
-  const secondLine = lastTrain
-    ? <span className="text-xs font-semibold text-amber-700 truncate">Kereta terakhir</span>
-    : nextLine
-
-  return (
-    <li className="border-t first:border-t-0" style={{ borderTopColor: tint }}>
-      <Target to={fareUrl(from, to, journey, boardsAt ?? undefined)} className="px-4 py-3 flex flex-col">
-        {/*
-          * The lines ride above the clock rather than beside it: beside, a
-          * three-leg row pushed the times inward and every row started at a
-          * different x, so the clocks no longer lined up down the card.
-          */}
-        {/*
-          * Built by the route bar's own segmenter, so a walk between two rides
-          * gets the same chip there and here — two roundels side by side hid
-          * that the change is a 300 m walk. A change made on one platform has
-          * no transfer leg and so no chip, and a walk before the first ride or
-          * after the last is dropped, as the bar drops it.
-          */}
-        <span className="flex items-center gap-1 mb-1">
-          {segments.map((segment, index) => segment.kind === 'WALK'
-            ? <WalkChip key={index} distanceM={segment.distanceM} />
-            : (
-                <LineRoundel
-                  key={index}
-                  size="SM"
-                  operator={segment.operator}
-                  code={segment.code}
-                  color={segment.colors[0] as `#${string}`}
-                />
-              ))}
-        </span>
-        <span className="flex items-baseline justify-between gap-3">
-          {boardsAt
-            ? (
-                <span className="figure text-lg font-bold tabular-nums leading-tight inline-flex items-center gap-1.5">
-                  {formatClock(boardsAt)}
-                  {arrivalAt
-                    ? (
-                        <>
-                          {/* An icon rather than a "→" glyph, which sits on the
-                            * font's own baseline and read low beside the digits. */}
-                          <ArrowRightIcon weight="bold" className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-label="sampai" />
-                          {formatClock(arrivalAt)}
-                        </>
-                      )
-                    : null}
-                </span>
-              )
-            : (
-                <span className="text-base font-bold leading-tight truncate">
-                  {headsign ? `Arah ${headsign}` : 'Jadwal tidak tersedia'}
-                </span>
-              )}
-          {headlineFigure
-            ? (
-                <span className={clsx('figure shrink-0 tabular-nums', duration ? 'text-sm font-bold' : 'text-xs font-semibold text-slate-500')}>
-                  {headlineFigure}
-                </span>
-              )
-            : null}
-        </span>
-        {secondLine || secondFigure
-          ? (
-              <span className="flex items-baseline justify-between gap-3">
-                {secondLine ?? <span />}
-                {secondFigure
-                  ? <span className="figure shrink-0 text-xs font-semibold text-slate-500 tabular-nums">{secondFigure}</span>
-                  : null}
-              </span>
-            )
-          : null}
-      </Target>
-    </li>
-  )
-}
-
 /*
  * A saved Dari→Ke pair on home: the next few boardings and nothing else.
  *
- * Dressed like a LineCard (heavy top rule, tinted body) so the two read as one
- * list, with the colour taken from the line the soonest row boards on. Each row
- * opens /fare on that exact route via its `?j=` key.
+ * The soonest route as Temukan's own option row (a route is not a line, so not
+ * a LineCard), leading with its next live boarding. It opens /fare on that
+ * exact route via its `?j=` key.
  */
 // `flush`: the host already pads to the box margin (the OTW sheet), so the box
 // drops its own and the title stays on the text column, unstuck.
@@ -242,7 +112,10 @@ export default function SavedRouteCard({ from, to, onSelect, flush = false }: { 
   const lead = shownRows[0]?.journey ?? (result ? journeysOf(result).find(journey => journey.resumesAt) : undefined)
   const firstRide = lead?.legs.find((leg): leg is FareResultRideLeg => leg.type === 'RIDE')
   const lineColor = (firstRide && lookupLine(firstRide.line)?.colorCode) ?? LINE_COLOR_FALLBACK
-  const tint = getTintFromColor(lineColor, 0.3)
+  const navigate = useNavigate()
+  const select = (row: UpcomingRow) => onSelect
+    ? onSelect()
+    : navigate(fareUrl(from, to, row.journey, row.departures[0]?.departureAt))
 
   if (trip.isLoading) {
     return (
@@ -297,10 +170,7 @@ export default function SavedRouteCard({ from, to, onSelect, flush = false }: { 
           desktop this card is one column wide like them rather than spanning
           both. */}
         <div className={clsx('lg:grid lg:grid-cols-2 gap-4', !flush && 'mx-4')}>
-          <div
-            className="rounded-xl shadow-lg border-t-[16px] overflow-hidden"
-            style={{ borderTopColor: lineColor, backgroundColor: getTintFromColor(lineColor, 0.065) }}
-          >
+          <div className="rounded-2xl bg-stone-100 overflow-hidden">
             {shownRows.length > 0
               ? (
                   <>
@@ -312,8 +182,10 @@ export default function SavedRouteCard({ from, to, onSelect, flush = false }: { 
                         )
                       : null}
                     <ul aria-label={`Keberangkatan berikutnya dari ${result.from.name} ke ${result.to.name}`}>
-                      {shownRows.map(row => (
-                        <JourneyRow key={`${journeyKey(row.journey)}@${row.departures[0]?.departureAt ?? ''}`} row={row} from={from} to={to} tint={tint} />
+                      {shownRows.slice(0, ROWS_SHOWN).map(row => (
+                        <li key={`${journeyKey(row.journey)}@${row.departures[0]?.departureAt ?? ''}`}>
+                          <JourneyOptionRow journey={row.journey} departures={row.departures} onSelect={() => select(row)} />
+                        </li>
                       ))}
                     </ul>
                   </>
