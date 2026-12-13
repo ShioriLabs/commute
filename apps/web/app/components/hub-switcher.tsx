@@ -112,9 +112,14 @@ export function useHubSelection(hub: Hub | null, initialMemberId?: string | null
   return { member, sides, multiOperator, selectOperator, selectMember }
 }
 
-function OperatorTile({ member, selected, onSelect }: { member: HubMember, selected: boolean, onSelect: () => void }) {
+/** The mode icon for a member: airport rail gets its own train. */
+export function memberVehicleIcon(member: HubMember): typeof BusIcon {
   const mode = OPERATORS[member.operator as keyof typeof OPERATORS]?.mode as string | undefined
-  const Vehicle = isAirportRail(member) ? TrainRegionalIcon : MODE_ICON[mode ?? ''] ?? TrainIcon
+  return isAirportRail(member) ? TrainRegionalIcon : MODE_ICON[mode ?? ''] ?? TrainIcon
+}
+
+function OperatorTile({ member, selected, onSelect }: { member: HubMember, selected: boolean, onSelect: () => void }) {
+  const Vehicle = memberVehicleIcon(member)
   const heading = headingOf(member)
   const Arrow = heading ? ARROW[heading] : null
   return (
