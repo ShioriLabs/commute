@@ -3,7 +3,7 @@ import { CaretLeftIcon, CaretUpIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
 import type { FareJourney } from '@commute/schemas'
 import { useReducedMotion } from '~/hooks/reduced-motion'
-import { JourneyCardFace, JourneyTimeline } from './fare-sheet/fare-result-card'
+import { JourneyOptionRow, JourneyPage, TokenLegend } from './fare-sheet/fare-result-card'
 import { useJourneyPager } from './fare-sheet/journey-pager'
 
 interface MapTripCardProps {
@@ -185,7 +185,7 @@ export default function MapTripCard({
          * can animate, and its header button plus RideLeg's stop-expanders would
          * otherwise be focusable controls parked off-screen. `inert` covers the
          * whole subtree, which a tabIndex here could not — those buttons belong
-         * to JourneyTimeline.
+         * to the journey page.
          */
         inert={!open}
         className={clsx(
@@ -262,25 +262,20 @@ export default function MapTripCard({
         <div ref={pageFadeRef} className="content-fade">
           {showing === 'options'
             ? (
-                /*
-                 * Opaque, where the detail page is glass.
-                 *
-                 * The plates publish --plate-ground so the route bar's roundels
-                 * can halo against the surface they sit on, and route-bar.tsx
-                 * calls that ring the only thing keeping a filled TJ roundel
-                 * legible on track of its own colour. Over the card's translucent
-                 * white the ring would be a keyline of map artwork, exactly where
-                 * the rider is looking, so the options page gives the plates the
-                 * solid ground their halos assume.
-                 */
+                // Opaque, where the detail page is glass: the rows' roundel halos
+                // (--plate-ground) assume a solid ground, not map artwork.
                 <div
                   className="bg-white px-4 pb-4 border-t border-slate-100 overflow-y-auto overscroll-contain"
                   style={{ maxHeight: bodyMaxH ?? undefined }}
                 >
-                  <ul className="mt-3 flex flex-col gap-2">
+                  {/* The phone's options list, row for row (fare-result-card.tsx). */}
+                  <div className="mt-3">
+                    <TokenLegend journeys={journeys} />
+                  </div>
+                  <ul className="mt-2 rounded-xl border-2 border-stone-200/40 bg-stone-100/80 divide-y-2 divide-stone-200/60 overflow-hidden">
                     {journeys.map((option, index) => (
                       <li key={index}>
-                        <JourneyCardFace
+                        <JourneyOptionRow
                           journey={option}
                           onSelect={() => {
                             onSelectIndex(index)
@@ -295,14 +290,14 @@ export default function MapTripCard({
                 </div>
               )
             : (
-                /* The timeline opens with its own mt-6, which is the spacing it
-                   wants against a heading. Here the head above is already a
-                   heading, so the gap is pulled back to sit under the rule. */
+                // The phone's detail page as is (summary, step cards with the
+                // departure tiles, fare breakdown), keyed by the option so train
+                // picks never carry over to another route.
                 <div
-                  className="px-4 pb-4 border-t border-slate-100 overflow-y-auto overscroll-contain [&>ol]:mt-4"
+                  className="px-4 pb-4 border-t border-slate-100 overflow-y-auto overscroll-contain"
                   style={{ maxHeight: bodyMaxH ?? undefined }}
                 >
-                  <JourneyTimeline legs={journey.legs} rideS={journey.estimate?.rideS} />
+                  <JourneyPage key={selectedIndex} journey={journey} />
                 </div>
               )}
         </div>
