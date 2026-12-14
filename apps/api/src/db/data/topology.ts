@@ -391,11 +391,9 @@ export const TOPOLOGY: LineTopology[] = [
     path: [
       // GAPEKA 2026 (from 2026-12-01): some runs start at Bogor and stop only at
       // Depok Baru before Manggarai, the rest of the Bogor line is run through.
-      // A0X / A0Y are PLACEHOLDERS: KCI has not published numbers for the two
-      // new stops, so MRI..BST keep their existing A01..A06 (matching
-      // stationLines). Replace both here and in stationLines once published.
-      { station: 'BOO', pos: 'A0X' },
-      { station: 'DPB', pos: 'A0Y' },
+      // AB01/AB02 as printed on the 2026-12 FDTJ map (matching stationLines).
+      { station: 'BOO', pos: 'AB02' },
+      { station: 'DPB', pos: 'AB01' },
       { station: 'MRI', pos: 'A01' },
       { station: 'SUDB', pos: 'A02' },
       { station: 'DU', pos: 'A03' },
