@@ -4,3 +4,6 @@
 # React Router
 /.react-router/
 /build/
+
+# a11y audit reports
+/.a11y/
