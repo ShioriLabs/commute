@@ -796,6 +796,85 @@ export const PLATFORM_CODES: Record<string, string> = {
    */
 }
 
+/** Thirds of a train, relative to its direction of travel. See docs/best-car-position.md. */
+export const CarPosition = {
+  FRONT: 1 << 0,
+  MIDDLE: 1 << 1,
+  BACK: 1 << 2
+} as const
+/** 0 = no data, 7 = checked and any car works; both are never sent. */
+export type CarPositionMask = number
+
+export interface CarPositionWindow {
+  /** 'HH:mm', inclusive, on the 03:00 service-day clock. */
+  from: string
+  /** 'HH:mm', exclusive; '03:00' means end of service day. */
+  to: string
+  /** Omitted = every day. */
+  days?: ('WD' | 'SAT' | 'SUN')[]
+  mask: CarPositionMask
+}
+
+export type CarPositionValue = CarPositionMask | CarPositionWindow[]
+
+/**
+ * Where to board, keyed `${alightStationId}:${lineCode}:${prevHopCode}:${target}`
+ * (prev hop is a bare code, like PLATFORM_CODES). Target is an exit id,
+ * `transfer:${lineCode}`, `transfer:${stationId}`, or `*` for any target when no
+ * exact entry exists. Bump API_VERSION on edits.
+ */
+export const CAR_POSITIONS: Record<string, CarPositionValue> = {
+  // Lin Cikarang, Jatinegara to Kranji: middle for any exit, both ways (rider report, untimed for now).
+  'KCI-JNG:C:KLD:*': CarPosition.MIDDLE,
+  'KCI-JNG:C:MTR:*': CarPosition.MIDDLE,
+  'KCI-JNG:C:POK:*': CarPosition.MIDDLE,
+  'KCI-KLD:C:JNG:*': CarPosition.MIDDLE,
+  'KCI-KLD:C:BUA:*': CarPosition.MIDDLE,
+  'KCI-BUA:C:KLD:*': CarPosition.MIDDLE,
+  'KCI-BUA:C:KLDB:*': CarPosition.MIDDLE,
+  'KCI-KLDB:C:BUA:*': CarPosition.MIDDLE,
+  'KCI-KLDB:C:CUK:*': CarPosition.MIDDLE,
+  'KCI-CUK:C:KLDB:*': CarPosition.MIDDLE,
+  'KCI-CUK:C:KRI:*': CarPosition.MIDDLE,
+  'KCI-KRI:C:CUK:*': CarPosition.MIDDLE,
+  'KCI-KRI:C:BKS:*': CarPosition.MIDDLE,
+  // Matraman: middle both ways (rider's recollection, unconfirmed).
+  'KCI-MTR:C:MRI:*': CarPosition.MIDDLE,
+  'KCI-MTR:C:JNG:*': CarPosition.MIDDLE,
+
+  // Sudirman (rider report). SUDB-bound arrives from MRI; MRI-bound from SUDB.
+  'KCI-SUD:C:MRI:KCI-SUD:A': CarPosition.FRONT,
+  'KCI-SUD:C:MRI:KCI-SUD:B': CarPosition.FRONT,
+  'KCI-SUD:C:MRI:KCI-SUD:C': CarPosition.MIDDLE | CarPosition.BACK,
+  'KCI-SUD:C:SUDB:KCI-SUD:A': CarPosition.MIDDLE | CarPosition.BACK,
+  'KCI-SUD:C:SUDB:KCI-SUD:B': CarPosition.MIDDLE | CarPosition.BACK,
+  'KCI-SUD:C:SUDB:KCI-SUD:C': CarPosition.FRONT | CarPosition.MIDDLE,
+
+  // Setiabudi southbound to Exit A: escalators switch at 10:00 (rider report, windows not field-checked).
+  'LRTJBDB-SET:BK:DKA:LRTJBDB-SET:A': [
+    { from: '03:00', to: '10:00', mask: CarPosition.BACK },
+    { from: '10:00', to: '03:00', mask: CarPosition.MIDDLE }
+  ],
+  // Dukuh Atas BSI (terminus, arrivals from SET): A (TJ) and B (JPM/Galunggung) front–middle, C back.
+  'LRTJBDB-DKA:BK:SET:LRTJBDB-DKA:A': CarPosition.FRONT | CarPosition.MIDDLE,
+  'LRTJBDB-DKA:BK:SET:LRTJBDB-DKA:B': CarPosition.FRONT | CarPosition.MIDDLE,
+  'LRTJBDB-DKA:BK:SET:LRTJBDB-DKA:C': CarPosition.BACK,
+  'LRTJBDB-DKA:CB:SET:LRTJBDB-DKA:A': CarPosition.FRONT | CarPosition.MIDDLE,
+  'LRTJBDB-DKA:CB:SET:LRTJBDB-DKA:B': CarPosition.FRONT | CarPosition.MIDDLE,
+  'LRTJBDB-DKA:CB:SET:LRTJBDB-DKA:C': CarPosition.BACK,
+  'LRTJBDB-SET:CB:DKA:LRTJBDB-SET:A': [
+    { from: '03:00', to: '10:00', mask: CarPosition.BACK },
+    { from: '10:00', to: '03:00', mask: CarPosition.MIDDLE }
+  ]
+}
+
+/** The exit a journey ending at the station is assumed to use: the sole exit, or the busiest. */
+export const DEFAULT_EXITS: Record<string, string> = {
+  'LRTJBDB-SET': 'LRTJBDB-SET:A',
+  'KCI-SUD': 'KCI-SUD:B', // the MRT Dukuh Atas side
+  'LRTJBDB-DKA': 'LRTJBDB-DKA:B'
+}
+
 /**
  * Stations promoted into direction labels despite not being interchanges or
  * junctions. Curated, and staying that way: `stations.score` cannot replace it.

@@ -27,6 +27,7 @@ import { lineCodeOf } from 'utils/ids'
 import { hopsOf } from 'utils/merge-walks'
 import type { RuntimesMode } from 'utils/observedFlag'
 import { estimateTjLeg, type RuntimeStatistic, type TjEstimateInputs } from 'utils/observedRuntimes'
+import { carPositionAt, isUsefulMask } from 'utils/car-position'
 
 /** The 3-bit mask the trips carry, for the day the rider is travelling. */
 const dayMaskFor = (at: Date): number => DAY_MASK[serviceDay(at)]
@@ -317,11 +318,11 @@ function continuesAsOf(leg: FareResultLeg, continuesAs: LegTiming['continuesAs']
   return station ? { continuesAs: { tripId: continuesAs.tripId, station } } : {}
 }
 
-/** The wire twin of tsundere's `splitLegsAt`. Each half is one train, so `serviceLines` goes; `platformCode` stays on the first only. */
+/** The wire twin of tsundere's `splitLegsAt`. Each half is one train, so `serviceLines` goes; `platformCode` stays on the first only, the car position on the second. */
 function splitWireLegs(legs: readonly FareResultLeg[], legIndex: number, changeIndex: number, hint: ChangeHint | undefined): FareResultLeg[] {
   const leg = legs[legIndex]!
   if (leg.type !== 'RIDE') return [...legs]
-  const { platformCode, ...base } = leg
+  const { platformCode, carPosition, carPositionFor, carPositionWindows, ...base } = leg
   delete base.serviceLines
   const stops = leg.stops
   const firstM = Math.round(leg.distanceM * changeIndex / (stops.length - 1))
@@ -339,6 +340,9 @@ function splitWireLegs(legs: readonly FareResultLeg[], legIndex: number, changeI
     stops: stops.slice(changeIndex),
     stationCount: stops.length - changeIndex,
     distanceM: leg.distanceM - firstM,
+    ...(carPosition === undefined ? {} : { carPosition }),
+    ...(carPositionFor === undefined ? {} : { carPositionFor }),
+    ...(carPositionWindows === undefined ? {} : { carPositionWindows }),
     ...(hint === undefined ? {} : { changeHint: hint })
   }
   return [...legs.slice(0, legIndex), first, second, ...legs.slice(legIndex + 1)]
@@ -551,6 +555,20 @@ function withEstimate(
   return { journey: { ...journey, estimate: { durationS: median.arrivalS - atS, fromS, rideS } }, sortArrivalS: sortS }
 }
 
+/** Picks each timed leg's car-position window by its arrival; untimed legs keep the windows. */
+export function withCarPositions(journey: FareJourney): FareJourney {
+  if (!journey.legs.some(l => l.type === 'RIDE' && l.carPositionWindows && l.arrivalAt)) return journey
+  return {
+    ...journey,
+    legs: journey.legs.map((leg) => {
+      if (leg.type !== 'RIDE' || !leg.carPositionWindows || !leg.arrivalAt) return leg
+      const { carPositionWindows, carPositionFor, ...rest } = leg
+      const mask = carPositionAt(carPositionWindows, new Date(leg.arrivalAt))
+      return isUsefulMask(mask) ? { ...rest, carPosition: mask, ...(carPositionFor === undefined ? {} : { carPositionFor }) } : rest
+    })
+  }
+}
+
 /** Every journey in a trips answer, timed against the request's own clock. */
 /*
  * One route boarding the same vehicles is one choice. The engine can return a
@@ -582,7 +600,7 @@ export function retimeTrips(
     router,
     context,
     walking
-  )
+  ).map(withCarPositions)
   if (!estimates || estimates.mode === 'off') return { ...result, journeys: relabel(dropRepeatedRows(byArrival(rows))) }
 
   const estimated = rows.map(row => withEstimate(row, router, context, walking, estimates))
