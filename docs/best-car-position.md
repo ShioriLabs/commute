@@ -76,7 +76,11 @@ ${stationId}:${lineCode}:${prevHopCode}:${targetId}
   - a `stationExits.id` (`MRTJ-IST:B`), when the journey ends here or continues on
     foot to a POI;
   - `transfer:${lineCode}` for a same-station line change (`transfer:B`);
-  - `transfer:${stationId}` for a walk to another station (`transfer:TJ-H00047P`).
+  - `transfer:${stationId}` for a walk to another station (`transfer:TJ-H00047P`);
+  - `*` for any target: used when no exact entry exists, for stations where the
+    answer is the same whatever you're heading for (Lin Cikarang, Jatinegara to
+    Kranji: middle, both ways). `carPositionFor` is then the real target if
+    known, or absent.
 
 Example: `KCI-MRI:C:JNG:transfer:A` = at Manggarai, on the Cikarang line arriving
 from Jatinegara, heading for the Soekarno-Hatta airport line → probably `FRONT`.

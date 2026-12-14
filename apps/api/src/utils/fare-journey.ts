@@ -1,4 +1,4 @@
-import { PLATFORM_CODES, type Operator, type FareContext } from '@commute/constants'
+import { CAR_POSITIONS, DEFAULT_EXITS, PLATFORM_CODES, type Operator, type FareContext } from '@commute/constants'
 import type { Criteria, JourneyLabel, RouteLeg } from '@commute/tsundere'
 import type { FareJourney, FareJourneyLabel, FareResultLeg, FareResultLineRef, FareResultStation, OperatorCode } from '@commute/schemas'
 import { calculateTransferFare, resolveCorridorMerges, type CorridorMerge } from 'utils/fare'
@@ -7,6 +7,7 @@ import { computeHeadsignCode } from 'utils/headsign'
 import { findInterliningLineCodes, mergeInterlinedLegs } from 'utils/interlining'
 import { lineKey, stationCodeOf } from 'utils/ids'
 import { mergeConsecutiveWalks } from 'utils/merge-walks'
+import { isUsefulMask } from 'utils/car-position'
 import type { TransferExitResolver } from 'utils/transfer-exits'
 
 /*
@@ -196,6 +197,30 @@ export function assembleJourney(
     return PLATFORM_CODES[`${leg.fromStationId}:${leg.lineCode}:${nextHopCode}`]
   }
 
+  /*
+   * Where to board so the alighting end is right. Windowed entries stay raw here
+   * because this body is cached; retimeTrips picks the window per request.
+   */
+  const carPositionOf = (leg: RouteLeg & { type: 'RIDE' }, index: number) => {
+    const prevHopId = leg.stationIds[leg.stationIds.length - 2]
+    if (!prevHopId) return {}
+    const next = legs[index + 1]
+    // Most specific first: a walk's pinned door (trips only, fee or not) beats the station it leads to.
+    const targets = (!next
+      ? [DEFAULT_EXITS[leg.toStationId]]
+      : next.type === 'RIDE'
+        ? [`transfer:${next.lineCode}`]
+        : [exitsOf?.(next.fromStationId, next.toStationId).fromExit?.id, `transfer:${next.toStationId}`]
+    ).filter((t): t is string => t !== undefined)
+    const prefix = `${leg.toStationId}:${leg.lineCode}:${stationCodeOf(leg.operator, prevHopId)}`
+    const target = targets.find(t => CAR_POSITIONS[`${prefix}:${t}`] !== undefined) ?? targets[0]
+    const value = (target === undefined ? undefined : CAR_POSITIONS[`${prefix}:${target}`]) ?? CAR_POSITIONS[`${prefix}:*`]
+    if (value === undefined) return {}
+    const forTarget = target === undefined ? {} : { carPositionFor: target }
+    if (typeof value === 'number') return isUsefulMask(value) ? { carPosition: value, ...forTarget } : {}
+    return { carPositionWindows: value, ...forTarget }
+  }
+
   const builtLegs: FareResultLeg[] = legs.flatMap((leg, index): FareResultLeg[] => {
     if (leg.type === 'TRANSFER') {
       const merge = corridorMerges.get(index)
@@ -251,7 +276,8 @@ export function assembleJourney(
       headsign: primary.headsign,
       distanceM: leg.distanceM,
       ...(meta.interlined ? { serviceLines } : {}),
-      ...(platform ? { platformCode: platform } : {})
+      ...(platform ? { platformCode: platform } : {}),
+      ...carPositionOf(leg, index)
     }]
   })
 
