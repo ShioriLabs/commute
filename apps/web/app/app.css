@@ -734,7 +734,7 @@ body {
    the inline stagger delay it can no longer consume.
    .map-ripple keeps its fade: it is tap *feedback*, and reduced motion means
    fewer vestibular triggers, not less confirmation that a tap registered. */
-/* A list that changes as you type (the desktop map's search results): rows
+/* Desktop lists (map search results, Temukan in home's pane): rows
    appear in place rather than replaying their entrance on every keystroke. */
 .no-row-entrance .search-result-enter {
   animation: none;

@@ -546,7 +546,7 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
   // reserved gutter the whole sheet shifts sideways each time the list
   // crosses one screen tall on classic-scrollbar platforms.
   return (
-    <section ref={scrollRef} className={clsx('bg-white overflow-y-auto pb-4 scrollbar-gutter-stable', inPane ? 'w-full h-dvh' : 'w-screen h-full')}>
+    <section ref={scrollRef} className={clsx('bg-white overflow-y-auto pb-4 scrollbar-gutter-stable', inPane ? 'w-full h-dvh no-row-entrance' : 'w-screen h-full')}>
       {/* z-index matters twice here. `sticky` alone does not raise an element
           above later siblings, so without one the content below scrolls
           *through* this header. And it has to beat z-[1], not merely have one:
