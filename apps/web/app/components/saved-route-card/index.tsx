@@ -167,7 +167,8 @@ export default function SavedRouteCard({ from, to, onSelect, flush = false }: { 
           </Target>
         </h1>
         <div className={clsx(!flush && 'mx-4')}>
-          <div className="rounded-2xl bg-stone-100 overflow-hidden">
+          {/* Shadowed on home like the line cards beside it; flush inside OTW's tinted boxes. */}
+          <div className={clsx('rounded-2xl bg-stone-100 overflow-hidden', !flush && 'shadow-lg')}>
             {shownRows.length > 0
               ? (
                   <>
