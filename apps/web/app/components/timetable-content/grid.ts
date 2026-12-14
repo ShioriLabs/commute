@@ -79,7 +79,27 @@ export function buildGroups(
       })
     }
   }
-  return groups
+  return disambiguate(groups)
+}
+
+// The via most of a group's departures carry, if any.
+function dominantVia(rows: DepartureRow[]): string | null {
+  const counts = new Map<string, number>()
+  for (const row of rows) if (row.via) counts.set(row.via, (counts.get(row.via) ?? 0) + 1)
+  let best: string | null = null
+  for (const [via, count] of counts) if (best === null || count > counts.get(best)!) best = via
+  return best
+}
+
+// Two tabs of one line under one curated name (the stick's "Kampung Bandan" both ways round the loop) get their via.
+function disambiguate(groups: DirectionGroup[]): DirectionGroup[] {
+  const seen = new Map<string, number>()
+  for (const g of groups) seen.set(`${g.lineKey}|${g.name}`, (seen.get(`${g.lineKey}|${g.name}`) ?? 0) + 1)
+  return groups.map((g) => {
+    if ((seen.get(`${g.lineKey}|${g.name}`) ?? 0) < 2) return g
+    const via = dominantVia(g.rows)
+    return via ? { ...g, name: `${g.name} via ${via}` } : g
+  })
 }
 
 // The curated direction most of the group's departures fall under (same matching as line-card mergeDirections).

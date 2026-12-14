@@ -89,3 +89,22 @@ describe('directionName', () => {
     expect(directionName([row('Lebak Bulus', 1)], ['Lebak Bulus'], [])).toBeNull()
   })
 })
+
+describe('buildGroups', () => {
+  const group = (key: string, via: string) => ({
+    key,
+    label: ['Kampung Bandan'],
+    platformCode: null,
+    destinations: [{ boundFor: 'Kampung Bandan', via, schedules: [['5001', 480], ['5003', 500]] as [string, number][] }]
+  })
+
+  it('adds the via when two tabs of a line share a curated name', () => {
+    const groups = buildGroups([{ line: 'KCI:C', timetable: [group('a', 'Manggarai'), group('b', 'Pasar Senen')] }] as never, new Date(2026, 11, 14), () => undefined, 'CUK')
+    expect(groups.map(g => g.name)).toEqual(['Kampung Bandan via Manggarai', 'Kampung Bandan via Pasar Senen'])
+  })
+
+  it('leaves a unique name alone', () => {
+    const groups = buildGroups([{ line: 'KCI:C', timetable: [group('a', 'Manggarai')] }] as never, new Date(2026, 11, 14), () => undefined, 'CUK')
+    expect(groups.map(g => g.name)).toEqual(['Kampung Bandan'])
+  })
+})
