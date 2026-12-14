@@ -16,6 +16,8 @@
     "build:map-tiles": "tsx scripts/build-map-tiles.ts",
     "build:map-skeleton": "tsx scripts/build-map-skeleton.ts",
     "build:map-lines": "tsx scripts/build-map-lines.ts",
+    "build:label-points": "tsx scripts/build-label-points.ts",
+    "map:update": "tsx scripts/map-update.ts",
     "build:og": "tsx scripts/build-og-images.ts"
   },
   "dependencies": {
@@ -43,8 +45,10 @@
     "@types/node": "^20",
     "@types/react": "^19.0.1",
     "@types/react-dom": "^19.0.1",
+    "mupdf": "^1.28.6",
     "playwright": "^1.49.0",
     "react-router-devtools": "^1.1.10",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4.0.0",
     "tsx": "^4.10.0",
     "typescript": "^5.7.2",
