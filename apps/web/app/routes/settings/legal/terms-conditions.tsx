@@ -1,6 +1,7 @@
 /* eslint-disable @stylistic/jsx-one-expression-per-line */
 import { Link } from 'react-router'
 import BackTitlePage from '~/components/back-title-page'
+import PageMain from '../../../components/page-main'
 
 export function meta() {
   return [
@@ -11,7 +12,7 @@ export function meta() {
 
 export default function TermsConditionsSettingsPage() {
   return (
-    <main className="overflow-x-clip">
+    <PageMain className="overflow-x-clip">
       <article className="bg-white w-full min-h-screen pb-8">
         <BackTitlePage title="Syarat & Ketentuan" onBack={() => history.back()}>
           <div className="mt-8 px-8 text-sm max-w-3xl mx-auto">
@@ -74,6 +75,6 @@ export default function TermsConditionsSettingsPage() {
           </div>
         </BackTitlePage>
       </article>
-    </main>
+    </PageMain>
   )
 }

@@ -51,7 +51,7 @@ export default function TimetablePage({ params }: Route.ComponentProps) {
   )
 
   return (
-    <div className="bg-white w-full min-h-screen" style={{ '--timetable-sticky-top': `${PAGE_BAR_PX}px` } as React.CSSProperties}>
+    <main className="bg-white w-full min-h-screen" style={{ '--timetable-sticky-top': `${PAGE_BAR_PX}px` } as React.CSSProperties}>
       {header.name && <meta name="description" content={stationPageDescription(params.operator, header.name)} />}
       <PageHeader
         tints={lines.map(line => line.colorCode)}
@@ -69,6 +69,6 @@ export default function TimetablePage({ params }: Route.ComponentProps) {
       <div data-nosnippet>
         <TimetableContent operator={params.operator} code={params.code} />
       </div>
-    </div>
+    </main>
   )
 }

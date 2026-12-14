@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import { TrashIcon } from '@phosphor-icons/react'
 import { clearRecentRoutes, clearRecents, readRecentRoutes, readRecents } from 'utils/recents'
 import BackTitlePage from '~/components/back-title-page'
+import PageMain from '../../components/page-main'
 
 export function meta() {
   return [
@@ -127,7 +128,7 @@ export default function ManageDataSettingsPage() {
   }, [setCacheSize])
 
   return (
-    <main className="bg-white w-full min-h-screen pb-8">
+    <PageMain className="bg-white w-full min-h-screen pb-8">
       <BackTitlePage title="Atur Data" onBack={() => history.back()}>
         <div className="max-w-3xl mx-auto">
           <ul className="mx-4 rounded-2xl bg-stone-100 divide-y divide-white overflow-hidden">
@@ -152,6 +153,6 @@ export default function ManageDataSettingsPage() {
           </ul>
         </div>
       </BackTitlePage>
-    </main>
+    </PageMain>
   )
 }

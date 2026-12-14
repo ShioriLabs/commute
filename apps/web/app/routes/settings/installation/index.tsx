@@ -3,6 +3,7 @@ import { CheckCircleIcon, DownloadSimpleIcon, QuestionIcon, XCircleIcon } from '
 import CommuteLogotype from 'public/img/logotype.svg'
 import { useInstall } from '~/contexts/installable'
 import BackTitlePage from '~/components/back-title-page'
+import PageMain from '../../../components/page-main'
 
 export function meta() {
   return [
@@ -24,7 +25,7 @@ export default function InstallationSettingsPage() {
   }
 
   return (
-    <main className="bg-white w-full min-h-screen pb-8">
+    <PageMain className="bg-white w-full min-h-screen pb-8">
       <BackTitlePage title="Instalasi" onBack={() => history.back()}>
         <div className="mt-4 max-w-3xl mx-auto bg-white px-8">
           <img src={CommuteLogotype} className="h-12" alt="Commute" />
@@ -133,6 +134,6 @@ export default function InstallationSettingsPage() {
             : null}
         </div>
       </BackTitlePage>
-    </main>
+    </PageMain>
   )
 }

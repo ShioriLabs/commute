@@ -1,5 +1,6 @@
 import SettingsItem, { SettingsGroup } from '~/components/settings-sheet/settings-item'
 import BackTitlePage from '~/components/back-title-page'
+import PageMain from '../../../components/page-main'
 
 export function meta() {
   return [
@@ -10,7 +11,7 @@ export function meta() {
 
 export default function LegalSettingsPage() {
   return (
-    <main className="bg-white w-full min-h-screen pb-8">
+    <PageMain className="bg-white w-full min-h-screen pb-8">
       <BackTitlePage title="Legal & Atribusi" onBack={() => history.back()}>
         <div className="max-w-3xl mx-auto flex flex-col gap-4">
           <SettingsGroup>
@@ -34,6 +35,6 @@ export default function LegalSettingsPage() {
           </SettingsGroup>
         </div>
       </BackTitlePage>
-    </main>
+    </PageMain>
   )
 }

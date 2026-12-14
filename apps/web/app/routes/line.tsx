@@ -53,7 +53,7 @@ export default function LinePage({ params }: Route.ComponentProps) {
   const handleBackButton = usePageClose('/')
 
   return (
-    <div className="bg-white w-full min-h-screen">
+    <main className="bg-white w-full min-h-screen">
       {detail && <meta name="description" content={linePageDescription(detail.line.name, detail.operator.name, detail.segments.reduce((n, s) => n + s.stations.length, 0))} />}
       <PageHeader
         tints={detail ? [detail.line.colorCode] : []}
@@ -85,6 +85,6 @@ export default function LinePage({ params }: Route.ComponentProps) {
         {/* Keyed per line so branch-view state resets when navigating between lines. */}
         {!isLoading && detail && <LineStrip key={`${params.operator}-${params.lineCode}`} detail={detail} />}
       </div>
-    </div>
+    </main>
   )
 }

@@ -40,7 +40,7 @@ export default function StationPage({ params }: Route.ComponentProps) {
   const lines = useStationLines(params.operator, params.code, header.lines)
 
   return (
-    <div className="bg-white w-full min-h-screen" style={{ '--station-sticky-top': `${PAGE_BAR_PX}px` } as React.CSSProperties}>
+    <main className="bg-white w-full min-h-screen" style={{ '--station-sticky-top': `${PAGE_BAR_PX}px` } as React.CSSProperties}>
       {header.name && <meta name="description" content={stationPageDescription(params.operator, header.name)} />}
       {/* data-nosnippet (in PageHeader): the line badges read as "ALin Soekarno-Hatta" in a snippet. */}
       <PageHeader
@@ -59,6 +59,6 @@ export default function StationPage({ params }: Route.ComponentProps) {
       <div data-nosnippet>
         <StationContent operator={params.operator} code={params.code} densityInHeader />
       </div>
-    </div>
+    </main>
   )
 }

@@ -65,7 +65,7 @@ export default function HubPage({ params }: Route.ComponentProps) {
   const handleBackButton = usePageClose('/')
 
   return (
-    <div className="bg-white w-full min-h-screen" style={{ '--station-sticky-top': `${PAGE_BAR_PX}px` } as React.CSSProperties}>
+    <main className="bg-white w-full min-h-screen" style={{ '--station-sticky-top': `${PAGE_BAR_PX}px` } as React.CSSProperties}>
       {hub?.name && <meta name="description" content={hubPageDescription(hub.name, hub.kind, hub.members.map(m => m.name).filter(Boolean).join(', '))} />}
       <PageHeader
         tints={tints}
@@ -88,6 +88,6 @@ export default function HubPage({ params }: Route.ComponentProps) {
             ? <HubPlaceContent selection={selection} />
             : <HubContent hub={hub} />}
       </div>
-    </div>
+    </main>
   )
 }

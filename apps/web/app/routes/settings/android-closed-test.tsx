@@ -1,5 +1,6 @@
 import { useEffect, useState, type SyntheticEvent } from 'react'
 import BackTitlePage from '~/components/back-title-page'
+import PageMain from '../../components/page-main'
 
 export function meta() {
   return [
@@ -77,7 +78,7 @@ export default function AndroidClosedTestSettingsPage() {
   }, [])
 
   return (
-    <main className="bg-white w-full min-h-screen pb-8">
+    <PageMain className="bg-white w-full min-h-screen pb-8">
       <BackTitlePage title="Closed Test Android" onBack={() => history.back()}>
         <div className="mt-4 max-w-3xl mx-auto bg-white px-8">
           <h2 className="text-lg font-bold text-brand">Bantu kita ngetes Commute di Android</h2>
@@ -103,6 +104,6 @@ export default function AndroidClosedTestSettingsPage() {
           </section>
         </div>
       </BackTitlePage>
-    </main>
+    </PageMain>
   )
 }

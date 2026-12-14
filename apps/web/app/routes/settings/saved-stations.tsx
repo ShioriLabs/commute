@@ -10,6 +10,7 @@ import { useSearchables } from '~/hooks/use-searchables'
 import BackTitlePage from '~/components/back-title-page'
 import { StationRoundels, useStationLines } from '~/components/station-roundels'
 import { splitSponsor } from 'utils/labels'
+import PageMain from '../../components/page-main'
 
 export function meta() {
   return [
@@ -208,7 +209,7 @@ export default function SavedStationsSettingsPage() {
   }
 
   return (
-    <main className="bg-white w-full min-h-screen pb-8">
+    <PageMain className="bg-white w-full min-h-screen pb-8">
       <BackTitlePage title="Disimpan" onBack={() => history.back()}>
         <div className="max-w-3xl mx-auto">
           {!isReady
@@ -241,6 +242,6 @@ export default function SavedStationsSettingsPage() {
               : <p className="px-8 py-4 text-sm font-semibold text-slate-600">Tidak ada stasiun atau rute disimpan</p>}
         </div>
       </BackTitlePage>
-    </main>
+    </PageMain>
   )
 }

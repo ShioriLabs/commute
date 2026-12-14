@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import CommuteLogotype from 'public/img/logotype.svg'
 import { useMapGlDebug } from '~/hooks/secret-features'
 import BackTitlePage from '~/components/back-title-page'
+import PageMain from '../../components/page-main'
 
 export function meta() {
   return [
@@ -39,7 +40,7 @@ export default function AboutSettingsPage() {
   const showTapHint = !isEnabled && tapCount >= TAPS_BEFORE_HINT
 
   return (
-    <main className="bg-white w-full min-h-screen pb-8">
+    <PageMain className="bg-white w-full min-h-screen pb-8">
       <BackTitlePage title="Tentang" onBack={() => history.back()}>
         <div className="mt-4 max-w-3xl mx-auto bg-white px-8">
           <img src={CommuteLogotype} className="h-12" alt="Commute" />
@@ -82,6 +83,6 @@ export default function AboutSettingsPage() {
           </div>
         </div>
       </BackTitlePage>
-    </main>
+    </PageMain>
   )
 }

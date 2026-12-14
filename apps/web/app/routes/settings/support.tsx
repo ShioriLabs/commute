@@ -2,6 +2,7 @@
 import { useCallback, useState } from 'react'
 import { ArrowSquareOutIcon, ShareNetworkIcon } from '@phosphor-icons/react'
 import BackTitlePage from '~/components/back-title-page'
+import PageMain from '../../components/page-main'
 
 export function meta() {
   return [
@@ -38,7 +39,7 @@ export default function SupportSettingsPage() {
   }, [])
 
   return (
-    <main className="bg-white w-full min-h-screen pb-8">
+    <PageMain className="bg-white w-full min-h-screen pb-8">
       <BackTitlePage title="Dukung Commute" onBack={() => history.back()}>
         <div className="mt-4 max-w-3xl mx-auto bg-white px-8">
           <h2 className="text-lg font-bold text-brand">Commute gratis, dan bakal tetep gratis</h2>
@@ -70,6 +71,6 @@ export default function SupportSettingsPage() {
           </section>
         </div>
       </BackTitlePage>
-    </main>
+    </PageMain>
   )
 }

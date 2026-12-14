@@ -236,7 +236,8 @@ async function settle(page: Page, timeoutMs = 8000) {
 
 async function audit(page: Page, scope?: string) {
   // [data-dev-only]: the map's debug panel, absent from production.
-  let builder = new AxeBuilder({ page }).withTags(TAGS).exclude('[data-dev-only]')
+  // The Tally signup form is third-party markup (it brings its own <main>), not ours to fix.
+  let builder = new AxeBuilder({ page }).withTags(TAGS).exclude('[data-dev-only]').exclude('iframe[data-tally-src]')
   if (scope) builder = builder.include(scope)
   const { violations, incomplete } = await builder.analyze()
   return { violations, incomplete }

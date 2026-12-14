@@ -87,10 +87,10 @@ const HubContent = memo(function HubContent({ hub }: { hub: Hub }) {
         const Vehicle = memberVehicleIcon(group.members[0]!)
         return (
           <section key={group.operator} className="flex flex-col gap-1.5">
-            <h3 className="px-4 flex items-center gap-1.5 text-xs font-bold text-slate-600 uppercase tracking-wide">
+            <h2 className="px-4 flex items-center gap-1.5 text-xs font-bold text-slate-600 uppercase tracking-wide">
               <Vehicle weight="fill" className="w-4 h-4" />
               {OPERATORS[group.operator as keyof typeof OPERATORS]?.name ?? group.operator}
-            </h3>
+            </h2>
             <ul className="rounded-2xl bg-stone-100 divide-y divide-white overflow-hidden">
               {group.members.map((member) => {
                 const { name, sponsor } = splitSponsor(member.name)

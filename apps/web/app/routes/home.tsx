@@ -63,7 +63,7 @@ function EmptyState({ mode = 'NO_SAVED', railSide = 'bawah' }: { mode: 'NO_SAVED
       </picture>
       {mode === 'NO_SAVED' && (
         <>
-          <span className="mt-4 text-xl font-bold leading-tight">Belum Ada Stasiun atau Rute Disimpan</span>
+          <h1 className="mt-4 text-xl font-bold leading-tight">Belum Ada Stasiun atau Rute Disimpan</h1>
           <p className="mt-2 text-sm text-slate-600">
             Klik tombol
             {' '}
@@ -363,7 +363,7 @@ function PanelSwap({ active, layers, distance, delay }: { active: number, layers
   )
 }
 
-function PanelBack({ label, title, onClick }: { label: string, title: string, onClick?: () => void }) {
+function PanelBack({ label, title, onClick, as: Heading = 'h2' }: { label: string, title: string, onClick?: () => void, as?: 'h1' | 'h2' }) {
   return (
     <div className="h-6 mb-3 flex items-center gap-2">
       <button
@@ -374,7 +374,7 @@ function PanelBack({ label, title, onClick }: { label: string, title: string, on
       >
         <CaretLeftIcon weight="bold" className="w-5 h-5" />
       </button>
-      <h2 className="font-bold text-xl leading-6">{title}</h2>
+      <Heading className="font-bold text-xl leading-6">{title}</Heading>
     </div>
   )
 }
@@ -395,7 +395,7 @@ function DesktopPanel({ rail }: { rail: ReactNode }) {
         layers={[
           <img key="feed" src={CommuteLogotype} alt="Commute" className="h-6 mb-3" />,
           <PanelBack key="settings" label="Tutup pengaturan" title="Pengaturan" onClick={pane?.close} />,
-          <PanelBack key="search" label="Tutup pencarian" title="Temukan" onClick={pane?.close} />
+          <PanelBack key="search" label="Tutup pencarian" title="Temukan" onClick={pane?.close} as="h1" />
         ]}
       />
       <PanelSwap

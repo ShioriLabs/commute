@@ -1,4 +1,5 @@
 import BackTitlePage from '~/components/back-title-page'
+import PageMain from '../../../components/page-main'
 /* eslint-disable @stylistic/jsx-one-expression-per-line */
 
 export function meta() {
@@ -10,7 +11,7 @@ export function meta() {
 
 export default function DataAttributionsSettingsPage() {
   return (
-    <main className="overflow-x-clip">
+    <PageMain className="overflow-x-clip">
       <article className="bg-white w-full min-h-screen pb-8">
         <BackTitlePage title="Atribusi Data" onBack={() => history.back()}>
           <div className="mt-8 px-8 text-sm max-w-3xl mx-auto">
@@ -106,6 +107,6 @@ export default function DataAttributionsSettingsPage() {
           </div>
         </BackTitlePage>
       </article>
-    </main>
+    </PageMain>
   )
 }

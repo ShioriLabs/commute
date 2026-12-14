@@ -1,4 +1,5 @@
 import BackTitlePage from '~/components/back-title-page'
+import PageMain from '../../../components/page-main'
 /* eslint-disable @stylistic/jsx-one-expression-per-line */
 
 export function meta() {
@@ -59,7 +60,7 @@ const rootDevDependencies = [
 
 export default function OSSAttributionsSettingsPage() {
   return (
-    <main className="overflow-x-clip">
+    <PageMain className="overflow-x-clip">
       <article className="bg-white w-full min-h-screen pb-8">
         <BackTitlePage title="Atribusi Kode Sumber Terbuka" onBack={() => history.back()}>
           <div className="mt-8 px-8 text-sm max-w-3xl mx-auto">
@@ -129,6 +130,6 @@ export default function OSSAttributionsSettingsPage() {
           </div>
         </BackTitlePage>
       </article>
-    </main>
+    </PageMain>
   )
 }
