@@ -175,6 +175,9 @@ it's too late to move.
 
 - Result timeline, under the boarding station: *"Naik di gerbong **depan**"*,
   with a small train glyph that has the matching third(s) filled.
+- Two bits fill both thirds, nothing finer. "A bit front, not the very front"
+  is recorded as `3` and drawn as front + middle filled; riders read that
+  correctly (decided 2026-12-14). No sub-third positions.
 - The hint belongs to the ride leg and names its reason:
   *"… dekat Pintu B"* or *"… untuk transit ke Lin Bogor"*.
 - A timed hint is just the resolved mask; the label doesn't mention time unless
