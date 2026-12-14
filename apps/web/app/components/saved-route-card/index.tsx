@@ -141,7 +141,7 @@ export default function SavedRouteCard({ from, to, onSelect, flush = false }: { 
         <button
           type="button"
           onClick={() => { void trip.mutate() }}
-          className="bg-[#F55875] text-white font-bold px-4 py-2 rounded-lg cursor-pointer"
+          className="bg-brand text-white font-bold px-4 py-2 rounded-lg cursor-pointer"
         >
           Coba Lagi
         </button>
@@ -155,7 +155,7 @@ export default function SavedRouteCard({ from, to, onSelect, flush = false }: { 
         {/* The O/D grammar (fare chip, Temukan fold): origin, then arrow and destination
             under it, a long sponsor small and grey after its name. Stacked, so nothing truncates. */}
         <h1 className={clsx('px-4 pt-5 pb-3', !flush && 'sticky top-0 bg-rose-50/20 backdrop-blur-2xl z-10 lg:relative lg:backdrop-blur-none lg:bg-transparent')}>
-          <Target to={fareUrl(from, to)} className={clsx('group flex items-center gap-3', !flush && 'px-4')} aria-label={`Rute ${result.from.name} ke ${result.to.name}`}>
+          <Target to={fareUrl(from, to)} className={clsx('group flex items-center gap-3', !flush && 'px-4')}>
             <span className="flex-1 min-w-0 flex flex-col font-bold text-xl leading-6">
               <PairEnd name={result.from.name} />
               <span className="flex items-center gap-1.5 min-w-0">

@@ -80,7 +80,7 @@ export default function AndroidClosedTestSettingsPage() {
     <main className="bg-white w-full min-h-screen pb-8">
       <BackTitlePage title="Closed Test Android" onBack={() => history.back()}>
         <div className="mt-4 max-w-3xl mx-auto bg-white px-8">
-          <h2 className="text-lg font-bold text-[#F55875]">Bantu kita ngetes Commute di Android</h2>
+          <h2 className="text-lg font-bold text-brand">Bantu kita ngetes Commute di Android</h2>
           <p className="mt-4">
             Commute versi Android lagi disiapin buat Play Store. Sebelum bisa rilis publik, Google minta aplikasinya dites dulu sama sekelompok tester selama beberapa waktu
           </p>

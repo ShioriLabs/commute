@@ -21,33 +21,33 @@ export default function CreativeAssetsAttributionsSettingsPage() {
               <li>
                 <article>
                   <h1 className="font-semibold">Irasutoya</h1>
-                  <a href="https://www.irasutoya.com/" target="_blank" className="text-blue-500">https://www.irasutoya.com</a>
+                  <a href="https://www.irasutoya.com/" target="_blank" className="text-blue-700">https://www.irasutoya.com</a>
                   <p>Kami menggunakan beberapa gambar <i>clipart</i> dari Irasutoya sesuai dengan ketentuan penggunaan yang berlaku</p>
                   <p>
                     © Takashi Mifune<br />
-                    Lisensi lengkap bisa dilihat di <a href="https://www.irasutoya.com/p/terms.html" target="_blank" className="text-blue-500">https://www.irasutoya.com/p/terms.html</a>
+                    Lisensi lengkap bisa dilihat di <a href="https://www.irasutoya.com/p/terms.html" target="_blank" className="text-blue-700">https://www.irasutoya.com/p/terms.html</a>
                   </p>
                 </article>
               </li>
               <li>
                 <article>
                   <h1 className="font-semibold">Phosphor Icons</h1>
-                  <a href="https://phosphoricons.com/" target="_blank" className="text-blue-500">https://phosphoricons.com/</a>
+                  <a href="https://phosphoricons.com/" target="_blank" className="text-blue-700">https://phosphoricons.com/</a>
                   <p>Ikon pada Aplikasi Kami menggunakan ikon dari koleksi Phosphor Icons</p>
                   <p>
                     © Helena Zhang, Tobias Fried<br />
-                    Lisensi lengkap bisa dilihat di <a href="https://github.com/phosphor-icons/core/blob/main/LICENSE" target="_blank" className="text-blue-500">https://github.com/phosphor-icons/core/blob/main/LICENSE</a>
+                    Lisensi lengkap bisa dilihat di <a href="https://github.com/phosphor-icons/core/blob/main/LICENSE" target="_blank" className="text-blue-700">https://github.com/phosphor-icons/core/blob/main/LICENSE</a>
                   </p>
                 </article>
               </li>
               <li>
                 <article>
                   <h1 className="font-semibold">Plus Jakarta Sans</h1>
-                  <a href="https://github.com/tokotype/PlusJakartaSans" target="_blank" className="text-blue-500">https://github.com/tokotype/PlusJakartaSans</a>
+                  <a href="https://github.com/tokotype/PlusJakartaSans" target="_blank" className="text-blue-700">https://github.com/tokotype/PlusJakartaSans</a>
                   <p>Font pada Aplikasi Kami menggunakan Plus Jakarta Sans yang terlihat modern dan menunjukkan semangat "Kota Kolaborasi"-nya Pemerintah DKI Jakarta</p>
                   <p>
                     © Gumpita Rahayu dari Tokotype<br />
-                    Lisensi lengkap bisa dilihat di <a href="https://github.com/tokotype/PlusJakartaSans/blob/master/OFL.txt" target="_blank" className="text-blue-500">https://github.com/tokotype/PlusJakartaSans/blob/master/OFL.txt</a>
+                    Lisensi lengkap bisa dilihat di <a href="https://github.com/tokotype/PlusJakartaSans/blob/master/OFL.txt" target="_blank" className="text-blue-700">https://github.com/tokotype/PlusJakartaSans/blob/master/OFL.txt</a>
                   </p>
                 </article>
               </li>

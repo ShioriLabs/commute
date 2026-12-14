@@ -208,7 +208,7 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
                         aria-label={isNext ? `Keberangkatan berikutnya: ${label}` : label}
                         className={clsx(
                           'min-w-7 text-center text-base leading-6 font-semibold tabular-nums rounded-md',
-                          isPast ? 'text-slate-500' : 'text-slate-900',
+                          isPast ? 'text-slate-600' : 'text-slate-900',
                           isNext && clsx('px-1.5 font-bold', nextInk),
                           isImminent && 'animate-pulse'
                         )}
@@ -217,7 +217,7 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
                         {String(row.minute % 60).padStart(2, '0')}
                         {mark && (
                           <sup
-                            className={clsx('ml-px text-[9px] font-bold', isPast && 'text-slate-500')}
+                            className={clsx('ml-px text-[12px] font-bold', isPast && 'text-slate-600')}
                             style={!isNext && !isPast ? { color: group.lineColor } : undefined}
                           >
                             {mark}

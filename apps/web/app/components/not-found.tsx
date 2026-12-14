@@ -51,7 +51,7 @@ export default function NotFound() {
         <Link
           to="/"
           replace
-          className="inline-flex items-center gap-2 rounded-full bg-[#F55875] text-white font-bold px-6 py-3"
+          className="inline-flex items-center gap-2 rounded-full bg-brand text-white font-bold px-6 py-3"
         >
           <HouseIcon weight="bold" className="w-5 h-5" />
           Balik ke Beranda

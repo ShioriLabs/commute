@@ -54,7 +54,7 @@ export default function InstallationSettingsPage() {
                       <span>Tap tombol di bawah ini untuk menginstal Commute!</span>
                     </div>
                   </div>
-                  <button onClick={handleInstallBannerButton} className="flex flex-row w-full text-center bg-[#F55875] text-white items-center justify-center rounded-lg px-4 py-2 gap-2 cursor-pointer mt-4">
+                  <button onClick={handleInstallBannerButton} className="flex flex-row w-full text-center bg-brand text-white items-center justify-center rounded-lg px-4 py-2 gap-2 cursor-pointer mt-4">
                     <DownloadSimpleIcon weight="bold" className="w-6 h-6" />
                     {' '}
                     Instal Sekarang

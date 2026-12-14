@@ -86,14 +86,14 @@ async function clickButton(page: Page, name: string | RegExp) {
 }
 
 async function pickRoute(page: Page) {
-  await page.click('[aria-label="Cari rute"]', { timeout: 8000 })
+  await page.click('[aria-label="OTW, cari rute"]', { timeout: 8000 })
   for (const name of ['Lebak Bulus', 'Blok A']) {
     await page.keyboard.type(name)
     await page.waitForTimeout(900)
     await page.locator('section li button', { hasText: name }).first().click()
     await page.waitForTimeout(800)
   }
-  await page.waitForSelector('button[aria-label^="Ubah rute:"]', { state: 'attached', timeout: 15000 })
+  await page.waitForSelector('button[aria-pressed]', { state: 'attached', timeout: 15000 })
   await page.waitForTimeout(1500)
 }
 
@@ -164,14 +164,14 @@ const SCENARIOS: Scenario[] = [
     name: 'home-temukan-pane',
     viewports: BOTH,
     path: '/',
-    open: page => clickButton(page, 'Cari stasiun, rute, dan tarif'),
+    open: page => clickButton(page, /Cari stasiun/),
     scope: { phone: '[role=dialog]', desktop: DESKTOP_PANE }
   },
   {
     name: 'home-settings-pane',
     viewports: ['desktop'],
     path: '/',
-    open: page => clickButton(page, 'Pengaturan aplikasi'),
+    open: page => clickButton(page, /Pengaturan/),
     scope: DESKTOP_PANE
   },
   {
@@ -179,7 +179,7 @@ const SCENARIOS: Scenario[] = [
     viewports: ['desktop'],
     path: '/',
     open: async (page) => {
-      await clickButton(page, 'Pengaturan aplikasi')
+      await clickButton(page, /Pengaturan/)
       await clickButton(page, /Legal & Atribusi/)
     },
     scope: DESKTOP_PANE
@@ -200,6 +200,40 @@ async function newContext(browser: Browser, viewport: Viewport, empty: boolean):
   return context
 }
 
+/*
+ * Waits out sheet and morph motion before anything is measured: no finite
+ * animation or transition still running, and every dialog, tab and pane holding
+ * still for three frames. Sampling a sheet mid-fade reads text blended with the
+ * scrim, which APCA then reports as a failure the settled page doesn't have.
+ * Looping animations (pulses, skeletons) never end, so they don't count.
+ */
+async function settle(page: Page, timeoutMs = 8000) {
+  // Source text, like APCA_COLLECT: tsx's name helpers don't exist in the page.
+  await page.evaluate(`(async (limit) => {
+    const started = performance.now()
+    const frame = () => new Promise(resolve => requestAnimationFrame(() => resolve()))
+    const signature = () => [...document.querySelectorAll('[role=dialog], [role=tabpanel], aside, [data-sheet]')]
+      .map(el => {
+        const r = el.getBoundingClientRect()
+        return r.x.toFixed(1) + ',' + r.y.toFixed(1) + ',' + r.width.toFixed(1) + ',' + r.height.toFixed(1)
+      })
+      .join('|')
+    const running = () => document.getAnimations().some(a => {
+      if (a.playState !== 'running') return false
+      const timing = a.effect && a.effect.getComputedTiming()
+      return !!timing && timing.iterations !== Infinity
+    })
+    let last = signature()
+    let still = 0
+    while (performance.now() - started < limit && still < 3) {
+      await frame()
+      const now = signature()
+      still = now === last && !running() ? still + 1 : 0
+      last = now
+    }
+  })(${timeoutMs})`)
+}
+
 async function audit(page: Page, scope?: string) {
   // [data-dev-only]: the map's debug panel, absent from production.
   let builder = new AxeBuilder({ page }).withTags(TAGS).exclude('[data-dev-only]')
@@ -217,6 +251,7 @@ async function runScenario(browser: Browser, scenario: Scenario, viewport: Viewp
     await page.goto(`${BASE}${scenario.path}`, { waitUntil: 'networkidle', timeout: 30000 })
     await page.waitForTimeout(1200)
     if (scenario.open) await scenario.open(page, context)
+    await settle(page)
     const apca = (await page.evaluate(`(${APCA_COLLECT})()`) as { samples: ApcaSample[] }).samples
     const runs: Run[] = [{ ...base, scope: 'page', results: await audit(page), apca }]
     const scope = typeof scenario.scope === 'object' ? scenario.scope[viewport] : scenario.scope

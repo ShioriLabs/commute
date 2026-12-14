@@ -32,7 +32,7 @@ export function FoldedPairSettings({ criteria }: { criteria: FareCriteria }) {
   return (
     <span className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-slate-600">
       {settings}
-      <span className="text-slate-300">·</span>
+      <span className="text-slate-500">·</span>
       <ClockIcon weight="bold" className="w-3.5 h-3.5 shrink-0" />
       <span className="whitespace-nowrap">{formatDepartureLabel(criteria.fareTime)}</span>
     </span>

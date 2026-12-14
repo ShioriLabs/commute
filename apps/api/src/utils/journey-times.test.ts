@@ -187,7 +187,7 @@ describe('retimeTrips with one route returned twice', () => {
 
 describe('retimeTrips keeps the doors on a walk', () => {
   const station = (id: string) => ({ id, name: id })
-  const exit = (id: string) => ({ id, ref: id.split(':')[1]!, name: null })
+  const exit = (id: string) => ({ id, ref: id.split(':')[1]!, name: null, signs: null })
   const ride = (from: string, to: string): FareJourney['legs'][number] => ({
     type: 'RIDE',
     line: 'KCI:C',

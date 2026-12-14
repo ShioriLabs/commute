@@ -80,7 +80,6 @@ function FoldedPair({ query, accent, onOpen }: { query: FareQuery, accent: strin
     <button
       type="button"
       onClick={onOpen}
-      aria-label={`Ubah rute: ${origin.name} ke ${destination.name}`}
       data-open-twin="card"
       className="mt-4 w-full flex items-start gap-3 rounded-xl border-2 border-stone-200/40 bg-stone-100/80 px-4 py-3 text-left cursor-pointer"
     >

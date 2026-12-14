@@ -76,7 +76,7 @@ export default function OSSAttributionsSettingsPage() {
                   <article>
                     <h1 className="font-mono font-semibold">{deps.name}</h1>
                     <h2>Lisensi: <span className="font-mono font-semibold">{deps.license}</span></h2>
-                    <a href={deps.url} target="_blank" className="font-mono text-blue-600">{deps.url}</a>
+                    <a href={deps.url} target="_blank" className="font-mono text-blue-800">{deps.url}</a>
                   </article>
                 </li>
               ))}
@@ -86,7 +86,7 @@ export default function OSSAttributionsSettingsPage() {
                   <article>
                     <h1 className="font-mono font-semibold">{deps.name}</h1>
                     <h2>Lisensi: <span className="font-mono font-semibold">{deps.license}</span></h2>
-                    <a href={deps.url} target="_blank" className="font-mono text-blue-600">{deps.url}</a>
+                    <a href={deps.url} target="_blank" className="font-mono text-blue-800">{deps.url}</a>
                   </article>
                 </li>
               ))}
@@ -99,7 +99,7 @@ export default function OSSAttributionsSettingsPage() {
                   <article>
                     <h1 className="font-mono font-semibold">{deps.name}</h1>
                     <h2>Lisensi: <span className="font-mono font-semibold">{deps.license}</span></h2>
-                    <a href={deps.url} target="_blank" className="font-mono text-blue-600">{deps.url}</a>
+                    <a href={deps.url} target="_blank" className="font-mono text-blue-800">{deps.url}</a>
                   </article>
                 </li>
               ))}
@@ -109,7 +109,7 @@ export default function OSSAttributionsSettingsPage() {
                   <article>
                     <h1 className="font-mono font-semibold">{deps.name}</h1>
                     <h2>Lisensi: <span className="font-mono font-semibold">{deps.license}</span></h2>
-                    <a href={deps.url} target="_blank" className="font-mono text-blue-600">{deps.url}</a>
+                    <a href={deps.url} target="_blank" className="font-mono text-blue-800">{deps.url}</a>
                   </article>
                 </li>
               ))}
@@ -121,7 +121,7 @@ export default function OSSAttributionsSettingsPage() {
                   <article>
                     <h1 className="font-mono font-semibold">{deps.name}</h1>
                     <h2>Lisensi: <span className="font-mono font-semibold">{deps.license}</span></h2>
-                    <a href={deps.url} target="_blank" className="font-mono text-blue-600">{deps.url}</a>
+                    <a href={deps.url} target="_blank" className="font-mono text-blue-800">{deps.url}</a>
                   </article>
                 </li>
               ))}

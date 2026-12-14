@@ -43,21 +43,21 @@ export default function AboutSettingsPage() {
       <BackTitlePage title="Tentang" onBack={() => history.back()}>
         <div className="mt-4 max-w-3xl mx-auto bg-white px-8">
           <img src={CommuteLogotype} className="h-12" alt="Commute" />
-          <h2 className="text-lg mt-4 font-bold text-[#F55875]">Aplikasi Jadwal Kereta Buat Anak Jakarta</h2>
+          <h2 className="text-lg mt-4 font-bold text-brand">Aplikasi Jadwal Kereta Buat Anak Jakarta</h2>
           <p className="mt-4">
             Aplikasi Jadwal Kereta yang dibikin biar kita gak perlu buka 4 aplikasi cuma buat cek kereta berikutnya<br />
             Mudah, cepat, gratis, dan bisa offline (kalau udah di-save stasiunnya tapi)
           </p><br />
-          <p>Dibuat dengan perasaan cinta, layaknya dapet kursi kosong di <i>rush hour</i> Sudirman, oleh <b className="text-[#F55875]">Shiori Labs</b></p><br />
+          <p>Dibuat dengan perasaan cinta, layaknya dapet kursi kosong di <i>rush hour</i> Sudirman, oleh <b className="text-brand">Shiori Labs</b></p><br />
           <p>
             Punya pertanyaan, saran, atau pengen curhat kenapa Sudirman rame banget pas jam pulang kerja?<br />
             Langsung aja Hubungi Kami di:<br />
-            Email: <a href="mailto:hai@shiorilabs.id" className="text-[#F55875] font-semibold">hai@shiorilabs.id</a><br />
-            Repo: <a href="https://github.com/ShioriLabs/commute" className="text-[#F55875] font-semibold">ShioriLabs/commute</a><br />
-            Laman Web: <a href="https://shiorilabs.id" className="text-[#F55875] font-semibold">shiorilabs.id</a><br />
+            Email: <a href="mailto:hai@shiorilabs.id" className="text-brand font-semibold">hai@shiorilabs.id</a><br />
+            Repo: <a href="https://github.com/ShioriLabs/commute" className="text-brand font-semibold">ShioriLabs/commute</a><br />
+            Laman Web: <a href="https://shiorilabs.id" className="text-brand font-semibold">shiorilabs.id</a><br />
             (tidak menerima curhatan soal percintaan)
           </p><br />
-          <p>Suka sama Commute? <Link to="/settings/support" className="text-[#F55875] font-semibold">Dukung di sini</Link></p>
+          <p>Suka sama Commute? <Link to="/settings/support" className="text-brand font-semibold">Dukung di sini</Link></p>
           <div className="block mt-8 font-mono text-slate-600">
             {/* Deliberately styled as plain text — cursor-default so it doesn't
               advertise itself, select-none so rapid taps don't raise the mobile

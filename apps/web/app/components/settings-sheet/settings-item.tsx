@@ -63,7 +63,7 @@ export default function SettingsItem(props: Props) {
       <Link
         to={props.to}
         aria-current={active ? 'page' : undefined}
-        className={clsx(ITEM_CLASS_NAME, 'transition-colors duration-200', active && 'bg-rose-100 text-[#C9304E]')}
+        className={clsx(ITEM_CLASS_NAME, 'transition-colors duration-200', active && 'bg-rose-100 text-rose-800')}
         onClick={openInPane}
       >
         {props.children}

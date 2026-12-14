@@ -21,12 +21,11 @@ export default function SettingsPage() {
 
   return (
     <main>
-      <Dialog open onClose={dismiss}>
+      <Dialog open onClose={dismiss} aria-label="Pengaturan">
         <DialogPanel
           transition
           // See routes/fare.tsx: 100vh is the large viewport, so the bottom of
           // this scroller hides under a bottom browser toolbar.
-          aria-label="Pengaturan"
           className="overflow-hidden relative w-screen h-dvh mt-auto"
         >
           <SettingsSheet />

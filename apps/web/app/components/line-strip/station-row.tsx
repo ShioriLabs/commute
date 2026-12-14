@@ -75,7 +75,7 @@ function Transfers({ station, compact, align }: { station: LineDetailStation, co
         if (!line || !op) return null
         return (
           <li key={key}>
-            <ExitLink to={`/lines/${op}/${codeOfLineKey(key)}`} aria-label={`Lihat ${line.name}`} className="block rounded-full">
+            <ExitLink to={`/lines/${op}/${codeOfLineKey(key)}`} aria-label={`${line.lineCode}, ${line.name}`} className="block rounded-full">
               <LineRoundel size="SM" code={line.lineCode} color={line.colorCode as `#${string}`} operator={op} />
             </ExitLink>
           </li>

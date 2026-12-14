@@ -23,7 +23,7 @@ export default function DataAttributionsSettingsPage() {
               <li>
                 <article>
                   <h1 className="font-semibold">Commuter Line</h1>
-                  <a href="https://commuterline.id/perjalanan-krl/jadwal-kereta" target="_blank" className="text-blue-500">https://commuterline.id/perjalanan-krl/jadwal-kereta</a>
+                  <a href="https://commuterline.id/perjalanan-krl/jadwal-kereta" target="_blank" className="text-blue-700">https://commuterline.id/perjalanan-krl/jadwal-kereta</a>
                   <p>Kami mengumpulkan data jadwal yang tersedia secara publik melalui sistem otomatis untuk menampilkan jadwal KRL Commuter Line</p>
                   <p>
                     © KAI Commuter
@@ -33,7 +33,7 @@ export default function DataAttributionsSettingsPage() {
               <li>
                 <article>
                   <h1 className="font-semibold">MRT Jakarta</h1>
-                  <a href="https://jakartamrt.co.id/id/rencana-perjalanan" target="_blank" className="text-blue-500">https://jakartamrt.co.id/id/rencana-perjalanan</a>
+                  <a href="https://jakartamrt.co.id/id/rencana-perjalanan" target="_blank" className="text-blue-700">https://jakartamrt.co.id/id/rencana-perjalanan</a>
                   <p>Kami mengumpulkan data jadwal yang tersedia secara publik melalui sistem otomatis untuk menampilkan jadwal MRT Jakarta</p>
                   <p>
                     © MRT Jakarta
@@ -43,7 +43,7 @@ export default function DataAttributionsSettingsPage() {
               <li>
                 <article>
                   <h1 className="font-semibold">LRT Jakarta</h1>
-                  <a href="https://www.lrtjakarta.co.id/jadwal.html" target="_blank" className="text-blue-500">https://www.lrtjakarta.co.id/jadwal.html</a>
+                  <a href="https://www.lrtjakarta.co.id/jadwal.html" target="_blank" className="text-blue-700">https://www.lrtjakarta.co.id/jadwal.html</a>
                   <p>Kami mengumpulkan data jadwal yang tersedia secara publik melalui sistem otomatis untuk menampilkan jadwal LRT Jakarta</p>
                   <p>
                     © LRT Jakarta
@@ -53,7 +53,7 @@ export default function DataAttributionsSettingsPage() {
               <li>
                 <article>
                   <h1 className="font-semibold">LRT Jabodebek</h1>
-                  <a href="https://www.instagram.com/lrt_jabodebek" target="_blank" className="text-blue-500">https://www.instagram.com/lrt_jabodebek</a>
+                  <a href="https://www.instagram.com/lrt_jabodebek" target="_blank" className="text-blue-700">https://www.instagram.com/lrt_jabodebek</a>
                   <p>
                     Kami secara manual mengumpulkan jadwal yang dipublikasikan melalui Instagram Stories dan papan pengumuman stasiun. Transkripsi dari tangkapan layar dilakukan dengan bantuan teknologi kecerdasan buatan seperti OpenAI ChatGPT dan Anthropic Claude.
                   </p>
@@ -65,7 +65,7 @@ export default function DataAttributionsSettingsPage() {
               <li>
                 <article>
                   <h1 className="font-semibold">TransJakarta</h1>
-                  <a href="https://ppid.transjakarta.co.id/informasi/berkala" target="_blank" className="text-blue-500">https://ppid.transjakarta.co.id/informasi/berkala</a>
+                  <a href="https://ppid.transjakarta.co.id/informasi/berkala" target="_blank" className="text-blue-700">https://ppid.transjakarta.co.id/informasi/berkala</a>
                   <p>
                     Kami mengumpulkan data TransJakarta melalui rilis publik GTFS yang disediakan oleh PPID TransJakarta dan melalui penyempurnaan tambahan yang dibantu oleh teknologi kecerdasan buatan seperti Anthropic Claude.
                   </p>
@@ -77,7 +77,7 @@ export default function DataAttributionsSettingsPage() {
               <li>
                 <article>
                   <h1 className="font-semibold">Peta Integrasi Transportasi Jakarta</h1>
-                  <a href="https://transportforjakarta.or.id" target="_blank" className="text-blue-500">https://transportforjakarta.or.id</a>
+                  <a href="https://transportforjakarta.or.id" target="_blank" className="text-blue-700">https://transportforjakarta.or.id</a>
                   <p>
                     Peta integrasi transportasi umum Jakarta dibuat dan dipublikasikan oleh Forum Diskusi Transportasi Jakarta (FDTJ). Kami menampilkan peta tersebut dalam bentuk yang sama dengan publikasi resmi sebagai referensi visual bagi pengguna.
                   </p>
@@ -89,7 +89,7 @@ export default function DataAttributionsSettingsPage() {
               <li>
                 <article>
                   <h1 className="font-semibold">OpenStreetMap</h1>
-                  <a href="https://www.openstreetmap.org/copyright" target="_blank" className="text-blue-500">https://www.openstreetmap.org/copyright</a>
+                  <a href="https://www.openstreetmap.org/copyright" target="_blank" className="text-blue-700">https://www.openstreetmap.org/copyright</a>
                   <p>
                     Jalur fisik rel KRL Commuter Line, MRT Jakarta, LRT Jakarta, LRT Jabodebek, dan Kalayang Bandara, serta data pintu keluar dari beberapa stasiun kami telusuri dari data OpenStreetMap untuk menghitung jarak antarstasiun. Data turunan ini tersedia di bawah Open Database License (ODbL).
                   </p>

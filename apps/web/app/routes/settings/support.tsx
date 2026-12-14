@@ -11,7 +11,7 @@ export function meta() {
 }
 
 const SAWERIA_URL = 'https://saweria.co/shiorilabs'
-const BUTTON_CLASS_NAME = 'mt-4 inline-flex items-center gap-2 rounded-full bg-[#F55875] px-5 py-3 font-semibold text-white cursor-pointer'
+const BUTTON_CLASS_NAME = 'mt-4 inline-flex items-center gap-2 rounded-full bg-brand px-5 py-3 font-semibold text-white cursor-pointer'
 
 export default function SupportSettingsPage() {
   const [copied, setCopied] = useState(false)
@@ -41,9 +41,9 @@ export default function SupportSettingsPage() {
     <main className="bg-white w-full min-h-screen pb-8">
       <BackTitlePage title="Dukung Commute" onBack={() => history.back()}>
         <div className="mt-4 max-w-3xl mx-auto bg-white px-8">
-          <h2 className="text-lg font-bold text-[#F55875]">Commute gratis, dan bakal tetep gratis</h2>
+          <h2 className="text-lg font-bold text-brand">Commute gratis, dan bakal tetep gratis</h2>
           <p className="mt-4">
-            Commute dibikin sama <b className="text-[#F55875]">Shiori Labs</b> di sela-sela kegabutan pas lagi nggak commuting.
+            Commute dibikin sama <b className="text-brand">Shiori Labs</b> di sela-sela kegabutan pas lagi nggak commuting.
             Nggak ada iklan maupun langganan, tapi maintain server dan benerin jadwal juga butuh usaha lohya
           </p>
 

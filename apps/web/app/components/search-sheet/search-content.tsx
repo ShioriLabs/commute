@@ -628,7 +628,7 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
                   <button
                     type="button"
                     onClick={handleStartRoute}
-                    aria-label="Cari rute"
+                    aria-label="OTW, cari rute"
                     className="shrink-0 rounded-full bg-brand text-white font-bold px-4 flex items-center gap-1.5 cursor-pointer transition-transform duration-150 ease-out active:scale-95"
                   >
                     <NavigationArrowIcon weight="fill" mirrored className="w-4 h-4" />

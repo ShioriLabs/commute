@@ -208,7 +208,6 @@ function Collapsible({ collapse, ...props }: Omit<Props, 'collapse' | 'origin' |
           if (scroller && scroller.scrollTop > 0) scroller.scrollTo({ top: 0, behavior: 'smooth' })
           else window.scrollTo({ top: 0, behavior: 'smooth' })
         }}
-        aria-label={`Ubah rute: ${props.origin.name} ke ${props.destination.name}`}
         aria-hidden={!collapsed}
         tabIndex={collapsed ? 0 : -1}
         className={clsx('absolute inset-x-0 top-0 border-2 border-transparent text-left cursor-pointer', !collapsed && 'pointer-events-none')}

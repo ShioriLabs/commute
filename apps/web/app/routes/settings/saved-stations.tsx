@@ -63,7 +63,7 @@ function ItemRow({ label, removedLabel, id, isSaved, isFirst, isLast, onMove, on
           type="button"
           onClick={() => onSaveButtonClick(id)}
           aria-label={`Urungkan hapus ${label}`}
-          className="px-2 h-9 shrink-0 text-sm font-bold text-[#F55875] cursor-pointer"
+          className="px-2 h-9 shrink-0 text-sm font-bold text-brand cursor-pointer"
         >
           Urungkan
         </button>

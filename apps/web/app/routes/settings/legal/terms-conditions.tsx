@@ -32,7 +32,7 @@ export default function TermsConditionsSettingsPage() {
             </p><br />
             <h2 className="font-bold text-base">2. Lisensi dan Keterbukaan</h2>
             <p>
-              Kode sumber Aplikasi ini dirilis di bawah <a href="https://github.com/ShioriLabs/commute/blob/main/LICENSE.md" target="_blank" className="font-semibold text-blue-500">Lisensi MIT</a>, yang artinya:
+              Kode sumber Aplikasi ini dirilis di bawah <a href="https://github.com/ShioriLabs/commute/blob/main/LICENSE.md" target="_blank" className="font-semibold text-blue-700">Lisensi MIT</a>, yang artinya:
             </p>
             <ul className="mt-1 list-disc ml-4">
               <li>Anda bebas menggunakan, menyalin, memodifikasi, menyebarkan, atau membuat tiruan dari proyek ini;</li>
@@ -44,13 +44,13 @@ export default function TermsConditionsSettingsPage() {
             </p><br />
             <p>
               <b>PERINGATAN:</b> Lisensi hanya berlaku pada kode sumber Aplikasi ini.
-              Untuk ketentuan penggunaan Data, silakan cek <Link to="/settings/legal/data-attributions" className="font-semibold text-blue-500">Atribusi Data</Link>.
-              Untuk ketentuan penggunaan Aset Kreatif (termasuk, tapi tidak terbatas pada, gambar <i>clipart</i>), silakan cek <Link to="/settings/legal/creative-assets-attributions" className="font-semibold text-blue-500">Atribusi Aset Kreatif</Link>
+              Untuk ketentuan penggunaan Data, silakan cek <Link to="/settings/legal/data-attributions" className="font-semibold text-blue-700">Atribusi Data</Link>.
+              Untuk ketentuan penggunaan Aset Kreatif (termasuk, tapi tidak terbatas pada, gambar <i>clipart</i>), silakan cek <Link to="/settings/legal/creative-assets-attributions" className="font-semibold text-blue-700">Atribusi Aset Kreatif</Link>
             </p><br />
             <h2 className="font-bold text-base">3. Data dan Privasi</h2>
             <p>
               Kami tidak mengumpulkan data pribadi Anda secara langsung. Informasi non-pribadi seperti IP dan browser mungkin dikumpulkan secara anonim oleh <b>Cloudflare Web Analytics</b>.<br />
-              Lihat <Link to="/settings/legal/privacy-policy" className="font-semibold text-blue-500">Kebijakan Privasi</Link> untuk info lebih lanjut.
+              Lihat <Link to="/settings/legal/privacy-policy" className="font-semibold text-blue-700">Kebijakan Privasi</Link> untuk info lebih lanjut.
             </p><br />
             <h2 className="font-bold text-base">4. Batasan Tanggung Jawab</h2>
             <p>
@@ -67,9 +67,9 @@ export default function TermsConditionsSettingsPage() {
             <h2 className="font-bold text-base">7. Kontak</h2>
             <p>
               Punya pertanyaan, saran, atau pengen curhat kenapa Sudirman rame banget pas jam pulang kerja? Hubungi Kami:<br />
-              Email: <a href="mailto:hai@shiorilabs.id" className="text-blue-500 font-semibold">hai@shiorilabs.id</a><br />
-              Repo: <a href="https://github.com/ShioriLabs/commute" className="text-blue-500 font-semibold">ShioriLabs/commute</a><br />
-              Laman Web: <a href="https://shiorilabs.id" className="text-blue-500 font-semibold">shiorilabs.id</a>
+              Email: <a href="mailto:hai@shiorilabs.id" className="text-blue-700 font-semibold">hai@shiorilabs.id</a><br />
+              Repo: <a href="https://github.com/ShioriLabs/commute" className="text-blue-700 font-semibold">ShioriLabs/commute</a><br />
+              Laman Web: <a href="https://shiorilabs.id" className="text-blue-700 font-semibold">shiorilabs.id</a>
             </p>
           </div>
         </BackTitlePage>

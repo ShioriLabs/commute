@@ -79,6 +79,19 @@ export const APCA_COLLECT = `() => {
     if (node.textContent.trim() && node.parentElement) elements.add(node.parentElement)
   }
 
+  // Hit-testing decides whether text is covered; it has to be the page's own, so it runs first.
+  const hitStacks = new Map()
+  for (const element of elements) {
+    if (element.closest('script,style,noscript,svg,[data-dev-only]')) continue
+    const box = element.getBoundingClientRect()
+    if (box.width < 1 || box.height < 1) continue
+    hitStacks.set(element, document.elementsFromPoint(box.left + box.width / 2, box.top + box.height / 2).includes(element))
+  }
+  // Then every layer takes hits, so a pointer-events:none surface (a sheet's own white ground) counts as what's behind the text.
+  const override = document.createElement('style')
+  override.textContent = '* { pointer-events: auto !important }'
+  document.head.appendChild(override)
+
   const out = []
   let skipped = 0
   for (const element of elements) {
@@ -94,7 +107,7 @@ export const APCA_COLLECT = `() => {
     const stack = document.elementsFromPoint(x, y)
     const start = stack.indexOf(element)
     // Something else covers the text (a sheet over the page): not what the rider sees.
-    if (start < 0) {
+    if (start < 0 || hitStacks.get(element) === false) {
       skipped++
       continue
     }
@@ -130,6 +143,7 @@ export const APCA_COLLECT = `() => {
       reason
     })
   }
+  override.remove()
   return { samples: out, covered: skipped }
 }`
 

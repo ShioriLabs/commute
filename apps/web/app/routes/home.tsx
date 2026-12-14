@@ -187,7 +187,7 @@ function StationCard({ stationId, index = 0 }: { stationId: string, index?: numb
                       <button
                         type="button"
                         onClick={() => { void board.mutate() }}
-                        className="bg-[#F55875] text-white font-bold px-4 py-2 rounded-lg cursor-pointer text-sm"
+                        className="bg-brand text-white font-bold px-4 py-2 rounded-lg cursor-pointer text-sm"
                       >
                         Coba Lagi
                       </button>
@@ -212,7 +212,7 @@ function StationCard({ stationId, index = 0 }: { stationId: string, index?: numb
           <button
             type="button"
             onClick={() => { void Promise.all([station.mutate(), board.mutate()]) }}
-            className="bg-[#F55875] text-white font-bold px-4 py-2 rounded-lg cursor-pointer"
+            className="bg-brand text-white font-bold px-4 py-2 rounded-lg cursor-pointer"
           >
             Coba Lagi
           </button>
@@ -272,7 +272,6 @@ function PaneSearchCard() {
           & rute
         </>
       )}
-      ariaLabel="Cari stasiun, rute, dan tarif"
       icon={<MagnifyingGlassIcon weight="bold" className="w-12 h-12 text-white" />}
       className="lg:hover:scale-102!"
       onClick={() => pane?.open('/search')}
@@ -297,7 +296,6 @@ function PaneSettingsCard() {
       onIntent={prefetchPanePages}
       title="Pengaturan"
       subtitle="Aplikasi"
-      ariaLabel="Pengaturan aplikasi"
       icon={<GearSixIcon weight="fill" className="w-12 h-12 text-slate-700" />}
       // Opens on the first page, like iPad and One UI Settings: the list moves
       // into the panel, so the pane must never sit empty.
@@ -490,7 +488,7 @@ function HomePage({ outlet }: { outlet: ReactNode }) {
           { isInstallable && (
             <>
               Instal Commute ke perangkatmu biar tinggal tap kalo mau cek jadwal!
-              <button onClick={handleInstallBannerButton} className="flex flex-row text-center bg-[#F55875] text-white items-center justify-center rounded-lg px-4 py-2 gap-2 cursor-pointer">
+              <button onClick={handleInstallBannerButton} className="flex flex-row text-center bg-brand text-white items-center justify-center rounded-lg px-4 py-2 gap-2 cursor-pointer">
                 <DownloadSimpleIcon weight="bold" className="w-6 h-6" />
                 {' '}
                 Instal Sekarang
@@ -500,14 +498,14 @@ function HomePage({ outlet }: { outlet: ReactNode }) {
           { showIOSInstructions && (
             <>
               Tambahkan Commute ke Home Screen iPhone-mu biar tinggal tap kalo mau cek jadwal!
-              <Link to="/settings/installation" className="flex flex-row text-center bg-[#F55875] text-white items-center justify-center rounded-lg px-4 py-2 gap-2 cursor-pointer">
+              <Link to="/settings/installation" className="flex flex-row text-center bg-brand text-white items-center justify-center rounded-lg px-4 py-2 gap-2 cursor-pointer">
                 <InfoIcon weight="bold" className="w-6 h-6" />
                 {' '}
                 Lihat Caranya
               </Link>
             </>
           )}
-          <button onClick={handleDismissInstallBannerButton} className="flex flex-row text-center bg-rose-50 text-[#F55875] items-center justify-center rounded-lg px-4 py-2 gap-2 font-bold cursor-pointer">
+          <button onClick={handleDismissInstallBannerButton} className="flex flex-row text-center bg-rose-50 text-brand items-center justify-center rounded-lg px-4 py-2 gap-2 font-bold cursor-pointer">
             Nanti Saja
           </button>
         </div>

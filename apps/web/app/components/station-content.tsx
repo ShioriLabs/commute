@@ -98,7 +98,7 @@ const AMENITY_ICONS: Record<AmenityType, JSX.Element> = {
   ELEVATOR_UNPAID: <ElevatorIcon weight="duotone" className="w-6 h-6" />,
   ELEVATOR_PAID: <ElevatorIcon weight="duotone" className="w-6 h-6" />,
   PRAYING_ROOM: <StarAndCrescentIcon weight="duotone" className="w-6 h-6 text-green-700" />,
-  PARKING: <LetterCirclePIcon weight="duotone" className="w-6 h-6 text-blue-500" />,
+  PARKING: <LetterCirclePIcon weight="duotone" className="w-6 h-6 text-blue-700" />,
   WIFI: <BroadcastIcon weight="duotone" className="w-6 h-6" />,
   BIKE_PARKING: <BicycleIcon weight="duotone" className="w-6 h-6" />,
   LOCKERS: <LockersIcon weight="duotone" className="w-6 h-6" />,
@@ -455,7 +455,7 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
                                 ? (
                                     <span className="font-semibold text-slate-700">
                                       {variant.accessible
-                                        ? <WheelchairIcon weight="bold" className="inline w-3.5 h-3.5 me-1 align-[-2px] text-blue-500" aria-hidden />
+                                        ? <WheelchairIcon weight="bold" className="inline w-3.5 h-3.5 me-1 align-[-2px] text-blue-700" aria-hidden />
                                         : null}
                                       {variant.label}
                                     </span>

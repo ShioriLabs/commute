@@ -360,7 +360,7 @@ function RoutePill({ otw, hidden, onClick }: { otw: boolean, hidden: boolean, on
         <button
           type="button"
           onClick={onClick}
-          aria-label={otw ? 'OTW dari atau ke stasiun ini' : 'Cek rute dan tarif'}
+          aria-label={otw ? 'OTW dari atau ke stasiun ini' : 'OTW, cek rute dan tarif'}
           tabIndex={hidden ? -1 : undefined}
           // h-11 without a matching w-11: the label sets the width, but the
           // 44px tap-target minimum the circles document still holds.

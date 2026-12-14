@@ -182,7 +182,7 @@ export default function MapRailPill({ onSearchStation, onSearchingChange, onOtw,
         aria-label="OTW: cek rute dan tarif"
         style={{ height: PILL_HEIGHT_PX, width: searching ? PILL_HEIGHT_PX : otwIdleWidth, marginLeft: OTW_ROW_GAP_PX }}
         className={clsx(
-          'shrink-0 relative overflow-hidden rounded-2xl shadow-lg bg-[#F55875] text-white font-bold cursor-pointer whitespace-nowrap',
+          'shrink-0 relative overflow-hidden rounded-2xl shadow-lg bg-brand text-white font-bold cursor-pointer whitespace-nowrap',
           'transition-[width,transform] duration-200 ease-ios-spring active:scale-[0.97]'
         )}
       >

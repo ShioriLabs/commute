@@ -5,11 +5,10 @@ import clsx from 'clsx'
  * A rail card face without the sheet morph, for desktop home where the card
  * opens the right pane instead. Same shape as SheetButton's card.
  */
-export default function RailCard({ title, subtitle, icon, ariaLabel, onClick, onIntent, accent = false, className }: {
+export default function RailCard({ title, subtitle, icon, onClick, onIntent, accent = false, className }: {
   title: string
   subtitle: ReactNode
   icon: ReactNode
-  ariaLabel: string
   onClick: () => void
   // Hover or focus: a good moment to warm what the click will need.
   onIntent?: () => void
@@ -20,13 +19,12 @@ export default function RailCard({ title, subtitle, icon, ariaLabel, onClick, on
   return (
     <button
       type="button"
-      aria-label={ariaLabel}
       onClick={onClick}
       onPointerEnter={onIntent}
       onFocus={onIntent}
       className={clsx(
         'p-4 rounded-xl shadow-2xs w-full h-32 border-2 flex flex-col relative overflow-clip select-none text-left cursor-pointer scale-100 lg:hover:scale-105 transition-[scale] duration-200 transform-gpu ease-in-out',
-        accent ? 'bg-[#F55875] text-white border-[#F55875]' : 'bg-white border-rose-50',
+        accent ? 'bg-brand text-white border-brand' : 'bg-white border-rose-50',
         className
       )}
     >

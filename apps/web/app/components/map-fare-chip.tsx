@@ -54,7 +54,7 @@ function ChipBody({ endpoints, journey, hasError, isLoading, onOpen, onClear, pa
       <div aria-hidden className="h-1.5" style={{ background: lineScrim(tints.length ? tints : [accent]) }} />
       <div className="px-4 pt-2 pb-3 flex flex-col gap-2">
         <div className="flex items-start gap-2">
-          <button type="button" onClick={onOpen} aria-label="Lihat rute" className="flex-1 min-w-0 pt-1 text-left cursor-pointer">
+          <button type="button" onClick={onOpen} className="flex-1 min-w-0 pt-1 text-left cursor-pointer">
             {/* Held at two lines while the names resolve, so nothing below jumps. */}
             {endpoints.from && endpoints.to
               ? (

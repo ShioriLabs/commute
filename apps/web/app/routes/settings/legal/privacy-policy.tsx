@@ -48,7 +48,7 @@ export default function PrivacyPolicySettingsPage() {
             <br />
             <h2 className="font-bold text-base">3. Penyimpanan dan Keamanan</h2>
             <p>
-              Semua data analitik disimpan oleh Cloudflare dan tunduk pada <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" className="text-blue-500 font-semibold">Kebijakan Privasi Cloudflare</a>. Kami tidak menyimpan data pengguna secara lokal di server Kami.
+              Semua data analitik disimpan oleh Cloudflare dan tunduk pada <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" className="text-blue-700 font-semibold">Kebijakan Privasi Cloudflare</a>. Kami tidak menyimpan data pengguna secara lokal di server Kami.
             </p><br />
             <h2 className="font-bold text-base">4. Hak Pengguna</h2>
             <p>
@@ -62,7 +62,7 @@ export default function PrivacyPolicySettingsPage() {
             <h2 className="font-bold text-base">6. Informasi Kontak</h2>
             <p>
               Jika Anda memiliki pertanyaan mengenai privasi atau kebijakan ini, silakan hubungi Kami melalui:<br />
-              Email: <a href="mailto:hai@shiorilabs.id" className="text-blue-500 font-semibold">hai@shiorilabs.id</a>
+              Email: <a href="mailto:hai@shiorilabs.id" className="text-blue-700 font-semibold">hai@shiorilabs.id</a>
             </p>
           </div>
         </BackTitlePage>
