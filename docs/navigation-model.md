@@ -79,6 +79,8 @@ Under the target model this becomes a settings layout route: its element puts th
 
 Each step is shippable alone, and each deletes code.
 
+**Status (2026-12-14): steps 1 and 2 done for desktop.** `routes/home.tsx` is a route at `''` (a pathless layout in lite, where `/` is the map) with `/search` and every `/settings/*` page as children. An entry opened from home carries `{ pane: true, paneDepth, paneSibling? }` in `location.state`; with it, on desktop, home renders the feed with the child in its pane, otherwise the child is its own page (direct loads, phone, pre-rendering). `pane-history-guard.ts` and `layouts/static.tsx` are deleted (the IDB store is now created lazily, so pre-rendering works under the default layout). Temukan opens in the pane; its station rows still `replace`, so back from a station lands on the feed, as on phone. Phone still uses SheetButton's faked URL for both sheets: that is step 4.
+
 1. **Settings.** Home becomes a layout; settings routes become its children, presented as the drill-in above on desktop. Delete `desktop-pane.tsx`'s history code, `pane-history-guard.ts`, and the settings SheetButton. Decide direct access for `/settings`. Sibling rows keep replacing rather than pushing (`navigate(…, { replace: true })`).
 2. **Temukan.** `/search` as a child. Its Dari/Ke and OTW state can then live in the URL through the router (today the faked URL makes that risky). Desktop gets Temukan in the pane.
 3. **Cek Tarif.** `/fare` as a child; drop `fare-sheet`'s `replaceState` workaround.

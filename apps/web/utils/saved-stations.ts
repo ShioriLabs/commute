@@ -45,8 +45,12 @@ export function readSavedEntries(): SavedEntry[] {
   }
 }
 
+// Fired on window after every write, for views showing the list beside the one that changed it.
+export const SAVED_ENTRIES_EVENT = 'saved-entries-change'
+
 export function writeSavedEntries(entries: readonly SavedEntry[]): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(entries))
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(SAVED_ENTRIES_EVENT))
 }
 
 // The station ids alone, for the station page's save button and the search

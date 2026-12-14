@@ -10,8 +10,8 @@ import { normalizeGroupedTimetable } from 'utils/timetable-shim'
 import { serviceDayOf } from 'utils/service-day'
 import { useNextDayTimetable } from '~/hooks/use-next-day-timetable'
 import SearchStationsButton from '~/components/nav-buttons/search-stations'
-import { CaretLeftIcon, CaretRightIcon, DownloadSimpleIcon, GearSixIcon, InfoIcon, WarningIcon } from '@phosphor-icons/react'
-import { Link } from 'react-router'
+import { CaretLeftIcon, CaretRightIcon, DownloadSimpleIcon, GearSixIcon, InfoIcon, MagnifyingGlassIcon, WarningIcon } from '@phosphor-icons/react'
+import { Link, useLocation, useOutlet } from 'react-router'
 import SettingsButton from '~/components/nav-buttons/settings'
 import MapButton from '~/components/nav-buttons/map'
 import { useNetworkStatus } from '~/hooks/network'
@@ -26,7 +26,9 @@ import Masonry from '~/components/masonry'
 import RailCard from '~/components/nav-buttons/rail-card'
 import SettingsList from '~/components/settings-sheet/settings-list'
 import { SettingsListContext } from '~/components/settings-sheet/settings-item'
-import { DesktopPaneProvider, DesktopPaneView, prefetchPanePages, usePane } from '~/components/desktop-pane'
+import { DesktopPaneProvider, DesktopPaneView, paneStateOf, prefetchPanePages, usePane } from '~/components/desktop-pane'
+import { prefetchSearchables } from '~/hooks/use-searchables'
+import { TemukanPanel } from '~/components/search-sheet/search-content'
 import CommuteLogotype from 'public/img/logotype.svg'
 import { useIsDesktop } from '~/hooks/is-desktop'
 
@@ -242,6 +244,42 @@ function SavedRouteItem({ from, to, index }: { from: string, to: string, index: 
   )
 }
 
+// Desktop: Temukan opens in the right pane instead of a sheet.
+function PaneSearchCard() {
+  const pane = usePane()
+  const warm = () => {
+    prefetchPanePages()
+    prefetchSearchables()
+  }
+  // The index Temukan searches, warmed at idle like the phone card's.
+  useEffect(() => {
+    if (typeof requestIdleCallback !== 'function') {
+      const timer = setTimeout(prefetchSearchables, 2000)
+      return () => clearTimeout(timer)
+    }
+    const idle = requestIdleCallback(prefetchSearchables)
+    return () => cancelIdleCallback(idle)
+  }, [])
+  return (
+    <RailCard
+      accent
+      onIntent={warm}
+      title="Mau ke mana?"
+      subtitle={(
+        <>
+          Cari stasiun
+          <br />
+          & rute
+        </>
+      )}
+      ariaLabel="Cari stasiun, rute, dan tarif"
+      icon={<MagnifyingGlassIcon weight="bold" className="w-12 h-12 text-white" />}
+      className="lg:hover:scale-102!"
+      onClick={() => pane?.open('/search')}
+    />
+  )
+}
+
 // Desktop: Pengaturan opens in the right pane instead of a sheet.
 function PaneSettingsCard() {
   const pane = usePane()
@@ -301,74 +339,101 @@ const swapIn = (delayMs: number) => ({
   transition: `translate 240ms var(--ease-ios-spring) ${delayMs}ms, opacity 150ms linear ${delayMs + 30}ms`
 })
 
-function PanelSwap({ showB, a, b, distance, delay }: { showB: boolean, a: ReactNode, b: ReactNode, distance: 'sm' | 'md', delay?: boolean }) {
+// `active` picks one of the stacked layers; those before it wait above, those after below.
+function PanelSwap({ active, layers, distance, delay }: { active: number, layers: ReactNode[], distance: 'sm' | 'md', delay?: boolean }) {
   // Away above (left behind) or below (yet to come); md for the taller body.
   const up = distance === 'sm' ? '-translate-y-5' : '-translate-y-8'
   const down = distance === 'sm' ? 'translate-y-5' : 'translate-y-8'
   const inStyle = swapIn(delay ? 25 : 0)
   return (
     <div className="grid">
-      <div
-        inert={showB}
-        aria-hidden={showB || undefined}
-        className={clsx('[grid-area:1/1]', SWAP, showB ? `${up} opacity-0` : 'translate-y-0 opacity-100')}
-        style={showB ? swapOut : inStyle}
+      {layers.map((layer, index) => {
+        const shown = index === active
+        return (
+          <div
+            key={index}
+            inert={!shown}
+            aria-hidden={!shown || undefined}
+            className={clsx('[grid-area:1/1]', SWAP, shown ? 'translate-y-0 opacity-100' : `${index < active ? up : down} opacity-0`)}
+            style={shown ? inStyle : swapOut}
+          >
+            {layer}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function PanelBack({ label, title, onClick }: { label: string, title: string, onClick?: () => void }) {
+  return (
+    <div className="h-6 mb-3 flex items-center gap-2">
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={label}
+        className="-ml-1 rounded-full w-7 h-7 flex items-center justify-center cursor-pointer hover:bg-rose-100 transition-colors"
       >
-        {a}
-      </div>
-      <div
-        inert={!showB}
-        aria-hidden={!showB || undefined}
-        className={clsx('[grid-area:1/1]', SWAP, showB ? 'translate-y-0 opacity-100' : `${down} opacity-0`)}
-        style={showB ? inStyle : swapOut}
-      >
-        {b}
-      </div>
+        <CaretLeftIcon weight="bold" className="w-5 h-5" />
+      </button>
+      <h2 className="font-bold text-xl leading-6">{title}</h2>
     </div>
   )
 }
 
 function DesktopPanel({ rail }: { rail: ReactNode }) {
   const pane = usePane()
-  const inSettings = pane?.path?.startsWith('/settings') ?? false
+  const active = pane?.path?.startsWith('/settings') ? 1 : pane?.path === '/search' ? 2 : 0
   const list = useMemo(() => (pane ? { select: pane.select, activePath: pane.path } : { select: () => {}, activePath: null }), [pane])
+  // Mounted from the first open on, so closing can play its exit.
+  const [searchSeen, setSearchSeen] = useState(active === 2)
+  if (active === 2 && !searchSeen) setSearchSeen(true)
 
   return (
     <div className="flex flex-col gap-3">
       <PanelSwap
-        showB={inSettings}
+        active={active}
         distance="sm"
-        a={<img src={CommuteLogotype} alt="Commute" className="h-6 mb-3" />}
-        b={(
-          <div className="h-6 mb-3 flex items-center gap-2">
-            <button
-              type="button"
-              onClick={pane?.close}
-              aria-label="Tutup pengaturan"
-              className="-ml-1 rounded-full w-7 h-7 flex items-center justify-center cursor-pointer hover:bg-rose-100 transition-colors"
-            >
-              <CaretLeftIcon weight="bold" className="w-5 h-5" />
-            </button>
-            <h2 className="font-bold text-xl leading-6">Pengaturan</h2>
-          </div>
-        )}
+        layers={[
+          <img key="feed" src={CommuteLogotype} alt="Commute" className="h-6 mb-3" />,
+          <PanelBack key="settings" label="Tutup pengaturan" title="Pengaturan" onClick={pane?.close} />,
+          <PanelBack key="search" label="Tutup pencarian" title="Temukan" onClick={pane?.close} />
+        ]}
       />
       <PanelSwap
-        showB={inSettings}
+        active={active}
         distance="md"
         delay
-        a={<div className="flex flex-col gap-3">{rail}</div>}
-        b={(
-          <SettingsListContext.Provider value={list}>
+        layers={[
+          <div key="feed" className="flex flex-col gap-3">{rail}</div>,
+          <SettingsListContext.Provider key="settings" value={list}>
             <SettingsList />
-          </SettingsListContext.Provider>
-        )}
+          </SettingsListContext.Provider>,
+          // Its own scroller under the header (py-6 + header 36 + gap 12 = 96px), so the panel never outgrows the screen.
+          <div key="search" className="max-h-[calc(100dvh-96px)] overflow-y-auto [scrollbar-width:thin] -mx-2 px-2 pb-6 mask-b-from-[calc(100%-1.5rem)]">
+            {searchSeen ? <TemukanPanel /> : null}
+          </div>
+        ]}
       />
     </div>
   )
 }
 
-export default function HomePage() {
+/*
+ * Home's route, which Temukan and Settings are children of. On desktop an entry
+ * opened from home (pane state) shows the feed with the child in its right
+ * pane; otherwise a child is its own page.
+ */
+export default function Home() {
+  const location = useLocation()
+  const outlet = useOutlet()
+  const isDesktop = useIsDesktop()
+  const inPane = isDesktop && paneStateOf(location) !== null
+  if (location.pathname !== '/' && !inPane) return outlet
+  return <HomePage outlet={inPane ? outlet : null} />
+}
+
+function HomePage({ outlet }: { outlet: ReactNode }) {
   const [entries] = useState<SavedEntry[]>(readSavedEntries)
   const networkStatus = useNetworkStatus()
   const { isInstallable, showIOSInstructions, isStandalone, promptInstall } = useInstall()
@@ -393,7 +458,7 @@ export default function HomePage() {
   const navItems = [
     // Wide on desktop: 2% hover zoom (~7px, like the small cards' 5%). At 5% the
     // wider card left a repaint smear in Edge at fractional display scaling.
-    { key: 'search', railClassName: 'ml-4 lg:ml-2', node: <SearchStationsButton className={isDesktop ? 'w-full! max-w-none! lg:hover:scale-102!' : undefined} /> },
+    { key: 'search', railClassName: 'ml-4 lg:ml-2', node: isDesktop ? <PaneSearchCard /> : <SearchStationsButton /> },
     { key: 'map', railClassName: '', node: <MapButton /> },
     { key: 'settings', railClassName: canInstall ? '' : 'mr-4 lg:mr-2', node: isDesktop ? <PaneSettingsCard /> : <SettingsButton /> }
   ]
@@ -458,7 +523,7 @@ export default function HomePage() {
     // Desktop: the rail stands up as a panel on the left (the primary card full
     // width, the other two under it) and the saved places fill a masonry beside it.
     return (
-      <DesktopPaneProvider>
+      <DesktopPaneProvider outlet={outlet}>
         <main className="w-full min-h-screen" data-nosnippet>
           <div className="max-w-6xl mx-auto px-6 flex gap-8 items-start">
             {/* w-87: exactly two rail cards (2 × 168px + the 12px gap). */}

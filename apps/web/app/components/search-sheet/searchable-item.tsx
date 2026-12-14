@@ -8,6 +8,7 @@ import HighlightMatch from '~/components/highlight-match'
 import LineRoundel from '~/components/line-roundel'
 import { roundelList } from '~/components/station-roundels'
 import { sortMixedLinesForDisplay } from '~/utils/lines'
+import { usePane } from '~/components/desktop-pane'
 
 interface Props {
   // The resolved union: useSearchables swaps each entry's line keys for the
@@ -58,6 +59,7 @@ export default memo(function SearchableItem({
   otwOpen = false,
   onOtwChoose
 }: Props) {
+  const pane = usePane()
   const dataset = useMemo(() => {
     if (!searchable.data) return {}
     return Object.fromEntries(
@@ -122,7 +124,8 @@ export default memo(function SearchableItem({
                 to={searchable.to}
                 className="flex flex-1 min-w-0 items-center py-2.5 min-h-14"
                 onClick={onClick}
-                replace
+                // The phone sheet's faked /search entry is swapped out; desktop's pane is a real entry to come back to.
+                replace={!pane}
                 {...dataset}
               >
                 {content}

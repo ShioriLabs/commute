@@ -1,5 +1,6 @@
 import { XIcon } from '@phosphor-icons/react'
 import SearchContent from '~/components/search-sheet/search-content'
+import { usePane } from '~/components/desktop-pane'
 import { SITE_DESCRIPTION } from '~/lib/build-mode'
 
 export function meta() {
@@ -10,25 +11,26 @@ export function meta() {
   ]
 }
 
-// Standalone fallback for hard navigations to /search; the home screen opens
-// the same content inside the morphing sheet (see nav-buttons/search-stations).
+// Standalone page for direct loads, and desktop home's pane (routes/home.tsx);
+// the phone home opens the same content inside the morphing sheet (see nav-buttons/search-stations).
 export default function SearchPage() {
-  return (
-    <main className="h-dvh bg-white">
-      <SearchContent
-        title={<h1 className="font-bold text-2xl leading-tight">Temukan</h1>}
-        closeButton={(
-          <button
-            onClick={() => history.back()}
-            aria-label="Tutup halaman pencarian"
-            className="rounded-full leading-0 flex items-center justify-center w-8 h-8 cursor-pointer"
-            aria-expanded="false"
-            aria-controls="search-input"
-          >
-            <XIcon weight="bold" className="w-6 h-6" />
-          </button>
-        )}
-      />
-    </main>
+  const pane = usePane()
+  const content = (
+    <SearchContent
+      inPane={!!pane}
+      title={<h1 className="font-bold text-2xl leading-tight">Temukan</h1>}
+      closeButton={(
+        <button
+          onClick={pane ? pane.close : () => history.back()}
+          aria-label="Tutup halaman pencarian"
+          className="rounded-full leading-0 flex items-center justify-center w-8 h-8 cursor-pointer"
+          aria-expanded="false"
+          aria-controls="search-input"
+        >
+          <XIcon weight="bold" className="w-6 h-6" />
+        </button>
+      )}
+    />
   )
+  return pane ? content : <main className="h-dvh bg-white">{content}</main>
 }

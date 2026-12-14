@@ -8,7 +8,7 @@ import { useSearchables } from '~/hooks/use-searchables'
 import { CaretRightIcon, MagnifyingGlassIcon, NavigationArrowIcon, PencilSimpleIcon, PushPinIcon, XCircleIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
 import { clearHistory, mergeHistory, readRecentRoutes, readRecents, recordRecent, type HistoryItem, type RecentEntry, type RecentRoute } from 'utils/recents'
-import { entryKey, isSavedRoute, readSavedEntries, readSavedStations, toggleSavedRoute, toggleSavedStation } from 'utils/saved-stations'
+import { entryKey, isSavedRoute, readSavedEntries, readSavedStations, SAVED_ENTRIES_EVENT, toggleSavedRoute, toggleSavedStation } from 'utils/saved-stations'
 import { buildFarePath } from 'utils/fare-url'
 import { haptic } from 'utils/haptics'
 import { LIST_STAGGER, staggerDelay } from 'utils/stagger'
@@ -25,6 +25,7 @@ import { sortMixedLinesForDisplay } from '~/utils/lines'
 import FoldedPairNames from '~/components/fare-sheet/folded-pair-names'
 import { LINE_COLOR_FALLBACK } from '~/components/transit-geometry'
 import RouteSelector, { type RouteEnd } from './route-selector'
+import { usePane } from '~/components/desktop-pane'
 
 // Resolves mixed station/hub entries against the prebuilt index (already
 // fetched by the parent, so SWR serves this from cache), preserving the given
@@ -50,30 +51,38 @@ const asStations = (ids: string[]): RecentEntry[] => ids.map(id => ({ type: 'STA
 
 // Pinned stations as a sideways row of tiles, tinted from each station's first line.
 // The pencil goes to the settings page, the one place pins are reordered.
-function PinnedRail({ ids, searchables, onClick }: { ids: string[], searchables: Searchable[], onClick: (e: React.MouseEvent<HTMLAnchorElement>) => void }) {
+// `grid`: desktop's Temukan panel, where a mouse wheel can't scroll a sideways row.
+function PinnedRail({ ids, searchables, onClick, grid = false }: { ids: string[], searchables: Searchable[], onClick: (e: React.MouseEvent<HTMLAnchorElement>) => void, grid?: boolean }) {
   const entries = useMemo(() => asStations(ids), [ids])
   const saved = useResolved(entries, searchables)
+  const pane = usePane()
   if (saved.length === 0) return null
+  // In desktop home's pane, Settings opens there too.
+  const openInPane = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!pane || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    pane.open('/settings/saved-stations')
+  }
 
   return (
-    <article className="mt-6 max-w-3xl mx-auto">
-      <SectionHeading title="Disimpan">
-        <Link to="/settings/saved-stations" aria-label="Atur yang disimpan" className="-m-2 p-2 text-slate-600">
+    <article className={clsx(!grid && 'mt-6 max-w-3xl mx-auto')}>
+      <SectionHeading title="Disimpan" flush={grid}>
+        <Link to="/settings/saved-stations" onClick={openInPane} aria-label="Atur yang disimpan" className="-m-2 p-2 text-slate-600">
           <PencilSimpleIcon weight="bold" className="w-4 h-4" />
         </Link>
       </SectionHeading>
-      <ul className="mt-2 px-4 scroll-px-4 flex gap-2 overflow-x-auto snap-x">
+      <ul className={grid ? 'mt-2 grid grid-cols-2 gap-2' : 'mt-2 px-4 scroll-px-4 flex gap-2 overflow-x-auto snap-x'}>
         {saved.map((searchable) => {
           const lines = searchable.type === 'LINE' ? [searchable.line] : sortMixedLinesForDisplay(searchable.lines)
           return (
-            <li key={searchable.to} className="shrink-0 snap-start">
+            <li key={searchable.to} className={grid ? undefined : 'shrink-0 snap-start'}>
               <Link
                 to={searchable.to}
                 onClick={onClick}
                 data-station-id={searchable.data?.['station-id']}
-                className="w-36 h-24 rounded-xl p-3 flex flex-col justify-between"
+                className={clsx('h-24 rounded-xl p-3 flex flex-col justify-between', grid ? 'w-full' : 'w-36')}
                 style={{ backgroundColor: lines[0] ? getTintFromColor(lines[0].colorCode, 0.15, 'light') : 'var(--color-stone-100)' }}
-                replace
+                replace={!pane}
               >
                 <span className="font-bold leading-tight line-clamp-2">{searchable.title}</span>
                 <span className="flex items-center gap-1">
@@ -94,9 +103,10 @@ function PinnedRail({ ids, searchables, onClick }: { ids: string[], searchables:
 const PIN_ROUNDELS = 4
 
 // A section's small title, its text lined up with the text inside the boxes below.
-function SectionHeading({ title, children }: { title: string, children?: ReactNode }) {
+// `flush`: in desktop's panel, whose boxes have no side margin of their own.
+function SectionHeading({ title, flush = false, children }: { title: string, flush?: boolean, children?: ReactNode }) {
   return (
-    <div className="flex items-center justify-between px-8">
+    <div className={clsx('flex items-center justify-between', flush ? 'px-4' : 'px-8')}>
       <h2 className="text-sm font-bold text-slate-600">{title}</h2>
       {children}
     </div>
@@ -248,7 +258,7 @@ type HistoryRow
 
 // Rail lines grouped by operator, linking to their line pages. Fed by the index's
 // LINE entries, which exclude TJ (no line pages without topology).
-function LineGroups({ searchables, className }: { searchables: Searchable[], className?: string }) {
+function LineGroups({ searchables, className, flush = false }: { searchables: Searchable[], className?: string, flush?: boolean }) {
   // Memoized: scans the whole index, and the idle state re-renders on the keystroke that leaves it.
   const groups = useMemo(() => {
     const byOperator = new Map<string, Array<Extract<Searchable, { type: 'LINE' }>>>()
@@ -259,20 +269,21 @@ function LineGroups({ searchables, className }: { searchables: Searchable[], cla
     }
     return [...byOperator]
   }, [searchables])
+  const pane = usePane()
 
   if (groups.length === 0) return null
 
   return (
     <article className={clsx('max-w-3xl mx-auto', className)}>
-      <SectionHeading title="Daftar Lin" />
-      <div className={`mt-2 mx-4 ${SEARCH_BOX}`}>
+      <SectionHeading title="Daftar Lin" flush={flush} />
+      <div className={clsx('mt-2', !flush && 'mx-4', SEARCH_BOX)}>
         {groups.map(([operator, lines]) => (
           <section key={operator} className="px-4 py-3">
             <h3 className="text-xs font-bold text-slate-600">{operator}</h3>
             <ul className="mt-1 flex flex-wrap gap-x-4">
               {lines.map(({ line, to }) => (
                 <li key={to}>
-                  <Link to={to} className="flex items-center gap-1.5 py-1 text-sm font-bold" replace>
+                  <Link to={to} className="flex items-center gap-1.5 py-1 text-sm font-bold" replace={!pane}>
                     <LineRoundel size="SM" code={line.lineCode} color={line.colorCode} operator={line.operator} />
                     {line.name.replace(/^Lin /, '')}
                   </Link>
@@ -291,9 +302,11 @@ interface Props {
   // the sheet wrapper — this component must also render standalone on /search.
   title: ReactNode
   closeButton: ReactNode
+  // In desktop home's pane: as wide as the pane, not the screen.
+  inPane?: boolean
 }
 
-export default function SearchContent({ title, closeButton }: Props) {
+export default function SearchContent({ title, closeButton, inPane = false }: Props) {
   // One request, already in `Searchable` shape — stations (directional pairs
   // folded), hubs and lines. Replaces the /stations + /hubs + /operators
   // fan-out this used to do, and the index it used to rebuild on every mount.
@@ -533,7 +546,7 @@ export default function SearchContent({ title, closeButton }: Props) {
   // reserved gutter the whole sheet shifts sideways each time the list
   // crosses one screen tall on classic-scrollbar platforms.
   return (
-    <section ref={scrollRef} className="bg-white w-screen h-full overflow-y-auto pb-4 scrollbar-gutter-stable">
+    <section ref={scrollRef} className={clsx('bg-white overflow-y-auto pb-4 scrollbar-gutter-stable', inPane ? 'w-full h-dvh' : 'w-screen h-full')}>
       {/* z-index matters twice here. `sticky` alone does not raise an element
           above later siblings, so without one the content below scrolls
           *through* this header. And it has to beat z-[1], not merely have one:
@@ -541,7 +554,7 @@ export default function SearchContent({ title, closeButton }: Props) {
           header at the same level loses to them on paint order. */}
       <div
         data-od-host
-        className={clsx('px-4 pt-8 pb-4 sticky top-0 z-2 max-w-3xl mx-auto', showAnswer ? 'pointer-events-none' : 'bg-white')}
+        className={clsx('px-4 pb-4 sticky top-0 z-2 max-w-3xl mx-auto', inPane ? 'pt-6' : 'pt-8', showAnswer ? 'pointer-events-none' : 'bg-white')}
       >
         {/* Folding, the card keeps its layout height; the white stops where it visibly ends. */}
         {showAnswer
@@ -550,11 +563,16 @@ export default function SearchContent({ title, closeButton }: Props) {
         {/* Boxes (the search bar, the Dari/Ke card, pinned chips) sit at the
             header's px-4; the title row is text, so it takes another px-4 to
             line up with the text inside them. */}
-        <div className="px-4 flex gap-4 items-center justify-between pointer-events-auto">
-          { title }
-          { closeButton }
-        </div>
-        <div className="mt-4">
+        {/* In desktop's pane the panel carries the title and the way out. */}
+        {inPane
+          ? null
+          : (
+              <div className="px-4 flex gap-4 items-center justify-between pointer-events-auto">
+                { title }
+                { closeButton }
+              </div>
+            )}
+        <div className={clsx(!inPane && 'mt-4')}>
           {routeMode
             ? (
                 <RouteSelector
@@ -655,7 +673,7 @@ export default function SearchContent({ title, closeButton }: Props) {
               {idle && railsMounted
                 ? (
                     <>
-                      {!routeMode ? <PinnedRail ids={savedStations} searchables={searchables} onClick={handleSearchClick} /> : null}
+                      {!routeMode && !inPane ? <PinnedRail ids={savedStations} searchables={searchables} onClick={handleSearchClick} /> : null}
                       <HistoryList
                         items={visibleHistory}
                         searchables={searchables}
@@ -672,7 +690,7 @@ export default function SearchContent({ title, closeButton }: Props) {
                         onToggleSaveRoute={handleToggleSaveRoute}
                         onClear={handleClearHistory}
                       />
-                      {!routeMode && history.length === 0 && savedStations.length === 0
+                      {!routeMode && history.length === 0 && (inPane || savedStations.length === 0)
                         ? <p className="mt-4 px-8 max-w-3xl mx-auto text-sm text-slate-600">Stasiun dan rute yang kamu cari bakal muncul di sini</p>
                         : null}
                       {routeMode && visibleHistory.length === 0
@@ -682,7 +700,7 @@ export default function SearchContent({ title, closeButton }: Props) {
                             </p>
                           )
                         : null}
-                      {!routeMode ? <LineGroups searchables={searchables} className="mt-6 pb-8" /> : null}
+                      {!routeMode && !inPane ? <LineGroups searchables={searchables} className="mt-6 pb-8" /> : null}
                     </>
                   )
                 : null}
@@ -749,5 +767,31 @@ export default function SearchContent({ title, closeButton }: Props) {
             </div>
           )}
     </section>
+  )
+}
+
+/*
+ * Desktop home's left panel while Temukan is in the pane: the pinned stations
+ * as tiles, then the line list, both moved out of the pane.
+ */
+export function TemukanPanel() {
+  const { searchables } = useSearchables()
+  const [savedStations, setSavedStations] = useState<string[]>([])
+  useEffect(() => {
+    const read = () => setSavedStations(readSavedStations())
+    read()
+    window.addEventListener(SAVED_ENTRIES_EVENT, read)
+    return () => window.removeEventListener(SAVED_ENTRIES_EVENT, read)
+  }, [])
+  const recordPick = useCallback((e: React.MouseEvent<HTMLAnchorElement>) => {
+    const { stationId } = e.currentTarget.dataset
+    if (stationId) recordRecent({ type: 'STATION', id: stationId })
+  }, [])
+
+  return (
+    <div className="flex flex-col gap-6 pb-2">
+      <PinnedRail ids={savedStations} searchables={searchables} onClick={recordPick} grid />
+      <LineGroups searchables={searchables} flush />
+    </div>
   )
 }

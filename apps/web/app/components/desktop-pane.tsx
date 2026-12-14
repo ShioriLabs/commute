@@ -1,24 +1,32 @@
-import { createContext, lazy, startTransition, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react'
-import SettingsSheet from '~/components/settings-sheet'
-import { setPaneHistoryHandler } from '~/lib/pane-history-guard'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLocation, useNavigate, type Location } from 'react-router'
 
 /*
  * Desktop home's right pane, the Instagram way: tapping a rail card opens the
  * page in the pane over the feed with its real URL, and loading that URL
  * directly still gives the dedicated page.
  *
- * Each pane page is its own history entry (pushState, like the rail's sheets),
- * so back steps through them. React Router must never see those popstates: it
- * would navigate to the real route and leave home. lib/pane-history-guard.ts
- * takes them first; only the pop back to the feed's own entry reaches the
- * router, which stays on home.
- * Pages in the pane must not write the URL through the router either (see the
- * SheetButton faked-URL gotcha).
+ * The pages are home's child routes (routes.ts); the router owns history. An
+ * entry opened from home carries PaneState, which is what tells routes/home.tsx
+ * to render the feed with the page in its pane rather than the page alone, so
+ * back from a station opened in Temukan lands on Temukan in the pane again.
  */
 
-type PageModule = Promise<{ default: ComponentType }>
+interface PaneState {
+  pane: true
+  // Pane pages deep: 1 for a page opened from the rail or picked in the panel.
+  paneDepth: number
+  // Swapped in for a sibling at the same depth (a panel row), not pushed.
+  paneSibling?: boolean
+}
 
-const LOADERS: Record<string, () => PageModule> = {
+export function paneStateOf(location: Location): PaneState | null {
+  const state = location.state as Partial<PaneState> | null
+  return state?.pane === true && typeof state.paneDepth === 'number' ? state as PaneState : null
+}
+
+const LOADERS: Record<string, () => Promise<unknown>> = {
+  '/search': () => import('~/routes/search'),
   '/settings/saved-stations': () => import('~/routes/settings/saved-stations'),
   '/settings/manage-data': () => import('~/routes/settings/manage-data'),
   '/settings/installation': () => import('~/routes/settings/installation'),
@@ -33,30 +41,24 @@ const LOADERS: Record<string, () => PageModule> = {
   '/settings/legal/creative-assets-attributions': () => import('~/routes/settings/legal/creative-assets-attributions')
 }
 
-const PAGES: Record<string, LazyExoticComponent<ComponentType>> = Object.fromEntries(
-  Object.entries(LOADERS).map(([path, load]) => [path, lazy(load)])
-)
-
-// Pages whose chunk has already arrived, rendered directly: a lazy() only
-// learns it is ready by suspending once, and React then holds the transition
-// for its ~300ms Suspense reveal throttle even though the code is in memory.
-const LOADED: Record<string, ComponentType> = {}
+const prefetched = new Set<string>()
 
 /**
  * Fetches every pane page's chunk ahead of a click (first opens otherwise wait
- * on the network, or on Vite compiling it in dev). Idempotent: the browser and
- * the bundler cache each import.
+ * on the network, or on Vite compiling it in dev). Idempotent.
  */
 export function prefetchPanePages(): void {
   for (const [path, load] of Object.entries(LOADERS)) {
-    if (LOADED[path]) continue
-    void load().then((module) => {
-      LOADED[path] = module.default
-    }).catch(() => {})
+    if (prefetched.has(path)) continue
+    prefetched.add(path)
+    void load().catch(() => prefetched.delete(path))
   }
 }
 
-const SETTINGS = '/settings'
+/** Whether the pane can show `path` in place. */
+export function paneHandles(path: string): boolean {
+  return path in LOADERS
+}
 
 // The panel list's order (settings-list.tsx), so a sibling picked lower down
 // enters from below and one higher up from above, as if the list scrolled.
@@ -74,11 +76,6 @@ const LIST_ORDER = [
 function listIndex(path: string | null): number {
   if (!path) return -1
   return LIST_ORDER.findIndex(row => path === row || path.startsWith(`${row}/`))
-}
-
-/** Whether the pane can show `path` in place. */
-export function paneHandles(path: string): boolean {
-  return path === SETTINGS || path in PAGES
 }
 
 // `swap`: a crossfade, for a sibling outside the panel's list order.
@@ -100,52 +97,57 @@ interface Pane {
 }
 
 const PaneContext = createContext<Pane | null>(null)
+const OutletContext = createContext<ReactNode>(null)
 
 /** The pane, when inside desktop home; null on every other surface. */
 export function usePane(): Pane | null {
   return useContext(PaneContext)
 }
 
-export function DesktopPaneProvider({ children }: { children: ReactNode }) {
-  const [path, setPath] = useState<string | null>(null)
-  const [direction, setDirection] = useState<PaneDirection>('forward')
-  const [depth, setDepth] = useState(0)
-  const pathRef = useRef<string | null>(null)
-  // Pane pages deep in this visit (1 = the first); kept on each entry's state.
-  const depthRef = useRef(0)
-  const feedScroll = useRef(0)
-  // A panel row picked from below the top level, waiting for the rewind's pop.
-  const pendingSelect = useRef<string | null>(null)
+export function DesktopPaneProvider({ outlet, children }: { outlet: ReactNode, children: ReactNode }) {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const state = paneStateOf(location)
+  const depth = state?.paneDepth ?? 0
 
-  const show = useCallback((next: string | null, depth: number, sibling = false) => {
-    const from = listIndex(pathRef.current)
-    const to = listIndex(next)
-    const nextDirection: PaneDirection = !sibling
-      ? (depth >= depthRef.current ? 'forward' : 'back')
-      : from < 0 || to < 0 ? 'swap' : to > from ? 'forward' : 'back'
-    depthRef.current = depth
-    setDepth(depth)
-    pathRef.current = next
-    // Back to the feed is urgent: nothing loads, and a transition only lets React put it off.
-    if (next === null) {
-      setDirection(nextDirection)
-      setPath(null)
-      return
+  // Close shows the feed at once; the rewind's pop lands a few frames later.
+  const [closing, setClosing] = useState(false)
+  if (closing && !state) setClosing(false)
+  const path = state && !closing ? location.pathname : null
+
+  // Direction per history entry, worked out once from the entry before it.
+  const move = useRef({ key: location.key, path, depth, direction: 'forward' as PaneDirection })
+  if (move.current.key !== location.key) {
+    const prev = move.current
+    let direction: PaneDirection
+    if (state?.paneSibling && depth === prev.depth) {
+      const from = listIndex(prev.path)
+      const to = listIndex(path)
+      direction = from < 0 || to < 0 ? 'swap' : to > from ? 'forward' : 'back'
+    } else {
+      direction = depth >= prev.depth ? 'forward' : 'back'
     }
-    // A transition, so a page still loading keeps the current one on screen
-    // instead of blanking the pane (the Suspense boundary sits outside the key).
-    startTransition(() => {
-      setDirection(nextDirection)
-      setPath(next)
-    })
-  }, [])
+    move.current = { key: location.key, path, depth, direction }
+  }
+  const direction = move.current.direction
+
+  const depthRef = useRef(depth)
+  depthRef.current = depth
+  const pathRef = useRef(path)
+  pathRef.current = path
 
   // The feed again, where it was left. Held until it sticks: the masonry
-  // re-lays out after it is shown, and React Router's ScrollRestoration
-  // scrolls this never-left entry to the top. Any input hands scroll back.
-  const returnToFeed = useCallback(() => {
-    show(null, 0)
+  // re-lays out once it is shown again. Any input hands scroll back.
+  const feedScroll = useRef<number | null>(null)
+  const wasOpen = useRef(path !== null)
+  useEffect(() => {
+    const open = path !== null
+    if (open === wasOpen.current) return
+    wasOpen.current = open
     const target = feedScroll.current
+    feedScroll.current = null
+    // Unrecorded (the pane was reached by history): ScrollRestoration has it.
+    if (open || target === null) return
     const until = performance.now() + 1000
     let settled = 0
     let cancelled = false
@@ -166,17 +168,19 @@ export function DesktopPaneProvider({ children }: { children: ReactNode }) {
       if (now < until && settled < 6) requestAnimationFrame(hold)
     }
     requestAnimationFrame(hold)
-  }, [show])
+    return () => {
+      cancelled = true
+    }
+  }, [path])
 
   const open = useCallback((next: string) => {
     if (pathRef.current === next) return
     if (pathRef.current === null) feedScroll.current = window.scrollY
-    const depth = depthRef.current + 1
-    window.history.pushState({ desktopPane: next, desktopPaneDepth: depth }, '', next)
-    show(next, depth)
-    window.scrollTo(0, 0)
-  }, [show])
+    void navigate(next, { state: { pane: true, paneDepth: depthRef.current + 1 } satisfies PaneState })
+  }, [navigate])
 
+  // A panel row picked from under a top-level page, waiting for the rewind.
+  const pendingSelect = useRef<string | null>(null)
   const select = useCallback((next: string) => {
     if (pathRef.current === null) {
       open(next)
@@ -185,27 +189,31 @@ export function DesktopPaneProvider({ children }: { children: ReactNode }) {
     if (pathRef.current === next) return
     // A row is a top-level page: from under one (Legal → Kebijakan Privasi),
     // rewind to the pane's first entry and swap it there, so it has no back
-    // chevron and back leaves Settings. The guard finishes it on that pop.
+    // chevron and back leaves Settings.
     if (depthRef.current > 1) {
       pendingSelect.current = next
-      window.history.go(-(depthRef.current - 1))
+      void navigate(-(depthRef.current - 1))
       return
     }
-    window.history.replaceState({ desktopPane: next, desktopPaneDepth: 1 }, '', next)
-    show(next, 1, true)
-    window.scrollTo(0, 0)
-  }, [open, show])
+    void navigate(next, { replace: true, state: { pane: true, paneDepth: 1, paneSibling: true } satisfies PaneState })
+  }, [navigate, open])
+  useEffect(() => {
+    const next = pendingSelect.current
+    if (next === null || depth !== 1) return
+    pendingSelect.current = null
+    void navigate(next, { replace: true, state: { pane: true, paneDepth: 1, paneSibling: true } satisfies PaneState })
+  }, [location.key, depth, navigate])
 
-  const back = useCallback(() => window.history.back(), [])
+  const back = useCallback(() => {
+    void navigate(-1)
+  }, [navigate])
 
-  // The feed shows at once; the rewind lands ~50ms later (history.go is async)
-  // and its pop finds the pane already closed.
   const close = useCallback(() => {
-    const depth = depthRef.current
-    if (depth === 0) return
-    returnToFeed()
-    window.history.go(-depth)
-  }, [returnToFeed])
+    const steps = depthRef.current
+    if (steps === 0) return
+    setClosing(true)
+    void navigate(-steps)
+  }, [navigate])
 
   // Esc leaves the pane, like closing a sheet.
   useEffect(() => {
@@ -216,33 +224,12 @@ export function DesktopPaneProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [close])
 
-  useEffect(() => {
-    // Pops onto a pane page arrive here via the guard, ahead of the router.
-    setPaneHistoryHandler((next, depth) => {
-      const selected = pendingSelect.current
-      pendingSelect.current = null
-      if (selected !== null && depth === 1) {
-        window.history.replaceState({ desktopPane: selected, desktopPaneDepth: 1 }, '', selected)
-        show(selected, 1, true)
-      } else {
-        show(next, depth)
-      }
-      window.scrollTo(0, 0)
-    })
-    const onPop = (event: PopStateEvent) => {
-      if (typeof event.state?.desktopPane === 'string') return
-      if (pathRef.current === null) return
-      returnToFeed()
-    }
-    window.addEventListener('popstate', onPop)
-    return () => {
-      setPaneHistoryHandler(null)
-      window.removeEventListener('popstate', onPop)
-    }
-  }, [show, returnToFeed])
-
   const value = useMemo(() => ({ path, direction, depth, open, select, back, close }), [path, direction, depth, open, select, back, close])
-  return <PaneContext.Provider value={value}>{children}</PaneContext.Provider>
+  return (
+    <PaneContext.Provider value={value}>
+      <OutletContext value={outlet}>{children}</OutletContext>
+    </PaneContext.Provider>
+  )
 }
 
 /*
@@ -259,14 +246,12 @@ const ENTER_CLASS: Record<'up' | 'side', Record<PaneDirection, string>> = {
 
 export function DesktopPaneView() {
   const pane = usePane()
+  const outlet = useContext(OutletContext)
   if (!pane?.path) return null
-  const Page = LOADED[pane.path] ?? PAGES[pane.path]
   // Keyed by path, so each move remounts the wrapper and replays its entrance.
   return (
-    <Suspense fallback={null}>
-      <div key={pane.path} className={ENTER_CLASS[PANE_SLIDE][pane.direction]}>
-        {Page ? <Page /> : <SettingsSheet onClose={pane.back} />}
-      </div>
-    </Suspense>
+    <div key={pane.path} className={ENTER_CLASS[PANE_SLIDE][pane.direction]}>
+      {outlet}
+    </div>
   )
 }

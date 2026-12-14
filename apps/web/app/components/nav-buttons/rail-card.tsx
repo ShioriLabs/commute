@@ -5,7 +5,7 @@ import clsx from 'clsx'
  * A rail card face without the sheet morph, for desktop home where the card
  * opens the right pane instead. Same shape as SheetButton's card.
  */
-export default function RailCard({ title, subtitle, icon, ariaLabel, onClick, onIntent, className }: {
+export default function RailCard({ title, subtitle, icon, ariaLabel, onClick, onIntent, accent = false, className }: {
   title: string
   subtitle: ReactNode
   icon: ReactNode
@@ -13,6 +13,8 @@ export default function RailCard({ title, subtitle, icon, ariaLabel, onClick, on
   onClick: () => void
   // Hover or focus: a good moment to warm what the click will need.
   onIntent?: () => void
+  // The primary card's pink face, as SheetButton's `accent`.
+  accent?: boolean
   className?: string
 }) {
   return (
@@ -23,11 +25,12 @@ export default function RailCard({ title, subtitle, icon, ariaLabel, onClick, on
       onPointerEnter={onIntent}
       onFocus={onIntent}
       className={clsx(
-        'p-4 rounded-xl shadow-2xs w-full h-32 border-2 bg-white border-rose-50 flex flex-col relative overflow-clip select-none text-left cursor-pointer scale-100 lg:hover:scale-105 transition-[scale] duration-200 transform-gpu ease-in-out',
+        'p-4 rounded-xl shadow-2xs w-full h-32 border-2 flex flex-col relative overflow-clip select-none text-left cursor-pointer scale-100 lg:hover:scale-105 transition-[scale] duration-200 transform-gpu ease-in-out',
+        accent ? 'bg-[#F55875] text-white border-[#F55875]' : 'bg-white border-rose-50',
         className
       )}
     >
-      <div className="absolute -bottom-5 -right-5 rounded-full p-4 z-[1] bg-slate-100">
+      <div className={clsx('absolute -bottom-5 -right-5 rounded-full p-4 z-[1]', accent ? 'bg-white/20' : 'bg-slate-100')}>
         {icon}
       </div>
       <b className="z-[2]">{title}</b>
