@@ -5,15 +5,13 @@ import manifest from '../public/maps/fdtj/manifest.json'
 
 /*
  * Geometry guards for the label tap-targets built by
- * scripts/build_label_points.py. They exist because this data was tuned for a
+ * scripts/build-label-points.ts. They exist because this data was tuned for a
  * long time against metrics that all looked healthy while nine labels were
  * silently glued to a neighbour — a whole class of defect nothing was watching
  * for. Each assertion below is one of those blind spots, now pinned.
  *
- * Re-derive with:
- *   MAP_PDF="<edition>.pdf" python3 apps/web/scripts/build_label_points.py
- * and check the result with scripts/audit_label_points.py, which renders the
- * whole map as a contact sheet alongside these same checks.
+ * Re-derive with `pnpm map:update` (docs/map-update.md) or
+ *   MAP_PDF="<edition>.pdf" pnpm build:label-points
  */
 
 interface LabelPoint {

@@ -412,7 +412,7 @@ export default function MapPage() {
    *
    * Kept out of `workingPoints` on purpose. That set is what author mode edits
    * and exports back to points.json, and these are derived data rebuilt from
-   * the artwork by scripts/build_label_points.py; folding them in would put 376
+   * the artwork by scripts/build-label-points.ts; folding them in would put 376
    * generated shapes into a hand-curated file on the next export. They are
    * combined only where they are consumed, below.
    *
