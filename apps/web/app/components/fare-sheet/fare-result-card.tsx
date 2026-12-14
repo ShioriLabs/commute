@@ -1,7 +1,7 @@
 import type { FareJourneyDeparture, FareJourney, FareJourneyLabel, FareResult, FareResultRideLeg, FareResultTransferLeg, TripResult } from '@commute/schemas'
 import { OPERATORS, type Operator } from '@commute/constants'
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from 'react'
-import { ArmchairIcon, CaretLeftIcon, CaretRightIcon, CoinsIcon, LightningIcon, MoonIcon, PersonSimpleWalkIcon } from '@phosphor-icons/react'
+import { ArmchairIcon, ArrowRightIcon, CaretLeftIcon, CaretRightIcon, CoinsIcon, LightningIcon, MoonIcon, PersonSimpleWalkIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
 import { formatClock, formatDuration, formatKm, formatRupiah } from 'utils/format'
 import TransferIcon from '~/components/transfer-icon'
@@ -125,7 +125,7 @@ export function JourneyOptionRow({ journey, onSelect, departures }: {
                       {arrivalAt
                         ? (
                             <>
-                              <span className="text-slate-400">{' → '}</span>
+                              <ArrowRightIcon weight="bold" aria-label="sampai" className="inline mx-1 w-3.5 h-3.5 -mt-0.5 text-slate-500" />
                               {formatClock(arrivalAt)}
                             </>
                           )
@@ -146,7 +146,7 @@ export function JourneyOptionRow({ journey, onSelect, departures }: {
         </div>
       </div>
       {from
-        ? <p className="mt-1 text-xs font-semibold text-slate-600 truncate">{`${later.length ? `lalu ${later.join(' · ')} ` : ''}dari ${from}`}</p>
+        ? <p className="mt-1 text-xs font-semibold text-slate-600 truncate">{`${later.length ? `berikutnya ${later.join(', ')} ` : ''}dari ${from}`}</p>
         : null}
       <div className="mt-2 flex items-center gap-2">
         <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 text-white px-2 py-0.5 text-[11px] font-bold">

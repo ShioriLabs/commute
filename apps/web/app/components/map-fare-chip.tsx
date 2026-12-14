@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type CSSProperties, type Ref } from 'react'
-import { CaretDownIcon, CaretUpIcon, XIcon } from '@phosphor-icons/react'
+import { ArrowRightIcon, CaretDownIcon, CaretUpIcon, XIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
 import type { FareJourney, FareResultRideLeg } from '@commute/schemas'
 import type { FareCriteria } from 'utils/fare-criteria'
@@ -47,7 +47,6 @@ function ChipBody({ endpoints, journey, hasError, isLoading, onOpen, onClear, pa
     ? (minutesAway! <= 0 ? 'Sekarang' : live ? `${minutesAway} mnt lagi` : formatClock(boardsAt))
     : 'Tanpa jadwal'
   const duration = journey && (boardsAt && journey.arrivalAt ? formatDuration(boardsAt, journey.arrivalAt) : estimatedDurationOf(journey))
-  const times = boardsAt && journey?.arrivalAt ? `${formatClock(boardsAt)} → ${formatClock(journey.arrivalAt)}` : null
   const unavailable = hasError || (!isLoading && journey?.totalFare == null)
 
   return (
@@ -85,7 +84,16 @@ function ChipBody({ endpoints, journey, hasError, isLoading, onOpen, onClear, pa
                     <span className="flex-1 min-w-0">
                       <span className={clsx('block text-2xl font-bold tabular-nums leading-tight', live && 'text-emerald-700')}>{lead}</span>
                       <span className="block text-sm font-semibold text-slate-600 tabular-nums truncate">
-                        {[times, duration].filter(Boolean).join(' · ')}
+                        {boardsAt && journey?.arrivalAt
+                          ? (
+                              <>
+                                {formatClock(boardsAt)}
+                                <ArrowRightIcon weight="bold" aria-label="sampai" className="inline mx-1 w-3.5 h-3.5 -mt-0.5 text-slate-500" />
+                                {formatClock(journey.arrivalAt)}
+                                {duration ? ` · ${duration}` : ''}
+                              </>
+                            )
+                          : duration}
                       </span>
                     </span>
                     {journey && (
