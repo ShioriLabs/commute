@@ -58,6 +58,9 @@ MAX_LABEL_DIST = 400.0
 # first line of "12-12 14-7 Danau Agung" beneath it. A badge at the TOP of a
 # group is that label's own prefix and is kept.
 BADGE_ONLY_RE = re.compile(r'^\s*\d+[-–]\d+(\s+\d+[-–]\d+)*\s*$')
+# Same reasoning for a line that merely STARTS with a badge: "1-7 Bendungan
+# Hilir" set tight under "1-8 Karet" (2026-12) passes the wrap gap test.
+BADGE_LEAD_RE = re.compile(r'^\s*\d+[-–]\d+\b')
 BADGE_RE = re.compile(r'\b\d+[-–]\d+\b')
 
 # Points the stations API cannot name, which still have a name drawn on the map.
@@ -112,6 +115,7 @@ def read_lines(page):
                 'dir': (dx, dy),
                 'rotated': abs(dy) > 0.1,
                 'badge_only': bool(BADGE_ONLY_RE.match(text)),
+                'badge_lead': bool(BADGE_LEAD_RE.match(text)),
                 'cx': (bb[0] + bb[2]) / 2,
                 'cy': (bb[1] + bb[3]) / 2,
             })
@@ -198,7 +202,7 @@ def merge_blocks(lines):
                     continue
                 if abs(cand['size'] - seed['size']) > 1.0:
                     continue
-                if cand['badge_only']:
+                if cand['badge_only'] or cand['badge_lead']:
                     continue
                 if wraps_onto(seed, group, cand):
                     group.append(cand)
