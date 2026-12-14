@@ -37,8 +37,8 @@ const REPO_ROOT = path.resolve(WEB_ROOT, '..', '..')
  */
 const PDF_PATH = process.env.MAP_PDF
   ? path.resolve(REPO_ROOT, process.env.MAP_PDF)
-  : path.join(REPO_ROOT, '2026-10 Peta Integrasi Jakarta FDTJ Web.pdf')
-const VERSION = process.env.MAP_VERSION ?? '2026-10'
+  : path.join(REPO_ROOT, '2026-12 Peta Integrasi Jakarta FDTJ Web.pdf')
+const VERSION = process.env.MAP_VERSION ?? '2026-12'
 const OUT_DIR = path.join(WEB_ROOT, 'public', 'maps', 'fdtj')
 const SW_PATH = path.join(WEB_ROOT, 'public', 'service-worker.js')
 // Grid granularity. This is the single biggest lever on GPU memory, though not
