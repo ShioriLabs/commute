@@ -142,11 +142,11 @@ export function JourneyOptionRow({ journey, onSelect, departures }: {
         </div>
         <div className="shrink-0 flex flex-col items-end gap-1">
           <RideChain journey={journey} />
-          <span className="figure text-sm font-bold text-slate-700">{fareText ?? 'Tarif tidak tersedia'}</span>
+          <span className="figure text-sm font-bold text-slate-900">{fareText ?? 'Tarif tidak tersedia'}</span>
         </div>
       </div>
       {from
-        ? <p className="mt-1 text-xs font-semibold text-slate-600 truncate">{`${later.length ? `berikutnya ${later.join(', ')} ` : ''}dari ${from}`}</p>
+        ? <p className="mt-1 text-sm font-semibold text-slate-600 truncate">{`${later.length ? `berikutnya ${later.join(', ')} ` : ''}dari ${from}`}</p>
         : null}
       <div className="mt-2 flex items-center gap-2">
         <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 text-white px-2 py-0.5 text-[11px] font-bold">

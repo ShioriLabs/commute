@@ -50,7 +50,7 @@ export default function RouteSelector({ collapse, ...props }: Props) {
 
 function Card({ origin, destination, armed, query, onQueryChange, onArm, onCancel, onSwap, onClose, footer, morph = false }: Omit<Props, 'collapse'> & { morph?: boolean }) {
   return (
-    <div data-od-card={morph ? '' : undefined} className={clsx('flex flex-col rounded-xl border-2 divide-y-2 divide-stone-200/60 overflow-hidden', morph ? 'border-transparent' : 'border-stone-200/40')}>
+    <div data-od-card={morph ? '' : undefined} className={clsx('text-halo flex flex-col rounded-xl border-2 divide-y-2 divide-stone-200/60 overflow-hidden', morph ? 'border-transparent' : 'border-stone-200/40')}>
       <div data-od-rows className="relative flex flex-col divide-y divide-stone-200/60">
         <StationField
           label="Dari"

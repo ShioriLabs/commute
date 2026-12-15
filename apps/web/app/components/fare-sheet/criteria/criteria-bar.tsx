@@ -76,7 +76,7 @@ export default function CriteriaBar({ criteria, onChange, attached = false }: Pr
           narrower than its label ("Sen, 14 Sep 13.20"). */}
       <div
         className={clsx(
-          'flex items-stretch divide-x-2 divide-stone-200/60 bg-stone-100/80',
+          'text-halo flex items-stretch divide-x-2 divide-stone-200/60 bg-stone-100/80',
           !attached && 'mt-3 rounded-xl border-2 border-stone-200/40 overflow-hidden'
         )}
       >

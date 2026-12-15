@@ -116,6 +116,14 @@ body {
 }
 
 @layer utilities {
+  /* White halo behind text on translucent glass, so map labels showing
+     through the card don't eat into the ink. Set it on a container. Form controls
+     are listed because the UA stylesheet resets their text-shadow to none. */
+  .text-halo,
+  .text-halo :where(button, input, textarea, select) {
+    text-shadow: 2px 2px 12px #ffffff;
+  }
+
   /* The data voice: every fare, distance and count is set in it.
      Borrowed from the data platform's mono treatment, but on the sans face
      rather than a mono one — the app loads only Plus Jakarta Sans, and pulling
@@ -344,8 +352,8 @@ body {
     --color-slate-300: oklch(0% 0 0 / 0.17);
     --color-slate-400: oklch(0% 0 0 / 0.47);
     --color-slate-500: oklch(0% 0 0 / 0.55);
-    /* Small text's grey: 6.6:1 over white, more over a pale tint (WCAG AA) */
-    --color-slate-600: oklch(0% 0 0 / 0.66);
+    /* Small text's grey: APCA Lc ~75 over a pale pink glass tint (0.66 was ~67) */
+    --color-slate-600: oklch(0% 0 0 / 0.78);
   }
 }
 

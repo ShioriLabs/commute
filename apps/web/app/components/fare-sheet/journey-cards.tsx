@@ -89,7 +89,7 @@ export function JourneySummary({ journey }: { journey: FareJourney }) {
         <span className={clsx(leaveIn && 'text-emerald-700')}>
           {leaveIn ?? (boardsAt ? `Berangkat ${formatClock(boardsAt)}` : 'Bus tanpa jadwal')}
         </span>
-        {journey.arrivalAt ? <span className="text-slate-700">{`Tiba ${formatClock(journey.arrivalAt)}`}</span> : null}
+        {journey.arrivalAt ? <span className="text-slate-900">{`Tiba ${formatClock(journey.arrivalAt)}`}</span> : null}
       </div>
       <div className="mt-3"><ProportionBar journey={journey} /></div>
     </div>
@@ -112,7 +112,7 @@ function DepartureTiles({ leg, timed, color, onPick }: {
   if (!timed) {
     return (
       <div className="relative z-10 -mb-5 flex">
-        <span className="rounded-2xl px-3 py-2 text-sm font-bold text-slate-700" style={{ background: getTintFromColor(color, 0.3) }}>
+        <span className="rounded-2xl px-3 py-2 text-sm font-bold text-slate-900" style={{ background: getTintFromColor(color, 0.3) }}>
           Tanpa jadwal
         </span>
       </div>
@@ -217,16 +217,16 @@ function RideCard({ leg, timed, rideS, onPick }: {
             {leg.lastService ? <span className="text-xs font-bold text-amber-800 bg-amber-100 rounded-full px-2 py-0.5">Terakhir</span> : null}
           </p>
           {lines.length > 1
-            ? <p className="text-sm text-slate-700">{isTj(leg) ? 'Naik salah satu bus' : 'Naik salah satu kereta'}</p>
+            ? <p className="text-sm text-slate-900">{isTj(leg) ? 'Naik salah satu bus' : 'Naik salah satu kereta'}</p>
             : null}
           {/* The filled arrow stands in for "arah". */}
-          <p className="mt-0.5 flex items-center gap-1 text-sm font-semibold text-slate-700">
+          <p className="mt-0.5 flex items-center gap-1 text-sm font-semibold text-slate-900">
             <ArrowCircleRightIcon weight="fill" aria-hidden className="w-4 h-4 shrink-0" style={{ color }} />
             <span className="sr-only">arah</span>
             {directions.length ? joinLabels(directions) : leg.to.name}
           </p>
           {leg.continuesAs
-            ? <p className="mt-0.5 text-sm text-slate-700">{`Ganti nomor di ${shortStationName(leg.continuesAs.station.name)}, tetap di kereta`}</p>
+            ? <p className="mt-0.5 text-sm text-slate-900">{`Ganti nomor di ${shortStationName(leg.continuesAs.station.name)}, tetap di kereta`}</p>
             : null}
         </div>
 
@@ -237,10 +237,10 @@ function RideCard({ leg, timed, rideS, onPick }: {
             <span className="flex-1 min-w-0 flex flex-wrap items-baseline gap-x-2">
               <span className="font-semibold">{leg.from.name}</span>
               {leg.platformCode
-                ? <span className="text-xs font-semibold text-slate-700" aria-label={`Berangkat dari peron ${leg.platformCode}`}>{`Peron ${formatPlatformCode(leg.platformCode)}`}</span>
+                ? <span className="text-xs font-semibold text-slate-900" aria-label={`Berangkat dari peron ${leg.platformCode}`}>{`Peron ${formatPlatformCode(leg.platformCode)}`}</span>
                 : null}
             </span>
-            <span className="figure shrink-0 text-sm text-slate-700 tabular-nums">{leg.departureAt ? formatClock(leg.departureAt) : ''}</span>
+            <span className="figure shrink-0 text-sm text-slate-900 tabular-nums">{leg.departureAt ? formatClock(leg.departureAt) : ''}</span>
           </li>
           <li className="pl-11 pr-4">
             {intermediate.length
@@ -249,22 +249,22 @@ function RideCard({ leg, timed, rideS, onPick }: {
                     type="button"
                     onClick={() => setExpanded(value => !value)}
                     aria-expanded={expanded}
-                    className="inline-flex items-center gap-1 text-sm font-semibold text-slate-700 cursor-pointer"
+                    className="inline-flex items-center gap-1 text-sm font-semibold text-slate-900 cursor-pointer"
                   >
                     {summary}
                     <CaretDownIcon weight="bold" className={clsx('w-3.5 h-3.5 transition-transform', expanded && 'rotate-180')} />
                   </button>
                 )
-              : <span className="text-sm text-slate-700">{summary}</span>}
+              : <span className="text-sm text-slate-900">{summary}</span>}
           </li>
           {expanded
             ? intermediate.map((stop, index) => (
-                <li key={stop.id} className="relative pl-11 pr-4 flex items-center gap-3 text-sm text-slate-700">
+                <li key={stop.id} className="relative pl-11 pr-4 flex items-center gap-3 text-sm text-slate-900">
                   {/* A stop passed through: a dot on the band. */}
                   <span aria-hidden className={clsx(node, 'w-1.5 h-1.5 rounded-full bg-white')} style={nodeAt} />
                   <span className="flex-1 min-w-0">{stop.name}</span>
                   {/* stopTimes is index-aligned with `stops`; intermediate starts one in. */}
-                  <span className="figure shrink-0 text-slate-700 tabular-nums">{leg.stopTimes?.[index + 1] ? formatClock(leg.stopTimes[index + 1]!) : ''}</span>
+                  <span className="figure shrink-0 text-slate-900 tabular-nums">{leg.stopTimes?.[index + 1] ? formatClock(leg.stopTimes[index + 1]!) : ''}</span>
                 </li>
               ))
             : null}
@@ -282,7 +282,7 @@ function RideCard({ leg, timed, rideS, onPick }: {
 function ExitRow({ exit, way }: { exit: NonNullable<FareResultTransferLeg['fromExit']>, way: 'keluar' | 'masuk' }) {
   const Icon = way === 'keluar' ? SignOutIcon : SignInIcon
   return (
-    <p className="flex flex-wrap items-center gap-x-1.5 text-slate-700">
+    <p className="flex flex-wrap items-center gap-x-1.5 text-slate-900">
       <Icon weight="bold" aria-hidden className="w-4 h-4 opacity-60" />
       {way}
       <ExitBadge code={exit.ref} />
@@ -350,8 +350,8 @@ function RailNode({ children, className, top = false, bordered = true }: { child
 // The step's destination, as a ride names its direction: the filled arrow stands in for "ke".
 function Toward({ name }: { name: string }) {
   return (
-    <p className="mt-0.5 flex items-start gap-1 text-sm font-semibold text-slate-700">
-      <span className="h-lh flex items-center shrink-0"><ArrowCircleRightIcon weight="fill" aria-hidden className="w-4 h-4 text-slate-700" /></span>
+    <p className="mt-0.5 flex items-start gap-1 text-sm font-semibold text-slate-900">
+      <span className="h-lh flex items-center shrink-0"><ArrowCircleRightIcon weight="fill" aria-hidden className="w-4 h-4 text-slate-900" /></span>
       <span className="sr-only">ke</span>
       <span className="min-w-0">{name}</span>
     </p>
@@ -378,14 +378,14 @@ function WalkCard({ leg, gap, viaConcourse }: {
           <span className="shrink-0 figure">{`· ${formatRupiah(leg.fare)}`}</span>
         </p>
         <Toward name={leg.to.name} />
-        {leg.distanceM > 0 ? <p className="mt-0.5 text-slate-700">{`Jalan kaki ±${leg.distanceM} m`}</p> : null}
+        {leg.distanceM > 0 ? <p className="mt-0.5 text-slate-900">{`Jalan kaki ±${leg.distanceM} m`}</p> : null}
       </div>
     )
   }
   return (
     <div className="relative pl-11 pr-4 py-2 flex flex-col text-sm">
       <RailNode top bordered={false} className="bg-slate-700 text-white"><PersonSimpleWalkIcon weight="fill" className="w-3.5 h-3.5" /></RailNode>
-      <p className="min-h-6 flex items-center font-bold text-slate-700">
+      <p className="min-h-6 flex items-center font-bold text-slate-900">
         {leg.distanceM > 0 ? `Jalan ${leg.distanceM} m` : 'Pindah'}
       </p>
       <Toward name={leg.to.name} />
@@ -455,9 +455,9 @@ export function JourneyCards({ journey, timed, onPick }: {
                   {/* A change on the spot, set like a walk: node on the rail, where to, how long. */}
                   <div className="relative pl-11 pr-4 py-2 flex flex-col text-sm">
                     <RailNode top bordered={false} className="bg-slate-700 text-white">
-                      <TransferIcon mode={isTj(leg) ? 'bus' : 'train'} className="w-3.5 h-3.5" arrowsClassName="text-slate-700" />
+                      <TransferIcon mode={isTj(leg) ? 'bus' : 'train'} className="w-3.5 h-3.5" arrowsClassName="text-slate-900" />
                     </RailNode>
-                    <p className="min-h-6 flex items-center font-bold text-slate-700">{isTj(leg) ? 'Pindah bus' : 'Pindah kereta'}</p>
+                    <p className="min-h-6 flex items-center font-bold text-slate-900">{isTj(leg) ? 'Pindah bus' : 'Pindah kereta'}</p>
                     {leg.platformCode ? <Toward name={`Peron ${formatPlatformCode(leg.platformCode)}`} /> : null}
                     {gap
                       ? (
@@ -467,7 +467,7 @@ export function JourneyCards({ journey, timed, onPick }: {
                           </p>
                         )
                       : null}
-                    {leg.changeHint ? <p className="mt-1 text-slate-700">{CHANGE_HINT_COPY[leg.changeHint]}</p> : null}
+                    {leg.changeHint ? <p className="mt-1 text-slate-900">{CHANGE_HINT_COPY[leg.changeHint]}</p> : null}
                   </div>
                 </li>
               ]
