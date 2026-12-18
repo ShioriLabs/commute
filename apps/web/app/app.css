@@ -83,6 +83,8 @@
      stacking *inside* a component (the line strip's nodes, a sticky page
      header) is not part of this scale and must not be tokenised — doing so
      would imply a relationship to these that does not exist. */
+  /* Desktop home→map aside cover: over the canvas, under the controls rising onto it. */
+  --z-index-map-cover: 15;
   --z-index-map-chrome: 20;
   --z-index-detail-surface: 30;
   /* The desktop rail while its station search is open: the dropdown must clear
@@ -635,17 +637,29 @@ body {
    fading it would compete with tile loading. */
 .map-chrome-enter {
   opacity: 0;
-  animation: map-chrome-enter 300ms var(--ease-ios-spring) forwards;
+  /* Rise and fade split so the desktop aside entry can time them apart, like PanelSwap's
+     swap-in (map.tsx chromeEnter). Never swap these names: that replays the entrance. */
+  animation-name: map-chrome-rise, map-chrome-fade;
+  animation-duration: 300ms;
+  animation-timing-function: var(--ease-ios-spring);
+  animation-fill-mode: forwards;
 }
 
-@keyframes map-chrome-enter {
+@keyframes map-chrome-rise {
+  from {
+    transform: translateY(var(--map-chrome-rise, 8px));
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes map-chrome-fade {
   from {
     opacity: 0;
-    transform: translateY(8px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 

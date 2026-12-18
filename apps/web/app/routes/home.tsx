@@ -1,3 +1,4 @@
+import { useMapMorphLeaving } from '~/components/map-morph'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { CompactLineGroupedTimetable, HeadwayRow, Station } from '@commute/schemas'
 import type { StandardResponse } from '@schema/response'
@@ -309,11 +310,20 @@ function PaneSettingsCard() {
 // back in when the pane closes (not on first load: the cards have their own entrance).
 function PaneOrFeed({ children }: { children: ReactNode }) {
   const pane = usePane()
+  const leaving = useMapMorphLeaving()
   const [returned, setReturned] = useState(false)
   if (pane?.path && !returned) setReturned(true)
   return (
     <>
-      <div className={clsx('flex-1 min-w-0', pane?.path ? 'hidden' : returned && 'pane-enter-feed')}>{children}</div>
+      <div
+        className={clsx(
+          'flex-1 min-w-0',
+          pane?.path ? 'hidden' : returned && !leaving && 'pane-enter-feed',
+          leaving && 'opacity-0 transition-opacity duration-90 ease-linear'
+        )}
+      >
+        {children}
+      </div>
       {pane?.path ? <div className="flex-1 min-w-0"><DesktopPaneView /></div> : null}
     </>
   )
@@ -381,7 +391,9 @@ function PanelBack({ label, title, onClick, as: Heading = 'h2' }: { label: strin
 
 function DesktopPanel({ rail }: { rail: ReactNode }) {
   const pane = usePane()
-  const active = pane?.path?.startsWith('/settings') ? 1 : pane?.path === '/search' ? 2 : 0
+  // Leaving for the map: every layer takes the "up" exit, the same lift Temukan and Pengaturan play.
+  const leaving = useMapMorphLeaving()
+  const active = leaving ? 3 : pane?.path?.startsWith('/settings') ? 1 : pane?.path === '/search' ? 2 : 0
   const list = useMemo(() => (pane ? { select: pane.select, activePath: pane.path } : { select: () => {}, activePath: null }), [pane])
   // Mounted from the first open on, so closing can play its exit.
   const [searchSeen, setSearchSeen] = useState(active === 2)

@@ -81,6 +81,12 @@ const SKELETON_STATION_MS = 220
 // whenever the geometry lands, however late.
 const SKELETON_LOAD_BUDGET_MS = 500
 
+// Desktop aside: home's panel lifts away, the route changes once it is gone, the
+// map controls rise over paper, then the paper lifts off the tile backdrop.
+const ASIDE_NAV_MS = 100
+const ASIDE_PAPER_DELAY_MS = 360
+const ASIDE_PAPER_FADE_MS = 200
+
 type Phase = 'idle' | 'morphing' | 'drawing' | 'settling' | 'holding' | 'fading'
 
 export interface MapMorphController {
@@ -90,6 +96,8 @@ export interface MapMorphController {
   // True when the overlay owns the navigation (zoom path): the caller must
   // preventDefault, and the route changes once the card has grown.
   start(card: HTMLElement, to: string): boolean
+  // Desktop: home steps aside instead of the card zooming. Same return contract as start.
+  startAside(card: HTMLElement, to: string): boolean
   // Enter fullscreen with no card to morph from, for direct/deep-link arrivals
   // at /map. No-op if a card morph is already running, so the card path wins.
   startDirect(): void
@@ -98,15 +106,19 @@ export interface MapMorphController {
   prefetch(): void
   // Map route: first frame containing the map has been presented.
   notifyMapReady(): void
+  // Map route: its controls mounted (aside mode times the paper lift from here).
+  notifyChromeShown(): void
   // Map route: error state mounted — reveal it now.
   notifyMapFailed(): void
 }
 
 const noopController: MapMorphController = {
   start: () => false,
+  startAside: () => false,
   startDirect: () => {},
   prefetch: () => {},
   notifyMapReady: () => {},
+  notifyChromeShown: () => {},
   notifyMapFailed: () => {}
 }
 
@@ -131,6 +143,56 @@ function prefetchMapRoute() {
 
 export function useMapMorph(): MapMorphController {
   return useContext(MapMorphContext)
+}
+
+interface AsideCover {
+  tiles: boolean
+  paperUp: boolean
+  fading: boolean
+  skeleton: ReactNode
+}
+
+interface MapMorphState {
+  // Home is playing its exit; the route has not changed yet.
+  leaving: boolean
+  cover: AsideCover | null
+}
+
+const MapMorphStateContext = createContext<MapMorphState>({ leaving: false, cover: null })
+
+export function useMapMorphLeaving(): boolean {
+  return useContext(MapMorphStateContext).leaving
+}
+
+// The map is being entered through the desktop aside (its cover is up).
+export function useMapMorphAside(): boolean {
+  return useContext(MapMorphStateContext).cover !== null
+}
+
+// The aside mode's cover. Rendered by the map route itself: its root is fixed, a
+// stacking context of its own, so a layout-level layer can't slot under its controls.
+// `withChrome`: the map's controls are mounted alongside (not the manifest-loading screen).
+export function MapAsideCover({ withChrome = false }: { withChrome?: boolean }) {
+  const { cover } = useContext(MapMorphStateContext)
+  const { notifyChromeShown } = useContext(MapMorphContext)
+  useEffect(() => {
+    if (withChrome) notifyChromeShown()
+  }, [withChrome, notifyChromeShown])
+  if (!cover) return null
+  return (
+    <div
+      aria-hidden
+      className="absolute inset-0 z-map-cover pointer-events-none"
+      style={{ opacity: cover.fading ? 0 : 1, transition: `opacity ${FADE_MS}ms ease-out` }}
+    >
+      {cover.tiles && <MapPreviewBackdrop blur={false} tiers={[pickTier(0.5 * dpr(), 1)]} />}
+      <div
+        className="absolute inset-0 bg-[#FFF8F8]"
+        style={{ opacity: cover.paperUp ? 1 : 0, transition: `opacity ${ASIDE_PAPER_FADE_MS}ms ease-out` }}
+      />
+      {cover.skeleton}
+    </div>
+  )
 }
 
 // The preview image positioned exactly where the map's first frame draws it:
@@ -281,6 +343,13 @@ export function MapMorphProvider({ children }: { children: ReactNode }) {
   const zoomRef = useRef(false)
   const zoomGeoRef = useRef<{ zoom: CardZoom, radius: number } | null>(null)
   const cardFaceRef = useRef<HTMLElement | null>(null)
+  const [aside, setAside] = useState(false)
+  const asideRef = useRef(false)
+  const [asideTiles, setAsideTiles] = useState(false)
+  const asideTilesRef = useRef(false)
+  const [paperUp, setPaperUp] = useState(true)
+  const paperDoneRef = useRef(false)
+  const paperTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   // Navigating at tap would swap home for the blank map route behind the growing clip.
   const pendingNavRef = useRef<string | null>(null)
 
@@ -329,7 +398,14 @@ export function MapMorphProvider({ children }: { children: ReactNode }) {
     clearTimer(morphTimerRef)
     clearTimer(fadeTimerRef)
     clearTimer(settleTimerRef)
+    clearTimer(paperTimerRef)
     readyRef.current = false
+    setAside(false)
+    asideRef.current = false
+    setAsideTiles(false)
+    asideTilesRef.current = false
+    setPaperUp(true)
+    paperDoneRef.current = false
     setOpen(false)
     setZoom(false)
     zoomRef.current = false
@@ -347,6 +423,7 @@ export function MapMorphProvider({ children }: { children: ReactNode }) {
     clearTimer(readyTimerRef)
     clearTimer(morphTimerRef)
     clearTimer(settleTimerRef)
+    clearTimer(paperTimerRef)
     changePhase('fading')
     fadeTimerRef.current = setTimeout(reset, FADE_FALLBACK_MS)
   }, [changePhase, reset])
@@ -405,7 +482,8 @@ export function MapMorphProvider({ children }: { children: ReactNode }) {
       // entries ignore the budget entirely (see SKELETON_LOAD_BUDGET_MS).
       const late = performance.now() - startedAtRef.current
       const withinBudget = directRef.current || late <= SKELETON_LOAD_BUDGET_MS
-      if (phaseRef.current === 'holding' && withinBudget && !zoomRef.current) beginDraw()
+      const previewCovers = zoomRef.current || (asideRef.current && asideTilesRef.current)
+      if (phaseRef.current === 'holding' && withinBudget && !previewCovers) beginDraw()
     })
   }, [beginDraw])
 
@@ -474,6 +552,34 @@ export function MapMorphProvider({ children }: { children: ReactNode }) {
     return pendingNavRef.current !== null
   }, [begin, changePhase, finishMorph])
 
+  const finishAside = useCallback(() => {
+    if (phaseRef.current !== 'morphing') return
+    clearTimer(morphTimerRef)
+    const pendingNav = pendingNavRef.current
+    pendingNavRef.current = null
+    if (pendingNav) void navigate(pendingNav)
+    if (asideTilesRef.current) changePhase('holding')
+    else if (skeletonRef.current) beginDraw()
+    else changePhase('holding')
+  }, [beginDraw, beginFade, changePhase, navigate])
+
+  const startAside = useCallback((card: HTMLElement, to: string) => {
+    if (phaseRef.current !== 'idle') return false
+    if (reducedMotionRef.current) return false
+
+    const preview = card.querySelector<HTMLImageElement>('[data-map-card-thumb] img[data-map-preview]')
+    const tiles = !!preview?.complete && preview.naturalWidth > 0
+    asideRef.current = true
+    setAside(true)
+    asideTilesRef.current = tiles
+    setAsideTiles(tiles)
+    pendingNavRef.current = to
+    begin()
+    changePhase('morphing')
+    morphTimerRef.current = setTimeout(finishAside, ASIDE_NAV_MS)
+    return true
+  }, [begin, changePhase, finishAside])
+
   const startDirect = useCallback(() => {
     if (phaseRef.current !== 'idle') return
     if (reducedMotionRef.current) return
@@ -491,16 +597,33 @@ export function MapMorphProvider({ children }: { children: ReactNode }) {
   const notifyMapReady = useCallback(() => {
     if (phaseRef.current === 'morphing') readyRef.current = true
     else if (phaseRef.current === 'drawing') beginSettle()
-    else if (phaseRef.current === 'holding') beginFade()
+    else if (phaseRef.current === 'holding') {
+      // The paper is still lifting off the tiles: let it finish, then hand off.
+      if (asideRef.current && asideTilesRef.current && !paperDoneRef.current) readyRef.current = true
+      else beginFade()
+    }
   }, [beginFade, beginSettle])
+
+  const notifyChromeShown = useCallback(() => {
+    if (!asideRef.current || !asideTilesRef.current) return
+    if (phaseRef.current !== 'holding' || paperTimerRef.current !== null || paperDoneRef.current) return
+    paperTimerRef.current = setTimeout(() => {
+      setPaperUp(false)
+      paperTimerRef.current = setTimeout(() => {
+        paperTimerRef.current = null
+        paperDoneRef.current = true
+        if (readyRef.current) beginFade()
+      }, ASIDE_PAPER_FADE_MS)
+    }, ASIDE_PAPER_DELAY_MS)
+  }, [beginFade])
 
   const notifyMapFailed = useCallback(() => {
     if (phaseRef.current !== 'idle') beginFade()
   }, [beginFade])
 
   const controller = useMemo<MapMorphController>(
-    () => ({ start, startDirect, prefetch, notifyMapReady, notifyMapFailed }),
-    [start, startDirect, prefetch, notifyMapReady, notifyMapFailed]
+    () => ({ start, startAside, startDirect, prefetch, notifyMapReady, notifyChromeShown, notifyMapFailed }),
+    [start, startAside, startDirect, prefetch, notifyMapReady, notifyChromeShown, notifyMapFailed]
   )
 
   // Back/popstate mid-morph, or any navigation that doesn't land on /map:
@@ -519,7 +642,8 @@ export function MapMorphProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => reset, [reset])
 
-  const holdChrome = phase !== 'idle' && phase !== 'fading' && !direct
+  // Aside lets the controls enter as soon as the route changes: they rise over the paper.
+  const holdChrome = phase !== 'idle' && phase !== 'fading' && !direct && !aside
   useEffect(() => {
     if (!holdChrome) return
     document.documentElement.setAttribute('data-map-morph-holding', '')
@@ -598,54 +722,67 @@ export function MapMorphProvider({ children }: { children: ReactNode }) {
   // reaching the fade straight from 'morphing' or 'holding' must not flash a screenful
   // of undrawn linework on its way out.
   const skeletonMounted = skeleton !== null && drew && phase !== 'morphing' && phase !== 'holding'
+  const skeletonNode = skeletonMounted && skeleton && phase !== 'idle'
+    ? (
+        <MapSkeleton
+          doc={skeleton}
+          phase={phase}
+          strokeMs={SKELETON_STROKE_MS}
+          spanMs={SKELETON_SPAN_MS}
+          settleMs={SKELETON_SETTLE_MS}
+          fadeMs={SKELETON_FADE_MS}
+          stationMs={SKELETON_STATION_MS}
+        />
+      )
+    : null
+
+  // Until the fade, not the route change: home lingers a frame or two after navigate. Back mid-way fades.
+  const leaving = aside && phase !== 'idle' && phase !== 'fading'
+  const showCover = aside && phase !== 'idle' && phase !== 'morphing'
+  const state = useMemo<MapMorphState>(() => ({
+    leaving,
+    cover: showCover ? { tiles: asideTiles, paperUp, fading: phase === 'fading', skeleton: skeletonNode } : null
+  }), [leaving, showCover, asideTiles, paperUp, phase, skeletonNode])
 
   return (
     <MapMorphContext.Provider value={controller}>
-      {children}
-      {phase !== 'idle' && (
-        <div
-          ref={setOverlayRef}
-          onTransitionEnd={handleTransitionEnd}
-          aria-hidden
-          data-map-morph
-          className={clsx(
+      <MapMorphStateContext.Provider value={state}>
+        {children}
+        {phase !== 'idle' && !aside && (
+          <div
+            ref={setOverlayRef}
+            onTransitionEnd={handleTransitionEnd}
+            aria-hidden
+            data-map-morph
+            className={clsx(
             // z-map-morph sits below the boot splash on purpose: a direct
             // /map entry mounts this overlay while the splash is still up, and
             // the splash fades out over the drawing rather than being cut off.
-            'fixed inset-0 z-map-morph overflow-hidden origin-top-left transform-gpu bg-[#FFF8F8] pointer-events-none',
-            zoom ? 'map-morph-zoom' : 'map-morph-overlay',
-            open && 'map-morph-open',
-            phase === 'fading' && 'map-morph-fading'
-          )}
-          style={{
-            '--map-morph-ms': `${MORPH_MS}ms`,
-            '--map-morph-fade-ms': `${FADE_MS}ms`,
-            '--map-morph-face-ms': `${FACE_MS}ms`,
-            '--map-morph-face-delay-ms': `${FACE_DELAY_MS}ms`
-          } as CSSProperties}
-        >
-          {skeletonMounted && skeleton && (
-            <MapSkeleton
-              doc={skeleton}
-              phase={phase}
-              strokeMs={SKELETON_STROKE_MS}
-              spanMs={SKELETON_SPAN_MS}
-              settleMs={SKELETON_SETTLE_MS}
-              fadeMs={SKELETON_FADE_MS}
-              stationMs={SKELETON_STATION_MS}
-            />
-          )}
-          {zoom && (
-            <>
-              <div data-map-morph-content className="map-morph-zoom-content absolute inset-0 origin-top-left">
-                {zoomGeoRef.current && <MapPreviewBackdrop blur={false} tiers={overlayTiers(zoomGeoRef.current.zoom)} />}
-              </div>
-              <div data-map-morph-face-slot className="map-morph-card-face" />
-            </>
-          )}
-          {!direct && !zoom && <div className="map-morph-face" />}
-        </div>
-      )}
+              'fixed inset-0 z-map-morph overflow-hidden origin-top-left transform-gpu bg-[#FFF8F8] pointer-events-none',
+              zoom ? 'map-morph-zoom' : 'map-morph-overlay',
+              open && 'map-morph-open',
+              phase === 'fading' && 'map-morph-fading'
+            )}
+            style={{
+              '--map-morph-ms': `${MORPH_MS}ms`,
+              '--map-morph-fade-ms': `${FADE_MS}ms`,
+              '--map-morph-face-ms': `${FACE_MS}ms`,
+              '--map-morph-face-delay-ms': `${FACE_DELAY_MS}ms`
+            } as CSSProperties}
+          >
+            {skeletonNode}
+            {zoom && (
+              <>
+                <div data-map-morph-content className="map-morph-zoom-content absolute inset-0 origin-top-left">
+                  {zoomGeoRef.current && <MapPreviewBackdrop blur={false} tiers={overlayTiers(zoomGeoRef.current.zoom)} />}
+                </div>
+                <div data-map-morph-face-slot className="map-morph-card-face" />
+              </>
+            )}
+            {!direct && !zoom && <div className="map-morph-face" />}
+          </div>
+        )}
+      </MapMorphStateContext.Provider>
     </MapMorphContext.Provider>
   )
 }

@@ -78,7 +78,7 @@ import StationSheet from '../components/station-sheet'
 import HubSheet from '../components/hub-sheet'
 import PaneStackProvider from '../components/pane-stack'
 import type { PaneDescriptor } from '../components/pane-stack/model'
-import { MapPreviewBackdrop, useMapMorph } from '../components/map-morph'
+import { MapAsideCover, MapPreviewBackdrop, useMapMorph, useMapMorphAside } from '../components/map-morph'
 import { prefetchMapSkeleton } from '../components/map-skeleton'
 import { DOCK_CENTRE_PX, PEEK_FRACTION, type DockTarget, type ExternalDrag } from '../components/bottom-sheet'
 import { RAIL_PILL_RESERVED_PX, RailYieldedContext, SIDE_PANE_OCCUPIED_PX } from '../components/side-pane'
@@ -226,6 +226,9 @@ const MAP_GROUP_BUTTON_CLASS
 // and a small offset so the chrome follows the map's first paint instead of
 // racing it.
 const MAP_CHROME_STAGGER: StaggerOptions = { step: 60, maxIndex: 4, offset: 60 }
+// Desktop aside entry: home's panel just played PanelSwap's exit, so the chrome answers
+// with its swap-in (240ms spring rise, 150ms linear fade 30ms late, 25ms between layers).
+const ASIDE_CHROME_STAGGER: StaggerOptions = { step: 25, maxIndex: 4 }
 
 /**
  * The way out of a map that failed to load — used by both the manifest-error
@@ -392,6 +395,18 @@ export default function MapPage() {
   // be told about failure so the error screen isn't revealed under a preview
   // that suggests everything worked.
   const morph = useMapMorph()
+  // Frozen at mount: the cover drops mid-entrance, and changing timings then would re-time a running animation.
+  const [asideEntry] = useState(useMapMorphAside())
+  const chromeEnter = (index: number): CSSProperties => {
+    if (!asideEntry) return { animationDelay: staggerDelay(index, MAP_CHROME_STAGGER) }
+    const delay = staggerDelay(index, ASIDE_CHROME_STAGGER)
+    return {
+      'animationDelay': `${delay}, calc(${delay} + 30ms)`,
+      'animationDuration': '240ms, 150ms',
+      'animationTimingFunction': 'var(--ease-ios-spring), linear',
+      '--map-chrome-rise': '20px'
+    } as CSSProperties
+  }
   const morphReadySignaledRef = useRef(false)
   useEffect(() => {
     if (error) morph.notifyMapFailed()
@@ -3206,6 +3221,7 @@ export default function MapPage() {
         <div className="absolute bottom-8 left-1/2 -translate-x-1/2 rounded-full bg-white/90 backdrop-blur shadow-lg p-2.5">
           <div className="rounded-full border-3 border-slate-600 border-t-transparent w-6 h-6 animate-spin" aria-label="Memuat peta..." />
         </div>
+        <MapAsideCover />
       </main>
     )
   }
@@ -3247,6 +3263,7 @@ export default function MapPage() {
             />
           ))}
         </div>
+        <MapAsideCover withChrome />
 
         {glDebugEnabled && <MapGlDebugPanel api={glDebugApi} />}
 
@@ -3305,7 +3322,7 @@ export default function MapPage() {
               'map-chrome-enter absolute top-4 left-4 z-map-chrome max-w-[calc(100%-8rem)]',
               (!pillVisible || floatingHeaderOpen) && 'pointer-events-none'
             )}
-            style={{ animationDelay: staggerDelay(0, MAP_CHROME_STAGGER) }}
+            style={{ ...chromeEnter(0) }}
           >
             <h1
               className={clsx(
@@ -3333,7 +3350,7 @@ export default function MapPage() {
           <div
             ref={railColumnRef}
             className={clsx('map-chrome-enter absolute top-3 left-4 w-108 flex flex-col', railSearching ? 'z-map-search' : 'z-map-chrome')}
-            style={{ animationDelay: staggerDelay(0, MAP_CHROME_STAGGER) }}
+            style={{ ...chromeEnter(0) }}
           >
             {/* The fade lives here: map-chrome-enter fills forwards and would outrank an opacity class on the column. */}
             <div
@@ -3407,7 +3424,7 @@ export default function MapPage() {
         {isDesktop && (
           <div
             className="map-chrome-enter absolute bottom-5 left-1/2 -translate-x-1/2 z-map-chrome pointer-events-none"
-            style={{ animationDelay: staggerDelay(4, MAP_CHROME_STAGGER) }}
+            style={{ ...chromeEnter(4) }}
           >
             <Wordmark className="h-4 w-auto opacity-60" still />
           </div>
@@ -3447,7 +3464,7 @@ export default function MapPage() {
         {!IS_LITE && (
           <div
             className={clsx('map-chrome-enter absolute top-4 right-4 z-map-chrome', floatingHeaderOpen && 'pointer-events-none')}
-            style={{ animationDelay: staggerDelay(1, MAP_CHROME_STAGGER) }}
+            style={{ ...chromeEnter(1) }}
           >
             {/* Steps aside for the floating station header, whose own close sits
               in this corner; two X's stacked would leave the rider guessing
@@ -3485,7 +3502,7 @@ export default function MapPage() {
           ? (
               <div
                 className="map-chrome-enter absolute bottom-4 right-4 z-map-chrome flex flex-col rounded-2xl bg-white/90 backdrop-blur shadow-lg overflow-hidden"
-                style={{ animationDelay: staggerDelay(2, MAP_CHROME_STAGGER) }}
+                style={{ ...chromeEnter(2) }}
               >
                 {/*
                 * Unmounted rather than faded when the map is already at full
@@ -3525,7 +3542,7 @@ export default function MapPage() {
               <>
                 <div
                   className="map-chrome-enter absolute bottom-4 right-16 z-map-chrome"
-                  style={{ animationDelay: staggerDelay(2, MAP_CHROME_STAGGER), ...cornerLift, ...cornerKnock }}
+                  style={{ ...chromeEnter(2), ...cornerLift, ...cornerKnock }}
                 >
                   <button
                     type="button"
@@ -3573,7 +3590,7 @@ export default function MapPage() {
                     // button, and swallowed taps on its left half.
                     className={clsx('map-chrome-enter absolute bottom-4 left-4 pointer-events-none', !riding && 'z-map-chrome')}
                     style={{
-                      animationDelay: staggerDelay(3, MAP_CHROME_STAGGER),
+                      ...chromeEnter(3),
                       // Above the sheet while it rides on one; `translate` (set per
                       // frame) is its own property, so it composes with the
                       // entrance's transform instead of fighting it.
@@ -3604,7 +3621,7 @@ export default function MapPage() {
                 <div
                   ref={cornerRef}
                   className="map-chrome-enter absolute bottom-4 right-4 z-map-chrome"
-                  style={{ animationDelay: staggerDelay(4, MAP_CHROME_STAGGER), ...cornerLift, ...cornerKnock }}
+                  style={{ ...chromeEnter(4), ...cornerLift, ...cornerKnock }}
                 >
                   <button
                     type="button"
