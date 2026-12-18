@@ -9,6 +9,7 @@ import { prepareLinePaths } from '~/lib/map-line-path'
 import { openSurface, isSurfaceOpen, type OpenSurface } from '~/lib/map-detail-surface'
 import { easeCameraFlight } from '~/lib/map-easing'
 import { clamp01, easeOut } from '~/lib/map-phase-tick'
+import { pressRadius, stepImpulses, surfaceFrame, type ImpulseState } from '~/lib/map-surface-impulse'
 import clsx from 'clsx'
 import type { StandardResponse } from '@schema/response'
 import type { Hub, Station } from '@commute/schemas'
@@ -1457,9 +1458,12 @@ export default function MapPage() {
   // setState when the value actually flips.
   const [isZoomedIn, setIsZoomedIn] = useState(false)
   const isZoomedInRef = useRef(false)
-  // Tap ripples (screen-space DOM overlay).
+  // Tap ripples (screen-space DOM overlay): the Canvas2D and reduced-motion feedback.
   const [ripples, setRipples] = useState<Array<{ id: number, x: number, y: number }>>([])
   const rippleIdRef = useRef(0)
+  // WebGL tap feedback: presses held per pointer, ripples on empty taps.
+  const impulsesRef = useRef<ImpulseState[]>([])
+  const pressByPointerRef = useRef(new Map<number, number>())
 
   // Resolve the selected station's line color for the spotlight halo. Same
   // URL key as StationSheet's content, so SWR dedupes — no extra request. The
@@ -2407,6 +2411,13 @@ export default function MapPage() {
         dirtyRef.current = true
       }
 
+      // Stepped while live, plus one frame after the last ends so it draws flat.
+      if (impulsesRef.current.length > 0) {
+        impulsesRef.current = stepImpulses(impulsesRef.current, now, dt)
+        renderer.setSurfaceImpulses?.(surfaceFrame(impulsesRef.current, now))
+        dirtyRef.current = true
+      }
+
       if (dirtyRef.current) {
         // Overlay object only exists on frames that draw — a held selection
         // over an otherwise idle map allocates nothing.
@@ -2506,6 +2517,7 @@ export default function MapPage() {
         || (spotlightRef.current !== null && spotlightRef.current.phase !== 'hold')
         || (isolateRef.current !== null && isolateRef.current.phase !== 'hold')
         || routeRamping
+        || impulsesRef.current.length > 0
       if (animating || moved || dirtyRef.current) {
         schedule()
       } else {
@@ -2825,6 +2837,8 @@ export default function MapPage() {
     pendingFitRef.current = null
     targetRef.current = renderedRef.current
     gestureActiveRef.current = true
+    if (pointersRef.current.size === 1) startPress(e)
+    else releaseAllPresses()
     if (pointersRef.current.size === 2) {
       const it = pointersRef.current.values()
       const a = it.next().value!
@@ -2839,6 +2853,50 @@ export default function MapPage() {
     }
   }
 
+  const surfaceFeedback = () => !prefersReducedMotion && !!rendererRef.current?.setSurfaceImpulses
+
+  // Pressed as the finger lands on a point (pure hit query; the tap's own hit-test still runs on release).
+  const startPress = (e: React.PointerEvent) => {
+    if (!surfaceFeedback() || (import.meta.env.DEV && authorMode)) return
+    const rect = getViewportRect()
+    const points = hitPointsRef.current
+    if (!rect || points.length === 0) return
+    const { x: worldX, y: worldY } = clientToWorld(e.clientX, e.clientY)
+    const t = transformRef.current
+    const slopWorld = (e.pointerType === 'touch' ? TOUCH_HIT_SLOP_CSS_PX : 0) / t.scale
+    const hit = hitTest(worldX, worldY, points, slopWorld)
+    if (!hit) return
+    const { point } = hit
+    const id = rippleIdRef.current++
+    const halfExtent = Math.min(Math.hypot(point.bx - point.ax, point.by - point.ay) / 2 + point.r, point.r * 2) * t.scale
+    impulsesRef.current = [...impulsesRef.current, {
+      kind: 'press',
+      id,
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+      radius: pressRadius(halfExtent),
+      released: false,
+      depth: 0,
+      velocity: 0
+    }]
+    pressByPointerRef.current.set(e.pointerId, id)
+    markDirty()
+  }
+
+  // Returns whether this pointer had a press.
+  const releasePress = (pointerId: number): boolean => {
+    const id = pressByPointerRef.current.get(pointerId)
+    if (id === undefined) return false
+    pressByPointerRef.current.delete(pointerId)
+    impulsesRef.current = impulsesRef.current.map(i => i.kind === 'press' && i.id === id ? { ...i, released: true } : i)
+    markDirty()
+    return true
+  }
+
+  const releaseAllPresses = () => {
+    for (const pointerId of [...pressByPointerRef.current.keys()]) releasePress(pointerId)
+  }
+
   const onPointerMove = (e: React.PointerEvent) => {
     const prev = pointersRef.current.get(e.pointerId)
     if (!prev) return
@@ -2848,8 +2906,11 @@ export default function MapPage() {
     if (tap) {
       const d = Math.hypot(e.clientX - tap.startX, e.clientY - tap.startY)
       if (d > tap.maxDist) tap.maxDist = d
-      // First moment this gesture becomes a real drag/pinch: hide the chrome.
-      if (d > TAP_MOVEMENT_THRESHOLD_CSS_PX) setChromeVisible(false)
+      // First moment this gesture becomes a real drag/pinch: hide the chrome, let go of the press.
+      if (d > TAP_MOVEMENT_THRESHOLD_CSS_PX) {
+        setChromeVisible(false)
+        releasePress(e.pointerId)
+      }
     }
 
     const samples = velocitySamplesRef.current.get(e.pointerId)
@@ -3021,6 +3082,7 @@ export default function MapPage() {
     const wasDrag = !!(tap && tap.maxDist > TAP_MOVEMENT_THRESHOLD_CSS_PX)
     const wasPinching = pinchStartRef.current !== null
     pointersRef.current.delete(e.pointerId)
+    const hadPress = releasePress(e.pointerId)
 
     // Only run hit-test when this is a clean single-pointer tap (no pinch).
     if (
@@ -3029,13 +3091,18 @@ export default function MapPage() {
       && tap.maxDist <= TAP_MOVEMENT_THRESHOLD_CSS_PX
       && !wasPinching
     ) {
-      // Tap ripple (screen-space DOM overlay; capped to 4 concurrent).
+      // Tap feedback: a point tap already pressed; an empty one ripples (in the GL surface, or the DOM ring without it).
       const rect = getViewportRect()
-      if (rect) {
+      if (rect && !hadPress) {
         const id = rippleIdRef.current++
         const x = e.clientX - rect.left
         const y = e.clientY - rect.top
-        setRipples(rs => [...rs.slice(-3), { id, x, y }])
+        if (surfaceFeedback()) {
+          impulsesRef.current = [...impulsesRef.current, { kind: 'ripple', id, x, y, start: performance.now() }]
+          markDirty()
+        } else {
+          setRipples(rs => [...rs.slice(-3), { id, x, y }])
+        }
       }
 
       // Double-tap detection without delaying single taps: the first tap
