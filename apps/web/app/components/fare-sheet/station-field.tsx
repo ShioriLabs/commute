@@ -57,7 +57,7 @@ export default function StationField({ label, station, onClick, armed = false, q
 
   if (armed) {
     return (
-      <label className={clsx('flex items-center gap-2 w-full px-4 py-2.5 bg-stone-100/80 focus-within:bg-white', wide ? 'pr-28' : 'pr-16')}>
+      <label className={clsx('flex items-center gap-2 w-full px-4 py-2.5 bg-stone-100/80 focus-within:bg-white in-data-tinted-boxes:focus-within:bg-stone-100/80', wide ? 'pr-28' : 'pr-16')}>
         <span className="w-8 shrink-0 text-sm font-semibold text-slate-600">{ label }</span>
         <EndpointMark marks={marks} />
         <input
@@ -67,7 +67,12 @@ export default function StationField({ label, station, onClick, armed = false, q
           onChange={e => onQueryChange?.(e.target.value)}
           // Backs out rather than clearing, like the rail: an emptied field the
           // rider did not ask for reads as the app losing their work.
-          onKeyDown={e => e.key === 'Escape' && onCancel?.()}
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape' || !onCancel) return
+            // Only the field backs out: the pane's window listener would close the whole card.
+            e.stopPropagation()
+            onCancel()
+          }}
           placeholder={station ? station.name : 'Ketik nama stasiun'}
           /*
            * Armed but blurred (the rider tapped away without picking), a field

@@ -1,4 +1,5 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useIsDesktop } from '~/hooks/is-desktop'
 import { ArrowsDownUpIcon, CaretDownIcon, MapPinIcon } from '@phosphor-icons/react'
 import { FetchError } from 'utils/fetcher'
 import { LINE_COLOR_FALLBACK } from '~/components/transit-geometry'
@@ -9,6 +10,8 @@ import FareResultCard from './fare-result-card'
 import FoldedPairNames, { FoldedPairSettings } from './folded-pair-names'
 import StationField from './station-field'
 import StationPickerDialog from './station-picker'
+import StationSearchList from './station-search-list'
+import type { PickableStation } from './pickable-station'
 import type { FareQuery } from './use-fare-query'
 import { FareResultSkeleton } from '../skeletons'
 
@@ -37,14 +40,36 @@ interface Props {
   empty?: ReactNode
 }
 
+type End = 'origin' | 'destination'
+
+interface Arming {
+  armed: End | null
+  text: string
+  onText: (value: string) => void
+  onArm: (end: End) => void
+  onCancel: () => void
+}
+
 // The Dari/Ke card, its swap control, and the criteria as its bottom row.
-function FareFields({ query }: { query: FareQuery }) {
+// With `arming` (desktop), a field becomes the search input in place instead of raising the picker sheet.
+function FareFields({ query, arming, boxRef }: { query: FareQuery, arming?: Arming, boxRef?: RefObject<HTMLDivElement | null> }) {
   const { origin, destination, openPickerFor, handleSwap, criteria, setCriteria } = query
+  const field = (label: string, end: End) => (
+    <StationField
+      label={label}
+      station={end === 'origin' ? origin : destination}
+      onClick={() => (arming ? arming.onArm(end) : openPickerFor(end))}
+      armed={arming?.armed === end}
+      query={arming?.text}
+      onQueryChange={arming?.onText}
+      onCancel={arming?.onCancel}
+    />
+  )
   return (
-    <div data-open-twin="fields" className="text-halo mt-4 flex flex-col rounded-xl border-2 border-stone-200/40 divide-y-2 divide-stone-200/60 overflow-hidden">
+    <div ref={boxRef} data-open-twin="fields" className="text-halo mt-4 flex flex-col rounded-xl border-2 border-stone-200/40 divide-y-2 divide-stone-200/60 overflow-hidden">
       <div className="relative flex flex-col divide-y divide-stone-200/60">
-        <StationField label="Dari" station={origin} onClick={() => openPickerFor('origin')} />
-        <StationField label="Ke" station={destination} onClick={() => openPickerFor('destination')} />
+        {field('Dari', 'origin')}
+        {field('Ke', 'destination')}
         <button
           type="button"
           onClick={handleSwap}
@@ -113,10 +138,59 @@ export default function FarePanel({
     closePicker,
     handleSelect,
     pickableStations,
+    aimPickerAt,
     fare,
     error,
     isLoading
   } = query
+
+  // Desktop picks in place: the armed field is the input and the list sits under the card.
+  const inline = useIsDesktop()
+  const [armed, setArmed] = useState<End | null>(null)
+  const [text, setText] = useState('')
+  const picking = inline && armed !== null
+  const boxRef = useRef<HTMLDivElement>(null)
+  const listBoxRef = useRef<HTMLDivElement>(null)
+  // A press anywhere but the box and its list backs out to the idle card. A press, not blur:
+  // picking a row blurs the input first, and backing out then would drop the pick.
+  useEffect(() => {
+    if (!picking) return
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as Node
+      if (boxRef.current?.contains(target) || listBoxRef.current?.contains(target)) return
+      setArmed(null)
+    }
+    document.addEventListener('pointerdown', onDown, true)
+    return () => document.removeEventListener('pointerdown', onDown, true)
+  }, [picking])
+  const arming: Arming | undefined = inline
+    ? {
+        armed,
+        text,
+        onText: setText,
+        onArm: (end) => {
+          aimPickerAt(end)
+          setArmed(end)
+          setText('')
+        },
+        onCancel: () => setArmed(null)
+      }
+    : undefined
+  const pickInline = (station: PickableStation) => {
+    if (!armed) return
+    handleSelect(station, armed)
+    // The other end still empty: carry straight on to it. Picking the other end's station swaps (handleSelect).
+    const other: End = armed === 'origin' ? 'destination' : 'origin'
+    const otherNow = other === 'origin' ? origin : destination
+    const otherAfter = otherNow?.id === station.id ? (armed === 'origin' ? origin : destination) : otherNow
+    setText('')
+    if (!otherAfter) {
+      aimPickerAt(other)
+      setArmed(other)
+    } else {
+      setArmed(null)
+    }
+  }
 
   const [unfolded, setUnfolded] = useState(false)
   const { line: lookupLine } = useLines()
@@ -133,7 +207,7 @@ export default function FarePanel({
         ? <FoldedPair query={query} accent={accent} onOpen={() => setUnfolded(true)} />
         : (
             <>
-              <FareFields query={query} />
+              <FareFields query={query} arming={arming} boxRef={boxRef} />
               {paired
                 ? (
                     <button
@@ -148,11 +222,26 @@ export default function FarePanel({
             </>
           ))}
 
-      {fields && (!origin || !destination) ? (empty ?? <PickBothHint />) : null}
+      {picking
+        ? (
+            <div ref={listBoxRef} className="mt-3">
+              <StationSearchList
+                tall
+                stations={pickableStations}
+                query={text}
+                field={armed === 'origin' ? 'from' : 'to'}
+                current={armed === 'origin' ? origin : destination}
+                onSelect={pickInline}
+              />
+            </div>
+          )
+        : null}
 
-      {isLoading ? <FareResultSkeleton /> : null}
+      {!picking && fields && (!origin || !destination) ? (empty ?? <PickBothHint />) : null}
 
-      {error
+      {!picking && isLoading ? <FareResultSkeleton /> : null}
+
+      {!picking && error
         ? (
             <div className="mt-6 p-4 bg-amber-100 text-amber-950 rounded-xl font-semibold">
               {error instanceof FetchError && error.status === 404
@@ -162,7 +251,7 @@ export default function FarePanel({
           )
         : null}
 
-      {fare?.data
+      {!picking && fare?.data
         ? (
             <FareResultCard
               result={fare.data}
@@ -172,10 +261,10 @@ export default function FarePanel({
             />
           )
         : null}
-      {fare?.data ? footer : null}
+      {!picking && fare?.data ? footer : null}
 
       <StationPickerDialog
-        open={pickerOpen}
+        open={pickerOpen && !inline}
         title={pickerTarget === 'origin' ? 'Dari Stasiun' : 'Ke Stasiun'}
         stations={pickableStations}
         selectedId={(pickerTarget === 'origin' ? origin : destination)?.id ?? null}

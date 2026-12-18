@@ -42,6 +42,9 @@ interface Props {
   // an endpoint shows what it currently says.
   current: PickableStation | null
   onSelect: (station: PickableStation) => void
+  // The only thing under the card (a desktop fare card), not a rail over a pane: room for more rows,
+  // and the phone picker's idle state (quick-pick chips over the popular list) instead of four rows.
+  tall?: boolean
 }
 
 /*
@@ -71,14 +74,15 @@ interface Props {
  * jsxDEV runtime alone doubles script time here (243ms vs 110ms), which is
  * enough to hide what the change is actually worth.
  */
-export default function StationSearchList({ stations, query, field, current, onSelect }: Props) {
+export default function StationSearchList({ stations, query, field, current, onSelect, tall = false }: Props) {
   /*
    * The input stays instant while the fuzzy scan runs against a deferred value.
    * Load-bearing, not a nicety: the scan walks a few thousand searchables, and
    * feeding it the live query is what made the picker janky before.
    */
   const deferredQuery = useDeferredValue(query)
-  const [recentIds, setRecentIds] = useState<readonly string[]>([])
+  // Read on the first render: only ever mounted after a click, and an empty first pass swapped the chips a frame later.
+  const [recentIds, setRecentIds] = useState<readonly string[]>(readRecentPicks)
   /*
    * Rows past the first screenful, held back until the card has finished
    * opening. A slow machine cannot mount fifty rows and animate in the same
@@ -101,9 +105,6 @@ export default function StationSearchList({ stations, query, field, current, onS
   }, [field])
 
   useEffect(() => {
-    // Once on mount is enough: this list is mounted fresh each time a field is
-    // armed, where the phone's dialog outlives its openings and re-reads.
-    setRecentIds(readRecentPicks())
     // Just past the card's 200ms open, so the tail commits on a free frame.
     const timer = setTimeout(() => setRenderAll(true), 220)
     return () => clearTimeout(timer)
@@ -121,7 +122,7 @@ export default function StationSearchList({ stations, query, field, current, onS
   // Below the query floor the ranked list IS the popular head, so the quick
   // picks would repeat it. Show one or the other, never both.
   const searching = deferredQuery.length >= 2
-  const all = searching ? results : quickPicks
+  const all = searching || tall ? results : quickPicks
   // A typed query re-ranks an already-mounted list, so the cap only applies to
   // the first paint — not to every keystroke after it.
   const shown = renderAll ? all : all.slice(0, INITIAL_ROWS)
@@ -142,9 +143,35 @@ export default function StationSearchList({ stations, query, field, current, onS
         * all four were the rider's. "Sering dipilih" is true of both halves and
         * is what the phone's picker already says.
         */}
-      {!searching && (
+      {!searching && !tall && (
         <div className="px-4 pt-1 text-xs font-bold uppercase tracking-wide text-slate-600">
           Sering dipilih
+        </div>
+      )}
+      {!searching && tall && quickPicks.length > 0 && (
+        <div className="pb-3">
+          <span className="block px-1 text-sm font-semibold text-slate-600">Sering dipilih</span>
+          <div className="pt-2 flex flex-wrap gap-2">
+            {quickPicks.map(station => (
+              <button
+                key={station.id}
+                type="button"
+                onClick={() => pick(station)}
+                className="rounded-full bg-stone-100 pl-1.5 pr-3 py-1.5 flex items-center gap-2 text-sm font-bold cursor-pointer"
+              >
+                {station.sortedLines?.length
+                  ? (
+                      <span className="flex gap-0.5">
+                        {station.sortedLines.map(line => (
+                          <LineRoundel key={line.lineCode} size="SM" code={line.lineCode} color={line.colorCode} operator={station.operator} />
+                        ))}
+                      </span>
+                    )
+                  : null}
+                { station.name }
+              </button>
+            ))}
+          </div>
         </div>
       )}
 
@@ -171,7 +198,8 @@ export default function StationSearchList({ stations, query, field, current, onS
       <ul
         ref={listRef}
         className={clsx(
-          'overflow-y-auto overscroll-contain max-h-56 py-1',
+          'overflow-y-auto overscroll-contain py-1',
+          tall ? 'max-h-112 rounded-xl bg-stone-100/80' : 'max-h-56',
           searching ? '[scrollbar-gutter:stable]' : 'no-scrollbar'
         )}
       >

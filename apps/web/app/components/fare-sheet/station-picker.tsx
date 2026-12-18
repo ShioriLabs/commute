@@ -5,7 +5,7 @@ import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useSta
 import { Dialog, DialogBackdrop, DialogPanel } from '@headlessui/react'
 import { MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react'
 import { haptic } from 'utils/haptics'
-import { LIST_STAGGER, LIST_STAGGER_MAX_INDEX, staggerDelay } from 'utils/stagger'
+import { type StaggerOptions, staggerDelay } from 'utils/stagger'
 import {
   quickPickStations,
   rankStations,
@@ -21,6 +21,10 @@ import { useIsEmbed } from '~/hooks/use-is-embed'
 // never steals frames from anything visible.
 const INITIAL_ROWS = 20
 
+// Every first-mounted row staggers, on a tight step: a tall window shows all 20, and a cap
+// below that left a blank band between the last waiting row and the plain ones under it.
+const PICKER_STAGGER: StaggerOptions = { step: 10, maxIndex: INITIAL_ROWS - 1 }
+
 const StationRow = memo(function StationRow({ station, index, selected, query, onSelect }: {
   station: PickableStation
   index: number
@@ -31,10 +35,9 @@ const StationRow = memo(function StationRow({ station, index, selected, query, o
 }) {
   return (
     <li
-      // Stagger only the above-the-fold rows; the rest mount plain and
-      // skip offscreen paint entirely via content-visibility.
-      className={index <= LIST_STAGGER_MAX_INDEX ? 'search-result-enter' : '[content-visibility:auto] [contain-intrinsic-size:auto_56px]'}
-      style={index <= LIST_STAGGER_MAX_INDEX ? { animationDelay: staggerDelay(index, LIST_STAGGER) } : undefined}
+      // The first-mounted rows stagger; the tail mounts plain and skips offscreen paint via content-visibility.
+      className={index < INITIAL_ROWS ? 'search-result-enter' : '[content-visibility:auto] [contain-intrinsic-size:auto_56px]'}
+      style={index < INITIAL_ROWS ? { animationDelay: staggerDelay(index, PICKER_STAGGER) } : undefined}
     >
       <button
         type="button"
@@ -103,11 +106,12 @@ export default function StationPickerDialog({ open, title, stations, selectedId,
     // Re-read on every open, not once on mount: this dialog outlives its
     // openings, and the rail's list writes the same store while it is closed.
     setRecentIds(readRecentPicks())
-    const readyTimer = setTimeout(() => setReady(true), 300)
+    // The spring slide is visually home well before its 300ms end.
+    const readyTimer = setTimeout(() => setReady(true), 180)
     // Focus after the slide settles: popping the keyboard mid-animation
     // resizes the viewport and stutters the transform.
     const focusTimer = setTimeout(() => searchInputRef.current?.focus(), 350)
-    // Stagger ends at ~610ms (12 × 30ms delay + 250ms animation).
+    // Stagger ends at ~620ms (180 + 19 × 10ms delay + 250ms animation).
     const renderAllTimer = setTimeout(() => setRenderAll(true), 650)
     return () => {
       clearTimeout(readyTimer)
