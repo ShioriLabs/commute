@@ -49,3 +49,20 @@ fun sponsorOf(stationName: String): String? {
         .firstOrNull { (variant, _) -> name.endsWith(" $variant", ignoreCase = true) }
         ?.second
 }
+
+/**
+ * A station name split into its place and the sponsor tail it ends with, as printed ("Bundaran HI"
+ * and "Bank DKI"), or the whole name and null when it carries none. The tail is the name's own
+ * words, whichever alias they are, so the sponsor shows whole as the operator prints it. A sponsor
+ * of [maxSponsorLength] characters or fewer stays inline ("Dukuh Atas BNI"), as the web's does.
+ */
+fun splitSponsor(stationName: String, maxSponsorLength: Int = 8): Pair<String, String?> {
+    val name = stationName.trim()
+    val sponsor = sponsorOf(name) ?: return name to null
+    val tail = (SPONSOR_NAMES[sponsor].orEmpty() + sponsor)
+        .sortedByDescending { it.length }
+        .firstOrNull { name.endsWith(" $it", ignoreCase = true) }
+        ?: return name to null
+    if (tail.length <= maxSponsorLength) return name to null
+    return name.dropLast(tail.length).trimEnd() to name.takeLast(tail.length)
+}

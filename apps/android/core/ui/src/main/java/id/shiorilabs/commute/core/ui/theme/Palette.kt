@@ -24,6 +24,8 @@ private val Slate700Light = Color(0xFF334155)
 private val Slate800Light = Color(0xFF1E293B)
 private val Slate900Light = Color(0xFF0F172A)
 
+private val Stone100Light = Color(0xFFF5F5F4)
+
 private val Gray500Light = Color(0xFF6B7280)
 private val Gray600Light = Color(0xFF4B5563)
 private val Gray700Light = Color(0xFF374151)
@@ -59,6 +61,9 @@ val Slate600: Color @Composable get() = pick(Slate600Light, Slate300Light)
 val Slate700: Color @Composable get() = pick(Slate700Light, Slate200Light)
 val Slate800: Color @Composable get() = pick(Slate800Light, Slate100Light)
 val Slate900: Color @Composable get() = pick(Slate900Light, Slate100Light)
+
+/** The web's `bg-stone-100` boxes, settings rows grouped in one; the dark themes' card surface. */
+val Stone100: Color @Composable get() = pick(Stone100Light, MaterialTheme.colorScheme.surfaceContainer)
 
 val Gray500: Color @Composable get() = pick(Gray500Light, Slate400Light)
 val Gray600: Color @Composable get() = pick(Gray600Light, Slate300Light)

@@ -57,6 +57,7 @@ import com.adamglin.phosphoricons.duotone.Toilet
 import com.adamglin.phosphoricons.duotone.Warning
 import com.adamglin.phosphoricons.fill.Airplane
 import com.adamglin.phosphoricons.fill.Archive
+import com.adamglin.phosphoricons.fill.ArrowCircleRight
 import com.adamglin.phosphoricons.fill.CheckCircle
 import com.adamglin.phosphoricons.fill.Database
 import com.adamglin.phosphoricons.fill.Files
@@ -67,6 +68,7 @@ import com.adamglin.phosphoricons.fill.Palette
 import com.adamglin.phosphoricons.fill.Info
 import com.adamglin.phosphoricons.fill.MapPin
 import com.adamglin.phosphoricons.fill.MapTrifold
+import com.adamglin.phosphoricons.fill.MinusCircle
 import com.adamglin.phosphoricons.fill.PushPin
 import com.adamglin.phosphoricons.fill.PushPinSimple
 import com.adamglin.phosphoricons.fill.Ticket
@@ -126,6 +128,9 @@ object CommuteIcons {
     /** Between a pair's two stations: Dari → Ke. */
     val ArrowRight: ImageVector = PhosphorIcons.Bold.ArrowRight
 
+    /** Between a saved pair's two stations on Disimpan, in the web's pink. */
+    val ArrowCircleRight: ImageVector = PhosphorIcons.Fill.ArrowCircleRight
+
     /** A link that leaves the app. */
     val ExternalLink: ImageVector = PhosphorIcons.Bold.ArrowSquareOut
 
@@ -177,6 +182,9 @@ object CommuteIcons {
 
     /** Clears stored data. */
     val Delete: ImageVector = PhosphorIcons.Fill.Trash
+
+    /** Takes one entry out of a list the rider edits, undoable until they leave. */
+    val Remove: ImageVector = PhosphorIcons.Fill.MinusCircle
     val Share: ImageVector = PhosphorIcons.Bold.ShareNetwork
 
     /** Sends something of the rider's to Commute, as a trip's log. */

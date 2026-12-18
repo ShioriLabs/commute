@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import id.shiorilabs.commute.core.navigation.LocalNavigator
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
@@ -77,15 +78,17 @@ private fun SupportContent(
             modifier = Modifier.padding(start = SettingsGutter, top = 16.dp, end = SettingsGutter),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            // The web's text-lg.
             Text(
                 text = stringResource(R.string.settings_support_headline),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 28.sp),
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
             )
             HtmlText(
                 html = stringResource(R.string.settings_support_intro),
                 style = MaterialTheme.typography.bodyLarge,
+                boldColor = MaterialTheme.colorScheme.primary,
             )
             SupportSection(
                 title = stringResource(R.string.settings_support_share_title),

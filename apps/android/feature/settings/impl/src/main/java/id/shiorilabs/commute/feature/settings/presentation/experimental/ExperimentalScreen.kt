@@ -1,5 +1,9 @@
 package id.shiorilabs.commute.feature.settings.presentation.experimental
 
+import android.content.Intent
+import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -9,10 +13,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
-import android.content.Intent
-import android.widget.Toast
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -26,18 +28,21 @@ import id.shiorilabs.commute.core.ext.WhileUiSubscribed
 import id.shiorilabs.commute.core.navigation.LocalNavigator
 import id.shiorilabs.commute.core.navigation.Route
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
+import id.shiorilabs.commute.core.ui.theme.Slate600
 import id.shiorilabs.commute.feature.settings.R
 import id.shiorilabs.commute.feature.settings.presentation.components.ConfirmClearDialog
+import id.shiorilabs.commute.feature.settings.presentation.components.SettingsGroup
+import id.shiorilabs.commute.feature.settings.presentation.components.SettingsGroupGap
 import id.shiorilabs.commute.feature.settings.presentation.components.SettingsGutter
 import id.shiorilabs.commute.feature.settings.presentation.components.SettingsItem
 import id.shiorilabs.commute.feature.settings.presentation.components.SettingsPage
 import id.shiorilabs.commute.feature.settings.presentation.components.SettingsSwitch
 import id.shiorilabs.commute.feature.trip.SensorDataExport
 import id.shiorilabs.commute.feature.trip.TripLogExport
+import javax.inject.Inject
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 @HiltViewModel
 class ExperimentalViewModel @Inject constructor(
@@ -230,130 +235,173 @@ private fun ExperimentalContent(
     ) {
         Text(
             text = stringResource(R.string.settings_experimental_hint),
-            modifier = Modifier.padding(start = SettingsGutter, end = SettingsGutter, bottom = 8.dp),
+            modifier = Modifier.padding(start = SettingsGutter, end = SettingsGutter, bottom = 16.dp),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = Slate600,
         )
-        SettingsSwitch(
-            title = stringResource(R.string.settings_experimental_force_trip),
-            subtitle = stringResource(R.string.settings_experimental_force_trip_detail),
-            checked = forceTripStart,
-            onCheckedChange = onForceTripStart,
-        )
-        SettingsSwitch(
-            title = stringResource(R.string.settings_experimental_frost_tuner),
-            subtitle = stringResource(R.string.settings_experimental_frost_tuner_detail),
-            checked = frostTuner,
-            onCheckedChange = onFrostTuner,
-        )
-        SettingsSwitch(
-            title = stringResource(R.string.settings_experimental_manual_marks),
-            subtitle = stringResource(R.string.settings_experimental_manual_marks_detail),
-            checked = manualMarks,
-            onCheckedChange = onManualMarks,
-        )
-        SettingsSwitch(
-            title = stringResource(R.string.settings_experimental_platform_marks),
-            subtitle = stringResource(R.string.settings_experimental_platform_marks_detail),
-            checked = platformMarks,
-            onCheckedChange = onPlatformMarks,
-        )
-        SettingsSwitch(
-            title = stringResource(R.string.settings_experimental_board_pages),
-            subtitle = stringResource(R.string.settings_experimental_board_pages_detail),
-            checked = boardPages,
-            onCheckedChange = onBoardPages,
-        )
-        SettingsSwitch(
-            title = stringResource(R.string.settings_experimental_yishun_pids),
-            subtitle = stringResource(R.string.settings_experimental_yishun_pids_detail),
-            checked = yishunPids,
-            onCheckedChange = onYishunPids,
-        )
-        SettingsSwitch(
-            title = stringResource(R.string.settings_experimental_map_home),
-            subtitle = stringResource(R.string.settings_experimental_map_home_detail),
-            checked = mapHome,
-            onCheckedChange = onMapHome,
-        )
-        // Debug builds only: release leaves the streets layer out.
-        if (sensorData) {
-            SettingsSwitch(
-                title = stringResource(R.string.settings_experimental_map_streets),
-                subtitle = stringResource(R.string.settings_experimental_map_streets_detail),
-                checked = mapStreets,
-                onCheckedChange = onMapStreets,
-            )
-            SettingsSwitch(
-                title = stringResource(R.string.settings_experimental_map_debug),
-                subtitle = null,
-                checked = mapDebug,
-                onCheckedChange = onMapDebug,
-            )
-        }
-        SettingsSwitch(
-            title = stringResource(R.string.settings_experimental_imu_speed),
-            subtitle = stringResource(R.string.settings_experimental_imu_speed_detail),
-            checked = imuSpeed,
-            onCheckedChange = onImuSpeed,
-        )
-        // Debug builds only, as the recordings it adds to.
-        if (sensorData) {
-            SettingsSwitch(
-                title = stringResource(R.string.settings_experimental_detailed_recording),
-                subtitle = stringResource(R.string.settings_experimental_detailed_recording_detail),
-                checked = detailedRecording,
-                onCheckedChange = onDetailedRecording,
-            )
-        }
-        // Debug builds only: it's for checking the web's tap targets against the artwork.
-        if (sensorData) {
-            SettingsSwitch(
-                title = stringResource(R.string.settings_experimental_map_hitboxes),
-                subtitle = stringResource(R.string.settings_experimental_map_hitboxes_detail),
-                checked = mapHitboxes,
-                onCheckedChange = onMapHitboxes,
-            )
-        }
-        SettingsSwitch(
-            title = stringResource(R.string.settings_experimental_watch_auto_open),
-            subtitle = stringResource(R.string.settings_experimental_watch_auto_open_detail),
-            checked = watchAutoOpen,
-            onCheckedChange = onWatchAutoOpen,
-        )
-        SettingsItem(
-            label = stringResource(R.string.settings_experimental_trip_log),
-            detail = stringResource(R.string.settings_experimental_trip_log_detail),
-            onClick = onShareTripLog,
-        )
-        // Debug builds only: a release never records the sensors, unlocked menu or not.
-        if (sensorData) {
-            SettingsItem(
-                label = stringResource(R.string.settings_experimental_sensor_data),
-                detail = stringResource(R.string.settings_experimental_sensor_data_detail),
-                onClick = onShareSensorData,
-            )
-            // Same gate: only a debug build asks for NFC (its manifest is the debug source set's).
-            SettingsItem(
-                label = stringResource(R.string.settings_experimental_card_dumper),
-                detail = stringResource(R.string.settings_experimental_card_dumper_detail),
-                onClick = onCardDumper,
-            )
-        }
-        SettingsItem(
-            label = stringResource(R.string.settings_experimental_clear_logs),
-            detail = stringResource(
-                if (sensorData) R.string.settings_experimental_clear_logs_detail_sensors else R.string.settings_experimental_clear_logs_detail,
-            ),
-            // Asked first: what's gone can't be sent or uploaded any more.
-            onClick = { confirmingClear = true },
-        )
-        if (canHide) {
-            SettingsItem(
-                label = stringResource(R.string.settings_experimental_hide),
-                onClick = onHide,
-                modifier = Modifier.padding(top = 24.dp),
-            )
+        Column(verticalArrangement = Arrangement.spacedBy(SettingsGroupGap)) {
+            SettingsGroup {
+                row {
+                    SettingsSwitch(
+                        title = stringResource(R.string.settings_experimental_force_trip),
+                        subtitle = stringResource(R.string.settings_experimental_force_trip_detail),
+                        checked = forceTripStart,
+                        onCheckedChange = onForceTripStart,
+                    )
+                }
+                row {
+                    SettingsSwitch(
+                        title = stringResource(R.string.settings_experimental_frost_tuner),
+                        subtitle = stringResource(R.string.settings_experimental_frost_tuner_detail),
+                        checked = frostTuner,
+                        onCheckedChange = onFrostTuner,
+                    )
+                }
+                row {
+                    SettingsSwitch(
+                        title = stringResource(R.string.settings_experimental_manual_marks),
+                        subtitle = stringResource(R.string.settings_experimental_manual_marks_detail),
+                        checked = manualMarks,
+                        onCheckedChange = onManualMarks,
+                    )
+                }
+                row {
+                    SettingsSwitch(
+                        title = stringResource(R.string.settings_experimental_platform_marks),
+                        subtitle = stringResource(R.string.settings_experimental_platform_marks_detail),
+                        checked = platformMarks,
+                        onCheckedChange = onPlatformMarks,
+                    )
+                }
+                row {
+                    SettingsSwitch(
+                        title = stringResource(R.string.settings_experimental_board_pages),
+                        subtitle = stringResource(R.string.settings_experimental_board_pages_detail),
+                        checked = boardPages,
+                        onCheckedChange = onBoardPages,
+                    )
+                }
+                row {
+                    SettingsSwitch(
+                        title = stringResource(R.string.settings_experimental_yishun_pids),
+                        subtitle = stringResource(R.string.settings_experimental_yishun_pids_detail),
+                        checked = yishunPids,
+                        onCheckedChange = onYishunPids,
+                    )
+                }
+                row {
+                    SettingsSwitch(
+                        title = stringResource(R.string.settings_experimental_map_home),
+                        subtitle = stringResource(R.string.settings_experimental_map_home_detail),
+                        checked = mapHome,
+                        onCheckedChange = onMapHome,
+                    )
+                }
+                // Debug builds only: release leaves the streets layer out.
+                if (sensorData) {
+                    row {
+                        SettingsSwitch(
+                            title = stringResource(R.string.settings_experimental_map_streets),
+                            subtitle = stringResource(R.string.settings_experimental_map_streets_detail),
+                            checked = mapStreets,
+                            onCheckedChange = onMapStreets,
+                        )
+                    }
+                    row {
+                        SettingsSwitch(
+                            title = stringResource(R.string.settings_experimental_map_debug),
+                            subtitle = null,
+                            checked = mapDebug,
+                            onCheckedChange = onMapDebug,
+                        )
+                    }
+                }
+                row {
+                    SettingsSwitch(
+                        title = stringResource(R.string.settings_experimental_imu_speed),
+                        subtitle = stringResource(R.string.settings_experimental_imu_speed_detail),
+                        checked = imuSpeed,
+                        onCheckedChange = onImuSpeed,
+                    )
+                }
+                // Debug builds only, as the recordings it adds to.
+                if (sensorData) {
+                    row {
+                        SettingsSwitch(
+                            title = stringResource(R.string.settings_experimental_detailed_recording),
+                            subtitle = stringResource(R.string.settings_experimental_detailed_recording_detail),
+                            checked = detailedRecording,
+                            onCheckedChange = onDetailedRecording,
+                        )
+                    }
+                }
+                // Debug builds only: it's for checking the web's tap targets against the artwork.
+                if (sensorData) {
+                    row {
+                        SettingsSwitch(
+                            title = stringResource(R.string.settings_experimental_map_hitboxes),
+                            subtitle = stringResource(R.string.settings_experimental_map_hitboxes_detail),
+                            checked = mapHitboxes,
+                            onCheckedChange = onMapHitboxes,
+                        )
+                    }
+                }
+                row {
+                    SettingsSwitch(
+                        title = stringResource(R.string.settings_experimental_watch_auto_open),
+                        subtitle = stringResource(R.string.settings_experimental_watch_auto_open_detail),
+                        checked = watchAutoOpen,
+                        onCheckedChange = onWatchAutoOpen,
+                    )
+                }
+            }
+            SettingsGroup {
+                row {
+                    SettingsItem(
+                        label = stringResource(R.string.settings_experimental_trip_log),
+                        detail = stringResource(R.string.settings_experimental_trip_log_detail),
+                        onClick = onShareTripLog,
+                    )
+                }
+                // Debug builds only: a release never records the sensors, unlocked menu or not.
+                if (sensorData) {
+                    row {
+                        SettingsItem(
+                            label = stringResource(R.string.settings_experimental_sensor_data),
+                            detail = stringResource(R.string.settings_experimental_sensor_data_detail),
+                            onClick = onShareSensorData,
+                        )
+                    }
+                    // Same gate: only a debug build asks for NFC (its manifest is the debug source set's).
+                    row {
+                        SettingsItem(
+                            label = stringResource(R.string.settings_experimental_card_dumper),
+                            detail = stringResource(R.string.settings_experimental_card_dumper_detail),
+                            onClick = onCardDumper,
+                        )
+                    }
+                }
+                row {
+                    SettingsItem(
+                        label = stringResource(R.string.settings_experimental_clear_logs),
+                        detail = stringResource(
+                            if (sensorData) R.string.settings_experimental_clear_logs_detail_sensors else R.string.settings_experimental_clear_logs_detail,
+                        ),
+                        // Asked first: what's gone can't be sent or uploaded any more.
+                        onClick = { confirmingClear = true },
+                    )
+                }
+            }
+            if (canHide) {
+                SettingsGroup {
+                    row {
+                        SettingsItem(
+                            label = stringResource(R.string.settings_experimental_hide),
+                            onClick = onHide,
+                        )
+                    }
+                }
+            }
         }
     }
 

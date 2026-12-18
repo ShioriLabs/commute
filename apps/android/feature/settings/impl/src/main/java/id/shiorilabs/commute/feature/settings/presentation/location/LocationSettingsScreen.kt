@@ -6,6 +6,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -27,11 +29,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.shiorilabs.commute.core.datastore.LocationUse
 import id.shiorilabs.commute.core.navigation.LocalNavigator
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
+import id.shiorilabs.commute.core.ui.theme.Slate600
 import id.shiorilabs.commute.feature.settings.R
 import id.shiorilabs.commute.feature.settings.presentation.components.SettingsGutter
+import id.shiorilabs.commute.feature.settings.presentation.components.SettingsGroup
+import id.shiorilabs.commute.feature.settings.presentation.components.SettingsGroupGap
 import id.shiorilabs.commute.feature.settings.presentation.components.SettingsItem
 import id.shiorilabs.commute.feature.settings.presentation.components.SettingsPage
-import id.shiorilabs.commute.feature.settings.presentation.components.SettingsSectionLabel
 import id.shiorilabs.commute.feature.settings.presentation.components.SettingsSwitch
 
 /**
@@ -91,50 +95,66 @@ private fun LocationSettingsContent(
     ) {
         Text(
             text = stringResource(R.string.settings_location_hint),
-            modifier = Modifier.padding(start = SettingsGutter, end = SettingsGutter, bottom = 8.dp),
+            modifier = Modifier.padding(start = SettingsGutter, end = SettingsGutter, bottom = 16.dp),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = Slate600,
         )
         // Read off disk within a frame or two; nothing is drawn meanwhile, as on Atur Data.
         if (use == null) return@SettingsPage
-        SettingsSwitch(
-            title = stringResource(R.string.settings_location_enabled),
-            subtitle = stringResource(R.string.settings_location_enabled_detail),
-            checked = use.enabled,
-            onCheckedChange = onEnabled,
-        )
-        SettingsSectionLabel(
-            text = stringResource(R.string.settings_location_section_uses),
-            modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
-        )
-        SettingsSwitch(
-            title = stringResource(R.string.settings_location_home_nearby),
-            subtitle = stringResource(R.string.settings_location_home_nearby_detail),
-            checked = use.homeNearby,
-            enabled = use.enabled,
-            onCheckedChange = onHomeNearby,
-        )
-        SettingsSwitch(
-            title = stringResource(R.string.settings_location_picker_nearby),
-            subtitle = stringResource(R.string.settings_location_picker_nearby_detail),
-            checked = use.pickerNearby,
-            enabled = use.enabled,
-            onCheckedChange = onPickerNearby,
-        )
-        SettingsSwitch(
-            title = stringResource(R.string.settings_location_trip_fixes),
-            subtitle = stringResource(R.string.settings_location_trip_fixes_detail),
-            checked = use.tripFixes,
-            enabled = use.enabled,
-            onCheckedChange = onTripFixes,
-        )
-        SettingsItem(
-            label = stringResource(R.string.settings_location_permission),
-            detail = stringResource(if (permitted) R.string.settings_location_permission_granted else R.string.settings_location_permission_denied),
-            external = true,
-            onClick = onOpenSystemSettings,
-            modifier = Modifier.padding(top = 16.dp),
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(SettingsGroupGap)) {
+            SettingsGroup {
+                row {
+                    SettingsSwitch(
+                        title = stringResource(R.string.settings_location_enabled),
+                        subtitle = stringResource(R.string.settings_location_enabled_detail),
+                        checked = use.enabled,
+                        onCheckedChange = onEnabled,
+                    )
+                }
+            }
+            // What the location is used for, each its own switch under the one above.
+            SettingsGroup {
+                row {
+                    SettingsSwitch(
+                        title = stringResource(R.string.settings_location_home_nearby),
+                        subtitle = stringResource(R.string.settings_location_home_nearby_detail),
+                        checked = use.homeNearby,
+                        enabled = use.enabled,
+                        onCheckedChange = onHomeNearby,
+                    )
+                }
+                row {
+                    SettingsSwitch(
+                        title = stringResource(R.string.settings_location_picker_nearby),
+                        subtitle = stringResource(R.string.settings_location_picker_nearby_detail),
+                        checked = use.pickerNearby,
+                        enabled = use.enabled,
+                        onCheckedChange = onPickerNearby,
+                    )
+                }
+                row {
+                    SettingsSwitch(
+                        title = stringResource(R.string.settings_location_trip_fixes),
+                        subtitle = stringResource(R.string.settings_location_trip_fixes_detail),
+                        checked = use.tripFixes,
+                        enabled = use.enabled,
+                        onCheckedChange = onTripFixes,
+                    )
+                }
+            }
+            SettingsGroup {
+                row {
+                    SettingsItem(
+                        label = stringResource(R.string.settings_location_permission),
+                        detail = stringResource(
+                            if (permitted) R.string.settings_location_permission_granted else R.string.settings_location_permission_denied,
+                        ),
+                        external = true,
+                        onClick = onOpenSystemSettings,
+                    )
+                }
+            }
+        }
     }
 }
 

@@ -15,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import id.shiorilabs.commute.core.navigation.LocalNavigator
 import id.shiorilabs.commute.core.ui.R as CoreUiR
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
@@ -49,48 +50,57 @@ private fun AboutContent(
         innerPadding = innerPadding,
         onBack = onBack,
     ) {
-        Column(
-            modifier = Modifier.padding(start = SettingsGutter, top = 16.dp, end = SettingsGutter),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
+        // The web's mt-4 px-8 column: mt-4 under the logotype and headline, a blank line (the web's
+        // <br />) between paragraphs, and mt-8 above the version.
+        Column(modifier = Modifier.padding(start = SettingsGutter, top = 16.dp, end = SettingsGutter)) {
             Image(
                 painter = painterResource(CoreUiR.drawable.img_logotype),
                 contentDescription = stringResource(R.string.settings_about_logotype_description),
                 modifier = Modifier.height(48.dp),
             )
+            // The web's text-lg.
             Text(
                 text = stringResource(R.string.settings_about_headline),
-                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = 16.dp),
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 28.sp),
                 fontWeight = FontWeight.Bold,
                 color = brand,
             )
             Text(
                 text = stringResource(R.string.settings_about_intro),
+                modifier = Modifier.padding(top = 16.dp),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onBackground,
             )
             HtmlText(
                 html = stringResource(R.string.settings_about_made_by),
+                modifier = Modifier.padding(top = ParagraphGap),
                 style = MaterialTheme.typography.bodyLarge,
                 linkColor = brand,
+                boldColor = brand,
             )
             HtmlText(
                 html = stringResource(R.string.settings_about_contact),
+                modifier = Modifier.padding(top = ParagraphGap),
                 style = MaterialTheme.typography.bodyLarge,
                 linkColor = brand,
             )
             HtmlText(
                 html = stringResource(R.string.settings_about_support),
+                modifier = Modifier.padding(top = ParagraphGap),
                 style = MaterialTheme.typography.bodyLarge,
                 linkColor = brand,
             )
-            Column(modifier = Modifier.padding(top = 16.dp)) {
-                VersionText(stringResource(R.string.settings_version, appVersion))
-                VersionText(stringResource(R.string.settings_about_motto))
+            Column(modifier = Modifier.padding(top = 32.dp)) {
+                VersionText(stringResource(R.string.settings_version, appVersion), style = MaterialTheme.typography.bodyLarge)
+                VersionText(stringResource(R.string.settings_about_motto), style = MaterialTheme.typography.bodyLarge)
             }
         }
     }
 }
+
+/** The web's <br /> between About's paragraphs: one line of body text. */
+private val ParagraphGap = 24.dp
 
 @Preview(showBackground = true)
 @Composable

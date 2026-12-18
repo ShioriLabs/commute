@@ -7,7 +7,9 @@ import id.shiorilabs.commute.core.datastore.SavedEntry
 import id.shiorilabs.commute.core.datastore.SavedRepository
 import id.shiorilabs.commute.core.ext.WhileUiSubscribed
 import id.shiorilabs.commute.core.type.UIState
+import id.shiorilabs.commute.feature.station.data.LineRepository
 import id.shiorilabs.commute.feature.station.data.StationRepository
+import id.shiorilabs.commute.feature.station.domain.LineInfo
 import id.shiorilabs.commute.feature.station.domain.Station
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -60,7 +62,11 @@ sealed interface SavedRow {
 class SavedStationsSettingsViewModel @Inject constructor(
     private val savedRepository: SavedRepository,
     private val stationRepository: StationRepository,
+    lineRepository: LineRepository,
 ) : ViewModel() {
+
+    /** The line dictionary, for a station row's roundels. */
+    val lines: StateFlow<Map<String, LineInfo>> = lineRepository.dictionary
 
     /** The rows being edited; `null` until the saved list has been read. */
     private val rows = MutableStateFlow<List<EditableEntry>?>(null)

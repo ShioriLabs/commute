@@ -2,15 +2,18 @@ package id.shiorilabs.commute.feature.settings.presentation.legal
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import id.shiorilabs.commute.core.navigation.LocalNavigator
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 import id.shiorilabs.commute.feature.settings.R
+import id.shiorilabs.commute.feature.settings.presentation.components.DocumentBlockGap
 import id.shiorilabs.commute.feature.settings.presentation.components.DocumentBody
 import id.shiorilabs.commute.feature.settings.presentation.components.DocumentBullets
 import id.shiorilabs.commute.feature.settings.presentation.components.DocumentSection
@@ -146,11 +149,15 @@ private fun TermsContent(
     }
 }
 
-/** The date a document took effect, over its text: both share one until either changes alone. */
+/**
+ * The date a document took effect, over its text: both share one until either changes alone. The
+ * web follows it with two `<br />`s, so it stands a second line further off.
+ */
 @Composable
 private fun EffectiveDate(@StringRes date: Int = R.string.settings_legal_effective) {
     Text(
         text = stringResource(date),
+        modifier = Modifier.padding(bottom = DocumentBlockGap),
         style = MaterialTheme.typography.bodyMedium,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onBackground,

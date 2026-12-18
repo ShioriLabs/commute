@@ -15,12 +15,14 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.shiorilabs.commute.core.datastore.ThemeMode
+import id.shiorilabs.commute.core.ui.theme.Slate600
 import id.shiorilabs.commute.core.navigation.LocalNavigator
 import id.shiorilabs.commute.core.ui.components.Badge
 import id.shiorilabs.commute.core.ui.components.reportIssueUrl
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 import id.shiorilabs.commute.feature.settings.R
 import id.shiorilabs.commute.feature.settings.presentation.components.HtmlText
+import id.shiorilabs.commute.feature.settings.presentation.components.SettingsGroup
 import id.shiorilabs.commute.feature.settings.presentation.components.SettingsGutter
 import id.shiorilabs.commute.feature.settings.presentation.components.SettingsPage
 import id.shiorilabs.commute.feature.settings.presentation.components.SettingsRadio
@@ -63,34 +65,44 @@ private fun AppearanceContent(
             HtmlText(
                 html = stringResource(R.string.settings_appearance_beta_detail, reportIssueUrl()),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = Slate600,
                 linkColor = MaterialTheme.colorScheme.primary,
             )
         }
         // Read off disk within a frame or two; no radio is drawn meanwhile.
         if (mode == null) return@SettingsPage
-        SettingsRadio(
-            title = stringResource(R.string.settings_appearance_system),
-            detail = stringResource(R.string.settings_appearance_system_detail),
-            selected = mode == ThemeMode.System,
-            onSelect = { onMode(ThemeMode.System) },
-        )
-        SettingsRadio(
-            title = stringResource(R.string.settings_appearance_light),
-            selected = mode == ThemeMode.Light,
-            onSelect = { onMode(ThemeMode.Light) },
-        )
-        SettingsRadio(
-            title = stringResource(R.string.settings_appearance_dark),
-            selected = mode == ThemeMode.Dark,
-            onSelect = { onMode(ThemeMode.Dark) },
-        )
-        SettingsRadio(
-            title = stringResource(R.string.settings_appearance_black),
-            detail = stringResource(R.string.settings_appearance_black_detail),
-            selected = mode == ThemeMode.Black,
-            onSelect = { onMode(ThemeMode.Black) },
-        )
+        SettingsGroup(modifier = Modifier.padding(top = 8.dp)) {
+            row {
+                SettingsRadio(
+                    title = stringResource(R.string.settings_appearance_system),
+                    detail = stringResource(R.string.settings_appearance_system_detail),
+                    selected = mode == ThemeMode.System,
+                    onSelect = { onMode(ThemeMode.System) },
+                )
+            }
+            row {
+                SettingsRadio(
+                    title = stringResource(R.string.settings_appearance_light),
+                    selected = mode == ThemeMode.Light,
+                    onSelect = { onMode(ThemeMode.Light) },
+                )
+            }
+            row {
+                SettingsRadio(
+                    title = stringResource(R.string.settings_appearance_dark),
+                    selected = mode == ThemeMode.Dark,
+                    onSelect = { onMode(ThemeMode.Dark) },
+                )
+            }
+            row {
+                SettingsRadio(
+                    title = stringResource(R.string.settings_appearance_black),
+                    detail = stringResource(R.string.settings_appearance_black_detail),
+                    selected = mode == ThemeMode.Black,
+                    onSelect = { onMode(ThemeMode.Black) },
+                )
+            }
+        }
     }
 }
 

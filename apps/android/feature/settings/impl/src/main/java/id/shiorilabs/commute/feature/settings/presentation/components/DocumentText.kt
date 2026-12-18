@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,15 +23,20 @@ import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.fromHtml
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import id.shiorilabs.commute.core.navigation.LocalNavigator
 import id.shiorilabs.commute.core.navigation.Route
 
-/** The legal pages' links, the web's blue-500. */
+/** The legal pages' links, the web's blue-700. */
 internal val DocumentLinkColor: Color
-    @Composable get() = themed(Color(0xFF3B82F6), Color(0xFF60A5FA))
+    @Composable get() = themed(Color(0xFF1D4ED8), Color(0xFF60A5FA))
+
+/** The web's `<br />` between a text page's blocks: one text-sm line. */
+internal val DocumentBlockGap = 20.dp
 
 /** The scheme of a link that opens another settings page rather than the browser. */
 private const val ROUTE_SCHEME = "route:"
@@ -51,6 +57,7 @@ private val LINKED_PAGES: Map<String, Route> = mapOf(
  *
  * @param linkColor the links' colour: the web's blue on the legal pages, the brand pink on About.
  * @param color the text's colour.
+ * @param boldColor the colour of `<b>` runs, where the web gives them one (`text-brand`).
  */
 @Composable
 internal fun HtmlText(
@@ -59,10 +66,11 @@ internal fun HtmlText(
     style: TextStyle = MaterialTheme.typography.bodyMedium,
     linkColor: Color = DocumentLinkColor,
     color: Color = MaterialTheme.colorScheme.onBackground,
+    boldColor: Color? = null,
 ) {
     val navigator = LocalNavigator.current
     val uriHandler = LocalUriHandler.current
-    val text = remember(html, linkColor) {
+    val text = remember(html, linkColor, boldColor) {
         val listener = LinkInteractionListener { link ->
             val url = (link as? LinkAnnotation.Url)?.url ?: return@LinkInteractionListener
             if (url.startsWith(ROUTE_SCHEME)) {
@@ -71,11 +79,21 @@ internal fun HtmlText(
                 uriHandler.openUri(url)
             }
         }
-        AnnotatedString.fromHtml(
+        val parsed = AnnotatedString.fromHtml(
             htmlString = html,
             linkStyles = TextLinkStyles(SpanStyle(color = linkColor, fontWeight = FontWeight.SemiBold)),
             linkInteractionListener = listener,
         )
+        if (boldColor == null) {
+            parsed
+        } else {
+            buildAnnotatedString {
+                append(parsed)
+                parsed.spanStyles
+                    .filter { it.item.fontWeight == FontWeight.Bold }
+                    .forEach { addStyle(SpanStyle(color = boldColor), it.start, it.end) }
+            }
+        }
     }
     Text(
         text = text,
@@ -100,22 +118,21 @@ internal fun DocumentHeading(
     )
 }
 
-/** A bulleted list, the web's `list-disc ml-4`. */
+/** A bulleted list, the web's `list-disc ml-4 mt-1`: the disc in the 16 dp margin, no gap between items. */
 @Composable
 internal fun DocumentBullets(
     items: List<String>,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier.padding(top = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
+    Column(modifier = modifier.padding(top = 4.dp)) {
         items.forEach { item ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row {
                 Text(
                     text = "•",
+                    modifier = Modifier.width(16.dp),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Center,
                 )
                 // HTML, as the web's <li>: a bullet can open with a bold label.
                 HtmlText(item)
@@ -125,8 +142,8 @@ internal fun DocumentBullets(
 }
 
 /**
- * The body of a text page: the web's `mt-8 px-8 text-sm` column, with a paragraph's worth of
- * space between blocks where the web puts its `<br />`s.
+ * The body of a text page: the web's `mt-8 px-8 text-sm` column, with one text-sm line (20 dp)
+ * between blocks where the web puts its `<br />`s.
  */
 @Composable
 internal fun DocumentBody(
@@ -134,8 +151,8 @@ internal fun DocumentBody(
     content: @Composable () -> Unit,
 ) {
     Column(
-        modifier = modifier.padding(start = SettingsGutter, top = 16.dp, end = SettingsGutter),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = modifier.padding(start = SettingsGutter, top = 32.dp, end = SettingsGutter),
+        verticalArrangement = Arrangement.spacedBy(DocumentBlockGap),
     ) {
         content()
     }
@@ -148,10 +165,7 @@ internal fun DocumentSection(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
+    Column(modifier = modifier) {
         DocumentHeading(title)
         content()
     }

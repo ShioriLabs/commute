@@ -2,6 +2,8 @@ package id.shiorilabs.commute.feature.settings.presentation.home
 
 import android.widget.Toast
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -16,7 +18,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.shiorilabs.commute.core.navigation.LocalNavigator
@@ -26,6 +27,8 @@ import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.morph.NavCardMorphTarget
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 import id.shiorilabs.commute.feature.settings.R
+import id.shiorilabs.commute.feature.settings.presentation.components.SettingsGroup
+import id.shiorilabs.commute.feature.settings.presentation.components.SettingsGroupGap
 import id.shiorilabs.commute.feature.settings.presentation.components.SettingsGutter
 import id.shiorilabs.commute.feature.settings.presentation.components.SettingsItem
 import id.shiorilabs.commute.feature.settings.presentation.components.SettingsPage
@@ -106,75 +109,109 @@ private fun SettingsContent(
         title = stringResource(R.string.settings_title),
         innerPadding = innerPadding,
         onBack = onClose,
-        navigationIcon = CommuteIcons.Close,
-        navigationDescription = stringResource(R.string.settings_close_description),
+        closes = true,
     ) {
-        SettingsItem(
-            label = stringResource(R.string.settings_item_saved_stations),
-            icon = CommuteIcons.SavedStations,
-            onClick = { onOpen(Route.SettingsSavedStations) },
-        )
-        SettingsItem(
-            label = stringResource(R.string.settings_item_manage_data),
-            icon = CommuteIcons.ManageData,
-            onClick = { onOpen(Route.SettingsManageData) },
-        )
-        SettingsItem(
-            label = stringResource(R.string.settings_item_appearance),
-            icon = CommuteIcons.Appearance,
-            badge = stringResource(R.string.settings_beta),
-            onClick = { onOpen(Route.SettingsAppearance) },
-        )
-        SettingsItem(
-            label = stringResource(R.string.settings_item_location),
-            icon = CommuteIcons.Location,
-            onClick = { onOpen(Route.SettingsLocation) },
-        )
-        SettingsItem(
-            label = stringResource(R.string.settings_item_otw),
-            icon = CommuteIcons.Otw,
-            onClick = { onOpen(Route.SettingsOtw) },
-        )
-        SettingsItem(
-            label = stringResource(R.string.settings_item_legal),
-            icon = CommuteIcons.Legal,
-            onClick = { onOpen(Route.SettingsLegal) },
-        )
-        SettingsItem(
-            label = stringResource(R.string.settings_item_data_platform),
-            icon = CommuteIcons.DataPlatform,
-            external = true,
-            onClick = onOpenDataPlatform,
-        )
-        SettingsItem(
-            label = stringResource(R.string.settings_item_report_issue),
-            icon = CommuteIcons.ReportIssue,
-            external = true,
-            onClick = onReportIssue,
-        )
-        SettingsItem(
-            label = stringResource(R.string.settings_item_support),
-            icon = CommuteIcons.Support,
-            onClick = { onOpen(Route.SettingsSupport) },
-        )
-        SettingsItem(
-            label = stringResource(R.string.settings_item_about),
-            icon = CommuteIcons.About,
-            onClick = { onOpen(Route.SettingsAbout) },
-        )
-        if (showExperimental) {
-            SettingsItem(
-                label = stringResource(R.string.settings_item_experimental),
-                icon = CommuteIcons.Experimental,
-                onClick = { onOpen(Route.SettingsExperimental) },
+        Column(verticalArrangement = Arrangement.spacedBy(SettingsGroupGap)) {
+            SettingsGroup {
+                row {
+                    SettingsItem(
+                        label = stringResource(R.string.settings_item_saved_stations),
+                        icon = CommuteIcons.SavedStations,
+                        onClick = { onOpen(Route.SettingsSavedStations) },
+                    )
+                }
+                row {
+                    SettingsItem(
+                        label = stringResource(R.string.settings_item_manage_data),
+                        icon = CommuteIcons.ManageData,
+                        onClick = { onOpen(Route.SettingsManageData) },
+                    )
+                }
+            }
+            // The app's own preferences, which the web has none of.
+            SettingsGroup {
+                row {
+                    SettingsItem(
+                        label = stringResource(R.string.settings_item_appearance),
+                        icon = CommuteIcons.Appearance,
+                        badge = stringResource(R.string.settings_beta),
+                        onClick = { onOpen(Route.SettingsAppearance) },
+                    )
+                }
+                row {
+                    SettingsItem(
+                        label = stringResource(R.string.settings_item_location),
+                        icon = CommuteIcons.Location,
+                        onClick = { onOpen(Route.SettingsLocation) },
+                    )
+                }
+                row {
+                    SettingsItem(
+                        label = stringResource(R.string.settings_item_otw),
+                        icon = CommuteIcons.Otw,
+                        onClick = { onOpen(Route.SettingsOtw) },
+                    )
+                }
+            }
+            SettingsGroup {
+                row {
+                    SettingsItem(
+                        label = stringResource(R.string.settings_item_support),
+                        icon = CommuteIcons.Support,
+                        onClick = { onOpen(Route.SettingsSupport) },
+                    )
+                }
+                row {
+                    SettingsItem(
+                        label = stringResource(R.string.settings_item_data_platform),
+                        icon = CommuteIcons.DataPlatform,
+                        external = true,
+                        onClick = onOpenDataPlatform,
+                    )
+                }
+                row {
+                    SettingsItem(
+                        label = stringResource(R.string.settings_item_report_issue),
+                        icon = CommuteIcons.ReportIssue,
+                        external = true,
+                        onClick = onReportIssue,
+                    )
+                }
+            }
+            SettingsGroup {
+                row {
+                    SettingsItem(
+                        label = stringResource(R.string.settings_item_about),
+                        icon = CommuteIcons.About,
+                        onClick = { onOpen(Route.SettingsAbout) },
+                    )
+                }
+                row {
+                    SettingsItem(
+                        label = stringResource(R.string.settings_item_legal),
+                        icon = CommuteIcons.Legal,
+                        onClick = { onOpen(Route.SettingsLegal) },
+                    )
+                }
+            }
+            if (showExperimental) {
+                SettingsGroup {
+                    row {
+                        SettingsItem(
+                            label = stringResource(R.string.settings_item_experimental),
+                            icon = CommuteIcons.Experimental,
+                            onClick = { onOpen(Route.SettingsExperimental) },
+                        )
+                    }
+                }
+            }
+            VersionText(
+                text = stringResource(R.string.settings_version, appVersion),
+                modifier = Modifier
+                    .padding(horizontal = SettingsGutter)
+                    .clickable(interactionSource = null, indication = null, onClick = onVersionTap),
             )
         }
-        VersionText(
-            text = stringResource(R.string.settings_version, appVersion),
-            modifier = Modifier
-                .padding(start = SettingsGutter, top = 32.dp, end = SettingsGutter)
-                .clickable(interactionSource = null, indication = null, onClick = onVersionTap),
-        )
     }
 }
 

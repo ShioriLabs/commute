@@ -18,6 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.shiorilabs.commute.core.navigation.LocalNavigator
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 import id.shiorilabs.commute.feature.settings.R
+import id.shiorilabs.commute.feature.settings.presentation.components.SettingsGroup
 import id.shiorilabs.commute.feature.settings.presentation.components.SettingsGutter
 import id.shiorilabs.commute.feature.settings.presentation.components.SettingsPage
 import id.shiorilabs.commute.feature.settings.presentation.components.SettingsSwitch
@@ -61,21 +62,27 @@ private fun OtwSettingsContent(
     ) {
         // Read off disk within a frame or two; nothing is drawn meanwhile, as on Lokasi.
         if (pidsDiagram == null || reminderTune == null) return@SettingsPage
-        SettingsSwitch(
-            title = stringResource(R.string.settings_otw_pids_diagram),
-            subtitle = stringResource(R.string.settings_otw_pids_diagram_detail),
-            checked = pidsDiagram,
-            onCheckedChange = onPidsDiagram,
-        )
-        SettingsSwitch(
-            title = stringResource(R.string.settings_otw_reminder_tune),
-            subtitle = stringResource(R.string.settings_otw_reminder_tune_detail),
-            checked = reminderTune,
-            onCheckedChange = onReminderTune,
-        )
+        SettingsGroup {
+            row {
+                SettingsSwitch(
+                    title = stringResource(R.string.settings_otw_pids_diagram),
+                    subtitle = stringResource(R.string.settings_otw_pids_diagram_detail),
+                    checked = pidsDiagram,
+                    onCheckedChange = onPidsDiagram,
+                )
+            }
+            row {
+                SettingsSwitch(
+                    title = stringResource(R.string.settings_otw_reminder_tune),
+                    subtitle = stringResource(R.string.settings_otw_reminder_tune_detail),
+                    checked = reminderTune,
+                    onCheckedChange = onReminderTune,
+                )
+            }
+        }
         if (reminderTune) {
             Row(
-                modifier = Modifier.padding(start = SettingsGutter, end = SettingsGutter, bottom = 16.dp),
+                modifier = Modifier.padding(start = SettingsGutter, end = SettingsGutter, top = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 PreviewButton(R.string.settings_otw_preview_train) { onPreview(PreviewTune.TRAIN) }
