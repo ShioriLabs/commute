@@ -60,4 +60,21 @@ class TitleCollapseTest {
     fun `a page that doesn't scroll stays put`() {
         assertEquals(0, collapseRunway(distance = 40, reach = 0))
     }
+
+    /** The web's formula, in its scroll-content coordinates: the title's bottom stays put, the page scrolls. */
+    private fun webBarProgress(scrollTop: Float, titleBottom: Float): Float {
+        val start = maxOf(0f, titleBottom - 40f)
+        return ((scrollTop - start) / 24f).coerceIn(0f, 1f)
+    }
+
+    @Test
+    fun `the page bar fades in over 24 px once the title's bottom is 40 px from the top`() {
+        val titleBottom = 200f
+        for (scrollTop in listOf(0f, 159f, 160f, 166f, 172f, 184f, 200f, 400f)) {
+            assertEquals(webBarProgress(scrollTop, titleBottom), barProgress(titleBottom - scrollTop, 40f, 24f), 1e-6f)
+        }
+        assertEquals(0.5f, barProgress(28f, 40f, 24f), 1e-6f)
+        assertEquals(1f, barProgress(Float.NEGATIVE_INFINITY, 40f, 24f), 0f)
+        assertEquals(0f, barProgress(Float.POSITIVE_INFINITY, 40f, 24f), 0f)
+    }
 }

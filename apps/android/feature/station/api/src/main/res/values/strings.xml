@@ -25,9 +25,12 @@
          on the web's frequency card: a frequency, never an arrival. -->
     <string name="frequency_description">Frekuensi kendaraan di halte ini</string>
     <!-- %1$d is a number of minutes. The tilde marks it as an average. -->
-    <string name="frequency_every">Setiap ~%1$d menit</string>
+    <string name="frequency_every">tiap ~%1$d mnt</string>
     <!-- The corridor's own hours, not when it passes this halte. %1$s and %2$s are times, "05.00". -->
-    <string name="frequency_hours">operasional %1$s–%2$s</string>
+    <string name="frequency_hours">%1$s–%2$s</string>
+    <string name="frequency_hours_spoken">operasional %1$s</string>
+    <string name="frequency_corridor">Koridor %1$s</string>
+    <string name="frequency_all_directions">semua arah</string>
     <string name="frequency_all_day">24 jam</string>
     <!-- %1$s is the terminus, as the halte's own board words it: "arah Galunggung". -->
     <string name="frequency_bound_for">arah %1$s</string>

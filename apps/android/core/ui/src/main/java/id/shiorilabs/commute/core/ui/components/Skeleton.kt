@@ -1,14 +1,5 @@
 package id.shiorilabs.commute.core.ui.components
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
-import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
-import id.shiorilabs.commute.core.ui.theme.Slate200
 import androidx.compose.animation.core.InfiniteRepeatableSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -17,14 +8,30 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
+import id.shiorilabs.commute.core.ui.theme.Slate200
 
 /** Placeholder blocks, the web's `bg-slate-200`. */
 private val SkeletonColor: Color
@@ -35,6 +42,7 @@ private val SkeletonColor: Color
 fun SkeletonBlock(
     modifier: Modifier = Modifier,
     shape: Shape = MaterialTheme.shapes.medium,
+    color: Color = SkeletonColor,
 ) {
     val transition = rememberInfiniteTransition(label = "skeletonPulse")
     val alpha by transition.animateFloat(
@@ -46,8 +54,33 @@ fun SkeletonBlock(
     Box(
         modifier
             .graphicsLayer { this.alpha = alpha }
-            .background(SkeletonColor, shape),
+            .background(color, shape),
     )
+}
+
+/**
+ * The web's `PageTitleSkeleton`: [PageTitleBlock]'s stack traced, roundels, a text-3xl name, then
+ * its text-sm rows, on the block's gap-2, in `bg-slate-200/70`.
+ */
+@Composable
+fun PageTitleSkeleton(shape: TitleSkeletonShape, modifier: Modifier = Modifier) {
+    val color = SkeletonColor.copy(alpha = 0.7f)
+    Column(
+        modifier = modifier.clearAndSetSemantics {},
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (shape.roundels > 0) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                repeat(shape.roundels) { SkeletonBlock(Modifier.size(36.dp), CircleShape, color) }
+            }
+        }
+        SkeletonBlock(Modifier.width(224.dp).height(37.5.dp), RoundedCornerShape(8.dp), color)
+        repeat(shape.lines) { i ->
+            Box(Modifier.height(20.dp), contentAlignment = Alignment.CenterStart) {
+                SkeletonBlock(Modifier.width(if (i == 0) 160.dp else 128.dp).height(14.dp), RoundedCornerShape(4.dp), color)
+            }
+        }
+    }
 }
 
 /** Tailwind's `animate-pulse`: down to half opacity and back over two seconds. */

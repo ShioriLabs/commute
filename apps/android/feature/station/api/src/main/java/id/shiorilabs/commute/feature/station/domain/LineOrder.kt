@@ -34,6 +34,17 @@ fun sortLineKeysForDisplay(keys: List<String>, operator: String?): List<String> 
 }
 
 /**
+ * A list that may span operators (a hub): other lines keep their order, TJ corridors follow in
+ * corridor order, with the seasonal shuttles dropped. The web's `sortMixedLinesForDisplay`.
+ */
+fun <T> sortMixedLinesForDisplay(lines: List<T>, operatorOf: (T) -> String, codeOf: (T) -> String): List<T> {
+    val tj = lines
+        .filter { operatorOf(it) == OPERATOR_TJ && codeOf(it) !in HIDDEN_TJ_CODES }
+        .sortedWith { a, b -> compareTJLineCode(codeOf(a), codeOf(b)) }
+    return lines.filter { operatorOf(it) != OPERATOR_TJ } + tj
+}
+
+/**
  * Corridor order: by number, then suffix. `L13E` (an express 13) sorts inside the 13 group, and
  * codes with no number, like `PRJ2`, go last.
  */

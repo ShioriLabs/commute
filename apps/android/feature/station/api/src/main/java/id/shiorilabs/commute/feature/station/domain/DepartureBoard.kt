@@ -142,6 +142,20 @@ internal fun nextDepartures(departures: List<Departure>, now: LocalDateTime, lim
     return upcoming.ifEmpty { departures.take(1) }
 }
 
+/**
+ * A departure minute as seconds on a timeline that keeps tonight in order (the web's
+ * `departureSortKey`): past 21:00, a minute before 04:00 is tonight's late service and sorts after
+ * the evening.
+ */
+fun departureSortKey(minute: Int, now: LocalDateTime): Long {
+    val rollsOver = now.hour >= 21 && minute < 4 * 60
+    return minute * 60L + if (rollsOver) 24 * 3600L else 0L
+}
+
+/** Minutes from [now] until [minute] on [departureSortKey]'s timeline, fractional. */
+fun minutesUntilDeparture(minute: Int, now: LocalDateTime): Double =
+    (departureSortKey(minute, now) - now.toLocalTime().toSecondOfDay()) / 60.0
+
 /** How the lead departure of a row reads. */
 sealed interface DepartureLabel {
 

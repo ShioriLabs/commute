@@ -90,9 +90,15 @@ fun serviceStartMinute(minutes: Collection<Int>, minGapMinutes: Int = 90): Int? 
 /** Minutes into the service day starting at [start]. The sort key for "later tonight". */
 fun servicePosition(minute: Int, start: Int): Int = ((minute - start) % DAY_MINUTES + DAY_MINUTES) % DAY_MINUTES
 
-/** The last [n] of [items] in the service day, earliest first. */
+/**
+ * The last [n] of [items] in the service day, earliest first, one per minute (the web's).
+ *
+ * Two departures to the same destination in the same minute are, to a rider, one departure: a
+ * duplicated row in the timetable, or two trains nobody could tell apart on the board. Kept once,
+ * so the list shows [n] distinct times instead of "22.25 22.25".
+ */
 fun <T> lastDepartures(items: List<T>, start: Int, n: Int = 3, minuteOf: (T) -> Int): List<T> =
-    items.sortedBy { servicePosition(minuteOf(it), start) }.takeLast(n)
+    items.sortedBy { servicePosition(minuteOf(it), start) }.distinctBy(minuteOf).takeLast(n)
 
 /** The first of [items] in the service day. */
 fun <T> firstDeparture(items: List<T>, start: Int, minuteOf: (T) -> Int): T? =

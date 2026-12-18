@@ -31,4 +31,5 @@ private fun LineStationDto.toLineStop(): LineStop = LineStop(
     stationNumber = stationNumber,
     isInterchange = isInterchange,
     otherLines = otherLines,
+    transferLines = transferLines,
 )

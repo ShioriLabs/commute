@@ -32,3 +32,11 @@ fun collapseSnapTarget(scrolled: Int, distance: Int, maxScrolled: Int): Int? {
  * @param reach how far the page scrolls without the room.
  */
 fun collapseRunway(distance: Int, reach: Int): Int = if (reach in 1 until distance) distance - reach else 0
+
+/**
+ * A page header's compact-bar progress (the web's `barProgress`), from where the large title's
+ * bottom edge now sits below the page's top: the bar starts fading in once that edge comes within
+ * [fadeStart], and is whole [fade] further on.
+ */
+fun barProgress(titleBottom: Float, fadeStart: Float, fade: Float): Float =
+    ((fadeStart - titleBottom) / fade).coerceIn(0f, 1f)

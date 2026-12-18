@@ -52,4 +52,6 @@ data class LineStop(
     val isInterchange: Boolean,
     /** The operator's other lines that call here, as keys (`KCI:B`); this line is not among them. */
     val otherLines: List<String>,
+    /** Other operators' lines reachable by a transfer from here, as keys (`MRTJ:M`). */
+    val transferLines: List<String> = emptyList(),
 )

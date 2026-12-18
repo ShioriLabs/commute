@@ -50,6 +50,14 @@ class ServiceDayTest {
     }
 
     @Test
+    fun `counts two departures in the same minute once, still giving n distinct times`() {
+        val start = serviceStartMinute(overnight)!!
+        // The last train duplicated, as a repeated timetable row would be.
+        val doubled = overnight + hm(1, 7)
+        assertEquals(listOf(hm(0, 0), hm(0, 34), hm(1, 7)), lastDepartures(doubled, start) { it })
+    }
+
+    @Test
     fun `is running up to and including the last departure`() {
         assertFalse(isServiceOver(hm(23, 30), hm(0, 47), hm(3, 50)))
         assertFalse(isServiceOver(hm(0, 47), hm(0, 47), hm(3, 50)))
