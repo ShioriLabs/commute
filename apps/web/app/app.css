@@ -826,6 +826,62 @@ body {
   animation-play-state: paused;
 }
 
+/* Map → home (components/map-return.tsx). The shrink starts from its natural full-screen
+   state, so unlike the zoom in it needs no transition:none start. */
+.map-return-shrink {
+  clip-path: inset(0 round 0);
+  transition:
+    clip-path 250ms var(--ease-ios-spring),
+    opacity 200ms ease-out;
+}
+
+.map-return-content {
+  transition: transform 250ms var(--ease-ios-spring);
+  will-change: transform;
+}
+
+.map-paper-in {
+  animation: map-paper-in 150ms ease-out both;
+}
+
+@keyframes map-paper-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Desktop close: PanelSwap's swapOut in reverse of the entrance (20px down, 240ms spring
+   translate, 90ms linear opacity, 25ms apart). `both`: the base rule's opacity is 0, so a
+   delayed element would blink out before its turn. */
+.map-chrome-enter.map-chrome-exit {
+  animation-name: map-chrome-drop, map-chrome-out !important;
+  animation-duration: 240ms, 90ms !important;
+  animation-timing-function: var(--ease-ios-spring), linear !important;
+  animation-delay: calc(var(--map-chrome-i, 0) * 25ms) !important;
+  animation-fill-mode: both !important;
+}
+
+@keyframes map-chrome-drop {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(20px);
+  }
+}
+
+@keyframes map-chrome-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 /* The map drawing itself while it loads (components/map-skeleton.tsx). Each corridor is
    normalised to pathLength 1, so one keyframe strokes them all on at a comparable rate
    whatever their real length, and the cascade comes from a per-path inline animationDelay

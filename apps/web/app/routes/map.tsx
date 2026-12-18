@@ -78,7 +78,7 @@ import StationSheet from '../components/station-sheet'
 import HubSheet from '../components/hub-sheet'
 import PaneStackProvider from '../components/pane-stack'
 import type { PaneDescriptor } from '../components/pane-stack/model'
-import { MapAsideCover, MapPreviewBackdrop, useMapMorph, useMapMorphAside } from '../components/map-morph'
+import { MapAsideCover, MapPreviewBackdrop, useMapMorph, useMapMorphAside, useMapMorphExiting } from '../components/map-morph'
 import { prefetchMapSkeleton } from '../components/map-skeleton'
 import { DOCK_CENTRE_PX, PEEK_FRACTION, type DockTarget, type ExternalDrag } from '../components/bottom-sheet'
 import { RAIL_PILL_RESERVED_PX, RailYieldedContext, SIDE_PANE_OCCUPIED_PX } from '../components/side-pane'
@@ -398,16 +398,18 @@ export default function MapPage() {
   // Frozen at mount: the cover drops mid-entrance, and changing timings then would re-time a running animation.
   const [asideEntry] = useState(useMapMorphAside())
   const chromeEnter = (index: number): CSSProperties => {
-    if (!asideEntry) return { animationDelay: staggerDelay(index, MAP_CHROME_STAGGER) }
+    if (!asideEntry) return { 'animationDelay': staggerDelay(index, MAP_CHROME_STAGGER), '--map-chrome-i': index } as CSSProperties
     const delay = staggerDelay(index, ASIDE_CHROME_STAGGER)
     return {
       'animationDelay': `${delay}, calc(${delay} + 30ms)`,
       'animationDuration': '240ms, 150ms',
       'animationTimingFunction': 'var(--ease-ios-spring), linear',
-      '--map-chrome-rise': '20px'
+      '--map-chrome-rise': '20px',
+      '--map-chrome-i': index
     } as CSSProperties
   }
   const morphReadySignaledRef = useRef(false)
+  const chromeExiting = useMapMorphExiting()
   useEffect(() => {
     if (error) morph.notifyMapFailed()
   }, [error, morph])
@@ -582,16 +584,19 @@ export default function MapPage() {
   const navigate = useNavigate()
   const navigationType = useNavigationType()
   const handleBackButton = useCallback(() => {
-    if (navigationType === 'POP') {
-      // No history behind us, so "back" has to mean "go home". In the lite
-      // build home is the full app on another origin, because here `/` is this
-      // very page — see HOME_EXIT.
-      if (HOME_EXIT.kind === 'internal') navigate(HOME_EXIT.to)
-      else window.location.assign(HOME_EXIT.href)
-    } else {
-      history.back()
+    const go = () => {
+      if (navigationType === 'POP') {
+        // No history behind us, so "back" has to mean "go home". In the lite
+        // build home is the full app on another origin, because here `/` is this
+        // very page — see HOME_EXIT.
+        if (HOME_EXIT.kind === 'internal') navigate(HOME_EXIT.to)
+        else window.location.assign(HOME_EXIT.href)
+      } else {
+        history.back()
+      }
     }
-  }, [navigationType, navigate])
+    if (!morph.exitToHome(go)) go()
+  }, [navigationType, navigate, morph])
 
   // Working set of points. In normal mode this mirrors the SWR-fetched
   // points.json; in author mode it's an editable copy persisted to
@@ -2496,6 +2501,7 @@ export default function MapPage() {
         // rAF.
         if (!morphReadySignaledRef.current && didCenterRef.current && (renderer.isPreviewReady?.() ?? false)) {
           morphReadySignaledRef.current = true
+          morph.registerCamera(renderedRef)
           requestAnimationFrame(() => morph.notifyMapReady())
         }
       }
@@ -3319,7 +3325,7 @@ export default function MapPage() {
         {!isDesktop && (
           <div
             className={clsx(
-              'map-chrome-enter absolute top-4 left-4 z-map-chrome max-w-[calc(100%-8rem)]',
+              chromeExiting && 'map-chrome-exit', 'map-chrome-enter absolute top-4 left-4 z-map-chrome max-w-[calc(100%-8rem)]',
               (!pillVisible || floatingHeaderOpen) && 'pointer-events-none'
             )}
             style={{ ...chromeEnter(0) }}
@@ -3349,7 +3355,7 @@ export default function MapPage() {
         {isDesktop && (
           <div
             ref={railColumnRef}
-            className={clsx('map-chrome-enter absolute top-3 left-4 w-108 flex flex-col', railSearching ? 'z-map-search' : 'z-map-chrome')}
+            className={clsx(chromeExiting && 'map-chrome-exit', 'map-chrome-enter absolute top-3 left-4 w-108 flex flex-col', railSearching ? 'z-map-search' : 'z-map-chrome')}
             style={{ ...chromeEnter(0) }}
           >
             {/* The fade lives here: map-chrome-enter fills forwards and would outrank an opacity class on the column. */}
@@ -3423,7 +3429,7 @@ export default function MapPage() {
         */}
         {isDesktop && (
           <div
-            className="map-chrome-enter absolute bottom-5 left-1/2 -translate-x-1/2 z-map-chrome pointer-events-none"
+            className={clsx(chromeExiting && 'map-chrome-exit', 'map-chrome-enter absolute bottom-5 left-1/2 -translate-x-1/2 z-map-chrome pointer-events-none')}
             style={{ ...chromeEnter(4) }}
           >
             <Wordmark className="h-4 w-auto opacity-60" still />
@@ -3434,7 +3440,7 @@ export default function MapPage() {
           ignores `chromeVisible` — the user must always see the map is in a
           different state and have a way out of it. */}
         {pickingEndpoint && (
-          <div className="map-chrome-enter absolute inset-x-4 top-16 z-map-chrome flex justify-center pointer-events-none">
+          <div className={clsx(chromeExiting && 'map-chrome-exit', 'map-chrome-enter absolute inset-x-4 top-16 z-map-chrome flex justify-center pointer-events-none')}>
             <div className="pointer-events-auto rounded-full bg-white/90 backdrop-blur shadow-lg pl-4 pr-1.5 py-1.5 flex items-center gap-2">
               <span className="font-bold text-sm text-slate-800 truncate">
                 {pickingEndpoint === 'from' ? 'Pilih stasiun keberangkatan' : 'Pilih stasiun tujuan'}
@@ -3463,7 +3469,7 @@ export default function MapPage() {
           those are the one case where leaving is the point. */}
         {!IS_LITE && (
           <div
-            className={clsx('map-chrome-enter absolute top-4 right-4 z-map-chrome', floatingHeaderOpen && 'pointer-events-none')}
+            className={clsx(chromeExiting && 'map-chrome-exit', 'map-chrome-enter absolute top-4 right-4 z-map-chrome', floatingHeaderOpen && 'pointer-events-none')}
             style={{ ...chromeEnter(1) }}
           >
             {/* Steps aside for the floating station header, whose own close sits
@@ -3501,7 +3507,7 @@ export default function MapPage() {
         {isDesktop
           ? (
               <div
-                className="map-chrome-enter absolute bottom-4 right-4 z-map-chrome flex flex-col rounded-2xl bg-white/90 backdrop-blur shadow-lg overflow-hidden"
+                className={clsx(chromeExiting && 'map-chrome-exit', 'map-chrome-enter absolute bottom-4 right-4 z-map-chrome flex flex-col rounded-2xl bg-white/90 backdrop-blur shadow-lg overflow-hidden')}
                 style={{ ...chromeEnter(2) }}
               >
                 {/*
@@ -3541,7 +3547,7 @@ export default function MapPage() {
           : (
               <>
                 <div
-                  className="map-chrome-enter absolute bottom-4 right-16 z-map-chrome"
+                  className={clsx(chromeExiting && 'map-chrome-exit', 'map-chrome-enter absolute bottom-4 right-16 z-map-chrome')}
                   style={{ ...chromeEnter(2), ...cornerLift, ...cornerKnock }}
                 >
                   <button
@@ -3588,7 +3594,7 @@ export default function MapPage() {
                     // the pill's slot while it slides out for the Dari Sini /
                     // Ke Sini row, sitting above the sheet over that row's first
                     // button, and swallowed taps on its left half.
-                    className={clsx('map-chrome-enter absolute bottom-4 left-4 pointer-events-none', !riding && 'z-map-chrome')}
+                    className={clsx(chromeExiting && 'map-chrome-exit', 'map-chrome-enter absolute bottom-4 left-4 pointer-events-none', !riding && 'z-map-chrome')}
                     style={{
                       ...chromeEnter(3),
                       // Above the sheet while it rides on one; `translate` (set per
@@ -3620,7 +3626,7 @@ export default function MapPage() {
 
                 <div
                   ref={cornerRef}
-                  className="map-chrome-enter absolute bottom-4 right-4 z-map-chrome"
+                  className={clsx(chromeExiting && 'map-chrome-exit', 'map-chrome-enter absolute bottom-4 right-4 z-map-chrome')}
                   style={{ ...chromeEnter(4), ...cornerLift, ...cornerKnock }}
                 >
                   <button

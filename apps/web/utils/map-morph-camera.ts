@@ -124,3 +124,16 @@ export function visibleTiles(camera: PreviewCamera, viewportW: number, viewportH
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) out.push({ r, c })
   return out
 }
+
+// World→screen camera of the card thumbnail: the first-frame camera shrunk by cardZoom.
+// The map→home shrink ends here, so its last frame is the card itself.
+export function cardWorldCamera(card: CardRect, viewportW: number, viewportH: number): PreviewCamera | null {
+  const zoom = cardZoom(card, viewportW, viewportH)
+  if (!zoom) return null
+  const first = previewCamera(viewportW, viewportH)
+  return {
+    tx: zoom.tx + zoom.scale * first.tx,
+    ty: zoom.ty + zoom.scale * first.ty,
+    scale: zoom.scale * first.scale
+  }
+}

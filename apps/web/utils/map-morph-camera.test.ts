@@ -10,6 +10,7 @@ import {
   FDTJ_PREVIEW_W,
   previewCamera,
   cardZoom,
+  cardWorldCamera,
   FDTJ_GRID,
   FDTJ_TIERS,
   pickTier,
@@ -145,5 +146,24 @@ describe('visibleTiles', () => {
     expect(tiles.length).toBe(cols * rows)
     expect(cols).toBe(Math.floor(right / tw) - Math.floor(left / tw) + 1)
     expect(rows).toBe(Math.floor(bottom / th) - Math.floor(top / th) + 1)
+  })
+})
+
+describe('cardWorldCamera', () => {
+  const card = { left: 200, top: 600, width: 168, height: 128 }
+
+  it('puts Manggarai at the card centre, like the thumbnail', () => {
+    const cam = cardWorldCamera(card, 390, 844)!
+    expect(cam.tx + FDTJ_ANCHOR_X * cam.scale).toBeCloseTo(card.left + card.width / 2, 6)
+    expect(cam.ty + FDTJ_ANCHOR_Y * cam.scale).toBeCloseTo(card.top + card.height / 2, 6)
+  })
+
+  it('is the first-frame camera times the card shrink', () => {
+    const cam = cardWorldCamera(card, 1440, 900)!
+    expect(cam.scale).toBeCloseTo(previewCamera(1440, 900).scale * cardZoom(card, 1440, 900)!.scale, 9)
+  })
+
+  it('returns null without area', () => {
+    expect(cardWorldCamera({ ...card, height: 0 }, 390, 844)).toBeNull()
   })
 })

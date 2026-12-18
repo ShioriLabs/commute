@@ -1,5 +1,5 @@
-import { useMapMorphLeaving } from '~/components/map-morph'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useMapMorphHomeReturn, useMapMorphLeaving } from '~/components/map-morph'
+import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import type { CompactLineGroupedTimetable, HeadwayRow, Station } from '@commute/schemas'
 import type { StandardResponse } from '@schema/response'
 import LineCard from '~/components/line-card'
@@ -308,18 +308,34 @@ function PaneSettingsCard() {
 // The pane's page while one is open, else the feed. The feed stays mounted
 // (hidden) so its cards keep their data and the masonry its layout, and fades
 // back in when the pane closes (not on first load: the cards have their own entrance).
+// Back from the map: false until any covering overlay clears. Flipped in a layout effect
+// after a forced style flush, so the lifted layers transition down from the first frame
+// instead of waiting a double rAF to have been painted.
+function useReturnSettled(): [fromMap: boolean, settled: boolean] {
+  const homeReturn = useMapMorphHomeReturn()
+  const [fromMap] = useState(homeReturn !== null)
+  const [settled, setSettled] = useState(!fromMap)
+  useLayoutEffect(() => {
+    if (settled || homeReturn === 'hold') return
+    void document.body.offsetWidth
+    setSettled(true)
+  }, [settled, homeReturn])
+  return [fromMap, settled]
+}
+
 function PaneOrFeed({ children }: { children: ReactNode }) {
   const pane = usePane()
   const leaving = useMapMorphLeaving()
-  const [returned, setReturned] = useState(false)
+  const [fromMap, settled] = useReturnSettled()
+  const [returned, setReturned] = useState(fromMap)
   if (pane?.path && !returned) setReturned(true)
   return (
     <>
       <div
         className={clsx(
           'flex-1 min-w-0',
-          pane?.path ? 'hidden' : returned && !leaving && 'pane-enter-feed',
-          leaving && 'opacity-0 transition-opacity duration-90 ease-linear'
+          pane?.path ? 'hidden' : returned && settled && !leaving && 'pane-enter-feed',
+          (leaving || !settled) && 'opacity-0 transition-opacity duration-90 ease-linear'
         )}
       >
         {children}
@@ -393,7 +409,8 @@ function DesktopPanel({ rail }: { rail: ReactNode }) {
   const pane = usePane()
   // Leaving for the map: every layer takes the "up" exit, the same lift Temukan and Pengaturan play.
   const leaving = useMapMorphLeaving()
-  const active = leaving ? 3 : pane?.path?.startsWith('/settings') ? 1 : pane?.path === '/search' ? 2 : 0
+  const [, settled] = useReturnSettled()
+  const active = leaving || !settled ? 3 : pane?.path?.startsWith('/settings') ? 1 : pane?.path === '/search' ? 2 : 0
   const list = useMemo(() => (pane ? { select: pane.select, activePath: pane.path } : { select: () => {}, activePath: null }), [pane])
   // Mounted from the first open on, so closing can play its exit.
   const [searchSeen, setSearchSeen] = useState(active === 2)
@@ -458,7 +475,9 @@ function HomePage({ outlet }: { outlet: ReactNode }) {
   const canInstall = (isInstallable || showIOSInstructions) && !isStandalone
   const isDesktop = useIsDesktop()
   // The rail's entrance has finished by then (3 cards, staggered, 300ms each).
-  const [railEntering, setRailEntering] = useState(true)
+  // Back from the map the rail must hold still: the phone shrink lands on its card.
+  const homeReturn = useMapMorphHomeReturn()
+  const [railEntering, setRailEntering] = useState(homeReturn === null)
   useEffect(() => {
     const timer = setTimeout(() => setRailEntering(false), 1000)
     return () => clearTimeout(timer)
@@ -615,8 +634,8 @@ function HomePage({ outlet }: { outlet: ReactNode }) {
               // `transition-transform` for its hover scale and a headlessui
               // Transition for its face, and a third writer on that element
               // would fight both.
-              className={clsx('home-enter-nav shrink-0', item.railClassName)}
-              style={{ animationDelay: staggerDelay(index, NAV_STAGGER) }}
+              className={clsx(railEntering && 'home-enter-nav', 'shrink-0', item.railClassName)}
+              style={railEntering ? { animationDelay: staggerDelay(index, NAV_STAGGER) } : undefined}
             >
               { item.node }
             </div>

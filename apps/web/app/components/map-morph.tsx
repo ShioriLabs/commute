@@ -22,6 +22,7 @@ import {
   FDTJ_GRID,
   FDTJ_PREVIEW_W,
   type FdtjTier,
+  type PreviewCamera,
   pickTier,
   visibleTiles
 } from 'utils/map-morph-camera'
@@ -29,6 +30,8 @@ import { MAP_PREVIEW_URL, mapTileUrl } from '~/lib/map-assets'
 import { useMapCamera } from '~/hooks/map-camera'
 import { useReducedMotion } from '~/hooks/reduced-motion'
 import { MapSkeleton, prefetchMapSkeleton, type SkeletonDoc } from './map-skeleton'
+import { cloneCardFace, ReturnPaperOverlay, ReturnShrinkOverlay } from './map-return'
+import { useIsDesktop } from '~/hooks/is-desktop'
 
 // Card → fullscreen morph for the map nav card. Unlike the sheets (which morph
 // a dialog and never leave the page), tapping the map card runs a real route
@@ -110,6 +113,11 @@ export interface MapMorphController {
   notifyChromeShown(): void
   // Map route: error state mounted — reveal it now.
   notifyMapFailed(): void
+  // Map route: its live camera, read when it leaves for home to draw the way back.
+  registerCamera(camera: { current: PreviewCamera }): void
+  // Desktop close button: controls drop, paper settles, then `go` navigates.
+  // False when it doesn't apply; the caller then runs `go` itself.
+  exitToHome(go: () => void): boolean
 }
 
 const noopController: MapMorphController = {
@@ -119,7 +127,9 @@ const noopController: MapMorphController = {
   prefetch: () => {},
   notifyMapReady: () => {},
   notifyChromeShown: () => {},
-  notifyMapFailed: () => {}
+  notifyMapFailed: () => {},
+  registerCamera: () => {},
+  exitToHome: () => false
 }
 
 const MapMorphContext = createContext<MapMorphController>(noopController)
@@ -152,13 +162,27 @@ interface AsideCover {
   skeleton: ReactNode
 }
 
+// Home arriving back from the map: 'hold' keeps its panel lifted until an overlay clears.
+export type HomeReturn = 'hold' | 'release' | null
+
 interface MapMorphState {
   // Home is playing its exit; the route has not changed yet.
   leaving: boolean
   cover: AsideCover | null
+  // Desktop close: controls dropping, paper settling over the map.
+  exiting: boolean
+  homeReturn: HomeReturn
 }
 
-const MapMorphStateContext = createContext<MapMorphState>({ leaving: false, cover: null })
+const MapMorphStateContext = createContext<MapMorphState>({ leaving: false, cover: null, exiting: false, homeReturn: null })
+
+export function useMapMorphHomeReturn(): HomeReturn {
+  return useContext(MapMorphStateContext).homeReturn
+}
+
+export function useMapMorphExiting(): boolean {
+  return useContext(MapMorphStateContext).exiting
+}
 
 export function useMapMorphLeaving(): boolean {
   return useContext(MapMorphStateContext).leaving
@@ -178,6 +202,8 @@ export function MapAsideCover({ withChrome = false }: { withChrome?: boolean }) 
   useEffect(() => {
     if (withChrome) notifyChromeShown()
   }, [withChrome, notifyChromeShown])
+  const { exiting } = useContext(MapMorphStateContext)
+  if (exiting) return <div aria-hidden className="map-paper-in absolute inset-0 z-map-cover pointer-events-none bg-[#FFF8F8]" />
   if (!cover) return null
   return (
     <div
@@ -350,6 +376,14 @@ export function MapMorphProvider({ children }: { children: ReactNode }) {
   const [paperUp, setPaperUp] = useState(true)
   const paperDoneRef = useRef(false)
   const paperTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Map → home.
+  const isDesktop = useIsDesktop()
+  const cameraSrcRef = useRef<{ current: PreviewCamera } | null>(null)
+  const fromHomeRef = useRef(false)
+  const [exiting, setExiting] = useState(false)
+  const exitingRef = useRef(false)
+  const exitDoneRef = useRef(false)
+  const [ret, setRet] = useState<{ kind: 'shrink' | 'paper', camera: PreviewCamera } | { kind: 'settle' } | null>(null)
   // Navigating at tap would swap home for the blank map route behind the growing clip.
   const pendingNavRef = useRef<string | null>(null)
 
@@ -510,39 +544,17 @@ export function MapMorphProvider({ children }: { children: ReactNode }) {
     // actual rounding.
     cardRadiusRef.current = parseFloat(getComputedStyle(card).borderTopLeftRadius) || 0
 
-    const thumb = card.querySelector<HTMLElement>('[data-map-card-thumb]')
-    const thumbImg = thumb?.querySelector('img[data-map-preview]') as HTMLImageElement | null | undefined
-    if (thumb && thumbImg?.complete && thumbImg.naturalWidth > 0) {
-      // Visual rect, not layout: the hover scale-105 is on screen and the thumbnail scales with it.
-      const rect = thumb.getBoundingClientRect()
-      const geo = cardZoom(rect, window.innerWidth, window.innerHeight)
-      if (geo) {
-        const scaleNow = card.offsetWidth > 0 ? card.getBoundingClientRect().width / card.offsetWidth : 1
-        zoomGeoRef.current = { zoom: geo, radius: Math.max(0, cardRadiusRef.current - card.clientLeft) * scaleNow }
-        zoomRef.current = true
-        setZoom(true)
-        const face = card.cloneNode(true) as HTMLElement
-        face.querySelector('[data-map-card-thumb]')?.remove()
-        const cardRect = card.getBoundingClientRect()
-        Object.assign(face.style, {
-          position: 'absolute',
-          left: `${cardRect.left + (cardRect.width - card.offsetWidth) / 2}px`,
-          top: `${cardRect.top + (cardRect.height - card.offsetHeight) / 2}px`,
-          width: `${card.offsetWidth}px`,
-          height: `${card.offsetHeight}px`,
-          margin: '0',
-          scale: String(scaleNow),
-          transition: 'none',
-          background: 'transparent',
-          borderColor: 'transparent',
-          boxShadow: 'none'
-        })
-        face.removeAttribute('href')
-        face.setAttribute('tabindex', '-1')
-        cardFaceRef.current = face
-        pendingNavRef.current = to
-      }
+    const thumbImg = card.querySelector<HTMLImageElement>('[data-map-card-thumb] img[data-map-preview]')
+    const cardFace = thumbImg?.complete && thumbImg.naturalWidth > 0 ? cloneCardFace(card) : null
+    const geo = cardFace ? cardZoom(cardFace.rect, window.innerWidth, window.innerHeight) : null
+    if (cardFace && geo) {
+      zoomGeoRef.current = { zoom: geo, radius: cardFace.radius }
+      zoomRef.current = true
+      setZoom(true)
+      cardFaceRef.current = cardFace.face
+      pendingNavRef.current = to
     }
+    fromHomeRef.current = true
 
     begin()
     changePhase('morphing')
@@ -574,6 +586,7 @@ export function MapMorphProvider({ children }: { children: ReactNode }) {
     asideTilesRef.current = tiles
     setAsideTiles(tiles)
     pendingNavRef.current = to
+    fromHomeRef.current = true
     begin()
     changePhase('morphing')
     morphTimerRef.current = setTimeout(finishAside, ASIDE_NAV_MS)
@@ -621,10 +634,59 @@ export function MapMorphProvider({ children }: { children: ReactNode }) {
     if (phaseRef.current !== 'idle') beginFade()
   }, [beginFade])
 
+  const registerCamera = useCallback((camera: { current: PreviewCamera }) => {
+    cameraSrcRef.current = camera
+  }, [])
+
+  // Controls are fully faded by ~165ms (90ms opacity, last one 75ms late) and the paper is in
+  // by 150ms; the rest of their drop happens invisibly.
+  const EXIT_NAV_MS = 160
+  const exitToHome = useCallback((go: () => void) => {
+    if (!isDesktop || reducedMotionRef.current || !fromHomeRef.current) return false
+    if (phaseRef.current !== 'idle' || exitingRef.current) return false
+    exitingRef.current = true
+    setExiting(true)
+    setTimeout(() => {
+      exitDoneRef.current = true
+      go()
+    }, EXIT_NAV_MS)
+    return true
+  }, [isDesktop])
+
   const controller = useMemo<MapMorphController>(
-    () => ({ start, startAside, startDirect, prefetch, notifyMapReady, notifyChromeShown, notifyMapFailed }),
-    [start, startAside, startDirect, prefetch, notifyMapReady, notifyChromeShown, notifyMapFailed]
+    () => ({ start, startAside, startDirect, prefetch, notifyMapReady, notifyChromeShown, notifyMapFailed, registerCamera, exitToHome }),
+    [start, startAside, startDirect, prefetch, notifyMapReady, notifyChromeShown, notifyMapFailed, registerCamera, exitToHome]
   )
+
+  // Map → home, derived during render so the overlay commits with home: no frame of home without it.
+  const [prevPath, setPrevPath] = useState(location.pathname)
+  if (location.pathname !== prevPath) {
+    setPrevPath(location.pathname)
+    if (prevPath === '/map' && location.pathname === '/') {
+      const camera = cameraSrcRef.current?.current
+      if (exitDoneRef.current) setRet({ kind: 'settle' })
+      else if (camera && !reducedMotion && phase === 'idle') setRet({ kind: isDesktop ? 'paper' : 'shrink', camera: { ...camera } })
+    }
+  }
+
+  // Leaving /map for anywhere: the visit's return bookkeeping ends.
+  useEffect(() => {
+    if (location.pathname === '/map') return
+    exitingRef.current = false
+    setExiting(false)
+    exitDoneRef.current = false
+    fromHomeRef.current = false
+    cameraSrcRef.current = null
+  }, [location.pathname])
+
+  // 'settle' needs no overlay: home read it at mount.
+  useEffect(() => {
+    if (ret?.kind !== 'settle') return
+    const timer = setTimeout(() => setRet(null), 50)
+    return () => clearTimeout(timer)
+  }, [ret])
+
+  const endReturn = useCallback(() => setRet(null), [])
 
   // Back/popstate mid-morph, or any navigation that doesn't land on /map:
   // the overlay must not sit over a page it doesn't belong to. The start
@@ -739,15 +801,20 @@ export function MapMorphProvider({ children }: { children: ReactNode }) {
   // Until the fade, not the route change: home lingers a frame or two after navigate. Back mid-way fades.
   const leaving = aside && phase !== 'idle' && phase !== 'fading'
   const showCover = aside && phase !== 'idle' && phase !== 'morphing'
+  const homeReturn: HomeReturn = ret ? (ret.kind === 'paper' ? 'hold' : 'release') : null
   const state = useMemo<MapMorphState>(() => ({
     leaving,
-    cover: showCover ? { tiles: asideTiles, paperUp, fading: phase === 'fading', skeleton: skeletonNode } : null
-  }), [leaving, showCover, asideTiles, paperUp, phase, skeletonNode])
+    cover: showCover ? { tiles: asideTiles, paperUp, fading: phase === 'fading', skeleton: skeletonNode } : null,
+    exiting,
+    homeReturn
+  }), [leaving, showCover, asideTiles, paperUp, phase, skeletonNode, exiting, homeReturn])
 
   return (
     <MapMorphContext.Provider value={controller}>
       <MapMorphStateContext.Provider value={state}>
         {children}
+        {ret?.kind === 'shrink' && <ReturnShrinkOverlay camera={ret.camera} onDone={endReturn} />}
+        {ret?.kind === 'paper' && <ReturnPaperOverlay camera={ret.camera} onDone={endReturn} />}
         {phase !== 'idle' && !aside && (
           <div
             ref={setOverlayRef}
