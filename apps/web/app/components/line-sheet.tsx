@@ -9,6 +9,7 @@ import { CompactTitle, PageTitleBlock, SHEET_PAGE_TITLE_TOP } from './page-heade
 import SheetCloseButton from './sheet-close-button'
 import { useIsDesktop } from '~/hooks/is-desktop'
 import { PaneBackButton } from './side-pane'
+import { LineStripSkeleton, SheetTitleSkeleton } from './skeletons'
 
 /*
  * The line a rider tapped on the map, as a surface over it.
@@ -96,8 +97,8 @@ export default function LineSheet({ lineKey, onClose, onDismissStart, onBack, cl
       {ready => (ready && operator && code
         ? <LineContent operator={operator} code={code} />
         : (
-            <div className="px-4 pt-4 flex flex-col gap-2 max-w-3xl mx-auto">
-              <div className="animate-pulse w-full h-32 bg-slate-200 rounded-lg" />
+            <div className="max-w-3xl mx-auto px-4 py-6 pb-12">
+              <LineStripSkeleton />
             </div>
           ))}
     </DetailSurface>
@@ -160,7 +161,7 @@ export function LinePaneHeader({ operator, code, onClose, onBack, docked = false
         <div className="floating-header-lead flex-1 min-w-0">
           {header.isLoading
             ? (
-                <div data-morph="skeleton" className="animate-pulse w-48 h-6 bg-slate-200 rounded-lg" />
+                <SheetTitleSkeleton beside roundels={1} lines={1} />
               )
             : (
                 <div className="flex items-start gap-2 min-w-0">
@@ -215,6 +216,7 @@ function LinePageTitle({ operator, code, hasBack }: { operator: string, code: st
       as="h2"
       tints={header.colorCode ? [header.colorCode] : []}
       isLoading={header.isLoading}
+      skeleton={{ roundels: 1, lines: 2 }}
       eyebrow={roundel}
       title={header.name}
       // The back button keeps the bar's row, so the eyebrow starts under it.

@@ -36,20 +36,6 @@ export function useHub(slug: string | null): { hub: Hub | null, isLoading: boole
   return { hub: response.data?.data ?? null, isLoading: response.isLoading }
 }
 
-export function HubContentSkeleton() {
-  return (
-    <ul className="max-w-3xl mx-auto px-4 animate-pulse">
-      <li className="rounded-2xl bg-stone-100 divide-y divide-white">
-        {[0, 1, 2].map(i => (
-          <div key={i} className="px-4 py-4">
-            <div className="h-4 w-40 bg-slate-200 rounded" />
-          </div>
-        ))}
-      </li>
-    </ul>
-  )
-}
-
 /*
  * A place hub's body: the selected member's own station content. Keyed by
  * member so switching side or operator starts that station fresh instead of

@@ -2,7 +2,8 @@ import type { Route } from './+types/hub'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { HUB_KIND_LABEL } from '@commute/constants'
-import HubContent, { HubContentSkeleton, HubPlaceContent, useHub } from '~/components/hub-content'
+import HubContent, { HubPlaceContent, useHub } from '~/components/hub-content'
+import { HubContentSkeleton } from '~/components/skeletons'
 import { HubCompactExtra, HubMemberSummary, HubPlaceTitle, useHubSelection } from '~/components/hub-switcher'
 import { isPlaceHub, type HubMember } from '~/utils/hub-members'
 import PageHeader, { PAGE_BAR_PX } from '~/components/page-header'
@@ -70,6 +71,7 @@ export default function HubPage({ params }: Route.ComponentProps) {
       <PageHeader
         tints={tints}
         isLoading={isLoading || !hub}
+        skeleton={{ lines: 1 }}
         title={hub?.name ?? null}
         titleSlot={hub && selection ? <HubPlaceTitle hub={hub} selection={selection} /> : undefined}
         compactExtra={<HubCompactExtra hub={hub} selection={selection} />}

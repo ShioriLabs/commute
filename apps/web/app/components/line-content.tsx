@@ -7,6 +7,7 @@ import EmptyState from '~/components/empty-state'
 import LineStrip from '~/components/line-strip'
 import { useNetworkStatus } from '~/hooks/network'
 import { lineSummary, lineTitle } from '~/components/line-strip/summary'
+import { LineStripSkeleton } from './skeletons'
 
 /*
  * A line's stop list, rendered inside a surface rather than on its own page.
@@ -84,8 +85,8 @@ const LineContent = memo(function LineContent({ operator, code }: LineContentPro
 
   if (isLoading) {
     return (
-      <div className="px-4 pt-4 flex flex-col gap-2 max-w-3xl mx-auto">
-        <div className="animate-pulse w-full h-32 bg-slate-200 rounded-lg" />
+      <div className="max-w-3xl mx-auto px-4 py-6 pb-12">
+        <LineStripSkeleton />
       </div>
     )
   }

@@ -15,6 +15,7 @@ import { lineInk } from 'utils/oklch'
 import SheetCloseButton from './sheet-close-button'
 import { PaneBackButton, RailYieldedContext, useFloatingPaneHeader } from './side-pane'
 import { splitSponsor } from 'utils/labels'
+import { SheetTitleSkeleton } from './skeletons'
 
 interface StationSheetProps {
   operator: string | null
@@ -211,7 +212,7 @@ export function StationPaneHeader({ operator, code, onClose, onBack, docked }: S
       <div className="floating-header-lead flex-1 min-w-0 flex flex-col gap-1">
         {header.isLoading
           ? (
-              <div data-morph="skeleton" className="animate-pulse w-48 h-6 bg-slate-200 rounded-lg" />
+              <SheetTitleSkeleton roundels={2} lines={docked ? 1 : 0} />
             )
           : (
               <>
@@ -285,7 +286,11 @@ function DesktopStationHeader({ operator, code, onClose, onBack, isLoading, line
         {onBack && <PaneBackButton onClick={onBack} />}
         {/* Stacked, the back takes this row and the roundels drop under it */}
         <div className="flex-1 min-w-0 pt-1">
-          {isLoading || onBack ? null : <StationRoundels lines={lines} operator={operator} size="MD" />}
+          {onBack
+            ? null
+            : isLoading
+              ? <div aria-hidden className="flex gap-1 animate-pulse">{[0, 1].map(i => <div key={i} className="w-9 h-9 rounded-full bg-slate-200/70" />)}</div>
+              : <StationRoundels lines={lines} operator={operator} size="MD" />}
         </div>
         <ExitLink
           to={`/stations/${operator}/${code}`}
@@ -298,7 +303,7 @@ function DesktopStationHeader({ operator, code, onClose, onBack, isLoading, line
       </div>
       {onBack && !isLoading ? <StationRoundels lines={lines} operator={operator} size="MD" /> : null}
       {isLoading
-        ? <div className="animate-pulse w-48 h-8 bg-slate-200/70 rounded-lg" />
+        ? <div aria-hidden className="animate-pulse text-3xl leading-tight h-lh w-48 bg-slate-200/70 rounded-lg" />
         : (
             <h2 className="flex flex-col font-bold leading-tight" style={{ color: ink }}>
               <span className={name.length > LONG_NAME_CHARS ? 'text-2xl' : 'text-3xl'}>{name}</span>
@@ -320,6 +325,7 @@ function StationPageTitle({ operator, code }: { operator: string, code: string }
       as="h2"
       tints={lines.map(line => line.colorCode)}
       isLoading={header.isLoading}
+      skeleton={{ roundels: 2, lines: 1 }}
       eyebrow={<StationRoundels lines={lines} operator={operator} size="MD" morph="roundels" />}
       title={header.name}
       className={SHEET_PAGE_TITLE_TOP}

@@ -56,6 +56,7 @@ export default function TimetablePage({ params }: Route.ComponentProps) {
       <PageHeader
         tints={lines.map(line => line.colorCode)}
         isLoading={header.isLoading}
+        skeleton={{ roundels: 2, lines: 1 }}
         eyebrow={roundels('MD')}
         title={header.name}
         compactExtra={roundels('SM')}

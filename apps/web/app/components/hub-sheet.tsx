@@ -18,6 +18,7 @@ import { useLines } from '~/hooks/use-lines'
 import { sortLineKeysForDisplay } from '~/utils/lines'
 import { CompactTitle, PageTitleBlock, SHEET_PAGE_TITLE_TOP } from './page-header'
 import SheetCloseButton from './sheet-close-button'
+import { SheetTitleSkeleton } from './skeletons'
 
 interface HubSheetProps {
   slug: string | null
@@ -170,7 +171,7 @@ function SheetHeader({ slug, hub, selection, onClose, docked, pageMode, tints }:
         <div className="floating-header-lead flex-1 min-w-0">
           {!hub
             ? (
-                <div data-morph="skeleton" className="animate-pulse w-48 h-6 bg-slate-200 rounded-lg" />
+                <SheetTitleSkeleton lines={1} />
               )
             : selection
               ? <div data-morph="name"><HubPlaceTitle hub={hub} selection={selection} as="h2" /></div>
@@ -217,6 +218,7 @@ function HubPageTitle({ hub, selection, tints }: { hub: Hub | null, selection: H
       as="h2"
       tints={tints}
       isLoading={!hub}
+      skeleton={{ lines: 1 }}
       title={hub?.name ?? null}
       titleSlot={hub && selection ? <HubPlaceTitle hub={hub} selection={selection} as="h2" /> : undefined}
       className={SHEET_PAGE_TITLE_TOP}

@@ -12,6 +12,7 @@ import EmptyState from '~/components/empty-state'
 import { useNetworkStatus } from '~/hooks/network'
 import { linePageDescription, linePageTitle } from '~/lib/page-titles'
 import { usePageClose } from '~/hooks/page-close'
+import { LineStripSkeleton } from '~/components/skeletons'
 
 const swrConfig = {
   dedupingInterval: import.meta.env.DEV ? 0 : 60 * 60 * 1000,
@@ -58,6 +59,7 @@ export default function LinePage({ params }: Route.ComponentProps) {
       <PageHeader
         tints={detail ? [detail.line.colorCode] : []}
         isLoading={!detail}
+        skeleton={{ roundels: 1, lines: 2 }}
         eyebrow={detail && <LineRoundel code={detail.line.lineCode} color={detail.line.colorCode} operator={detail.operator.code} />}
         title={detail ? lineTitle(detail.operator.code, detail.line) : null}
         compactExtra={detail && <LineRoundel size="SM" code={detail.line.lineCode} color={detail.line.colorCode} operator={detail.operator.code} />}
@@ -69,12 +71,7 @@ export default function LinePage({ params }: Route.ComponentProps) {
       </PageHeader>
       <div className="max-w-3xl mx-auto px-4 py-6 pb-12">
         {isLoading && (
-          <div className="max-w-md mx-auto flex flex-col gap-3" aria-hidden>
-            <div className="animate-pulse w-40 h-7 bg-slate-200 rounded-full" />
-            {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="animate-pulse w-full h-10 bg-slate-200 rounded-lg" />
-            ))}
-          </div>
+          <LineStripSkeleton />
         )}
         {!isLoading && (error || !detail) && (
           <EmptyState

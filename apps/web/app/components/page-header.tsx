@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { XIcon } from '@phosphor-icons/react'
 import { lineInk, lineScrim } from 'utils/oklch'
 import { splitSponsor } from 'utils/labels'
+import { PageTitleSkeleton, type TitleSkeletonShape } from './skeletons'
 
 // Matches the old header's p-8 row, so the close button keeps its spot.
 export const PAGE_BAR_PX = 80
@@ -24,6 +25,8 @@ interface PageTitleBlockProps {
   // Line colours behind the large title, blended like the map's floating header.
   tints: readonly string[]
   isLoading: boolean
+  // What the loading placeholder traces: the eyebrow roundels and the rows under the name.
+  skeleton?: TitleSkeletonShape
   // Above the title: usually MD roundels.
   eyebrow?: ReactNode
   title: string | null
@@ -41,7 +44,7 @@ export function pageTitleBackdrop(tints: readonly string[]): string {
 }
 
 /** The tinted large title that scrolls away with the page. */
-export function PageTitleBlock({ tints, isLoading, eyebrow, title, titleSlot, children, titleRef, as: Heading = 'h1', className }: PageTitleBlockProps) {
+export function PageTitleBlock({ tints, isLoading, skeleton, eyebrow, title, titleSlot, children, titleRef, as: Heading = 'h1', className }: PageTitleBlockProps) {
   const ink = lineInk(tints) ?? undefined
   // The place leads; a naming-rights sponsor sits on its own smaller line.
   const { name, sponsor } = splitSponsor(title ?? '')
@@ -55,7 +58,7 @@ export function PageTitleBlock({ tints, isLoading, eyebrow, title, titleSlot, ch
       />
       <div className={clsx('relative max-w-3xl mx-auto pl-8 pr-20 pb-6 flex flex-col gap-2', className ?? 'pt-8')}>
         {isLoading
-          ? <div data-morph="skeleton" className="animate-pulse w-64 h-8 bg-slate-200/70 rounded-lg" />
+          ? <PageTitleSkeleton {...skeleton} />
           : (
               <>
                 {eyebrow}

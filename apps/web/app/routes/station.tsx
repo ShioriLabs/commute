@@ -46,6 +46,7 @@ export default function StationPage({ params }: Route.ComponentProps) {
       <PageHeader
         tints={lines.map(line => line.colorCode)}
         isLoading={header.isLoading}
+        skeleton={{ roundels: 2, lines: 1 }}
         eyebrow={<StationRoundels lines={lines} operator={params.operator} size="MD" />}
         title={header.name}
         compactExtra={<StationRoundels lines={lines} operator={params.operator} size="SM" />}

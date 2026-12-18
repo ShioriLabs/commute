@@ -9,6 +9,7 @@ import LineContent, { useLineColour } from '../line-content'
 import { LinePaneHeader } from '../line-sheet'
 import { useDeckSlot } from './context'
 import type { PaneDescriptor } from './model'
+import { SheetTitleSkeleton } from '../skeletons'
 
 interface PaneCardProps {
   pane: PaneDescriptor
@@ -154,7 +155,7 @@ function TimetablePaneHeader({ operator, code, onBack, onCloseAll }: TimetablePa
       <div className="min-w-0 flex flex-col">
         {header.isLoading
           ? (
-              <div className="animate-pulse w-48 h-6 bg-slate-200 rounded-lg" />
+              <SheetTitleSkeleton lines={1} />
             )
           : (
               <>
