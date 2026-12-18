@@ -6,6 +6,7 @@ import { useSheetGestures } from './gestures'
 import { lineHeaderDivider, lineHeaderTint } from 'utils/line-header-tint'
 import { barProgress, PAGE_BAR_PX } from '../page-header'
 import { clearFlip, layoutOffset, writeFlip } from '~/lib/flip'
+import type { MorphOrigin } from '~/lib/box-morph'
 
 export { PEEK_FRACTION }
 export { DOCK_CENTRE_PX }
@@ -46,6 +47,8 @@ export interface BottomSheetProps {
   // The sheet's collapsed state on the map (the fare chip): drawn over the sheet below peek height,
   // moved by --chip-q (height / peek) onto [data-open-twin] in the body, which takes over at peek.
   morphFrom?: ReactNode
+  // Desktop only (SidePane): a control the card grows out of and shrinks back into, as a box morph.
+  openFrom?: MorphOrigin
   // Lets a drag that starts on the collapsed state drive the sheet's height.
   externalDragRef?: MutableRefObject<ExternalDrag | null>
   headerDivider?: boolean

@@ -11,11 +11,14 @@ import OtwShortcuts from './fare-sheet/otw-shortcuts'
 import FareShareButton from './fare-sheet/fare-share-button'
 import SaveRouteButton from './fare-sheet/save-route-button'
 import type { FareQuery } from './fare-sheet/use-fare-query'
+import type { MorphOrigin } from '~/lib/box-morph'
 
 interface MapFareSheetProps {
   open: boolean
   // The map's fare chip, when this opening grew out of it.
   morphFrom?: ReactNode
+  // Desktop: the control the card grows out of (the rail's search bar).
+  openFrom?: MorphOrigin
   // A drag begun on that chip, driving this sheet's height.
   externalDragRef?: MutableRefObject<ExternalDrag | null>
   onFrame?: (heightPx: number, progress: number, dockCentreY: number | null) => void
@@ -95,6 +98,7 @@ export default function MapFareSheet({
   open,
   initialSnap,
   morphFrom,
+  openFrom,
   externalDragRef,
   onFrame,
   query,
@@ -131,6 +135,7 @@ export default function MapFareSheet({
     <DetailSurface
       open={open}
       morphFrom={morphFrom}
+      openFrom={openFrom}
       externalDragRef={externalDragRef}
       onFrame={onFrame}
       initialSnap={initialSnap}

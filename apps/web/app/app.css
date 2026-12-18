@@ -290,6 +290,11 @@ body {
     opacity: clamp(0, (var(--chip-q, 0) - 0.9995) * 1000000000, 1);
   }
 
+  /* Desktop box morph (lib/box-morph.ts): the ghost stands in for the box until it lands. */
+  [data-box-morphing] [data-open-twin] {
+    visibility: hidden;
+  }
+
   [data-open-morphing] [data-open-ghost] {
     opacity: calc(1 - clamp(0, (var(--chip-q, 0) - 0.9995) * 1000000000, 1));
   }

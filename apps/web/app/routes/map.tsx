@@ -93,6 +93,7 @@ import corridorsUrl from '../data/map-corridors.json?url'
 import linesUrl from '../data/map-lines.json?url'
 import { MAP_PAGE_DESCRIPTION, MAP_PAGE_TITLE } from '~/lib/page-titles'
 import { sortLineKeysForDisplay } from '~/utils/lines'
+import { surfaceOf, type MorphOrigin } from '~/lib/box-morph'
 
 // Module scope on purpose: on a direct /map entry the skeleton geometry races the
 // overlay's decision to draw, and kicking the fetch here — the moment the route chunk
@@ -934,6 +935,17 @@ export default function MapPage() {
   // Set when the fare sheet opens from the chip: it grows out of (and closes back into) the card.
   const [chipRects, setChipRects] = useState<ChipRects | null>(null)
   const [chipInstant, setChipInstant] = useState(false)
+  // Desktop: the OTW card is growing out of (or back into) the rail's search bar, which it hides meanwhile.
+  const [railMorph, setRailMorph] = useState(false)
+  const railBarRef = useRef<HTMLElement | null>(null)
+  const railOrigin = useMemo<MorphOrigin | undefined>(() => (railMorph
+    ? {
+        measure: () => {
+          const el = railBarRef.current
+          return el ? { end: { rect: el.getBoundingClientRect(), el }, surface: surfaceOf(el) } : null
+        }
+      }
+    : undefined), [railMorph])
   // A drag up from the chip opens the sheet under the finger; moves before it mounts wait here.
   const externalDragRef = useRef<ExternalDrag | null>(null)
   const chipDragRef = useRef<{ startY: number, live: boolean, last: [number, number] | null } | null>(null)
@@ -3252,7 +3264,13 @@ export default function MapPage() {
             {/* The fade lives here: map-chrome-enter fills forwards and would outrank an opacity class on the column. */}
             <div
               inert={railYields}
-              className={clsx('flex flex-col transition-[opacity,translate] duration-240 ease-ios-spring', railYields ? 'opacity-0 -translate-y-2' : 'opacity-100')}
+              className={clsx(
+                'flex flex-col',
+                // Morphing, the bar is the card's box: the rest of the row dissolves in place instead of lifting away.
+                // Coming back, it waits for the box to be nearly home, or the route chip lands on the leaving card.
+                railMorph ? clsx('transition-opacity duration-90 ease-linear', !railYields && 'delay-140') : 'transition-[opacity,translate] duration-240 ease-ios-spring',
+                railYields ? (railMorph ? 'opacity-0' : 'opacity-0 -translate-y-2') : 'opacity-100'
+              )}
             >
               {/*
             * Raised above the trip card below, which slides up behind this one
@@ -3262,10 +3280,13 @@ export default function MapPage() {
             */}
               <div className="relative z-10">
                 <MapRailPill
-                  onOtw={() => {
+                  onOtw={(bar) => {
                     haptic()
+                    railBarRef.current = bar
+                    setRailMorph(true)
                     openFareSheet('full')
                   }}
+                  barHidden={railMorph}
                   onSearchStation={openStationFromSearch}
                   onSearchingChange={setRailSearching}
                   stations={fareQuery.pickableStations}
@@ -3841,8 +3862,10 @@ export default function MapPage() {
             onFloatingHeaderHeight={setFloatingHeaderPx}
             onPickOnMap={setPickingEndpoint}
             onDismissStart={beginSurfaceDismiss}
+            openFrom={railOrigin}
             onClose={() => {
               setFareSheet(null)
+              setRailMorph(false)
               // Closed back into the chip: it reappears where the ghost already stands.
               setChipInstant(!!chipRects)
               setChipRects(null)

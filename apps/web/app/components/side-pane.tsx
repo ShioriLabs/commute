@@ -1,6 +1,7 @@
 import clsx from 'clsx'
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { useReducedMotion } from '~/hooks/reduced-motion'
+import { BoxGhost } from '~/lib/box-morph'
 import type { BottomSheetProps } from './bottom-sheet'
 import { useDeckSlot } from './pane-stack/context'
 import { deckGeometry, deckZ } from './pane-stack/model'
@@ -35,6 +36,13 @@ const colourMask = (progress: number) => {
 const WHITE_MASK = `linear-gradient(to right, black ${WHITE_EDGE[0]}px, transparent ${WHITE_EDGE[1]}px)`
 // Slide duration, ms. Longer than a sheet snap because the travel is longer.
 const DURATION = 250
+// Opening out of a control (openFrom): the box's travel, and when the rest of the card fades in around it.
+const MORPH_MS = 240
+const MORPH_CONTENT_DELAY_MS = 60
+const MORPH_CONTENT_MS = 160
+const MORPH_OUT_MS = 100
+// Over the card and its floating header.
+const GHOST_Z = 'calc(var(--z-index-detail-surface) + 3)'
 
 // Desktop counterpart to BottomSheet: the same detail content as a floating
 // card down the left edge, with the map fully visible and interactive around
@@ -44,7 +52,7 @@ const DURATION = 250
 // `initialSnap` is deliberately not destructured: this pane has exactly one
 // open state, and the props contract is shared with BottomSheet, so accepting
 // and ignoring the prop is the whole implementation.
-export default function SidePane({ open, onClose, onDismissStart, ariaLabel, header, children, headerDivider = true, headerTint, floatingHeader, dock }: BottomSheetProps) {
+export default function SidePane({ open, onClose, onDismissStart, ariaLabel, header, children, headerDivider = true, headerTint, floatingHeader, dock, openFrom }: BottomSheetProps) {
   // Where this card sits in the deck. Defaults to the top of a stack of one, so
   // a pane rendered without a PaneStackProvider behaves exactly as it did before
   // the deck existed.
@@ -58,14 +66,18 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
   const colourRef = useRef<HTMLDivElement>(null)
   // The body's scrollbar gutter: the floating header's right edge follows the rows', which end before it.
   const [gutterPx, setGutterPx] = useState(0)
+  const bodyElRef = useRef<HTMLDivElement | null>(null)
   const bodyRef = useCallback((el: HTMLDivElement | null) => {
+    bodyElRef.current = el
     if (!el) return
     // Observed: the gutter only appears once the content loads and overflows.
     const observer = new ResizeObserver(() => setGutterPx(el.offsetWidth - el.clientWidth))
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
+  const floatingHeaderElRef = useRef<HTMLDivElement | null>(null)
   const floatingHeaderRef = useCallback((el: HTMLDivElement | null) => {
+    floatingHeaderElRef.current = el
     if (!el) return
     const observer = new ResizeObserver(() => setFloatingHeaderPx(el.offsetHeight))
     observer.observe(el)
@@ -74,7 +86,20 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
   // Drives the transition. The entrance needs one
   // painted frame in the closed position before flipping to the open one.
   const [visible, setVisible] = useState(false)
-  const duration = useReducedMotion() ? 0 : DURATION
+  const reduced = useReducedMotion()
+  const duration = reduced ? 0 : DURATION
+
+  /*
+   * The box morph (openFrom): a ghost on <body> grows from the control into the
+   * body's [data-open-twin] box while the rest of the card fades in around it,
+   * and shrinks back on close. Phase drives the card's styles; the ghost itself
+   * is imperative (lib/box-morph.ts).
+   */
+  const ghostRef = useRef<BoxGhost | null>(null)
+  const followRef = useRef<ResizeObserver | null>(null)
+  const [morphPhase, setMorphPhase] = useState<'opening' | 'closing' | null>(null)
+  const openFromRef = useRef(openFrom)
+  openFromRef.current = openFrom
 
   // Every card enters and leaves past the left edge, pushed ones included. The
   // surface is anchored there, so that is both the shorter travel and the same
@@ -123,6 +148,32 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
     }
   }, [open])
 
+  // Shrinks the twin box back into the control it opened from. False when there is no morph to reverse.
+  const shrinkBack = useCallback(() => {
+    const origin = openFromRef.current
+    const body = bodyElRef.current
+    if (!origin || durationRef.current === 0 || !body) return false
+    const source = origin.measure()
+    if (!source) return false
+    let ghost = ghostRef.current
+    if (!ghost) {
+      const twin = body.querySelector<HTMLElement>('[data-open-twin]')
+      if (!twin) return false
+      ghost = new BoxGhost(source.end, source.surface, GHOST_Z)
+      // Already landed: stands on the twin from the first frame, then travels back.
+      void ghost.open({ rect: twin.getBoundingClientRect(), el: twin }, 0)
+      ghostRef.current = ghost
+    }
+    setMorphPhase('closing')
+    void ghost.back(source.end.rect, MORPH_MS).then((landed) => {
+      if (!landed) return
+      hasOpenedRef.current = false
+      // The ghost goes in the commit that unmounts the card and shows the control again.
+      onCloseRef.current()
+    })
+    return true
+  }, [])
+
   const close = useCallback(() => {
     if (closingRef.current) return
     closingRef.current = true
@@ -130,6 +181,7 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
     // Before the animation, not after: the map hangs its spotlight exit off
     // this so the scrim lifts alongside the pane rather than once it lands.
     onDismissStartRef.current?.()
+    if (shrinkBack()) return
     // Deliberately not cleared on unmount. The parent's close setter is
     // idempotent, and clearing would swallow the close outright if the
     // viewport crosses the breakpoint mid-exit and swaps this pane out.
@@ -138,6 +190,64 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
       onCloseRef.current()
     }, durationRef.current)
   }, [])
+
+  // Out of the control: the ghost takes its place in the commit that mounts the
+  // card, so no frame shows neither. Gone in the commit that unmounts it.
+  useLayoutEffect(() => {
+    if (!open) return
+    const source = reduced ? null : openFromRef.current?.measure()
+    const twin = bodyElRef.current?.querySelector<HTMLElement>('[data-open-twin]')
+    const card = twin?.closest<HTMLElement>('[role=dialog]')
+    if (source && twin && card) {
+      /*
+       * The card's top is the floating header's height, which only reaches
+       * state after a ResizeObserver round. Read it off the DOM now and aim
+       * where the twin will be, so the box sets off in the first frame instead
+       * of waiting there. The top doesn't transition while morphing.
+       */
+      const header = floatingHeaderElRef.current
+      const landingTop = header ? header.offsetHeight : parseFloat(card.style.top)
+      const dy = landingTop - (parseFloat(card.style.top) || 0)
+      // Not where the slide would start it: the card stays put while morphing (the next render agrees).
+      card.style.transition = 'none'
+      card.style.transform = 'none'
+      const at = twin.getBoundingClientRect()
+      const ghost = new BoxGhost(source.end, source.surface, GHOST_Z)
+      ghostRef.current = ghost
+      setMorphPhase('opening')
+      // Fields can still settle after mount (their marks render): the ghost follows.
+      const follow = new ResizeObserver(() => {
+        // Aimed where the card lands, wherever its top is this frame.
+        const r = twin.getBoundingClientRect()
+        ghost.retarget(new DOMRect(r.x, r.y + landingTop - card.getBoundingClientRect().top, r.width, r.height))
+      })
+      follow.observe(twin)
+      followRef.current = follow
+      void ghost.open({ rect: new DOMRect(at.x, at.y + dy, at.width, at.height), el: twin }, MORPH_MS).then((landed) => {
+        follow.disconnect()
+        if (landed) setMorphPhase(phase => (phase === 'opening' ? null : phase))
+      })
+    }
+    return () => {
+      followRef.current?.disconnect()
+      followRef.current = null
+      ghostRef.current?.remove()
+      ghostRef.current = null
+      setMorphPhase(null)
+    }
+    // openFrom and reduced are read once per opening, not followed.
+  }, [open])
+
+  // Landed (or never started): the real box takes over in the same commit the ghost leaves.
+  // Only on the change back to null: the commit that creates the ghost still renders the old null.
+  const lastPhaseRef = useRef(morphPhase)
+  useLayoutEffect(() => {
+    const was = lastPhaseRef.current
+    lastPhaseRef.current = morphPhase
+    if (morphPhase !== null || was === null || !ghostRef.current) return
+    ghostRef.current.remove()
+    ghostRef.current = null
+  }, [morphPhase])
 
   // Parent-driven close. The map switches between hub and station details by
   // setting the other selection, which flips `open` off without any gesture —
@@ -199,7 +309,11 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
             'fixed left-0 top-0 pointer-events-none transition-[opacity,translate] duration-240 ease-ios-spring motion-reduce:transition-none',
             headerShown ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2'
           )}
-          style={{ zIndex: `calc(var(--z-index-detail-surface) + ${deckZ(slot.above)})` }}
+          style={{
+            zIndex: `calc(var(--z-index-detail-surface) + ${deckZ(slot.above)})`,
+            // Opening out of a control, the header arrives with the rest of the card, after the box sets off.
+            transitionDelay: morphPhase && morphPhase !== 'closing' ? `${MORPH_CONTENT_DELAY_MS}ms` : undefined
+          }}
           inert={slot.above > 0}
         >
           <div
@@ -230,6 +344,7 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
         // Covered by another card: out of the tab order and out of the
         // accessibility tree, so exactly one dialog is reachable at any depth.
         inert={slot.above > 0}
+        data-box-morphing={morphPhase ? '' : undefined}
         style={{
         // Under the floating header, in the rail's spot, or below the rail while a route is being set.
           top,
@@ -243,7 +358,8 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
           // property name than the `transform` this reads as. Same reason the
           // deck's scale is composed into this string rather than applied as a
           // `scale-*` utility.
-          transform: visible ? `translateX(${x}px) scale(${scale})` : enterFrom,
+          // Opening out of a control, the card stays put: the box travels instead.
+          transform: visible || morphPhase ? `translateX(${x}px) scale(${scale})` : enterFrom,
           // Anchor the left edge, so scaling a covered card shows up as a shorter
           // card rather than eating the sliver the deck offset just exposed.
           transformOrigin: 'left center',
@@ -253,9 +369,14 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
           // both sets of content legible through each other for the whole slide.
           // It stays opaque and lets the movement alone carry the entrance.
           opacity: covered ? 0 : slot.role === 'pushed' || visible ? 1 : 0,
-          transition: duration > 0
-            ? `transform ${duration}ms cubic-bezier(0.32, 0.72, 0, 1), opacity ${duration}ms ease-out, top 240ms var(--ease-ios-spring)`
-            : undefined,
+          // No `top` transition while morphing: the twin is measured where the card lands.
+          transition: duration === 0
+            ? undefined
+            : morphPhase === 'closing'
+              ? `opacity ${MORPH_OUT_MS}ms linear`
+              : morphPhase
+                ? `opacity ${MORPH_CONTENT_MS}ms linear ${MORPH_CONTENT_DELAY_MS}ms`
+                : `transform ${duration}ms cubic-bezier(0.32, 0.72, 0, 1), opacity ${duration}ms ease-out, top 240ms var(--ease-ios-spring)`,
           willChange: 'transform'
         }}
         role="dialog"
@@ -275,7 +396,8 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
           // Over the wash, greys go translucent (app.css) so boxes take its colour instead of sitting on it.
           data-tinted-boxes={floating || undefined}
           className={clsx(
-            'flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin]',
+            // Gutter held even before the content overflows, so a box never narrows when a result lands under it.
+            'flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin] [scrollbar-gutter:stable]',
             floating && 'pb-4',
             floating && !scrolled ? '[scrollbar-color:transparent_transparent]' : '[scrollbar-color:var(--color-slate-300)_transparent]',
             // Scrolled rows fade out under the pills instead of being cut; the jump bar's lead covers the fade.

@@ -41,7 +41,7 @@ interface Props {
 function FareFields({ query }: { query: FareQuery }) {
   const { origin, destination, openPickerFor, handleSwap, criteria, setCriteria } = query
   return (
-    <div className="text-halo mt-4 flex flex-col rounded-xl border-2 border-stone-200/40 divide-y-2 divide-stone-200/60 overflow-hidden">
+    <div data-open-twin="fields" className="text-halo mt-4 flex flex-col rounded-xl border-2 border-stone-200/40 divide-y-2 divide-stone-200/60 overflow-hidden">
       <div className="relative flex flex-col divide-y divide-stone-200/60">
         <StationField label="Dari" station={origin} onClick={() => openPickerFor('origin')} />
         <StationField label="Ke" station={destination} onClick={() => openPickerFor('destination')} />

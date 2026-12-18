@@ -12,8 +12,10 @@ interface MapRailPillProps {
   onSearchStation: (stationId: string) => void
   // The dropdown's on-screen life, so the map can lift the rail over an open card.
   onSearchingChange?: (searching: boolean) => void
-  // The OTW pill: opens the map's OTW card.
-  onOtw: () => void
+  // The OTW pill: opens the map's OTW card, which grows out of the bar it is handed.
+  onOtw: (bar: HTMLElement) => void
+  // The bar's place is held but nothing drawn: the OTW card's box morph stands in for it.
+  barHidden?: boolean
   // The searchable set, for the list shown when there is nothing saved or recent.
   stations: PickableStation[]
 }
@@ -36,11 +38,12 @@ const SEARCH_SURFACE_CLASS = 'rounded-2xl bg-white shadow-lg'
  * The desktop map's top-left row: a station search bar and the OTW pill beside it.
  * Desktop only; phones have the corner button and the route chip.
  */
-export default function MapRailPill({ onSearchStation, onSearchingChange, onOtw, stations }: MapRailPillProps) {
+export default function MapRailPill({ onSearchStation, onSearchingChange, onOtw, barHidden = false, stations }: MapRailPillProps) {
   const reduced = useReducedMotion()
   const [stationQuery, setStationQuery] = useState('')
   const [searching, setSearching] = useState(false)
   const rowRef = useRef<HTMLDivElement>(null)
+  const barRef = useRef<HTMLDivElement>(null)
 
   // The OTW label's own width, so the pill animates between exact numbers.
   const labelRef = useRef<HTMLSpanElement>(null)
@@ -115,7 +118,8 @@ export default function MapRailPill({ onSearchStation, onSearchingChange, onOtw,
   return (
     <div ref={rowRef} className="w-full flex items-start">
       <div
-        className={clsx('shrink-0 overflow-hidden', !reduced && 'transition-[width] duration-200 ease-ios-spring', searchMounted ? SEARCH_SURFACE_CLASS : SURFACE_CLASS)}
+        ref={barRef}
+        className={clsx('shrink-0 overflow-hidden', !reduced && 'transition-[width] duration-200 ease-ios-spring', searchMounted ? SEARCH_SURFACE_CLASS : SURFACE_CLASS, barHidden && 'invisible')}
         style={{ width: searching ? '100%' : `calc(100% - ${otwIdleWidth + OTW_ROW_GAP_PX}px)` }}
       >
         <div style={{ height: PILL_HEIGHT_PX }} className="flex items-center gap-3 px-4">
@@ -178,7 +182,10 @@ export default function MapRailPill({ onSearchStation, onSearchingChange, onOtw,
       {/* Shrinks to its icon while the bar grows into the room. One property animates: the width, between exact numbers. */}
       <button
         type="button"
-        onClick={onOtw}
+        onClick={() => {
+          stopSearching()
+          if (barRef.current) onOtw(barRef.current)
+        }}
         aria-label="OTW: cek rute dan tarif"
         style={{ height: PILL_HEIGHT_PX, width: searching ? PILL_HEIGHT_PX : otwIdleWidth, marginLeft: OTW_ROW_GAP_PX }}
         className={clsx(
