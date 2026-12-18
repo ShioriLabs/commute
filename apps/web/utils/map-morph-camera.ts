@@ -59,3 +59,68 @@ export function previewCamera(viewportW: number, viewportH: number): PreviewCame
 
   return { tx, ty, scale }
 }
+
+export interface CardRect {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+export interface CardZoom {
+  scale: number
+  tx: number
+  ty: number
+  // clip-path inset() offsets that cut the viewport down to the card.
+  inset: { top: number, right: number, bottom: number, left: number }
+}
+
+// The viewport shrunk uniformly to cover the card and centred on it. The card
+// thumbnail draws exactly this, so the overlay's first frame is the card itself.
+// Uniform cover keeps clip edge and content edge together on the binding axis
+// for the whole transition, since both interpolate linearly in progress.
+export function cardZoom(card: CardRect, viewportW: number, viewportH: number): CardZoom | null {
+  if (card.width <= 0 || card.height <= 0 || viewportW <= 0 || viewportH <= 0) return null
+  const scale = Math.max(card.width / viewportW, card.height / viewportH)
+  return {
+    scale,
+    tx: card.left + card.width / 2 - (scale * viewportW) / 2,
+    ty: card.top + card.height / 2 - (scale * viewportH) / 2,
+    inset: {
+      top: card.top,
+      right: viewportW - card.left - card.width,
+      bottom: viewportH - card.top - card.height,
+      left: card.left
+    }
+  }
+}
+
+// public/maps/fdtj/manifest.json grid and raster tiers.
+export const FDTJ_GRID = 8
+export const FDTJ_TIERS = [0.5, 1, 2] as const
+export type FdtjTier = typeof FDTJ_TIERS[number]
+
+// Smallest raster tier whose pixels-per-world-unit meets the device need, capped.
+export function pickTier(devicePxPerUnit: number, cap: FdtjTier = 2): FdtjTier {
+  for (const tier of FDTJ_TIERS) {
+    if (tier >= cap) return cap
+    if (tier >= devicePxPerUnit) return tier
+  }
+  return cap
+}
+
+export interface TileRef { r: number, c: number }
+
+// Tiles intersecting the viewport under `camera`.
+export function visibleTiles(camera: PreviewCamera, viewportW: number, viewportH: number): TileRef[] {
+  const tw = FDTJ_MAP_W / FDTJ_GRID
+  const th = FDTJ_MAP_H / FDTJ_GRID
+  const clamp = (v: number) => Math.min(FDTJ_GRID - 1, Math.max(0, v))
+  const c0 = clamp(Math.floor(-camera.tx / camera.scale / tw))
+  const c1 = clamp(Math.floor((viewportW - camera.tx) / camera.scale / tw - 1e-9))
+  const r0 = clamp(Math.floor(-camera.ty / camera.scale / th))
+  const r1 = clamp(Math.floor((viewportH - camera.ty) / camera.scale / th - 1e-9))
+  const out: TileRef[] = []
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) out.push({ r, c })
+  return out
+}

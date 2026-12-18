@@ -25,3 +25,6 @@ export const MAP_MANIFEST_URL = '/maps/fdtj/manifest.json'
 // disk entry that no amount of "Clear site data" will dislodge — only "Empty
 // cache and hard reload" does, which is not something you can ask users for.
 export const MAP_PREVIEW_URL = `/maps/fdtj/preview.webp?v=${MAP_BUILD}`
+
+// Same URL the renderer asks for (map-renderer-tile-source.ts), so both share one cache entry.
+export const mapTileUrl = (r: number, c: number, tier: number) => `/maps/fdtj/tile-${r}-${c}@${tier}x.webp?v=${MAP_BUILD}`

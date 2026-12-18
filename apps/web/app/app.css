@@ -783,6 +783,35 @@ body {
   opacity: 0;
 }
 
+/* Card path with a decoded preview: clip grows from the card while the content zooms out of
+   it. The end clip must be an inset(), never none, or clip-path won't interpolate. */
+.map-morph-zoom {
+  clip-path: inset(0 round 0);
+  transition:
+    clip-path var(--map-morph-ms, 250ms) var(--ease-ios-spring),
+    opacity var(--map-morph-fade-ms, 200ms) ease-out;
+}
+
+.map-morph-zoom-content {
+  transition: transform var(--map-morph-ms, 250ms) var(--ease-ios-spring);
+  will-change: transform;
+}
+
+.map-morph-card-face {
+  position: absolute;
+  inset: 0;
+  transition: opacity var(--map-morph-face-ms, 100ms) ease-out;
+}
+
+.map-morph-open .map-morph-card-face {
+  opacity: 0;
+}
+
+/* Map controls wait out the card morph, then play their entrance as it fades. */
+[data-map-morph-holding] .map-chrome-enter {
+  animation-play-state: paused;
+}
+
 /* The map drawing itself while it loads (components/map-skeleton.tsx). Each corridor is
    normalised to pathLength 1, so one keyframe strokes them all on at a comparable rate
    whatever their real length, and the cascade comes from a per-path inline animationDelay

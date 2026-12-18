@@ -10,16 +10,22 @@ import {
   type ReactNode,
   type TransitionEvent
 } from 'react'
-import { useLocation } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import clsx from 'clsx'
 import { measureBox, morphStyle } from 'utils/morph'
 import {
+  cardZoom,
+  type CardZoom,
   FDTJ_MAP_H,
   FDTJ_MAP_W,
   FDTJ_PREVIEW_H,
-  FDTJ_PREVIEW_W
+  FDTJ_GRID,
+  FDTJ_PREVIEW_W,
+  type FdtjTier,
+  pickTier,
+  visibleTiles
 } from 'utils/map-morph-camera'
-import { MAP_PREVIEW_URL } from '~/lib/map-assets'
+import { MAP_PREVIEW_URL, mapTileUrl } from '~/lib/map-assets'
 import { useMapCamera } from '~/hooks/map-camera'
 import { useReducedMotion } from '~/hooks/reduced-motion'
 import { MapSkeleton, prefetchMapSkeleton, type SkeletonDoc } from './map-skeleton'
@@ -81,7 +87,9 @@ export interface MapMorphController {
   // Begin the morph from this element's rect. No-op while a morph is already
   // running or under prefers-reduced-motion (plain navigation is the reduced
   // experience; the map route's preview backdrop covers the wait).
-  start(card: HTMLElement): void
+  // True when the overlay owns the navigation (zoom path): the caller must
+  // preventDefault, and the route changes once the card has grown.
+  start(card: HTMLElement, to: string): boolean
   // Enter fullscreen with no card to morph from, for direct/deep-link arrivals
   // at /map. No-op if a card morph is already running, so the card path wins.
   startDirect(): void
@@ -95,7 +103,7 @@ export interface MapMorphController {
 }
 
 const noopController: MapMorphController = {
-  start: () => {},
+  start: () => false,
   startDirect: () => {},
   prefetch: () => {},
   notifyMapReady: () => {},
@@ -134,34 +142,126 @@ export function useMapMorph(): MapMorphController {
 // to layer it under the skeleton, but the skeleton's opaque sheet occluded it
 // for the whole draw and the real canvas is already painted before the fade,
 // so it never earned its raster there.
-export function MapPreviewBackdrop() {
+// Real tiles over the preview, which is ~0.13 px per map unit and blurs anywhere near 1x.
+// Each tier stacks on the one below so a tile still decoding shows the softer layer.
+function MapTileLayers({ camera, tiers }: { camera: { tx: number, ty: number, scale: number, w: number, h: number }, tiers: FdtjTier[] }) {
+  const tiles = visibleTiles(camera, camera.w, camera.h)
+  const tw = FDTJ_MAP_W / FDTJ_GRID
+  const th = FDTJ_MAP_H / FDTJ_GRID
+  return (
+    <div
+      className="absolute top-0 left-0 origin-top-left"
+      style={{ transform: `translate(${camera.tx}px, ${camera.ty}px) scale(${camera.scale})` }}
+    >
+      {tiers.map(tier => tiles.map(({ r, c }) => (
+        <img
+          key={`${tier}-${r}-${c}`}
+          src={mapTileUrl(r, c, tier)}
+          alt=""
+          draggable={false}
+          decoding="async"
+          className="absolute max-w-none select-none"
+          // +1 unit overlap hides the hairline seam between scaled tiles.
+          style={{ left: c * tw, top: r * th, width: tw + 1, height: th + 1 }}
+        />
+      )))}
+    </div>
+  )
+}
+
+export function MapPreviewBackdrop({ blur = true, tiers }: { blur?: boolean, tiers?: FdtjTier[] }) {
   const [wrapRef, camera] = useMapCamera()
 
   return (
     <div ref={wrapRef} className="absolute inset-0 overflow-hidden" aria-hidden>
       {camera && (
-        <img
+        <>
+          <img
           // Stamped, though with the service worker installed this changes
           // nothing — cacheFirst intercepts on pathname and ignores the query.
           // That is exactly why the bare URL hid for so long: it only poisons
           // the paths where the worker is absent (dev, the first visit before
           // install finishes, iOS after the worker is evicted).
-          src={MAP_PREVIEW_URL}
-          alt=""
-          draggable={false}
-          width={FDTJ_PREVIEW_W}
-          height={FDTJ_PREVIEW_H}
-          // max-w-none is load-bearing: preflight's `max-width: 100%` would
-          // shrink the natural-size layout box the scale is computed against.
-          className="absolute top-0 left-0 origin-top-left max-w-none select-none blur-xs"
-          style={{
-            transform: `translate(${camera.tx}px, ${camera.ty}px) `
-              + `scale(${camera.scale * FDTJ_MAP_W / FDTJ_PREVIEW_W}, ${camera.scale * FDTJ_MAP_H / FDTJ_PREVIEW_H})`
-          }}
-        />
+            src={MAP_PREVIEW_URL}
+            data-map-preview
+            alt=""
+            draggable={false}
+            width={FDTJ_PREVIEW_W}
+            height={FDTJ_PREVIEW_H}
+            // max-w-none is load-bearing: preflight's `max-width: 100%` would
+            // shrink the natural-size layout box the scale is computed against.
+            decoding="sync"
+            className={clsx('absolute top-0 left-0 origin-top-left max-w-none select-none', blur && 'blur-xs')}
+            style={{
+              transform: `translate(${camera.tx}px, ${camera.ty}px) `
+                + `scale(${camera.scale * FDTJ_MAP_W / FDTJ_PREVIEW_W}, ${camera.scale * FDTJ_MAP_H / FDTJ_PREVIEW_H})`
+            }}
+          />
+          {tiers && tiers.length > 0 && <MapTileLayers camera={camera} tiers={tiers} />}
+        </>
       )}
     </div>
   )
+}
+
+function useViewportSize() {
+  const [size, setSize] = useState<{ w: number, h: number } | null>(null)
+  useEffect(() => {
+    const measure = () => setSize({ w: window.innerWidth, h: window.innerHeight })
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [])
+  return size
+}
+
+// The map card's face: the overlay's first frame, so the morph is a zoom into it.
+// Must stay the card's padding box (absolute inset-0 in the card) and match
+// cardZoom, or frame 0 shifts.
+export function MapCardThumbnail() {
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const viewport = useViewportSize()
+  const [box, setBox] = useState<{ w: number, h: number } | null>(null)
+
+  useEffect(() => {
+    const el = wrapRef.current
+    if (!el) return
+    const measure = () => setBox({ w: el.clientWidth, h: el.clientHeight })
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  const zoom = viewport && box ? cardZoom({ left: 0, top: 0, width: box.w, height: box.h }, viewport.w, viewport.h) : null
+
+  return (
+    <div ref={wrapRef} data-map-card-thumb className="absolute inset-0 overflow-hidden" aria-hidden>
+      {zoom && viewport && (
+        <div
+          className="absolute top-0 left-0 origin-top-left"
+          style={{
+            width: viewport.w,
+            height: viewport.h,
+            transform: `translate(${zoom.tx}px, ${zoom.ty}px) scale(${zoom.scale})`
+          }}
+        >
+          <MapPreviewBackdrop blur={false} tiers={[thumbTier(zoom)]} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+// The camera draws at scale ~0.5 px/unit before the card shrink; tiers are per device pixel.
+const dpr = () => (typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1)
+const thumbTier = (zoom: CardZoom) => pickTier(0.5 * zoom.scale * dpr())
+// 1x cap: a 2x tile decodes to ~16 MB and the canvas takes over within a second anyway.
+const overlayTiers = (zoom: CardZoom): FdtjTier[] => [...new Set([thumbTier(zoom), pickTier(0.5 * dpr(), 1)])]
+
+function insetClip(zoom: CardZoom, radius: number) {
+  const { top, right, bottom, left } = zoom.inset
+  return `inset(${top}px ${right}px ${bottom}px ${left}px round ${radius}px)`
 }
 
 export function MapMorphProvider({ children }: { children: ReactNode }) {
@@ -176,6 +276,13 @@ export function MapMorphProvider({ children }: { children: ReactNode }) {
   const directRef = useRef(false)
   const [skeleton, setSkeleton] = useState<SkeletonDoc | null>(null)
   const [drew, setDrew] = useState(false)
+  // Card path with the preview already decoded in the card: clip-path zoom, no skeleton.
+  const [zoom, setZoom] = useState(false)
+  const zoomRef = useRef(false)
+  const zoomGeoRef = useRef<{ zoom: CardZoom, radius: number } | null>(null)
+  const cardFaceRef = useRef<HTMLElement | null>(null)
+  // Navigating at tap would swap home for the blank map route behind the growing clip.
+  const pendingNavRef = useRef<string | null>(null)
 
   // Everything the transitionend/timeout handlers need synchronously lives in
   // refs; `phase` state exists only to drive rendering.
@@ -199,6 +306,7 @@ export function MapMorphProvider({ children }: { children: ReactNode }) {
   const drawStartedAtRef = useRef(0)
 
   const location = useLocation()
+  const navigate = useNavigate()
   const locationKeyRef = useRef(location.key)
   locationKeyRef.current = location.key
 
@@ -223,6 +331,11 @@ export function MapMorphProvider({ children }: { children: ReactNode }) {
     clearTimer(settleTimerRef)
     readyRef.current = false
     setOpen(false)
+    setZoom(false)
+    zoomRef.current = false
+    zoomGeoRef.current = null
+    cardFaceRef.current = null
+    pendingNavRef.current = null
     setDirect(false)
     directRef.current = false
     setDrew(false)
@@ -270,12 +383,16 @@ export function MapMorphProvider({ children }: { children: ReactNode }) {
   const finishMorph = useCallback(() => {
     if (phaseRef.current !== 'morphing') return
     clearTimer(morphTimerRef)
+    const pendingNav = pendingNavRef.current
+    pendingNavRef.current = null
+    if (pendingNav) void navigate(pendingNav)
     // A map that was already ready before the morph even landed must not then sit
     // through the draw.
     if (readyRef.current) beginFade()
+    else if (zoomRef.current) changePhase('holding')
     else if (skeletonRef.current) beginDraw()
     else changePhase('holding')
-  }, [beginDraw, beginFade, changePhase])
+  }, [beginDraw, beginFade, changePhase, navigate])
 
   // Resolves null on failure, and is a no-op after the first call.
   const loadSkeleton = useCallback(() => {
@@ -288,7 +405,7 @@ export function MapMorphProvider({ children }: { children: ReactNode }) {
       // entries ignore the budget entirely (see SKELETON_LOAD_BUDGET_MS).
       const late = performance.now() - startedAtRef.current
       const withinBudget = directRef.current || late <= SKELETON_LOAD_BUDGET_MS
-      if (phaseRef.current === 'holding' && withinBudget) beginDraw()
+      if (phaseRef.current === 'holding' && withinBudget && !zoomRef.current) beginDraw()
     })
   }, [beginDraw])
 
@@ -306,19 +423,55 @@ export function MapMorphProvider({ children }: { children: ReactNode }) {
     readyTimerRef.current = setTimeout(beginFade, READY_TIMEOUT_MS)
   }, [beginFade, loadSkeleton])
 
-  const start = useCallback((card: HTMLElement) => {
-    if (phaseRef.current !== 'idle') return
-    if (reducedMotionRef.current) return
+  const start = useCallback((card: HTMLElement, to: string) => {
+    if (phaseRef.current !== 'idle') return false
+    if (reducedMotionRef.current) return false
 
     cardBoxRef.current = measureBox(card)
     // Read rather than hardcoded, same as the sheet morph: tracks the card's
     // actual rounding.
     cardRadiusRef.current = parseFloat(getComputedStyle(card).borderTopLeftRadius) || 0
+
+    const thumb = card.querySelector<HTMLElement>('[data-map-card-thumb]')
+    const thumbImg = thumb?.querySelector('img[data-map-preview]') as HTMLImageElement | null | undefined
+    if (thumb && thumbImg?.complete && thumbImg.naturalWidth > 0) {
+      // Visual rect, not layout: the hover scale-105 is on screen and the thumbnail scales with it.
+      const rect = thumb.getBoundingClientRect()
+      const geo = cardZoom(rect, window.innerWidth, window.innerHeight)
+      if (geo) {
+        const scaleNow = card.offsetWidth > 0 ? card.getBoundingClientRect().width / card.offsetWidth : 1
+        zoomGeoRef.current = { zoom: geo, radius: Math.max(0, cardRadiusRef.current - card.clientLeft) * scaleNow }
+        zoomRef.current = true
+        setZoom(true)
+        const face = card.cloneNode(true) as HTMLElement
+        face.querySelector('[data-map-card-thumb]')?.remove()
+        const cardRect = card.getBoundingClientRect()
+        Object.assign(face.style, {
+          position: 'absolute',
+          left: `${cardRect.left + (cardRect.width - card.offsetWidth) / 2}px`,
+          top: `${cardRect.top + (cardRect.height - card.offsetHeight) / 2}px`,
+          width: `${card.offsetWidth}px`,
+          height: `${card.offsetHeight}px`,
+          margin: '0',
+          scale: String(scaleNow),
+          transition: 'none',
+          background: 'transparent',
+          borderColor: 'transparent',
+          boxShadow: 'none'
+        })
+        face.removeAttribute('href')
+        face.setAttribute('tabindex', '-1')
+        cardFaceRef.current = face
+        pendingNavRef.current = to
+      }
+    }
+
     begin()
     changePhase('morphing')
     // Covers a transform transitionend that never fires (degenerate morph,
     // hidden tab) — same belt as the boot splash.
     morphTimerRef.current = setTimeout(finishMorph, MORPH_FALLBACK_MS)
+    return pendingNavRef.current !== null
   }, [begin, changePhase, finishMorph])
 
   const startDirect = useCallback(() => {
@@ -366,6 +519,13 @@ export function MapMorphProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => reset, [reset])
 
+  const holdChrome = phase !== 'idle' && phase !== 'fading' && !direct
+  useEffect(() => {
+    if (!holdChrome) return
+    document.documentElement.setAttribute('data-map-morph-holding', '')
+    return () => document.documentElement.removeAttribute('data-map-morph-holding')
+  }, [holdChrome])
+
   // Ref callback rather than an effect: it runs during commit, so the start
   // transform is in place before the overlay's first paint (the same portal-
   // timing reasoning as SheetButton's setPanelRef). The release happens a
@@ -376,6 +536,31 @@ export function MapMorphProvider({ children }: { children: ReactNode }) {
   // one or two squashed frames.
   const setOverlayRef = useCallback((node: HTMLDivElement | null) => {
     if (!node || phaseRef.current !== 'morphing') return
+
+    const geo = zoomGeoRef.current
+    if (zoomRef.current && geo) {
+      const content = node.querySelector<HTMLElement>('[data-map-morph-content]')
+      const faceSlot = node.querySelector<HTMLElement>('[data-map-morph-face-slot]')
+      if (faceSlot && cardFaceRef.current && !faceSlot.firstChild) faceSlot.appendChild(cardFaceRef.current)
+      // Children's layout effects measure before this ref runs, so the open state is
+      // already computed: without transition:none the start state would animate in.
+      node.style.transition = 'none'
+      if (content) content.style.transition = 'none'
+      node.style.clipPath = insetClip(geo.zoom, geo.radius)
+      if (content) content.style.transform = `translate(${geo.zoom.tx}px, ${geo.zoom.ty}px) scale(${geo.zoom.scale})`
+      void node.offsetWidth
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (phaseRef.current !== 'morphing' || !node.isConnected) return
+          node.style.removeProperty('transition')
+          content?.style.removeProperty('transition')
+          node.style.removeProperty('clip-path')
+          content?.style.removeProperty('transform')
+          setOpen(true)
+        })
+      })
+      return
+    }
 
     const cardBox = cardBoxRef.current
     const morph = cardBox ? morphStyle(cardBox, measureBox(node), cardRadiusRef.current) : null
@@ -405,7 +590,7 @@ export function MapMorphProvider({ children }: { children: ReactNode }) {
     // longer of the two — without this guard its transitionend would reset the
     // whole overlay early and cut the real fade off.
     if (event.target !== event.currentTarget) return
-    if (event.propertyName === 'transform') finishMorph()
+    if (event.propertyName === 'transform' || event.propertyName === 'clip-path') finishMorph()
     else if (event.propertyName === 'opacity' && phaseRef.current === 'fading') reset()
   }
 
@@ -427,7 +612,8 @@ export function MapMorphProvider({ children }: { children: ReactNode }) {
             // z-map-morph sits below the boot splash on purpose: a direct
             // /map entry mounts this overlay while the splash is still up, and
             // the splash fades out over the drawing rather than being cut off.
-            'map-morph-overlay fixed inset-0 z-map-morph overflow-hidden origin-top-left transform-gpu bg-[#FFF8F8] pointer-events-none',
+            'fixed inset-0 z-map-morph overflow-hidden origin-top-left transform-gpu bg-[#FFF8F8] pointer-events-none',
+            zoom ? 'map-morph-zoom' : 'map-morph-overlay',
             open && 'map-morph-open',
             phase === 'fading' && 'map-morph-fading'
           )}
@@ -449,7 +635,15 @@ export function MapMorphProvider({ children }: { children: ReactNode }) {
               stationMs={SKELETON_STATION_MS}
             />
           )}
-          {!direct && <div className="map-morph-face" />}
+          {zoom && (
+            <>
+              <div data-map-morph-content className="map-morph-zoom-content absolute inset-0 origin-top-left">
+                {zoomGeoRef.current && <MapPreviewBackdrop blur={false} tiers={overlayTiers(zoomGeoRef.current.zoom)} />}
+              </div>
+              <div data-map-morph-face-slot className="map-morph-card-face" />
+            </>
+          )}
+          {!direct && !zoom && <div className="map-morph-face" />}
         </div>
       )}
     </MapMorphContext.Provider>
