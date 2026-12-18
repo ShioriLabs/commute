@@ -45,9 +45,9 @@ export default function SettingsList() {
           <HandHeartIcon weight="fill" className={ICON} />
           Dukung Commute
         </SettingsItem>
-        <SettingsItem to="/settings/android-closed-test">
+        <SettingsItem to="/settings/android-prereg">
           <AndroidLogoIcon weight="fill" className={ICON} />
-          Ikut Closed Test Android
+          Pra-daftar Android
         </SettingsItem>
         <SettingsItem href="https://data.commute.shiorilabs.id">
           <DatabaseIcon weight="fill" className={ICON} />

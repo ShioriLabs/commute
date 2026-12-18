@@ -30,7 +30,7 @@ const LOADERS: Record<string, () => Promise<unknown>> = {
   '/settings/saved-stations': () => import('~/routes/settings/saved-stations'),
   '/settings/manage-data': () => import('~/routes/settings/manage-data'),
   '/settings/installation': () => import('~/routes/settings/installation'),
-  '/settings/android-closed-test': () => import('~/routes/settings/android-closed-test'),
+  '/settings/android-prereg': () => import('~/routes/settings/android-prereg'),
   '/settings/support': () => import('~/routes/settings/support'),
   '/settings/about': () => import('~/routes/settings/about'),
   '/settings/legal': () => import('~/routes/settings/legal'),
@@ -67,7 +67,7 @@ const LIST_ORDER = [
   '/settings/manage-data',
   '/settings/installation',
   '/settings/support',
-  '/settings/android-closed-test',
+  '/settings/android-prereg',
   '/settings/about',
   '/settings/legal'
 ]

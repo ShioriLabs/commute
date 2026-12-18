@@ -35,7 +35,7 @@ Plus fourteen direct `history.back()` calls: every settings page's back chevron,
 ├─ search            child: Temukan
 ├─ fare              child: Cek Tarif
 └─ settings          child: settings list
-   ├─ saved-stations, manage-data, installation, about, support, android-closed-test
+   ├─ saved-stations, manage-data, installation, about, support, android-prereg
    └─ legal/…
 ```
 

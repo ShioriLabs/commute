@@ -100,7 +100,7 @@ async function pickRoute(page: Page) {
 const settingsPages = [
   'saved-stations', 'manage-data', 'installation', 'legal', 'legal/privacy-policy', 'legal/terms-conditions',
   'legal/oss-attributions', 'legal/creative-assets-attributions', 'legal/data-attributions', 'about', 'support',
-  'android-closed-test'
+  'android-prereg'
 ]
 // Home's right column while a pane page shows in it (the feed beside it is hidden).
 const DESKTOP_PANE = 'main > div > div.flex-1:not(.hidden)'

@@ -26,7 +26,7 @@ const homeChildren = [
   route('settings/legal/data-attributions', 'routes/settings/legal/data-attributions.tsx'),
   route('settings/about', 'routes/settings/about.tsx'),
   route('settings/support', 'routes/settings/support.tsx'),
-  route('settings/android-closed-test', 'routes/settings/android-closed-test.tsx')
+  route('settings/android-prereg', 'routes/settings/android-prereg.tsx')
 ]
 
 export default [
@@ -44,6 +44,7 @@ export default [
     ...(IS_LITE_BUILD
       ? [index('routes/map.tsx', { id: 'map-index' }), layout('routes/home.tsx', homeChildren)]
       : [route('', 'routes/home.tsx', homeChildren)]),
+    route('settings/android-closed-test', 'routes/legacy-android-closed-test.tsx'),
     route('fare', 'routes/fare.tsx'),
     route('map', 'routes/map.tsx'),
     route('stations/:operator/:code', 'routes/station.tsx'),
