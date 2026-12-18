@@ -294,8 +294,7 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
     )
   }
 
-  // Whichever board this page shows is the one worth waiting for.
-  if ((usesHeadway ? headway.isLoading : timetable.isLoading) || station.isLoading) {
+  if (station.isLoading) {
     return (
       <div className="px-4 pb-8 mt-2 flex flex-col gap-2 max-w-3xl mx-auto">
         <div className="animate-pulse w-full h-72 bg-slate-200 rounded-lg" />
@@ -332,6 +331,24 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
         )
   const headwayActions = actionsElsewhere ? null : <StationActions stationId={stationId} onSelectDeparture={onSelectDeparture} save={false} variant={pillActions ? 'pill' : 'page'} />
   const pageActions = timetableData?.length ? timetableActions : usesHeadway ? headwayActions : null
+
+  // The actions need only the station, so they show while the board loads,
+  // laid out as the loaded branches lay them out.
+  if (usesHeadway ? headway.isLoading : timetable.isLoading) {
+    return (
+      <div className="flex flex-col max-w-3xl mx-auto pb-8 px-4 mt-4">
+        {usesHeadway
+          ? (dockedActions || !headwayActions ? null : <div className="mb-4">{headwayActions}</div>)
+          : (
+              <>
+                {dockedActions || densityInHeader ? null : <DensityBadge range={densityRange} />}
+                {dockedActions ? null : timetableActions}
+              </>
+            )}
+        <div className={clsx('animate-pulse w-full h-72 bg-slate-200 rounded-lg', !usesHeadway && 'mt-4')} />
+      </div>
+    )
+  }
 
   const amenityGroups = groupAmenities(station.data?.data?.amenities ?? [])
 

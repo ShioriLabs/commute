@@ -750,7 +750,7 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
                     </ul>
                   )
                 : null}
-              {deferredQuery.length >= 2 && visibleResults.length === 0
+              {!isLoading && deferredQuery.length >= 2 && visibleResults.length === 0
                 ? (
                     <div className="w-full h-auto flex items-center justify-center mt-8 flex-col max-w-3xl mx-auto">
                       <picture>
