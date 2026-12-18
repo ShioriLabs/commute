@@ -1105,3 +1105,14 @@ body {
     }
   }
 }
+
+/* Prereg page train (components/prereg-train.tsx). The train itself is driven
+   from JS (Web Animations); this is only the wordmark. Base styles are the
+   finished frame, so reduced motion simply shows it. */
+@media (prefers-reduced-motion: no-preference) {
+  .pt-svg .pt-letter { opacity: 0 }
+  .pt-svg.pt-stopped .pt-letter { animation: pt-letter 500ms calc(var(--i) * 40ms) var(--ease-ios-spring) both }
+  .pt-svg.pt-leaving .pt-letter { animation: pt-out 150ms var(--ease-ios-spring) both }
+}
+@keyframes pt-out { from { opacity: 1 } to { opacity: 0 } }
+@keyframes pt-letter { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
