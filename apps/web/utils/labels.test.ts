@@ -40,13 +40,19 @@ describe('formatPlatformCode', () => {
 describe('splitSponsor', () => {
   it('splits a listed sponsored name', () => {
     expect(splitSponsor('Dukuh Atas Bank Syariah Indonesia')).toEqual({ name: 'Dukuh Atas', sponsor: 'Bank Syariah Indonesia' })
-    expect(splitSponsor('Pancoran bank bjb')).toEqual({ name: 'Pancoran', sponsor: 'bank bjb' })
-    expect(splitSponsor('Kuningan Visa')).toEqual({ name: 'Kuningan', sponsor: 'Visa' })
-    expect(splitSponsor('Grogol Grab')).toEqual({ name: 'Grogol', sponsor: 'Grab' })
+    expect(splitSponsor('Pancoran bank bjb', 0)).toEqual({ name: 'Pancoran', sponsor: 'bank bjb' })
+    expect(splitSponsor('Kuningan Visa', 0)).toEqual({ name: 'Kuningan', sponsor: 'Visa' })
+    expect(splitSponsor('Grogol Grab', 0)).toEqual({ name: 'Grogol', sponsor: 'Grab' })
+  })
+
+  it('keeps short sponsors inline by default', () => {
+    expect(splitSponsor('Pancoran bank bjb')).toEqual({ name: 'Pancoran bank bjb', sponsor: null })
+    expect(splitSponsor('Kuningan Visa')).toEqual({ name: 'Kuningan Visa', sponsor: null })
+    expect(splitSponsor('Bundaran HI Astra')).toEqual({ name: 'Bundaran HI Astra', sponsor: null })
   })
 
   it('matches regardless of the feed\'s casing, showing the listed sponsor', () => {
-    expect(splitSponsor('Bundaran HI Astra')).toEqual({ name: 'Bundaran HI', sponsor: 'ASTRA' })
+    expect(splitSponsor('Bundaran HI Astra', 0)).toEqual({ name: 'Bundaran HI', sponsor: 'ASTRA' })
     expect(splitSponsor('Senen TOYOTA Rangga')).toEqual({ name: 'Senen', sponsor: 'TOYOTA Rangga' })
   })
 

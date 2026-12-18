@@ -71,7 +71,7 @@ async function touchDriver(context: BrowserContext, page: Page, x: number) {
 /* ---------- A: Temukan's Dari/Ke card folding into the O/D summary ---------- */
 
 const FOLD_FINDERS = `() => {
-  const folded = document.querySelector('button[aria-label^="Ubah rute:"]')
+  const folded = document.querySelector('[data-od-collapsible] > button')
   const root = folded?.parentElement
   if (!root) return {}
   const expanded = [...root.children].find(child => child !== folded && !child.matches('[aria-hidden]'))
@@ -97,19 +97,19 @@ async function fold(browser: Awaited<ReturnType<typeof chromium.launch>>): Promi
   const context = await newContext(browser)
   const page = await context.newPage()
   await page.goto(`${BASE}/search`, { waitUntil: 'networkidle' })
-  await page.click('[aria-label="Cari rute"]')
+  await page.click('[aria-label="OTW, cari rute"]')
   for (const name of ['Lebak Bulus', 'Blok A']) {
     await page.keyboard.type(name)
     await page.waitForTimeout(900)
     await page.locator('section li button', { hasText: name }).first().click()
     await page.waitForTimeout(800)
   }
-  await page.waitForSelector('button[aria-label^="Ubah rute:"]', { state: 'attached', timeout: 15000 })
+  await page.waitForSelector('[data-od-collapsible] > button', { state: 'attached', timeout: 15000 })
   // The fold snaps to an end once scrolling stops; this samples it mid-flight.
   await page.evaluate(() => document.documentElement.setAttribute('data-no-collapse-snap', ''))
   await page.waitForTimeout(2000)
   const delta = await page.evaluate(() => {
-    const host = document.querySelector('button[aria-label^="Ubah rute:"]')?.closest<HTMLElement>('.sticky')
+    const host = document.querySelector('[data-od-collapsible] > button')?.closest<HTMLElement>('.sticky')
     return host ? parseFloat(getComputedStyle(host).getPropertyValue('--od-delta')) : 0
   })
   if (!(delta > 0)) throw new Error(`fold: no collapse distance (${delta}); is there an answer to scroll?`)

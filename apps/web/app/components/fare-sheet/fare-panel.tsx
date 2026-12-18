@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { useIsDesktop } from '~/hooks/is-desktop'
 import { ArrowsDownUpIcon, CaretDownIcon, MapPinIcon } from '@phosphor-icons/react'
 import { FetchError } from 'utils/fetcher'
@@ -10,7 +10,7 @@ import FareResultCard from './fare-result-card'
 import FoldedPairNames, { FoldedPairSettings } from './folded-pair-names'
 import StationField from './station-field'
 import StationPickerDialog from './station-picker'
-import StationSearchList from './station-search-list'
+import StationSearchList, { type StationListNav } from './station-search-list'
 import type { PickableStation } from './pickable-station'
 import type { FareQuery } from './use-fare-query'
 import { FareResultSkeleton } from '../skeletons'
@@ -48,6 +48,9 @@ interface Arming {
   onText: (value: string) => void
   onArm: (end: End) => void
   onCancel: () => void
+  listId: string
+  activeOption?: string
+  onNavKey: (event: KeyboardEvent<HTMLInputElement>) => void
 }
 
 // The Dari/Ke card, its swap control, and the criteria as its bottom row.
@@ -63,6 +66,9 @@ function FareFields({ query, arming, boxRef }: { query: FareQuery, arming?: Armi
       query={arming?.text}
       onQueryChange={arming?.onText}
       onCancel={arming?.onCancel}
+      listId={arming?.armed === end ? arming.listId : undefined}
+      activeOption={arming?.armed === end ? arming.activeOption : undefined}
+      onNavKey={arming?.onNavKey}
     />
   )
   return (
@@ -99,11 +105,12 @@ export function PickBothHint() {
  * colour (the line card's direction rows). Names wrap, never truncate. Tap to
  * unfold the card.
  */
-function FoldedPair({ query, accent, onOpen }: { query: FareQuery, accent: string, onOpen: () => void }) {
+function FoldedPair({ query, accent, onOpen, buttonRef }: { query: FareQuery, accent: string, onOpen: () => void, buttonRef?: RefObject<HTMLButtonElement | null> }) {
   const { origin, destination, criteria } = query
   if (!origin || !destination) return null
   return (
     <button
+      ref={buttonRef}
       type="button"
       onClick={onOpen}
       data-open-twin="card"
@@ -151,6 +158,16 @@ export default function FarePanel({
   const picking = inline && armed !== null
   const boxRef = useRef<HTMLDivElement>(null)
   const listBoxRef = useRef<HTMLDivElement>(null)
+  const listId = useId()
+  const navRef = useRef<StationListNav>(null)
+  const [activeOption, setActiveOption] = useState<string>()
+  // The last pick folds the fields away with the caret in them: the folded pair takes focus instead of <body>.
+  const foldedRef = useRef<HTMLButtonElement>(null)
+  const wasPicking = useRef(picking)
+  useEffect(() => {
+    if (wasPicking.current && !picking && (!document.activeElement || document.activeElement === document.body)) foldedRef.current?.focus({ preventScroll: true })
+    wasPicking.current = picking
+  }, [picking])
   // A press anywhere but the box and its list backs out to the idle card. A press, not blur:
   // picking a row blurs the input first, and backing out then would drop the pick.
   useEffect(() => {
@@ -173,7 +190,10 @@ export default function FarePanel({
           setArmed(end)
           setText('')
         },
-        onCancel: () => setArmed(null)
+        onCancel: () => setArmed(null),
+        listId,
+        activeOption,
+        onNavKey: event => navRef.current?.onKey(event)
       }
     : undefined
   const pickInline = (station: PickableStation) => {
@@ -204,7 +224,7 @@ export default function FarePanel({
   return (
     <>
       {fields && (paired && !unfolded
-        ? <FoldedPair query={query} accent={accent} onOpen={() => setUnfolded(true)} />
+        ? <FoldedPair query={query} accent={accent} onOpen={() => setUnfolded(true)} buttonRef={foldedRef} />
         : (
             <>
               <FareFields query={query} arming={arming} boxRef={boxRef} />
@@ -232,6 +252,9 @@ export default function FarePanel({
                 field={armed === 'origin' ? 'from' : 'to'}
                 current={armed === 'origin' ? origin : destination}
                 onSelect={pickInline}
+                nav={navRef}
+                listId={listId}
+                onActiveChange={setActiveOption}
               />
             </div>
           )
