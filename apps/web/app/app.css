@@ -182,8 +182,10 @@ body {
   /* Shared FLIP pieces (app/lib/flip.ts), driven by --flip-p on a [data-flip-root].
      Copies that coincide at 1 swap in one step (p > 0.9995), never crossfade:
      two half-transparent layers only cover ~75%, a visible blink. */
+  /* --flip-lead (optional) runs the slide across and the shrink ahead of the
+     rise, so a piece arcs instead of cutting a diagonal. */
   [data-flip-root] [data-flip] {
-    translate: calc(var(--flip-p, 0) * var(--flip-dx, 0px)) calc(var(--flip-p, 0) * var(--flip-dy, 0px));
+    translate: calc(var(--flip-lead, var(--flip-p, 0)) * var(--flip-dx, 0px)) calc(var(--flip-p, 0) * var(--flip-dy, 0px));
     opacity: calc(1 - clamp(0, (var(--flip-p, 0) - 0.9995) * 1000000000, 1));
   }
 
@@ -194,7 +196,7 @@ body {
 
   [data-flip-root] [data-flip="scale"] {
     transform-origin: 0 0;
-    scale: calc(1 + var(--flip-p, 0) * (var(--flip-s, 1) - 1));
+    scale: calc(1 + var(--flip-lead, var(--flip-p, 0)) * (var(--flip-s, 1) - 1));
   }
 
   [data-flip-root] [data-flip-to] {

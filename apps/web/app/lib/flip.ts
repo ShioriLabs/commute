@@ -5,6 +5,7 @@
  * and the [data-flip*] rules in app.css do the rest per frame without renders:
  *
  *   data-flip            travels by p × (dx, dy), gone in one step at p = 1
+ *                        (dx and scale follow --flip-lead instead when the root sets it)
  *   data-flip="width"    also widens from its own width to its twin's
  *   data-flip="scale"    also scales to its twin's size, from the top left
  *   data-flip-to         the twin: appears in that same step

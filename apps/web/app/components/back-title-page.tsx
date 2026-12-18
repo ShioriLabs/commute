@@ -5,6 +5,9 @@ import { clearFlip, writeFlip } from '~/lib/flip'
 import { collapseSnap } from '~/lib/collapse-snap'
 import { usePane } from '~/components/desktop-pane'
 
+// Slide and shrink run ahead of the rise, so the title arcs round the back chevron (One UI, measured).
+const TITLE_ARC = 2.5
+
 // The scroller of `el`: the nearest ancestor that scrolls, else the page.
 function scrollerOf(el: HTMLElement): HTMLElement | null {
   for (let node = el.parentElement; node; node = node.parentElement) {
@@ -17,7 +20,7 @@ function scrollerOf(el: HTMLElement): HTMLElement | null {
 /*
  * Material / One UI large title: the title scrolls up into the sticky bar and
  * lands beside the back chevron. Scrolling carries it up, the FLIP pieces only
- * add the slide right and the shrink, so --flip-dy stays 0 and the collapse
+ * add the slide right and the shrink (eased ahead, see TITLE_ARC), so --flip-dy stays 0 and the collapse
  * distance is the measured vertical gap.
  */
 export default function BackTitlePage({ title, onBack, backLabel = 'Kembali', trailing, children }: {
@@ -57,7 +60,9 @@ export default function BackTitlePage({ title, onBack, backLabel = 'Kembali', tr
       maxScrolled: maxScroll
     })
     const apply = () => {
-      root.style.setProperty('--flip-p', String(Math.min(1, Math.max(0, scrollTop() / distance))))
+      const p = Math.min(1, Math.max(0, scrollTop() / distance))
+      root.style.setProperty('--flip-p', String(p))
+      root.style.setProperty('--flip-lead', String(1 - (1 - p) ** TITLE_ARC))
       snap.onScroll()
     }
     const measure = () => {
