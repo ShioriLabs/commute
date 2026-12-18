@@ -21,7 +21,7 @@ export default function SettingsPage() {
 
   return (
     <main>
-      <Dialog open onClose={dismiss}>
+      <Dialog open onClose={dismiss} aria-label="Pengaturan">
         <DialogPanel
           transition
           // See routes/fare.tsx: 100vh is the large viewport, so the bottom of

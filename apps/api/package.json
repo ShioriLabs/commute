@@ -46,6 +46,7 @@
     "openapi:internal": "pnpm --filter @commute/tsundere build && tsx ./src/scripts/dumpInternalOpenAPI.ts",
     "analyze:headways": "tsx ./src/db/scripts/analyzeObservedHeadways.ts",
     "analyze:tj-trips": "tsx ./src/db/scripts/analyzeTjTrips.ts",
+    "analyze:arrive-by": "tsx ./src/db/scripts/analyzeArriveByLateness.ts",
     "fit:headways": "tsx ./src/db/scripts/fitObservedHeadways.ts",
     "fit:tj-runtimes": "tsx ./src/db/scripts/fitTjRuntimes.ts",
     "fit:tj-shared-waits": "tsx ./src/db/scripts/fitTjSharedWaits.ts",

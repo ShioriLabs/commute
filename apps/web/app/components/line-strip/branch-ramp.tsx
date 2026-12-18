@@ -1,13 +1,16 @@
 import { ArrowBendDownRightIcon } from '@phosphor-icons/react'
 import type { LineDetailSegment } from '@commute/schemas'
 import { getTintFromColor } from 'utils/colors'
-import { GUTTER_CLASS, RAIL_CENTER_PX, RAIL_WIDTH_PX } from './station-row'
+import { GUTTER_CLASS, GUTTER_PX, RAIL_CENTER_PX, RAIL_WIDTH_PX } from './station-row'
 
 interface BranchRampProps {
   segment: LineDetailSegment // the INACTIVE tail at this junction
   color: string
   onActivate: () => void
 }
+
+// From the pill back across its pl-3 and the gutter to the rail's left edge.
+const RAMP_REACH_PX = GUTTER_PX + 12 - (RAIL_CENTER_PX - RAIL_WIDTH_PX / 2)
 
 // JR-East N'EX behavior: the ramp is the direction NOT currently rendered
 // inline. The rail peels off to a "arah {terminus}" pill; tapping it swaps
@@ -32,9 +35,10 @@ export default function BranchRamp({ segment, color, onActivate }: BranchRampPro
           <span
             className="absolute rounded-bl-2xl"
             style={{
-              left: -(56 - (RAIL_CENTER_PX - RAIL_WIDTH_PX / 2)),
+              left: -RAMP_REACH_PX,
               top: -6,
-              width: 44,
+              // Runs 7px under the pill so the curve tucks behind it.
+              width: RAMP_REACH_PX + 7,
               height: 28,
               borderLeft: `${RAIL_WIDTH_PX}px solid ${color}`,
               borderBottom: `${RAIL_WIDTH_PX}px solid ${color}`

@@ -21,6 +21,10 @@ Why coarse positions instead of car numbers:
 - **Much cheaper to curate.** A field check can say "the escalator to Exit B
   is at the front end" in seconds; per-car mapping per train length is survey work.
 
+The right spot isn't a property of the station alone. It depends on **which exit**
+you're heading for and **what time it is**, because stations change which
+escalators run up or down during the day (see [Time windows](#time-windows)).
+
 ## Encoding: a bitmask of thirds
 
 The train is split into thirds, **relative to the direction of travel**: `FRONT`
@@ -72,16 +76,86 @@ ${stationId}:${lineCode}:${prevHopCode}:${targetId}
   - a `stationExits.id` (`MRTJ-IST:B`), when the journey ends here or continues on
     foot to a POI;
   - `transfer:${lineCode}` for a same-station line change (`transfer:B`);
-  - `transfer:${stationId}` for a walk to another station (`transfer:TJ-H00047P`).
+  - `transfer:${stationId}` for a walk to another station (`transfer:TJ-H00047P`);
+  - `*` for any target: used when no exact entry exists, for stations where the
+    answer is the same whatever you're heading for (Lin Cikarang, Jatinegara to
+    Kranji: middle, both ways). `carPositionFor` is then the real target if
+    known, or absent.
 
 Example: `KCI-MRI:C:JNG:transfer:A` = at Manggarai, on the Cikarang line arriving
 from Jatinegara, heading for the Soekarno-Hatta airport line → probably `FRONT`.
 *(Illustrative; every real value comes from a field check.)*
 
+### Which exit
+
+The exit is part of the key, so a hint only exists once a target exit is known:
+
+- **Journey continues on foot** (to a POI, or a walk transfer): the exit on the
+  final `ACCESS` leg, as above.
+- **Journey ends at the station itself** (no POI picked): if the station has one
+  exit (LRTJBDB Setiabudi has only `LRTJBDB-SET:A`), use it. With several exits,
+  fall back to a curated per-station **default exit** (the one most riders use),
+  and name it in the label (*"… dekat Pintu A"*) so riders heading elsewhere know
+  the hint isn't for them. No default, no hint.
+
+## Time windows
+
+Some stations flip escalator directions during the day to follow the peak flow,
+so the connector nearest a given exit moves along the platform.
+
+Real case: **LRT Jabodebek Setiabudi** switches its escalators at **10:00**. For
+riders arriving **southbound** (from Dukuh Atas, so `prevHopCode` = `DKA`) and
+heading for **Exit A**:
+
+| Time | Best position | Why |
+|---|---|---|
+| before 10:00 | `BACK` | the up escalator toward Exit A is at the back end |
+| from 10:00 | `MIDDLE` | after the switch, the usable one is mid-platform |
+
+*(The exact escalator per window still needs a field check before this goes in
+as data. Northbound arrivals from Rasuna Said are a separate key and unchecked.)*
+
+So a value is either a plain mask (time doesn't matter, the common case) or a list
+of windows:
+
+```ts
+export type CarPositionWindow = {
+  from: string // 'HH:mm', inclusive, service-day clock (03:00 rollover)
+  to: string // 'HH:mm', exclusive
+  days?: ('WD' | 'SAT' | 'SUN')[] // omitted = every day
+  mask: CarPositionMask
+}
+export type CarPositionValue = CarPositionMask | CarPositionWindow[]
+```
+
+```ts
+// LRTJBDB Setiabudi, toward Exit A (illustrative until field-checked)
+'LRTJBDB-SET:${line}:DKA:LRTJBDB-SET:A': [
+  { from: '03:00', to: '10:00', mask: CarPosition.BACK },
+  { from: '10:00', to: '03:00', mask: CarPosition.MIDDLE } // to 03:00 = end of service day
+]
+```
+
+Rules:
+
+- Windows are matched on the **estimated arrival time at the alighting station**,
+  not boarding time: that's when the rider meets the escalators. The trip layer
+  already has per-stop times; for TJ-only or untimed results, use the request
+  time plus the leg's estimated duration.
+- `days` uses the same `WD`/`SAT`/`SUN` vocabulary as `?day=`. Operators often
+  run different escalator schedules on weekends; leave it out until a field
+  check says otherwise.
+- Windows must not overlap; a gap means "no hint" in that period (mask `0`).
+- If the arrival is within ~5 minutes of a switch, show the hint for the window
+  it lands in but don't try to be clever: switch times drift on the day.
+- When the result has **no time** to match against (a bare fare lookup), show
+  the hint only if every window agrees; otherwise show both, compactly:
+  *"Gerbong belakang (sebelum 10.00), tengah (setelahnya)"*.
+
 ## Storage: curated overlay in code
 
 Same decision and reasons as `platform-codes.md`: small, curated, versioned with
-the code, and reviewed as a diff. `CAR_POSITIONS: Record<string, CarPositionMask>` in
+the code, and reviewed as a diff. `CAR_POSITIONS: Record<string, CarPositionValue>` in
 `@commute/constants`, sparse (only keys with a checked value), and **bump
 `API_VERSION` on edits** because results are cached in KV.
 
@@ -89,7 +163,10 @@ Once a station has an interior map (`interior-and-locality-maps.md`), its hints
 can be **derived** instead: project the connector nearest each target onto the
 platform's travel axis and set the bit for the third(s) it falls in, or two bits if it
 sits near a boundary. Curated entries then act as overrides for the cases where
-the geometry misleads (a closer escalator that's usually broken, say).
+the geometry misleads (a closer escalator that's usually broken, say). Derivation
+needs each connector's **direction schedule** (up/down per time window), not just
+its position, or it'll fall into the Setiabudi trap: pointing at an escalator
+that's running the wrong way.
 
 ## Where it shows up
 
@@ -98,13 +175,20 @@ it's too late to move.
 
 - Result timeline, under the boarding station: *"Naik di gerbong **depan**"*,
   with a small train glyph that has the matching third(s) filled.
+- Two bits fill both thirds, nothing finer. "A bit front, not the very front"
+  is recorded as `3` and drawn as front + middle filled; riders read that
+  correctly (decided 2026-12-14). No sub-third positions.
 - The hint belongs to the ride leg and names its reason:
   *"… dekat Pintu B"* or *"… untuk transit ke Lin Bogor"*.
+- A timed hint is just the resolved mask; the label doesn't mention time unless
+  the result is untimed (see [Time windows](#time-windows)).
 - Journeys with several ride legs get one hint per leg (each for its own
   alighting target).
 
 API: an optional `carPosition` on the RIDE leg (the mask, omitted when `0` or
-`7`) plus `carPositionFor` (the target it was computed for), in both
+`7`) plus `carPositionFor` (the target it was computed for), and, for untimed
+results only, `carPositionWindows` (the raw windows) so the client can render the
+"before/after" label. All in both
 `apps/api` models and `@commute/schemas`.
 
 ## KRL women-only cars
@@ -132,12 +216,19 @@ the end car. Other operators get no such note unless they have the same rule.
    on the RIDE leg.
 2. Resolution in the fare/trip response: for each ride leg, look up
    `${alightStation}:${line}:${prevHop}:${target}`, where the target is the next
-   leg's transfer, or the exit on the journey's final `ACCESS` leg.
+   leg's transfer, the exit on the journey's final `ACCESS` leg, or the station's
+   sole/default exit; if the value has windows, pick by estimated arrival time.
 3. Timeline rendering: label, train glyph, KRL women-only note.
-4. Field-check Manggarai's transfers, then the POI exits.
+4. Field-check Manggarai's transfers, then the POI exits, then Setiabudi's
+   10:00 escalator switch (southbound first, then northbound; both windows, weekend too).
 5. Later: derive from interior maps where they exist.
 
 ## Open questions
+
+- Default exits: curate per station, or derive from POI/ridership data once
+  there's enough of it.
+- Escalator schedules change without notice. Timed entries need a
+  `checkedAt` date and should be re-checked more often than plain ones.
 
 - Whether mask `5` (either end) is worth a label, or should collapse to "no hint"
   because it doesn't narrow the choice much.

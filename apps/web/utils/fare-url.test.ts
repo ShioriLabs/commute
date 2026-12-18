@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildFareDestinationPath, buildFarePath, buildFareShareUrl } from './fare-url'
+import { buildFareDestinationPath, buildFareOriginPath, buildFarePath, buildFareShareUrl } from './fare-url'
 import { DEFAULT_FARE_CRITERIA } from './fare-criteria'
 
 // Only /fare is SEO-decorated (functions/_middleware.ts:322) and rendered by the
@@ -129,5 +129,16 @@ describe('fare URLs with criteria', () => {
       paymentMethod: 'QRIS_TAP'
     })
     expect(url).toBe('https://commute.shiorilabs.id/fare?from=TJ-H00061S&to=KCI-AC&paymentMethod=QRIS_TAP')
+  })
+})
+
+describe('buildFareOriginPath', () => {
+  it('builds a from-only link', () => {
+    expect(buildFareOriginPath('KCI-MRI')).toBe('/fare?from=KCI-MRI')
+  })
+
+  it('returns null without an id', () => {
+    expect(buildFareOriginPath(null)).toBeNull()
+    expect(buildFareOriginPath('')).toBeNull()
   })
 })

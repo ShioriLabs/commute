@@ -8,8 +8,9 @@ describe('Bogor on KA Bandara (GAPEKA 2026)', () => {
     expect(getAirportFare('BST', 'BOO')).toBe(85000)
   })
 
-  it('leaves Depok Baru unpriced until a fare is published', () => {
-    expect(getAirportFare('DPB', 'BST')).toBeNull()
+  it('prices Depok Baru <-> Bandara at the assumed Rp85.000 until KCI publishes one', () => {
+    expect(getAirportFare('DPB', 'BST')).toBe(85000)
+    expect(getAirportFare('BST', 'DPB')).toBe(85000)
   })
 
   it('does not make Bogor or Depok Baru read as interchanges', () => {

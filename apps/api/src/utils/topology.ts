@@ -210,7 +210,9 @@ export function buildLineDetail(
   topology: LineTopology,
   line: Line,
   operator: typeof OPERATORS[Operator],
-  stationsById: Map<string, HydratedStation>
+  stationsById: Map<string, HydratedStation>,
+  // Station id → other operators' line keys reachable by transfer.
+  transferLinesById: Map<string, string[]> = new Map()
 ): LineDetail {
   const toDetailStation = (stop: Stop): LineDetailStation | null => {
     const id = `${topology.operator}-${stop.station}`
@@ -231,7 +233,8 @@ export function buildLineDetail(
       name: station.name,
       stationNumber: stop.pos,
       isInterchange: otherLines.length > 0,
-      otherLines
+      otherLines,
+      transferLines: transferLinesById.get(station.id) ?? []
     }
   }
 

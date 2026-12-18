@@ -46,10 +46,25 @@ app.get(
     const stationRepository = new StationRepository(c.env.DB)
 
     return readThrough(c, `lines:${operator.code}-${lineCode}:${c.env.API_VERSION}`, async () => {
-      const stations = await stationRepository.getByIds(collectStationIds(topology))
+      const stationIds = collectStationIds(topology)
+      const [stations, transfers] = await Promise.all([
+        stationRepository.getByIds(stationIds),
+        stationRepository.getTransferTargetsFromStationIds(stationIds)
+      ])
       const stationsById = mapify(stations, station => station.id)
+      const targets = await stationRepository.getByIds([...new Set(transfers.map(t => t.toStationId))])
+      const targetsById = mapify(targets, station => station.id)
 
-      return buildLineDetail(topology, line, operator, stationsById)
+      const transferLinesById = new Map<string, string[]>()
+      for (const { fromStationId, toStationId } of transfers) {
+        const target = targetsById.get(toStationId)
+        if (!target || target.operator === operator.code) continue
+        const keys = transferLinesById.get(fromStationId) ?? []
+        for (const key of target.lines) if (!keys.includes(key)) keys.push(key)
+        transferLinesById.set(fromStationId, keys)
+      }
+
+      return buildLineDetail(topology, line, operator, stationsById, transferLinesById)
     })
   }
 )

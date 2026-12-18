@@ -99,11 +99,12 @@ actually connect.
 
 ## Pixel → world
 
-`@2x` tiles are exactly **2 px/world-unit** (`tile-{r}-{c}@2x.webp` = 4757×3363 px
-per 2378.3925×1681.72 world tile):
+Re-fitting moved markers after a new edition is automatic: see `docs/map-update.md`.
+For hand plotting, `@2x` tiles are exactly **2 px/world-unit**. The grid is in
+`public/maps/fdtj/manifest.json` (8x8 today, 1189.19625x840.86 world per tile):
 
 ```
-origin: x0 = c*2378.3925,  y0 = r*1681.72   (c=col, r=row, 0..3)
+origin: x0 = c*tileSize.w,  y0 = r*tileSize.h   (c=col, r=row)
 world  = origin + px_@2x / 2
 ```
 

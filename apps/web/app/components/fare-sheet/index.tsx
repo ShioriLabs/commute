@@ -132,20 +132,29 @@ export default function FareSheet() {
   // not re-trigger. Waiting for `destination` (not the raw param) guarantees
   // the station index has loaded, so the picker never opens against an empty
   // list; the always-mounted StationPickerDialog animates in normally.
+  //
+  // The mirror case, a from-only link ("Dari Sini"), opens the destination
+  // picker the same way.
   const wantsOriginPicker = useRef(!!searchParams.get('to') && !searchParams.get('from'))
+  const wantsDestinationPicker = useRef(!!searchParams.get('from') && !searchParams.get('to'))
   useEffect(() => {
-    if (!wantsOriginPicker.current) return
-    if (destination && !origin) {
+    if (wantsOriginPicker.current && destination && !origin) {
       wantsOriginPicker.current = false
       openPickerFor('origin')
+    }
+    if (wantsDestinationPicker.current && origin && !destination) {
+      wantsDestinationPicker.current = false
+      openPickerFor('destination')
     }
   }, [destination, origin, openPickerFor])
 
   return (
     <section className="bg-white w-screen h-full overflow-y-auto [scrollbar-gutter:stable]">
-      <div className="p-8 pb-4 max-w-3xl mx-auto">
-        <div className="flex gap-4 items-center justify-between">
-          <DialogTitle className="font-bold text-2xl">{ TITLE }</DialogTitle>
+      {/* Boxes sit at px-4 and FarePanel insets its own text by another px-4,
+          so the title row, being text, takes both. */}
+      <div className="px-4 pt-8 pb-4 max-w-3xl mx-auto">
+        <div className="px-4 flex gap-4 items-center justify-between">
+          <DialogTitle className="font-bold text-2xl leading-tight">{ TITLE }</DialogTitle>
           <div className="flex gap-4">
             <SaveRouteButton fromId={origin?.id} toId={destination?.id} />
             <FareShareButton fromId={origin?.id} toId={destination?.id} criteria={criteria} journeyKey={sharedKey} />

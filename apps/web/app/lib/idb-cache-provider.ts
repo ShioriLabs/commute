@@ -6,7 +6,9 @@
 // see app/layouts/idb-cache-provider.test.ts.
 import { createStore, set, keys as getAllKeys, del, get } from 'idb-keyval'
 
-const store = createStore('swr-db', 'cache-store')
+// Lazy: createStore opens IndexedDB at once, which pre-rendering (node) has no access to.
+let lazyStore: ReturnType<typeof createStore> | null = null
+const store = () => (lazyStore ??= createStore('swr-db', 'cache-store'))
 
 export const idbCacheProvider = () => {
   const map = new Map()
@@ -25,12 +27,12 @@ export const idbCacheProvider = () => {
       const data = (value as { data?: unknown } | null | undefined)?.data
       if (data === undefined || persistedData.get(key) === data) return
       persistedData.set(key, data)
-      set(key, value, store)
+      set(key, value, store())
     },
     delete(key: string) {
       map.delete(key)
       persistedData.delete(key)
-      del(key, store)
+      del(key, store())
     },
     keys() {
       return map.keys()
@@ -44,7 +46,7 @@ export const idbCacheProvider = () => {
       // Losing the persisted cache is a cold start, not a failure.
       let keys: IDBValidKey[] = []
       try {
-        keys = await getAllKeys(store)
+        keys = await getAllKeys(store())
       } catch {
         return
       }
@@ -57,7 +59,7 @@ export const idbCacheProvider = () => {
         if (map.has(key)) continue
         let value: unknown
         try {
-          value = await get(key, store)
+          value = await get(key, store())
         } catch {
           // One unreadable entry shouldn't abandon the rest of the cache.
           continue

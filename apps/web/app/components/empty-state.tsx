@@ -59,7 +59,7 @@ export default function EmptyState({ mode, onRetry, title: titleOverride, messag
         <button
           type="button"
           onClick={onRetry}
-          className="mt-4 bg-[#F55875] text-white font-bold px-6 py-2 rounded-xl cursor-pointer"
+          className="mt-4 bg-brand text-white font-bold px-6 py-2 rounded-xl cursor-pointer"
         >
           Coba Lagi
         </button>

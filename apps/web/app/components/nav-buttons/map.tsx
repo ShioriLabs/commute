@@ -2,7 +2,8 @@ import { MapTrifoldIcon } from '@phosphor-icons/react'
 import { Link } from 'react-router'
 import { useEffect, useRef, type MouseEvent } from 'react'
 import clsx from 'clsx'
-import { useMapMorph } from '~/components/map-morph'
+import { MapCardThumbnail, useMapMorph } from '~/components/map-morph'
+import { useIsDesktop } from '~/hooks/is-desktop'
 import { MAP_MANIFEST_URL, MAP_PREVIEW_URL } from '~/lib/map-assets'
 
 interface Props {
@@ -11,6 +12,7 @@ interface Props {
 
 export default function MapButton({ className }: Props) {
   const morph = useMapMorph()
+  const isDesktop = useIsDesktop()
 
   // The manifest is max-age=300 (public/_headers), so a throwaway fetch warms
   // the HTTP cache and the map route's SWR resolves without a round-trip.
@@ -55,10 +57,10 @@ export default function MapButton({ className }: Props) {
       || event.button !== 0
       || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
     ) return
-    // No preventDefault and no manual navigate: the Link runs this handler
-    // first and navigates in the same event, and the overlay lives in the
+    // Otherwise the Link navigates in this same event; the overlay lives in the
     // persistent layout, so home unmounting can't kill it mid-morph.
-    morph.start(event.currentTarget)
+    const owned = isDesktop ? morph.startAside(event.currentTarget, '/map') : morph.start(event.currentTarget, '/map')
+    if (owned) event.preventDefault()
   }
 
   return (
@@ -70,8 +72,10 @@ export default function MapButton({ className }: Props) {
       onTouchStart={warmUp}
       onClick={handleClick}
       className={clsx('bg-white p-4 rounded-xl shadow-2xs w-screen h-screen max-w-42 max-h-32 border-2 border-rose-50 flex flex-col relative overflow-clip select-none text-left cursor-pointer scale-100 lg:hover:scale-105 transition-transform transform-gpu ease-in-out shrink-0', className)}
-      aria-label="Lihat peta integrasi"
     >
+      <MapCardThumbnail />
+      {/* Mutes the map so the card stays quiet; part of the face, so the morph fades it into full colour. */}
+      <div className="absolute inset-0 bg-white/85 backdrop-saturate-50 shadow-[inset_0_0_10px_6px_white]" aria-hidden />
       <div className="absolute -bottom-5 -right-5 rounded-full bg-slate-100 p-4 z-[1]">
         <MapTrifoldIcon weight="fill" className="w-12 h-12 text-slate-700" />
       </div>

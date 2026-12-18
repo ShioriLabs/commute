@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import clsx from 'clsx'
 import { OPERATORS } from '@commute/constants'
 import { haptic } from 'utils/haptics'
@@ -12,6 +12,11 @@ import {
   readRecentPicks,
   recordRecentPick
 } from './station-ranking'
+
+// Keys from the input that owns this list (a combobox): arrows move the highlight, Enter picks.
+export interface StationListNav {
+  onKey: (event: KeyboardEvent<HTMLInputElement>) => void
+}
 
 // Rows mounted alongside the card's open animation: a comfortable screenful of
 // the list, which is 8 rows tall.
@@ -42,6 +47,13 @@ interface Props {
   // an endpoint shows what it currently says.
   current: PickableStation | null
   onSelect: (station: PickableStation) => void
+  // The only thing under the card (a desktop fare card), not a rail over a pane: room for more rows,
+  // and the phone picker's idle state (quick-pick chips over the popular list) instead of four rows.
+  tall?: boolean
+  // With these the list is the input's listbox: keyboard-driven through `nav`, its highlight reported as an option id.
+  nav?: RefObject<StationListNav | null>
+  listId?: string
+  onActiveChange?: (optionId: string | undefined) => void
 }
 
 /*
@@ -71,14 +83,15 @@ interface Props {
  * jsxDEV runtime alone doubles script time here (243ms vs 110ms), which is
  * enough to hide what the change is actually worth.
  */
-export default function StationSearchList({ stations, query, field, current, onSelect }: Props) {
+export default function StationSearchList({ stations, query, field, current, onSelect, tall = false, nav, listId, onActiveChange }: Props) {
   /*
    * The input stays instant while the fuzzy scan runs against a deferred value.
    * Load-bearing, not a nicety: the scan walks a few thousand searchables, and
    * feeding it the live query is what made the picker janky before.
    */
   const deferredQuery = useDeferredValue(query)
-  const [recentIds, setRecentIds] = useState<readonly string[]>([])
+  // Read on the first render: only ever mounted after a click, and an empty first pass swapped the chips a frame later.
+  const [recentIds, setRecentIds] = useState<readonly string[]>(readRecentPicks)
   /*
    * Rows past the first screenful, held back until the card has finished
    * opening. A slow machine cannot mount fifty rows and animate in the same
@@ -101,9 +114,6 @@ export default function StationSearchList({ stations, query, field, current, onS
   }, [field])
 
   useEffect(() => {
-    // Once on mount is enough: this list is mounted fresh each time a field is
-    // armed, where the phone's dialog outlives its openings and re-reads.
-    setRecentIds(readRecentPicks())
     // Just past the card's 200ms open, so the tail commits on a free frame.
     const timer = setTimeout(() => setRenderAll(true), 220)
     return () => clearTimeout(timer)
@@ -121,7 +131,7 @@ export default function StationSearchList({ stations, query, field, current, onS
   // Below the query floor the ranked list IS the popular head, so the quick
   // picks would repeat it. Show one or the other, never both.
   const searching = deferredQuery.length >= 2
-  const all = searching ? results : quickPicks
+  const all = searching || tall ? results : quickPicks
   // A typed query re-ranks an already-mounted list, so the cap only applies to
   // the first paint — not to every keystroke after it.
   const shown = renderAll ? all : all.slice(0, INITIAL_ROWS)
@@ -131,6 +141,32 @@ export default function StationSearchList({ stations, query, field, current, onS
     setRecentIds(current => recordRecentPick(station.id, current))
     onSelect(station)
   }
+
+  // -1: the caret is in the input, no row highlighted.
+  const [active, setActive] = useState(-1)
+  const optionId = (index: number) => `${listId}-${index}`
+  useEffect(() => {
+    setActive(-1)
+  }, [deferredQuery, field])
+  useEffect(() => {
+    onActiveChange?.(listId && active >= 0 ? optionId(active) : undefined)
+    if (active >= 0) listRef.current?.querySelector(`#${CSS.escape(optionId(active))}`)?.scrollIntoView({ block: 'nearest' })
+  }, [active, listId, onActiveChange])
+  useImperativeHandle(nav, () => ({
+    onKey(event) {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault()
+        const step = event.key === 'ArrowDown' ? 1 : -1
+        setActive(index => Math.max(-1, Math.min(shown.length - 1, index + step)))
+      } else if (event.key === 'Enter') {
+        // Typing then Enter takes the best match.
+        const station = shown[active >= 0 ? active : searching ? 0 : -1]
+        if (!station) return
+        event.preventDefault()
+        pick(station)
+      }
+    }
+  }))
 
   return (
     <div className="flex flex-col min-h-0">
@@ -142,9 +178,35 @@ export default function StationSearchList({ stations, query, field, current, onS
         * all four were the rider's. "Sering dipilih" is true of both halves and
         * is what the phone's picker already says.
         */}
-      {!searching && (
-        <div className="px-4 pt-1 text-xs font-bold uppercase tracking-wide text-slate-400">
+      {!searching && !tall && (
+        <div className="px-4 pt-1 text-xs font-bold uppercase tracking-wide text-slate-600">
           Sering dipilih
+        </div>
+      )}
+      {!searching && tall && quickPicks.length > 0 && (
+        <div className="pb-3">
+          <span className="block px-1 text-sm font-semibold text-slate-600">Sering dipilih</span>
+          <div className="pt-2 flex flex-wrap gap-2">
+            {quickPicks.map(station => (
+              <button
+                key={station.id}
+                type="button"
+                onClick={() => pick(station)}
+                className="rounded-full bg-stone-100 pl-1.5 pr-3 py-1.5 flex items-center gap-2 text-sm font-bold cursor-pointer"
+              >
+                {station.sortedLines?.length
+                  ? (
+                      <span className="flex gap-0.5">
+                        {station.sortedLines.map(line => (
+                          <LineRoundel key={line.lineCode} size="SM" code={line.lineCode} color={line.colorCode} operator={station.operator} />
+                        ))}
+                      </span>
+                    )
+                  : null}
+                { station.name }
+              </button>
+            ))}
+          </div>
         </div>
       )}
 
@@ -170,8 +232,12 @@ export default function StationSearchList({ stations, query, field, current, onS
         */}
       <ul
         ref={listRef}
+        id={listId}
+        role={listId && shown.length > 0 ? 'listbox' : undefined}
+        aria-label={listId && shown.length > 0 ? 'Stasiun' : undefined}
         className={clsx(
-          'overflow-y-auto overscroll-contain max-h-56 py-1',
+          'overflow-y-auto overscroll-contain py-1',
+          tall ? 'max-h-112 rounded-xl bg-stone-100/80' : 'max-h-56',
           searching ? '[scrollbar-gutter:stable]' : 'no-scrollbar'
         )}
       >
@@ -190,6 +256,7 @@ export default function StationSearchList({ stations, query, field, current, onS
            */
           <li
             key={station.id}
+            role={listId ? 'none' : undefined}
             className={entering && index <= LIST_STAGGER_MAX_INDEX ? 'search-result-enter' : undefined}
             style={entering && index <= LIST_STAGGER_MAX_INDEX
               ? { animationDelay: staggerDelay(index, LIST_STAGGER) }
@@ -198,18 +265,22 @@ export default function StationSearchList({ stations, query, field, current, onS
             <button
               type="button"
               onClick={() => pick(station)}
+              id={listId ? optionId(index) : undefined}
+              role={listId ? 'option' : undefined}
+              aria-selected={listId ? index === active : undefined}
+              tabIndex={listId ? -1 : undefined}
               className={clsx(
                 'px-4 py-1.5 flex items-center gap-3 w-full text-left cursor-pointer',
                 // `ease` for the hover settle; see the endpoint rows.
                 'transition-colors duration-150 ease',
-                station.id === current?.id ? 'bg-rose-50' : 'hover:bg-rose-50/60'
+                station.id === current?.id || index === active ? 'bg-rose-50' : 'hover:bg-rose-50/60'
               )}
             >
               <span className="flex flex-col flex-1 min-w-0">
                 <span className="truncate text-sm font-bold">
                   <HighlightMatch text={station.name} query={searching ? deferredQuery : undefined} />
                 </span>
-                <span className="text-sm text-slate-500 truncate">
+                <span className="text-sm text-slate-600 truncate">
                   {OPERATORS[station.operator]?.name ?? station.operator}
                 </span>
               </span>
@@ -231,7 +302,7 @@ export default function StationSearchList({ stations, query, field, current, onS
         ))}
 
         {searching && shown.length === 0 && (
-          <li className="px-4 py-6 text-center text-sm text-slate-500">
+          <li className="px-4 py-6 text-center text-sm text-slate-600">
             Stasiun tidak ditemukan
           </li>
         )}

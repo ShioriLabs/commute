@@ -432,7 +432,10 @@ export const CIKARANG_LOOP_LINE_INTERLINING_STATION_CODES = new Set([
 
 /**
  * Curated platform overlay for departure direction groups.
- * Key: `${stationId}:${lineCode}:${nextHopStationCode}` (e.g. 'KCI-CUK:C:KLDB').
+ * Key: `${stationId}:${lineCode}:${nextHopStationCode}` (e.g. 'KCI-CUK:C:KLDB'),
+ * optionally `<${prevStationCode}` where the platform also depends on where the
+ * train came from ('KCI-JNG:C:KLD<POK'). Only the router reads those; the
+ * boards look keys up exactly and never match them.
  * Value: bare platform identifier per GTFS convention ("3/4", not "Peron 3/4");
  * the UI adds the "Peron" prefix. Missing key -> no badge, direction still renders.
  *
@@ -505,7 +508,9 @@ export const PLATFORM_CODES: Record<string, string> = {
   // commuter services over jalur 1-6 and flags the assignment as provisional.
   'KCI-JNG:C:MTR': '2', // towards Manggarai/BNI City/Kampung Bandan
   'KCI-JNG:C:POK': '5', // towards Kramat/Pasar Senen/Kampung Bandan
-  // Eastbound (C:KLD) is deliberately unset — see the omissions note.
+  // Eastbound depends on the side a train came from (field check 2026-12-02).
+  'KCI-JNG:C:KLD<MTR': '1', // from Manggarai towards Bekasi/Cikarang
+  'KCI-JNG:C:KLD<POK': '6', // from Pasar Senen towards Bekasi/Cikarang (inferred)
 
   // ── From id.wikipedia layout diagrams ────────────────────────────────────
   // Matraman (Lin Cikarang) — single island platform, two tracks, unambiguous.
@@ -791,6 +796,85 @@ export const PLATFORM_CODES: Record<string, string> = {
    */
 }
 
+/** Thirds of a train, relative to its direction of travel. See docs/best-car-position.md. */
+export const CarPosition = {
+  FRONT: 1 << 0,
+  MIDDLE: 1 << 1,
+  BACK: 1 << 2
+} as const
+/** 0 = no data, 7 = checked and any car works; both are never sent. */
+export type CarPositionMask = number
+
+export interface CarPositionWindow {
+  /** 'HH:mm', inclusive, on the 03:00 service-day clock. */
+  from: string
+  /** 'HH:mm', exclusive; '03:00' means end of service day. */
+  to: string
+  /** Omitted = every day. */
+  days?: ('WD' | 'SAT' | 'SUN')[]
+  mask: CarPositionMask
+}
+
+export type CarPositionValue = CarPositionMask | CarPositionWindow[]
+
+/**
+ * Where to board, keyed `${alightStationId}:${lineCode}:${prevHopCode}:${target}`
+ * (prev hop is a bare code, like PLATFORM_CODES). Target is an exit id,
+ * `transfer:${lineCode}`, `transfer:${stationId}`, or `*` for any target when no
+ * exact entry exists. Bump API_VERSION on edits.
+ */
+export const CAR_POSITIONS: Record<string, CarPositionValue> = {
+  // Lin Cikarang, Jatinegara to Kranji: middle for any exit, both ways (rider report, untimed for now).
+  'KCI-JNG:C:KLD:*': CarPosition.MIDDLE,
+  'KCI-JNG:C:MTR:*': CarPosition.MIDDLE,
+  'KCI-JNG:C:POK:*': CarPosition.MIDDLE,
+  'KCI-KLD:C:JNG:*': CarPosition.MIDDLE,
+  'KCI-KLD:C:BUA:*': CarPosition.MIDDLE,
+  'KCI-BUA:C:KLD:*': CarPosition.MIDDLE,
+  'KCI-BUA:C:KLDB:*': CarPosition.MIDDLE,
+  'KCI-KLDB:C:BUA:*': CarPosition.MIDDLE,
+  'KCI-KLDB:C:CUK:*': CarPosition.MIDDLE,
+  'KCI-CUK:C:KLDB:*': CarPosition.MIDDLE,
+  'KCI-CUK:C:KRI:*': CarPosition.MIDDLE,
+  'KCI-KRI:C:CUK:*': CarPosition.MIDDLE,
+  'KCI-KRI:C:BKS:*': CarPosition.MIDDLE,
+  // Matraman: middle both ways (rider's recollection, unconfirmed).
+  'KCI-MTR:C:MRI:*': CarPosition.MIDDLE,
+  'KCI-MTR:C:JNG:*': CarPosition.MIDDLE,
+
+  // Sudirman (rider report). SUDB-bound arrives from MRI; MRI-bound from SUDB.
+  'KCI-SUD:C:MRI:KCI-SUD:A': CarPosition.FRONT,
+  'KCI-SUD:C:MRI:KCI-SUD:B': CarPosition.FRONT,
+  'KCI-SUD:C:MRI:KCI-SUD:C': CarPosition.MIDDLE | CarPosition.BACK,
+  'KCI-SUD:C:SUDB:KCI-SUD:A': CarPosition.MIDDLE | CarPosition.BACK,
+  'KCI-SUD:C:SUDB:KCI-SUD:B': CarPosition.MIDDLE | CarPosition.BACK,
+  'KCI-SUD:C:SUDB:KCI-SUD:C': CarPosition.FRONT | CarPosition.MIDDLE,
+
+  // Setiabudi southbound to Exit A: escalators switch at 10:00 (rider report, windows not field-checked).
+  'LRTJBDB-SET:BK:DKA:LRTJBDB-SET:A': [
+    { from: '03:00', to: '10:00', mask: CarPosition.BACK },
+    { from: '10:00', to: '03:00', mask: CarPosition.MIDDLE }
+  ],
+  // Dukuh Atas BSI (terminus, arrivals from SET): A (TJ) and B (JPM/Galunggung) front–middle, C back.
+  'LRTJBDB-DKA:BK:SET:LRTJBDB-DKA:A': CarPosition.FRONT | CarPosition.MIDDLE,
+  'LRTJBDB-DKA:BK:SET:LRTJBDB-DKA:B': CarPosition.FRONT | CarPosition.MIDDLE,
+  'LRTJBDB-DKA:BK:SET:LRTJBDB-DKA:C': CarPosition.BACK,
+  'LRTJBDB-DKA:CB:SET:LRTJBDB-DKA:A': CarPosition.FRONT | CarPosition.MIDDLE,
+  'LRTJBDB-DKA:CB:SET:LRTJBDB-DKA:B': CarPosition.FRONT | CarPosition.MIDDLE,
+  'LRTJBDB-DKA:CB:SET:LRTJBDB-DKA:C': CarPosition.BACK,
+  'LRTJBDB-SET:CB:DKA:LRTJBDB-SET:A': [
+    { from: '03:00', to: '10:00', mask: CarPosition.BACK },
+    { from: '10:00', to: '03:00', mask: CarPosition.MIDDLE }
+  ]
+}
+
+/** The exit a journey ending at the station is assumed to use: the sole exit, or the busiest. */
+export const DEFAULT_EXITS: Record<string, string> = {
+  'LRTJBDB-SET': 'LRTJBDB-SET:A',
+  'KCI-SUD': 'KCI-SUD:B', // the MRT Dukuh Atas side
+  'LRTJBDB-DKA': 'LRTJBDB-DKA:B'
+}
+
 /**
  * Stations promoted into direction labels despite not being interchanges or
  * junctions. Curated, and staying that way: `stations.score` cannot replace it.
@@ -836,4 +920,192 @@ export const BOUND_FOR_STATION_ALIASES: Record<string, string> = {
   tanahabang: 'THB',
   tanjungpriuk: 'TPK',
   undefinedparungpanjang: 'PRP'
+}
+
+export interface LineDirection {
+  name: string
+  termini: string[]
+  // When set, the departure must also run through (or be "via") one of these stops.
+  through?: string[]
+  // Occasional services: show only when the next train is within this many minutes.
+  showWithinMinutes?: number
+}
+
+/*
+ * Hand-named directions per line, for compact departure cards. A departure takes
+ * the direction whose termini hold its boundFor. Loop lines vary by station
+ * (LINE_DIRECTION_SECTIONS). Unlisted lines fall back to listing their termini.
+ */
+export const LINE_DIRECTIONS: Record<string, LineDirection[]> = {
+  'KCI:A': [
+    { name: 'Bandara Soekarno-Hatta', termini: ['Bandara Soekarno-Hatta'] },
+    { name: 'Manggarai & Bogor', termini: ['BNI City', 'Manggarai', 'Bogor'] }
+  ],
+  'KCI:B': [
+    { name: 'Jakarta Kota', termini: ['Jakarta Kota', 'Manggarai'] },
+    { name: 'Bogor & Nambo', termini: ['Depok', 'Citayam', 'Bogor', 'Nambo'] }
+  ],
+  'KCI:R': [
+    { name: 'Tanah Abang', termini: ['Tanah Abang'] },
+    { name: 'Serpong, Parung Panjang & Rangkasbitung', termini: ['Serpong', 'Parung Panjang', 'Tigaraksa', 'Maja', 'Rangkasbitung'] }
+  ],
+  'KCI:T': [
+    { name: 'Tangerang', termini: ['Tangerang'] },
+    { name: 'Duri', termini: ['Duri'] }
+  ],
+  'KCI:TP': [
+    { name: 'Tanjung Priok', termini: ['Tanjung Priok'] },
+    { name: 'Jakarta Kota', termini: ['Jakarta Kota'] }
+  ]
+}
+
+const C_EAST: LineDirection = { name: 'Bekasi & Cikarang', termini: ['Bekasi', 'Cikarang', 'Tambun'] }
+
+/*
+ * Station-dependent directions for loop lines. A station listed in a section
+ * uses that section; any other station on the line uses LINE_DIRECTIONS.
+ */
+export const LINE_DIRECTION_SECTIONS: Record<string, { stations: string[], directions: LineDirection[] }[]> = {
+  'KCI:C': [
+    {
+      // The lollipop stick, plus Matraman
+      stations: ['CKR', 'TLM', 'CIT', 'TB', 'BKST', 'BKS', 'KRI', 'CUK', 'KLDB', 'BUA', 'KLD', 'MTR'],
+      directions: [
+        { name: 'Kampung Bandan', termini: ['Kampung Bandan', 'Angke', 'Manggarai', 'Jakarta Kota'] },
+        C_EAST
+      ]
+    },
+    {
+      stations: ['JNG'],
+      directions: [
+        { name: 'Manggarai & Kampung Bandan', termini: ['Kampung Bandan', 'Angke', 'Manggarai'], through: ['Manggarai'] },
+        { name: 'Pasar Senen & Kampung Bandan', termini: ['Kampung Bandan', 'Jakarta Kota'], through: ['Pasar Senen', 'Kramat'] },
+        C_EAST
+      ]
+    },
+    {
+      stations: ['MRI', 'SUD', 'SUDB', 'THB', 'DU'],
+      directions: [
+        { name: 'Kampung Bandan', termini: ['Kampung Bandan', 'Angke'] },
+        { ...C_EAST, termini: [...C_EAST.termini, 'Manggarai'] }
+      ]
+    },
+    {
+      stations: ['AK', 'KPB', 'RJW'],
+      directions: [
+        { name: 'Manggarai, Bekasi & Cikarang', termini: [...C_EAST.termini, 'Manggarai'], through: ['Duri', 'Tanah Abang', 'Manggarai'] },
+        { name: 'Pasar Senen, Bekasi & Cikarang', termini: C_EAST.termini, through: ['Pasar Senen', 'Kramat'] },
+        // Half Racket and the few Full Racket trips that end here (the API shows
+        // continuing Full Racket trains by their onward terminus, see THROUGH_RUNNING)
+        { name: 'Kampung Bandan', termini: ['Kampung Bandan'] },
+        { name: 'Jakarta Kota', termini: ['Jakarta Kota'], showWithinMinutes: 60 }
+      ]
+    },
+    {
+      stations: ['KMO', 'PSE', 'GST', 'KMT', 'POK'],
+      directions: [
+        { name: 'Kampung Bandan', termini: ['Kampung Bandan', 'Jakarta Kota'] },
+        C_EAST
+      ]
+    }
+  ]
+}
+
+/*
+ * Naming-rights sponsors, by the exact sponsored display name. Exact names, not
+ * a suffix list: sponsor words are also plain place names ("Menara Astra",
+ * "Graha Mandiri", "Museum Bank Indonesia"). An unlisted name stays whole.
+ * Matched ignoring case; the sponsor displays as written here (feeds say "Astra").
+ */
+export const STATION_SPONSORS: Record<string, string> = {
+  // MRT Jakarta
+  'Lebak Bulus Bank Syariah Indonesia': 'Bank Syariah Indonesia',
+  'Fatmawati Indomaret': 'Indomaret',
+  'Cipete Raya TUKU': 'TUKU',
+  'Blok A Visa': 'Visa',
+  'Blok M BCA': 'BCA',
+  'Senayan Mastercard': 'Mastercard',
+  'Istora Mandiri': 'Mandiri',
+  'Setiabudi Astra': 'Astra',
+  'Dukuh Atas BNI': 'BNI',
+  'Bundaran HI Bank Jakarta': 'Bank Jakarta',
+  // TransJakarta
+  'Bundaran HI ASTRA': 'ASTRA',
+  'Petukangan D\'MASIV': 'D\'MASIV',
+  'Setiabudi Integritas': 'Integritas',
+  'Grogol Grab': 'Grab', // planned
+  'Widya Chandra Telkomsel': 'Telkomsel',
+  'Senayan Bank Jakarta': 'Bank Jakarta',
+  'Swadarma ParagonCorp': 'ParagonCorp',
+  'Senen TOYOTA Rangga': 'TOYOTA Rangga',
+  'Pancoran bank bjb': 'bank bjb', // in the data, not on the 2026-12-08 roster
+  // LRT Jakarta and LRT Jabodebek
+  'Dukuh Atas Bank Syariah Indonesia': 'Bank Syariah Indonesia',
+  'Kuningan Visa': 'Visa', // planned
+  'Boulevard Utara Summarecon Mall': 'Summarecon Mall'
+}
+
+/*
+ * Lines listed last at a station, keyed `OPERATOR:STATION`: thin or
+ * non-revenue service there that would otherwise crowd out the main line.
+ */
+export const DEPRIORITIZED_LINES: Record<string, string[]> = {
+  // Only late-night sapu jagat runs and repositioning trips
+  'KCI:JAKK': ['KCI:C']
+}
+
+export function lineDirectionsAt(line: string, stationCode?: string): LineDirection[] {
+  const section = stationCode ? LINE_DIRECTION_SECTIONS[line]?.find(s => s.stations.includes(stationCode)) : undefined
+  return section?.directions ?? LINE_DIRECTIONS[line] ?? []
+}
+
+/*
+ * Which way round a loop a trip runs, by train-number prefix. 'along' follows
+ * the topology's loop order (KCI:C: Jatinegara → Pasar Senen → Kampung Bandan
+ * → Angke → Manggarai → Jatinegara); 'against' is the reverse.
+ *
+ * KAI Commuter (2025-04-04): 55/60 are Full Racket (loop through Kampung
+ * Bandan), 50/51 Half Racket (turn back there). 57 are Manggarai shuttles that
+ * also turn back. Revisit on each gapeka.
+ */
+export type LoopRotation = 'along' | 'against'
+
+export interface LoopTripRule {
+  prefixes: string[]
+  rotation?: LoopRotation
+  odd?: LoopRotation
+  even?: LoopRotation
+}
+
+export const LOOP_TRIP_ROTATIONS: Record<string, LoopTripRule[]> = {
+  'KCI:C': [
+    { prefixes: ['60'], rotation: 'along' },
+    { prefixes: ['55'], rotation: 'against' },
+    { prefixes: ['50', '51', '57'], odd: 'against', even: 'along' }
+  ]
+}
+
+export function loopRotationOf(line: string, tripNumber: string | null): LoopRotation | null {
+  if (!tripNumber) return null
+  const rule = LOOP_TRIP_ROTATIONS[line]?.find(r => r.prefixes.some(prefix => tripNumber.startsWith(prefix)))
+  if (!rule) return null
+  if (rule.rotation) return rule.rotation
+  const last = Number(tripNumber[tripNumber.length - 1])
+  if (Number.isNaN(last)) return null
+  return (last % 2 === 1 ? rule.odd : rule.even) ?? null
+}
+
+/*
+ * Trips that change number at a mid-loop station and run on as N+1 (Full
+ * Racket at Kampung Bandan). At `showAt` stations the board shows the onward
+ * terminus instead of the number-change station.
+ */
+export interface ThroughRunning {
+  station: string
+  prefixes: string[]
+  showAt: string[]
+}
+
+export const THROUGH_RUNNING: Record<string, ThroughRunning> = {
+  'KCI:C': { station: 'KPB', prefixes: ['55', '60'], showAt: ['AK', 'RJW'] }
 }

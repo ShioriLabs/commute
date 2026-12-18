@@ -45,10 +45,10 @@ committed SQL under `src/db/scripts/`.
 
 | Batch | IG post | Poster date |
 | ----- | ------- | ----------- |
-| All 26 `*_BK_*_WD` files | https://www.instagram.com/lrt_jabodebek/p/DZ-eJKrDzME/ (weekday tables; carousel of 12 slides) | effective 15 Juni 2026 |
-| All 22 `*_CB_*_WD` files | https://www.instagram.com/lrt_jabodebek/p/DZ-eIyAj2MY/ (weekday tables; carousel of 12 slides) | effective 15 Juni 2026 |
-| All 26 `*_BK_*_WE` files | @lrt_jabodebek weekend carousel, transcribed from screenshots 2026-09-06 | same edition as the weekday board |
-| All 22 `*_CB_*_WE` files | @lrt_jabodebek weekend carousel, transcribed from screenshots 2026-09-06 | same edition as the weekday board |
+| All 26 `*_BK_*_WD` files | https://www.instagram.com/lrt_jabodebek/p/DgY1EklkhZr/ (weekday tables; carousel of 13 slides) | effective 1 Desember 2026 |
+| All 22 `*_CB_*_WD` files | https://www.instagram.com/lrt_jabodebek/p/DgY0EYVEuDE/ (weekday tables; carousel of 14 slides) | effective 1 Desember 2026 |
+| All 26 `*_BK_*_WE` files | https://www.instagram.com/lrt_jabodebek/p/DUSJYFij5cf/ (weekend carousel), transcribed from screenshots 2026-09-06 | effective 1 Desember 2025 |
+| All 22 `*_CB_*_WE` files | https://www.instagram.com/lrt_jabodebek/p/DUSJYFij5cf/ (weekend carousel), transcribed from screenshots 2026-09-06 | effective 1 Desember 2025 |
 
 The weekend board was transcribed from the operator's weekend carousel on
 2026-09-06. Its edition was checked against the weekday board before loading:
@@ -57,6 +57,26 @@ the weekday poster's Jati Mulya column still reads 05:12 / 05:20 / 05:29 /
 describe the same service period. **Re-check that pairing whenever either board
 is re-transcribed** — two editions side by side in `schedules` would be
 invisible in the data and wrong on the platform.
+
+### 1 Desember 2026 weekday edition
+
+Transcribed 2026-12-02 as station x train grids, and every train's hop times
+were checked against the modal run time before the CSVs were written. Weekday
+only: no new weekend board was posted, and the 1 Des 2025 weekend carousel
+still matches the committed `_WE` files exactly (Jati Mulya 05:25, 05:44,
+06:03...). Poster errors fixed in the transcription:
+
+- Bekasi, Jati Mulya -> Dukuh Atas, slide 2 col 5: Dukuh Atas printed 06:17
+  (should be 06:33); slide 6 col 9: printed 23:34 (should be 22:34). Terminus
+  arrivals only, so no CSV changes.
+- Bekasi, Dukuh Atas -> Jati Mulya, slide 9 col 3: every intermediate cell
+  printed 09:16. Rebuilt as the 09:08 train + 8 min (the 09:24 train - 8 min
+  agrees), arriving Jati Mulya 10:04 as printed.
+- Bekasi, Dukuh Atas -> Jati Mulya: the 14:23 train is printed twice (end of
+  slide 10's first table and start of its second). Kept once.
+- Cibubur, Dukuh Atas -> Harjamukti: the 07:20 and 22:55 departures are
+  highlighted with a `*` that neither the slides nor the post caption
+  explains. Both are full runs.
 
 ## Transcription checklist
 

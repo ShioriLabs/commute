@@ -2,11 +2,13 @@
   "name": "@commute/web",
   "private": true,
   "type": "module",
-  "version": "1.5.0",
+  "version": "2.0.0",
   "scripts": {
     "build": "react-router build",
     "dev": "react-router dev",
     "test": "vitest run",
+    "test:morphs": "tsx scripts/morph-regression.ts",
+    "test:a11y": "tsx scripts/a11y-audit.ts",
     "start": "react-router-serve ./build/server/index.js",
     "typecheck": "react-router typegen && tsc && tsc -p tsconfig.functions.json",
     "lint": "eslint",
@@ -16,6 +18,8 @@
     "build:map-tiles": "tsx scripts/build-map-tiles.ts",
     "build:map-skeleton": "tsx scripts/build-map-skeleton.ts",
     "build:map-lines": "tsx scripts/build-map-lines.ts",
+    "build:label-points": "tsx scripts/build-label-points.ts",
+    "map:update": "tsx scripts/map-update.ts",
     "build:og": "tsx scripts/build-og-images.ts"
   },
   "dependencies": {
@@ -36,6 +40,7 @@
     "twgl.js": "^7.0.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@cloudflare/workers-types": "^4.20251011.0",
     "@react-router/dev": "^7.18.4",
     "@resvg/resvg-js": "^2.6.2",
@@ -43,8 +48,10 @@
     "@types/node": "^20",
     "@types/react": "^19.0.1",
     "@types/react-dom": "^19.0.1",
+    "mupdf": "^1.28.6",
     "playwright": "^1.49.0",
     "react-router-devtools": "^1.1.10",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4.0.0",
     "tsx": "^4.10.0",
     "typescript": "^5.7.2",

@@ -1,6 +1,6 @@
 import { plan, type Journey, type PlanOptions } from './planner/plan'
 import type { ServiceWindow } from './planner/service-hours'
-import { buildTripIndex, type TripIndex, type TripPattern } from './planner/trips'
+import { buildTripIndex, type TripContinuation, type TripIndex, type TripPattern } from './planner/trips'
 import {
   estimateJourney,
   journeyArrivalS,
@@ -9,6 +9,7 @@ import {
   type LegTiming,
   type ResolveDeparturesOptions
 } from './planner/departures'
+import { bestRideSplit, type RideSplit } from './planner/split'
 import {
   buildGraph,
   findRoute,
@@ -68,6 +69,8 @@ export interface LoadGraphInput {
    * path depends on it. See planner/trips.ts and docs/go-mode.md.
    */
   trips?: TripPattern[]
+  /** Trips that run on under a new number; see TripContinuation. Read with `trips` only. */
+  continuations?: TripContinuation[]
 }
 
 export class Tsundere {
@@ -170,6 +173,12 @@ export class Tsundere {
     return estimateJourney(legs, this.#trips ?? buildTripIndex([]), options)
   }
 
+  /** Where to change trains along ride `legIndex`, or null. See planner/split.ts. */
+  bestRideSplit(legs: readonly RouteLeg[], legIndex: number, options: ResolveDeparturesOptions): RideSplit | null {
+    if (!this.#trips) return null
+    return bestRideSplit(legs, legIndex, this.#trips, options)
+  }
+
   /** When a journey ends, or null unless every ride leg was timed. */
   journeyArrival(legs: readonly RouteLeg[], timings: readonly (LegTiming | null)[]): number | null {
     return journeyArrivalS(legs, timings)
@@ -201,12 +210,13 @@ export function loadGraph({
   serviceBreaks,
   headwaysS,
   serviceHours,
-  trips
+  trips,
+  continuations
 }: LoadGraphInput): Tsundere {
   return new Tsundere(
     buildGraph(edges, transfers, serviceBreaks),
     headwaysS,
     serviceHours,
-    trips ? buildTripIndex(trips) : undefined
+    trips ? buildTripIndex(trips, continuations) : undefined
   )
 }

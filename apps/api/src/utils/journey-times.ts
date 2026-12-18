@@ -18,21 +18,30 @@
  * on the request's clock, so they too stay out of the cached body.
  */
 
-import type { LegDeparture, LegTiming, RouteLeg, Tsundere, WalkingPreference } from '@commute/tsundere'
+import { platformKey, type ChangeHint, type LegDeparture, type LegTiming, type RouteLeg, type Tsundere, type WalkingPreference } from '@commute/tsundere'
 import type { FareJourney, FareJourneyDeparture, FareResultLeg, TripResult } from '@commute/schemas'
 import { atSecondsOfDay, serviceDay, secondsSinceLocalMidnight, wibIsoString } from 'utils/fare'
 import { DAY_MASK } from 'db/schemas/schedules'
-import { SEPARATELY_GATED_LINES, type FareContext } from '@commute/constants'
+import { PLATFORM_CODES, SEPARATELY_GATED_LINES, type FareContext } from '@commute/constants'
 import { lineCodeOf } from 'utils/ids'
 import { hopsOf } from 'utils/merge-walks'
 import type { RuntimesMode } from 'utils/observedFlag'
 import { estimateTjLeg, type RuntimeStatistic, type TjEstimateInputs } from 'utils/observedRuntimes'
+import { carPositionAt, isUsefulMask } from 'utils/car-position'
 
 /** The 3-bit mask the trips carry, for the day the rider is travelling. */
 const dayMaskFor = (at: Date): number => DAY_MASK[serviceDay(at)]
 
 // The engine keys lines by bare code; SEPARATELY_GATED_LINES is `operator:code`.
 const GATED_LINE_CODES: ReadonlySet<string> = new Set([...SEPARATELY_GATED_LINES].map(key => key.split(':')[1]!))
+
+// PLATFORM_CODES (`KCI-JNG:C:MTR`, `KCI-JNG:C:KLD<POK`) keyed by full station ids, as the engine reads it.
+const PLATFORMS: ReadonlyMap<string, string> = new Map(Object.entries(PLATFORM_CODES).map(([key, platform]) => {
+  const [stationId, lineCode, hops] = key.split(':') as [string, string, string]
+  const operator = stationId.slice(0, stationId.indexOf('-'))
+  const [nextCode, prevCode] = hops.split('<') as [string, string | undefined]
+  return [platformKey(stationId, lineCode, `${operator}-${nextCode}`, prevCode === undefined ? undefined : `${operator}-${prevCode}`), platform]
+}))
 
 /*
  * The wire leg, back in the shape the engine's resolver understands.
@@ -119,6 +128,7 @@ function timeOnce(
     departureS: afterS,
     dayMask: dayMaskFor(context.departureAt),
     gatedLines: GATED_LINE_CODES,
+    platforms: PLATFORMS,
     upcomingPerLeg: DEPARTURES_PER_LEG,
     earlierWithinS: EARLIER_WITHIN_S,
     ...(walking === undefined ? {} : { walking })
@@ -174,6 +184,7 @@ function timeOnce(
       // on the rider's walking pace.
       ...(timing.changeBeforeS === undefined ? {} : { minChangeS: timing.changeBeforeS }),
       ...(timing.headsign === undefined ? {} : { headsign: timing.headsign }),
+      ...continuesAsOf(leg, timing.continuesAs),
       // Per-request like the stamps: whether this is the last train depends on
       // which train was caught, never on the cached route.
       ...(timing.lastOfDay ? { lastService: true as const } : {}),
@@ -269,6 +280,170 @@ function boardingsOf(
 }
 
 /*
+ * Same-line train changes as extra cards. See docs/same-line-changes.md.
+ * - A split at least SPLIT_MIN_GAIN_S sooner than its parent becomes its own card.
+ * - An untimed rail card is replaced by its split, kept within LOOP_WINDOW_S of the earliest card.
+ * - An untimed rail card no split times is dropped, unless it is the last card.
+ * Journeys with a TJ ride are skipped: nothing on them can be timed.
+ */
+const SPLIT_MIN_GAIN_S = 5 * 60
+const LOOP_WINDOW_S = 20 * 60
+
+const hasTjRide = (journey: FareJourney) => journey.legs.some(l => l.type === 'RIDE' && l.operator === 'TJ')
+
+/** The leg shape a card stands for: two boardings of one route share it. */
+const routeKeyOf = (j: FareJourney) => j.legs
+  .map(l => (l.type === 'RIDE' ? `${l.operator}:${l.from.id}>${l.to.id}` : `~${l.to.id}`))
+  .join('|')
+
+const arrivalMs = (j: FareJourney): number | null => (j.arrivalAt === undefined ? null : Date.parse(j.arrivalAt))
+
+/** The earliest arrival a card offers, its later boardings included. */
+function earliestArrivalMs(j: FareJourney): number | null {
+  const all = [j.arrivalAt, ...(j.moreDepartures ?? []).map(d => d.arrivalAt)]
+    .filter((a): a is string => a !== undefined)
+    .map(a => Date.parse(a))
+  return all.length === 0 ? null : Math.min(...all)
+}
+
+/** A ride with no times and no `resumesAt` (closed for the night) to explain it. */
+const isUntimedRail = (j: FareJourney) =>
+  j.arrivalAt === undefined && j.resumesAt === undefined
+  && j.legs.some(l => l.type === 'RIDE' && l.departureAt === undefined)
+
+/** The hand-over a through train makes on this leg, with the station as the leg names it. */
+function continuesAsOf(leg: FareResultLeg, continuesAs: LegTiming['continuesAs']) {
+  if (!continuesAs || leg.type !== 'RIDE') return {}
+  const station = leg.stops.find(stop => stop.id === continuesAs.stationId)
+  return station ? { continuesAs: { tripId: continuesAs.tripId, station } } : {}
+}
+
+/** The wire twin of tsundere's `splitLegsAt`. Each half is one train, so `serviceLines` goes; `platformCode` stays on the first only, the car position on the second. */
+function splitWireLegs(legs: readonly FareResultLeg[], legIndex: number, changeIndex: number, hint: ChangeHint | undefined): FareResultLeg[] {
+  const leg = legs[legIndex]!
+  if (leg.type !== 'RIDE') return [...legs]
+  const { platformCode, carPosition, carPositionFor, carPositionWindows, ...base } = leg
+  delete base.serviceLines
+  const stops = leg.stops
+  const firstM = Math.round(leg.distanceM * changeIndex / (stops.length - 1))
+  const first: FareResultLeg = {
+    ...base,
+    ...(platformCode === undefined ? {} : { platformCode }),
+    to: stops[changeIndex]!,
+    stops: stops.slice(0, changeIndex + 1),
+    stationCount: changeIndex + 1,
+    distanceM: firstM
+  }
+  const second: FareResultLeg = {
+    ...base,
+    from: stops[changeIndex]!,
+    stops: stops.slice(changeIndex),
+    stationCount: stops.length - changeIndex,
+    distanceM: leg.distanceM - firstM,
+    ...(carPosition === undefined ? {} : { carPosition }),
+    ...(carPositionFor === undefined ? {} : { carPositionFor }),
+    ...(carPositionWindows === undefined ? {} : { carPositionWindows }),
+    ...(hint === undefined ? {} : { changeHint: hint })
+  }
+  return [...legs.slice(0, legIndex), first, second, ...legs.slice(legIndex + 1)]
+}
+
+/** The fastest same-line change on one card, timed as a card of its own, or null. */
+function splitCard(
+  journey: FareJourney,
+  router: Tsundere,
+  context: FareContext,
+  walking?: WalkingPreference
+): FareJourney | null {
+  const route = toRouteLegs(journey.legs)
+  const atS = secondsSinceLocalMidnight(context.departureAt)
+  const options = {
+    departureS: atS,
+    dayMask: dayMaskFor(context.departureAt),
+    gatedLines: GATED_LINE_CODES,
+    platforms: PLATFORMS,
+    ...(walking === undefined ? {} : { walking })
+  }
+
+  let best: { legIndex: number, changeIndex: number, arrivalS: number, hint?: ChangeHint } | null = null
+  for (const [legIndex, leg] of journey.legs.entries()) {
+    if (leg.type !== 'RIDE') continue
+    const split = router.bestRideSplit(route.legs, route.engineIndexOf[legIndex]!, options)
+    if (split && (!best || split.arrivalS < best.arrivalS)) best = { legIndex, ...split }
+  }
+  if (!best) return null
+  const { legIndex, changeIndex, hint } = best
+
+  const legs = splitWireLegs(journey.legs, legIndex, changeIndex, hint)
+  const card: FareJourney = { ...journey, legs, boardings: journey.boardings + 1, labels: [] }
+  delete card.moreDepartures
+  const timed = timeOnce(card, toRouteLegs(legs), router, context, atS, walking)
+  return timed?.journey.arrivalAt === undefined ? null : timed.journey
+}
+
+/** `cached[i]` is the unstamped body `rows[i]` was timed from; splits are cut from it. */
+export function withRideSplits(
+  cached: readonly FareJourney[],
+  rows: readonly FareJourney[],
+  router: Tsundere,
+  context: FareContext,
+  walking?: WalkingPreference
+): FareJourney[] {
+  const out: FareJourney[] = []
+  const loopCards = new Set<FareJourney>()
+  const added = new Set<FareJourney>()
+  const unsplittable = new Set<FareJourney>()
+
+  rows.forEach((row, i) => {
+    const journey = cached[i]!
+    if (hasTjRide(journey)) {
+      out.push(row)
+      return
+    }
+    const untimed = isUntimedRail(row)
+    const split = splitCard(journey, router, context, walking)
+    if (untimed) {
+      if (split) {
+        out.push(split)
+        loopCards.add(split)
+      } else {
+        out.push(row)
+        unsplittable.add(row)
+      }
+      return
+    }
+    out.push(row)
+    const baseline = earliestArrivalMs(row)
+    const arrival = split ? arrivalMs(split) : null
+    if (split && arrival !== null && baseline !== null && arrival <= baseline - SPLIT_MIN_GAIN_S * 1000) {
+      out.push(split)
+      added.add(split)
+    }
+  })
+
+  // One card per route: shared-trunk parents (BK and CB) can yield the same split.
+  const seen = new Set(out.filter(j => !added.has(j)).map(routeKeyOf))
+  let kept = out.filter((j) => {
+    if (!added.has(j)) return true
+    const key = routeKeyOf(j)
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+
+  // Drop a split another card matches on arrival with no more boardings.
+  kept = kept.filter(j => !added.has(j) || !kept.some(k => k !== j
+    && arrivalMs(k) !== null && arrivalMs(k)! <= arrivalMs(j)! && k.boardings <= j.boardings))
+
+  const timedArrivals = kept.map(arrivalMs).filter((a): a is number => a !== null)
+  const earliest = timedArrivals.length === 0 ? null : Math.min(...timedArrivals)
+  const tooLong = (j: FareJourney) => loopCards.has(j) && earliest !== null && arrivalMs(j)! > earliest + LOOP_WINDOW_S * 1000
+  const pruned = kept.filter(j => !tooLong(j) && !unsplittable.has(j))
+  kept = pruned.length > 0 ? pruned : kept
+  return kept
+}
+
+/*
  * A boarding as one of `moreDepartures`: when its first vehicle leaves, and
  * when the route lands if every leg is timed.
  */
@@ -340,12 +515,11 @@ function estimatedArrivalS(
     departureS: secondsSinceLocalMidnight(context.departureAt),
     dayMask: dayMaskFor(context.departureAt),
     gatedLines: GATED_LINE_CODES,
+    platforms: PLATFORMS,
     ...(walking === undefined ? {} : { walking }),
     estimateUntimed: (leg, atS) => estimateTjLeg(leg, atS, inputs)
   })
 }
-
-const hasTjRide = (journey: FareJourney) => journey.legs.some(l => l.type === 'RIDE' && l.operator === 'TJ')
 
 /**
  * The journey with `estimate` attached where one can be made, plus the arrival
@@ -381,7 +555,38 @@ function withEstimate(
   return { journey: { ...journey, estimate: { durationS: median.arrivalS - atS, fromS, rideS } }, sortArrivalS: sortS }
 }
 
+/** Picks each timed leg's car-position window by its arrival; untimed legs keep the windows. */
+export function withCarPositions(journey: FareJourney): FareJourney {
+  if (!journey.legs.some(l => l.type === 'RIDE' && l.carPositionWindows && l.arrivalAt)) return journey
+  return {
+    ...journey,
+    legs: journey.legs.map((leg) => {
+      if (leg.type !== 'RIDE' || !leg.carPositionWindows || !leg.arrivalAt) return leg
+      const { carPositionWindows, carPositionFor, ...rest } = leg
+      const mask = carPositionAt(carPositionWindows, new Date(leg.arrivalAt))
+      return isUsefulMask(mask) ? { ...rest, carPosition: mask, ...(carPositionFor === undefined ? {} : { carPositionFor }) } : rest
+    })
+  }
+}
+
 /** Every journey in a trips answer, timed against the request's own clock. */
+/*
+ * One route boarding the same vehicles is one choice. The engine can return a
+ * shared-trunk ride twice (either corridor, and one corridor alone) and the
+ * narrower row only waits longer. Keeps the first, which after the sort is the
+ * sooner. Different boardings of a route stay separate rows.
+ */
+function dropRepeatedRows(journeys: FareJourney[]): FareJourney[] {
+  const seen = new Set<string>()
+  return journeys.filter((j) => {
+    const boards = j.legs.map(l => (l.type === 'RIDE' ? l.departureAt ?? '' : '')).join(',')
+    const key = `${routeKeyOf(j)}@${boards}>${j.arrivalAt ?? ''}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
 export function retimeTrips(
   result: TripResult,
   router: Tsundere,
@@ -389,19 +594,25 @@ export function retimeTrips(
   walking?: WalkingPreference,
   estimates?: EstimateOptions
 ): TripResult {
-  const rows = result.journeys.map(j => boardingsOf(j, router, context, walking))
-  if (!estimates || estimates.mode === 'off') return { ...result, journeys: relabel(byArrival(rows)) }
+  const rows = withRideSplits(
+    result.journeys,
+    result.journeys.map(j => boardingsOf(j, router, context, walking)),
+    router,
+    context,
+    walking
+  ).map(withCarPositions)
+  if (!estimates || estimates.mode === 'off') return { ...result, journeys: relabel(dropRepeatedRows(byArrival(rows))) }
 
   const estimated = rows.map(row => withEstimate(row, router, context, walking, estimates))
   const journeys = estimated.map(e => e.journey)
-  if (estimates.mode !== 'sort') return { ...result, journeys: relabel(byArrival(journeys)) }
+  if (estimates.mode !== 'sort') return { ...result, journeys: relabel(dropRepeatedRows(byArrival(journeys))) }
 
   const sortArrival = new Map<FareJourney, number>()
   const base = context.departureAt.getTime() - secondsSinceLocalMidnight(context.departureAt) * 1000
   estimated.forEach((e) => {
     if (e.sortArrivalS !== null) sortArrival.set(e.journey, base + e.sortArrivalS * 1000)
   })
-  return { ...result, journeys: relabel(byArrival(journeys, j => sortArrival.get(j))) }
+  return { ...result, journeys: relabel(dropRepeatedRows(byArrival(journeys, j => sortArrival.get(j)))) }
 }
 
 /*
@@ -438,9 +649,7 @@ function relabel(journeys: FareJourney[]): FareJourney[] {
    * Keyed on the operator rather than the line: a boarding on a shared trunk
    * may carry the other line's code (see timeOnce) and is still the same route.
    */
-  const routeKey = (j: FareJourney) => j.legs
-    .map(l => (l.type === 'RIDE' ? `${l.operator}:${l.from.id}>${l.to.id}` : `~${l.to.id}`))
-    .join('|')
+  const routeKey = routeKeyOf
   const firstOfRoute = new Map<string, number>()
   stripped.forEach((j, i) => {
     const key = routeKey(j)

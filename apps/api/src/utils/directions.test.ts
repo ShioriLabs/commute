@@ -35,7 +35,8 @@ const nameIndex = buildStationNameIndex(
 const membership = buildLineMembershipCount('KCI')
 
 let scheduleId = 0
-function schedules(count: number, tripPrefix = '5'): Schedule[] {
+// '9' matches no LOOP_TRIP_ROTATIONS rule, so fixtures walk the shortest path.
+function schedules(count: number, tripPrefix = '9'): Schedule[] {
   return Array.from({ length: count }, (_, i) => ({
     id: `sched-${scheduleId++}`,
     stationId: 'KCI-TEST',
@@ -49,7 +50,7 @@ function schedules(count: number, tripPrefix = '5'): Schedule[] {
   }))
 }
 
-function entry(boundFor: string, count: number, via: string | null = null, tripPrefix = '5'): BoundForEntry {
+function entry(boundFor: string, count: number, via: string | null = null, tripPrefix = '9'): BoundForEntry {
   return { boundFor, via, schedules: schedules(count, tripPrefix) }
 }
 
@@ -257,6 +258,48 @@ describe('groupDirections', () => {
     expect(groups).toHaveLength(2)
     expect(groups.map(g => g.label)).toEqual([['Bundaran HI'], ['Lebak Bulus Grab']])
     expect(groups.every(g => g.nextHopCode === null)).toBe(true)
+  })
+})
+
+describe('loop trips walk the way they run', () => {
+  const trips = (boundFor: string, numbers: string[], via: string | null = null): BoundForEntry => ({
+    boundFor,
+    via,
+    schedules: numbers.map((tripNumber, i) => ({ ...schedules(1)[0]!, tripNumber, estimatedDeparture: new Date(2026, 0, 1, 5, i) }))
+  })
+
+  it('files Full and Half Racket departures from Kampung Bandan by the side they take', () => {
+    const groups = group({
+      lineCode: 'C',
+      stationCode: 'KPB',
+      entries: [trips('Bekasi', ['6002', '5506', '5038'])]
+    })
+    const byHop = Object.fromEntries(groups.map(g => [g.nextHopCode, g.destinations.flatMap(d => d.schedules.map(s => s.tripNumber))]))
+    // 60 runs on toward Angke; 55 toward Rajawali; Half Racket evens go back toward Angke.
+    expect(byHop).toEqual({ AK: ['6002', '5038'], RJW: ['5506'] })
+    expect(groups.find(g => g.nextHopCode === 'AK')!.destinations).toHaveLength(1)
+  })
+
+  it('sends Kampung Bandan trains from the stick round the side their number says', () => {
+    const groups = group({
+      lineCode: 'C',
+      stationCode: 'CUK',
+      entries: [trips('Kampung Bandan', ['5505', '5037', '6001'])]
+    })
+    const byKey = Object.fromEntries(groups.map(g => [g.key, g.destinations.flatMap(d => d.schedules.map(s => s.tripNumber))]))
+    expect(byKey).toEqual({ 'KLDB:MRI': ['5505', '5037'], 'KLDB:PSE': ['6001'] })
+  })
+})
+
+describe('rotationPath', () => {
+  it('leaves the loop through the junction for a stick terminus', async () => {
+    const { getLineGraph, rotationPath } = await import('utils/directions')
+    const topology = findTopology('KCI', 'C')!
+    const graph = getLineGraph('KCI', 'C', topology)
+    expect(rotationPath(graph, topology, 'AK', 'BKS', 'against')).toEqual(
+      ['AK', 'KPB', 'RJW', 'KMO', 'PSE', 'GST', 'KMT', 'POK', 'JNG', 'KLD', 'BUA', 'KLDB', 'CUK', 'KRI', 'BKS']
+    )
+    expect(rotationPath(graph, topology, 'CUK', 'BKS', 'along')).toBeNull()
   })
 })
 

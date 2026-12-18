@@ -14,10 +14,11 @@ export { splitStationNumber } from 'utils/station-number'
  * docs/jaklingko-wayfinding.md.
  */
 
-// SM is the MD metrics at ~2/3, keeping the ring at ≈13.5% of the diameter.
+// SM matches FDTJ's map line roundels: ring ≈14.5% of the diameter, letter
+// cap ≈36%. Thinner read as too light at this size.
 const SIZES = {
   MD: { circle: 'w-9 h-9', ring: 'border-[5px]', prefix: 'text-[8px]', num: 'text-[16px]', numCompact: 'text-[14px]', icon: 'w-[18px] h-[18px]', prefixIcon: 'w-[9px] h-[9px]' },
-  SM: { circle: 'w-6 h-6', ring: 'border-[3px]', prefix: 'text-[6px]', num: 'text-[11px]', numCompact: 'text-[9px]', icon: 'w-[12px] h-[12px]', prefixIcon: 'w-[7px] h-[7px]' }
+  SM: { circle: 'w-6 h-6', ring: 'border-[3.5px]', prefix: 'text-[6px]', num: 'text-[12.5px]', numCompact: 'text-[10px]', icon: 'w-[12px] h-[12px]', prefixIcon: 'w-[7px] h-[7px]' }
 }
 
 interface Props {
@@ -52,7 +53,7 @@ export default function LineRoundel({ code, color, mode, operator, size = 'MD', 
   return (
     <span
       className={clsx(
-        'inline-flex flex-col items-center justify-center rounded-full font-bold tabular-nums leading-none shrink-0',
+        'relative inline-flex flex-col items-center justify-center rounded-full font-bold tabular-nums leading-none shrink-0',
         // Narrow is the standard's sanctioned face when space is tight, which is
         // exactly what `compact` means here — a stacked station number or a
         // multi-character code sharing one circle.
@@ -84,11 +85,15 @@ export default function LineRoundel({ code, color, mode, operator, size = 'MD', 
           station number rendered M over 15 as the two mashed together. It never
           showed because it is harmless on a lone centred number — the only
           stacked case is `station`, which nothing passes yet. */}
-      {(station || !pictogram) && (
-        <span className={compact ? sizes.numCompact : sizes.num}>
-          {num}
-        </span>
-      )}
+      {station
+        ? <span className={sizes.numCompact}>{num}</span>
+        : !pictogram && (
+            // SVG text, centred on its cap height (0.72em in both PT Sans faces).
+            // HTML text snaps to whole pixels and sat up to 0.5px low.
+            <svg className={clsx('absolute inset-0 size-full overflow-visible', compact ? sizes.numCompact : sizes.num)}>
+              <text x="50%" y="50%" dy="0.36em" textAnchor="middle" className="fill-current">{num}</text>
+            </svg>
+          )}
     </span>
   )
 }

@@ -27,6 +27,17 @@ export interface SurfaceInsetInput {
    * readable, so only a grown column is worth moving the map for.
    */
   railCardPx?: number
+  /*
+   * Phone only: the floating station header over the top of the map, measured.
+   * Zero unless a station or line sheet is open with one (BottomSheet's
+   * `floatingHeader`).
+   */
+  headerPx?: number
+  /*
+   * Phone only: the actions docked above the sheet's top edge (BottomSheet
+   * `dock`), added to the peek so a selection is never framed behind them.
+   */
+  dockPx?: number
 }
 
 export interface SurfaceInset {
@@ -58,7 +69,9 @@ export function surfaceInset({
   panePx,
   peekFraction,
   chipPx,
-  railCardPx = 0
+  railCardPx = 0,
+  headerPx = 0,
+  dockPx = 0
 }: SurfaceInsetInput): SurfaceInset {
   if (isDesktop) {
     /*
@@ -93,6 +106,8 @@ export function surfaceInset({
       bottom: 0
     }
   }
-  if (surfaceOpen) return { left: 0, top: 0, bottom: Math.round(viewportH * peekFraction) }
+  // The floating station header (phone only) takes the top, the sheet the
+  // bottom; the station is framed in what is left between them.
+  if (surfaceOpen) return { left: 0, top: headerPx, bottom: Math.round(viewportH * peekFraction) + dockPx }
   return { left: 0, top: 0, bottom: hasPair ? chipPx : 0 }
 }

@@ -1,4 +1,5 @@
 import type { FareJourney, FareLegDeparture, FareResultLeg } from '@commute/schemas'
+import { formatClock } from 'utils/format'
 
 /*
  * Choosing a different train on one leg, and what that does to the legs after
@@ -304,4 +305,11 @@ export function leaveInLabel(departureAt: string, nowMs: number): string | null 
   if (minutes < -1) return 'Sudah berangkat'
   if (minutes <= 0) return 'Berangkat sekarang'
   return minutes < 60 ? `Berangkat ${minutes} mnt lagi` : null
+}
+
+/** A departure tile's big figure: minutes inside the hour, else the clock. */
+export function tileLead(departureAt: string, nowMs: number): { value: string, unit: 'menit' | null } {
+  const minutes = Math.floor((Date.parse(departureAt) - nowMs) / 60000)
+  if (minutes <= 0) return { value: 'Sekarang', unit: null }
+  return minutes < 60 ? { value: String(minutes), unit: 'menit' } : { value: formatClock(departureAt), unit: null }
 }

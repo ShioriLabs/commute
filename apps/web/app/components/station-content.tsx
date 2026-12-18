@@ -1,11 +1,11 @@
-import { memo, useMemo, type JSX } from 'react'
+import { memo, useMemo, type JSX, type ReactNode, useRef } from 'react'
 import { Link } from 'react-router'
 import useSWR from 'swr'
 import {
+  CalendarDotsIcon,
   ArrowSquareOutIcon,
   BabyIcon,
   BicycleIcon,
-  NavigationArrowIcon,
   BroadcastIcon,
   ElevatorIcon,
   EscalatorUpIcon,
@@ -18,14 +18,15 @@ import {
   WarningIcon,
   WheelchairIcon
 } from '@phosphor-icons/react'
-import { AMENITY_TYPES, OPERATORS, type AmenityType } from '@commute/constants'
+import { OPERATORS, type AmenityType } from '@commute/constants'
 import type { StandardResponse } from '@schema/response'
 import type { Station } from '@commute/schemas'
 import type { CompactLineGroupedTimetable } from '@commute/schemas'
 import type { Transfer, StationExit } from '@commute/schemas'
 import type { HeadwayRow } from '@commute/schemas'
-import type { StationDensity } from '@commute/schemas'
+import type { DensityRange, StationDensity } from '@commute/schemas'
 import { directionalBaseName } from 'utils/directional-stations'
+import { groupAmenities } from 'utils/amenity-groups'
 import LineCard from '~/components/line-card'
 import LastDepartures from '~/components/last-departures'
 import LineRoundel from '~/components/line-roundel'
@@ -36,17 +37,20 @@ import { currentHourRange } from '~/components/density-badge/format'
 import ExitLink from '~/components/exit-link'
 import ExitBadge from '~/components/exit-badge'
 import StationExits from '~/components/station-exits'
+import StationJumpBar, { type JumpSection } from '~/components/station-jump-bar'
+import StationActions from '~/components/station-actions'
+import { useSheetSnap } from '~/components/bottom-sheet'
 import { fetcher } from 'utils/fetcher'
 import { normalizeGroupedTimetable } from 'utils/timetable-shim'
 import { serviceDayOf } from 'utils/service-day'
 import { useNextDayTimetable } from '~/hooks/use-next-day-timetable'
-import { sortLinesForDisplay } from '~/utils/lines'
+import { deprioritizeLines, sortLinesForDisplay } from '~/utils/lines'
 import { useNetworkStatus } from '~/hooks/network'
 import { getUnservedStation } from '~/lib/unserved-stations'
 import { getRetiredStation } from '~/lib/retired-stations'
 import { useLines } from '~/hooks/use-lines'
-import { buildFareDestinationPath } from 'utils/fare-url'
 import PaneLink from '~/components/pane-stack/pane-link'
+import clsx from 'clsx'
 
 const swrConfig = {
   dedupingInterval: import.meta.env.DEV ? 0 : 60 * 60 * 1000,
@@ -58,26 +62,11 @@ const swrConfig = {
 /**
  * In memoriam block for Stasiun Bekasi Timur.
  *
- * On 27 April 2026 at ~20.57 WIB a KRL Commuter Line (PLB 5568A) struck a car
+ * On 27 April 2026 at ~20.57 WIB a KRL Commuter Line (5568A) struck a car
  * on level crossing JPL 85; the Argo Bromo Anggrek following behind could not
  * stop in time and hit the stationary KRL. Sixteen people were killed and
  * around ninety injured. Basarnas confirmed every one of the dead was a woman.
- *
- * Hard-coded by request rather than modelled as station data: this is the only
- * such block in the app, and inventing a general "memorial" schema off one
- * event would be over-engineering. If a second one is ever needed, lift this
- * into a keyed record then — do not shoehorn it into `amenities`, which is a
- * facilities inventory and renders as a list of things a station offers.
- *
- * Deliberately restrained: no icon, no colour accent, no card chrome. The
- * house voice is casual commuter Indonesian; that is wrong here, so this copy
- * is plain and factual. Widely reported that the victims were in the
- * women-only car, but the Indonesian Wikipedia account does not confirm the
- * car placement, so it is not asserted — only that all sixteen were women.
- *
- * The phrasing "sedang dalam perjalanan menuju suatu tempat" is the author's
- * and is load-bearing: they were commuters mid-journey, like whoever is
- * reading this page. Do not edit it down to a casualty count.
+ * May their memories lives.
  */
 function BekasiTimurMemorial() {
   return (
@@ -100,26 +89,16 @@ const AMENITY_ICONS: Record<AmenityType, JSX.Element> = {
   TOILET_ACCESSIBLE: (
     <div className="w-6 h-6 relative">
       <ToiletIcon weight="duotone" className="w-6 h-6" />
-      <WheelchairIcon weight="bold" className="w-4 h-4 absolute -bottom-0.5 -right-0.5 bg-blue-500 text-white p-[1px] rounded-full" />
+      <WheelchairIcon weight="bold" className="w-4 h-4 absolute -bottom-0.5 -right-0.5 bg-blue-500 text-white p-px rounded-full" />
     </div>
   ),
   CHARGING_STATION: <PlugIcon weight="duotone" className="w-6 h-6" />,
-  /*
-   * Both escalators share one glyph, the way the lift pair below does.
-   *
-   * In Jak Lingko's iconography the up and down escalator marks mean direction
-   * of travel (Eskalator Naik / Eskalator Turun — see docs/jaklingko-wayfinding.md),
-   * so spending them on paid-vs-unpaid told a rider "escalator going down" where
-   * we meant "escalator inside the gates". Phosphor has no neutral escalator, so
-   * we pick one rather than keep the pair carrying a meaning it doesn't have; the
-   * fare-zone distinction is already in the label.
-   */
   ESCALATOR_UNPAID: <EscalatorUpIcon weight="duotone" className="w-6 h-6" />,
   ESCALATOR_PAID: <EscalatorUpIcon weight="duotone" className="w-6 h-6" />,
   ELEVATOR_UNPAID: <ElevatorIcon weight="duotone" className="w-6 h-6" />,
   ELEVATOR_PAID: <ElevatorIcon weight="duotone" className="w-6 h-6" />,
   PRAYING_ROOM: <StarAndCrescentIcon weight="duotone" className="w-6 h-6 text-green-700" />,
-  PARKING: <LetterCirclePIcon weight="duotone" className="w-6 h-6 text-blue-500" />,
+  PARKING: <LetterCirclePIcon weight="duotone" className="w-6 h-6 text-blue-700" />,
   WIFI: <BroadcastIcon weight="duotone" className="w-6 h-6" />,
   BIKE_PARKING: <BicycleIcon weight="duotone" className="w-6 h-6" />,
   LOCKERS: <LockersIcon weight="duotone" className="w-6 h-6" />,
@@ -129,13 +108,25 @@ const AMENITY_ICONS: Record<AmenityType, JSX.Element> = {
 interface StationContentProps {
   operator: string
   code: string
-  // Map-only: "Petunjuk Arah" primes the map's pick-a-departure mode instead of
-  // linking to /fare. Supplied by StationSheet; the full station page leaves it
-  // unset. Must be referentially stable — it participates in the memo compare.
-  onSelectDeparture?: () => void
+  // Map-only: "Dari Sini"/"Ke Sini" pins this station as that end and primes
+  // the map to pick the other, instead of linking to /fare. Supplied by
+  // StationSheet; the full station page leaves it unset. Must be referentially
+  // stable — it participates in the memo compare.
+  onSelectDeparture?: (end: 'from' | 'to') => void
   // Map-only: makes each line card's header isolate that line instead of
   // navigating to its page. Same stability requirement as onSelectDeparture.
   onIsolateLine?: (key: string) => void
+  /*
+   * Phone map: the sheet docks OTW and the pin above itself (BottomSheet
+   * `dock`). The page's own action row, Jadwal included, fades in as the sheet
+   * is dragged toward full, where the sheet has become the station page
+   * (DockedPageRow and the docked return below).
+   */
+  dockedActions?: boolean
+  // The page draws the crowd badge under the station name itself (PageHeader).
+  densityInHeader?: boolean
+  // The desktop card floats its pills above the body (StationPillActions), so the body leaves them out.
+  actionsElsewhere?: boolean
 }
 
 export interface StationHeader {
@@ -189,29 +180,63 @@ export function useStationHeader(operator: string, code: string): UseStationData
   }
 }
 
-const StationContent = memo(function StationContent({ operator, code, onSelectDeparture, onIsolateLine }: StationContentProps) {
+/*
+ * Where a jumped-to heading lands: under the sticky header (standalone page
+ * only, else 0) plus the jump bar's own 3rem (py-2 around a 2rem chip), so it
+ * lands flush under the bar and its chip lights.
+ */
+const JUMP_TARGET = 'scroll-mt-[calc(var(--station-sticky-top,0px)+var(--jump-bar-lead,0px)+3rem)]'
+
+// The docked sheet's page row (a p-4 button): the content moves down this much, plus any gap it lacks, as the row fades in.
+const DOCKED_ROW_PX = 56
+const DOCKED_ROW_GAP_PX = 16
+
+// The page row inside a docked sheet: faded in with the sheet's rise, tappable
+// once it has settled at full. See StationContent's docked return.
+function DockedPageRow({ children }: { children: ReactNode }) {
+  const settledFull = useSheetSnap() === 'full'
+  return (
+    <div
+      className="absolute inset-x-4 top-0"
+      data-docked-page-row
+      inert={!settledFull}
+    >
+      {children}
+    </div>
+  )
+}
+
+/*
+ * This hour's crowd forecast for a station, or null. Rail only: the density
+ * model has no TransJakarta estimate (no usable departures per hour), so TJ
+ * skips the request. Shared by the content and the map's floating header,
+ * through the same URL and SWR config, so the two make one request.
+ */
+export function useStationDensity(operator: string | null, code: string | null): DensityRange | null {
+  const unserved = operator && code ? getUnservedStation(operator, code) : null
+  const day = serviceDayOf(new Date())
+  const densityUrl = useMemo(() =>
+    operator && code && operator !== 'TJ' && !unserved
+      ? new URL(`/stations/${operator}/${code}/density?day=${day}`, import.meta.env.VITE_API_BASE_URL).href
+      : null,
+  [operator, code, day, unserved]
+  )
+  const density = useSWR<StandardResponse<StationDensity>>(densityUrl, fetcher, swrConfig)
+  return currentHourRange(density.data?.data, new Date())
+}
+
+const StationContent = memo(function StationContent({ operator, code, onSelectDeparture, onIsolateLine, dockedActions, densityInHeader, actionsElsewhere }: StationContentProps) {
   const unserved = getUnservedStation(operator, code)
   const retired = getRetiredStation(operator, code)
-  // Route params are not case-normalised anywhere, so fold case here rather
-  // than let a lowercase URL silently drop the memorial.
+
   const isBekasiTimur = operator.toUpperCase() === 'KCI' && code.toUpperCase() === 'BKST'
   const stationUrl = useMemo(() =>
     new URL(`/stations/${operator}/${code}`, import.meta.env.VITE_API_BASE_URL).href,
   [operator, code]
   )
-  /*
-   * Asked for explicitly rather than left to the API, which resolves an absent
-   * `day` by calendar date: at 00:30 on a Saturday that is the SAT board, while
-   * Friday night's trains, last ones included, are still running off WD's.
-   * Recomputed per render but a plain string, so the URLs below only change
-   * when the service day actually turns over.
-   */
+
   const day = serviceDayOf(new Date())
-  /*
-   * TransJakarta publishes no timetable, only headways, so a TJ page never asks
-   * for one: the request could only 404, and the page used to hold its skeleton
-   * on that 404 before even reaching the headway it actually shows.
-   */
+
   const usesHeadway = operator === 'TJ'
   const timetableUrl = useMemo(() =>
     usesHeadway
@@ -239,28 +264,25 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
       : null,
   [operator, code, day, usesHeadway]
   )
-  /*
-   * Rail only, the mirror of headwayUrl: the density model has no TransJakarta
-   * estimate (no usable departures per hour), so TJ pages skip the request.
-   */
-  const densityUrl = useMemo(() =>
-    !usesHeadway
-      ? new URL(`/stations/${operator}/${code}/density?day=${day}`, import.meta.env.VITE_API_BASE_URL).href
-      : null,
-  [operator, code, day, usesHeadway]
-  )
 
   const station = useSWR<StandardResponse<Station>>(unserved ? null : stationUrl, fetcher, swrConfig)
   const timetable = useSWR<StandardResponse<CompactLineGroupedTimetable>>(unserved ? null : timetableUrl, fetcher, swrConfig)
   const timetableData = useMemo(() => normalizeGroupedTimetable(timetable.data?.data), [timetable.data])
+  // Thin service last (DEPRIORITIZED_LINES), for the boards and the last trains alike.
+  const orderedLines = useMemo(() => deprioritizeLines(timetableData ?? [], line => line.line, operator, code), [timetableData, operator, code])
   const nextDayLine = useNextDayTimetable(operator, code)
   const transfers = useSWR<StandardResponse<Transfer[]>>(unserved ? null : transfersUrl, fetcher, swrConfig)
   const exits = useSWR<StandardResponse<StationExit[]>>(unserved ? null : exitsUrl, fetcher, swrConfig)
   const headway = useSWR<StandardResponse<HeadwayRow[]>>(unserved ? null : headwayUrl, fetcher, swrConfig)
-  const density = useSWR<StandardResponse<StationDensity>>(unserved ? null : densityUrl, fetcher, swrConfig)
+  const densityRange = useStationDensity(operator, code)
   // Line keys on stations and transfers resolve through the dictionary.
   const { lines: resolveLines } = useLines()
   const networkStatus = useNetworkStatus()
+  // The reference sections the jump bar scrolls to. Refs rather than ids: a
+  // pane stack can mount two of these at once.
+  const facilitiesRef = useRef<HTMLElement>(null)
+  const exitsRef = useRef<HTMLDivElement>(null)
+  const integrationRef = useRef<HTMLElement>(null)
 
   if (unserved) {
     return (
@@ -270,8 +292,7 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
     )
   }
 
-  // Whichever board this page shows is the one worth waiting for.
-  if ((usesHeadway ? headway.isLoading : timetable.isLoading) || station.isLoading) {
+  if (station.isLoading) {
     return (
       <div className="px-4 pb-8 mt-2 flex flex-col gap-2 max-w-3xl mx-auto">
         <div className="animate-pulse w-full h-72 bg-slate-200 rounded-lg" />
@@ -279,40 +300,50 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
     )
   }
 
-  /*
-   * Planning a trip here has nothing to do with whether this station publishes
-   * a timetable — TransJakarta publishes none at all, and its haltes are
-   * exactly the ones a rider is most likely to be heading to. So this is built
-   * once and rendered beside the schedule when there is one, and on its own
-   * when there isn't.
-   *
-   * In the map sheet it primes departure picking on the map; on the full page
-   * it deep-links to /fare with this station as the destination. Built from the
-   * API id, not the route params — params are not case-normalised (see the
-   * Bekasi Timur fold above) and the id is canonical.
-   */
-  const otwButton = (() => {
-    const buttonClass = 'flex flex-row gap-2 justify-center bg-[#F55875] text-white font-bold p-4 rounded-xl text-center w-full text-sm cursor-pointer'
-    if (onSelectDeparture) {
-      return (
-        <button type="button" onClick={onSelectDeparture} className={buttonClass}>
-          <NavigationArrowIcon className="w-5 h-5" weight="bold" mirrored aria-hidden />
-          OTW Ke Sini
-        </button>
-      )
-    }
-    const farePath = buildFareDestinationPath(station.data?.data?.id)
-    if (!farePath) return null
-    return (
-      <Link to={farePath} className={buttonClass}>
-        <NavigationArrowIcon className="w-5 h-5" weight="bold" mirrored aria-hidden />
-        OTW Ke Sini
-      </Link>
-    )
-  })()
+  // OTW and the pin (StationActions). Docked above the map's bottom sheet on
+  // a phone, where the sheet passes `dockedActions` and draws them itself;
+  // inline everywhere else. Built from the API id, not the route params, which
+  // are not case-normalised (see the Bekasi Timur fold above).
+  const stationId = station.data?.data?.id
 
-  return (
-    <div className="flex flex-col max-w-3xl mx-auto pb-8 px-4 mt-4">
+  // The page's action row, per board: with Jadwal beside a timetable, OTW alone
+  // over a TJ halte's frequencies, none where neither loaded.
+  const timetableActions = actionsElsewhere
+    ? null
+    : <StationPillActions operator={operator} code={code} stationId={stationId} onSelectDeparture={onSelectDeparture} />
+  const headwayActions = actionsElsewhere ? null : <StationActions stationId={stationId} onSelectDeparture={onSelectDeparture} save={false} />
+  const pageActions = timetableData?.length ? timetableActions : usesHeadway ? headwayActions : null
+
+  // The actions need only the station, so they show while the board loads,
+  // laid out as the loaded branches lay them out.
+  if (usesHeadway ? headway.isLoading : timetable.isLoading) {
+    return (
+      <div className="flex flex-col max-w-3xl mx-auto pb-8 px-4 mt-4">
+        {usesHeadway
+          ? (dockedActions || !headwayActions ? null : <div className="mb-4">{headwayActions}</div>)
+          : (
+              <>
+                {dockedActions || densityInHeader ? null : <DensityBadge range={densityRange} />}
+                {dockedActions ? null : timetableActions}
+              </>
+            )}
+        <div className={clsx('animate-pulse w-full h-72 bg-slate-200 rounded-lg', !usesHeadway && 'mt-4')} />
+      </div>
+    )
+  }
+
+  const amenityGroups = groupAmenities(station.data?.data?.amenities ?? [])
+
+  // Only the sections that render: exits and transfers are absent at most
+  // stations, and a chip that scrolls nowhere is worse than none.
+  const jumpSections: JumpSection[] = [
+    { key: 'facilities', label: 'Fasilitas', ref: facilitiesRef },
+    ...(exits.data?.data?.length ? [{ key: 'exits', label: 'Pintu Keluar', ref: exitsRef }] : []),
+    ...(transfers.data?.data?.length ? [{ key: 'integration', label: 'Integrasi', ref: integrationRef }] : [])
+  ]
+
+  const body = (
+    <>
       {/*
         * Retired-station notice. Sits above everything because it reframes the
         * whole page: the name, lines and facilities below are all still true of
@@ -346,84 +377,111 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
                   Kamu sedang offline, data mungkin tidak up-to-date
                 </div>
               )}
-              <DensityBadge range={currentHourRange(density.data?.data, new Date())} />
-              <div className="flex flex-row gap-2">
-                {otwButton}
-                <PaneLink
-                  pane={{ kind: 'timetable', operator, code }}
-                  className="flex flex-row gap-2 justify-center bg-slate-200 text-brand font-bold p-4 rounded-xl text-center w-full text-sm"
-                >
-                  Jadwal Lengkap
-                </PaneLink>
-              </div>
+              {/* Docked on the phone map and on the station page, the badge
+                  lives under the station's name in the header instead. */}
+              {dockedActions || densityInHeader ? null : <DensityBadge range={densityRange} />}
+              {dockedActions ? null : timetableActions}
               <ul className="flex flex-col gap-2 mt-4">
-                {timetableData.map(line => (
-                  <LineCard key={line.line} line={line} operator={operator} onIsolateLine={onIsolateLine} nextDayLine={nextDayLine(line)} />
+                {orderedLines.map(line => (
+                  <LineCard key={line.line} line={line} operator={operator} onIsolateLine={onIsolateLine} nextDayLine={nextDayLine(line)} stationCode={code.toUpperCase()} />
                 ))}
               </ul>
-              <LastDepartures timetable={timetableData} />
+              <LastDepartures timetable={orderedLines} />
             </>
           )
         }
 
-        /*
-         * TransJakarta publishes no timetable: surface its headways, not a load
-         * error. The station is fully routable, so it keeps the OTW button: a
-         * missing schedule is a fact about the operator, not a reason to
-         * withhold trip planning.
-         *
-         * Checked before the offline branch so cached headways still show
-         * offline, and the skeleton above already waited for them, so "Jadwal
-         * Tidak Tersedia" only appears once the halte truly has none.
-         */
         if (usesHeadway) {
           const frequencies = headway.data?.data ?? []
           if (frequencies.length === 0 && headway.error) {
-            // No OTW button here: "we could not load this halte" means the fare
-            // lookup it leads to would likely fail the same way.
             return networkStatus === 'OFFLINE'
               ? <EmptyState mode="OFFLINE" onRetry={() => headway.mutate()} />
               : <EmptyState mode="ERROR" onRetry={() => headway.mutate()} />
           }
+          // OTW leads, as it does above a timetable: it is the one action here,
+          // and the frequency list can run long enough to push it off screen.
           return (
             <>
+              {dockedActions || !headwayActions ? null : <div className="mb-4">{headwayActions}</div>}
               {frequencies.length > 0
                 ? <FrequencyList rows={frequencies} />
                 : <EmptyState mode="NO_SCHEDULE" />}
-              {otwButton && <div className="flex flex-row gap-2 mt-4">{otwButton}</div>}
             </>
           )
         }
         if (networkStatus === 'OFFLINE') return <EmptyState mode="OFFLINE" onRetry={() => timetable.mutate()} />
         if (timetable.error) return <EmptyState mode="ERROR" onRetry={() => timetable.mutate()} />
-        // A retired station has no schedule BY DEFINITION, and the banner above
-        // has already said so in plain words. "Jadwal Tidak Tersedia" under it
-        // would read as a load failure and invite a pointless retry.
+
         if (retired) return null
         return <EmptyState mode="NO_DATA" />
       })()}
       {isBekasiTimur && <BekasiTimurMemorial />}
-      <section className="mt-8">
+      <StationJumpBar sections={jumpSections} />
+      {/* Under the jump bar, mt-2 on top of the bar's own py-2 makes the same
+          4-unit gap as heading to grid below. Without a bar it keeps the
+          ordinary section spacing. */}
+      <section ref={facilitiesRef} className={clsx(jumpSections.length < 2 ? 'mt-8' : 'mt-2', JUMP_TARGET)}>
         <h2 className="font-semibold text-lg px-4">Fasilitas</h2>
-        {station.data?.data?.amenities?.length
+        {amenityGroups.length
           ? (
-              <ul className="flex flex-col gap-2 mt-4">
-                {station.data.data.amenities.map(amenity => (
-                  <li key={amenity.type} className="flex items-center px-4 py-2 gap-2">
-                    <span className="font-bold gap-2 flex flex-row items-center">
-                      {AMENITY_ICONS[amenity.type]}
-                      {AMENITY_TYPES[amenity.type]}
+              /* Icon over name, two columns to fit twice the list on screen.
+                 Variants fold into one tile (Toilet + Aksesibel, Lift + its
+                 areas; see utils/amenity-groups.ts). "Tersedia" is dropped,
+                 since being listed already says so.
+
+                 One bordered block rather than separate tiles: the 1px gap over
+                 the container's colour draws the inner lines, and an odd count
+                 gets a blank cell so the last row doesn't show a grey hole. */
+              <ul className="grid grid-cols-2 gap-px mt-4 rounded-xl overflow-hidden border border-slate-200 bg-slate-200">
+                {amenityGroups.map(group => (
+                  /* min-h: a cell with one line of description, measured
+                     (110px), so a row of bare names doesn't sit squatter than
+                     its neighbours and the grid keeps an even rhythm. */
+                  <li key={group.key} className="flex flex-col gap-2 p-4 min-h-[6.875rem] bg-white">
+                    {AMENITY_ICONS[group.iconType]}
+                    <span className="flex flex-col gap-0.5">
+                      <span className="font-bold leading-tight">{group.name}</span>
+                      {/* Each variant as key over value: its label in the
+                          heavier weight (with the wheelchair mark when
+                          accessible), its own qualifier under it. Separate
+                          lines, so a long qualifier wraps on its own instead
+                          of breaking up the label. The plain variant has no
+                          label, so only its qualifier shows, if any. */}
+                      {group.variants.map((variant, index) => (variant.label || variant.text
+                        ? (
+                            <span key={index} className="flex flex-col text-sm mt-1 first:mt-0.5">
+                              {variant.label
+                                ? (
+                                    <span className="font-semibold text-slate-700">
+                                      {variant.accessible
+                                        ? <WheelchairIcon weight="bold" className="inline w-3.5 h-3.5 me-1 align-[-2px] text-blue-700" aria-hidden />
+                                        : null}
+                                      {variant.label}
+                                    </span>
+                                  )
+                                : null}
+                              {variant.text ? <span className="text-slate-600">{variant.text}</span> : null}
+                            </span>
+                          )
+                        : null))}
                     </span>
-                    <span className="ml-auto text-gray-600">{amenity.text || 'Tersedia'}</span>
                   </li>
                 ))}
+                {amenityGroups.length % 2 === 1
+                  ? <li aria-hidden className="bg-white" />
+                  : null}
               </ul>
             )
           : (
               <p className="mt-4 px-4 text-gray-600">Tidak ada data fasilitas untuk stasiun ini</p>
             )}
       </section>
-      <StationExits exits={exits.data?.data} />
+      {/* The wrapper is the jump target, but StationExits' own section carries
+          mt-8 inside it, so it lands 2rem shorter to put that heading where
+          the other sections' headings land. */}
+      <div ref={exitsRef} className="scroll-mt-[calc(var(--station-sticky-top,0px)+1rem)]">
+        <StationExits exits={exits.data?.data} />
+      </div>
       {/* Outside the timetable branch on purpose: TJ stops have no timetable
           but still deserve a way to the physical halte. */}
       {station.data?.data?.latitude && station.data.data.longitude
@@ -443,15 +501,15 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
         : null}
       {transfers.data?.data?.length
         ? (
-            <section className="mt-8">
+            <section ref={integrationRef} className={clsx('mt-8', JUMP_TARGET)}>
               <h2 className="font-semibold text-lg px-4">Integrasi</h2>
               <ul className="flex flex-col gap-4 mt-4">
                 {transfers.data.data.map(transfer => (
                   <li key={transfer.id} className="flex flex-col px-4">
                     <div className="flex flex-col">
-                      <span className="font-semibold flex items-center">
-                        {transfer.toStation.name}
-                        <span className="text-gray-600 flex flex-row items-center ml-2">
+                      <span className="font-semibold flex items-start justify-between gap-3">
+                        <span className="min-w-0">{transfer.toStation.name}</span>
+                        <span className="text-gray-600 flex flex-row items-center h-lh shrink-0">
                           <PersonSimpleWalkIcon weight="bold" className="w-4 h-4" aria-label="Jarak transit" />
                           &nbsp;
                           {transfer.distanceM}
@@ -498,20 +556,20 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
                     </div>
                     {transfer.fromExit || (transfer.dataType === 'INTERNAL' && transfer.toExit)
                       ? (
-                          <p className="flex flex-row items-center gap-1.5 text-gray-600 mt-1">
+                          <p className="text-gray-600 mt-1">
                             {transfer.fromExit
                               ? (
                                   <>
-                                    <span>Keluar lewat pintu</span>
-                                    <ExitBadge code={transfer.fromExit.ref} />
+                                    {'Keluar lewat pintu '}
+                                    <ExitBadge code={transfer.fromExit.ref} className="align-middle" />
                                   </>
                                 )
                               : null}
                             {transfer.dataType === 'INTERNAL' && transfer.toExit
                               ? (
                                   <>
-                                    <span>{transfer.fromExit ? '· masuk lewat pintu' : 'Masuk lewat pintu'}</span>
-                                    <ExitBadge code={transfer.toExit.ref} />
+                                    {transfer.fromExit ? ', lalu masuk lewat pintu ' : 'Masuk lewat pintu '}
+                                    <ExitBadge code={transfer.toExit.ref} className="align-middle" />
                                   </>
                                 )
                               : null}
@@ -529,13 +587,90 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
             </section>
           )
         : null}
+    </>
+  )
+
+  if (!dockedActions || !pageActions) {
+    return <div className="flex flex-col max-w-3xl mx-auto pb-8 px-4 mt-4">{body}</div>
+  }
+
+  /*
+   * Docked on the phone map, the sheet morphs into the station page as it is
+   * dragged up (BottomSheet's --sheet-progress, 0 at peek to 1 at full): the
+   * docked pills fade out above while the page's own row fades in here, and
+   * everything under it moves down to make room, all with the finger.
+   *
+   * Transform and opacity only. The row takes no space (absolute) and the
+   * content is TRANSLATED down rather than pushed, so nothing reflows per
+   * frame: the sheet's one rule. Two consequences, both handled:
+   * - a translated list still scrolls as if it had not moved, so a spacer of
+   *   the same height at the foot keeps its last stretch reachable at full
+   * - the jump bar is sticky inside the moved content, and sticky works in
+   *   layout terms, so it would pin that much lower too; its own offset
+   *   (--jump-bar-top) is shifted back by the same amount to cancel it. The
+   *   jump targets are left alone: scrollIntoView measures the translated
+   *   position already
+   *
+   * The row only takes taps once the sheet has settled at full: below that it
+   * is too faint to be what the rider meant to press.
+   */
+  // The card list's own mt-4 already is the gap under the row; the headway list has none.
+  const rowShift = DOCKED_ROW_PX + (timetableData?.length ? 0 : DOCKED_ROW_GAP_PX)
+  return (
+    <div className="relative flex flex-col max-w-3xl mx-auto pb-8 px-4 mt-4">
+      <DockedPageRow>{pageActions}</DockedPageRow>
+      <div
+        className="flex flex-col"
+        style={{
+          'translate': `0 calc(var(--sheet-progress, 0) * ${rowShift}px)`,
+          '--jump-bar-top': `calc(var(--station-sticky-top, 0px) - var(--sheet-progress, 0) * ${rowShift}px)`
+        } as React.CSSProperties}
+      >
+        {body}
+      </div>
+      <div aria-hidden style={{ height: rowShift }} />
     </div>
   )
 })
 
-// Memoized: the parent (StationSheet) re-renders on every snap change, but
-// this subtree only depends on operator + code. Without memo, each re-render
-// reconciles the whole timetable/amenity tree (~67ms) and freezes the sheet
-// at the release position for several frames before the snap animation can
-// start.
 export default StationContent
+
+// The desktop card's pills: OTW, Jadwal (a timetable station's) and the pin. TJ haltes show frequencies, so no Jadwal.
+export function StationPillActions({ operator, code, stationId, onSelectDeparture }: {
+  operator: string
+  code: string
+  stationId: string | undefined
+  onSelectDeparture?: (end: 'from' | 'to') => void
+}) {
+  if (operator === 'TJ') return <StationActions stationId={stationId} onSelectDeparture={onSelectDeparture} save={false} variant="pill" />
+  return (
+    <StationActions
+      stationId={stationId}
+      onSelectDeparture={onSelectDeparture}
+      variant="pill"
+      extra={<JadwalLink operator={operator} code={code} />}
+    />
+  )
+}
+
+// A timetable station's Jadwal: labelled in the row, an icon-only pill beside the pin in the phone's dock.
+export function JadwalLink({ operator, code, docked = false }: { operator: string, code: string, docked?: boolean }) {
+  if (operator === 'TJ') return null
+  return (
+    <PaneLink
+      pane={{ kind: 'timetable', operator, code }}
+      data-dock-morph={docked ? undefined : 'jadwal'}
+      data-dock-jadwal={docked ? '' : undefined}
+      aria-label={docked ? 'Jadwal' : undefined}
+      className={clsx(
+        'shrink-0 flex flex-row items-center justify-center bg-white text-slate-700 font-bold text-sm',
+        // Docked, no gap: the label is folded away until the sheet's morph unfolds it (app.css).
+        !docked && 'gap-2',
+        docked ? 'p-3 inset-ring-1 inset-ring-black/5 shadow-lg' : 'px-5 inset-ring-1 inset-ring-black/10 shadow-sm'
+      )}
+    >
+      <CalendarDotsIcon weight="bold" className={docked ? 'w-6 h-6' : 'w-5 h-5'} aria-hidden />
+      {docked ? <span data-dock-label aria-hidden className="overflow-hidden whitespace-nowrap">Jadwal</span> : 'Jadwal'}
+    </PaneLink>
+  )
+}

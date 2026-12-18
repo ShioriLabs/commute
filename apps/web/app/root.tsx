@@ -29,6 +29,21 @@ declare global {
   }
 }
 
+/*
+ * Shell defaults. Title and description live here, not as static tags in
+ * <head>: a route's meta() replaces this one, while a static tag stayed in the
+ * page next to it. Every page then carried "Aplikasi Jadwal Kereta…" as its
+ * first description and a stray second <title>, and Google, which indexes the
+ * rendered page, quoted UI text as the snippet instead. The prerendered shell
+ * still gets exactly one of each, which the crawler middleware rewrites.
+ */
+export function meta() {
+  return [
+    { title: SITE_TITLE },
+    { name: 'description', content: SITE_DESCRIPTION }
+  ]
+}
+
 export const links: Route.LinksFunction = () => [
   { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
   {
@@ -140,8 +155,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {/* Site identity comes from app/lib/build-mode.ts so the lite bundle can
             carry its own origin and title. The constants fold at build time, so
             the production shell prerenders these exactly as it always has. */}
-        <title>{SITE_TITLE}</title>
-        <meta name="description" content={SITE_DESCRIPTION} />
         <meta name="keywords" content="commute, jadwal kereta, kereta api, krl, jakarta, indonesia, lrt, mrt, commuter line, lrt jabodebek, mrt jakarta, lrt jakarta" />
         <meta property="og:title" content={SITE_TITLE} />
         <meta property="og:description" content={SITE_DESCRIPTION} />

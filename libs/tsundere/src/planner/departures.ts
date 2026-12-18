@@ -38,7 +38,7 @@ import {
 } from './crossing'
 import { GATED_TRANSFER_WALK_M, PAID_ZONE_TRANSFER_WALK_M } from './plan'
 import { DAY_S } from './service-hours'
-import { nextTrip, tripsFrom, type IndexedPattern, type Trip, type TripIndex } from './trips'
+import { nextTrip, tripsFrom, type IndexedPattern, type ThroughTrip, type Trip, type TripIndex } from './trips'
 
 /**
  * Walking pace for the gap between two legs, in metres per second.
@@ -93,6 +93,62 @@ const MIN_CHANGE_S = 60
  */
 const TIMED_CHANGE_WALK_M: Readonly<Record<string, number>> = {
   'KCI-SUD>LRTJBDB-DKA': 576
+}
+
+/*
+ * One flight of stairs to or from a concourse, as level metres at AVERAGE pace
+ * (~45 s). The climb alone is ~20-25 s for a ~6 m rise (NFPA 130: 0.25 m/s
+ * vertical; Fruin: ~0.57 m/s ascending free flow); the rest is the queue at
+ * the foot of packed stairs and escalators, which dominates at Jatinegara and
+ * Manggarai.
+ */
+const STAIR_FLIGHT_M = 55
+
+/*
+ * Stations split into zones a change between costs a walk across, metres at
+ * AVERAGE pace. A train's zone comes from its line, else from its platform
+ * (PLATFORM_CODES). Measured on the map, not timed.
+ */
+interface StationZones {
+  byLine?: Readonly<Record<string, string>>
+  byPlatform?: Readonly<Record<string, string>>
+  crossM: number
+}
+const STATION_ZONES: Readonly<Record<string, StationZones>> = {
+  // Platforms 1/2 and 5/6: 120 m centre to centre, up to the concourse and down.
+  'KCI-JNG': {
+    byPlatform: { 1: 'MANGGARAI', 2: 'MANGGARAI', 5: 'SENEN', 6: 'SENEN' },
+    crossM: 120 + 2 * STAIR_FLIGHT_M
+  },
+  // C on floor 1, B on floor 3. Horizontal distance PLACEHOLDER (the in-station 100 m).
+  'KCI-MRI': {
+    byLine: { C: 'FLOOR_1', B: 'FLOOR_3' },
+    crossM: PAID_ZONE_TRANSFER_WALK_M + 2 * STAIR_FLIGHT_M
+  }
+}
+
+/** Which zone of `stationId` a train on `lineCode` uses, or undefined when unknown. */
+const zoneOf = (stationId: string, lineCode: string, platform: string | undefined): string | undefined => {
+  const zones = STATION_ZONES[stationId]
+  if (!zones) return undefined
+  return zones.byLine?.[lineCode] ?? (platform === undefined ? undefined : zones.byPlatform?.[platform])
+}
+
+/** Key into `ResolveDeparturesOptions.platforms`; `prevStationId` for platforms that depend on it. */
+export const platformKey = (stationId: string, lineCode: string, nextStationId: string, prevStationId?: string) =>
+  `${stationId}:${lineCode}:${nextStationId}${prevStationId === undefined ? '' : `<${prevStationId}`}`
+
+/** A train's platform: keyed by where it came from first, then by where it goes. */
+export const platformOf = (
+  platforms: ReadonlyMap<string, string> | undefined,
+  stationId: string,
+  lineCode: string,
+  nextStationId: string | undefined,
+  prevStationId?: string
+): string | undefined => {
+  if (!platforms || nextStationId === undefined) return undefined
+  return (prevStationId === undefined ? undefined : platforms.get(platformKey(stationId, lineCode, nextStationId, prevStationId)))
+    ?? platforms.get(platformKey(stationId, lineCode, nextStationId))
 }
 
 /*
@@ -156,6 +212,8 @@ export interface LegTiming {
   changeBeforeS?: number
   /** Where that vehicle is signed for, when the feed says. See Trip.headsign. */
   headsign?: string
+  /** See LegDeparture.continuesAs. */
+  continuesAs?: { stationId: string, tripId: string }
   /**
    * The line the boarded trip runs on. Usually the leg's own, but on a trunk
    * two lines share it can be the other one — see candidatePatterns.
@@ -212,6 +270,8 @@ export interface LegDeparture {
   /** The line the trip runs on, which on a shared trunk may not be the leg's. */
   lineCode: string
   headsign?: string
+  /** The train changes number at `stationId` and runs on as `tripId`; riders stay on. */
+  continuesAs?: { stationId: string, tripId: string }
   /**
    * The latest the previous timed ride can arrive and still make this train,
    * on the same scale as `arrivalS`. Present only behind a level crossing,
@@ -263,6 +323,11 @@ export interface ResolveDeparturesOptions {
    * are untimed. Only estimateJourney passes it.
    */
   estimateUntimed?: (leg: Extract<RouteLeg, { type: 'RIDE' }>, atS: number) => { waitS: number, rideS: number } | null
+  /**
+   * The platform a train uses, keyed by `platformKey(station, line, next stop[, previous stop])`.
+   * Field data, so most stations are absent; absent never means "different".
+   */
+  platforms?: ReadonlyMap<string, string>
 }
 
 /*
@@ -309,8 +374,86 @@ function candidatePatterns(
 ): IndexedPattern[] {
   const gated = (line: string) => gatedLines?.has(line) ?? false
   const legGated = gated(leg.lineCode)
-  return (trips.byStop.get(leg.stationIds[0]!) ?? []).filter(pattern =>
+  const direct = (trips.byStop.get(leg.stationIds[0]!) ?? []).filter(pattern =>
     pattern.lineCode === leg.lineCode || (!legGated && !gated(pattern.lineCode)))
+  if (legGated || trips.continuationStations.size === 0) return direct
+  const through = throughPattern(trips, leg.stationIds)
+  return through ? [...direct, through] : direct
+}
+
+/*
+ * Trains that change number partway along the leg and carry on (Full Racket at
+ * Kampung Bandan), as one pattern over exactly the leg's stops. Built per leg,
+ * never stored: a joined run can pass a station twice round a loop, which a
+ * stored pattern's stopIndex cannot hold, while the leg's own stops never repeat.
+ *
+ * Each joined trip keeps the first trip's id (what the rider boards), the second
+ * trip's headsign (where the train really goes), and the hand-over in
+ * `continuesAs`. No change time is charged: nobody gets off.
+ */
+const throughCache = new WeakMap<TripIndex, Map<string, IndexedPattern | null>>()
+
+function throughPattern(trips: TripIndex, stationIds: readonly string[]): IndexedPattern | null {
+  let cache = throughCache.get(trips)
+  if (!cache) {
+    cache = new Map()
+    throughCache.set(trips, cache)
+  }
+  const key = stationIds.join('>')
+  const cached = cache.get(key)
+  if (cached !== undefined) return cached
+
+  const joined: ThroughTrip[] = []
+  let lineCode: string | undefined
+  for (let j = 1; j < stationIds.length - 1; j++) {
+    const changeAt = stationIds[j]!
+    if (!trips.continuationStations.has(changeAt)) continue
+    const head = stationIds.slice(0, j + 1)
+    const tail = stationIds.slice(j)
+    for (const pattern of trips.byStop.get(stationIds[0]!) ?? []) {
+      const board = boardingIndexFor(pattern, head)
+      if (board < 0) continue
+      for (const first of pattern.trips) {
+        const next = trips.continuations.get(first.id)
+        if (!next || next.stationId !== changeAt) continue
+        for (const { pattern: onward, trip: second } of trips.continuationTargets.get(next.toTripId) ?? []) {
+          const from = boardingIndexFor(onward, tail)
+          if (from < 0) continue
+          const dayMask = first.dayMask & second.dayMask
+          const handOverS = alightTimeOf(first, board + j)
+          if (dayMask === 0 || second.departuresS[from]! < handOverS) continue
+          const departuresS = [
+            ...first.departuresS.slice(board, board + j),
+            ...second.departuresS.slice(from, from + tail.length)
+          ]
+          const arrivalsS = stationIds.map((_, i) => (i === 0
+            ? first.departuresS[board]!
+            : i <= j ? alightTimeOf(first, board + i) : alightTimeOf(second, from + i - j)))
+          const headsign = second.headsign ?? first.headsign
+          joined.push({
+            id: first.id,
+            dayMask,
+            departuresS,
+            arrivalsS,
+            ...(headsign === undefined ? {} : { headsign }),
+            continuesAs: { stationId: changeAt, tripId: second.id }
+          })
+          lineCode ??= pattern.lineCode
+        }
+      }
+    }
+  }
+
+  const result: IndexedPattern | null = joined.length === 0 || lineCode === undefined
+    ? null
+    : {
+        lineCode,
+        stationIds: [...stationIds],
+        trips: joined.sort((a, b) => a.departuresS[0]! - b.departuresS[0]!),
+        stopIndex: new Map(stationIds.map((id, i) => [id, i]))
+      }
+  cache.set(key, result)
+  return result
 }
 
 /*
@@ -341,7 +484,8 @@ const departureOn = (
   arrivalS: alightTimeOf(trip, boardIndex + stopCount - 1),
   tripId: trip.id,
   lineCode,
-  ...(trip.headsign === undefined ? {} : { headsign: trip.headsign })
+  ...(trip.headsign === undefined ? {} : { headsign: trip.headsign }),
+  ...('continuesAs' in trip ? { continuesAs: (trip as ThroughTrip).continuesAs } : {})
 })
 
 /*
@@ -510,7 +654,7 @@ function earlierDepartures(
 export function resolveDepartures(
   legs: readonly RouteLeg[],
   trips: TripIndex,
-  { departureS, dayMask, walking = 'AVERAGE', gatedLines, upcomingPerLeg = 1, earlierWithinS = 0, estimateUntimed }: ResolveDeparturesOptions
+  { departureS, dayMask, walking = 'AVERAGE', gatedLines, upcomingPerLeg = 1, earlierWithinS = 0, estimateUntimed, platforms }: ResolveDeparturesOptions
 ): (LegTiming | null)[] {
   const timings: (LegTiming | null)[] = []
   let clockS: number | null = departureS
@@ -531,6 +675,8 @@ export function resolveDepartures(
   let earliestListedArrivalS: number | null = null
   // The level crossing the last transfer landed the rider in front of, for the next ride only.
   let crossingAhead: LevelCrossing | null = null
+  // The station zone the last timed ride arrived in, when known (STATION_ZONES).
+  let arrivedZone: string | undefined
 
   for (const leg of legs) {
     if (leg.type === 'TRANSFER') {
@@ -570,7 +716,16 @@ export function resolveDepartures(
      * charged, and without it the rider "catches" a train leaving the instant
      * they step off the last one.
      */
-    if (rodePrevious) clockS += changeSecondsAt(paceMs, crossesGate)
+    if (rodePrevious) {
+      const change = changeSecondsAt(paceMs, crossesGate)
+      // Changing zones costs the walk across the station, if longer.
+      const station = leg.stationIds[0]!
+      const boardZone = zoneOf(station, leg.lineCode, platformOf(platforms, station, leg.lineCode, leg.stationIds[1]))
+      const crossS = arrivedZone !== undefined && boardZone !== undefined && arrivedZone !== boardZone
+        ? walkSecondsAt(STATION_ZONES[station]!.crossM, paceMs)
+        : 0
+      clockS += Math.max(change, crossS)
+    }
     // A plain number for the closures below, which TypeScript cannot narrow the loop's `clockS` into.
     const readyS: number = clockS
 
@@ -584,7 +739,7 @@ export function resolveDepartures(
       ? crossingGate(trips, crossing, dayMask, paceMs, lastArrivalS === null ? null : readyS - lastArrivalS)
       : undefined
 
-    let best: { trip: Trip, boardIndex: number, departure: LegDeparture, cutoff?: CrossingCutoff } | null = null
+    let best: { trip: Trip, pattern: IndexedPattern, boardIndex: number, departure: LegDeparture, cutoff?: CrossingCutoff } | null = null
     for (const pattern of candidatePatterns(trips, leg, gatedLines)) {
       const board = boardingIndexFor(pattern, leg.stationIds)
       if (board < 0) continue
@@ -606,7 +761,7 @@ export function resolveDepartures(
        * already established both go far enough.
        */
       if (best === null || departure.departureS < best.departure.departureS) {
-        best = { trip, boardIndex: board, departure, ...(cutoff ? { cutoff } : {}) }
+        best = { trip, pattern, boardIndex: board, departure, ...(cutoff ? { cutoff } : {}) }
       }
     }
 
@@ -633,13 +788,19 @@ export function resolveDepartures(
       clockS = alightS
       lastArrivalS = alightS
       lastListedArrivalS = alightS
+      arrivedZone = undefined
       // An estimate has no earlier trains to connect from.
       earliestListedArrivalS = alightS
       rodePrevious = true
       continue
     }
 
-    const { trip, boardIndex, departure, cutoff } = best
+    const { trip, pattern, boardIndex, departure, cutoff } = best
+    // Platforms are keyed on where the train goes next, as the platform table is.
+    const alightAt = leg.stationIds.at(-1)!
+    const trainNext = pattern.stationIds[boardIndex + leg.stationIds.length]
+    arrivedZone = zoneOf(alightAt, departure.lineCode,
+      platformOf(platforms, alightAt, departure.lineCode, trainNext, leg.stationIds.at(-2)))
     /*
      * The previous leg's last listed train, plus the same change this leg was
      * boarded after. Nothing before the first ride, which has no list to cover.

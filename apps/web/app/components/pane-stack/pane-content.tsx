@@ -1,12 +1,15 @@
-import { ArrowLeftIcon, XIcon } from '@phosphor-icons/react'
-import SidePane from '../side-pane'
-import StationContent, { useStationHeader } from '../station-content'
+import { useContext } from 'react'
+import { XIcon } from '@phosphor-icons/react'
+import SidePane, { PaneBackButton, RailYieldedContext } from '../side-pane'
+import StationContent, { StationPillActions, useStationHeader } from '../station-content'
+import { useStationLines } from '../station-roundels'
 import { StationPaneHeader } from '../station-sheet'
 import TimetableContent from '../timetable-content'
-import LineContent from '../line-content'
+import LineContent, { useLineColour } from '../line-content'
 import { LinePaneHeader } from '../line-sheet'
 import { useDeckSlot } from './context'
 import type { PaneDescriptor } from './model'
+import { SheetTitleSkeleton } from '../skeletons'
 
 interface PaneCardProps {
   pane: PaneDescriptor
@@ -25,14 +28,38 @@ interface PaneCardProps {
  * through the animated close it registers with the slot, and the entry is
  * removed only once `onClose` reports the exit finished.
  */
-export default function PaneCard({ pane, onClose }: PaneCardProps) {
+export default function PaneCard(props: PaneCardProps) {
+  return props.pane.kind === 'line' ? <LinePaneCard {...props} /> : <StationPaneCard {...props} />
+}
+
+// Stacked cards float like the base card: the aura takes the line's colour, or the station's lines'.
+function LinePaneCard(props: PaneCardProps) {
+  const lineColour = useLineColour(props.pane.operator, props.pane.code)
+  return <PaneFrame {...props} lineColour={lineColour} tints={lineColour ? [lineColour] : []} />
+}
+
+function StationPaneCard(props: PaneCardProps) {
+  const { header } = useStationHeader(props.pane.operator, props.pane.code)
+  const lines = useStationLines(props.pane.operator, props.pane.code, header.lines)
+  return <PaneFrame {...props} lineColour={null} tints={lines.map(line => line.colorCode)} />
+}
+
+function PaneFrame({ pane, onClose, lineColour, tints }: PaneCardProps & { lineColour: string | null, tints: string[] }) {
   const slot = useDeckSlot()
+  const floating = useContext(RailYieldedContext)
 
   return (
     <SidePane
       open
       onClose={onClose}
       ariaLabel={PANE_LABEL[pane.kind]}
+      headerTint={lineColour ?? undefined}
+      floatingHeader={{ tints }}
+      dock={floating && pane.kind === 'station'
+        ? <StationPillActions operator={pane.operator} code={pane.code} stationId={`${pane.operator}-${pane.code}`} />
+        : undefined}
+      // The station header's tint fades into the body; a rule would cut it.
+      headerDivider={pane.kind !== 'station'}
       header={() => {
         if (pane.kind === 'timetable') {
           return (
@@ -65,7 +92,7 @@ export default function PaneCard({ pane, onClose }: PaneCardProps) {
       }}
     >
       {ready => (ready
-        ? <PaneBody pane={pane} />
+        ? <PaneBody pane={pane} actionsElsewhere={floating} />
         : (
             <div className="px-4 pt-4 flex flex-col gap-2 max-w-3xl mx-auto">
               <div className="animate-pulse w-full h-32 bg-slate-200 rounded-lg" />
@@ -81,22 +108,20 @@ const PANE_LABEL: Record<PaneDescriptor['kind'], string> = {
   line: 'Detail lin'
 }
 
-function PaneBody({ pane }: { pane: PaneDescriptor }) {
+function PaneBody({ pane, actionsElsewhere }: { pane: PaneDescriptor, actionsElsewhere: boolean }) {
   if (pane.kind === 'line') {
     return <LineContent operator={pane.operator} code={pane.code} />
   }
   if (pane.kind === 'timetable') {
     return (
-      // TimetableContent's section headers stick at `top-24`, the offset of the
-      // standalone page's tall sticky header. In a card the scroll container is
-      // the card body and there is nothing above them, so override it to 0 —
-      // the standalone page keeps the 6rem fallback.
+      // The direction tabs stick below the standalone page's 6rem header; nothing sits above them in a card.
       <div style={{ '--timetable-sticky-top': '0px' } as React.CSSProperties}>
         <TimetableContent operator={pane.operator} code={pane.code} />
       </div>
     )
   }
-  return <StationContent operator={pane.operator} code={pane.code} />
+  // Same header as the base card (StationPaneHeader), so the same body flags.
+  return <StationContent operator={pane.operator} code={pane.code} densityInHeader actionsElsewhere={actionsElsewhere} />
 }
 
 interface TimetablePaneHeaderProps {
@@ -112,21 +137,25 @@ interface TimetablePaneHeaderProps {
 function TimetablePaneHeader({ operator, code, onBack, onCloseAll }: TimetablePaneHeaderProps) {
   const { header } = useStationHeader(operator, code)
   return (
-    <div className="flex items-center justify-between gap-3">
-      {onBack && (
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label="Kembali"
-          className="shrink-0 -ml-2 rounded-full flex items-center justify-center w-9 h-9 text-slate-700 hover:bg-slate-100 cursor-pointer"
-        >
-          <ArrowLeftIcon weight="bold" className="w-5 h-5" />
-        </button>
-      )}
-      <div className="flex-1 min-w-0 flex flex-col">
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-2">
+        {onBack && <PaneBackButton onClick={onBack} />}
+        <div className="flex-1" />
+        {onCloseAll && (
+          <button
+            type="button"
+            onClick={onCloseAll}
+            aria-label="Tutup detail stasiun"
+            className="rounded-full flex items-center justify-center w-9 h-9 text-slate-700 hover:bg-slate-100 cursor-pointer"
+          >
+            <XIcon weight="bold" className="w-5 h-5" />
+          </button>
+        )}
+      </div>
+      <div className="min-w-0 flex flex-col">
         {header.isLoading
           ? (
-              <div className="animate-pulse w-48 h-6 bg-slate-200 rounded-lg" />
+              <SheetTitleSkeleton lines={1} />
             )
           : (
               <>
@@ -135,16 +164,6 @@ function TimetablePaneHeader({ operator, code, onBack, onCloseAll }: TimetablePa
               </>
             )}
       </div>
-      {onCloseAll && (
-        <button
-          type="button"
-          onClick={onCloseAll}
-          aria-label="Tutup detail stasiun"
-          className="rounded-full flex items-center justify-center w-9 h-9 text-slate-700 hover:bg-slate-100 cursor-pointer"
-        >
-          <XIcon weight="bold" className="w-5 h-5" />
-        </button>
-      )}
     </div>
   )
 }

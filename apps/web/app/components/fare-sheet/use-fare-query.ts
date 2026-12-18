@@ -15,9 +15,14 @@ import { FARE_SWR_CONFIG, tripApiUrl } from 'utils/fare-api'
 import { isStaleDeparture, msUntilDepartureStale } from 'utils/departure-time'
 import { recordRecentRoute } from 'utils/recents'
 import { resolveStationId, toPickableStations, type PickableStation } from './pickable-station'
+import { FARE_PAGE_TITLE } from '~/lib/page-titles'
 
 /** Leading words of the tab title on the surfaces that own one. */
 const DOCUMENT_TITLE_PREFIX = 'Cek Tarif'
+
+// /fare's title before a pair is picked. Lives in page-titles.ts, shared with
+// the middleware, because Google indexes the rendered title.
+export { FARE_PAGE_TITLE }
 
 export interface FareQueryOptions {
   // Station ids to preselect, from a `/fare?from=&to=` deep link. Applied once,
@@ -80,8 +85,18 @@ export interface FareQuery<TResult = FareResult | TripResult> {
   // Set the target without raising the dialog — see the implementation.
   aimPickerAt: (target: 'origin' | 'destination') => void
   closePicker: () => void
-  handleSelect: (station: PickableStation) => void
+  /*
+   * Fill an end. `target` beats `pickerTarget` when given: the search page
+   * picks and aims in one handler ("Dari Sini"), and aiming first would leave
+   * this reading the target from before that render.
+   */
+  handleSelect: (station: PickableStation, target?: 'origin' | 'destination') => void
   handleSwap: () => void
+  // Empty both ends, for a surface that backs out of route picking.
+  resetPair: () => void
+  // Fill both ends in one go, for a recent route tapped back into the selector.
+  // Two handleSelect calls in one tick would each read the pair from before.
+  setPair: (origin: PickableStation, destination: PickableStation) => void
   pickableStations: PickableStation[]
   criteria: FareCriteria
   setCriteria: (criteria: FareCriteria) => void
@@ -120,8 +135,8 @@ export function useFareQuery({
 
   /*
    * Criteria start at the defaults and are replaced by stored preferences after
-   * mount — never read storage in a useState initializer, per search-mode.ts:
-   * first paint must not depend on it.
+   * mount — never read storage in a useState initializer: first paint must not
+   * depend on it.
    *
    * `criteriaReady` gates the fare fetch. Without it a deep-linked pair resolves
    * against the default criteria, fires a request, and then fires a second one
@@ -303,7 +318,7 @@ export function useFareQuery({
     if (origin && destination) {
       document.title = `${DOCUMENT_TITLE_PREFIX} ${origin.name} ke ${destination.name} - Commute`
     } else {
-      document.title = `${DOCUMENT_TITLE_PREFIX} - Commute`
+      document.title = FARE_PAGE_TITLE
     }
   }, [origin, destination, syncDocumentTitle])
 
@@ -357,11 +372,11 @@ export function useFareQuery({
     [commitPair, destination, origin]
   )
 
-  const handleSelect = useCallback((station: PickableStation) => {
+  const handleSelect = useCallback((station: PickableStation, target?: 'origin' | 'destination') => {
     let newOrigin = origin
     let newDestination = destination
 
-    if (pickerTarget === 'origin') {
+    if ((target ?? pickerTarget) === 'origin') {
       // Picking the other end's station swaps instead of dead-ending on SAME_STATION.
       if (station.id === destination?.id) newDestination = origin
       newOrigin = station
@@ -372,6 +387,20 @@ export function useFareQuery({
 
     commitPair(newOrigin, newDestination)
   }, [origin, destination, pickerTarget, commitPair])
+
+  /*
+   * Not through commitPair: its both-ends guard would swallow an uncontrolled
+   * reset, and a cleared pair is not a pick worth reporting to /fare's URL.
+   * Controlled callers own the pair, so they still hear about it.
+   */
+  const resetPair = useCallback(() => {
+    if (controlled) {
+      onStateChange?.(null, null, criteria)
+      return
+    }
+    setOriginState(null)
+    setDestinationState(null)
+  }, [controlled, criteria, onStateChange])
 
   return {
     origin,
@@ -385,6 +414,8 @@ export function useFareQuery({
     closePicker,
     handleSelect,
     handleSwap,
+    resetPair,
+    setPair: commitPair,
     pickableStations,
     criteria,
     setCriteria,
