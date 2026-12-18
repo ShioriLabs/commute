@@ -125,8 +125,6 @@ interface StationContentProps {
   dockedActions?: boolean
   // The page draws the crowd badge under the station name itself (PageHeader).
   densityInHeader?: boolean
-  // The desktop map card: OTW, Jadwal and the pin as pills (StationActions `pill`).
-  pillActions?: boolean
   // The desktop card floats its pills above the body (StationPillActions), so the body leaves them out.
   actionsElsewhere?: boolean
 }
@@ -227,7 +225,7 @@ export function useStationDensity(operator: string | null, code: string | null):
   return currentHourRange(density.data?.data, new Date())
 }
 
-const StationContent = memo(function StationContent({ operator, code, onSelectDeparture, onIsolateLine, dockedActions, densityInHeader, pillActions, actionsElsewhere }: StationContentProps) {
+const StationContent = memo(function StationContent({ operator, code, onSelectDeparture, onIsolateLine, dockedActions, densityInHeader, actionsElsewhere }: StationContentProps) {
   const unserved = getUnservedStation(operator, code)
   const retired = getRetiredStation(operator, code)
 
@@ -312,24 +310,8 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
   // over a TJ halte's frequencies, none where neither loaded.
   const timetableActions = actionsElsewhere
     ? null
-    : pillActions
-      ? <StationPillActions operator={operator} code={code} stationId={stationId} onSelectDeparture={onSelectDeparture} />
-      : (
-          <StationActions
-            stationId={stationId}
-            onSelectDeparture={onSelectDeparture}
-            variant="page"
-            extra={(
-              <PaneLink
-                pane={{ kind: 'timetable', operator, code }}
-                className="flex flex-row gap-2 justify-center bg-slate-200 text-brand font-bold p-4 rounded-xl text-center text-sm"
-              >
-                Jadwal
-              </PaneLink>
-            )}
-          />
-        )
-  const headwayActions = actionsElsewhere ? null : <StationActions stationId={stationId} onSelectDeparture={onSelectDeparture} save={false} variant={pillActions ? 'pill' : 'page'} />
+    : <StationPillActions operator={operator} code={code} stationId={stationId} onSelectDeparture={onSelectDeparture} />
+  const headwayActions = actionsElsewhere ? null : <StationActions stationId={stationId} onSelectDeparture={onSelectDeparture} save={false} />
   const pageActions = timetableData?.length ? timetableActions : usesHeadway ? headwayActions : null
 
   // The actions need only the station, so they show while the board loads,
@@ -666,15 +648,29 @@ export function StationPillActions({ operator, code, stationId, onSelectDepartur
       stationId={stationId}
       onSelectDeparture={onSelectDeparture}
       variant="pill"
-      extra={(
-        <PaneLink
-          pane={{ kind: 'timetable', operator, code }}
-          className="shrink-0 flex flex-row gap-2 items-center justify-center px-5 rounded-full bg-white text-slate-700 inset-ring-1 inset-ring-black/10 shadow-sm font-bold text-sm"
-        >
-          <CalendarDotsIcon weight="bold" className="w-5 h-5" aria-hidden />
-          Jadwal
-        </PaneLink>
-      )}
+      extra={<JadwalLink operator={operator} code={code} />}
     />
+  )
+}
+
+// A timetable station's Jadwal: labelled in the row, an icon-only pill beside the pin in the phone's dock.
+export function JadwalLink({ operator, code, docked = false }: { operator: string, code: string, docked?: boolean }) {
+  if (operator === 'TJ') return null
+  return (
+    <PaneLink
+      pane={{ kind: 'timetable', operator, code }}
+      data-dock-morph={docked ? undefined : 'jadwal'}
+      data-dock-jadwal={docked ? '' : undefined}
+      aria-label={docked ? 'Jadwal' : undefined}
+      className={clsx(
+        'shrink-0 flex flex-row items-center justify-center bg-white text-slate-700 font-bold text-sm',
+        // Docked, no gap: the label is folded away until the sheet's morph unfolds it (app.css).
+        !docked && 'gap-2',
+        docked ? 'p-3 inset-ring-1 inset-ring-black/5 shadow-lg' : 'px-5 inset-ring-1 inset-ring-black/10 shadow-sm'
+      )}
+    >
+      <CalendarDotsIcon weight="bold" className={docked ? 'w-6 h-6' : 'w-5 h-5'} aria-hidden />
+      {docked ? <span data-dock-label aria-hidden className="overflow-hidden whitespace-nowrap">Jadwal</span> : 'Jadwal'}
+    </PaneLink>
   )
 }

@@ -74,8 +74,8 @@ function measureMorphs(header: HTMLElement, block: HTMLElement) {
   }
 }
 
-/** A page-row button's screen rect once the sheet is at full. */
-export interface DockTarget { x: number, y: number, w: number, h: number }
+/** A page-row button's screen rect once the sheet is at full, and its start and end corner radii. */
+export interface DockTarget { x: number, y: number, w: number, h: number, rs: number, re: number }
 
 /*
  * Pairs the dock's pills with the docked page row's buttons (data-dock-morph)
@@ -96,10 +96,20 @@ function measureDock(sheet: HTMLElement, body: HTMLElement, slot: HTMLElement | 
       tx += parseFloat(x) || 0
       ty += parseFloat(y) || 0
     }
-    return { x: box.left - sheetBox.left - tx, y: box.top - sheetBox.top - ty - SHEET_FADE_PX, w: box.width, h: box.height }
+    // Corners read, not assumed: the row is a connected group, so each button's two sides differ.
+    const style = getComputedStyle(el)
+    return {
+      x: box.left - sheetBox.left - tx,
+      y: box.top - sheetBox.top - ty - SHEET_FADE_PX,
+      w: box.width,
+      h: box.height,
+      rs: parseFloat(style.borderTopLeftRadius) || 0,
+      re: parseFloat(style.borderTopRightRadius) || 0
+    }
   }
   const rowOtw = body.querySelector<HTMLElement>('[data-docked-page-row] [data-dock-morph="otw"]')
   const rowPin = body.querySelector<HTMLElement>('[data-docked-page-row] [data-dock-morph="pin"]')
+  const rowJadwal = body.querySelector<HTMLElement>('[data-docked-page-row] [data-dock-morph="jadwal"]')
   if (!rowOtw && !rowPin) {
     delete layers.dataset.dockMorphReady
     return null
@@ -112,7 +122,8 @@ function measureDock(sheet: HTMLElement, body: HTMLElement, slot: HTMLElement | 
   root.dataset.dockMeasuring = ''
   const pieces: Array<[HTMLElement | null, DockTarget | null]> = [
     [root.querySelector<HTMLElement>('[data-dock-otw]'), otwTarget],
-    [root.querySelector<HTMLElement>('[data-dock-pin]'), rowPin ? targetOf(rowPin) : null]
+    [root.querySelector<HTMLElement>('[data-dock-pin]'), rowPin ? targetOf(rowPin) : null],
+    [root.querySelector<HTMLElement>('[data-dock-jadwal]'), rowJadwal ? targetOf(rowJadwal) : null]
   ]
   let dy: number | null = null
   for (const [piece, target] of pieces) {
@@ -126,6 +137,8 @@ function measureDock(sheet: HTMLElement, body: HTMLElement, slot: HTMLElement | 
     piece.style.setProperty('--from-h', `${piece.offsetHeight}px`)
     piece.style.setProperty('--to-w', `${target.w}px`)
     piece.style.setProperty('--to-h', `${target.h}px`)
+    piece.style.setProperty('--to-rs', `${target.rs}px`)
+    piece.style.setProperty('--to-re', `${target.re}px`)
     dy ??= target.y + target.h / 2 - DOCK_CENTRE_PX
   }
   delete root.dataset.dockMeasuring
@@ -400,7 +413,13 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
     if (dockSlotRef.current) mutations.observe(dockSlotRef.current, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-otw-open', 'data-saved'] })
     const resize = new ResizeObserver(schedule)
     resize.observe(sheet)
+    // A pin toggle moves the row's pin out over 300ms (connected group); the targets settle when it ends.
+    const settled = (event: TransitionEvent) => {
+      if (event.propertyName.startsWith('margin')) schedule()
+    }
+    body.addEventListener('transitionend', settled)
     return () => {
+      body.removeEventListener('transitionend', settled)
       mutations.disconnect()
       resize.disconnect()
       cancelAnimationFrame(raf)

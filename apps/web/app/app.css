@@ -229,6 +229,43 @@ body {
     translate: none;
   }
 
+  /* Connected button group (M3 Expressive), StationActions' in-flow row and the dock's Jadwal+pin pair: outer corners
+     round, inner ones small, a pressed button's inner corners pinch. A saved pin detaches into a
+     full circle and the button before it takes the row's end cap. In the utilities layer, after the rounded-* utilities and below the dock morph's more specific rules. */
+  [data-connected] {
+    --cg-outer: 1.5rem;
+    --cg-inner: 0.5rem;
+    --cg-pressed: 0.25rem;
+  }
+
+  [data-connected] > * {
+    --cg-in: var(--cg-inner);
+    --cg-start: var(--cg-in);
+    --cg-end: var(--cg-in);
+    border-radius: var(--cg-start) var(--cg-end) var(--cg-end) var(--cg-start);
+    transition: border-radius 300ms var(--ease-ios-spring), margin 300ms var(--ease-ios-spring);
+  }
+
+  [data-connected] > :active {
+    --cg-in: var(--cg-pressed);
+    transition-duration: 120ms;
+  }
+
+  [data-connected] > :first-child {
+    --cg-start: var(--cg-outer);
+  }
+
+  [data-connected] > :last-child,
+  [data-connected]:has(> [data-saved]:last-child) > :nth-last-child(2) {
+    --cg-end: var(--cg-outer);
+  }
+
+  [data-connected] > [data-saved] {
+    --cg-start: var(--cg-outer);
+    --cg-end: var(--cg-outer);
+    margin-inline-start: 0.3125rem;
+  }
+
   /* The docked pills (the dock's own, or the map's OTW pill, placed by the
      map) grow into the page row's OTW and pin and swap with them at full;
      Jadwal slides up to arrive with them. Without a row to land on, or with
@@ -245,20 +282,65 @@ body {
 
   [data-dock-morph-ready] [data-dock-root]:not([data-otw-open], [data-dock-measuring]) {
     translate: 0 calc(var(--sheet-progress, 0) * var(--dock-dy, 0px));
-    border-radius: calc(24px - var(--sheet-progress, 0) * 12px);
   }
 
-  [data-dock-morph-ready] [data-dock-root]:not([data-otw-open], [data-dock-measuring]) :is([data-dock-otw], [data-dock-pin]):not([data-dock-unpaired]) {
+  [data-dock-morph-ready] [data-dock-root]:not([data-otw-open], [data-dock-measuring]) :is([data-dock-otw], [data-dock-pin], [data-dock-jadwal]):not([data-dock-unpaired]) {
     flex: none;
     width: calc(var(--from-w) + var(--sheet-progress, 0) * (var(--to-w) - var(--from-w)));
     height: calc(var(--from-h) + var(--sheet-progress, 0) * (var(--to-h) - var(--from-h)));
-    border-radius: calc(var(--from-h) / 2 + var(--sheet-progress, 0) * (12px - var(--from-h) / 2));
-    --tw-inset-ring-color: rgb(0 0 0 / calc(0.05 * (1 - var(--sheet-progress, 0))));
+    /* Onto the row button's own corners (connected group: start and end differ), its ring and shadow-sm. */
+    --cg-rs: calc(var(--dm-from-s) + var(--sheet-progress, 0) * (var(--dm-to-s) - var(--dm-from-s)));
+    --cg-re: calc(var(--dm-from-e) + var(--sheet-progress, 0) * (var(--dm-to-e) - var(--dm-from-e)));
+    border-radius: var(--cg-rs) var(--cg-re) var(--cg-re) var(--cg-rs);
+    /* Per frame, no lag: the drag drives the corners. */
+    transition: margin 300ms var(--ease-ios-spring);
+    --tw-inset-ring-color: rgb(0 0 0 / calc(0.05 + 0.05 * var(--sheet-progress, 0)));
+    /* shadow-lg over the map down to the row's shadow-sm. */
+    --tw-shadow:
+      0 calc(10px - 9px * var(--sheet-progress, 0)) calc(15px - 12px * var(--sheet-progress, 0)) calc(-3px + 3px * var(--sheet-progress, 0)) rgb(0 0 0 / 0.1),
+      0 calc(4px - 3px * var(--sheet-progress, 0)) calc(6px - 4px * var(--sheet-progress, 0)) calc(-4px + 3px * var(--sheet-progress, 0)) rgb(0 0 0 / 0.1);
     opacity: calc(1 - clamp(0, (var(--sheet-progress, 0) - 0.9995) * 1000000000, 1));
   }
 
-  [data-dock-morph-ready] [data-dock-root]:not([data-otw-open], [data-dock-measuring]) [data-dock-pin]:not([data-saved], [data-dock-unpaired]) {
-    background-color: color-mix(in oklch, var(--color-slate-200) calc(var(--sheet-progress, 0) * 100%), white);
+  /* Corner ends. OTW: its pill onto the row button's measured corners. Jadwal and the pin are a connected
+     pair on both ends, so their corners come live from the group's state (saved or not), never measured:
+     the pin keeps its shape, Jadwal trades its round start for the row's inner corner. */
+  [data-dock-morph-ready] [data-dock-root] [data-dock-otw] {
+    --dm-from-s: calc(var(--from-h) / 2);
+    --dm-from-e: calc(var(--from-h) / 2);
+    --dm-to-s: var(--to-rs, 24px);
+    --dm-to-e: var(--to-re, 24px);
+  }
+
+  [data-dock-morph-ready] [data-dock-root] :is([data-dock-pin], [data-dock-jadwal]) {
+    --dm-from-s: var(--cg-start);
+    --dm-from-e: var(--cg-end);
+    --dm-to-s: var(--cg-start);
+    --dm-to-e: var(--cg-end);
+  }
+
+  [data-dock-morph-ready] [data-dock-root] [data-dock-jadwal] {
+    --dm-to-s: var(--cg-in);
+  }
+
+  /* The docked Jadwal grows into the labelled row button: its label unfolds and its icon
+     shrinks to the row's, so the swap at full changes nothing. Folded away otherwise. */
+  [data-dock-jadwal] [data-dock-label] {
+    max-width: 0;
+    opacity: 0;
+  }
+
+  [data-dock-morph-ready] [data-dock-root]:not([data-otw-open], [data-dock-measuring]) [data-dock-jadwal]:not([data-dock-unpaired]) {
+    & [data-dock-label] {
+      max-width: calc(var(--sheet-progress, 0) * 4rem);
+      margin-inline-start: calc(var(--sheet-progress, 0) * 0.5rem);
+      opacity: clamp(0, (var(--sheet-progress, 0) - 0.4) * 2, 1);
+    }
+
+    & svg {
+      width: calc(24px - var(--sheet-progress, 0) * 4px);
+      height: calc(24px - var(--sheet-progress, 0) * 4px);
+    }
   }
 
   [data-dock-morph-ready] [data-dock-root]:not([data-otw-open], [data-dock-measuring]) [data-dock-unpaired] {

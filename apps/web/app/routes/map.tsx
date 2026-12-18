@@ -1041,9 +1041,11 @@ export default function MapPage() {
       wrap.style.translate = `${tx}px ${ty}px`
       button.style.width = `${lerp(rest.w, otwTarget.w)}px`
       button.style.height = `${height}px`
-      button.style.borderRadius = `${lerp(rest.h / 2, 12)}px`
-      const shadow = 0.1 * (1 - progress)
-      button.style.boxShadow = `0 10px 15px -3px rgb(0 0 0 / ${shadow}), 0 4px 6px -4px rgb(0 0 0 / ${shadow})`
+      // Onto the row OTW's own corners (round start, the connected group's small end) and its shadow-sm.
+      const start = lerp(rest.h / 2, otwTarget.rs)
+      const end = lerp(rest.h / 2, otwTarget.re)
+      button.style.borderRadius = `${start}px ${end}px ${end}px ${start}px`
+      button.style.boxShadow = `0 ${lerp(10, 1)}px ${lerp(15, 3)}px ${lerp(-3, 0)}px rgb(0 0 0 / 0.1), 0 ${lerp(4, 1)}px ${lerp(6, 2)}px ${lerp(-4, -1)}px rgb(0 0 0 / 0.1)`
       // Swaps with the row's OTW in one step, at app.css's threshold. Taps pass to the row's
       // OTW from well before that, so a sheet parked a hair short of full still opens the right one.
       wrap.style.setProperty('--pill-fade', progress <= 0.9995 ? '1' : '0')

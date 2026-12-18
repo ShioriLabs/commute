@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import clsx from 'clsx'
 import { NavigationArrowIcon, PushPinIcon, PushPinSlashIcon, XIcon } from '@phosphor-icons/react'
 import { buildFareDestinationPath, buildFareOriginPath } from 'utils/fare-url'
-import { readSavedStations, toggleSavedStation } from 'utils/saved-stations'
+import { readSavedStations, SAVED_ENTRIES_EVENT, toggleSavedStation } from 'utils/saved-stations'
 
 interface Props {
   // The station's canonical API id (`KCI-MRI`). Null while it loads.
@@ -13,19 +13,18 @@ interface Props {
    * the map to pick the other. Without it the choices link to /fare.
    */
   onSelectDeparture?: (end: 'from' | 'to') => void
-  // Between OTW and the pin, e.g. the full page's Jadwal link.
+  // Between OTW and the pin, e.g. the full page's Jadwal link. Docked, it joins the pin's connected pair.
   extra?: ReactNode
   // Whether to show the pin. A TJ halte's page has only OTW.
   save?: boolean
   /*
-   * `page`: the row in the station content, buttons filling the width.
+   * `pill`: the one row everywhere in flow (the desktop map card is the master copy): a connected group of pills.
    * `dock`: riding above the map's bottom sheet (BottomSheet `dock`), so OTW
    * keeps its own width at the left, the pin sits at the right, and both are
    * raised off the map with an inset ring rather than a shadow, which the slide's
    * clip would cut off.
    */
-  // 'pill': the desktop map card's row, pills on a card (dock's shapes, in flow).
-  variant?: 'page' | 'dock' | 'pill'
+  variant?: 'dock' | 'pill'
   /*
    * Controlled OTW, for when the trigger lives outside: the phone map's route
    * pill rides up with the sheet and becomes this station's OTW
@@ -52,7 +51,7 @@ interface Props {
  * it moves. The row out of view is `inert`, so neither a tab nor a screen
  * reader can land on buttons nobody can see.
  */
-export default function StationActions({ stationId, onSelectDeparture, extra, save = true, variant = 'page', otwOpen: otwOpenProp, onOtwOpenChange, hideTrigger = false }: Props) {
+export default function StationActions({ stationId, onSelectDeparture, extra, save = true, variant = 'pill', otwOpen: otwOpenProp, onOtwOpenChange, hideTrigger = false }: Props) {
   const [otwOpenState, setOtwOpenState] = useState(false)
   const controlled = otwOpenProp !== undefined
   const otwOpen = controlled ? otwOpenProp : otwOpenState
@@ -62,14 +61,19 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
   }, [controlled, onOtwOpenChange])
   const [saved, setSaved] = useState(false)
   const dock = variant === 'dock'
-  const pill = variant === 'pill'
-  const round = dock || pill
+  const pill = !dock
 
   // A different station (a hub switching sides) starts closed and re-reads its
   // pin. A controlled owner resets its own open state.
   useEffect(() => {
     setOtwOpenState(false)
-    setSaved(stationId ? readSavedStations().includes(stationId) : false)
+  }, [stationId])
+  // Kept live: the phone's dock and its sheet's row are two of these on one station, and a pin in one shows in both.
+  useEffect(() => {
+    const read = () => setSaved(stationId ? readSavedStations().includes(stationId) : false)
+    read()
+    window.addEventListener(SAVED_ENTRIES_EVENT, read)
+    return () => window.removeEventListener(SAVED_ENTRIES_EVENT, read)
   }, [stationId])
 
   const handleSave = useCallback(() => {
@@ -80,10 +84,12 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
   const canOtw = !!onSelectDeparture || !!stationId
   if (!canOtw && !save) return null
 
-  const raised = dock ? 'inset-ring-1 inset-ring-black/5' : pill && 'inset-ring-1 inset-ring-black/10 shadow-sm'
-  // Docked over the map they are pills: lighter objects floating on the map
-  // than the page's full-width blocks. The page keeps its rounded blocks.
-  const shape = round ? 'rounded-full py-3' : 'rounded-xl p-4'
+  // Docked they float over the map, so they cast the map pill's shadow (the slot pads for it).
+  const raised = dock ? 'inset-ring-1 inset-ring-black/5 shadow-lg' : 'inset-ring-1 inset-ring-black/10 shadow-sm'
+  // The in-flow row is a connected group: its corners come from `[data-connected]` (app.css), not classes.
+  // Docked, only the right-hand pair (Jadwal and the pin) is.
+  const connected = pill
+  const shape = clsx('py-3', dock && 'rounded-full')
   const otwButton = canOtw && !hideTrigger
     ? (
         <button
@@ -117,9 +123,8 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
           aria-label={saved ? 'Hapus stasiun ini dari favorit' : 'Simpan stasiun ini ke favorit'}
           className={clsx(
             'inline-flex flex-row gap-2 justify-center items-center font-bold text-center text-sm cursor-pointer',
-            round ? 'rounded-full p-3' : 'rounded-xl p-4',
-            saved ? 'bg-brand text-white' : round ? 'bg-white text-brand' : 'bg-slate-200 text-brand',
-            dock && 'ms-auto',
+            'p-3',
+            saved ? 'bg-brand text-white' : 'bg-white text-brand',
             raised
           )}
         >
@@ -130,14 +135,29 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
       )
     : null
 
-  const row = (
-    <>
-      {otwButton}
-      {extra}
-      {pin}
-    </>
-  )
-  if (!canOtw) return <div className="flex flex-row gap-2">{row}</div>
+  const row = dock
+    ? (
+        <>
+          {otwButton}
+          {extra || pin
+            ? (
+                <div data-connected="" className="ms-auto flex flex-row gap-0.75">
+                  {extra}
+                  {pin}
+                </div>
+              )
+            : null}
+        </>
+      )
+    : (
+        <>
+          {otwButton}
+          {extra}
+          {pin}
+        </>
+      )
+  const group = connected ? { 'data-connected': '' } : {}
+  if (!canOtw) return <div className={clsx('flex flex-row', connected ? 'gap-0.75' : 'gap-2')} {...group}>{row}</div>
 
   const choiceClass = clsx('flex flex-1 items-center justify-center bg-brand text-white font-bold text-center text-sm cursor-pointer', shape, raised)
   const ends = [
@@ -160,7 +180,7 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
         type="button"
         onClick={() => setOtwOpen(false)}
         aria-label="Batal OTW"
-        className={clsx('flex items-center justify-center text-brand cursor-pointer', round ? 'bg-white rounded-full p-3' : 'bg-slate-200 rounded-xl p-4', raised)}
+        className={clsx('flex items-center justify-center text-brand cursor-pointer', 'bg-white p-3', dock && 'rounded-full', raised)}
       >
         <XIcon weight="bold" className="w-6 h-6" />
       </button>
@@ -186,11 +206,12 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
   const EASE = 'var(--ease-ios-spring)'
   const leaving = { transition: `translate 300ms ${EASE}, opacity 150ms ${EASE} 90ms` }
   const arriving = { transition: `translate 300ms ${EASE}, opacity 200ms ${EASE}` }
-  const slide = 'col-start-1 row-start-1 flex flex-row gap-2 motion-reduce:transition-none!'
+  const slide = clsx('col-start-1 row-start-1 flex flex-row motion-reduce:transition-none!', connected ? 'gap-0.75' : 'gap-2')
   return (
     <div
       // Pills cast shadows the swap's clip would cut; padding cancelled by a negative margin gives them room.
-      className={clsx('grid overflow-hidden', round ? 'rounded-full' : 'rounded-xl', pill && 'p-2 -m-2')}
+      // Docked, the room is the map's to tap through: only the buttons take pointers.
+      className={clsx('grid overflow-hidden rounded-full', pill ? 'p-2 -m-2' : 'p-4 -m-4 pointer-events-none [&_button,&_a]:pointer-events-auto')}
       data-dock-root={dock ? '' : undefined}
       data-otw-open={otwOpen ? '' : undefined}
     >
@@ -198,6 +219,7 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
         className={clsx(slide, otwOpen && '-translate-y-[calc(100%+0.5rem)] opacity-0')}
         style={otwOpen ? leaving : arriving}
         inert={otwOpen}
+        {...group}
       >
         {row}
       </div>
@@ -205,6 +227,7 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
         className={clsx(slide, !otwOpen && 'translate-y-[calc(100%+0.5rem)] opacity-0')}
         style={otwOpen ? arriving : leaving}
         inert={!otwOpen}
+        {...group}
       >
         {choices}
       </div>

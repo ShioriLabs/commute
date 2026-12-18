@@ -9,7 +9,7 @@ import StationActions from './station-actions'
 import { useIsDesktop } from '~/hooks/is-desktop'
 import ExitLink from './exit-link'
 import HubContent, { HubPlaceContent, useHub } from './hub-content'
-import { useStationDensity } from './station-content'
+import { JadwalLink, useStationDensity } from './station-content'
 import DensityBadge from './density-badge'
 import { HubCompactExtra, HubMemberSummary, HubPlaceTitle, type HubSelection, useHubSelection } from './hub-switcher'
 import { usePaneStack } from './pane-stack/context'
@@ -113,6 +113,7 @@ export default function HubSheet({ slug, initialMemberId, onClose, onDismissStar
               variant="dock"
               stationId={selection.member.id}
               onSelectDeparture={handleSelectDeparture}
+              extra={<JadwalLink operator={selection.member.id.slice(0, selection.member.id.indexOf('-'))} code={selection.member.id.slice(selection.member.id.indexOf('-') + 1)} docked />}
               {...(otwTriggerOutside ? { otwOpen: !!otwOpen, onOtwOpenChange, hideTrigger: true } : {})}
             />
           )

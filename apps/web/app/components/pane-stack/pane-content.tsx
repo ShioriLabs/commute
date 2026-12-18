@@ -121,7 +121,7 @@ function PaneBody({ pane, actionsElsewhere }: { pane: PaneDescriptor, actionsEls
     )
   }
   // Same header as the base card (StationPaneHeader), so the same body flags.
-  return <StationContent operator={pane.operator} code={pane.code} densityInHeader pillActions actionsElsewhere={actionsElsewhere} />
+  return <StationContent operator={pane.operator} code={pane.code} densityInHeader actionsElsewhere={actionsElsewhere} />
 }
 
 interface TimetablePaneHeaderProps {

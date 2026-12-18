@@ -7,7 +7,7 @@ import type { DockTarget } from './bottom-sheet'
 import StationActions from './station-actions'
 import { useIsDesktop } from '~/hooks/is-desktop'
 import ExitLink from './exit-link'
-import StationContent, { StationPillActions, useStationDensity, useStationHeader } from './station-content'
+import StationContent, { JadwalLink, StationPillActions, useStationDensity, useStationHeader } from './station-content'
 import DensityBadge from './density-badge'
 import { StationRoundels, useStationLines } from './station-roundels'
 import { CompactTitle, PageTitleBlock, SHEET_PAGE_TITLE_TOP, pageTitleBackdrop } from './page-header'
@@ -119,6 +119,7 @@ export default function StationSheet({ operator, code, onClose, onDismissStart, 
                 variant="dock"
                 stationId={`${operator}-${code}`}
                 onSelectDeparture={handleSelectDeparture}
+                extra={<JadwalLink operator={operator} code={code} docked />}
                 {...(otwTriggerOutside ? { otwOpen: !!otwOpen, onOtwOpenChange, hideTrigger: true } : {})}
               />
             )
@@ -141,9 +142,8 @@ export default function StationSheet({ operator, code, onClose, onDismissStart, 
               onSelectDeparture={handleSelectDeparture}
               onIsolateLine={handleIsolateLine}
               dockedActions={docked}
-              // Desktop card: the forecast moved into the header, actions are pills.
+              // Desktop card: the forecast moved into the header.
               densityInHeader={!docked}
-              pillActions={!docked}
               actionsElsewhere={desktopFloat}
             />
           )
@@ -263,7 +263,7 @@ const LONG_NAME_CHARS = 20
  * line's colour, roundels over a large name in the blended ink, a long sponsor
  * on its own line, the crowd forecast under it. The tint is a layer that bleeds
  * over SidePane's header padding, so the frame itself is untouched. The actions
- * follow as pills at the top of the body (StationContent `pillActions`).
+ * follow as pills at the top of the body (StationPillActions).
  */
 function DesktopStationHeader({ operator, code, onClose, onBack, isLoading, lines, name, sponsor, densityRange }: {
   operator: string
