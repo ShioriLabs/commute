@@ -1,0 +1,232 @@
+# Porting the web's rework-ui to Android
+
+**Status:** in progress on `feature/android-app`. Settings done (3a93b03a),
+P0 foundations done (09ff8f74), P1–P8 to go. Companion to `android-app.md`.
+
+## Context
+
+The web's rework-ui (PR #166, merged into `feature/android-app` as 597ef83c)
+redesigned every mobile surface. Until then Android matched the web screen for
+screen, so the PR's diff (`git diff fa39676e^1 fa39676e`) is exactly the work
+left to port.
+
+**The rule: no drift.** Copy, sizes, colours, layout, ordering and helper
+rules come from the web verbatim. Where something can't be carried over as
+written, or the choice would be the porter's, it goes on the
+[Questionable](#questionable-listed-not-decided) list and is raised with the
+owner. It is never quietly decided. Until an item is answered, the default is
+the web's literal behaviour where possible; otherwise Android stays as it is.
+
+## How every phase is done
+
+1. **Read before writing.** Read every web file in the phase in full, plus its
+   PR diff (`git diff fa39676e^1 fa39676e -- <file>`), to see what changed and
+   what stayed.
+2. **Map exactly.**
+   - Tailwind becomes dp/sp: px-4 = 16, py-3.5 = 14, text-sm = 14/20,
+     text-3xl = 30/37.5, and so on.
+   - Web colours map to `core/ui/.../theme/Palette.kt`. A Tailwind shade that
+     is missing there is added as a light/dark mirror pair.
+   - Strings are copied verbatim into `strings.xml`, including content
+     descriptions from `aria-label`/`sr-only`.
+3. **Port helpers with their web tests.** Pure TS helpers become Kotlin, and
+   the web's `*.test.ts` cases are ported one for one into JUnit, so the rules
+   can't drift apart later.
+4. **Delete what the web deleted.** If the web removed a component (the route
+   bar, the mode toggle, …), Android's copy goes too.
+5. **Check side by side.**
+   - Run the web dev server (`wsl -e bash -lc 'pnpm --filter web dev'`) at a
+     412 px viewport.
+   - Screenshot the same screen and data on the Pixel_10 emulator, light and
+     dark.
+   - Fix any difference that isn't on the Questionable list.
+6. **Report, then commit.** One commit per phase, made once the owner
+   approves. Push only when asked.
+
+## Phases
+
+### P0 · Foundations — done (09ff8f74)
+
+- **Constants** (`core/common/.../constants/`):
+  - `LineDirections.kt`: `LINE_DIRECTIONS`, `LINE_DIRECTION_SECTIONS`,
+    `lineDirectionsAt`, `DEPRIORITIZED_LINES`, `deprioritizeLines`.
+  - `Sponsors.kt`: now the web's exact-name `STATION_SPONSORS` and
+    `splitSponsor`. The old suffix match had drifted.
+- **Helpers ported with their tests:**
+
+  | Web | Android |
+  | --- | --- |
+  | `line-card/compact.ts` | `feature/station/api/.../domain/CompactDirections.kt` |
+  | `timetable-content/grid.ts` | `feature/station/impl/.../timetable/TimetableGrid.kt` |
+  | `line-strip/summary.ts` | `feature/line/impl/.../domain/LineSummary.kt` |
+  | `utils/oklch.ts`, `sheet-tint.ts`, `line-header-tint.ts` | `core/ui/.../color/LineTints.kt` |
+  | `amenity-groups.ts`, `exit-signs.ts` | `AmenityGroups.kt`, `ExitSigns.kt` |
+  | `sortMixedLinesForDisplay` | `LineOrder.kt` |
+  | `service-day.ts` per-minute dedupe | `ServiceDay.lastDepartures` |
+  | `departureSortKey` | `DepartureBoard.kt` |
+
+- **API models:**
+  - `openapi/commute-internal.json` was regenerated
+    (`pnpm --filter @commute/api openapi:internal`), so line stations carry
+    `transferLines` and fare legs carry `continuesAs`.
+  - A cached line from before the change that no longer parses is dropped and
+    fetched again by `QueryClient.load`.
+- **core/ui:**
+  - `PageHeader.kt`: `PageHeaderScaffold`, `PageTitleBlock`, `CompactTitle`
+    and `barProgress`.
+  - `PageTitleSkeleton`.
+  - `ConnectedButtonGroup.kt`: 3 dp gaps; 24/8 dp corners, 4 dp when pressed;
+    the saved pin 5 dp apart.
+  - The easing (`IosSpringEasing`) and entrance animations already existed.
+- **Pulled forward from P1:** the halte frequency list follows the web's
+  rework ("tiap ~N mnt" pill, bare hours behind a clock, arrow-led direction
+  rows, "Koridor N"). It has not yet had its side-by-side check.
+- **Not ported, on purpose:**
+  - `LOOP_TRIP_ROTATIONS` and `THROUGH_RUNNING`: only the API reads them.
+  - `getAccessibleForeground` and `contrastRatio`: nothing on the web calls
+    them.
+- **Moved to later phases:** the recents `at` stamps with `mergeHistory` (P5)
+  and `buildFareOriginPath` (P2). They only matter for those screens.
+
+### P1 · Home feed
+
+- **Web sources:** `routes/home.tsx` (phone branch), `line-card/index.tsx`
+  (compact mode), `frequency-card/index.tsx`, `saved-route-card/index.tsx`,
+  `nav-buttons/*`.
+- **Station card header:**
+  - The name at xl bold, with the sponsor under it at xs slate-600, and a
+    chevron.
+  - No "Stasiun/Halte" prefix, except in the screen-reader label.
+- **Compact `LineCard`:**
+  - One row per curated direction (`compactDirections`): the soonest train,
+    or up to 3 when a direction has several termini.
+  - "Udahan, mulai lagi …" rows, and the platform pill.
+- **The rest of the feed:**
+  - Lines in `deprioritizeLines` order.
+  - The skeleton: h-60 per line, at most 3.
+  - The reworked saved route card, the empty state, and the rail cards.
+
+### P2 · Station page (and the map's station sheet body)
+
+- **Web sources:** `station-content.tsx`, `routes/station.tsx`,
+  `station-actions.tsx`, `station-jump-bar.tsx`, `station-exits.tsx`,
+  `last-departures/`, `density-badge/`, the full-board `line-card`.
+- **Header:**
+  - `PageHeader` with the line-tint scrim and MD roundels as the eyebrow.
+  - The crowd badge under the name.
+- **Actions:**
+  - A connected pill row: OTW, Jadwal and the pin. TJ gets OTW only.
+  - OTW slides the row into Dari Sini / Ke Sini / X (300 ms, ios-spring).
+- **Boards:** full `LineCard` with curated direction headers
+  (`mergeDirections`), followed by the reworked `LastDepartures`.
+- **Jump bar:** a sticky chip row (Fasilitas / Pintu Keluar / Integrasi) that
+  scrolls to each section and lights the current one.
+- **Sections:**
+  - The amenity tile grid.
+  - Exit signs as the board prints them.
+  - "Buka di Google Maps", Integrasi, the Bekasi Timur memorial, and the
+    retired, unserved and offline notices.
+
+### P3 · Timetable page
+
+- **Web sources:** `routes/timetable.tsx`, `timetable-content/index.tsx`.
+- Direction tabs named by `directionName`.
+- Hour blocks, with destination letter marks for every destination but the
+  most frequent.
+- The old `TimetableSections.kt` goes once the screen switches over.
+
+### P4 · Line page and hub page
+
+- **Line page:**
+  - Header band from `lineHeaderTint`, with the summary "A – B".
+  - Rows top-aligned, with transfer roundels split into rail and TJ ("+N").
+  - The FDTJ node.
+- **Hub page:**
+  - Operator tiles inline with the title, with Arah pills below them.
+  - The last side picked is remembered per operator.
+
+### P5 · Temukan (search)
+
+- The mode toggle goes (`mode-toggle.tsx` and `utils/search-mode.ts` were
+  deleted on the web), and so does Android's `SearchMode`.
+- **Route selector:** the search bar becomes the Dari/Ke selector on demand.
+- **Pinned stations:** a sideways row of tinted tiles, plus a pencil to
+  Disimpan.
+- **History:** one merged list of stations and routes, newest first, with the
+  OTW pill on station rows.
+- **Ranking:** from `rank-searchables.ts`, with the row entrance stagger.
+
+### P6 · OTW / Cek Tarif
+
+- **Deleted, as on the web:**
+  - `RouteBar.kt`.
+  - `CriteriaSheets.kt`, replaced by the criteria settings sheet.
+- **Option rows:** the folded pair header, option rows with `ProportionBar`,
+  and `JourneyChain`.
+- **The detail as step cards on one rail:**
+  - Ride cards carry departure tiles on their top edge.
+  - Walks run off-card on a dotted rail.
+  - Exit rows, `CHANGE_HINT_COPY` and `continuesAs`.
+- **Station fields, picker and OTW shortcuts:** the reworked versions.
+- **Trip page:** Android's `TripScreen` checked against the web's trip detail.
+
+### P7 · Map (phone)
+
+- **Sheet:**
+  - A floating tinted header.
+  - OTW, pin and Jadwal dock above the sheet and morph into the page's action
+    row at full height.
+- **Route chip:** `MapFareChip`, which opens into the OTW sheet.
+- **Chrome and transitions:**
+  - The recentre and about buttons fade.
+  - Map → home shrinks back into the home card.
+- **Tap feedback:** a ripple and a cloth press, in the Vulkan renderer.
+- **On the S23:** check the feel of all of the above.
+
+### P8 · Sweep
+
+- The 404 screen, if Android has an equivalent entry point.
+- The slate-500 → 600 contrast sweep.
+- `aria-label` parity on every ported screen.
+- A last side-by-side pass.
+
+## Questionable: listed, not decided
+
+Each item waits for the owner's answer. When one is decided, record the
+decision here.
+
+1. **Dark theme.** The web has none. New colours get dark mirrors as settings
+   did, but the scrim and tint recipes have no web dark version.
+2. **Backdrop blur.** The web blurs the page header bar, the home card headers
+   and the jump bar. Android's Frost (Haze) can't blur over the map's
+   SurfaceView, and settings has no blur either. For now: no blur, just
+   white/90.
+3. **Desktop-only pieces are skipped:** masonry, the desktop pane, the map
+   rail pill, map search suggestions, the side pane stack, the `TemukanPanel`
+   grid, and hover effects.
+4. **Web-only pieces are skipped:** the PWA install banner, the prereg page,
+   meta/SEO, the audit scripts, the lite build, and the browser-history model.
+5. **Android-only screens with no web design stay as they are:** active and
+   finished trips, the PIDS boards, the card reader, onboarding, watch,
+   widgets, Live Updates, the map-home prototype, the streets/debug map, "Di
+   dekat kamu", and pull to refresh. They will sit next to restyled screens.
+6. **Morph mechanics.** The web's FLIP, box-morph and dock morphs are DOM/CSS.
+   Android rebuilds the same motion in Compose, with durations and curves
+   copied.
+7. **Cloth press and ripple** are WebGL-only on the web. Porting them to the
+   Vulkan shader is real renderer work.
+8. **"Buka di Google Maps"** is a maps.google.com URL on the web; Android may
+   use a `geo:` intent today.
+9. **TJ line pages.** If the web now has them (a70a0501), Android's TJ roundels
+   become links.
+10. **The map-home prototype (Experimental)** reuses home cards and map
+    sheets, so it inherits these changes. Its own layout stays.
+11. **Header bar edge.** The web's page header bar has a `border-b
+    border-slate-100` hairline. For settings, the owner chose a content fade
+    instead ("no need border, just fade"). `PageHeader` follows the web for
+    now. Open question: should the fade apply here too?
+12. **Dark page header.** It has no web design. For now the scrim is drawn at
+    12% over the dark page, and the name uses plain text colour instead of
+    `lineInk`.
+13. **Phase moves.** Recents `at` stamps and the fare origin path moved from
+    P0 to P5/P2 (see P0).
