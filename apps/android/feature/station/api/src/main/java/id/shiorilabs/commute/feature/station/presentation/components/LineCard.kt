@@ -22,19 +22,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Fill
 import com.adamglin.phosphoricons.fill.NavigationArrow
+import id.shiorilabs.commute.core.constants.lineDirectionsAt
 import id.shiorilabs.commute.core.ui.components.CommuteCard
 import id.shiorilabs.commute.core.ui.ext.Foreground
 import id.shiorilabs.commute.core.ui.ext.foreground
@@ -42,13 +47,15 @@ import id.shiorilabs.commute.core.ui.ext.lineColorOf
 import id.shiorilabs.commute.core.ui.ext.themedTint
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
-import id.shiorilabs.commute.core.ui.theme.Gray500
 import id.shiorilabs.commute.core.ui.theme.Gray600
-import id.shiorilabs.commute.core.ui.theme.Slate500
+import id.shiorilabs.commute.core.ui.theme.Slate600
 import id.shiorilabs.commute.core.ui.theme.Slate700
 import id.shiorilabs.commute.core.ui.theme.Slate800
 import id.shiorilabs.commute.core.ui.theme.TABULAR
 import id.shiorilabs.commute.feature.station.api.R
+import id.shiorilabs.commute.feature.station.domain.CompactDeparture
+import id.shiorilabs.commute.feature.station.domain.CompactDirection
+import id.shiorilabs.commute.feature.station.domain.CompactEnded
 import id.shiorilabs.commute.feature.station.domain.Departure
 import id.shiorilabs.commute.feature.station.domain.DepartureLabel
 import id.shiorilabs.commute.feature.station.domain.DestinationTimetable
@@ -58,20 +65,29 @@ import id.shiorilabs.commute.feature.station.domain.LineTimetable
 import id.shiorilabs.commute.feature.station.domain.UpcomingDestination
 import id.shiorilabs.commute.feature.station.domain.UpcomingGroup
 import id.shiorilabs.commute.feature.station.domain.codeOfLineKey
+import id.shiorilabs.commute.feature.station.domain.compactDirections
 import id.shiorilabs.commute.feature.station.domain.departureLabel
+import id.shiorilabs.commute.feature.station.domain.departureSortKey
 import id.shiorilabs.commute.feature.station.domain.formatClock
 import id.shiorilabs.commute.feature.station.domain.formatPlatformCode
 import id.shiorilabs.commute.feature.station.domain.isImminentDeparture
 import id.shiorilabs.commute.feature.station.domain.joinLabels
+import id.shiorilabs.commute.feature.station.domain.mergeDirections
+import id.shiorilabs.commute.feature.station.domain.minutesUntilDeparture
+import id.shiorilabs.commute.feature.station.domain.shortStationName
 import id.shiorilabs.commute.feature.station.domain.upcomingGroups
 import java.time.LocalDateTime
 
 // Tailwind's greys, as the web card uses them.
 
 /**
- * One line's departures from a station, as the home feed and the station page show them: the line's
- * colour as a thick top edge over a pale wash of it, then one section per direction, then a row per
- * terminus with the next departure large and the two after it small.
+ * One line's departures from a station, the web's `LineCard`: the line's colour as a thick top edge
+ * over a pale wash of it, the line's name, then its departures.
+ *
+ * In full (the station page), one section per direction under its curated name
+ * ([mergeDirections]), a row per terminus with the next departure large and the two after it small.
+ * [compact] (home's glance) is one row per direction instead, the soonest train only, or the next
+ * few in time order when a direction has several termini running ([compactDirections]).
  *
  * Built afresh from [now], so the caller re-renders it as the clock moves. Renders nothing when the
  * line has nothing left to show.
@@ -79,6 +95,7 @@ import java.time.LocalDateTime
  * @param lineInfo the line's name and colour; null while the dictionary loads.
  * @param nextDayLine the same line on the next service day's board, for "mulai lagi" once a
  *   terminus has finished for the night.
+ * @param stationCode picks station-dependent direction names (LINE_DIRECTION_SECTIONS).
  * @param onHeaderClick opens the line's page from the card's name, which then trails a chevron, as
  *   on the web's station page; null leaves the name plain, as on the home feed.
  */
@@ -89,18 +106,47 @@ fun LineCard(
     now: LocalDateTime,
     modifier: Modifier = Modifier,
     nextDayLine: LineTimetable? = null,
+    compact: Boolean = false,
+    stationCode: String? = null,
     onHeaderClick: (() -> Unit)? = null,
 ) {
     val groups = remember(line, nextDayLine, now) { upcomingGroups(line, nextDayLine, now) }
     if (groups.isEmpty()) {
         return
     }
+    val directions = remember(line.lineKey, stationCode) { lineDirectionsAt(line.lineKey, stationCode) }
+    val compactList = remember(compact, groups, now, directions) {
+        if (compact) {
+            compactDirections(
+                groups = groups,
+                sortKey = { departureSortKey(it, now) },
+                lineDirections = directions,
+                minutesUntil = { minutesUntilDeparture(it, now) },
+            )
+        } else {
+            null
+        }
+    }
+    // The full board under the same curated names; destinations no name covers keep their group.
+    val boardGroups = remember(compact, groups, directions) {
+        if (compact) {
+            emptyList()
+        } else {
+            mergeDirections(groups, directions, byPlatform = false).map { direction ->
+                UpcomingGroup(
+                    key = direction.key,
+                    label = direction.name?.let { listOf(it) } ?: direction.members.first().label,
+                    platformCode = direction.platformCode,
+                    destinations = direction.destinations,
+                )
+            }
+        }
+    }
 
     val lineName = lineInfo?.name
         ?: codeOfLineKey(line.lineKey).ifEmpty { stringResource(R.string.line_card_fallback_name) }
     val lineColor = lineColorOf(lineInfo?.colorCode)
     val divider = lineColor.themedTint(0.3f)
-    val shape = MaterialTheme.shapes.medium
     val cardDescription = stringResource(R.string.line_card_description, lineName)
 
     CommuteCard(
@@ -115,18 +161,220 @@ fun LineCard(
         )
         LineCardHeader(lineName, onHeaderClick)
         HorizontalDivider(thickness = 2.dp, color = divider)
-        groups.forEachIndexed { index, group ->
+        compactList?.forEachIndexed { index, direction ->
             if (index > 0) {
                 HorizontalDivider(thickness = 1.dp, color = divider)
             }
-            if (group.showHeader) {
-                GroupHeader(group, lineColor)
+            CompactDirectionRows(direction, lineColor, now)
+        }
+        boardGroups.forEachIndexed { index, group ->
+            if (index > 0) {
+                HorizontalDivider(thickness = 1.dp, color = divider)
             }
-            group.destinations.forEach { destination ->
-                DestinationRow(destination, lineColor, now)
+            val groupDescription = stringResource(R.string.line_card_group_description, group.label.joinToString(", "))
+            Column(Modifier.semantics { contentDescription = groupDescription }) {
+                if (group.showHeader) {
+                    GroupHeader(group, lineColor)
+                }
+                group.destinations.forEach { destination ->
+                    DestinationRow(destination, lineColor, now)
+                }
             }
         }
     }
+}
+
+/**
+ * One home-card direction (the web's compact `<li>`): px-4 py-3, a header over the rows when the
+ * direction lists several termini, then the rows, its "Udahan" row, and the platform pill.
+ */
+@Composable
+private fun CompactDirectionRows(direction: CompactDirection, lineColor: Color, now: LocalDateTime) {
+    val description = stringResource(R.string.line_card_group_description, direction.label)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = description }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (direction.multi) {
+            Text(
+                text = direction.label.uppercase(),
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.3.sp,
+                color = Slate700,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            direction.departures.forEach { departure ->
+                CompactDepartureRow(departure, direction.label, large = !direction.multi, lineColor, now)
+            }
+            direction.ended?.let { ended -> CompactEndedRow(ended, direction) }
+        }
+        direction.platformCode?.let { PlatformPill(it, lineColor) }
+    }
+}
+
+/** "Udahan, mulai lagi 04.05" on one line beside the direction or terminus. */
+@Composable
+private fun CompactEndedRow(ended: CompactEnded, direction: CompactDirection) {
+    val note = endedNote(ended.restart, ended.last)
+    val description = stringResource(R.string.line_card_ended_description, note)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clearAndSetSemantics { contentDescription = description },
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = shortStationName(if (direction.multi) ended.boundFor.orEmpty() else direction.label),
+            modifier = Modifier
+                .weight(1f)
+                .alignByBaseline(),
+            style = MaterialTheme.typography.bodyMedium,
+            color = Slate800,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = buildAnnotatedString {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = Slate600)) {
+                    append(stringResource(R.string.line_card_over))
+                }
+                append(", ")
+                append(note)
+            },
+            modifier = Modifier.alignByBaseline(),
+            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TABULAR),
+            color = Gray600,
+            maxLines = 1,
+        )
+    }
+}
+
+/**
+ * One train on the home card. Large rows read "Direction (Terminus)" like Transit's single-terminus
+ * rows; whatever the direction name already says is skipped. Readers get one sentence per row.
+ */
+@Composable
+private fun CompactDepartureRow(
+    departure: CompactDeparture,
+    direction: String,
+    large: Boolean,
+    lineColor: Color,
+    now: LocalDateTime,
+) {
+    val minute = departure.departure.minute
+    val label = when (val relative = departureLabel(now, minute)) {
+        is DepartureLabel.Now -> stringResource(R.string.line_card_now)
+        is DepartureLabel.InMinutes -> stringResource(R.string.line_card_in_minutes, relative.minutes)
+        is DepartureLabel.At -> formatClock(relative.minute)
+    }
+    fun said(stop: String) = direction.contains(stop)
+    val name = if (large) direction else departure.boundFor
+    val via = departure.via?.takeIf { !said(it) }?.let { stringResource(R.string.line_card_via, shortStationName(it)) }.orEmpty()
+    val terminus = if (!large || said(departure.boundFor)) {
+        via
+    } else {
+        "(" + listOf(shortStationName(departure.boundFor), via).filter { it.isNotEmpty() }.joinToString(" ") + ")"
+    }
+    val spoken = stringResource(
+        R.string.line_card_compact_row_description,
+        departure.boundFor + (departure.via?.let { " via $it" } ?: ""),
+        formatClock(minute),
+    )
+    // text-base / text-sm: the arrow sits in a box one line tall, so it stays on the first line.
+    val nameSize = if (large) 16.sp else 14.sp
+    val nameLine = if (large) 24.sp else 20.sp
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clearAndSetSemantics { contentDescription = spoken },
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Box(Modifier.height(with(LocalDensity.current) { nameLine.toDp() }), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = CommuteIcons.ArrowCircleRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(if (large) 20.dp else 16.dp),
+                    tint = lineColor,
+                )
+            }
+            Text(
+                text = buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = Slate800)) {
+                        append(shortStationName(name))
+                    }
+                    if (terminus.isNotEmpty()) {
+                        withStyle(SpanStyle(fontSize = 12.sp, color = Gray600)) {
+                            append(" ")
+                            append(terminus)
+                        }
+                    }
+                },
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = nameSize, lineHeight = nameLine),
+                maxLines = if (large) Int.MAX_VALUE else 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (isImminentDeparture(now, minute)) {
+                PidsChevrons(color = lineColor)
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontSize = if (large) 24.sp else 18.sp,
+                    lineHeight = if (large) 30.sp else 22.5.sp,
+                    fontFeatureSettings = TABULAR,
+                ),
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                softWrap = false,
+            )
+        }
+    }
+}
+
+/** "mulai lagi" is what a rider can act on; the last time is only the fallback. */
+@Composable
+private fun endedNote(restart: Departure?, last: Departure): String =
+    restart?.let { stringResource(R.string.line_card_restarts, formatClock(it.minute)) }
+        ?: stringResource(R.string.line_card_last, formatClock(last.minute))
+
+/** "Peron 3·4" in the line's colour. */
+@Composable
+private fun PlatformPill(platform: String, lineColor: Color) {
+    val formatted = formatPlatformCode(platform)
+    val badgeDescription = stringResource(R.string.line_card_platform_description, formatted)
+    Text(
+        text = stringResource(R.string.line_card_platform, formatted),
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(lineColor)
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+            .clearAndSetSemantics { contentDescription = badgeDescription },
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        fontWeight = FontWeight.Bold,
+        color = if (lineColor.foreground() == Foreground.LIGHT) Color.White else Color(0xFF0F172A),
+        maxLines = 1,
+    )
 }
 
 /** The line's name over the card, and with [onClick] a link to its page, chevron and all. */
@@ -197,22 +445,7 @@ private fun GroupHeader(group: UpcomingGroup, lineColor: Color) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        group.platformCode?.let { platform ->
-            val formatted = formatPlatformCode(platform)
-            val badgeDescription = stringResource(R.string.line_card_platform_description, formatted)
-            Text(
-                text = stringResource(R.string.line_card_platform, formatted),
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(lineColor)
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
-                    .clearAndSetSemantics { contentDescription = badgeDescription },
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (lineColor.foreground() == Foreground.LIGHT) Color.White else Color(0xFF0F172A),
-                maxLines = 1,
-            )
-        }
+        group.platformCode?.let { PlatformPill(it, lineColor) }
     }
 }
 
@@ -236,7 +469,7 @@ private fun DestinationRow(destination: UpcomingDestination, lineColor: Color, n
                 Text(
                     text = stringResource(R.string.line_card_via, via),
                     fontSize = 12.sp,
-                    color = Gray500,
+                    color = Gray600,
                 )
             }
         }
@@ -300,9 +533,7 @@ private fun NextTimes(departures: List<Departure>, lineColor: Color, now: LocalD
 /** Past the last departure: "mulai lagi" when the board knows the restart, else when it ended. */
 @Composable
 private fun OverTimes(destination: UpcomingDestination) {
-    val note = destination.restart
-        ?.let { stringResource(R.string.line_card_restarts, formatClock(it.minute)) }
-        ?: stringResource(R.string.line_card_last, formatClock(destination.departures.first().minute))
+    val note = endedNote(destination.restart, destination.departures.first())
     val description = stringResource(R.string.line_card_over_description, destination.boundFor, note)
 
     Column(
@@ -313,7 +544,7 @@ private fun OverTimes(destination: UpcomingDestination) {
             text = stringResource(R.string.line_card_over),
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.Bold,
-            color = Slate500,
+            color = Slate600,
         )
         Text(
             text = note,

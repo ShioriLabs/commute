@@ -98,7 +98,8 @@ fun HomeNavRail(
             NavRailCard(
                 title = stringResource(R.string.saved_nav_search_title),
                 subtitle = stringResource(R.string.saved_nav_search_subtitle),
-                description = stringResource(R.string.saved_nav_search_description),
+                // No label of its own, as on the web: readers hear the card's face.
+                description = spokenFace(R.string.saved_nav_search_title, R.string.saved_nav_search_subtitle),
                 icon = CommuteIcons.Search,
                 onClick = {
                     opened = RailCard.SEARCH
@@ -114,7 +115,8 @@ fun HomeNavRail(
             NavRailCard(
                 title = stringResource(R.string.saved_nav_map_title),
                 subtitle = stringResource(R.string.saved_nav_map_subtitle),
-                description = stringResource(R.string.saved_nav_map_description),
+                // No label of its own, as on the web: readers hear the card's face.
+                description = spokenFace(R.string.saved_nav_map_title, R.string.saved_nav_map_subtitle),
                 icon = CommuteIcons.Map,
                 onClick = {
                     opened = RailCard.MAP
@@ -145,7 +147,8 @@ fun HomeNavRail(
             NavRailCard(
                 title = stringResource(R.string.saved_nav_settings_title),
                 subtitle = stringResource(R.string.saved_nav_settings_subtitle),
-                description = stringResource(R.string.saved_nav_settings_description),
+                // No label of its own, as on the web: readers hear the card's face.
+                description = spokenFace(R.string.saved_nav_settings_title, R.string.saved_nav_settings_subtitle),
                 icon = CommuteIcons.Settings,
                 onClick = {
                     opened = RailCard.SETTINGS
@@ -233,3 +236,8 @@ private fun HomeNavRailPreview() {
         )
     }
 }
+
+/** A rail card's face read as one line: its title, then its subtitle with the break as a space. */
+@Composable
+private fun spokenFace(title: Int, subtitle: Int): String =
+    stringResource(title) + " " + stringResource(subtitle).replace('\n', ' ')

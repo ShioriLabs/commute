@@ -23,6 +23,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -65,6 +66,7 @@ fun StationTitleText(
     shared: Boolean = true,
     scaleWithFlight: Boolean = false,
     trailingIcon: ImageVector? = null,
+    maxLines: Int = Int.MAX_VALUE,
 ) {
     val caretAlpha = if (trailingIcon != null) settledAlpha() else null
     val text = remember(name, trailingIcon) {
@@ -102,6 +104,8 @@ fun StationTitleText(
         modifier = modifier.sharedStationName(stationId, enabled = shared, scaleText = scaleWithFlight),
         style = style,
         inlineContent = inline,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
     )
 }
 

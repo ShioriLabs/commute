@@ -1,7 +1,8 @@
 # Porting the web's rework-ui to Android
 
 **Status:** in progress on `feature/android-app`. Settings done (3a93b03a),
-P0 foundations done (09ff8f74), P1–P8 to go. Companion to `android-app.md`.
+P0 foundations done (09ff8f74), P1 home feed built (awaiting commit), P2–P8
+to go. Companion to `android-app.md`.
 
 ## Context
 
@@ -88,7 +89,7 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
 - **Moved to later phases:** the recents `at` stamps with `mergeHistory` (P5)
   and `buildFareOriginPath` (P2). They only matter for those screens.
 
-### P1 · Home feed
+### P1 · Home feed — built, awaiting commit
 
 - **Web sources:** `routes/home.tsx` (phone branch), `line-card/index.tsx`
   (compact mode), `frequency-card/index.tsx`, `saved-route-card/index.tsx`,
@@ -105,6 +106,28 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
   - Lines in `deprioritizeLines` order.
   - The skeleton: h-60 per line, at most 3.
   - The reworked saved route card, the empty state, and the rail cards.
+- **Outcome:**
+  - Station title: name 20/24 bold on one line, sponsor 12/16 semibold
+    slate-600 under it, caret 16 slate-500; read as "Stasiun X"/"Halte X".
+  - Compact `LineCard` (`compact = true` on home): curated direction rows,
+    multi headers, "Udahan, …" rows, platform pills; full boards use
+    `mergeDirections` headers. Lines in `deprioritizeLines` order; skeleton
+    240 dp per line (64 dp for a halte), at most 3.
+  - Pair title stacked (origin, then an arrow in the lead ride's line colour
+    and the destination), in the feed and in the stuck bar.
+  - Saved route card: a stone-100 box holding one `JourneyOptionRow` (ported
+    now for reuse in P6). When the route has ended for the night it shows
+    "Udahan, mulai lagi …" over the first trips after the restart.
+  - Empty state at the web's smaller size. Rail cards are read by their face
+    (no own labels), as on the web; the baseline-profile selectors follow.
+  - Missed in P0, picked up here: the reworked SM roundel (3.5 dp ring,
+    12.5/10 letter) and the letter centred on PT Sans's cap height in every
+    roundel.
+  - Fixed on the way: a two-line title (one with a sponsor) settling into the
+    stuck bar while scrolling up kept the push's first offset, about 48 dp too
+    high. The push now moves the title by placement, not by layer translation.
+  - Checked side by side against the web at 412 px, light, on the same five
+    stations and a Manggarai → Bogor pin; the measured sizes match.
 
 ### P2 · Station page (and the map's station sheet body)
 
@@ -230,3 +253,21 @@ decision here.
     `lineInk`.
 13. **Phase moves.** Recents `at` stamps and the fare origin path moved from
     P0 to P5/P2 (see P0).
+14. **Map card thumbnail.** The web's map card now shows the map itself under a
+    white/85 wash: the overlay's first frame, so the morph zooms into it. It
+    is tied to the morph camera (`cardZoom`), so it moves to P7; until then
+    the Android card has no thumbnail.
+15. **Route card skeleton.** On the web the pair title and its card load as one
+    block. Android keeps the title as its own sticky row, so only the card's
+    200 dp box is a skeleton.
+16. **Route row tap.** The web opens `/fare?j=…` with the option picked.
+    Android opens its own trip page for that journey, or OTW when there is
+    none, as it did before.
+17. **Sticky header frost.** The web's home headers are `bg-rose-50/20
+    backdrop-blur-2xl`. Android keeps its existing frosted bar (Haze), which
+    differs in tint and strength.
+18. **Dark mirrors added in P1:** emerald-700 (the "N mnt lagi" lead) mirrors
+    to emerald-300; the stone box and fixed chips keep their light shades.
+19. **Pre-existing test failure.** `SavedStationsViewModelTest` "a halte's card
+    refetches on the hour" fails on the base commit too; untouched by the
+    port.

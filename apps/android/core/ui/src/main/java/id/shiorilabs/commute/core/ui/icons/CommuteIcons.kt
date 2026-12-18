@@ -5,18 +5,18 @@ import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Bold
 import com.adamglin.phosphoricons.Duotone
 import com.adamglin.phosphoricons.Fill
-import com.adamglin.phosphoricons.bold.ArrowBendDownRight
-import com.adamglin.phosphoricons.bold.BellSimpleSlash
-import com.adamglin.phosphoricons.bold.BellSimpleRinging
-import com.adamglin.phosphoricons.bold.BellSimple
-import com.adamglin.phosphoricons.bold.Bug
 import com.adamglin.phosphoricons.bold.Alarm
+import com.adamglin.phosphoricons.bold.ArrowBendDownRight
 import com.adamglin.phosphoricons.bold.ArrowDown
 import com.adamglin.phosphoricons.bold.ArrowLeft
 import com.adamglin.phosphoricons.bold.ArrowRight
-import com.adamglin.phosphoricons.bold.ArrowUp
 import com.adamglin.phosphoricons.bold.ArrowSquareOut
+import com.adamglin.phosphoricons.bold.ArrowUp
 import com.adamglin.phosphoricons.bold.ArrowsDownUp
+import com.adamglin.phosphoricons.bold.BellSimple
+import com.adamglin.phosphoricons.bold.BellSimpleRinging
+import com.adamglin.phosphoricons.bold.BellSimpleSlash
+import com.adamglin.phosphoricons.bold.Bug
 import com.adamglin.phosphoricons.bold.Bus
 import com.adamglin.phosphoricons.bold.CaretDown
 import com.adamglin.phosphoricons.bold.CaretLeft
@@ -27,7 +27,6 @@ import com.adamglin.phosphoricons.bold.Clock
 import com.adamglin.phosphoricons.bold.CornersIn
 import com.adamglin.phosphoricons.bold.CreditCard
 import com.adamglin.phosphoricons.bold.Info
-import com.adamglin.phosphoricons.bold.Stack
 import com.adamglin.phosphoricons.bold.MagnifyingGlass
 import com.adamglin.phosphoricons.bold.NavigationArrow
 import com.adamglin.phosphoricons.bold.PencilSimple
@@ -39,6 +38,7 @@ import com.adamglin.phosphoricons.bold.PushPinSlash
 import com.adamglin.phosphoricons.bold.Receipt
 import com.adamglin.phosphoricons.bold.ShareNetwork
 import com.adamglin.phosphoricons.bold.SlidersHorizontal
+import com.adamglin.phosphoricons.bold.Stack
 import com.adamglin.phosphoricons.bold.TrainSimple
 import com.adamglin.phosphoricons.bold.UploadSimple
 import com.adamglin.phosphoricons.bold.Wheelchair
@@ -57,23 +57,28 @@ import com.adamglin.phosphoricons.duotone.Toilet
 import com.adamglin.phosphoricons.duotone.Warning
 import com.adamglin.phosphoricons.fill.Airplane
 import com.adamglin.phosphoricons.fill.Archive
+import com.adamglin.phosphoricons.fill.Armchair
 import com.adamglin.phosphoricons.fill.ArrowCircleRight
+import com.adamglin.phosphoricons.fill.Bus
 import com.adamglin.phosphoricons.fill.CheckCircle
+import com.adamglin.phosphoricons.fill.Coins
 import com.adamglin.phosphoricons.fill.Database
 import com.adamglin.phosphoricons.fill.Files
+import com.adamglin.phosphoricons.fill.Flask
 import com.adamglin.phosphoricons.fill.GearSix
 import com.adamglin.phosphoricons.fill.HandHeart
-import com.adamglin.phosphoricons.fill.Flask
-import com.adamglin.phosphoricons.fill.Palette
 import com.adamglin.phosphoricons.fill.Info
+import com.adamglin.phosphoricons.fill.Lightning
 import com.adamglin.phosphoricons.fill.MapPin
 import com.adamglin.phosphoricons.fill.MapTrifold
 import com.adamglin.phosphoricons.fill.MinusCircle
+import com.adamglin.phosphoricons.fill.Moon
+import com.adamglin.phosphoricons.fill.Palette
+import com.adamglin.phosphoricons.fill.PersonSimpleWalk
 import com.adamglin.phosphoricons.fill.PushPin
 import com.adamglin.phosphoricons.fill.PushPinSimple
-import com.adamglin.phosphoricons.fill.Ticket
-import com.adamglin.phosphoricons.fill.Bus
 import com.adamglin.phosphoricons.fill.Subway
+import com.adamglin.phosphoricons.fill.Ticket
 import com.adamglin.phosphoricons.fill.Train
 import com.adamglin.phosphoricons.fill.TrainRegional
 import com.adamglin.phosphoricons.fill.TrainSimple
@@ -170,6 +175,13 @@ object CommuteIcons {
     val Excluded: ImageVector = PhosphorIcons.Bold.Prohibit
     val Run: ImageVector = PhosphorIcons.Bold.PersonSimpleRun
     val Clock: ImageVector = PhosphorIcons.Bold.Clock
+
+    // The "why" tokens on a journey option (the web's LABEL_TOKENS and LAST_TRAIN_TOKEN).
+    val TokenCheapest: ImageVector = PhosphorIcons.Fill.Coins
+    val TokenFewestChanges: ImageVector = PhosphorIcons.Fill.Armchair
+    val TokenLeastWalking: ImageVector = PhosphorIcons.Fill.PersonSimpleWalk
+    val TokenShortestWait: ImageVector = PhosphorIcons.Fill.Lightning
+    val TokenLastTrain: ImageVector = PhosphorIcons.Fill.Moon
 
     /** A trip's reminders: "Tambah Pengingat", "Ingatkan Aku", "Bangunkan Aku", none. */
     val Reminder: ImageVector = PhosphorIcons.Bold.BellSimple

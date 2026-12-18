@@ -350,8 +350,8 @@ class BaselineProfileGenerator {
         /** The most backs from a station opened through search to the feed: station, keyboard, search. */
         const val BACK_TO_HOME_LIMIT = 4
 
-        /** The home rail's search card, as it is read out (saved_nav_search_description). */
-        const val SEARCH_CARD_DESCRIPTION = "Cari stasiun, rute, dan tarif"
+        /** The home rail's search card, as it is read out (its face: saved_nav_search_title + subtitle). */
+        const val SEARCH_CARD_DESCRIPTION = "Mau ke mana? Cari stasiun & rute"
 
         /** What Compose's text field reports itself as. */
         const val EDIT_TEXT_CLASS = "android.widget.EditText"
@@ -398,8 +398,8 @@ class BaselineProfileGenerator {
         const val LINE_BADGE_DESCRIPTION = "Lihat "
         const val LINE_BRANCH_DESCRIPTION = "Tampilkan rute arah"
 
-        /** The rail's map card (saved_nav_map_description) and the map itself (map_description). */
-        const val MAP_CARD_DESCRIPTION = "Lihat peta integrasi"
+        /** The rail's map card (its face) and the map itself (map_description). */
+        const val MAP_CARD_DESCRIPTION = "Lihat Peta Integrasi"
         const val MAP_DESCRIPTION = "Peta integrasi transportasi Jakarta"
 
         /** A station sheet's fare check (map_check_route). */
@@ -410,8 +410,8 @@ class BaselineProfileGenerator {
         const val MAP_PANS = 3
         const val MAP_PAN_STEPS = 20
 
-        /** The rail's settings card (saved_nav_settings_description) and the pages under it. */
-        const val SETTINGS_CARD_DESCRIPTION = "Pengaturan aplikasi"
+        /** The rail's settings card (its face) and the pages under it. */
+        const val SETTINGS_CARD_DESCRIPTION = "Pengaturan Aplikasi"
         const val SETTINGS_THEME = "Tema"
         const val SETTINGS_SAVED = "Stasiun & Rute Disimpan"
         const val THEME_DARK = "Gelap"

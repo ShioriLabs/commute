@@ -87,6 +87,9 @@ val Blue500: Color @Composable get() = pick(Blue500Light, Blue500Light)
 
 val Green700: Color @Composable get() = pick(Green700Light, Color(0xFF4ADE80))
 
+/** Tailwind emerald-700; emerald-300 on dark. The web's "leaves within the hour" figure. */
+val Emerald700: Color @Composable get() = pick(Color(0xFF047857), Color(0xFF6EE7B7))
+
 /**
  * The shades as the light theme draws them whatever the theme is, for what is outside it: a line's
  * fallback grey, the plate of a physical sign, anything read outside composition.

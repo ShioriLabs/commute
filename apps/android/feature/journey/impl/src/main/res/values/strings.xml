@@ -34,6 +34,8 @@
     <string name="journey_saved_route_retry">Coba Lagi</string>
     <string name="journey_saved_route_over">Udahan</string>
     <string name="journey_saved_route_restarts">mulai lagi %1$s</string>
+    <!-- Over the trains that start the pair again once tonight's service is over. -->
+    <string name="journey_saved_route_resumes">Udahan, mulai lagi %1$s</string>
     <string name="journey_saved_route_none_left">Udah gak ada keberangkatan lagi</string>
     <string name="journey_saved_route_untimed">Jadwal tidak tersedia</string>
     <string name="journey_saved_route_towards">Arah %1$s</string>
@@ -69,6 +71,18 @@
     <string name="journey_options">%1$d pilihan rute</string>
     <string name="journey_fare_unknown">Tarif tidak tersedia</string>
     <string name="journey_last_train">Kereta terakhir</string>
+    <!-- An option row's lead and its line under it (the web's JourneyOptionRow). -->
+    <string name="journey_option_untimed">Tanpa jadwal</string>
+    <string name="journey_option_now">Sekarang</string>
+    <string name="journey_option_minutes_away">%1$d mnt lagi</string>
+    <string name="journey_option_arrives">tiba %1$s</string>
+    <!-- Read for the arrow between the two clocks. -->
+    <string name="journey_option_arrives_spoken">sampai</string>
+    <string name="journey_option_untimed_bus_estimate">Bus tanpa jadwal, perkiraan</string>
+    <string name="journey_option_untimed_bus">Bus tanpa jadwal</string>
+    <string name="journey_option_from">dari %1$s</string>
+    <string name="journey_option_direct">Langsung</string>
+    <string name="journey_option_changes">%1$d× pindah</string>
     <string name="journey_last_service">Terakhir</string>
     <!-- %1$s is the clock times of the next departures, comma separated -->
     <string name="journey_next_departures">berikutnya %1$s</string>

@@ -10,17 +10,17 @@
     <string name="saved_nav_rail_description">Navigasi utama</string>
     <string name="saved_nav_search_title">Mau ke mana?</string>
     <string name="saved_nav_search_subtitle">Cari stasiun\n&amp; rute</string>
-    <string name="saved_nav_search_description">Cari stasiun, rute, dan tarif</string>
     <string name="saved_nav_map_title">Lihat</string>
     <string name="saved_nav_map_subtitle">Peta\nIntegrasi</string>
-    <string name="saved_nav_map_description">Lihat peta integrasi</string>
     <string name="saved_nav_settings_title">Pengaturan</string>
     <string name="saved_nav_settings_subtitle">Aplikasi</string>
-    <string name="saved_nav_settings_description">Pengaturan aplikasi</string>
 
     <!-- Station cards. -->
     <string name="saved_station_list_description">Daftar stasiun dan rute tersimpan</string>
     <string name="saved_title_edit_action">Ubah stasiun dan rute</string>
+    <!-- Read before a saved place's name, which the screen shows bare. -->
+    <string name="saved_title_station">Stasiun %1$s</string>
+    <string name="saved_title_halte">Halte %1$s</string>
     <string name="saved_route_title_description">Rute %1$s ke %2$s</string>
     <string name="saved_station_failed">Gagal memuat stasiun ini</string>
     <string name="saved_station_offline">Tidak dapat memuat stasiun ini saat offline</string>

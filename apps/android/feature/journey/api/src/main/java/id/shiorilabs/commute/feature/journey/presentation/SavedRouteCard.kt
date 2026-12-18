@@ -15,4 +15,11 @@ interface SavedRouteCard {
 
     @Composable
     fun Content(fromId: String, toId: String, modifier: Modifier)
+
+    /**
+     * The `#RRGGBB` of the line the card is coloured by (its soonest row, or the route that starts
+     * again), for the arrow in home's title over it; null until the answer lands.
+     */
+    @Composable
+    fun leadLineColor(fromId: String, toId: String): String? = null
 }

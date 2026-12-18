@@ -14,6 +14,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.PlatformTextStyle
@@ -26,21 +28,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import id.shiorilabs.commute.core.constants.OPERATOR_APCGK
 import id.shiorilabs.commute.core.constants.OPERATOR_TJ
+import id.shiorilabs.commute.core.font.RoundelFontFamily
+import id.shiorilabs.commute.core.font.RoundelNarrowFontFamily
 import id.shiorilabs.commute.core.ui.ext.Foreground
 import id.shiorilabs.commute.core.ui.ext.foreground
 import id.shiorilabs.commute.core.ui.ext.parseHexColor
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
-import id.shiorilabs.commute.core.font.RoundelFontFamily
-import id.shiorilabs.commute.core.font.RoundelNarrowFontFamily
 import kotlin.math.roundToInt
 
 /** The text colour on a roundel's white face, and on a pale filled one. */
 private val RoundelInk = Color(0xFF0F172A)
 
 /**
- * Roundel metrics, matching the web's `line-roundel.tsx`. [SM] is [MD] at ~2/3, keeping the ring at
- * ≈13.5% of the diameter.
+ * Roundel metrics, matching the web's `line-roundel.tsx`. [SM] matches FDTJ's map line roundels:
+ * ring ≈14.5% of the diameter, letter cap ≈36%; thinner read as too light at this size.
  *
  * Text sizes are in dp, not sp: a roundel is a fixed badge, and letting the system font scale grow
  * the code past its circle would break it rather than make it more legible.
@@ -67,7 +69,7 @@ enum class RoundelSize(
         prefixText = 10.dp, prefixIcon = 10.dp, stackGap = 2.dp,
     ),
     SM(
-        diameter = 24.dp, ring = 3.dp, text = 11.dp, compactText = 9.dp, icon = 12.dp,
+        diameter = 24.dp, ring = 3.5.dp, text = 12.5.dp, compactText = 10.dp, icon = 12.dp,
         prefixText = 6.5.dp, prefixIcon = 7.dp, stackGap = 1.25.dp,
     ),
 }
@@ -163,8 +165,15 @@ fun LineRoundel(
 private const val STACKED_LINE_SHARE = 0.7f
 
 /**
+ * PT Sans's cap height as a share of its size, in both faces: a lone code lays out this tall with
+ * its baseline at the bottom, so the circle centres the capitals themselves, as the web's SVG text
+ * does (`dy="0.36em"` from the middle). Centring the font's own height sat it low.
+ */
+private const val CAP_HEIGHT_SHARE = 0.72f
+
+/**
  * [stacked] for a line of a station number, laid out [STACKED_LINE_SHARE] tall with its glyphs
- * centred in it; otherwise the code alone, at the font's own height.
+ * centred in it; otherwise the code alone, [CAP_HEIGHT_SHARE] tall on its baseline.
  */
 @Composable
 private fun RoundelText(
@@ -186,7 +195,14 @@ private fun RoundelText(
                 }
             }
         } else {
-            Modifier
+            Modifier.layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                val height = (size.toPx() * CAP_HEIGHT_SHARE).roundToInt()
+                val baseline = placeable[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: placeable.height
+                layout(placeable.width, height) {
+                    placeable.place(0, height - baseline)
+                }
+            }
         },
         style = TextStyle(
             // Narrow is the standard's sanctioned face when space is tight, which is exactly what

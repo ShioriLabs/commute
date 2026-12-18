@@ -1,6 +1,5 @@
 package id.shiorilabs.commute.feature.saved.presentation
 
-import id.shiorilabs.commute.core.ui.motion.IosSpringEasing
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -9,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -50,8 +50,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -60,13 +62,14 @@ import id.shiorilabs.commute.core.navigation.Route
 import id.shiorilabs.commute.core.type.UIState
 import id.shiorilabs.commute.core.ui.components.CommuteEmptyState
 import id.shiorilabs.commute.core.ui.components.NoticeBanner
+import id.shiorilabs.commute.core.ui.ext.KeepTopUntilDrawn
 import id.shiorilabs.commute.core.ui.ext.RevealInsertedTop
 import id.shiorilabs.commute.core.ui.ext.cardEntrance
-import id.shiorilabs.commute.core.ui.ext.KeepTopUntilDrawn
 import id.shiorilabs.commute.core.ui.ext.landedAboveTop
 import id.shiorilabs.commute.core.ui.frost.FrostedTopChromeBackdrop
 import id.shiorilabs.commute.core.ui.layout.TitleSlot
 import id.shiorilabs.commute.core.ui.layout.stuckTitle
+import id.shiorilabs.commute.core.ui.motion.IosSpringEasing
 import id.shiorilabs.commute.core.ui.network.rememberIsOffline
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 import id.shiorilabs.commute.core.ui.startup.HoldStartupWhile
@@ -75,30 +78,29 @@ import id.shiorilabs.commute.core.ui.time.updatedAgoText
 import id.shiorilabs.commute.feature.card.api.CardRail
 import id.shiorilabs.commute.feature.card.api.CardTap
 import id.shiorilabs.commute.feature.journey.presentation.SavedRouteCard
+import id.shiorilabs.commute.feature.map.presentation.MapHome
+import id.shiorilabs.commute.feature.map.presentation.NearStation
 import id.shiorilabs.commute.feature.saved.R
 import id.shiorilabs.commute.feature.saved.presentation.components.ChevronPullIndicator
 import id.shiorilabs.commute.feature.saved.presentation.components.HomeNavRail
 import id.shiorilabs.commute.feature.saved.presentation.components.LandedAbovePill
-import id.shiorilabs.commute.feature.map.presentation.MapHome
-import id.shiorilabs.commute.feature.map.presentation.NearStation
+import id.shiorilabs.commute.feature.saved.presentation.components.RefreshNoticeHost
+import id.shiorilabs.commute.feature.saved.presentation.components.RouteTitle
+import id.shiorilabs.commute.feature.saved.presentation.components.StationPlaceholder
+import id.shiorilabs.commute.feature.saved.presentation.components.StationTimetable
+import id.shiorilabs.commute.feature.saved.presentation.components.StationTitle
 import id.shiorilabs.commute.feature.saved.presentation.nearby.MapNearbyList
 import id.shiorilabs.commute.feature.saved.presentation.nearby.NearbyHeading
 import id.shiorilabs.commute.feature.saved.presentation.nearby.NearbyPromptCard
 import id.shiorilabs.commute.feature.saved.presentation.nearby.NearbyUiState
 import id.shiorilabs.commute.feature.saved.presentation.nearby.NearbyViewModel
 import id.shiorilabs.commute.feature.saved.presentation.nearby.nearbyDistance
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import id.shiorilabs.commute.feature.saved.presentation.components.RefreshNoticeHost
-import id.shiorilabs.commute.feature.saved.presentation.components.RouteTitle
-import id.shiorilabs.commute.feature.saved.presentation.components.StationPlaceholder
-import id.shiorilabs.commute.feature.saved.presentation.components.StationTimetable
-import id.shiorilabs.commute.feature.saved.presentation.components.StationTitle
+import java.time.Instant
+import java.time.LocalDateTime
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
-import java.time.Instant
-import java.time.LocalDateTime
 
 @Composable
 fun SavedStationsScreen(
@@ -609,6 +611,7 @@ private fun StationFeed(
                         RouteTitle(
                             fromName = entry.fromName,
                             toName = entry.toName,
+                            arrowColor = savedRouteCard.leadLineColor(entry.fromId, entry.toId),
                             onClick = { onRouteClick(entry.fromId, entry.toId) },
                             onLongClick = { editTitle(BarTitle.Pair(entry.fromId, entry.toId, entry.fromName, entry.toName)) },
                             modifier = Modifier
@@ -697,6 +700,7 @@ private fun StationFeed(
             onLongClick = stuckTitle?.let { title -> { editTitle(title) } },
             morphSource = stuckTitle != null && editingKey == stuckTitle.editKey(),
             drawn = { firstDraw[0] },
+            routeColor = { from, to -> savedRouteCard.leadLineColor(from, to) },
         )
 
         // What the pull found, just under the bar, over whatever the feed is showing.
@@ -760,6 +764,7 @@ private fun StuckTitleBar(
     onLongClick: (() -> Unit)?,
     morphSource: Boolean,
     drawn: () -> Boolean,
+    routeColor: @Composable (fromId: String, toId: String) -> String? = { _, _ -> null },
 ) {
     val density = LocalDensity.current
     val statusBarPx = with(density) { statusBar.roundToPx() }
@@ -787,6 +792,7 @@ private fun StuckTitleBar(
     Box(modifier = Modifier.fillMaxWidth()) {
         // Always laid out, so the bar's height is known before the first title reaches it.
         BarTitleRow(
+            routeColor = routeColor,
             title = shownTitle,
             topInset = statusBar,
             shareName = title is BarTitle.Station,
@@ -796,8 +802,11 @@ private fun StuckTitleBar(
             modifier = Modifier
                 .editSource(morphSource)
                 .onSizeChanged { onTitleHeight(it.height - statusBarPx) }
+                // Moved where it is placed, not in the layer: a two-line title changes the bar's
+                // height in the same frames as the push settles, and a layer translation set then
+                // stayed at the push's first value.
+                .offset { IntOffset(0, pushOffset()) }
                 .graphicsLayer {
-                    translationY = pushOffset().toFloat()
                     alpha = nameAlpha.value
                     // Its own layer, for the mask below to cut alpha from.
                     compositingStrategy = CompositingStrategy.Offscreen
@@ -823,6 +832,7 @@ private fun StuckTitleBar(
             // Where its row in the list is: one title down, less however far it has pushed.
             BarTitleRow(
                 title = incoming,
+                routeColor = routeColor,
                 topInset = statusBar,
                 shareName = false,
                 modifier = Modifier.graphicsLayer { translationY = (titleHeight() + pushOffset()).toFloat() },
@@ -838,6 +848,7 @@ private fun StuckTitleBar(
 @Composable
 private fun BarTitleRow(
     title: BarTitle?,
+    routeColor: @Composable (fromId: String, toId: String) -> String? = { _, _ -> null },
     topInset: Dp,
     shareName: Boolean,
     modifier: Modifier = Modifier,
@@ -849,6 +860,7 @@ private fun BarTitleRow(
         is BarTitle.Pair -> RouteTitle(
             fromName = title.fromName,
             toName = title.toName,
+            arrowColor = routeColor(title.fromId, title.toId),
             modifier = modifier,
             topInset = topInset,
             onClick = onClick,
@@ -942,7 +954,9 @@ private fun SavedStationsEmpty(
         illustrationDescription = stringResource(R.string.saved_empty_illustration_description),
         title = stringResource(R.string.saved_empty_title),
         body = stringResource(R.string.saved_empty_body, searchLabel).withBold(searchLabel),
-        modifier = modifier.padding(8.dp),
+        // px-8 text-center, the web's smaller empty feed.
+        modifier = modifier.padding(horizontal = 32.dp),
+        small = true,
     )
 }
 

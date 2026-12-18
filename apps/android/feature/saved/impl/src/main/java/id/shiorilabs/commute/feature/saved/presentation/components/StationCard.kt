@@ -9,21 +9,30 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import id.shiorilabs.commute.core.constants.deprioritizeLines
+import id.shiorilabs.commute.core.constants.splitSponsor
 import id.shiorilabs.commute.core.type.UIState
 import id.shiorilabs.commute.core.type.isOffline
 import id.shiorilabs.commute.core.ui.components.ProblemPanel
@@ -31,6 +40,7 @@ import id.shiorilabs.commute.core.ui.components.SkeletonBlock
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 import id.shiorilabs.commute.core.ui.theme.Slate500
+import id.shiorilabs.commute.core.ui.theme.Slate600
 import id.shiorilabs.commute.feature.saved.R
 import id.shiorilabs.commute.feature.station.domain.Departure
 import id.shiorilabs.commute.feature.station.domain.DestinationTimetable
@@ -40,10 +50,10 @@ import id.shiorilabs.commute.feature.station.domain.LineTimetable
 import id.shiorilabs.commute.feature.station.domain.Station
 import id.shiorilabs.commute.feature.station.domain.StationBoard
 import id.shiorilabs.commute.feature.station.domain.isTransJakarta
+import id.shiorilabs.commute.feature.station.presentation.StationTitleText
 import id.shiorilabs.commute.feature.station.presentation.components.HalteFrequencies
 import id.shiorilabs.commute.feature.station.presentation.components.LineCard
 import id.shiorilabs.commute.feature.station.presentation.sharedLineCard
-import id.shiorilabs.commute.feature.station.presentation.StationTitleText
 import java.time.LocalDateTime
 
 /**
@@ -54,18 +64,19 @@ import java.time.LocalDateTime
 private const val MAX_SKELETON_LINES = 3
 
 /**
- * A saved station's name, the header over its line cards. On the feed it is a sticky header, so
- * [modifier] carries the backdrop blur that lets the cards scrolling under it show through.
+ * A saved station's name, the header over its line cards (the web's home `<h1>`): the name, a
+ * naming-rights sponsor small and grey under it, and a caret at the far end. On the feed it is a
+ * sticky header, so [modifier] carries the backdrop blur that lets the cards scrolling under it show
+ * through. Readers hear "Stasiun"/"Halte" before the name, which the screen leaves out.
  *
  * [topInset] is the status bar's height, carried inside the header rather than above the list: a
  * stuck title then reaches up behind the clock with no change of size at the moment it sticks.
  *
  * [onClick] opens the station's page; the whole row is the target, not just the title's width. The
- * title flies into the page's header as a shared element, with [shareName] off for a copy hidden
- * behind the one doing it. [opened] is no longer used: with no "Stasiun" before the name there is
- * no word to clip in and out as the page opens; kept so callers need not change.
+ * name flies into the page's header as a shared element, with [shareName] off for a copy hidden
+ * behind the one doing it. [opened] is no longer used; kept so callers need not change.
  *
- * [note] sits muted at the row's far end, on the title's baseline: how far a nearby station is.
+ * [note] sits muted before the caret: how far a nearby station is.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -82,11 +93,18 @@ fun StationTitle(
 ) {
     val haptics = LocalHapticFeedback.current
     val longClickLabel = stringResource(R.string.saved_title_edit_action)
+    val (place, sponsor) = splitSponsor(name)
+    val spoken = stringResource(
+        if (isTransJakarta(stationId)) R.string.saved_title_halte else R.string.saved_title_station,
+        name,
+    )
+    // h1 px-4 pt-5 pb-3, then the link's own px-4: the name sits 32 in, a step inside the cards.
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(top = topInset)
             // Under the inset, so a tap behind the clock doesn't open anything.
+            .padding(horizontal = 16.dp)
             .then(
                 if (onClick != null) {
                     Modifier.combinedClickable(
@@ -104,32 +122,52 @@ fun StationTitle(
                     Modifier
                 },
             )
-            .padding(16.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 12.dp)
             .semantics(mergeDescendants = true) { heading() },
         horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Wrapped, so the title keeps its own width for the flight while the note is pushed to the end.
-        Box(modifier = Modifier.weight(1f).alignByBaseline()) {
+        Column(modifier = Modifier.weight(1f)) {
             StationTitleText(
                 stationId = stationId,
-                name = name,
+                name = place,
+                modifier = Modifier.semantics { contentDescription = spoken },
                 style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = 20.sp,
+                    lineHeight = 24.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground,
                 ),
                 shared = shareName,
-                // The web's caret after the name: this opens the station's page.
-                trailingIcon = if (onClick != null) CommuteIcons.Chevron else null,
+                maxLines = 1,
             )
+            if (sponsor != null) {
+                Text(
+                    text = sponsor,
+                    modifier = Modifier.clearAndSetSemantics {},
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                    fontWeight = FontWeight.SemiBold,
+                    color = Slate600,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         if (note != null) {
             Text(
                 text = note,
-                modifier = Modifier.alignByBaseline(),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = Slate500,
                 maxLines = 1,
+            )
+        }
+        if (onClick != null) {
+            Icon(
+                imageVector = CommuteIcons.Chevron,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = Slate500,
             )
         }
     }
@@ -181,8 +219,10 @@ fun StationTimetable(
             modifier = inset,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            // A headway row is one short line, not a departure card.
+            val height = if (isTransJakarta(card.stationId)) 64.dp else 240.dp
             repeat(lineCount.coerceIn(1, MAX_SKELETON_LINES)) {
-                SkeletonBlock(Modifier.fillMaxWidth().height(280.dp))
+                SkeletonBlock(Modifier.fillMaxWidth().height(height))
             }
         }
 
@@ -195,7 +235,7 @@ fun StationTimetable(
 
         is UIState.Success -> if (timetable.data.isEmpty() && isTransJakarta(card.stationId)) {
             when (val frequencies = card.frequencies) {
-                is UIState.Idle, is UIState.Loading -> SkeletonBlock(inset.fillMaxWidth().height(280.dp))
+                is UIState.Idle, is UIState.Loading -> SkeletonBlock(inset.fillMaxWidth().height(64.dp))
                 is UIState.Success, is UIState.Error -> HalteFrequencies(
                     frequencies = (frequencies as? UIState.Success)?.data,
                     lines = lines,
@@ -214,12 +254,15 @@ fun StationTimetable(
                 modifier = inset,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                timetable.data.forEach { line: LineTimetable ->
+                val (operator, code) = card.stationId.split('-', limit = 2).let { it[0] to it.getOrNull(1) }
+                deprioritizeLines(timetable.data, { it.lineKey }, operator, code).forEach { line: LineTimetable ->
                     LineCard(
                         line = line,
                         lineInfo = lines[line.lineKey],
                         now = now,
                         nextDayLine = card.nextDayLine(line),
+                        compact = true,
+                        stationCode = code,
                         modifier = Modifier.sharedLineCard(card.stationId, line.lineKey),
                     )
                 }

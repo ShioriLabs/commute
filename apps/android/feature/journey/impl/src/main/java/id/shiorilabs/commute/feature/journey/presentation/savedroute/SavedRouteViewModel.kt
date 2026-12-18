@@ -11,6 +11,10 @@ import id.shiorilabs.commute.core.query.toUIState
 import id.shiorilabs.commute.core.type.UIState
 import id.shiorilabs.commute.feature.journey.data.JourneyRepository
 import id.shiorilabs.commute.feature.journey.domain.DEPARTURE_SLOT_MINUTES
+import id.shiorilabs.commute.feature.journey.domain.Departure
+import id.shiorilabs.commute.feature.journey.domain.quantiseToSlot
+import id.shiorilabs.commute.feature.journey.domain.resumeTimeOf
+import id.shiorilabs.commute.feature.journey.domain.upcomingJourneys
 import id.shiorilabs.commute.feature.journey.domain.JourneyCriteria
 import id.shiorilabs.commute.feature.journey.domain.TripAnswer
 import id.shiorilabs.commute.feature.station.data.LineRepository
@@ -31,6 +35,13 @@ data class SavedRouteUiState(
     val lines: Map<String, LineInfo> = emptyMap(),
     /** What [answer] was asked with, for a row's trip page to ask the same. `null` until read. */
     val criteria: JourneyCriteria? = null,
+    /**
+     * Once tonight's service is over: the answer asked again at the restart, so the card shows
+     * those trains instead of "Udahan" (the web's `nextTrip`). Null while the answer has rows.
+     */
+    val nextAnswer: TripAnswer? = null,
+    /** What [nextAnswer] was asked with. */
+    val nextCriteria: JourneyCriteria? = null,
 )
 
 /**
@@ -75,6 +86,36 @@ class SavedRouteViewModel @AssistedInject constructor(
         if (loadedSlot != null && loadedSlot != slotOf(now)) {
             load(now)
         }
+        askAtRestart(now)
+    }
+
+    /** The restart the next answer was asked for, so a tick doesn't ask twice. */
+    private var nextAskedFor: Instant? = null
+    private var nextLoad: Job? = null
+
+    /** Service over with a restart known: ask again at the restart. */
+    private fun askAtRestart(now: Instant) {
+        val answer = (mutableState.value.answer as? UIState.Success)?.data ?: return
+        val criteria = mutableState.value.criteria ?: return
+        val resumesAt = if (upcomingJourneys(answer.journeys, now).isEmpty()) resumeTimeOf(answer.journeys) else null
+        if (resumesAt == null) {
+            if (nextAskedFor != null) {
+                nextLoad?.cancel()
+                nextAskedFor = null
+                mutableState.value = mutableState.value.copy(nextAnswer = null, nextCriteria = null)
+            }
+            return
+        }
+        if (nextAskedFor == resumesAt) return
+        nextAskedFor = resumesAt
+        val atRestart = criteria.copy(departure = Departure.At(quantiseToSlot(resumesAt)))
+        nextLoad?.cancel()
+        nextLoad = viewModelScope.launch {
+            journeyRepository.trips(fromId, toId, atRestart).observe().collect { query ->
+                val next = (query.toUIState() as? UIState.Success)?.data ?: return@collect
+                mutableState.value = mutableState.value.copy(nextAnswer = next, nextCriteria = atRestart)
+            }
+        }
     }
 
     fun retry() {
@@ -101,6 +142,7 @@ class SavedRouteViewModel @AssistedInject constructor(
             // first load with nothing held says it failed. Home's pull to refresh lands here too.
             journeyRepository.trips(fromId, toId, criteria).observe().collect { query ->
                 mutableState.value = mutableState.value.copy(answer = query.toUIState())
+                askAtRestart(clock.instant())
             }
         }
     }

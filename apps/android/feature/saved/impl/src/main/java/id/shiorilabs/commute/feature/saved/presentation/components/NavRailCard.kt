@@ -162,7 +162,7 @@ private fun NavRailCardAccentPreview() {
         NavRailCard(
             title = "Mau ke mana?",
             subtitle = "Cari stasiun\n& rute",
-            description = "Cari stasiun, rute, dan tarif",
+            description = "Mau ke mana? Cari stasiun & rute",
             icon = CommuteIcons.Search,
             onClick = {},
             accent = true,
@@ -192,7 +192,7 @@ private fun NavRailCardPreview() {
         NavRailCard(
             title = "Pengaturan",
             subtitle = "Aplikasi",
-            description = "Pengaturan aplikasi",
+            description = "Pengaturan Aplikasi",
             icon = CommuteIcons.Settings,
             onClick = {},
         )

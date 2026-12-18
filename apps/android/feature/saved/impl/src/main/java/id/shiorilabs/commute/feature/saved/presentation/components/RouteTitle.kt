@@ -3,6 +3,7 @@ package id.shiorilabs.commute.feature.saved.presentation.components
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -20,25 +21,33 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import id.shiorilabs.commute.core.constants.splitSponsor
+import id.shiorilabs.commute.core.ui.ext.lineColorOf
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
+import id.shiorilabs.commute.core.ui.theme.Slate500
+import id.shiorilabs.commute.core.ui.theme.Slate600
 import id.shiorilabs.commute.feature.saved.R
 
 /** A name not loaded yet: the title keeps its height rather than collapsing. */
 private const val NAME_LOADING = "…"
 
 /**
- * A pinned pair's title on the home feed, "Sudirman → Bogor", the web's saved-route heading. It
- * opens the pair on the OTW page.
+ * A pinned pair's title on the home feed, the web's saved-route heading in its O/D grammar: the
+ * origin, then an arrow in the route's line colour ([arrowColor]) and the destination under it, a
+ * long sponsor small and grey after its name. Stacked, so nothing truncates. It opens the pair on
+ * the OTW page.
  *
- * Set like [StationTitle], the same text in the same padding, so the bar over the feed measures and
- * slides the two alike. Each name gives way before the arrow does, so a long pair still reads both
- * ends.
+ * Set in [StationTitle]'s padding, so the bar over the feed measures and slides the two alike.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -47,6 +56,7 @@ fun RouteTitle(
     toName: String?,
     modifier: Modifier = Modifier,
     topInset: Dp = 0.dp,
+    arrowColor: String? = null,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
@@ -55,14 +65,12 @@ fun RouteTitle(
     val from = fromName ?: NAME_LOADING
     val to = toName ?: NAME_LOADING
     val description = stringResource(R.string.saved_route_title_description, from, to)
-    val style = MaterialTheme.typography.titleLarge.copy(
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onBackground,
-    )
+    // h1 px-4 pt-5 pb-3, then the link's px-4.
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(top = topInset)
+            .padding(horizontal = 16.dp)
             .then(
                 if (onClick != null) {
                     Modifier.combinedClickable(
@@ -80,32 +88,60 @@ fun RouteTitle(
                     Modifier
                 },
             )
-            .padding(16.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 12.dp)
             .semantics(mergeDescendants = true) {
                 heading()
                 contentDescription = description
             },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text = from, modifier = Modifier.weight(1f, fill = false), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Icon(
-            imageVector = CommuteIcons.ArrowRight,
-            contentDescription = null,
-            modifier = Modifier.size(18.dp),
-            tint = MaterialTheme.colorScheme.onBackground,
-        )
-        Text(text = to, modifier = Modifier.weight(1f, fill = false), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        // The web's caret after the title, as on a station's: this opens the pair.
+        Column(Modifier.weight(1f)) {
+            PairEnd(from)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = CommuteIcons.ArrowCircleRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = lineColorOf(arrowColor),
+                )
+                PairEnd(to)
+            }
+        }
         if (onClick != null) {
             Icon(
                 imageVector = CommuteIcons.Chevron,
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
-                tint = MaterialTheme.colorScheme.onBackground,
+                tint = Slate500,
             )
         }
     }
+}
+
+/** One end of the pair: text-xl leading-6 bold, a long sponsor xs semibold slate-600 after it. */
+@Composable
+private fun PairEnd(full: String) {
+    val (name, sponsor) = splitSponsor(full)
+    Text(
+        text = buildAnnotatedString {
+            append(name)
+            if (sponsor != null) {
+                withStyle(SpanStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Slate600)) {
+                    append(" ")
+                    append(sponsor)
+                }
+            }
+        },
+        style = MaterialTheme.typography.titleLarge.copy(
+            fontSize = 20.sp,
+            lineHeight = 24.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground,
+        ),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Preview(showBackground = true)

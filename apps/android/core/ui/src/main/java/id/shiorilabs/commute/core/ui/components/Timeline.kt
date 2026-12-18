@@ -271,7 +271,7 @@ fun GetOffBadge(text: String, description: String, modifier: Modifier = Modifier
 
 /** A vehicle with the swap arrows on it: a change, by train or by bus. The web's `TransferIcon`. */
 @Composable
-fun TransferIcon(bus: Boolean, modifier: Modifier = Modifier, tint: Color = Slate500) {
+fun TransferIcon(bus: Boolean, modifier: Modifier = Modifier, tint: Color = Slate500, arrowsTint: Color = Color.White) {
     Box(modifier = modifier) {
         Icon(
             imageVector = if (bus) CommuteIcons.Bus else CommuteIcons.Train,
@@ -293,7 +293,7 @@ fun TransferIcon(bus: Boolean, modifier: Modifier = Modifier, tint: Color = Slat
                 imageVector = CommuteIcons.Swap,
                 contentDescription = null,
                 modifier = Modifier.fillMaxWidth(0.8f).fillMaxHeight(0.8f),
-                tint = Color.White,
+                tint = arrowsTint,
             )
         }
     }

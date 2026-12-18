@@ -20,6 +20,11 @@
     <string name="line_card_restarts">mulai lagi %1$s</string>
     <string name="line_card_last">terakhir %1$s</string>
     <string name="line_card_over_description">Layanan menuju %1$s sudah selesai, %2$s</string>
+    <!-- A direction on the card: "Jadwal menuju Bogor & Nambo". -->
+    <string name="line_card_group_description">Jadwal menuju %1$s</string>
+    <!-- Home's compact row, read as one sentence. %1$s the terminus (and via), %2$s the time. -->
+    <string name="line_card_compact_row_description">Arah %1$s, tiba pukul %2$s</string>
+    <string name="line_card_ended_description">Layanan sudah selesai, %1$s</string>
 
     <!-- A halte's frequencies, standing in for the timetable TransJakarta doesn't publish. Words as
          on the web's frequency card: a frequency, never an arrival. -->
