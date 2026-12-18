@@ -27,6 +27,8 @@ export interface MorphSurface {
 // The control a surface opens out of, read again on close for where to shrink back to.
 export interface MorphOrigin {
   measure: () => { end: MorphEnd, surface: MorphSurface } | null
+  // How the rest of the surface arrives around the box: faded in, or unrolled down from under it.
+  reveal?: 'fade' | 'unroll'
 }
 
 const EASE = 'cubic-bezier(0.36, 0.66, 0.04, 1)'
@@ -36,7 +38,7 @@ const COPY_OUT: [number, number] = [0, 0.25]
 const COPY_IN: [number, number] = [0.3, 0.75]
 const FILL_OUT: [number, number] = [0.7, 1]
 const FILL_IN: [number, number] = [0, 0.3]
-const COPY_BACK_IN: [number, number] = [0.55, 1]
+const COPY_BACK_IN: [number, number] = [0.25, 0.7]
 
 export function surfaceOf(el: HTMLElement): MorphSurface {
   const style = getComputedStyle(el)
@@ -58,7 +60,9 @@ function copyOf(el: HTMLElement, rect: DOMRect): HTMLElement {
     width: `${rect.width}px`,
     height: `${rect.height}px`,
     boxSizing: 'border-box',
-    visibility: 'visible'
+    visibility: 'visible',
+    // A copy of chrome that entered with an animation would replay it here.
+    animation: 'none'
   })
   return copy
 }

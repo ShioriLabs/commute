@@ -295,6 +295,25 @@ body {
     visibility: hidden;
   }
 
+  /* Opened from the route chip: the route's blocks slide down from under the box in turn, the small print only fades. */
+  [data-box-morphing='unroll-in'] [data-unroll] {
+    animation: box-unroll 240ms var(--ease-ios-spring) calc(60ms + var(--unroll-i, 0) * 40ms) backwards;
+  }
+
+  /* Anything after the box with no tagged blocks (loading, errors, the options list) fades whole. */
+  [data-box-morphing='unroll-in'] :is([data-unroll-fade], :is([data-open-twin='card'], [data-open-twin='fields']) ~ :not(:has([data-unroll], [data-unroll-fade]))) {
+    animation: box-fade 160ms linear 160ms backwards;
+  }
+
+  [data-box-morphing='unroll-out'] [data-unroll] {
+    /* Its own keyframes, not `reverse`: reversing also flips the ease to slow-first, and a long route sat whole on the bare map. */
+    animation: box-rollup 120ms var(--ease-ios-spring) both;
+  }
+
+  [data-box-morphing='unroll-out'] :is([data-unroll-fade], :is([data-open-twin='card'], [data-open-twin='fields']) ~ :not(:has([data-unroll], [data-unroll-fade]))) {
+    animation: box-fade 60ms linear reverse both;
+  }
+
   [data-open-morphing] [data-open-ghost] {
     opacity: calc(1 - clamp(0, (var(--chip-q, 0) - 0.9995) * 1000000000, 1));
   }
@@ -699,6 +718,33 @@ body {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
   animation: map-skeleton-draw var(--map-skeleton-stroke-ms, 620ms) var(--ease-ios-spring) both;
+}
+
+@keyframes box-rollup {
+  to {
+    clip-path: inset(0 0 100% 0);
+    translate: 0 -12px;
+    opacity: 0;
+  }
+}
+
+/* Horizontal slack so the train tabs' overhang and shadows aren't cut mid-slide. */
+@keyframes box-unroll {
+  from {
+    clip-path: inset(0 -24px 100% -24px);
+    translate: 0 -12px;
+  }
+
+  to {
+    clip-path: inset(0 -24px -24px -24px);
+    translate: 0 0;
+  }
+}
+
+@keyframes box-fade {
+  from {
+    opacity: 0;
+  }
 }
 
 @keyframes map-skeleton-draw {

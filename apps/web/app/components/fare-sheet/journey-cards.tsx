@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type CSSProperties, useState } from 'react'
 import clsx from 'clsx'
 import { ArrowCircleRightIcon, CaretDownIcon, ClockIcon, MapPinIcon, PersonSimpleWalkIcon, SignInIcon, SignOutIcon, TicketIcon } from '@phosphor-icons/react'
 import { OPERATORS } from '@commute/constants'
@@ -79,7 +79,7 @@ export function JourneySummary({ journey }: { journey: FareJourney }) {
   const duration = boardsAt && journey.arrivalAt ? formatDuration(boardsAt, journey.arrivalAt) : estimatedDurationOf(journey)
   const leaveIn = boardsAt ? leaveInLabel(boardsAt, now) : null
   return (
-    <div className={clsx(CARD, 'mt-2 px-4 py-3')}>
+    <div data-unroll className={clsx(CARD, 'mt-2 px-4 py-3')}>
       <div className="flex items-center gap-3">
         <RideChain journey={journey} />
         <span className="ml-auto text-sm font-bold text-brand">{journey.totalFare !== null ? formatRupiah(journey.totalFare) : null}</span>
@@ -426,7 +426,7 @@ export function JourneyCards({ journey, timed, onPick }: {
   const legs: FareResultLeg[] = journey.legs
   const last = legs.at(-1)
   return (
-    <ol className="mt-4 flex flex-col">
+    <ol data-unroll className="mt-4 flex flex-col" style={{ '--unroll-i': 1 } as CSSProperties}>
       {legs.flatMap((leg, index) => {
         if (leg.type === 'TRANSFER') {
           const next = legs[index + 1]

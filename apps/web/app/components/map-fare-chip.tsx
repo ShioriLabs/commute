@@ -122,7 +122,8 @@ function ChipBody({ endpoints, journey, hasError, isLoading, onOpen, onClear, pa
 }
 
 interface MapFareChipProps extends Omit<BodyProps, 'onOpen' | 'pairRef' | 'hidePair'> {
-  onOpen: (rects: ChipRects | null) => void
+  // With the chip's own element, for the desktop card's box morph.
+  onOpen: (rects: ChipRects | null, el: HTMLElement | null) => void
   onClear: () => void
   // The card's height, for the corner buttons above it and the camera's bottom inset.
   onHeight?: (px: number) => void
@@ -134,6 +135,8 @@ interface MapFareChipProps extends Omit<BodyProps, 'onOpen' | 'pairRef' | 'hideP
   onDragEnd?: () => void
   // The ghost has taken over mid-drag.
   hidden?: boolean
+  // Desktop: laid out but not drawn, while the card's box morph stands in for it.
+  ghosted?: boolean
   // Desktop: in flow in the rail column, under the search row.
   docked?: 'phone' | 'desktop'
 }
@@ -151,7 +154,7 @@ const rectOf = (node: Element): ChipRect => {
  * folded pair and option-row summary as one card. The only way back into the
  * sheet, so the whole card opens it; the X is a sibling.
  */
-export default function MapFareChip({ onOpen, onHeight, instant = false, onDragStart, onDragMove, onDragEnd, hidden = false, docked = 'phone', ...body }: MapFareChipProps) {
+export default function MapFareChip({ onOpen, onHeight, instant = false, onDragStart, onDragMove, onDragEnd, hidden = false, ghosted = false, docked = 'phone', ...body }: MapFareChipProps) {
   const ref = useRef<HTMLDivElement>(null)
   const drag = useRef<{ y: number, id: number, active: boolean } | null>(null)
   const suppressClick = useRef(false)
@@ -168,7 +171,7 @@ export default function MapFareChip({ onOpen, onHeight, instant = false, onDragS
   }, [])
 
   const rects = () => (ref.current && pairRef.current ? { card: rectOf(ref.current), pair: rectOf(pairRef.current) } : null)
-  const open = () => onOpen(rects())
+  const open = () => onOpen(rects(), ref.current)
 
   const onPointerDown = (event: React.PointerEvent) => {
     // The map below captures the pointer for panning, as with its other chrome.
@@ -219,7 +222,9 @@ export default function MapFareChip({ onOpen, onHeight, instant = false, onDragS
         // Desktop: the search bar's corners and shadow, the column it sits in.
         docked === 'desktop' ? 'relative mt-3 rounded-2xl shadow-lg' : 'absolute inset-x-3 bottom-3 rounded-3xl shadow-xl',
         !instant && 'map-chrome-enter',
-        hidden && 'opacity-0'
+        hidden && 'opacity-0',
+        // Visibility, not opacity: map-chrome-enter fills forwards and would outrank an opacity class.
+        ghosted && 'invisible'
       )}
     >
       <ChipBody {...body} onOpen={open} pairRef={pairRef} opensDown={docked === 'desktop'} />

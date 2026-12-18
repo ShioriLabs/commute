@@ -219,6 +219,7 @@ export default function MapFareSheet({
                   ? (
                       <Link
                         to={farePath}
+                        data-unroll-fade
                         className="mt-4 flex items-center justify-center gap-2 text-sm font-semibold text-slate-600 cursor-pointer"
                       >
                         Buka halaman tarif

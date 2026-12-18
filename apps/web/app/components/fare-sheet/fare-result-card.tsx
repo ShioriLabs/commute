@@ -199,7 +199,7 @@ function JourneyDetail({ journey, timed, onPick }: {
         */}
       {journey.resumesAt
         ? (
-            <p className="mt-4 rounded-sm bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">
+            <p data-unroll-fade className="mt-4 rounded-sm bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">
               {'Layanan hari ini sudah selesai. Berangkat pertama '}
               <span className="figure">{ formatClock(journey.resumesAt) }</span>
             </p>
@@ -217,7 +217,7 @@ function JourneyDetail({ journey, timed, onPick }: {
         * formatDuration documents, or the ±-marked TransJakarta estimate; the
         * rest are always knowable.
         */}
-      <div className="mt-6 px-4 flex flex-wrap items-center gap-x-3 gap-y-1 figure text-sm text-slate-600">
+      <div data-unroll className="mt-6 px-4 flex flex-wrap items-center gap-x-3 gap-y-1 figure text-sm text-slate-600" style={{ '--unroll-i': 2 } as CSSProperties}>
         {/* Not gated on journeyClock: that one is deliberately null on a
             single-ride journey (it would repeat the leg's own times), but a
             one-seat ride still has a duration worth stating here. The real
@@ -236,7 +236,7 @@ function JourneyDetail({ journey, timed, onPick }: {
 
       {journey.segments.length + surchargedTransfers.length > 1
         ? (
-            <div className="mt-2">
+            <div data-unroll-fade className="mt-2">
               <h2 className="px-4 font-bold text-lg">Rincian Tarif</h2>
               <ul className="mt-2 flex flex-col gap-2">
                 {journey.segments.map(segment => (
@@ -270,7 +270,7 @@ function JourneyDetail({ journey, timed, onPick }: {
           )
         : null}
 
-      <p className="mt-6 px-4 text-xs text-slate-600">
+      <p data-unroll-fade className="mt-6 px-4 text-xs text-slate-600">
         Estimasi berdasarkan tarif resmi per Oktober 2026. Tarif LRT Jabodebek mengikuti waktu berangkat: maksimal Rp20.000 pada jam sibuk (Senin–Jumat 06.00–08.59 dan 16.00–19.59), dan maksimal Rp10.000 di luar jam sibuk, akhir pekan, serta hari libur
       </p>
     </>

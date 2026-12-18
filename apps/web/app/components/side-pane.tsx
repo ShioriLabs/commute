@@ -98,6 +98,7 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
   const ghostRef = useRef<BoxGhost | null>(null)
   const followRef = useRef<ResizeObserver | null>(null)
   const [morphPhase, setMorphPhase] = useState<'opening' | 'closing' | null>(null)
+  const [unroll, setUnroll] = useState(false)
   const openFromRef = useRef(openFrom)
   openFromRef.current = openFrom
 
@@ -214,6 +215,7 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
       const at = twin.getBoundingClientRect()
       const ghost = new BoxGhost(source.end, source.surface, GHOST_Z)
       ghostRef.current = ghost
+      setUnroll(openFromRef.current?.reveal === 'unroll')
       setMorphPhase('opening')
       // Fields can still settle after mount (their marks render): the ghost follows.
       const follow = new ResizeObserver(() => {
@@ -344,7 +346,8 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
         // Covered by another card: out of the tab order and out of the
         // accessibility tree, so exactly one dialog is reachable at any depth.
         inert={slot.above > 0}
-        data-box-morphing={morphPhase ? '' : undefined}
+        // `unroll-in`/`unroll-out` drive the content under the box (app.css); a plain fade needs only the twin hidden.
+        data-box-morphing={morphPhase ? (unroll ? `unroll-${morphPhase === 'closing' ? 'out' : 'in'}` : '') : undefined}
         style={{
         // Under the floating header, in the rail's spot, or below the rail while a route is being set.
           top,
@@ -368,15 +371,19 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
           // over another card, where the same fade reads as a double exposure —
           // both sets of content legible through each other for the whole slide.
           // It stays opaque and lets the movement alone carry the entrance.
-          opacity: covered ? 0 : slot.role === 'pushed' || visible ? 1 : 0,
+          // Unrolling, the content moves instead of fading (a floating card has no surface of its own to fade).
+          opacity: covered ? 0 : slot.role === 'pushed' || visible || (morphPhase && unroll) ? 1 : 0,
           // No `top` transition while morphing: the twin is measured where the card lands.
           transition: duration === 0
             ? undefined
-            : morphPhase === 'closing'
-              ? `opacity ${MORPH_OUT_MS}ms linear`
-              : morphPhase
-                ? `opacity ${MORPH_CONTENT_MS}ms linear ${MORPH_CONTENT_DELAY_MS}ms`
-                : `transform ${duration}ms cubic-bezier(0.32, 0.72, 0, 1), opacity ${duration}ms ease-out, top 240ms var(--ease-ios-spring)`,
+            : morphPhase && unroll
+              // Opaque at once: the content's own unroll is the entrance (and the exit).
+              ? undefined
+              : morphPhase === 'closing'
+                ? `opacity ${MORPH_OUT_MS}ms linear`
+                : morphPhase
+                  ? `opacity ${MORPH_CONTENT_MS}ms linear ${MORPH_CONTENT_DELAY_MS}ms`
+                  : `transform ${duration}ms cubic-bezier(0.32, 0.72, 0, 1), opacity ${duration}ms ease-out, top 240ms var(--ease-ios-spring)`,
           willChange: 'transform'
         }}
         role="dialog"

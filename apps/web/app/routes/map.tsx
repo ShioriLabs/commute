@@ -935,15 +935,20 @@ export default function MapPage() {
   // Set when the fare sheet opens from the chip: it grows out of (and closes back into) the card.
   const [chipRects, setChipRects] = useState<ChipRects | null>(null)
   const [chipInstant, setChipInstant] = useState(false)
-  // Desktop: the OTW card is growing out of (or back into) the rail's search bar, which it hides meanwhile.
-  const [railMorph, setRailMorph] = useState(false)
-  const railBarRef = useRef<HTMLElement | null>(null)
+  // Desktop: the OTW card is growing out of (or back into) the rail's search bar or its route chip, which it hides meanwhile.
+  const [railMorph, setRailMorph] = useState<'bar' | 'chip' | null>(null)
+  const railMorphElRef = useRef<HTMLElement | null>(null)
   const railOrigin = useMemo<MorphOrigin | undefined>(() => (railMorph
     ? {
         measure: () => {
-          const el = railBarRef.current
-          return el ? { end: { rect: el.getBoundingClientRect(), el }, surface: surfaceOf(el) } : null
-        }
+          const el = railMorphElRef.current
+          // Gone or empty (the route was cleared in the card): no morph, the card slides.
+          if (!el?.isConnected) return null
+          const rect = el.getBoundingClientRect()
+          return rect.width > 0 && rect.height > 0 ? { end: { rect, el }, surface: surfaceOf(el) } : null
+        },
+        // The chip's "Lihat rute" points down: the route unrolls from under the box.
+        reveal: railMorph === 'chip' ? 'unroll' : 'fade'
       }
     : undefined), [railMorph])
   // A drag up from the chip opens the sheet under the finger; moves before it mounts wait here.
@@ -3282,11 +3287,11 @@ export default function MapPage() {
                 <MapRailPill
                   onOtw={(bar) => {
                     haptic()
-                    railBarRef.current = bar
-                    setRailMorph(true)
+                    railMorphElRef.current = bar
+                    setRailMorph('bar')
                     openFareSheet('full')
                   }}
-                  barHidden={railMorph}
+                  barHidden={railMorph === 'bar'}
                   onSearchStation={openStationFromSearch}
                   onSearchingChange={setRailSearching}
                   stations={fareQuery.pickableStations}
@@ -3300,10 +3305,13 @@ export default function MapPage() {
                   journey={activeJourney}
                   hasError={!!fareError}
                   isLoading={fareLoading}
-                  onOpen={() => {
+                  onOpen={(_, chip) => {
                     haptic()
+                    railMorphElRef.current = chip
+                    setRailMorph(chip ? 'chip' : null)
                     openFareSheet('full')
                   }}
+                  ghosted={railMorph === 'chip'}
                   onClear={clearRoute}
                 />
               )}
@@ -3865,7 +3873,7 @@ export default function MapPage() {
             openFrom={railOrigin}
             onClose={() => {
               setFareSheet(null)
-              setRailMorph(false)
+              setRailMorph(null)
               // Closed back into the chip: it reappears where the ghost already stands.
               setChipInstant(!!chipRects)
               setChipRects(null)
