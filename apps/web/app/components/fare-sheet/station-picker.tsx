@@ -3,9 +3,9 @@ import { OPERATORS } from '@commute/constants'
 import clsx from 'clsx'
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Dialog, DialogBackdrop, DialogPanel } from '@headlessui/react'
-import { CheckCircleIcon, MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react'
+import { MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react'
 import { haptic } from 'utils/haptics'
-import { LIST_STAGGER, LIST_STAGGER_MAX_INDEX, staggerDelay } from 'utils/stagger'
+import { type StaggerOptions, staggerDelay } from 'utils/stagger'
 import {
   quickPickStations,
   rankStations,
@@ -21,6 +21,10 @@ import { useIsEmbed } from '~/hooks/use-is-embed'
 // never steals frames from anything visible.
 const INITIAL_ROWS = 20
 
+// Every first-mounted row staggers, on a tight step: a tall window shows all 20, and a cap
+// below that left a blank band between the last waiting row and the plain ones under it.
+const PICKER_STAGGER: StaggerOptions = { step: 10, maxIndex: INITIAL_ROWS - 1 }
+
 const StationRow = memo(function StationRow({ station, index, selected, query, onSelect }: {
   station: PickableStation
   index: number
@@ -31,38 +35,38 @@ const StationRow = memo(function StationRow({ station, index, selected, query, o
 }) {
   return (
     <li
-      // Stagger only the above-the-fold rows; the rest mount plain and
-      // skip offscreen paint entirely via content-visibility.
-      className={index <= LIST_STAGGER_MAX_INDEX ? 'search-result-enter' : '[content-visibility:auto] [contain-intrinsic-size:auto_76px]'}
-      style={index <= LIST_STAGGER_MAX_INDEX ? { animationDelay: staggerDelay(index, LIST_STAGGER) } : undefined}
+      // The first-mounted rows stagger; the tail mounts plain and skips offscreen paint via content-visibility.
+      className={index < INITIAL_ROWS ? 'search-result-enter' : '[content-visibility:auto] [contain-intrinsic-size:auto_56px]'}
+      style={index < INITIAL_ROWS ? { animationDelay: staggerDelay(index, PICKER_STAGGER) } : undefined}
     >
       <button
         type="button"
         onClick={() => onSelect(station)}
-        className={`px-8 py-3 flex items-center gap-3 w-full text-left cursor-pointer ${selected ? 'bg-rose-50' : 'hover:bg-rose-50/60'}`}
+        aria-current={selected || undefined}
+        className={clsx(
+          'px-4 py-2.5 flex items-center gap-3 w-full text-left cursor-pointer transition-colors duration-150',
+          selected ? 'bg-rose-50' : 'hover:bg-rose-50/60'
+        )}
       >
-        <span className="flex flex-col gap-1 flex-1 min-w-0">
-          <b className="text-lg">
+        <span className="flex flex-col flex-1 min-w-0">
+          <span className={clsx('text-sm font-bold truncate', selected && 'text-pink-700')}>
             <HighlightMatch text={station.name} query={query} />
-            {'  '}
-            <span className="text-sm font-semibold text-gray-600">{ OPERATORS[station.operator]?.name ?? station.operator }</span>
-          </b>
-          {station.sortedLines?.length
-            ? (
-                <ul className="flex flex-row gap-1 flex-wrap">
-                  {station.sortedLines.map(line => (
-                    <li key={line.lineCode}>
-                      <LineRoundel size="SM" code={line.lineCode} color={line.colorCode} operator={station.operator} />
-                      <span className="sr-only">{line.name}</span>
-                    </li>
-                  ))}
-                </ul>
-              )
-            : null}
+          </span>
+          <span className="text-xs text-slate-600 truncate">{ OPERATORS[station.operator]?.name ?? station.operator }</span>
         </span>
-        {selected
-          ? <CheckCircleIcon weight="fill" className="w-6 h-6 shrink-0 text-[#F55875]" aria-label="Stasiun terpilih" />
+        {station.sortedLines?.length
+          ? (
+              <ul className="flex flex-row gap-0.5 shrink-0">
+                {station.sortedLines.map(line => (
+                  <li key={line.lineCode} className="flex">
+                    <LineRoundel size="SM" code={line.lineCode} color={line.colorCode} operator={station.operator} />
+                    <span className="sr-only">{line.name}</span>
+                  </li>
+                ))}
+              </ul>
+            )
           : null}
+        {selected && <span className="sr-only">Stasiun terpilih</span>}
       </button>
     </li>
   )
@@ -72,7 +76,7 @@ export default function StationPickerDialog({ open, title, stations, selectedId,
   open: boolean
   title: string
   stations: PickableStation[]
-  // Station currently chosen for the field being picked, shown with a check.
+  // Station currently chosen for the field being picked, shown tinted.
   selectedId?: string | null
   onClose: () => void
   onSelect: (station: PickableStation) => void
@@ -102,11 +106,12 @@ export default function StationPickerDialog({ open, title, stations, selectedId,
     // Re-read on every open, not once on mount: this dialog outlives its
     // openings, and the rail's list writes the same store while it is closed.
     setRecentIds(readRecentPicks())
-    const readyTimer = setTimeout(() => setReady(true), 300)
+    // The spring slide is visually home well before its 300ms end.
+    const readyTimer = setTimeout(() => setReady(true), 180)
     // Focus after the slide settles: popping the keyboard mid-animation
     // resizes the viewport and stutters the transform.
     const focusTimer = setTimeout(() => searchInputRef.current?.focus(), 350)
-    // Stagger ends at ~610ms (12 × 30ms delay + 250ms animation).
+    // Stagger ends at ~620ms (180 + 19 × 10ms delay + 250ms animation).
     const renderAllTimer = setTimeout(() => setRenderAll(true), 650)
     return () => {
       clearTimeout(readyTimer)
@@ -149,26 +154,27 @@ export default function StationPickerDialog({ open, title, stations, selectedId,
           //
           // dvh vs vh: see fare.tsx / use-is-embed.ts.
           className={clsx(
-            'bg-white w-screen overflow-y-auto [scrollbar-gutter:stable] rounded-t-2xl will-change-transform transition duration-300 ease-ios-spring data-closed:translate-y-full',
+            'bg-white w-screen overflow-y-auto [scrollbar-gutter:stable] rounded-t-3xl will-change-transform transition duration-300 ease-ios-spring data-closed:translate-y-full',
             isEmbed ? 'h-[calc(100vh-0.75rem)]' : 'h-[calc(100dvh-0.75rem)]'
           )}
         >
-          <div className="p-8 pb-4 sticky top-0 z-[1] max-w-3xl mx-auto bg-white rounded-t-2xl">
-            <div className="flex gap-4 items-center justify-between">
-              <h1 className="font-bold text-2xl">{ title }</h1>
+          <div className="sticky top-0 z-[1] max-w-3xl mx-auto bg-white rounded-t-3xl px-4 pb-3">
+            <div className="flex justify-center pt-2" aria-hidden><span className="w-10 h-1 rounded-full bg-slate-300" /></div>
+            <div className="px-2 pt-3 pb-4 flex gap-3 items-center justify-between">
+              <h1 className="font-bold text-xl">{ title }</h1>
               <button
                 onClick={onClose}
                 aria-label="Tutup pemilihan stasiun"
-                className="rounded-full leading-0 flex items-center justify-center w-8 h-8 cursor-pointer"
+                className="rounded-full flex items-center justify-center w-8 h-8 bg-stone-100 text-slate-600 cursor-pointer"
               >
-                <XIcon weight="bold" className="w-6 h-6" />
+                <XIcon weight="bold" className="w-4 h-4" />
               </button>
             </div>
-            <div className="relative mt-4">
-              <MagnifyingGlassIcon weight="bold" className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            <div className="relative">
+              <MagnifyingGlassIcon weight="bold" className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
               <input
                 ref={searchInputRef}
-                className="w-full pl-11 pr-4 py-2.5 rounded-xl bg-stone-100/80 border-2 border-stone-200/40 focus:outline-2 focus:outline-[#F55875]/60"
+                className="w-full pl-11 pr-4 py-3 rounded-full bg-stone-100 focus:outline-2 focus:outline-brand/60"
                 type="text"
                 placeholder="Cari nama atau kode stasiun"
                 value={query}
@@ -179,19 +185,19 @@ export default function StationPickerDialog({ open, title, stations, selectedId,
           </div>
           {ready && query.length < 2 && quickPicks.length > 0
             ? (
-                <div className="max-w-3xl mx-auto">
-                  <span className="block px-8 pt-1 text-xs font-bold uppercase tracking-wide text-slate-400">Sering dipilih</span>
-                  <div className="px-8 pt-2 pb-1 flex gap-2 overflow-x-auto no-scrollbar">
+                <div className="max-w-3xl mx-auto pb-3">
+                  <span className="block px-5 text-sm font-semibold text-slate-600">Sering dipilih</span>
+                  <div className="px-4 pt-2 flex gap-2 overflow-x-auto no-scrollbar">
                     {quickPicks.map(station => (
                       <button
                         key={station.id}
                         type="button"
                         onClick={() => handleSelect(station)}
-                        className="shrink-0 rounded-full bg-rose-100 text-pink-800 pl-2 pr-3.5 py-1.5 flex items-center gap-2 text-sm font-semibold cursor-pointer"
+                        className="shrink-0 rounded-full bg-stone-100 pl-1.5 pr-3 py-1.5 flex items-center gap-2 text-sm font-bold cursor-pointer"
                       >
                         {station.sortedLines?.length
                           ? (
-                              <span className="flex -space-x-1.5">
+                              <span className="flex gap-0.5">
                                 {station.sortedLines.map(line => (
                                   <LineRoundel key={line.lineCode} size="SM" code={line.lineCode} color={line.colorCode} operator={station.operator} />
                                 ))}
@@ -205,7 +211,7 @@ export default function StationPickerDialog({ open, title, stations, selectedId,
                 </div>
               )
             : null}
-          <ul className="mt-2 max-w-3xl mx-auto pb-8">
+          <ul className="mx-4 mb-8 max-w-3xl md:mx-auto rounded-xl bg-stone-100 divide-y-2 divide-white overflow-hidden">
             {(ready ? (renderAll ? shownStations : shownStations.slice(0, INITIAL_ROWS)) : []).map((station, index) => (
               <StationRow
                 key={station.id}
@@ -219,7 +225,7 @@ export default function StationPickerDialog({ open, title, stations, selectedId,
               />
             ))}
             {ready && shownStations.length === 0
-              ? <li className="px-8 py-10 text-center text-slate-400">Stasiun tidak ditemukan</li>
+              ? <li className="px-4 py-10 text-center text-sm text-slate-600">Stasiun tidak ditemukan</li>
               : null}
           </ul>
         </DialogPanel>

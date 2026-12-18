@@ -1,8 +1,10 @@
 import {
   BOUND_FOR_STATION_ALIASES,
   DIRECTION_LABEL_BOOST_STATIONS,
+  LoopRotation,
   OFF_TOPOLOGY_TERMINUS_PROXIES,
-  Operator
+  Operator,
+  loopRotationOf
 } from '@commute/constants'
 import { NON_INTERCHANGE_MEMBERSHIPS, TOPOLOGY, LineTopology } from 'db/data/topology'
 import { GroupingSchedule } from 'db/schemas/schedules'
@@ -120,6 +122,49 @@ export function viaAwarePath(
   return bfsPath(graph, from, to)
 }
 
+// Walk a loop the way the trip actually runs (LOOP_TRIP_ROTATIONS), entering
+// or leaving through the loop's junction for stations off the loop. Null when
+// the walk never touches the loop, so callers fall back to the shortest path.
+export function rotationPath(
+  graph: LineGraph,
+  topology: LineTopology,
+  from: string,
+  to: string,
+  rotation: LoopRotation
+): string[] | null {
+  const loop = (topology.branches ?? []).find(branch => branch.closeTo === branch.fromStation)
+  if (!loop || from === to) return null
+  const junction = loop.fromStation
+  const ring = [junction, ...loop.path.map(stop => stop.station)]
+  if (rotation === 'against') ring.reverse().unshift(ring.pop()!)
+  const onRing = new Set(ring)
+  const offRing = new Set(ring.filter(code => code !== junction))
+
+  const around = (start: string, end: string) => {
+    const i = ring.indexOf(start)
+    const path = [start]
+    for (let step = 1; step <= ring.length; step++) {
+      const code = ring[(i + step) % ring.length]!
+      path.push(code)
+      if (code === end) return path
+    }
+    return null
+  }
+
+  if (onRing.has(from) && onRing.has(to)) return around(from, to)
+  if (onRing.has(from) && from !== junction) {
+    const toJunction = around(from, junction)
+    const tail = bfsPath(graph, junction, to, offRing)
+    return toJunction && tail ? [...toJunction, ...tail.slice(1)] : null
+  }
+  if (onRing.has(to) && to !== junction) {
+    const head = bfsPath(graph, from, junction, offRing)
+    const fromJunction = around(junction, to)
+    return head && fromJunction ? [...head, ...fromJunction.slice(1)] : null
+  }
+  return null
+}
+
 export function normalizeStationName(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]/g, '')
 }
@@ -214,7 +259,22 @@ export function groupDirections(params: {
   const synthetic: DirectionGroupCore[] = []
   const walkedGroups = new Map<string, WalkedDestination[]>()
 
+  const line = lineKey(operator, lineCode)
   const addWalked = (entry: BoundForEntry, walkTarget: string, viaCode: string | null, proxied: boolean) => {
+    // Loop trips walk the way they run, so a train is never filed under the
+    // shorter side of the loop it does not take.
+    const byRotation = new Map<LoopRotation | null, GroupingSchedule[]>()
+    for (const schedule of entry.schedules) {
+      const rotation = topology ? loopRotationOf(line, schedule.tripNumber) : null
+      byRotation.set(rotation, [...(byRotation.get(rotation) ?? []), schedule])
+    }
+    for (const [rotation, schedules] of byRotation) {
+      const path = rotation ? rotationPath(graph!, topology!, stationCode, walkTarget, rotation) : null
+      addWalkedPath({ ...entry, schedules }, path ?? shortestPath(walkTarget, viaCode), proxied)
+    }
+  }
+
+  const shortestPath = (walkTarget: string, viaCode: string | null) => {
     let path = viaAwarePath(graph!, stationCode, walkTarget, viaCode)
     if (path && !viaCode && discriminators) {
       // Loop equidistance (Angke sits exactly opposite Jatinegara) resolves
@@ -222,6 +282,10 @@ export function groupDirections(params: {
       const preferred = viaAwarePath(graph!, stationCode, walkTarget, discriminators[0])
       if (preferred && preferred.length === path.length) path = preferred
     }
+    return path
+  }
+
+  const addWalkedPath = (entry: BoundForEntry, path: string[] | null, proxied: boolean) => {
     if (!path || path.length < 2) {
       synthetic.push(syntheticGroup(entry))
       return
@@ -325,9 +389,9 @@ export function groupDirections(params: {
       key,
       label,
       nextHopCode: spine[1]!,
-      destinations: [...destinations]
+      destinations: mergeSameDestination([...destinations]
         .sort((a, b) => b.path.length - a.path.length)
-        .map(({ boundFor, via, schedules }) => ({ boundFor, via, schedules }))
+        .map(({ boundFor, via, schedules }) => ({ boundFor, via, schedules })))
     })
   }
 
@@ -337,4 +401,20 @@ export function groupDirections(params: {
   return [...groups, ...synthetic].sort((a, b) =>
     totalTrains(b) - totalTrains(a) || a.key.localeCompare(b.key)
   )
+}
+
+// A bucket split by loop rotation can land both halves in one group; rejoin them.
+function mergeSameDestination(destinations: BoundForEntry[]): BoundForEntry[] {
+  const merged = new Map<string, BoundForEntry>()
+  for (const destination of destinations) {
+    const key = `${destination.boundFor}:${destination.via ?? ''}`
+    const existing = merged.get(key)
+    if (!existing) {
+      merged.set(key, destination)
+      continue
+    }
+    existing.schedules = [...existing.schedules, ...destination.schedules]
+      .sort((a, b) => new Date(a.estimatedDeparture).getTime() - new Date(b.estimatedDeparture).getTime())
+  }
+  return [...merged.values()]
 }

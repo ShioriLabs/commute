@@ -11,6 +11,56 @@ import {
   tileKey
 } from './map-renderer'
 import { createTileSource } from './map-renderer-tile-source'
+import { MAX_IMPULSES, PRESS_PULL, PRESS_SHADE, RIPPLE_AMPLITUDE_PX, RIPPLE_MAX_RADIUS_PX, RIPPLE_WIDTH_PX, type SurfaceImpulse } from './map-surface-impulse'
+
+// Tap feedback (map-surface-impulse.ts): the finished frame, resampled through a warp. Runs only while an impulse is live.
+const SURFACE_VS = `#version 300 es
+in vec2 a_position;
+void main() {
+  gl_Position = vec4(a_position * 2.0 - 1.0, 0.0, 1.0);
+}
+`
+
+const SURFACE_FS = `#version 300 es
+precision highp float;
+uniform sampler2D u_scene;
+uniform vec2 u_viewportPx;
+uniform float u_dpr;
+uniform int u_count;
+// xy: centre in device px (GL, y up), z: press radius in device px, w: ripple progress or press depth.
+uniform vec4 u_imp[${MAX_IMPULSES}];
+// 0 = ripple, 1 = press.
+uniform float u_kind[${MAX_IMPULSES}];
+out vec4 outColor;
+const float PI = 3.14159265;
+const vec2 LIGHT = vec2(-0.70710678, 0.70710678);
+void main() {
+  vec2 p = gl_FragCoord.xy;
+  vec2 offset = vec2(0.0);
+  float light = 0.0;
+  for (int i = 0; i < ${MAX_IMPULSES}; i++) {
+    if (i >= u_count) break;
+    vec2 d = p - u_imp[i].xy;
+    float amount = u_imp[i].w;
+    if (u_kind[i] < 0.5) {
+      float dist = length(d);
+      float x = (dist - ${RIPPLE_MAX_RADIUS_PX.toFixed(1)} * u_dpr * amount) / (${RIPPLE_WIDTH_PX.toFixed(1)} * u_dpr);
+      float fade = (1.0 - amount) * (1.0 - amount);
+      if (dist > 0.0) offset += (d / dist) * sin(x * PI) * exp(-x * x) * ${RIPPLE_AMPLITUDE_PX.toFixed(1)} * u_dpr * fade;
+    } else {
+      float r = u_imp[i].z;
+      float g = exp(-dot(d, d) / (r * r));
+      offset += d * ${PRESS_PULL.toFixed(3)} * amount * g;
+      // Height is -amount * g, so its slope points outward; the wall facing away from a top-left light darkens.
+      light -= dot(2.0 * amount * g * d / r, LIGHT) * ${PRESS_SHADE.toFixed(3)};
+      light -= 0.35 * ${PRESS_SHADE.toFixed(3)} * amount * g;
+    }
+  }
+  vec3 col = texture(u_scene, (p + offset) / u_viewportPx).rgb;
+  col = light >= 0.0 ? mix(col, vec3(1.0), light) : col * (1.0 + light);
+  outColor = vec4(col, 1.0);
+}
+`
 
 const VS = `#version 300 es
 in vec2 a_position;
@@ -450,6 +500,19 @@ export function createWebGLRenderer(
 
   const loseCtxExt = gl.getExtension('WEBGL_lose_context')
 
+  const surfaceProgramInfo = twgl.createProgramInfo(twglGl, [SURFACE_VS, SURFACE_FS])
+  const surfaceVao = twgl.createVertexArrayInfo(twglGl, surfaceProgramInfo, spotBufferInfo)
+  let surfaceImpulses: SurfaceImpulse[] = []
+  // The frame drawn offscreen while an impulse is live; released the first idle frame after.
+  let sceneTexture: WebGLTexture | null = null
+  let sceneFramebuffer: WebGLFramebuffer | null = null
+  let sceneWidth = 0
+  let sceneHeight = 0
+  // Where the frame's passes draw. Passes that borrow another target (the mask) must return here, not to null.
+  let targetFramebuffer: WebGLFramebuffer | null = null
+  const impUniform = new Float32Array(MAX_IMPULSES * 4)
+  const kindUniform = new Float32Array(MAX_IMPULSES)
+
   const { grid, tileSize } = manifest
   const tileW = tileSize.w
   const tileH = tileSize.h
@@ -700,7 +763,7 @@ export function createWebGLRenderer(
     })
     twgl.drawBufferInfo(twglGl, maskVao, gl.TRIANGLES)
     gl.blendEquation(gl.FUNC_ADD)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, targetFramebuffer)
     gl.viewport(0, 0, drawW, drawH)
     return true
   }
@@ -1130,8 +1193,89 @@ export function createWebGLRenderer(
   const visibleCols = new Int32Array(gridCells)
   let visibleCount = 0
 
+  function releaseSceneTarget() {
+    if (sceneFramebuffer) gl.deleteFramebuffer(sceneFramebuffer)
+    if (sceneTexture) gl.deleteTexture(sceneTexture)
+    sceneFramebuffer = null
+    sceneTexture = null
+    sceneWidth = 0
+    sceneHeight = 0
+  }
+
+  function ensureSceneTarget(w: number, h: number): boolean {
+    if (sceneFramebuffer && sceneWidth === w && sceneHeight === h) return true
+    releaseSceneTarget()
+    const texture = gl.createTexture()
+    const framebuffer = gl.createFramebuffer()
+    if (!texture || !framebuffer) {
+      if (texture) gl.deleteTexture(texture)
+      if (framebuffer) gl.deleteFramebuffer(framebuffer)
+      return false
+    }
+    gl.bindTexture(gl.TEXTURE_2D, texture)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    if (!ok) {
+      gl.deleteFramebuffer(framebuffer)
+      gl.deleteTexture(texture)
+      return false
+    }
+    sceneTexture = texture
+    sceneFramebuffer = framebuffer
+    sceneWidth = w
+    sceneHeight = h
+    return true
+  }
+
   function draw(transform: Transform, cssW: number, cssH: number, dpr: number, currentTier: Tier, selection?: SelectionOverlay | null, route?: RouteOverlayFrame | null, isolate?: LineIsolateOverlay | null) {
     if (disposed || gl.isContextLost()) return
+    const drawW = Math.round(cssW * dpr)
+    const drawH = Math.round(cssH * dpr)
+    if (surfaceImpulses.length === 0 || !ensureSceneTarget(drawW, drawH)) {
+      if (sceneFramebuffer) releaseSceneTarget()
+      drawScene(transform, cssW, cssH, dpr, currentTier, selection, route, isolate)
+      return
+    }
+    targetFramebuffer = sceneFramebuffer
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFramebuffer)
+    try {
+      drawScene(transform, cssW, cssH, dpr, currentTier, selection, route, isolate)
+    } finally {
+      targetFramebuffer = null
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    }
+    const count = Math.min(MAX_IMPULSES, surfaceImpulses.length)
+    for (let i = 0; i < count; i++) {
+      const impulse = surfaceImpulses[i]
+      impUniform[i * 4] = impulse.x * dpr
+      impUniform[i * 4 + 1] = (cssH - impulse.y) * dpr
+      impUniform[i * 4 + 2] = impulse.radius * dpr
+      impUniform[i * 4 + 3] = impulse.amount
+      kindUniform[i] = impulse.kind === 'press' ? 1 : 0
+    }
+    gl.viewport(0, 0, drawW, drawH)
+    gl.disable(gl.BLEND)
+    gl.useProgram(surfaceProgramInfo.program)
+    twgl.setBuffersAndAttributes(twglGl, surfaceProgramInfo, surfaceVao)
+    twgl.setUniforms(surfaceProgramInfo, {
+      u_scene: sceneTexture,
+      u_viewportPx: [drawW, drawH],
+      u_dpr: dpr,
+      u_count: count,
+      u_imp: impUniform,
+      u_kind: kindUniform
+    })
+    twgl.drawBufferInfo(twglGl, surfaceVao, gl.TRIANGLE_STRIP)
+  }
+
+  function drawScene(transform: Transform, cssW: number, cssH: number, dpr: number, currentTier: Tier, selection?: SelectionOverlay | null, route?: RouteOverlayFrame | null, isolate?: LineIsolateOverlay | null) {
     // Bump before any ensureTile() call so every tile touched this frame — the
     // visibility scan below included — carries the current stamp and is exempt
     // from the eviction sweep at the end.
@@ -1505,6 +1649,7 @@ export function createWebGLRenderer(
     // the tiles themselves, and it is trivially rebuilt on the next frame that
     // needs one.
     releaseMaskTarget()
+    releaseSceneTarget()
     if (disposed) return
     for (const entry of tiles.values()) gl.deleteTexture(entry.texture)
     tiles.clear()
@@ -1547,6 +1692,7 @@ export function createWebGLRenderer(
     // own because it is rebuildable; here the buffers go too, since nothing is
     // coming back.
     releaseMaskTarget()
+    releaseSceneTarget()
     if (maskBufferInfo) {
       deleteBufferInfo(maskBufferInfo)
       maskBufferInfo = null
@@ -1620,6 +1766,9 @@ export function createWebGLRenderer(
     setRouteOverlay,
     setDebugHitboxes,
     setSurfaceVisible,
+    setSurfaceImpulses: (impulses) => {
+      surfaceImpulses = impulses
+    },
     isContextLost: () => gl.isContextLost(),
     releaseTiles,
     isPreviewReady: () => previewTexture !== null,

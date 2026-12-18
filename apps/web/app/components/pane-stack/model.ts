@@ -57,7 +57,7 @@ export const MAX_PANE_STACK_DEPTH = 1
 //
 // The top card never moves. Cards underneath slide left and scale down, so the
 // depth cue is a sliver of the covered card poking out past the left edge of the
-// one covering it. The card is `left-4 w-[25rem]` — a 16px inset — so an offset
+// one covering it. The card is `left-4 w-108` — a 16px inset — so an offset
 // has to keep `16 + x` above zero or the card clips off screen:
 //
 //   above  x     left edge  sliver

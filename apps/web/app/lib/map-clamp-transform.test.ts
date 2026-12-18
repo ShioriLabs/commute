@@ -289,3 +289,36 @@ describe('clampTransform', () => {
     })
   })
 })
+
+/*
+ * The phone's floating station header: a band off the TOP, mirror of the
+ * sheet. Without it a station near the north edge is framed under the header
+ * that names it, with no pan able to bring it out.
+ */
+describe('clampTransform top band', () => {
+  const HEADER = 104
+  const phoneMin = minScaleFor(PW, PH, MAP_W, MAP_H)
+
+  it('lets the map come down to the bottom of the header, and no further', () => {
+    const out = clampTransform({ tx: 0, ty: 500, scale: phoneMin * 4 }, PW, PH, MAP_W, MAP_H, phoneMin, 0, PEEK, HEADER)
+    expect(out.ty).toBe(HEADER)
+  })
+
+  it('keeps the lower bound where the sheet puts it', () => {
+    const s = phoneMin * 4
+    const out = clampTransform({ tx: 0, ty: -1e6, scale: s }, PW, PH, MAP_W, MAP_H, phoneMin, 0, PEEK, HEADER)
+    expect(out.ty).toBeCloseTo(PH - PEEK - MAP_H * s, 10)
+  })
+
+  it('centres a too-small map in the strip between header and sheet', () => {
+    const s = 0.001
+    const out = clampTransform({ tx: 0, ty: 0, scale: s }, PW, PH, MAP_W, MAP_H, s, 0, PEEK, HEADER)
+    expect(out.ty).toBeCloseTo(HEADER + (PH - HEADER - PEEK - MAP_H * s) / 2, 10)
+  })
+
+  it('changes nothing without a header', () => {
+    const t = { tx: -100, ty: -200, scale: phoneMin * 4 }
+    expect(clampTransform(t, PW, PH, MAP_W, MAP_H, phoneMin, 0, PEEK, 0))
+      .toEqual(clampTransform(t, PW, PH, MAP_W, MAP_H, phoneMin, 0, PEEK))
+  })
+})

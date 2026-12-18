@@ -1,5 +1,6 @@
 import { createWebGLRenderer } from './map-renderer-webgl'
 import { createCanvas2DRenderer } from './map-renderer-canvas2d'
+import type { SurfaceImpulse } from './map-surface-impulse'
 
 export interface Manifest {
   version: string
@@ -824,6 +825,8 @@ export interface Renderer {
   // geometry, selection, hitboxes) drawing over a blank canvas. Used by
   // `?debug=trace` to isolate traced line geometry from the artwork.
   setSurfaceVisible(visible: boolean): void
+  // Tap feedback warped into the next frames (WebGL only; absent means the caller keeps its DOM ripple).
+  setSurfaceImpulses?(impulses: SurfaceImpulse[]): void
   // True once the GPU has taken the drawing context away. Every GL call after
   // that point is a silent no-op, so callers must stop drawing and rebuild the
   // renderer rather than carry on against a dead context.

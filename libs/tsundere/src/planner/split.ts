@@ -98,6 +98,8 @@ export function bestRideSplit(
     const second = timings[legIndex + 1]
     if (arrivalS === null || !first || !second) continue
     if (first.tripId === second.tripId) continue
+    // One train under two numbers (a continuation) is not a change.
+    if (trips.continuations.get(first.tripId)?.toTripId === second.tripId) continue
     candidates.push({ changeIndex: k, arrivalS, first, second })
   }
   if (candidates.length === 0) return null

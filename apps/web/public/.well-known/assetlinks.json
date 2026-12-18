@@ -1,0 +1,16 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "id.shiorilabs.commute",
+      "sha256_cert_fingerprints": [
+        "74:AC:25:5A:F8:6F:1A:4F:DA:09:06:91:FF:2B:8C:3F:A7:14:82:6D:73:CC:43:A0:3D:3D:3E:B2:91:E6:12:D3",
+        "22:D0:89:81:49:30:C4:E1:F2:48:08:7B:D8:00:C4:1B:08:F3:8C:8C:B9:06:39:CA:94:76:C1:52:F5:9C:0D:10",
+        "22:82:D4:69:27:42:B2:31:22:29:99:BE:70:D5:3F:ED:FC:1A:8A:F2:CD:C3:67:1C:02:43:56:9B:77:FB:12:34"
+      ]
+    }
+  }
+]

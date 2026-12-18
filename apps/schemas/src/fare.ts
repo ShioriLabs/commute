@@ -201,6 +201,14 @@ export const RideLegSchema = v.pipe(
       v.description('Peron tempat naik, kalau datanya sudah diverifikasi. Bisa berupa rentang kalau peronnya pulau.'),
       v.metadata({ examples: ['1/2'] })
     ),
+    // The train changes number partway and runs on; riders stay on. Per request.
+    continuesAs: v.pipe(
+      v.optional(v.object({
+        tripId: v.string(),
+        station: FareStationSchema
+      })),
+      v.description('Ada kalau keretanya ganti nomor di tengah jalan dan jalan terus (misalnya Full Racket di Kampung Bandan). Penumpang tetap di kereta.')
+    ),
     // Bitmask of thirds (1 front, 2 middle, 4 back). Field-checked entries only; see docs/best-car-position.md.
     carPosition: v.pipe(
       v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(6))),

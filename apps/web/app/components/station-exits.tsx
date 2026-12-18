@@ -3,6 +3,7 @@ import type { ExitSign, StationExit } from '@commute/schemas'
 import ExitBadge from '~/components/exit-badge'
 import PaneLink from '~/components/pane-stack/pane-link'
 import { useMemo } from 'react'
+import { groupExitSigns } from 'utils/exit-signs'
 import { Link } from 'react-router'
 
 /*
@@ -15,23 +16,27 @@ function stationPane(stationId: string) {
   return { kind: 'station' as const, operator: stationId.slice(0, dash), code: stationId.slice(dash + 1) }
 }
 
-function SignLine({ sign }: { sign: ExitSign }) {
+/*
+ * A connection on the sign: the board's own icon and text, as a pill. Pills
+ * because these are the only tappable lines on a sign, and a pill says so
+ * where pink text among dark text did not. A connection without a station to
+ * open is still drawn as one, just not as a link.
+ */
+function Connection({ sign }: { sign: ExitSign }) {
   const pane = sign.stationId ? stationPane(sign.stationId) : null
   const Icon = sign.kind === 'BUS' ? BusIcon : TrainSimpleIcon
+  const className = 'inline-flex items-start gap-1.5 px-2.5 py-1 rounded-lg bg-white/70 text-signage text-sm font-semibold'
   const label = (
     <>
-      {sign.kind ? <Icon weight="bold" className="w-4 h-4 shrink-0" aria-hidden="true" /> : null}
+      <span className="flex items-center h-lh shrink-0">
+        <Icon weight="bold" className="w-4 h-4" aria-hidden="true" />
+      </span>
       <span>{sign.text}</span>
     </>
   )
-
-  if (!pane) return <span className="flex items-center gap-1.5 text-gray-600">{label}</span>
-
-  return (
-    <PaneLink pane={pane} className="flex items-center gap-1.5 text-brand font-semibold">
-      {label}
-    </PaneLink>
-  )
+  return pane
+    ? <PaneLink pane={pane} className={className}>{label}</PaneLink>
+    : <span className={className}>{label}</span>
 }
 
 /**
@@ -48,29 +53,39 @@ export default function StationExits({ exits }: { exits: StationExit[] | undefin
 
   if (!exits?.length) return null
 
-  // The sign list starts under the badge, not under the title, so a long ref
-  // ('C·D·E·F') widens only its own header row instead of shifting the list.
   return (
     <section className="mt-8">
       <h2 className="font-semibold text-lg px-4">Pintu Keluar</h2>
-      <ul className="flex flex-col gap-5 mt-4">
-        {exits.map(exit => (
-          <li key={exit.id} className="flex flex-col gap-1.5 px-4">
-            <div className="flex flex-row items-center gap-2">
-              <ExitBadge code={exit.ref} />
-              <span className="font-semibold min-w-0">{exit.name ?? `Pintu ${exit.ref}`}</span>
-            </div>
-            {exit.signs?.length
-              ? (
-                  <ul className="flex flex-col gap-1">
-                    {exit.signs.map(sign => (
-                      <li key={sign.text}><SignLine sign={sign} /></li>
-                    ))}
-                  </ul>
-                )
-              : null}
-          </li>
-        ))}
+      {/* Each exit as its board is printed: yellow, dark text, the code up
+          front. Then the lines grouped as a rider reads them (see
+          utils/exit-signs.ts): streets, nearby places, connections. */}
+      <ul className="flex flex-col gap-3 mt-4">
+        {exits.map((exit) => {
+          const { streets, landmarks, connections } = groupExitSigns(exit.signs ?? [])
+          return (
+            <li key={exit.id} className="flex flex-col gap-2 p-4 rounded-xl bg-exit text-signage">
+              <div className="flex flex-row items-start gap-2">
+                <span className="flex items-center h-lh shrink-0">
+                  <ExitBadge code={exit.ref} tone="inverse" />
+                </span>
+                <span className="font-bold min-w-0">{exit.name ?? `Pintu ${exit.ref}`}</span>
+              </div>
+              {streets.length
+                ? <p className="font-semibold">{streets.map(sign => sign.text).join(', ')}</p>
+                : null}
+              {landmarks.length
+                ? <p className="text-signage/75">{landmarks.map(sign => sign.text).join(', ')}</p>
+                : null}
+              {connections.length
+                ? (
+                    <ul className="flex flex-row flex-wrap gap-1.5">
+                      {connections.map(sign => <li key={sign.text}><Connection sign={sign} /></li>)}
+                    </ul>
+                  )
+                : null}
+            </li>
+          )
+        })}
       </ul>
       {HAS_OSM_DATA
         ? (

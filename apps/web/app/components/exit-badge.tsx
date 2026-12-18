@@ -7,11 +7,18 @@ import clsx from 'clsx'
  * The ref is shown as stored, which is the signed text ('D', 'Utara'), so a long
  * ref stretches the square into a pill rather than being cut down to one letter.
  */
-export default function ExitBadge({ code, className }: { code: string, className?: string }) {
+export default function ExitBadge({ code, className, tone = 'default' }: {
+  code: string
+  className?: string
+  // `inverse` for a badge sitting on the yellow sign itself, where the yellow
+  // badge would vanish: the board prints it the other way round there.
+  tone?: 'default' | 'inverse'
+}) {
   return (
     <span
       className={clsx(
-        'inline-flex items-center justify-center min-w-5.5 h-5.5 px-1 rounded-md bg-exit text-signage font-roundel text-sm font-bold leading-none',
+        'inline-flex items-center justify-center min-w-5.5 h-5.5 px-1 rounded-md font-roundel text-sm font-bold leading-none',
+        tone === 'inverse' ? 'bg-signage text-exit' : 'bg-exit text-signage',
         className
       )}
     >

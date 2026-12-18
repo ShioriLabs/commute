@@ -83,8 +83,13 @@
      stacking *inside* a component (the line strip's nodes, a sticky page
      header) is not part of this scale and must not be tokenised — doing so
      would imply a relationship to these that does not exist. */
+  /* Desktop home→map aside cover: over the canvas, under the controls rising onto it. */
+  --z-index-map-cover: 15;
   --z-index-map-chrome: 20;
   --z-index-detail-surface: 30;
+  /* The desktop rail while its station search is open: the dropdown must clear
+     an open card, which otherwise sits on top of the rail it hangs from. */
+  --z-index-map-search: 35;
   --z-index-map-morph: 40;
   --z-index-boot-splash: 45;
   --z-index-modal: 50;
@@ -113,6 +118,14 @@ body {
 }
 
 @layer utilities {
+  /* White halo behind text on translucent glass, so map labels showing
+     through the card don't eat into the ink. Set it on a container. Form controls
+     are listed because the UA stylesheet resets their text-shadow to none. */
+  .text-halo,
+  .text-halo :where(button, input, textarea, select) {
+    text-shadow: 2px 2px 12px #ffffff;
+  }
+
   /* The data voice: every fare, distance and count is set in it.
      Borrowed from the data platform's mono treatment, but on the sans face
      rather than a mono one — the app loads only Plus Jakarta Sans, and pulling
@@ -139,6 +152,318 @@ body {
       black 0% 50%,
       transparent 50% 100%
     );
+  }
+
+  /* A station or line name inked from its lines (lineInk: a deep tone when
+     they agree, a tinted neutral when they don't), only while its header
+     floats over the phone map. Unset anywhere else, so the name stays plain.
+
+     Floating, the name also shows in full: the header is no longer squeezed
+     into the sheet's top row, and it is measured, so a second line grows it
+     and the camera and full snap follow. Undoes `truncate`; balanced so a
+     two-line name breaks evenly ("Dukuh Atas / Bank Syariah Indonesia"). */
+  [data-floating-header] .floating-name-ink {
+    color: var(--name-ink, inherit);
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    text-wrap: balance;
+    line-height: 1.25;
+  }
+
+  /* As the sheet rises into the station page, the header's leading side
+     (title, roundels, back) slides from the floating header's inset onto the
+     page's text column: the line cards' text sits 8px further in (column 16px
+     plus the card's own 16px, against the header's 24px). A translate, so the
+     name's line breaks never change mid-drag. The trailing buttons already
+     line up with the cards' chevrons. */
+  [data-floating-header] .floating-header-lead {
+    translate: calc(var(--sheet-progress, 0) * 8px) 0;
+  }
+
+  /* Shared FLIP pieces (app/lib/flip.ts), driven by --flip-p on a [data-flip-root].
+     Copies that coincide at 1 swap in one step (p > 0.9995), never crossfade:
+     two half-transparent layers only cover ~75%, a visible blink. */
+  /* --flip-lead (optional) runs the slide across and the shrink ahead of the
+     rise, so a piece arcs instead of cutting a diagonal. */
+  [data-flip-root] [data-flip] {
+    translate: calc(var(--flip-lead, var(--flip-p, 0)) * var(--flip-dx, 0px)) calc(var(--flip-p, 0) * var(--flip-dy, 0px));
+    opacity: calc(1 - clamp(0, (var(--flip-p, 0) - 0.9995) * 1000000000, 1));
+  }
+
+  [data-flip-root] [data-flip="width"]:not([data-flip-measuring]) {
+    flex-shrink: 0;
+    width: calc(var(--flip-w0) + var(--flip-p, 0) * (var(--flip-w) - var(--flip-w0)));
+  }
+
+  [data-flip-root] [data-flip="scale"] {
+    transform-origin: 0 0;
+    scale: calc(1 + var(--flip-lead, var(--flip-p, 0)) * (var(--flip-s, 1) - 1));
+  }
+
+  [data-flip-root] [data-flip-to] {
+    opacity: clamp(0, (var(--flip-p, 0) - 0.9995) * 1000000000, 1);
+  }
+
+  [data-flip-root] :is([data-flip-out], [data-flip-unpaired]) {
+    opacity: clamp(0, 1 - 2 * var(--flip-p, 0), 1);
+  }
+
+  [data-flip-root] [data-flip-in] {
+    opacity: clamp(0, 2 * var(--flip-p, 0) - 1, 1);
+  }
+
+  /* Rising into a page, each [data-morph] piece of the peek header is a FLIP
+     piece onto its twin in the page title (paired by BottomSheet), landing
+     exactly at full. Ancestors must not fade or slide, or the landing is off. */
+  [data-floating-header][data-page-mode] {
+    --flip-p: var(--sheet-progress, 0);
+  }
+
+  /* Stands in for the title's backdrop until full, where it lies exactly on it. */
+  [data-floating-header] [data-page-backdrop] {
+    opacity: min(var(--sheet-progress, 0), calc(1 - clamp(0, (var(--sheet-progress, 0) - 0.9995) * 1000000000, 1)));
+  }
+
+  [data-floating-header][data-page-mode] .floating-header-fade {
+    opacity: calc(1 - 2 * var(--sheet-progress, 0));
+  }
+
+  [data-floating-header][data-page-mode] .floating-header-lead:not(.floating-header-back, [data-morph]) {
+    translate: none;
+  }
+
+  /* Connected button group (M3 Expressive), StationActions' in-flow row and the dock's Jadwal+pin pair: outer corners
+     round, inner ones small, a pressed button's inner corners pinch. A saved pin detaches into a
+     full circle and the button before it takes the row's end cap. In the utilities layer, after the rounded-* utilities and below the dock morph's more specific rules. */
+  [data-connected] {
+    --cg-outer: 1.5rem;
+    --cg-inner: 0.5rem;
+    --cg-pressed: 0.25rem;
+  }
+
+  [data-connected] > * {
+    --cg-in: var(--cg-inner);
+    --cg-start: var(--cg-in);
+    --cg-end: var(--cg-in);
+    border-radius: var(--cg-start) var(--cg-end) var(--cg-end) var(--cg-start);
+    transition: border-radius 300ms var(--ease-ios-spring), margin 300ms var(--ease-ios-spring);
+  }
+
+  [data-connected] > :active {
+    --cg-in: var(--cg-pressed);
+    transition-duration: 120ms;
+  }
+
+  [data-connected] > :first-child {
+    --cg-start: var(--cg-outer);
+  }
+
+  [data-connected] > :last-child,
+  [data-connected]:has(> [data-saved]:last-child) > :nth-last-child(2) {
+    --cg-end: var(--cg-outer);
+  }
+
+  [data-connected] > [data-saved] {
+    --cg-start: var(--cg-outer);
+    --cg-end: var(--cg-outer);
+    margin-inline-start: 0.3125rem;
+  }
+
+  /* The docked pills (the dock's own, or the map's OTW pill, placed by the
+     map) grow into the page row's OTW and pin and swap with them at full;
+     Jadwal slides up to arrive with them. Without a row to land on, or with
+     OTW's choices open, the dock fades as before. */
+  [data-dock-fade] {
+    opacity: calc(1 - 2 * var(--sheet-progress, 0));
+    translate: 0 calc(var(--sheet-progress, 0) * -8px);
+  }
+
+  [data-dock-morph-ready] [data-dock-fade]:not(:has([data-otw-open])) {
+    opacity: 1;
+    translate: none;
+  }
+
+  [data-dock-morph-ready] [data-dock-root]:not([data-otw-open], [data-dock-measuring]) {
+    translate: 0 calc(var(--sheet-progress, 0) * var(--dock-dy, 0px));
+  }
+
+  [data-dock-morph-ready] [data-dock-root]:not([data-otw-open], [data-dock-measuring]) :is([data-dock-otw], [data-dock-pin], [data-dock-jadwal]):not([data-dock-unpaired]) {
+    flex: none;
+    width: calc(var(--from-w) + var(--sheet-progress, 0) * (var(--to-w) - var(--from-w)));
+    height: calc(var(--from-h) + var(--sheet-progress, 0) * (var(--to-h) - var(--from-h)));
+    /* Onto the row button's own corners (connected group: start and end differ), its ring and shadow-sm. */
+    --cg-rs: calc(var(--dm-from-s) + var(--sheet-progress, 0) * (var(--dm-to-s) - var(--dm-from-s)));
+    --cg-re: calc(var(--dm-from-e) + var(--sheet-progress, 0) * (var(--dm-to-e) - var(--dm-from-e)));
+    border-radius: var(--cg-rs) var(--cg-re) var(--cg-re) var(--cg-rs);
+    /* Per frame, no lag: the drag drives the corners. */
+    transition: margin 300ms var(--ease-ios-spring);
+    --tw-inset-ring-color: rgb(0 0 0 / calc(0.05 + 0.05 * var(--sheet-progress, 0)));
+    /* shadow-lg over the map down to the row's shadow-sm. */
+    --tw-shadow:
+      0 calc(10px - 9px * var(--sheet-progress, 0)) calc(15px - 12px * var(--sheet-progress, 0)) calc(-3px + 3px * var(--sheet-progress, 0)) rgb(0 0 0 / 0.1),
+      0 calc(4px - 3px * var(--sheet-progress, 0)) calc(6px - 4px * var(--sheet-progress, 0)) calc(-4px + 3px * var(--sheet-progress, 0)) rgb(0 0 0 / 0.1);
+    opacity: calc(1 - clamp(0, (var(--sheet-progress, 0) - 0.9995) * 1000000000, 1));
+  }
+
+  /* Corner ends. OTW: its pill onto the row button's measured corners. Jadwal and the pin are a connected
+     pair on both ends, so their corners come live from the group's state (saved or not), never measured:
+     the pin keeps its shape, Jadwal trades its round start for the row's inner corner. */
+  [data-dock-morph-ready] [data-dock-root] [data-dock-otw] {
+    --dm-from-s: calc(var(--from-h) / 2);
+    --dm-from-e: calc(var(--from-h) / 2);
+    --dm-to-s: var(--to-rs, 24px);
+    --dm-to-e: var(--to-re, 24px);
+  }
+
+  [data-dock-morph-ready] [data-dock-root] :is([data-dock-pin], [data-dock-jadwal]) {
+    --dm-from-s: var(--cg-start);
+    --dm-from-e: var(--cg-end);
+    --dm-to-s: var(--cg-start);
+    --dm-to-e: var(--cg-end);
+  }
+
+  [data-dock-morph-ready] [data-dock-root] [data-dock-jadwal] {
+    --dm-to-s: var(--cg-in);
+  }
+
+  /* The docked Jadwal grows into the labelled row button: its label unfolds and its icon
+     shrinks to the row's, so the swap at full changes nothing. Folded away otherwise. */
+  [data-dock-jadwal] [data-dock-label] {
+    max-width: 0;
+    opacity: 0;
+  }
+
+  [data-dock-morph-ready] [data-dock-root]:not([data-otw-open], [data-dock-measuring]) [data-dock-jadwal]:not([data-dock-unpaired]) {
+    & [data-dock-label] {
+      max-width: calc(var(--sheet-progress, 0) * 4rem);
+      margin-inline-start: calc(var(--sheet-progress, 0) * 0.5rem);
+      opacity: clamp(0, (var(--sheet-progress, 0) - 0.4) * 2, 1);
+    }
+
+    & svg {
+      width: calc(24px - var(--sheet-progress, 0) * 4px);
+      height: calc(24px - var(--sheet-progress, 0) * 4px);
+    }
+  }
+
+  [data-dock-morph-ready] [data-dock-root]:not([data-otw-open], [data-dock-measuring]) [data-dock-unpaired] {
+    opacity: calc(1 - 2 * var(--sheet-progress, 0));
+  }
+
+  [data-docked-page-row] [data-dock-morph] {
+    opacity: calc(2 * var(--sheet-progress, 0) - 1);
+  }
+
+  [data-dock-morph-ready] [data-docked-page-row] [data-dock-morph] {
+    opacity: clamp(0, (var(--sheet-progress, 0) - 0.9995) * 1000000000, 1);
+  }
+
+  /* OTW's choices open: nothing morphs into the row, so it fades in instead. */
+  [data-dock-morph-ready]:has([data-dock-root][data-otw-open]) [data-docked-page-row] [data-dock-morph] {
+    opacity: calc(2 * var(--sheet-progress, 0) - 1);
+  }
+
+  [data-docked-page-row] :is(a, button):not([data-dock-morph]) {
+    translate: 0 calc((1 - var(--sheet-progress, 0)) * 24px);
+    opacity: clamp(0, (var(--sheet-progress, 0) - 0.5) * 2, 1);
+  }
+
+  /* The fare chip is the sheet's collapsed state: below peek its ghost stands
+     in for the folded Dari/Ke box; from peek up the box is real. One step at
+     peek height (--chip-q = 1), where the ghost sits exactly on it. */
+  [data-open-morphing] [data-open-twin] {
+    opacity: clamp(0, (var(--chip-q, 0) - 0.9995) * 1000000000, 1);
+  }
+
+  /* Desktop box morph (lib/box-morph.ts): the ghost stands in for the box until it lands. */
+  [data-box-morphing] [data-open-twin] {
+    visibility: hidden;
+  }
+
+  /* Opened from the route chip: the route's blocks slide down from under the box in turn, the small print only fades. */
+  [data-box-morphing='unroll-in'] [data-unroll] {
+    animation: box-unroll 240ms var(--ease-ios-spring) calc(60ms + var(--unroll-i, 0) * 40ms) backwards;
+  }
+
+  /* Anything after the box with no tagged blocks (loading, errors, the options list) fades whole. */
+  [data-box-morphing='unroll-in'] :is([data-unroll-fade], :is([data-open-twin='card'], [data-open-twin='fields']) ~ :not(:has([data-unroll], [data-unroll-fade]))) {
+    animation: box-fade 160ms linear 160ms backwards;
+  }
+
+  [data-box-morphing='unroll-out'] [data-unroll] {
+    /* Its own keyframes, not `reverse`: reversing also flips the ease to slow-first, and a long route sat whole on the bare map. */
+    animation: box-rollup 120ms var(--ease-ios-spring) both;
+  }
+
+  [data-box-morphing='unroll-out'] :is([data-unroll-fade], :is([data-open-twin='card'], [data-open-twin='fields']) ~ :not(:has([data-unroll], [data-unroll-fade]))) {
+    animation: box-fade 60ms linear reverse both;
+  }
+
+  [data-open-morphing] [data-open-ghost] {
+    opacity: calc(1 - clamp(0, (var(--chip-q, 0) - 0.9995) * 1000000000, 1));
+  }
+
+  [data-sheet-page-title] [data-morph],
+  [data-sheet-page-title] [data-page-title-backdrop] {
+    opacity: clamp(0, (var(--sheet-progress, 0) - 0.9995) * 1000000000, 1);
+  }
+
+  [data-floating-header][data-page-mode] .floating-header-close {
+    translate: calc(var(--sheet-progress, 0) * -8px) 0;
+  }
+
+  [data-floating-header][data-page-mode] .floating-header-close,
+  [data-floating-header][data-page-mode] .floating-header-back {
+    pointer-events: auto;
+  }
+
+  [data-floating-header] .floating-header-compact {
+    opacity: calc(var(--bar-p, 0) * var(--sheet-progress, 0));
+    translate: 0 calc((1 - var(--bar-p, 0)) * 6px);
+  }
+
+  /* Temukan's Dari/Ke card folding into the O/D summary as the answer scrolls
+     (--od-p): the names are FLIP pieces; the destination's mark crossfades into
+     the arrow on the way. */
+  [data-od-collapsible] {
+    --flip-p: var(--od-p, 0);
+  }
+
+  [data-od-collapsible] [data-od-mark="to"] {
+    translate: calc(var(--od-p, 0) * var(--od-mark-dx, 0px)) calc(var(--od-p, 0) * var(--od-mark-dy, 0px));
+    opacity: clamp(0, 2 - 2 * var(--od-p, 0), 1);
+  }
+
+  [data-od-collapsible] [data-od-arrow] {
+    translate: calc((var(--od-p, 0) - 1) * var(--od-mark-dx, 0px)) calc((var(--od-p, 0) - 1) * var(--od-mark-dy, 0px));
+    opacity: clamp(0, 2 * var(--od-p, 0) - 1, 1);
+  }
+
+  [data-od-collapsible] [data-od-rows] > *,
+  [data-od-collapsible] [data-od-card] > * {
+    border-color: color-mix(in srgb, var(--color-stone-200) calc(60% * clamp(0, 1 - 2 * var(--od-p, 0), 1)), transparent);
+  }
+
+  /* The frame carries the box's fill, so it stays as the rows and criteria fade. */
+  [data-od-collapsible] [data-od-card] .bg-stone-100\/80 {
+    background-color: transparent;
+  }
+
+  /* Boxes on a tinted sheet: translucent black instead of opaque warm grey,
+     so they deepen the tint rather than mud it, and still read as stone-ish
+     once the sheet drains to white at full. Remaps the theme colours so every
+     stone-* utility inside follows, alpha modifiers included. */
+  [data-tinted-boxes],
+  [data-open-twin-tinted] [data-open-ghost-tint] {
+    --color-stone-100: oklch(0% 0 0 / 0.075);
+    --color-stone-200: oklch(0% 0 0 / 0.1);
+    /* Same lightness as slate over white, but tint-coloured instead of blue-grey */
+    --color-slate-300: oklch(0% 0 0 / 0.17);
+    --color-slate-400: oklch(0% 0 0 / 0.47);
+    --color-slate-500: oklch(0% 0 0 / 0.55);
+    /* Small text's grey: APCA Lc ~75 over a pale pink glass tint (0.66 was ~67) */
+    --color-slate-600: oklch(0% 0 0 / 0.78);
   }
 }
 
@@ -205,6 +530,84 @@ body {
   }
 }
 
+/* Desktop home's right pane (components/desktop-pane.tsx, PANE_SLIDE picks the
+   axis): a page enters from where it comes from (side: deeper from the right,
+   back from the left; up: deeper from below, back from above) and the feed
+   fades back when the pane closes. 240ms like the panel's swap. Ends on
+   transform: none, so nothing inside keeps a containing block once landed. */
+.pane-enter-forward {
+  animation: pane-enter-forward 240ms var(--ease-ios-spring) both;
+}
+
+.pane-enter-back {
+  animation: pane-enter-back 240ms var(--ease-ios-spring) both;
+}
+
+.pane-enter-up {
+  animation: pane-enter-up 240ms var(--ease-ios-spring) both;
+}
+
+.pane-enter-down {
+  animation: pane-enter-down 240ms var(--ease-ios-spring) both;
+}
+
+.pane-enter-feed {
+  animation: pane-enter-feed 240ms var(--ease-ios-spring) both;
+}
+
+@keyframes pane-enter-forward {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pane-enter-back {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pane-enter-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pane-enter-down {
+  from {
+    opacity: 0;
+    transform: translateY(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pane-enter-feed {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 /* Nav rail cards, staggered in after the station feed (delay set inline).
    Applied to a wrapper around each card, never to the card itself: the button
    carries `scale-100 lg:hover:scale-105 transition-transform` and its face runs
@@ -234,17 +637,29 @@ body {
    fading it would compete with tile loading. */
 .map-chrome-enter {
   opacity: 0;
-  animation: map-chrome-enter 300ms var(--ease-ios-spring) forwards;
+  /* Rise and fade split so the desktop aside entry can time them apart, like PanelSwap's
+     swap-in (map.tsx chromeEnter). Never swap these names: that replays the entrance. */
+  animation-name: map-chrome-rise, map-chrome-fade;
+  animation-duration: 300ms;
+  animation-timing-function: var(--ease-ios-spring);
+  animation-fill-mode: forwards;
 }
 
-@keyframes map-chrome-enter {
+@keyframes map-chrome-rise {
+  from {
+    transform: translateY(var(--map-chrome-rise, 8px));
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes map-chrome-fade {
   from {
     opacity: 0;
-    transform: translateY(8px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
@@ -382,6 +797,91 @@ body {
   opacity: 0;
 }
 
+/* Card path with a decoded preview: clip grows from the card while the content zooms out of
+   it. The end clip must be an inset(), never none, or clip-path won't interpolate. */
+.map-morph-zoom {
+  clip-path: inset(0 round 0);
+  transition:
+    clip-path var(--map-morph-ms, 250ms) var(--ease-ios-spring),
+    opacity var(--map-morph-fade-ms, 200ms) ease-out;
+}
+
+.map-morph-zoom-content {
+  transition: transform var(--map-morph-ms, 250ms) var(--ease-ios-spring);
+  will-change: transform;
+}
+
+.map-morph-card-face {
+  position: absolute;
+  inset: 0;
+  transition: opacity var(--map-morph-face-ms, 100ms) ease-out;
+}
+
+.map-morph-open .map-morph-card-face {
+  opacity: 0;
+}
+
+/* Map controls wait out the card morph, then play their entrance as it fades. */
+[data-map-morph-holding] .map-chrome-enter {
+  animation-play-state: paused;
+}
+
+/* Map → home (components/map-return.tsx). The shrink starts from its natural full-screen
+   state, so unlike the zoom in it needs no transition:none start. */
+.map-return-shrink {
+  clip-path: inset(0 round 0);
+  transition:
+    clip-path 250ms var(--ease-ios-spring),
+    opacity 200ms ease-out;
+}
+
+.map-return-content {
+  transition: transform 250ms var(--ease-ios-spring);
+  will-change: transform;
+}
+
+.map-paper-in {
+  animation: map-paper-in 150ms ease-out both;
+}
+
+@keyframes map-paper-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Desktop close: PanelSwap's swapOut in reverse of the entrance (20px down, 240ms spring
+   translate, 90ms linear opacity, 25ms apart). `both`: the base rule's opacity is 0, so a
+   delayed element would blink out before its turn. */
+.map-chrome-enter.map-chrome-exit {
+  animation-name: map-chrome-drop, map-chrome-out !important;
+  animation-duration: 240ms, 90ms !important;
+  animation-timing-function: var(--ease-ios-spring), linear !important;
+  animation-delay: calc(var(--map-chrome-i, 0) * 25ms) !important;
+  animation-fill-mode: both !important;
+}
+
+@keyframes map-chrome-drop {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(20px);
+  }
+}
+
+@keyframes map-chrome-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 /* The map drawing itself while it loads (components/map-skeleton.tsx). Each corridor is
    normalised to pathLength 1, so one keyframe strokes them all on at a comparable rate
    whatever their real length, and the cascade comes from a per-path inline animationDelay
@@ -401,6 +901,33 @@ body {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
   animation: map-skeleton-draw var(--map-skeleton-stroke-ms, 620ms) var(--ease-ios-spring) both;
+}
+
+@keyframes box-rollup {
+  to {
+    clip-path: inset(0 0 100% 0);
+    translate: 0 -12px;
+    opacity: 0;
+  }
+}
+
+/* Horizontal slack so the train tabs' overhang and shadows aren't cut mid-slide. */
+@keyframes box-unroll {
+  from {
+    clip-path: inset(0 -24px 100% -24px);
+    translate: 0 -12px;
+  }
+
+  to {
+    clip-path: inset(0 -24px -24px -24px);
+    translate: 0 0;
+  }
+}
+
+@keyframes box-fade {
+  from {
+    opacity: 0;
+  }
 }
 
 @keyframes map-skeleton-draw {
@@ -449,6 +976,15 @@ body {
    the inline stagger delay it can no longer consume.
    .map-ripple keeps its fade: it is tap *feedback*, and reduced motion means
    fewer vestibular triggers, not less confirmation that a tap registered. */
+/* Desktop lists (map search results, Temukan in home's pane): rows
+   appear in place rather than replaying their entrance on every keystroke. */
+.no-row-entrance .search-result-enter {
+  animation: none;
+  animation-delay: 0s;
+  opacity: 1;
+  transform: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .search-result-enter,
   .home-enter,
@@ -469,6 +1005,14 @@ body {
      wait out the blank window and then fade in without the rise. */
   .wordmark-letter {
     animation-name: wordmark-letter-reduced;
+  }
+
+  /* The pane keeps its fade, minus the slide. */
+  .pane-enter-forward,
+  .pane-enter-back,
+  .pane-enter-up,
+  .pane-enter-down {
+    animation-name: pane-enter-feed;
   }
 
   @keyframes wordmark-letter-reduced {
@@ -561,3 +1105,14 @@ body {
     }
   }
 }
+
+/* Prereg page train (components/prereg-train.tsx). The train itself is driven
+   from JS (Web Animations); this is only the wordmark. Base styles are the
+   finished frame, so reduced motion simply shows it. */
+@media (prefers-reduced-motion: no-preference) {
+  .pt-svg .pt-letter { opacity: 0 }
+  .pt-svg.pt-stopped .pt-letter { animation: pt-letter 500ms calc(var(--i) * 40ms) var(--ease-ios-spring) both }
+  .pt-svg.pt-leaving .pt-letter { animation: pt-out 150ms var(--ease-ios-spring) both }
+}
+@keyframes pt-out { from { opacity: 1 } to { opacity: 0 } }
+@keyframes pt-letter { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }

@@ -3,6 +3,7 @@ import type { LineDetail } from '@commute/schemas'
 import StationRow, { type NodeKind } from './station-row'
 import BranchRamp from './branch-ramp'
 import LoopSection from './loop-section'
+import { hasRailTransfer } from './summary'
 
 interface LineStripProps {
   detail: LineDetail
@@ -34,7 +35,7 @@ export default function LineStrip({ detail }: LineStripProps) {
       <div className="max-w-md mx-auto w-full isolate">
         {stick.map((station, i) => (
           <StationRow
-            key={station.id}
+            key={`${station.id}-${i}`}
             station={station}
             operator={operator}
             color={color}
@@ -42,7 +43,7 @@ export default function LineStrip({ detail }: LineStripProps) {
               ? 'TERMINUS'
               : i === stick.length - 1
                 ? 'JUNCTION'
-                : station.isInterchange ? 'INTERCHANGE' : 'REGULAR'}
+                : hasRailTransfer(station) ? 'INTERCHANGE' : 'REGULAR'}
             // END-cap the junction row: the loop's svg stroke takes over at
             // the node's center, and the handoff hides behind the opaque
             // junction node (div rails and svg strokes pixel-snap
@@ -60,9 +61,13 @@ export default function LineStrip({ detail }: LineStripProps) {
   // as the mainline; the others peel off as tappable ramp pills that swap
   // the view.
   const trunkEndCode = trunk.stations[trunk.stations.length - 1].code
-  const tails = detail.segments.filter(s =>
-    (s.kind === 'CONTINUATION' || s.kind === 'RAMP') && s.joinsAtCode === trunkEndCode
-  )
+  // Stops already on the trunk are left out of a tail: a TJ corridor's return
+  // trip can pass a trunk halte again, which isn't a branch to show.
+  const onTrunk = new Set(trunk.stations.map(s => s.id))
+  const tails = detail.segments
+    .filter(s => (s.kind === 'CONTINUATION' || s.kind === 'RAMP') && s.joinsAtCode === trunkEndCode)
+    .map(s => ({ ...s, stations: s.stations.filter(st => !onTrunk.has(st.id)) }))
+    .filter(s => s.stations.length > 0)
   const activeTail = tails.length > 0 ? tails[Math.min(activeTailIndex, tails.length - 1)] : null
   const main = activeTail ? [...trunk.stations, ...activeTail.stations] : trunk.stations
   const junctionCode = tails.length > 1 ? trunkEndCode : null
@@ -71,14 +76,15 @@ export default function LineStrip({ detail }: LineStripProps) {
     const station = main[index]
     if (station.code === junctionCode) return 'JUNCTION'
     if (index === 0 || index === main.length - 1) return 'TERMINUS'
-    return station.isInterchange ? 'INTERCHANGE' : 'REGULAR'
+    return hasRailTransfer(station) ? 'INTERCHANGE' : 'REGULAR'
   }
 
   return (
     // `isolate`: see the loop branch above.
     <div className="max-w-md mx-auto w-full isolate">
       {main.map((station, i) => (
-        <Fragment key={station.id}>
+        // Position too: a corridor can pass the same halte twice.
+        <Fragment key={`${station.id}-${i}`}>
           <StationRow
             station={station}
             operator={operator}

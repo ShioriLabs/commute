@@ -2,11 +2,13 @@
   "name": "@commute/web",
   "private": true,
   "type": "module",
-  "version": "1.5.0",
+  "version": "2.0.0",
   "scripts": {
     "build": "react-router build",
     "dev": "react-router dev",
     "test": "vitest run",
+    "test:morphs": "tsx scripts/morph-regression.ts",
+    "test:a11y": "tsx scripts/a11y-audit.ts",
     "start": "react-router-serve ./build/server/index.js",
     "typecheck": "react-router typegen && tsc && tsc -p tsconfig.functions.json",
     "lint": "eslint",
@@ -38,6 +40,7 @@
     "twgl.js": "^7.0.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@cloudflare/workers-types": "^4.20251011.0",
     "@react-router/dev": "^7.18.4",
     "@resvg/resvg-js": "^2.6.2",

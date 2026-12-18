@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest'
+import type { CompactLineGroupedTimetable } from '@commute/schemas'
+import { buildGroups, destinationMarks, directionName, formatHourMinute, hourBlocks, serviceDayMidnight, type DepartureRow } from './grid'
+
+const row = (boundFor: string, minute: number): DepartureRow => ({ key: `${boundFor}:${minute}`, tripNumber: null, boundFor, via: null, minute, sortKey: minute })
+
+describe('destinationMarks', () => {
+  it('leaves a single-destination direction unmarked', () => {
+    const { primary, marks } = destinationMarks([row('Bogor', 1), row('Bogor', 2)])
+    expect(primary).toBe('Bogor')
+    expect(marks.size).toBe(0)
+  })
+
+  it('marks every destination but the most frequent', () => {
+    const { primary, marks } = destinationMarks([row('Bogor', 1), row('Bogor', 2), row('Nambo', 3), row('Depok', 4), row('Depok', 5)])
+    expect(primary).toBe('Bogor')
+    expect(Object.fromEntries(marks)).toEqual({ Depok: 'D', Nambo: 'N' })
+  })
+
+  it('lengthens a colliding mark', () => {
+    const { marks } = destinationMarks([row('Bogor', 1), row('Bogor', 2), row('Bekasi', 3), row('Bojonggede', 4)])
+    expect(Object.fromEntries(marks)).toEqual({ Bekasi: 'B', Bojonggede: 'Bo' })
+  })
+
+  it('breaks frequency ties by name', () => {
+    const { primary, marks } = destinationMarks([row('Nambo', 1), row('Depok', 2)])
+    expect(primary).toBe('Depok')
+    expect(Object.fromEntries(marks)).toEqual({ Nambo: 'N' })
+  })
+
+  it('handles an empty direction', () => {
+    expect(destinationMarks([]).primary).toBeNull()
+  })
+})
+
+describe('hourBlocks', () => {
+  const timetable = [{
+    line: 'KCI:B',
+    timetable: [{
+      key: 'TEB',
+      label: ['Bogor'],
+      platformCode: '11/12',
+      destinations: [{ boundFor: 'Bogor', via: null, schedules: [[null, 15], [null, 4 * 60 + 30], ...Array.from({ length: 18 }, (_, i) => [null, (5 + i) * 60]), [null, 23 * 60 + 40], [null, 23 * 60 + 55]] }]
+    }]
+  }] as unknown as CompactLineGroupedTimetable
+
+  it('runs the service day from first train to the post-midnight last one', () => {
+    const [group] = buildGroups(timetable, new Date('2026-12-07T00:00:00'), () => undefined)
+    expect(hourBlocks(group.rows).map(b => b.hour)).toEqual([4, ...Array.from({ length: 18 }, (_, i) => 5 + i), 23, 0])
+    expect(group.rows.at(-1)!.sortKey).toBe(new Date('2026-12-08T00:15:00').getTime())
+  })
+})
+
+describe('serviceDayMidnight', () => {
+  it('counts the small hours as the previous day', () => {
+    expect(serviceDayMidnight(new Date('2026-12-08T01:30:00'))).toEqual(new Date('2026-12-07T00:00:00'))
+    expect(serviceDayMidnight(new Date('2026-12-08T04:00:00'))).toEqual(new Date('2026-12-08T00:00:00'))
+  })
+})
+
+describe('formatHourMinute', () => {
+  it('wraps minutes past midnight', () => {
+    expect(formatHourMinute(24 * 60 + 5)).toBe('00.05')
+    expect(formatHourMinute(19 * 60 + 6)).toBe('19.06')
+  })
+})
+
+describe('directionName', () => {
+  it('uses the hand-written name most departures fall under', () => {
+    const [group] = buildGroups([{
+      line: 'KCI:B',
+      timetable: [{ key: 'TEB', label: ['Depok', 'Citayam', 'Bogor'], platformCode: null, destinations: [
+        { boundFor: 'Bogor', via: null, schedules: [[null, 60]] },
+        { boundFor: 'Nambo', via: null, schedules: [[null, 70]] }
+      ] }]
+    }] as unknown as CompactLineGroupedTimetable, new Date('2026-12-07T00:00:00'), () => undefined, 'MRI')
+    expect(group.name).toBe('Bogor & Nambo')
+  })
+
+  it('honours through stops', () => {
+    const directions = [
+      { name: 'Manggarai & Kampung Bandan', termini: ['Kampung Bandan'], through: ['Manggarai'] },
+      { name: 'Pasar Senen & Kampung Bandan', termini: ['Kampung Bandan'], through: ['Pasar Senen'] }
+    ]
+    expect(directionName([row('Kampung Bandan', 1)], ['Pasar Senen', 'Kampung Bandan'], directions)).toBe('Pasar Senen & Kampung Bandan')
+  })
+
+  it('falls back to the last label on uncurated lines', () => {
+    expect(directionName([row('Lebak Bulus', 1)], ['Lebak Bulus'], [])).toBeNull()
+  })
+})
+
+describe('buildGroups', () => {
+  const group = (key: string, via: string) => ({
+    key,
+    label: ['Kampung Bandan'],
+    platformCode: null,
+    destinations: [{ boundFor: 'Kampung Bandan', via, schedules: [['5001', 480], ['5003', 500]] as [string, number][] }]
+  })
+
+  it('adds the via when two tabs of a line share a curated name', () => {
+    const groups = buildGroups([{ line: 'KCI:C', timetable: [group('a', 'Manggarai'), group('b', 'Pasar Senen')] }] as never, new Date(2026, 11, 14), () => undefined, 'CUK')
+    expect(groups.map(g => g.name)).toEqual(['Kampung Bandan via Manggarai', 'Kampung Bandan via Pasar Senen'])
+  })
+
+  it('leaves a unique name alone', () => {
+    const groups = buildGroups([{ line: 'KCI:C', timetable: [group('a', 'Manggarai')] }] as never, new Date(2026, 11, 14), () => undefined, 'CUK')
+    expect(groups.map(g => g.name)).toEqual(['Kampung Bandan'])
+  })
+})

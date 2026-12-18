@@ -1,6 +1,7 @@
 import type { HeadwayRow } from '@commute/schemas'
+import { ArrowCircleRightIcon, ClockIcon } from '@phosphor-icons/react'
 import LineRoundel from '~/components/line-roundel'
-import { getTintFromColor } from 'utils/colors'
+import { getForegroundColor, getTintFromColor } from 'utils/colors'
 import { codeOfLineKey, operatorOfLineKey, useLines } from '~/hooks/use-lines'
 
 /*
@@ -22,49 +23,22 @@ import { codeOfLineKey, operatorOfLineKey, useLines } from '~/hooks/use-lines'
  * frequency, never an arrival. The copy has to keep saying so.
  */
 
-/*
- * Seconds to the phrase a rider reads.
- *
- * The tilde is load-bearing. Values are combined averages across a corridor's
- * route variants, clamped at a two-minute floor, so a bare "2 menit" would claim
- * precision the model does not have. `~` carries the approximation at both ends
- * of the range without a second form for the clamped case.
- */
+// "tiap" keeps it a frequency: a bare "~7 mnt" chip reads as the boards' arrival countdown.
+// The tilde: values are averages across a corridor's variants, clamped at a two-minute floor.
 export function formatHeadway(seconds: number): string {
   const minutes = Math.max(1, Math.round(seconds / 60))
-  return `Setiap ~${minutes} menit`
+  return `tiap ~${minutes} mnt`
 }
 
-/*
- * The corridor's operating hours, when the source has them.
- *
- * "operasional", never "bus terakhir": the window is the whole corridor's, so
- * the last bus reaches a halte halfway along later than the time shown. Absent
- * hours print nothing rather than "24 jam", because absent means unknown.
- */
+// The corridor's whole window, so never a "last bus". Absent means unknown, never 24 jam.
 export function serviceHoursLabel(hours: HeadwayRow['serviceHours']): string | null {
   if (!hours) return null
   if ('allDay' in hours) return '24 jam'
   const dotted = (hhmm: string) => hhmm.replace(':', '.')
-  return `operasional ${dotted(hours.start)}–${dotted(hours.end)}`
+  return `${dotted(hours.start)}–${dotted(hours.end)}`
 }
 
-function directionLabel(row: HeadwayRow): string | null {
-  return row.boundFor ? `arah ${row.boundFor}` : null
-}
-
-/*
- * Which days this corridor runs, as a rider would say it.
- *
- * Absent `days` means every day, and that gets no label at all — most corridors
- * run all week, and printing "tiap hari" on all of them would bury the handful
- * that genuinely differ. Only the exceptions are worth the words.
- *
- * Sunday-only is its own phrase rather than being folded into "akhir pekan":
- * two TransJakarta corridors really do run on Sundays and not Saturdays, and
- * telling a Saturday rider "akhir pekan" would send them to a halte for a bus
- * that is not coming.
- */
+// Only the exceptions get a label; Sunday-only stays distinct from "akhir pekan" (7T, 8A).
 export function dayLabel(days: HeadwayRow['days']): string | null {
   if (!days || days.length === 3) return null
   const set = new Set(days)
@@ -76,19 +50,34 @@ export function dayLabel(days: HeadwayRow['days']): string | null {
   return null
 }
 
+function Frequency({ row, lineColor }: { row: HeadwayRow, lineColor: string }) {
+  if (row.headwayS === null) {
+    const label = dayLabel(row.days)
+    return (
+      <span className="ml-auto shrink-0 text-xs font-semibold text-slate-600 whitespace-nowrap">
+        {label ? `${label.charAt(0).toUpperCase()}${label.slice(1)} saja` : 'Tidak beroperasi'}
+      </span>
+    )
+  }
+  const qualifier = dayLabel(row.days)
+  return (
+    <span className="ml-auto shrink-0 flex flex-col items-end">
+      <span
+        className="rounded-md px-1.5 py-0.5 text-sm font-bold tabular-nums whitespace-nowrap"
+        style={{ backgroundColor: lineColor, color: getForegroundColor(lineColor) === 'LIGHT' ? '#fff' : '#0f172a' }}
+      >
+        {formatHeadway(row.headwayS)}
+      </span>
+      {qualifier && <span className="text-[11px] text-slate-600 whitespace-nowrap">{qualifier}</span>}
+    </span>
+  )
+}
+
 /*
- * One corridor, one or two rows.
- *
- * Two when its directions genuinely differ — the API only labels those — and the
- * halte page cannot pick one for the rider, who has not chosen a destination yet.
- * The roundel is drawn ONCE for the corridor rather than per row: repeating it
- * would read as two different lines rather than two directions of one.
- *
- * "arah <terminus>" matches the wording on the halte's own PIDS ("Karet Kuningan
- * arah Galunggung"), so the app and the board agree. The station's own name is
- * deliberately absent — the page header carries it, and 30 haltes have a compass
- * "Arah" in their NAME already (`Kota Bambu Arah Utara`), a different sense of
- * the word that would collide if both appeared in one line.
+ * One corridor: its name, and one row per direction when the API labels them
+ * (also a single labelled row: a one-way stop must not read as both ways).
+ * "Koridor N" for TJ, since the roundel already carries the code and the long
+ * route name says less than the direction rows under it.
  */
 function CorridorRows({ rows }: { rows: readonly HeadwayRow[] }) {
   const { line: lookupLine } = useLines()
@@ -96,101 +85,35 @@ function CorridorRows({ rows }: { rows: readonly HeadwayRow[] }) {
   const resolved = lookupLine(first.line)
   const lineCode = codeOfLineKey(first.line)
   const operator = operatorOfLineKey(first.line)
-  // Same fallback as LineCard: render the bare code in neutral grey rather than
-  // blanking while /operators is still in flight.
-  const lineName = resolved?.name ?? (lineCode || 'Lin lain')
+  const lineName = operator === 'TJ' && lineCode ? `Koridor ${lineCode}` : resolved?.name ?? (lineCode || 'Lin lain')
   const lineColor = resolved?.colorCode ?? '#94a3b8'
-
-  // One unlabelled row sits inline beside the corridor name; anything with a
-  // direction label needs its own line under it.
-  const inline = rows.length === 1 && !rows[0]!.boundFor
-
-  /*
-   * A corridor that does not run on the day being shown has no frequency to
-   * report, so it says WHEN it runs instead. Everything else reports its
-   * frequency, with the day qualifier carried separately below.
-   */
-  const frequencyOf = (row: HeadwayRow) => {
-    if (row.headwayS !== null) return formatHeadway(row.headwayS)
-    const label = dayLabel(row.days)
-    return label ? `${label.charAt(0).toUpperCase()}${label.slice(1)} saja` : 'Tidak beroperasi'
-  }
-
-  /*
-   * The qualifier only appears beside a real figure. When the row is already
-   * saying "Akhir pekan saja" the days ARE the message, and repeating them
-   * would read as a stutter.
-   */
-  const qualifierOf = (row: HeadwayRow) => (row.headwayS === null ? null : dayLabel(row.days))
+  const hours = serviceHoursLabel(first.serviceHours)
+  const directed = rows.length > 1 || !!first.boundFor
 
   return (
-    <li
-      className="border-b-2 border-white last:border-b-0"
-      style={{ backgroundColor: getTintFromColor(lineColor, 0.1) }}
-    >
-      {/*
-        * items-start, never items-center: the roundel and the frequency belong to
-        * the name's FIRST line — that is where the eye enters the row — and a name
-        * that wraps to two lines would otherwise leave them floating in the middle
-        * of the pair. Vertical centring on a one-line row comes from equal padding
-        * instead, which holds however the name wraps.
-        *
-        * The padding closes up when a direction list follows, since that list
-        * supplies the space below.
-        */}
-      <div className={`flex flex-row items-start gap-3 px-4 ${inline ? 'py-3' : 'pt-3 pb-1'}`}>
-        {/* SM is 24px, matching the 16px name's line-box, so it needs no vertical
-            nudge to sit on that first line. */}
-        <span className="shrink-0">
-          <LineRoundel code={lineCode} color={lineColor as `#${string}`} operator={operator} size="SM" />
-        </span>
-        <span className="min-w-0">
-          <span className="block font-bold text-base">{lineName}</span>
-          {/* Per corridor, so it sits with the name rather than on each direction. */}
-          {serviceHoursLabel(first.serviceHours) && (
-            <span className="block text-xs text-slate-500">{serviceHoursLabel(first.serviceHours)}</span>
-          )}
-        </span>
-        {inline && (
-          /*
-           * The name yields and the frequency does not: the frequency is a short
-           * fixed phrase and the whole reason the row exists, so it keeps one line
-           * while a long corridor name wraps around it.
-           */
-          <span className="ml-auto shrink-0 text-right leading-6">
-            <span className="block text-sm font-semibold text-slate-700 whitespace-nowrap">
-              {frequencyOf(first)}
-            </span>
-            {qualifierOf(first) && (
-              /* Muted and under the figure: the frequency is what the rider came
-                 for, the day is the caveat on it. */
-              <span className="block text-xs text-slate-500 whitespace-nowrap">{qualifierOf(first)}</span>
-            )}
+    <li className="border-b-2 border-white last:border-b-0 px-4 py-2" style={{ backgroundColor: getTintFromColor(lineColor, 0.1) }}>
+      <div className="flex items-center gap-2 min-h-7">
+        <LineRoundel code={lineCode} color={lineColor as `#${string}`} operator={operator} size="SM" />
+        <span className="font-bold text-sm min-w-0 truncate">{lineName}</span>
+        {hours && (
+          <span className="shrink-0 flex items-center gap-1 text-xs text-slate-600 tabular-nums">
+            <ClockIcon weight="bold" aria-hidden className="w-3.5 h-3.5" />
+            <span className="sr-only">operasional</span>
+            {hours}
           </span>
         )}
+        {!directed && <Frequency row={first} lineColor={lineColor} />}
       </div>
-      {/*
-        * Directions indent to the name column, under the roundel that owns them.
-        * Rendered whenever a row carries a label — including a SINGLE labelled row,
-        * which is a halte the corridor only passes one way. Keying this on the label
-        * rather than the row count is what stops a one-way stop from silently
-        * reporting its frequency as though it applied in both directions.
-        */}
-      <ul className={inline ? 'hidden' : 'pb-2'}>
-        {rows.map(row => (
-          <li key={row.boundFor ?? row.line} className="flex flex-row items-baseline gap-3 pl-13 pr-4 py-0.5">
-            <span className="text-sm text-slate-700 min-w-0">{directionLabel(row)}</span>
-            <span className="ml-auto shrink-0 text-right">
-              <span className="block text-sm font-semibold text-slate-700 whitespace-nowrap">
-                {frequencyOf(row)}
-              </span>
-              {qualifierOf(row) && (
-                <span className="block text-xs text-slate-500 whitespace-nowrap">{qualifierOf(row)}</span>
-              )}
-            </span>
-          </li>
-        ))}
-      </ul>
+      {directed && rows.map(row => (
+        <div key={row.boundFor ?? row.line} className="flex items-center gap-3 pl-8 pt-1">
+          <span className="flex items-center gap-1.5 min-w-0 text-sm text-slate-700">
+            <ArrowCircleRightIcon weight="fill" aria-hidden className="w-4 h-4 shrink-0" style={{ color: lineColor }} />
+            <span className="sr-only">arah</span>
+            <span className="truncate">{row.boundFor ?? 'semua arah'}</span>
+          </span>
+          <Frequency row={row} lineColor={lineColor} />
+        </div>
+      ))}
     </li>
   )
 }
@@ -202,8 +125,7 @@ interface Props {
 export default function FrequencyList({ rows }: Props) {
   if (rows.length === 0) return null
 
-  // Two rows of one corridor arrive adjacent and share a `line`; group them so the
-  // roundel and name are drawn once.
+  // A corridor's direction rows arrive adjacent and share a `line`.
   const byLine: HeadwayRow[][] = []
   for (const row of rows) {
     const last = byLine[byLine.length - 1]

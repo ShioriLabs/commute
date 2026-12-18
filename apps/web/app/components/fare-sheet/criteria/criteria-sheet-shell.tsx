@@ -54,20 +54,21 @@ export default function CriteriaSheetShell({ open, title, onClose, children }: P
         <DialogPanel
           transition
           className={clsx(
-            'bg-white w-screen overflow-y-auto rounded-t-2xl will-change-transform transition duration-300 ease-ios-spring data-closed:translate-y-full',
+            'bg-white w-screen overflow-y-auto rounded-t-3xl will-change-transform transition duration-300 ease-ios-spring data-closed:translate-y-full',
             isEmbed ? 'max-h-[85vh]' : 'max-h-[85dvh]'
           )}
         >
-          <div className="p-8 pb-4 max-w-3xl mx-auto">
-            <div className="flex gap-4 items-center justify-between">
-              <h2 className="font-bold text-2xl">{ title }</h2>
+          <div className="max-w-3xl mx-auto">
+            <div className="flex justify-center pt-2" aria-hidden><span className="w-10 h-1 rounded-full bg-slate-300" /></div>
+            <div className="px-6 pt-3 pb-4 flex gap-3 items-center justify-between">
+              <h2 className="font-bold text-xl">{ title }</h2>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label={`Tutup ${title.toLowerCase()}`}
-                className="rounded-full leading-0 flex items-center justify-center w-8 h-8 cursor-pointer"
+                className="rounded-full flex items-center justify-center w-8 h-8 bg-stone-100 text-slate-600 cursor-pointer"
               >
-                <XIcon weight="bold" className="w-6 h-6" />
+                <XIcon weight="bold" className="w-4 h-4" />
               </button>
             </div>
           </div>

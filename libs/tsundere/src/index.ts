@@ -52,7 +52,7 @@ export {
  * RouteGraph — a caller supplies patterns, it does not query them. Nothing in
  * the search reads this yet; see planner/trips.ts.
  */
-export type { Trip, TripPattern } from './planner/trips'
+export type { Trip, TripContinuation, TripPattern } from './planner/trips'
 
 /*
  * Departure times, resolved onto a journey after the search.

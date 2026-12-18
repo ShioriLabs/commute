@@ -1067,3 +1067,46 @@ describe('resolveDepartures between floors at Manggarai', () => {
     expect(timings[1]?.tripId).toBe('soon')
   })
 })
+
+describe('trains that run on under a new number', () => {
+  // RJW → KPB as 6011, then on from KPB as 6012 a minute later; 5038 leaves KPB later.
+  const inbound: TripPattern = {
+    lineCode: 'C',
+    stationIds: ['KCI-KMO', 'KCI-RJW', 'KCI-KPB'],
+    trips: [{ id: '6011', dayMask: ALL_DAYS, departuresS: [at(7, 12), at(7, 15), at(7, 18)], headsign: 'Kampung Bandan' }]
+  }
+  const onward: TripPattern = {
+    lineCode: 'C',
+    stationIds: ['KCI-KPB', 'KCI-AK', 'KCI-DU'],
+    trips: [
+      { id: '6012', dayMask: ALL_DAYS, departuresS: [at(7, 19), at(7, 23), at(7, 27)], headsign: 'Cikarang' },
+      { id: '5038', dayMask: ALL_DAYS, departuresS: [at(7, 30), at(7, 34), at(7, 38)], headsign: 'Cikarang' }
+    ]
+  }
+  const leg = ride('C', ['KCI-RJW', 'KCI-KPB', 'KCI-AK', 'KCI-DU'])
+  const continuation = [{ fromTripId: '6011', stationId: 'KCI-KPB', toTripId: '6012' }]
+
+  it('rides through as one train, with no change time', () => {
+    const [timing] = resolveDepartures([leg], buildTripIndex([inbound, onward], continuation), { departureS: at(7), dayMask: ALL_DAYS, upcomingPerLeg: 2 })
+    expect(timing).toMatchObject({
+      tripId: '6011',
+      headsign: 'Cikarang',
+      continuesAs: { stationId: 'KCI-KPB', tripId: '6012' },
+      departureS: at(7, 15),
+      arrivalS: at(7, 27)
+    })
+    expect(timing?.stopsS).toEqual([at(7, 15), at(7, 18), at(7, 23), at(7, 27)])
+    expect(timing?.upcoming?.[0]?.tripId).toBe('6011')
+  })
+
+  it('leaves the leg untimed without the continuation', () => {
+    const [timing] = resolveDepartures([leg], buildTripIndex([inbound, onward]), { departureS: at(7), dayMask: ALL_DAYS })
+    expect(timing).toBeNull()
+  })
+
+  it('still boards the plain trains on legs that do not cross the hand-over', () => {
+    const [timing] = resolveDepartures([ride('C', ['KCI-KPB', 'KCI-AK'])], buildTripIndex([inbound, onward], continuation), { departureS: at(7), dayMask: ALL_DAYS })
+    expect(timing?.tripId).toBe('6012')
+    expect(timing?.continuesAs).toBeUndefined()
+  })
+})

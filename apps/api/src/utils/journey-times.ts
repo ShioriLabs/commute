@@ -184,6 +184,7 @@ function timeOnce(
       // on the rider's walking pace.
       ...(timing.changeBeforeS === undefined ? {} : { minChangeS: timing.changeBeforeS }),
       ...(timing.headsign === undefined ? {} : { headsign: timing.headsign }),
+      ...continuesAsOf(leg, timing.continuesAs),
       // Per-request like the stamps: whether this is the last train depends on
       // which train was caught, never on the cached route.
       ...(timing.lastOfDay ? { lastService: true as const } : {}),
@@ -309,6 +310,13 @@ function earliestArrivalMs(j: FareJourney): number | null {
 const isUntimedRail = (j: FareJourney) =>
   j.arrivalAt === undefined && j.resumesAt === undefined
   && j.legs.some(l => l.type === 'RIDE' && l.departureAt === undefined)
+
+/** The hand-over a through train makes on this leg, with the station as the leg names it. */
+function continuesAsOf(leg: FareResultLeg, continuesAs: LegTiming['continuesAs']) {
+  if (!continuesAs || leg.type !== 'RIDE') return {}
+  const station = leg.stops.find(stop => stop.id === continuesAs.stationId)
+  return station ? { continuesAs: { tripId: continuesAs.tripId, station } } : {}
+}
 
 /** The wire twin of tsundere's `splitLegsAt`. Each half is one train, so `serviceLines` goes; `platformCode` stays on the first only, the car position on the second. */
 function splitWireLegs(legs: readonly FareResultLeg[], legIndex: number, changeIndex: number, hint: ChangeHint | undefined): FareResultLeg[] {
@@ -562,6 +570,23 @@ export function withCarPositions(journey: FareJourney): FareJourney {
 }
 
 /** Every journey in a trips answer, timed against the request's own clock. */
+/*
+ * One route boarding the same vehicles is one choice. The engine can return a
+ * shared-trunk ride twice (either corridor, and one corridor alone) and the
+ * narrower row only waits longer. Keeps the first, which after the sort is the
+ * sooner. Different boardings of a route stay separate rows.
+ */
+function dropRepeatedRows(journeys: FareJourney[]): FareJourney[] {
+  const seen = new Set<string>()
+  return journeys.filter((j) => {
+    const boards = j.legs.map(l => (l.type === 'RIDE' ? l.departureAt ?? '' : '')).join(',')
+    const key = `${routeKeyOf(j)}@${boards}>${j.arrivalAt ?? ''}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
 export function retimeTrips(
   result: TripResult,
   router: Tsundere,
@@ -576,18 +601,18 @@ export function retimeTrips(
     context,
     walking
   ).map(withCarPositions)
-  if (!estimates || estimates.mode === 'off') return { ...result, journeys: relabel(byArrival(rows)) }
+  if (!estimates || estimates.mode === 'off') return { ...result, journeys: relabel(dropRepeatedRows(byArrival(rows))) }
 
   const estimated = rows.map(row => withEstimate(row, router, context, walking, estimates))
   const journeys = estimated.map(e => e.journey)
-  if (estimates.mode !== 'sort') return { ...result, journeys: relabel(byArrival(journeys)) }
+  if (estimates.mode !== 'sort') return { ...result, journeys: relabel(dropRepeatedRows(byArrival(journeys))) }
 
   const sortArrival = new Map<FareJourney, number>()
   const base = context.departureAt.getTime() - secondsSinceLocalMidnight(context.departureAt) * 1000
   estimated.forEach((e) => {
     if (e.sortArrivalS !== null) sortArrival.set(e.journey, base + e.sortArrivalS * 1000)
   })
-  return { ...result, journeys: relabel(byArrival(journeys, j => sortArrival.get(j))) }
+  return { ...result, journeys: relabel(dropRepeatedRows(byArrival(journeys, j => sortArrival.get(j)))) }
 }
 
 /*

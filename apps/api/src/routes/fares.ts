@@ -9,6 +9,7 @@ import { loadGraph, type LoadGraphInput, type ServiceWindow, type Tsundere, type
 import { HEADWAYS_S, STOP_HEADWAYS_S } from 'db/data/headways'
 import { SERVICE_HOURS, type ServiceDay } from 'db/data/service-hours'
 import { TRIP_PATTERNS } from 'db/data/trips'
+import { buildContinuations } from 'utils/continuations'
 import { airportExclusion } from 'utils/airport'
 import { secondsSinceLocalMidnight, serviceDay } from 'utils/fare'
 import { doc, pathParam, queryParam } from 'schemas/describe'
@@ -83,7 +84,9 @@ export function routerFromInputs({ edges, transfers }: Pick<LoadGraphInput, 'edg
         departuresS: trip.s,
         arrivalsS: trip.a
       }))
-    }))
+    })),
+    // Full Racket trains run on through Kampung Bandan under a new number.
+    continuations: buildContinuations(TRIP_PATTERNS)
   })
 }
 
@@ -354,7 +357,8 @@ app.get(
       // No criteria and no labels: findRoute produces neither, and a single
       // answer has nothing to be labelled against anyway.
       const plan = timing.measureSync('plan', () => planJourney(rawLegs, null, [], context))
-      const namer = await hydrate(plan.stationIds)
+      // The asked-for ends too: a route may end at a place-equivalent member.
+      const namer = await hydrate([...new Set([fromId, toId, ...plan.stationIds])])
       const journey = timing.measureSync('assemble', () => assembleJourney(plan, namer, context))
 
       return {
