@@ -13,14 +13,18 @@
     <string name="station_outdated_banner">Jadwal belum bisa diperbarui, data mungkin tidak up-to-date</string>
 
     <!-- Actions over the departures -->
-    <string name="station_otw">OTW Ke Sini</string>
-    <string name="station_full_timetable">Jadwal Lengkap</string>
+    <string name="station_otw">OTW</string>
+    <string name="station_otw_from">Dari Sini</string>
+    <string name="station_otw_to">Ke Sini</string>
+    <string name="station_otw_cancel_description">Batal OTW</string>
+    <string name="station_timetable">Jadwal</string>
 
     <!-- Last trains. %1$s is a line's name; %1$s a terminus; %1$s a time. -->
     <string name="station_last_trains_title">Kereta terakhir</string>
     <string name="station_last_trains_description">Keberangkatan terakhir %1$s</string>
     <string name="station_via">via %1$s</string>
     <string name="station_last_train_time">Terakhir %1$s</string>
+    <string name="station_last_train_via_description">%1$s via %2$s</string>
 
     <!-- Transfers. %1$d is the walk in metres. -->
     <string name="station_transfers_title">Integrasi</string>
@@ -28,7 +32,7 @@
     <string name="station_transfer_distance_description">Jarak transit %1$d meter</string>
     <string name="station_transfer_exit_from">Keluar lewat pintu</string>
     <string name="station_transfer_exit_to">Masuk lewat pintu</string>
-    <string name="station_transfer_exit_to_after">lalu masuk lewat pintu</string>
+    <string name="station_transfer_exit_to_after">, lalu masuk lewat pintu</string>
 
     <!-- Exits. %1$s is the signed name of the exit (B, Utara). -->
     <string name="station_exits_title">Pintu Keluar</string>

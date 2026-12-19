@@ -139,6 +139,8 @@ fun StationTitle(
                     color = MaterialTheme.colorScheme.onBackground,
                 ),
                 shared = shareName,
+                // The page's name is larger (30 over this 20), so it scales in flight.
+                scaleWithFlight = true,
                 maxLines = 1,
             )
             if (sponsor != null) {

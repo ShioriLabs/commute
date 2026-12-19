@@ -1,8 +1,8 @@
 # Porting the web's rework-ui to Android
 
 **Status:** in progress on `feature/android-app`. Settings done (3a93b03a),
-P0 foundations done (09ff8f74), P1 home feed built (awaiting commit), P2–P8
-to go. Companion to `android-app.md`.
+P0 foundations done (09ff8f74), P1 home feed done (51db221f), P2 station page
+built (awaiting commit), P3–P8 to go. Companion to `android-app.md`.
 
 ## Context
 
@@ -89,7 +89,7 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
 - **Moved to later phases:** the recents `at` stamps with `mergeHistory` (P5)
   and `buildFareOriginPath` (P2). They only matter for those screens.
 
-### P1 · Home feed — built, awaiting commit
+### P1 · Home feed — done (51db221f)
 
 - **Web sources:** `routes/home.tsx` (phone branch), `line-card/index.tsx`
   (compact mode), `frequency-card/index.tsx`, `saved-route-card/index.tsx`,
@@ -129,7 +129,7 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
   - Checked side by side against the web at 412 px, light, on the same five
     stations and a Manggarai → Bogor pin; the measured sizes match.
 
-### P2 · Station page (and the map's station sheet body)
+### P2 · Station page (and the map's station sheet body) — built, awaiting commit
 
 - **Web sources:** `station-content.tsx`, `routes/station.tsx`,
   `station-actions.tsx`, `station-jump-bar.tsx`, `station-exits.tsx`,
@@ -149,6 +149,27 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
   - Exit signs as the board prints them.
   - "Buka di Google Maps", Integrasi, the Bekasi Timur memorial, and the
     retired, unserved and offline notices.
+- **Outcome:**
+  - The page is `PageHeaderScaffold` + `PageTitleBlock`: MD roundels as the
+    eyebrow (a deck that overlaps from 5 lines, `StationRoundelRow`), the
+    crowd badge under the name, SM roundels in the compact bar.
+  - `StationActions` is the connected OTW / Jadwal / pin row; OTW slides it to
+    Dari Sini / Ke Sini / X. `onOtw` now carries the end (`OtwEnd`, in
+    `core/common`) on the page, the map sheet and the hub; the map's OTW pins
+    the chosen end and arms the other, as `handleSelectDeparture` does.
+  - Line cards follow `deprioritizeLines`, 8 dp apart, with the station code.
+    Last trains: earliest last train first (an after-midnight one counts as
+    latest; test ported), SM roundel header, "via" in small slate, the last
+    time as a line-coloured chip.
+  - Jump bar: a list item that pins under the compact bar. A section is lit
+    once its own top (past its gap) reaches the bar's bottom; Pintu Keluar
+    counts from its wrapper, 32 dp sooner, as on the web. Taps land each
+    heading 48 dp under the bar.
+  - Fasilitas is the two-column grid with variants and the blue wheelchair
+    mark; exits are yellow signs with an inverse badge and connection pills;
+    Integrasi's exit directions use inline exit badges.
+  - The map sheet keeps `StationHeader` (open page + close) until P7; its pin
+    moved into the action row.
 
 ### P3 · Timetable page
 
@@ -271,3 +292,21 @@ decision here.
 19. **Pre-existing test failure.** `SavedStationsViewModelTest` "a halte's card
     refetches on the hour" fails on the base commit too; untouched by the
     port.
+20. **TJ page has no pin.** The web gives haltes OTW only, so a halte can no
+    longer be pinned from its own page (search and the map sheet still can).
+21. **Map sheet header is interim.** Until P7 the sheet keeps its own header
+    (SM roundels, open-page and close) over the new body.
+22. **Loading title.** The web shows a skeleton title while loading. Android
+    keeps the name it was opened with (search, home, map) and skeletons only
+    when it has none, so the shared-element name flight still lands.
+23. **Jump bar without blur.** The web blurs behind the bar; on the phone the
+    bar's ground is opaque `PageGround`, so Android draws no blur.
+24. **Integrasi roundels wrap.** Android keeps a FlowRow; the web's row does
+    not wrap. Only differs for a transfer with many lines.
+25. **Dark mirrors added in P2:** blue-700 (parking, wheelchair) mirrors to
+    blue-300; exit signs keep their yellow and navy in dark.
+26. **"Laporkan masalah" at the page end** is Android-only (the web has no
+    such row on the station page); kept as before.
+27. **Live mark before "N mnt".** The web shows a small live glyph before the
+    minutes on some rows; Android has none. Board rows belong to the line
+    card, which P2 leaves as P1 made it.

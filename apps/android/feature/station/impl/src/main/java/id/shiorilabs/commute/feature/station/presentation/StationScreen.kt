@@ -1,54 +1,68 @@
 package id.shiorilabs.commute.feature.station.presentation
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.MaterialTheme
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import id.shiorilabs.commute.core.constants.OPERATOR_TJ
+import id.shiorilabs.commute.core.constants.deprioritizeLines
 import id.shiorilabs.commute.core.navigation.LocalNavigator
 import id.shiorilabs.commute.core.navigation.Route
 import id.shiorilabs.commute.core.navigation.stationWebLink
+import id.shiorilabs.commute.core.type.OtwEnd
 import id.shiorilabs.commute.core.type.UIState
 import id.shiorilabs.commute.core.type.isOffline
 import id.shiorilabs.commute.core.ui.components.CommuteEmptyState
 import id.shiorilabs.commute.core.ui.components.LoadProblem
 import id.shiorilabs.commute.core.ui.components.LoadProblemState
 import id.shiorilabs.commute.core.ui.components.NoticeBanner
+import id.shiorilabs.commute.core.ui.components.PageBarHeight
+import id.shiorilabs.commute.core.ui.components.PageHeaderScaffold
+import id.shiorilabs.commute.core.ui.components.PageTitleBlock
 import id.shiorilabs.commute.core.ui.components.ReportIssueLink
+import id.shiorilabs.commute.core.ui.components.RoundelSize
 import id.shiorilabs.commute.core.ui.components.SkeletonBlock
+import id.shiorilabs.commute.core.ui.components.TitleSkeletonShape
+import id.shiorilabs.commute.core.ui.components.rememberPageHeaderState
 import id.shiorilabs.commute.core.ui.ext.RevealInsertedTop
 import id.shiorilabs.commute.core.ui.frost.FrostedTopChromeBackdrop
 import id.shiorilabs.commute.core.ui.network.rememberIsOffline
@@ -61,27 +75,35 @@ import id.shiorilabs.commute.feature.station.domain.CrowdLevel
 import id.shiorilabs.commute.feature.station.domain.CrowdRange
 import id.shiorilabs.commute.feature.station.domain.LineInfo
 import id.shiorilabs.commute.feature.station.domain.LineTimetable
-import id.shiorilabs.commute.core.constants.OPERATOR_TJ
 import id.shiorilabs.commute.feature.station.domain.Station
 import id.shiorilabs.commute.feature.station.domain.StationBoard
 import id.shiorilabs.commute.feature.station.domain.codeOfLineKey
+import id.shiorilabs.commute.feature.station.domain.directionalBaseName
 import id.shiorilabs.commute.feature.station.domain.isTransJakarta
 import id.shiorilabs.commute.feature.station.domain.lastTrains
 import id.shiorilabs.commute.feature.station.presentation.components.AmenityList
 import id.shiorilabs.commute.feature.station.presentation.components.BekasiTimurMemorial
 import id.shiorilabs.commute.feature.station.presentation.components.CrowdBadge
 import id.shiorilabs.commute.feature.station.presentation.components.CrowdLegendSheet
-import id.shiorilabs.commute.feature.station.presentation.components.StationExits
 import id.shiorilabs.commute.feature.station.presentation.components.HalteFrequencies
+import id.shiorilabs.commute.feature.station.presentation.components.JumpBarGap
+import id.shiorilabs.commute.feature.station.presentation.components.JumpBarHeight
+import id.shiorilabs.commute.feature.station.presentation.components.JumpSection
 import id.shiorilabs.commute.feature.station.presentation.components.LastTrainCard
 import id.shiorilabs.commute.feature.station.presentation.components.LastTrainsHeading
 import id.shiorilabs.commute.feature.station.presentation.components.LineCard
 import id.shiorilabs.commute.feature.station.presentation.components.OpenInMapsButton
 import id.shiorilabs.commute.feature.station.presentation.components.StationActions
+import id.shiorilabs.commute.feature.station.presentation.components.StationExits
 import id.shiorilabs.commute.feature.station.presentation.components.StationHeader
+import id.shiorilabs.commute.feature.station.presentation.components.StationJumpBar
+import id.shiorilabs.commute.feature.station.presentation.components.StationRoundelRow
 import id.shiorilabs.commute.feature.station.presentation.components.TransferRow
 import id.shiorilabs.commute.feature.station.presentation.components.TransfersHeading
+import id.shiorilabs.commute.feature.station.presentation.components.stationLines
+import kotlinx.coroutines.launch
 import java.time.LocalDateTime
+import kotlin.math.roundToInt
 import id.shiorilabs.commute.core.ui.R as CoreUiR
 
 /** The page is white, not the app's tinted background, as on web. */
@@ -130,8 +152,8 @@ fun StationScreen(
         onClose = { navigator.pop() },
         onRetry = viewModel::retry,
         onOpenMaps = { station -> mapsUrl(station)?.let(uriHandler::openUri) },
-        // Plans a trip here: OTW opens with this station as the destination, picking the origin.
-        onOtw = { navigator.goTo(Route.Otw(toId = stationId)) },
+        // Plans a trip from or to here: OTW opens with this station as that end, picking the other.
+        onOtw = { end -> navigator.goTo(if (end == OtwEnd.FROM) Route.Otw(fromId = stationId) else Route.Otw(toId = stationId)) },
         onOpenTimetable = { title -> navigator.goTo(Route.StationTimetable(stationId, title)) },
         onOpenStation = { id -> navigator.goTo(Route.Station(id)) },
         onOpenAttributions = { navigator.goTo(Route.SettingsDataAttributions) },
@@ -139,7 +161,14 @@ fun StationScreen(
     )
 }
 
-/** The station page itself, for [StationScreen] and the map's sheet ([StationSheetImpl]). */
+/**
+ * The station page itself, for [StationScreen], the map's sheet ([StationSheetImpl]) and a hub's
+ * body ([StationBodyImpl]).
+ *
+ * The page wears the web's `PageHeader`: a tinted large title that scrolls away with the content,
+ * and a compact bar with the name and X fading in over it. The sheet and the hub keep a header of
+ * their own floating over the list ([onOpenPage], [header]).
+ */
 @Composable
 internal fun StationContent(
     state: StationUiState,
@@ -155,7 +184,7 @@ internal fun StationContent(
     onOpenPage: (() -> Unit)? = null,
     onRetry: () -> Unit = {},
     onOpenMaps: (Station) -> Unit = {},
-    onOtw: () -> Unit = {},
+    onOtw: (OtwEnd) -> Unit = {},
     onOpenTimetable: (title: String?) -> Unit = {},
     onOpenStation: (stationId: String) -> Unit = {},
     onOpenAttributions: () -> Unit = {},
@@ -165,6 +194,151 @@ internal fun StationContent(
     /** Stands in for the station's own header, as under a hub's title ([StationBodyImpl]). */
     header: (@Composable () -> Unit)? = null,
 ) {
+    val board = state.board
+    val station = (board.station as? UIState.Success)?.data
+    var crowdLegendOpen by rememberSaveable { mutableStateOf(false) }
+    if (crowdLegendOpen) {
+        CrowdLegendSheet(onDismiss = { crowdLegendOpen = false })
+    }
+    val actions = StationListActions(
+        onToggleSave = onToggleSave,
+        onRetry = onRetry,
+        onOpenMaps = onOpenMaps,
+        onOtw = onOtw,
+        onOpenTimetable = { onOpenTimetable(station?.name ?: placeholderTitle) },
+        onOpenStation = onOpenStation,
+        onOpenAttributions = onOpenAttributions,
+        onOpenLine = onOpenLine,
+        onOpenLineCard = onOpenLineCard,
+        onOpenCrowdLegend = { crowdLegendOpen = true },
+    )
+
+    if (header == null && onOpenPage == null) {
+        StationPage(state, now, offline, innerPadding, placeholderTitle, placeholderLineKeys, openedFromSearch, onClose, actions)
+    } else {
+        FloatingHeaderStation(state, now, offline, innerPadding, placeholderTitle, placeholderLineKeys, onClose, onOpenPage, header, actions)
+    }
+}
+
+/** What the list's rows do, gathered so the hosts pass them down as one. */
+private class StationListActions(
+    val onToggleSave: () -> Unit,
+    val onRetry: () -> Unit,
+    val onOpenMaps: (Station) -> Unit,
+    val onOtw: (OtwEnd) -> Unit,
+    val onOpenTimetable: () -> Unit,
+    val onOpenStation: (stationId: String) -> Unit,
+    val onOpenAttributions: () -> Unit,
+    val onOpenLine: (lineKey: String) -> Unit,
+    val onOpenLineCard: (lineKey: String) -> Unit,
+    val onOpenCrowdLegend: () -> Unit,
+)
+
+/**
+ * The standalone page (the web's `routes/station.tsx`): [PageTitleBlock] as the list's first row,
+ * tinted by the station's lines with their MD roundels over the name and this hour's crowd under it,
+ * and the compact bar with the SM roundels after the name. The jump bar pins under that bar.
+ */
+@Composable
+private fun StationPage(
+    state: StationUiState,
+    now: LocalDateTime,
+    offline: Boolean,
+    innerPadding: PaddingValues,
+    placeholderTitle: String?,
+    placeholderLineKeys: List<String>,
+    openedFromSearch: Boolean,
+    onClose: () -> Unit,
+    actions: StationListActions,
+) {
+    val board = state.board
+    val unservedName = state.unserved?.let { stringResource(it.name) }
+    val shown = when (val station = board.station) {
+        is UIState.Success -> directionalBaseName(station.data.name) to station.data.lineKeys
+        is UIState.Idle, is UIState.Loading -> (unservedName ?: placeholderTitle)?.let {
+            it to if (unservedName != null) emptyList() else placeholderLineKeys
+        }
+        is UIState.Error -> unservedName?.let { it to emptyList() }
+    }
+    val resolved = remember(board.stationId, shown?.second, state.lines) {
+        stationLines(board.stationId, shown?.second.orEmpty(), state.lines)
+    }
+    val tints = remember(resolved) { resolved.map { it.second.colorCode } }
+    val topInset = innerPadding.calculateTopPadding()
+    val headerState = rememberPageHeaderState()
+    val crowd = state.crowding?.at(now.hour)
+
+    PageHeaderScaffold(
+        state = headerState,
+        tints = tints,
+        title = shown?.first,
+        onClose = onClose,
+        closeLabel = stringResource(R.string.station_close_description),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(StationBackground),
+        topInset = topInset,
+        compactExtra = { StationRoundelRow(board.stationId, resolved, RoundelSize.SM) },
+    ) {
+        StationList(
+            state = state,
+            now = now,
+            offline = offline,
+            listState = rememberLazyListState(),
+            contentPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding() + 32.dp),
+            stickyTop = topInset + PageBarHeight,
+            crowdInHeader = true,
+            actions = actions,
+            modifier = Modifier.fillMaxSize(),
+            title = {
+                item(key = "title") {
+                    PageTitleBlock(
+                        tints = tints,
+                        isLoading = shown == null && board.station !is UIState.Error,
+                        title = shown?.first,
+                        state = headerState,
+                        skeleton = TitleSkeletonShape(roundels = 2, lines = 1),
+                        topPadding = topInset + 32.dp,
+                        eyebrow = {
+                            StationRoundelRow(
+                                stationId = board.stationId,
+                                resolved = resolved,
+                                size = RoundelSize.MD,
+                                shared = openedFromSearch,
+                                popIn = !openedFromSearch,
+                            )
+                        },
+                        // Lands here from the name the station was opened from, scaling up to this one.
+                        nameModifier = Modifier.sharedStationName(board.stationId),
+                        children = crowd?.let { range ->
+                            { CrowdBadge(range = range, onClick = actions.onOpenCrowdLegend, header = true) }
+                        },
+                    )
+                }
+            },
+        )
+    }
+}
+
+/**
+ * The map's sheet and a hub's body: a header floating over the list so it can blur what scrolls by,
+ * the list starting under it. Measured together, header first, so the list knows where to start in
+ * the very same frame: read back from the header's size afterwards, it started out at the top for
+ * one frame, and the line cards flying in set off towards there before turning down to their place.
+ */
+@Composable
+private fun FloatingHeaderStation(
+    state: StationUiState,
+    now: LocalDateTime,
+    offline: Boolean,
+    innerPadding: PaddingValues,
+    placeholderTitle: String?,
+    placeholderLineKeys: List<String>,
+    onClose: () -> Unit,
+    onOpenPage: (() -> Unit)?,
+    header: (@Composable () -> Unit)?,
+    actions: StationListActions,
+) {
     val hazeState = rememberHazeState()
     val listState = rememberLazyListState()
     // Off its rest position, the page has something under the header for the frost to blur.
@@ -173,13 +347,7 @@ internal fun StationContent(
     }
     val unservedName = state.unserved?.let { stringResource(it.name) }
     val board = state.board
-    val station = (board.station as? UIState.Success)?.data
 
-    // The header floats over the page so it can blur what scrolls by, and the list starts under it.
-    // Measured together, header first, so the list knows where to start in the very same frame:
-    // read back from the header's size afterwards, it started out at the top for one frame, and
-    // the line cards flying in from the home feed set off towards there before turning down to
-    // their real place, running ahead of the title.
     SubcomposeLayout(
         modifier = Modifier
             .fillMaxSize()
@@ -195,14 +363,10 @@ internal fun StationContent(
                 stationId = board.stationId,
                 station = board.station,
                 lines = state.lines,
-                saved = state.saved,
-                onToggleSave = onToggleSave,
                 onClose = onClose,
                 placeholderTitle = unservedName ?: placeholderTitle,
                 placeholderLineKeys = if (unservedName != null) emptyList() else placeholderLineKeys,
-                openedFromSearch = openedFromSearch,
                 topInset = innerPadding.calculateTopPadding(),
-                saveable = unservedName == null,
                 onOpenPage = onOpenPage,
             )
         }.map { it.measure(loose) }
@@ -224,19 +388,16 @@ internal fun StationContent(
                 now = now,
                 offline = offline,
                 listState = listState,
-                hazeState = hazeState,
                 contentPadding = PaddingValues(
                     top = headerHeight.toDp() + 16.dp,
                     bottom = innerPadding.calculateBottomPadding() + 32.dp,
                 ),
-                onRetry = onRetry,
-                onOpenMaps = onOpenMaps,
-                onOtw = onOtw,
-                onOpenTimetable = { onOpenTimetable(station?.name ?: placeholderTitle) },
-                onOpenStation = onOpenStation,
-                onOpenAttributions = onOpenAttributions,
-                onOpenLine = onOpenLine,
-                onOpenLineCard = onOpenLineCard,
+                stickyTop = headerHeight.toDp(),
+                crowdInHeader = false,
+                actions = actions,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .hazeSource(hazeState),
             )
         }.map { it.measure(constraints) }
 
@@ -250,9 +411,21 @@ internal fun StationContent(
 
 private enum class StationSlot { HEADER, BACKDROP, LIST }
 
+/** The list items after the departures, in order: the jump bar's sections and what sits among them. */
+private object Keys {
+    const val JUMP_BAR = "jump-bar"
+    const val AMENITIES = "amenities"
+    const val EXITS = "exits"
+    const val MAPS = "maps"
+    const val TRANSFERS = "transfers-heading"
+    const val REPORT = "report-issue"
+    fun transfer(id: String) = "transfer:$id"
+}
+
 /**
- * Everything under the header: the actions and departures with the last trains, then the station's
- * facilities, location and transfers.
+ * Everything under the title: the actions and departures with the last trains, then the station's
+ * facilities, exits, location and transfers, which the jump bar ([StationJumpBar]) pinned at
+ * [stickyTop] scrolls to.
  */
 @Composable
 private fun StationList(
@@ -260,147 +433,293 @@ private fun StationList(
     now: LocalDateTime,
     offline: Boolean,
     listState: LazyListState,
-    hazeState: HazeState,
     contentPadding: PaddingValues,
-    onRetry: () -> Unit,
-    onOpenMaps: (Station) -> Unit,
-    onOtw: () -> Unit,
-    onOpenTimetable: () -> Unit,
-    onOpenStation: (stationId: String) -> Unit,
-    onOpenAttributions: () -> Unit,
-    onOpenLine: (lineKey: String) -> Unit,
-    onOpenLineCard: (lineKey: String) -> Unit,
+    stickyTop: Dp,
+    crowdInHeader: Boolean,
+    actions: StationListActions,
+    modifier: Modifier = Modifier,
+    title: (LazyListScope.() -> Unit)? = null,
 ) {
     val board = state.board
     val station = (board.station as? UIState.Success)?.data
     val timetableShown = (board.timetable as? UIState.Success)?.data?.isNotEmpty() == true
     listState.RevealInsertedTop(offline && timetableShown)
-    var crowdLegendOpen by rememberSaveable { mutableStateOf(false) }
-    if (crowdLegendOpen) {
-        CrowdLegendSheet(onDismiss = { crowdLegendOpen = false })
+    val transfers = (state.transfers as? UIState.Success)?.data.orEmpty()
+    val hasMaps = station?.latitude != null && station.longitude != null
+
+    // Only the sections that render: exits and transfers are absent at most stations, and a chip
+    // that scrolls nowhere is worse than none.
+    val sections = buildList {
+        add(JumpSection(Keys.AMENITIES, stringResource(R.string.station_amenities_title)))
+        if (state.exits.isNotEmpty()) add(JumpSection(Keys.EXITS, stringResource(R.string.station_exits_title)))
+        if (transfers.isNotEmpty()) add(JumpSection(Keys.TRANSFERS, stringResource(R.string.station_transfers_title)))
+    }
+    val jumpBar = station != null && state.unserved == null && sections.size >= 2
+    // The rows from the jump bar down, in order: from the end, their index is known without
+    // counting what the departures drew above them.
+    val trailing = buildList {
+        if (jumpBar) add(Keys.JUMP_BAR)
+        add(Keys.AMENITIES)
+        if (state.exits.isNotEmpty()) add(Keys.EXITS)
+        if (hasMaps) add(Keys.MAPS)
+        if (transfers.isNotEmpty()) {
+            add(Keys.TRANSFERS)
+            transfers.forEach { add(Keys.transfer(it.id)) }
+        }
+        add(Keys.REPORT)
     }
 
-    LazyColumn(
-        state = listState,
-        modifier = Modifier
-            .fillMaxSize()
-            .hazeSource(hazeState),
-        contentPadding = contentPadding,
-    ) {
-        state.unserved?.let { unserved ->
-            // Nothing was fetched: the notice is the page.
-            item(key = "unserved") {
-                UnservedNotice(unserved, Modifier.padding(horizontal = 16.dp))
-            }
-            reportIssue(board.stationId)
-            return@LazyColumn
+    val density = LocalDensity.current
+    val stickyTopPx = with(density) { stickyTop.toPx() }
+    val barGapPx = with(density) { JumpBarGap.toPx() }
+    val barHeightPx = with(density) { JumpBarHeight.toPx() }
+    val scope = rememberCoroutineScope()
+
+    Box(modifier) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = contentPadding,
+        ) {
+            title?.invoke(this)
+            stationRows(state, now, offline, crowdInHeader, actions, jumpBar, title != null)
         }
 
-        // Above everything, as on the web: it reframes the whole page. The name, lines and
-        // facilities below are still true of the building, but no train calls here.
-        state.retired?.let { retired ->
-            item(key = "retired") {
-                NoticeBanner(
-                    message = stringResource(retired.message),
-                    linkLabel = retired.redirect?.let { stringResource(it.label) },
-                    onLinkClick = { retired.redirect?.let { onOpenStation(it.stationId) } },
-                    modifier = Modifier
-                        .padding(horizontal = 16.dp)
-                        .padding(bottom = 16.dp),
+        if (jumpBar) {
+            // The bar is a gap in the list where it scrolls with the page, drawn here, over it, so
+            // it can stay pinned under the header once its place has scrolled up past there.
+            val barTop by remember(trailing, stickyTopPx) {
+                derivedStateOf { jumpBarTop(listState, trailing, barGapPx, stickyTopPx) }
+            }
+            val active by remember(trailing, sections, stickyTopPx) {
+                derivedStateOf {
+                    activeSection(listState, trailing, sections, barTop, barHeightPx) { key -> with(density) { litGap(key).toPx() } }
+                }
+            }
+            if (barTop != null) {
+                StationJumpBar(
+                    sections = sections,
+                    active = active,
+                    onJump = { section ->
+                        scope.launch {
+                            val index = listState.layoutInfo.totalItemsCount - trailing.size + trailing.indexOf(section.key)
+                            // The heading lands flush under the pinned bar, past the row's own top gap.
+                            val target = stickyTopPx + barHeightPx - with(density) { sectionGap(section.key).toPx() }
+                            val padding = -listState.layoutInfo.viewportStartOffset
+                            listState.animateScrollToItem(index, (padding - target).roundToInt())
+                        }
+                    },
+                    modifier = Modifier.offset { IntOffset(0, (barTop ?: 0f).roundToInt()) },
                 )
             }
         }
+    }
+}
 
-        val stationState = board.station
-        if (stationState is UIState.Error) {
-            // Nothing below can be drawn without the station, so one state stands for it all.
-            item(key = "station-failed") {
-                LoadProblemState(
-                    problem = if (offline || stationState.isOffline()) LoadProblem.OFFLINE else LoadProblem.ERROR,
-                    onRetry = onRetry,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-            }
-            return@LazyColumn
+/** Where an item's top is on screen: lazy offsets count from past the list's top padding. */
+private fun LazyListState.screenTop(offset: Int): Float = (offset - layoutInfo.viewportStartOffset).toFloat()
+
+/**
+ * The jump bar's top on screen: where its gap in the list is, but never above [stickyTop] once that
+ * has scrolled up past there; null while the gap is still below the screen.
+ */
+private fun jumpBarTop(listState: LazyListState, trailing: List<String>, gapPx: Float, stickyTop: Float): Float? {
+    val visible = listState.layoutInfo.visibleItemsInfo
+    val bar = visible.firstOrNull { it.key == Keys.JUMP_BAR }
+    if (bar != null) {
+        return maxOf(listState.screenTop(bar.offset) + gapPx, stickyTop)
+    }
+    // Out of view: pinned if something after it is on screen, else it is still to come.
+    return if (visible.any { it.key in trailing }) stickyTop else null
+}
+
+/**
+ * The section scrolled to: the last whose top has reached the bar's bottom, a pixel of slack for a
+ * jump that lands on its edge. Scrolled to the end, the last section counts as reached even though a
+ * short closing section never gets up to the bar.
+ */
+private fun activeSection(
+    listState: LazyListState,
+    trailing: List<String>,
+    sections: List<JumpSection>,
+    barTop: Float?,
+    barHeight: Float,
+    gapOf: (String) -> Float,
+): String? {
+    barTop ?: return null
+    val info = listState.layoutInfo
+    val visible = info.visibleItemsInfo
+    val firstTrailing = visible.firstOrNull { it.key in trailing }?.let { trailing.indexOf(it.key) }
+    val barBottom = barTop + barHeight
+    var current: String? = null
+    for (section in sections) {
+        val item = visible.firstOrNull { it.key == section.key }
+        val reached = when {
+            // The section starts past its row's top gap, as the web's section starts past its margin.
+            item != null -> listState.screenTop(item.offset) + gapOf(section.key) <= barBottom + 1
+            // Not on screen: reached if it lies above what is.
+            firstTrailing != null -> trailing.indexOf(section.key) < firstTrailing
+            else -> false
         }
+        if (reached) current = section.key
+    }
+    val scrolled = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
+    if (scrolled && !listState.canScrollForward) current = sections.last().key
+    return current
+}
 
-        departures(
-            board = board,
-            lines = state.lines,
-            now = now,
-            offline = offline,
-            retired = state.retired != null,
-            // The clock's hour, so the badge moves on with the page rather than with a refetch.
-            crowd = state.crowding?.at(now.hour),
-            crowdPending = state.crowdingPending,
-            onOpenCrowdLegend = { crowdLegendOpen = true },
-            onRetry = onRetry,
-            onOtw = onOtw,
-            onOpenTimetable = onOpenTimetable,
-            onOpenLineCard = onOpenLineCard,
+/** The gap a section's row leaves above its heading: what a jump lands past. */
+private fun sectionGap(key: String): Dp = if (key == Keys.AMENITIES) 8.dp else 32.dp
+
+/**
+ * How far below its row's top a section counts as reached. The web measures each section's own box,
+ * past its margin, except Pintu Keluar: its target is a wrapper whose top includes the gap, so it
+ * lights 32dp sooner.
+ */
+private fun litGap(key: String): Dp = if (key == Keys.EXITS) 0.dp else sectionGap(key)
+
+/**
+ * The rows themselves, in the web's order: the retired notice, the departures (or what stands in for
+ * them), the memorial, the jump bar's gap, Fasilitas, Pintu Keluar, Google Maps and Integrasi.
+ */
+private fun LazyListScope.stationRows(
+    state: StationUiState,
+    now: LocalDateTime,
+    offline: Boolean,
+    crowdInHeader: Boolean,
+    actions: StationListActions,
+    jumpBar: Boolean,
+    titled: Boolean,
+) {
+    val board = state.board
+    val station = (board.station as? UIState.Success)?.data
+    // Under a title row the content starts mt-4 below it; a floating header's list is padded instead.
+    val lead = if (titled) 16.dp else 0.dp
+
+    state.unserved?.let { unserved ->
+        // Nothing was fetched: the notice is the page.
+        item(key = "unserved") {
+            UnservedNotice(unserved, Modifier.padding(start = 16.dp, top = lead, end = 16.dp))
+        }
+        reportIssue(board.stationId)
+        return
+    }
+
+    // Above everything, as on the web: it reframes the whole page. The name, lines and facilities
+    // below are still true of the building, but no train calls here.
+    state.retired?.let { retired ->
+        item(key = "retired") {
+            NoticeBanner(
+                message = stringResource(retired.message),
+                linkLabel = retired.redirect?.let { stringResource(it.label) },
+                onLinkClick = { retired.redirect?.let { actions.onOpenStation(it.stationId) } },
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .padding(top = lead, bottom = 16.dp),
+            )
+        }
+    }
+    val top = if (state.retired != null) 0.dp else lead
+
+    val stationState = board.station
+    if (stationState is UIState.Error) {
+        // Nothing below can be drawn without the station, so one state stands for it all.
+        item(key = "station-failed") {
+            LoadProblemState(
+                problem = if (offline || stationState.isOffline()) LoadProblem.OFFLINE else LoadProblem.ERROR,
+                onRetry = actions.onRetry,
+                modifier = Modifier.padding(start = 16.dp, top = top, end = 16.dp),
+            )
+        }
+        return
+    }
+
+    departures(
+        board = board,
+        lines = state.lines,
+        now = now,
+        offline = offline,
+        retired = state.retired != null,
+        top = top,
+        // The clock's hour, so the badge moves on with the page rather than with a refetch.
+        crowd = if (crowdInHeader) null else state.crowding?.at(now.hour),
+        crowdPending = !crowdInHeader && state.crowdingPending,
+        // The actions need only the station, so they show while the board loads.
+        stationLoaded = station != null,
+        saved = state.saved,
+        actions = actions,
+    )
+
+    if (station == null) {
+        return
+    }
+
+    if (station.id.equals(BEKASI_TIMUR_ID, ignoreCase = true)) {
+        item(key = "memorial") {
+            BekasiTimurMemorial(Modifier.padding(start = 16.dp, top = 32.dp, end = 16.dp))
+        }
+    }
+
+    if (jumpBar) {
+        // Its place in the page: mt-6 and the bar's own height. The bar itself is drawn over it.
+        item(key = Keys.JUMP_BAR) {
+            Spacer(Modifier.height(JumpBarGap + JumpBarHeight))
+        }
+    }
+
+    // Under the jump bar, mt-2 on top of the bar's own py-2 makes the gap the heading has to the grid
+    // below. Without a bar it keeps the ordinary section spacing.
+    item(key = Keys.AMENITIES) {
+        AmenityList(
+            amenities = station.amenities,
+            modifier = Modifier.padding(start = 16.dp, top = if (jumpBar) 8.dp else 32.dp, end = 16.dp),
         )
+    }
 
-        if (station == null) {
-            return@LazyColumn
+    if (state.exits.isNotEmpty()) {
+        item(key = Keys.EXITS) {
+            StationExits(
+                exits = state.exits,
+                modifier = Modifier.padding(start = 16.dp, top = 32.dp, end = 16.dp),
+                onOpenStation = actions.onOpenStation,
+                onOpenAttributions = actions.onOpenAttributions,
+            )
         }
+    }
 
-        if (station.id.equals(BEKASI_TIMUR_ID, ignoreCase = true)) {
-            item(key = "memorial") {
-                BekasiTimurMemorial(Modifier.padding(start = 16.dp, top = 32.dp, end = 16.dp))
-            }
-        }
-
-        item(key = "amenities") {
-            AmenityList(
-                amenities = station.amenities,
+    // Outside the departures, as on the web: a halte with no timetable still deserves a way there.
+    if (station.latitude != null && station.longitude != null) {
+        item(key = Keys.MAPS) {
+            OpenInMapsButton(
+                onClick = { actions.onOpenMaps(station) },
                 modifier = Modifier.padding(start = 16.dp, top = 32.dp, end = 16.dp),
             )
         }
-
-        if (state.exits.isNotEmpty()) {
-            item(key = "exits") {
-                StationExits(
-                    exits = state.exits,
-                    modifier = Modifier.padding(start = 16.dp, top = 32.dp, end = 16.dp),
-                    onOpenStation = onOpenStation,
-                    onOpenAttributions = onOpenAttributions,
-                )
-            }
-        }
-
-        if (station.latitude != null && station.longitude != null) {
-            item(key = "maps") {
-                OpenInMapsButton(
-                    onClick = { onOpenMaps(station) },
-                    modifier = Modifier.padding(start = 16.dp, top = 32.dp, end = 16.dp),
-                )
-            }
-        }
-
-        // Outside the departures: a TransJakarta halte with no timetable still has its transfers.
-        val transfers = (state.transfers as? UIState.Success)?.data.orEmpty()
-        if (transfers.isNotEmpty()) {
-            item(key = "transfers-heading") {
-                // Inset by the page's gutter like the sections above, then by the section's own.
-                TransfersHeading(Modifier.padding(start = 16.dp, top = 32.dp, end = 16.dp))
-            }
-            itemsIndexed(transfers, key = { _, transfer -> "transfer:${transfer.id}" }) { _, transfer ->
-                TransferRow(
-                    transfer = transfer,
-                    lines = state.lines,
-                    modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp),
-                    onOpenLine = onOpenLine,
-                )
-            }
-        }
-
-        reportIssue(station.id)
     }
+
+    // Outside the departures: a TransJakarta halte with no timetable still has its transfers.
+    val transfers = (state.transfers as? UIState.Success)?.data.orEmpty()
+    if (transfers.isNotEmpty()) {
+        item(key = Keys.TRANSFERS) {
+            // Inset by the page's gutter like the sections above, then by the section's own.
+            TransfersHeading(Modifier.padding(start = 16.dp, top = 32.dp, end = 16.dp))
+        }
+        itemsIndexed(transfers, key = { _, transfer -> Keys.transfer(transfer.id) }) { _, transfer ->
+            TransferRow(
+                transfer = transfer,
+                lines = state.lines,
+                modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp),
+                onOpenLine = actions.onOpenLine,
+            )
+        }
+    }
+
+    reportIssue(station.id)
 }
 
 /** "Laporkan masalah" closing the page, lined up with the sections' headings. */
 private fun LazyListScope.reportIssue(stationId: String) {
-    item(key = "report-issue") {
+    item(key = Keys.REPORT) {
         ReportIssueLink(
             page = stationWebLink(stationId),
             modifier = Modifier.padding(start = 32.dp, top = 32.dp, end = 32.dp),
@@ -409,10 +728,14 @@ private fun LazyListScope.reportIssue(stationId: String) {
 }
 
 /**
- * The line cards, or what stands in for them: a skeleton while the board loads, the web's empty
- * state with a retry when it failed or the device is offline, and for an empty board a halte's
- * frequencies (TransJakarta publishes no timetable), nothing at a [retired] station, or "Jadwal
- * Tidak Tersedia".
+ * The action row and the line cards, or what stands in for them: a skeleton while the board loads,
+ * the web's empty state with a retry when it failed or the device is offline, and for an empty board
+ * a halte's frequencies (TransJakarta publishes no timetable), nothing at a [retired] station, or
+ * "Jadwal Tidak Tersedia".
+ *
+ * The action row goes with the board, as the web's `pageActions`: OTW, Jadwal and the pin over a
+ * timetable, OTW alone over a halte's frequencies, none where neither loaded. It needs only the
+ * station, so it shows while the board loads, laid out as the loaded board lays it out.
  *
  * A list item per card rather than one item holding them all, so opening the page builds and
  * measures only the cards on screen. One item had the frame a station opens on lay out every card
@@ -425,134 +748,170 @@ private fun LazyListScope.departures(
     now: LocalDateTime,
     offline: Boolean,
     retired: Boolean,
+    top: Dp,
     crowd: CrowdRange?,
     crowdPending: Boolean,
-    onOpenCrowdLegend: () -> Unit,
-    onRetry: () -> Unit,
-    onOtw: () -> Unit,
-    onOpenTimetable: () -> Unit,
-    onOpenLineCard: (lineKey: String) -> Unit,
+    stationLoaded: Boolean,
+    saved: Boolean,
+    actions: StationListActions,
 ) {
     val inset = Modifier.padding(horizontal = 16.dp)
+    val halte = isTransJakarta(board.stationId)
+    val operator = board.stationId.substringBefore('-')
+    val code = board.stationId.substringAfter('-', "")
+    var first = true
+    // The first row takes the gap under the title; the rest follow on.
+    fun lead(): Dp = if (first) top.also { first = false } else 0.dp
+
     // The web's single h-72 block: the page shows every line, so a per-line skeleton would run
     // screens long at an interchange.
-    val skeleton = {
-        item(key = "departures-loading") {
-            SkeletonBlock(
-                modifier = inset
-                    .fillMaxWidth()
-                    .height(288.dp),
+    fun skeleton(gap: Dp) = item(key = "departures-loading") {
+        SkeletonBlock(
+            modifier = inset
+                .padding(top = gap)
+                .fillMaxWidth()
+                .height(288.dp),
+        )
+    }
+
+    // Over a real board only, as on the web: a halte's frequencies get none. While the forecast is
+    // asked for its row is there already, unseen: the buttons under it don't move from under a thumb
+    // when it lands.
+    fun crowdRow() {
+        if (crowd != null) {
+            val gap = lead()
+            item(key = "crowd") {
+                CrowdBadge(range = crowd, onClick = actions.onOpenCrowdLegend, modifier = inset.padding(top = gap, bottom = 16.dp))
+            }
+        } else if (crowdPending) {
+            val gap = lead()
+            item(key = "crowd") {
+                Box(modifier = inset.padding(top = gap, bottom = 16.dp).alpha(0f).clearAndSetSemantics {}) {
+                    CrowdBadge(range = CrowdPlaceholder, onClick = {})
+                }
+            }
+        }
+    }
+
+    // OTW, Jadwal and the pin over a timetable; OTW alone over a halte's frequencies, with no pin.
+    fun actionsRow(bottom: Dp) {
+        val gap = lead()
+        item(key = "actions") {
+            StationActions(
+                stationKey = board.stationId,
+                onOtw = actions.onOtw,
+                onOpenTimetable = if (halte) null else actions.onOpenTimetable,
+                saved = if (halte) null else saved,
+                onToggleSave = actions.onToggleSave,
+                modifier = inset.padding(top = gap, bottom = bottom),
             )
         }
     }
-    when (val timetable = board.timetable) {
-        is UIState.Idle, is UIState.Loading -> skeleton()
 
-        is UIState.Error -> item(key = "departures-failed") {
-            LoadProblemState(
-                problem = if (offline || timetable.isOffline()) LoadProblem.OFFLINE else LoadProblem.ERROR,
-                onRetry = onRetry,
-                modifier = inset,
-            )
+    fun failed(problem: LoadProblem, retry: () -> Unit = {}) {
+        val gap = lead()
+        item(key = "departures-failed") {
+            LoadProblemState(problem = problem, onRetry = retry, modifier = inset.padding(top = gap))
         }
+    }
+
+    if (halte) {
+        // A halte's frequencies are its board, asked for in place of a timetable that is always a
+        // 404, so they come before the offline check, as on the web: cached ones show offline too.
+        // A missing schedule is a fact about the operator, so trip planning stays on offer, but not
+        // over a failed load, which says nothing yet.
+        when (val frequencies = board.frequencies) {
+            is UIState.Idle, is UIState.Loading -> {
+                if (stationLoaded) actionsRow(bottom = 16.dp)
+                skeleton(lead())
+            }
+
+            is UIState.Error -> failed(
+                if (offline || frequencies.isOffline()) LoadProblem.OFFLINE else LoadProblem.ERROR,
+                actions.onRetry,
+            )
+
+            is UIState.Success -> {
+                // OTW leads, as it does above a timetable: it is the one action here, and the list
+                // can run long enough to push it off screen.
+                actionsRow(bottom = 16.dp)
+                val gap = lead()
+                item(key = "departures-frequencies") {
+                    HalteFrequencies(frequencies = frequencies.data, lines = lines, modifier = inset.padding(top = gap))
+                }
+            }
+        }
+        return
+    }
+
+    when (val timetable = board.timetable) {
+        is UIState.Idle, is UIState.Loading -> {
+            if (stationLoaded) {
+                crowdRow()
+                actionsRow(bottom = 0.dp)
+                skeleton(16.dp)
+            } else {
+                skeleton(lead())
+            }
+        }
+
+        is UIState.Error -> failed(
+            if (offline || timetable.isOffline()) LoadProblem.OFFLINE else LoadProblem.ERROR,
+            actions.onRetry,
+        )
 
         is UIState.Success -> when {
             timetable.data.isNotEmpty() -> {
                 // Over a board that may have been loaded before the connection went, as on the web,
                 // or one that couldn't be refreshed when it was due: either way, how old it is.
                 if (offline || board.isOutdated) {
+                    val gap = lead()
                     item(key = "offline-banner") {
                         NoticeBanner(
                             message = stringResource(
                                 if (offline) R.string.station_offline_banner else R.string.station_outdated_banner,
                             ),
                             detail = board.updatedAt?.let { updatedAgoText(it) },
-                            modifier = inset.padding(bottom = 16.dp),
+                            modifier = inset.padding(top = gap, bottom = 16.dp),
                         )
                     }
                 }
-                // Over a real board only, as on the web: a halte's frequencies get none.
-                // While the forecast is asked for its row is there already, unseen: the buttons
-                // under it don't move from under a thumb when it lands.
-                if (crowd != null) {
-                    item(key = "crowd") {
-                        CrowdBadge(range = crowd, onClick = onOpenCrowdLegend, modifier = inset.padding(bottom = 16.dp))
-                    }
-                } else if (crowdPending) {
-                    item(key = "crowd") {
-                        Box(modifier = inset.padding(bottom = 16.dp).alpha(0f).clearAndSetSemantics {}) {
-                            CrowdBadge(range = CrowdPlaceholder, onClick = {})
-                        }
-                    }
-                }
-                item(key = "actions") {
-                    StationActions(
-                        onOtw = onOtw,
-                        onOpenTimetable = onOpenTimetable,
-                        modifier = inset.padding(bottom = 16.dp),
-                    )
-                }
-                itemsIndexed(timetable.data, key = { _, line -> "line:${line.lineKey}" }) { index, line ->
+                crowdRow()
+                actionsRow(bottom = 16.dp)
+                // Thin service last (DEPRIORITIZED_LINES), for the boards and the last trains alike.
+                val ordered = deprioritizeLines(timetable.data, { it.lineKey }, operator, code)
+                itemsIndexed(ordered, key = { _, line -> "line:${line.lineKey}" }) { index, line ->
                     LineCard(
                         line = line,
                         lineInfo = lines[line.lineKey],
                         now = now,
                         nextDayLine = board.nextDayLine(line),
+                        stationCode = code.uppercase(),
                         // Its name opens the line's page, as on the web; a corridor has none.
                         onHeaderClick = if (hasLinePage(line.lineKey)) {
-                            { onOpenLineCard(line.lineKey) }
+                            { actions.onOpenLineCard(line.lineKey) }
                         } else {
                             null
                         },
                         // Lands here from the same card on the home feed.
                         modifier = inset
-                            .padding(top = if (index == 0) 0.dp else 16.dp)
+                            .padding(top = if (index == 0) 0.dp else 8.dp)
                             .sharedLineCard(board.stationId, line.lineKey, joinAfterFirstFrame = true),
                     )
                 }
-                lastTrains(timetable.data, lines)
-            }
-
-            // A halte's frequencies are its board, asked for in place of a timetable that is always
-            // a 404, so they come before the offline check, as on the web: cached ones show offline
-            // too. The skeleton holds while they load, rather than flashing the no-schedule note
-            // before they replace it. A missing schedule is a fact about the operator, so trip
-            // planning stays on offer, but not over a failed load, which says nothing yet.
-            isTransJakarta(board.stationId) -> when (val frequencies = board.frequencies) {
-                is UIState.Idle, is UIState.Loading -> skeleton()
-
-                is UIState.Error -> item(key = "departures-failed") {
-                    LoadProblemState(
-                        problem = if (offline || frequencies.isOffline()) LoadProblem.OFFLINE else LoadProblem.ERROR,
-                        onRetry = onRetry,
-                        modifier = inset,
-                    )
-                }
-
-                is UIState.Success -> {
-                    item(key = "departures-frequencies") {
-                        HalteFrequencies(frequencies = frequencies.data, lines = lines, modifier = inset)
-                    }
-                    item(key = "actions") {
-                        StationActions(onOtw = onOtw, modifier = inset.padding(top = 16.dp))
-                    }
-                }
+                lastTrains(ordered, lines)
             }
 
             // Offline before anything else, as on the web: an empty board then says nothing about
             // the station, and a retry once connected may well fill it.
-            offline -> item(key = "departures-offline") {
-                LoadProblemState(problem = LoadProblem.OFFLINE, onRetry = onRetry, modifier = inset)
-            }
+            offline -> failed(LoadProblem.OFFLINE, actions.onRetry)
 
             // A retired station has no schedule by definition, and its notice above already says
             // so; "Jadwal Tidak Tersedia" under it would read as a failure, as the web notes.
             retired -> Unit
 
             // Loaded, and empty: no retry, which would only answer the same.
-            else -> item(key = "departures-empty") {
-                LoadProblemState(problem = LoadProblem.NO_DATA, modifier = inset)
-            }
+            else -> failed(LoadProblem.NO_DATA)
         }
     }
 }

@@ -18,6 +18,7 @@ import com.adamglin.phosphoricons.bold.BellSimpleRinging
 import com.adamglin.phosphoricons.bold.BellSimpleSlash
 import com.adamglin.phosphoricons.bold.Bug
 import com.adamglin.phosphoricons.bold.Bus
+import com.adamglin.phosphoricons.bold.CalendarDots
 import com.adamglin.phosphoricons.bold.CaretDown
 import com.adamglin.phosphoricons.bold.CaretLeft
 import com.adamglin.phosphoricons.bold.CaretRight
@@ -150,8 +151,11 @@ object CommuteIcons {
     val MoveUp: ImageVector = PhosphorIcons.Bold.CaretUp
     val MoveDown: ImageVector = PhosphorIcons.Bold.CaretDown
 
-    /** Heading somewhere: the station page's "OTW Ke Sini". The web mirrors it to point right. */
+    /** Heading somewhere: the station page's OTW. The web mirrors it to point right. */
     val NavigationArrow: ImageVector = PhosphorIcons.Bold.NavigationArrow
+
+    /** A station's full day: its "Jadwal". */
+    val CalendarDots: ImageVector = PhosphorIcons.Bold.CalendarDots
 
     /** A walk between stations, beside its distance. */
     val Walk: ImageVector = PhosphorIcons.Bold.PersonSimpleWalk

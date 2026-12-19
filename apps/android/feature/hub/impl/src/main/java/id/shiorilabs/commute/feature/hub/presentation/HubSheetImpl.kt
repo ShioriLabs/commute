@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import id.shiorilabs.commute.core.type.OtwEnd
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.shiorilabs.commute.core.ui.network.rememberIsOffline
@@ -26,7 +27,7 @@ class HubSheetImpl @Inject constructor(
         onClose: () -> Unit,
         onOpenPage: (memberId: String?) -> Unit,
         onOpenStation: (stationId: String) -> Unit,
-        onOtw: (stationId: String) -> Unit,
+        onOtw: (stationId: String, end: OtwEnd) -> Unit,
         onIsolateLine: (lineKey: String) -> Boolean,
         modifier: Modifier,
     ) {

@@ -2,39 +2,48 @@ package id.shiorilabs.commute.feature.station.presentation.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import id.shiorilabs.commute.core.ui.components.CommuteCard
+import id.shiorilabs.commute.core.ui.components.RoundelSize
+import id.shiorilabs.commute.core.ui.ext.Foreground
+import id.shiorilabs.commute.core.ui.ext.foreground
 import id.shiorilabs.commute.core.ui.ext.lineColorOf
 import id.shiorilabs.commute.core.ui.ext.themedTint
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
-import id.shiorilabs.commute.core.ui.theme.Gray500
 import id.shiorilabs.commute.core.ui.theme.Slate600
 import id.shiorilabs.commute.core.ui.theme.Slate800
-import id.shiorilabs.commute.core.ui.theme.Slate900
 import id.shiorilabs.commute.core.ui.theme.TABULAR
 import id.shiorilabs.commute.feature.station.R
 import id.shiorilabs.commute.feature.station.domain.LastTrainDestination
 import id.shiorilabs.commute.feature.station.domain.LastTrainLine
 import id.shiorilabs.commute.feature.station.domain.LineInfo
 import id.shiorilabs.commute.feature.station.domain.formatClock
+import id.shiorilabs.commute.feature.station.domain.shortStationName
 
 // Tailwind's colours, as the web's last-departures card uses them.
 
@@ -45,8 +54,9 @@ fun LastTrainsHeading(modifier: Modifier = Modifier) {
 }
 
 /**
- * One line's last departures, the web's `LastDepartures` card: the line's tint, its name under a
- * dot of its colour, then a row per terminus with its last three times, the very last in bold.
+ * One line's last departures, the web's `LastDepartures` card: the line's tint, its roundel and name
+ * over a hairline, then a row per terminus: its earlier times small, the very last in a chip of the
+ * line's colour.
  */
 @Composable
 fun LastTrainCard(
@@ -55,7 +65,6 @@ fun LastTrainCard(
     modifier: Modifier = Modifier,
 ) {
     val lineColor = lineColorOf(lineInfo?.colorCode)
-    val divider = lineColor.themedTint(0.3f)
     val name = lineInfo?.name ?: line.lineKey
     val description = stringResource(R.string.station_last_trains_description, name)
 
@@ -63,66 +72,80 @@ fun LastTrainCard(
         color = lineColor.themedTint(0.065f),
         modifier = modifier.semantics { contentDescription = description },
     ) {
+        // px-4 py-1.5 flex items-center gap-2 border-b
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier
-                    .size(10.dp)
-                    .background(lineColor, CircleShape),
-            )
+            LineRoundel(lineKey = line.lineKey, info = lineInfo, size = RoundelSize.SM)
             Text(
                 text = name,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
             )
         }
-        HorizontalDivider(thickness = 2.dp, color = divider)
-        line.destinations.forEachIndexed { index, destination ->
-            if (index > 0) {
-                HorizontalDivider(color = divider)
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    // Wraps rather than cuts: a terminus may carry a sponsor's name.
-                    Text(
-                        text = destination.boundFor,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Slate800,
-                    )
-                    destination.via?.let { via ->
-                        Text(
-                            text = stringResource(R.string.station_via, via),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Gray500,
-                        )
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    destination.minutes.forEachIndexed { i, minute ->
-                        val last = i == destination.minutes.lastIndex
-                        val time = formatClock(minute)
-                        val lastDescription = stringResource(R.string.station_last_train_time, time)
-                        Text(
-                            text = time,
-                            modifier = if (last) Modifier.semantics { contentDescription = lastDescription } else Modifier,
-                            style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = TABULAR),
-                            fontWeight = if (last) FontWeight.Bold else FontWeight.Medium,
-                            color = if (last) Slate900 else Slate600,
-                        )
-                    }
-                }
+        HorizontalDivider(thickness = 1.dp, color = lineColor.themedTint(0.3f))
+        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+            line.destinations.forEach { destination -> LastTrainRow(destination, lineColor) }
+        }
+    }
+}
+
+/** px-4 py-1.5 flex items-center gap-2: the terminus, its earlier times, the last one's chip. */
+@Composable
+private fun LastTrainRow(destination: LastTrainDestination, lineColor: Color) {
+    val spoken = destination.via?.let { stringResource(R.string.station_last_train_via_description, destination.boundFor, it) }
+        ?: destination.boundFor
+    val shown = buildAnnotatedString {
+        append(shortStationName(destination.boundFor))
+        destination.via?.let { via ->
+            withStyle(SpanStyle(fontSize = 12.sp, color = Slate600)) {
+                append(" ")
+                append(stringResource(R.string.station_via, shortStationName(via)))
             }
         }
+    }
+    val tabular = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TABULAR)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = shown,
+            modifier = Modifier
+                .weight(1f)
+                .clearAndSetSemantics { contentDescription = spoken },
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
+            color = Slate800,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        destination.minutes.dropLast(1).forEach { minute ->
+            Text(
+                text = formatClock(minute),
+                style = tabular.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                color = Slate600,
+            )
+        }
+        val last = formatClock(destination.minutes.last())
+        val lastDescription = stringResource(R.string.station_last_train_time, last)
+        // rounded-md px-1.5 py-0.5 text-sm font-bold, in the line's colour.
+        Text(
+            text = last,
+            modifier = Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .background(lineColor)
+                .padding(horizontal = 6.dp, vertical = 2.dp)
+                .clearAndSetSemantics { contentDescription = lastDescription },
+            style = tabular.copy(fontSize = 14.sp, lineHeight = 20.sp),
+            fontWeight = FontWeight.Bold,
+            color = if (lineColor.foreground() == Foreground.LIGHT) Color.White else Color(0xFF0F172A),
+        )
     }
 }
 

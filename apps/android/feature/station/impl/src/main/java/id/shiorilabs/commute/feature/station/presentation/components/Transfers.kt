@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,18 +20,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import id.shiorilabs.commute.core.constants.OPERATOR_NAMES
-import id.shiorilabs.commute.core.ui.components.ExitBadge
+import id.shiorilabs.commute.core.constants.OPERATOR_TJ
 import id.shiorilabs.commute.core.ui.components.RoundelSize
+import id.shiorilabs.commute.core.ui.components.exitBadgeInline
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 import id.shiorilabs.commute.core.ui.theme.Gray600
 import id.shiorilabs.commute.feature.station.R
 import id.shiorilabs.commute.feature.station.domain.LineInfo
-import id.shiorilabs.commute.core.constants.OPERATOR_TJ
 import id.shiorilabs.commute.feature.station.domain.Transfer
 import id.shiorilabs.commute.feature.station.domain.sortLineKeysForDisplay
 
@@ -56,17 +59,19 @@ fun TransferRow(
 ) {
     val distanceDescription = stringResource(R.string.station_transfer_distance_description, transfer.distanceM)
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // font-semibold flex items-start justify-between gap-3: the name, and the walk at the end.
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
                 text = transfer.name,
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground,
             )
+            // On the name's first line (h-lh), however it wraps.
             Row(
                 modifier = Modifier
-                    .padding(start = 8.dp)
+                    .height(24.dp)
                     .semantics(mergeDescendants = true) { contentDescription = distanceDescription },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -80,6 +85,7 @@ fun TransferRow(
                     text = stringResource(R.string.station_transfer_distance, transfer.distanceM),
                     modifier = Modifier.padding(start = 4.dp),
                     style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
                     color = Gray600,
                 )
             }
@@ -96,7 +102,6 @@ fun TransferRow(
         )
         if (transfer is Transfer.Internal && transfer.lineKeys.isNotEmpty()) {
             FlowRow(
-                modifier = Modifier.padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -120,24 +125,11 @@ fun TransferRow(
                 }
             }
         }
-        // The exit the walk leaves by here and, within this network, comes in through there.
+        // The exit the walk leaves by here and, within this network, comes in through there: one
+        // sentence, the badges set in its run.
         val toExit = (transfer as? Transfer.Internal)?.toExit
         if (transfer.fromExit != null || toExit != null) {
-            FlowRow(
-                modifier = Modifier.padding(top = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                transfer.fromExit?.let { ref ->
-                    ExitCaption(stringResource(R.string.station_transfer_exit_from))
-                    ExitBadge(code = ref)
-                }
-                toExit?.let { ref ->
-                    ExitCaption(stringResource(if (transfer.fromExit != null) R.string.station_transfer_exit_to_after else R.string.station_transfer_exit_to))
-                    ExitBadge(code = ref)
-                }
-            }
+            ExitDirections(fromExit = transfer.fromExit, toExit = toExit, modifier = Modifier.padding(top = 4.dp))
         }
         transfer.notes?.let { notes ->
             Text(
@@ -150,9 +142,29 @@ fun TransferRow(
     }
 }
 
+/** "Keluar lewat pintu [B], lalu masuk lewat pintu [D]", the badges inline (align-middle). */
 @Composable
-private fun ExitCaption(text: String) {
-    Text(text = text, style = MaterialTheme.typography.bodyLarge, color = Gray600)
+private fun ExitDirections(fromExit: String?, toExit: String?, modifier: Modifier = Modifier) {
+    val leave = stringResource(R.string.station_transfer_exit_from)
+    val enter = stringResource(if (fromExit != null) R.string.station_transfer_exit_to_after else R.string.station_transfer_exit_to)
+    val badges = listOfNotNull(fromExit?.let { "from" to it }, toExit?.let { "to" to it })
+    val text = buildAnnotatedString {
+        fromExit?.let {
+            append("$leave ")
+            appendInlineContent("from", it)
+        }
+        toExit?.let {
+            append("$enter ")
+            appendInlineContent("to", it)
+        }
+    }
+    Text(
+        text = text,
+        modifier = modifier,
+        style = MaterialTheme.typography.bodyLarge,
+        color = Gray600,
+        inlineContent = badges.associate { (id, code) -> id to exitBadgeInline(code) },
+    )
 }
 
 @Preview(showBackground = true)

@@ -31,8 +31,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import id.shiorilabs.commute.core.ui.components.CommuteBottomSheet
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
-import id.shiorilabs.commute.core.ui.theme.Slate300
-import id.shiorilabs.commute.core.ui.theme.Slate500
 import id.shiorilabs.commute.core.ui.theme.Slate600
 import id.shiorilabs.commute.core.ui.theme.Slate900
 import id.shiorilabs.commute.feature.station.R
@@ -47,24 +45,27 @@ import id.shiorilabs.commute.feature.station.domain.CrowdRange
 /** Tailwind's emerald-500, amber-400, orange-500 and rose-600, as the web fills each level. */
 private val LevelFills = listOf(Color(0xFF10B981), Color(0xFFFBBF24), Color(0xFFF97316), Color(0xFFE11D48))
 
-/** Left edge of each person in the 24-unit box: 4 wide, 2 apart, 1 of margin each side. */
-private val PeopleX = listOf(1f, 7f, 13f, 19f)
+/** Left edge of each person in the 20-unit box: 3 wide, 2 apart, 1 of margin each side. */
+private val PeopleX = listOf(1f, 6f, 11f, 16f)
 
-/** Four people, filled up to [level] in that level's colour; the rest stay grey. */
+/**
+ * Four people, filled up to [level] in that level's colour; the rest stay a translucent ink
+ * (slate-900/15), which takes on the tint behind it.
+ */
 @Composable
 fun CrowdIcon(level: CrowdLevel, modifier: Modifier = Modifier, size: Dp = 20.dp) {
     val fill = LevelFills[level.ordinal]
-    val empty = Slate300
+    val empty = Slate900.copy(alpha = 0.15f)
     Canvas(modifier = modifier.size(size)) {
-        val unit = this.size.width / 24f
+        val unit = this.size.width / 20f
         PeopleX.forEachIndexed { person, x ->
             val color = if (person <= level.ordinal) fill else empty
-            drawCircle(color, radius = 2f * unit, center = Offset((x + 2f) * unit, 4f * unit))
+            drawCircle(color, radius = 1.5f * unit, center = Offset((x + 1.5f) * unit, 3.5f * unit))
             drawRoundRect(
                 color = color,
-                topLeft = Offset(x * unit, 7f * unit),
-                size = Size(4f * unit, 15f * unit),
-                cornerRadius = CornerRadius(2f * unit),
+                topLeft = Offset(x * unit, 6f * unit),
+                size = Size(3f * unit, 13f * unit),
+                cornerRadius = CornerRadius(1.5f * unit),
             )
         }
     }
@@ -72,14 +73,19 @@ fun CrowdIcon(level: CrowdLevel, modifier: Modifier = Modifier, size: Dp = 20.dp
 
 /**
  * "Perkiraan Keramaian" and one icon when the model is sure, `min ~ max` when it isn't. Plain text,
- * right-aligned, so it reads as a hint rather than a headline. The words ("Biasanya padat jam
- * segini") are what a screen reader hears; tapping opens the legend, which is how a rider learns
- * what the icons mean.
+ * so it reads as a hint rather than a headline. The words ("Biasanya padat jam segini") are what a
+ * screen reader hears; tapping opens the legend, which is how a rider learns what the icons mean.
+ *
+ * Right-aligned above the board by default; [header] sits it under the station's name instead,
+ * where it reads as part of the station's own status.
  */
 @Composable
-fun CrowdBadge(range: CrowdRange, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun CrowdBadge(range: CrowdRange, onClick: () -> Unit, modifier: Modifier = Modifier, header: Boolean = false) {
     val description = stringResource(R.string.crowd_badge_description, crowdLabel(range))
-    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+    Row(
+        modifier = if (header) modifier else modifier.fillMaxWidth(),
+        horizontalArrangement = if (header) Arrangement.Start else Arrangement.End,
+    ) {
         Row(
             modifier = Modifier
                 .clickable(onClick = onClick)
@@ -95,7 +101,7 @@ fun CrowdBadge(range: CrowdRange, onClick: () -> Unit, modifier: Modifier = Modi
                 modifier = Modifier.padding(end = 2.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = Slate500,
+                color = Slate600,
             )
             CrowdIcon(range.min)
             if (!range.isSure) {
@@ -103,7 +109,7 @@ fun CrowdBadge(range: CrowdRange, onClick: () -> Unit, modifier: Modifier = Modi
                     text = "~",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = Slate500,
+                    color = Slate600,
                 )
                 CrowdIcon(range.max)
             }

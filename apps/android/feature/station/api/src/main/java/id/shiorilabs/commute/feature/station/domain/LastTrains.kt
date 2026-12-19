@@ -1,6 +1,7 @@
 package id.shiorilabs.commute.feature.station.domain
 
 import id.shiorilabs.commute.core.time.lastDepartures
+import id.shiorilabs.commute.core.time.servicePosition
 import id.shiorilabs.commute.core.time.serviceStartMinute
 
 /** How many of the last departures each destination shows, the web's default. */
@@ -31,6 +32,8 @@ data class LastTrainLine(
  * so a short-turn gets its own row: the last train towards Bogor can stop at Depok, and a rider
  * needs to see that before boarding it.
  *
+ * Each line's termini run earliest last train first, so the one about to be missed leads.
+ *
  * A line that never stops (no overnight gap) has no last train and is left out, rather than showing
  * whichever departures sort last by the clock. Its service start is taken over the whole line, as
  * [serviceStartMinute] asks.
@@ -49,5 +52,7 @@ fun lastTrains(timetable: List<LineTimetable>): List<LastTrainLine> = timetable.
             )
         }
     }.filter { it.minutes.isNotEmpty() }
+        // Earliest last train first: the one about to be missed leads.
+        .sortedBy { servicePosition(it.minutes.last(), start) }
     destinations.takeIf { it.isNotEmpty() }?.let { LastTrainLine(line.lineKey, it) }
 }

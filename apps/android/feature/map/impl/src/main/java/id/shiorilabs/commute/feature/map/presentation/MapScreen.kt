@@ -790,9 +790,9 @@ private fun MapWithSheet(
                         onClose = controller::clearSelection,
                         onOpenPage = { navigator.goTo(Route.Station(shown.stationId)) },
                         onOpenStation = openStation,
-                        // The destination set, the origin picked on the map, as the web's map does.
-                        onOtw = {
-                            viewModel.otwTo(shown.stationId)
+                        // The chosen end set, the other picked on the map, as the web's map does.
+                        onOtw = { end ->
+                            viewModel.otw(shown.stationId, end)
                             controller.clearSelection()
                         },
                         onIsolateLine = { lineKey -> controller.isolateLine(lineKey, fromStationId = shown.stationId) },
@@ -807,9 +807,9 @@ private fun MapWithSheet(
                         onClose = controller::clearSelection,
                         onOpenPage = { memberId -> navigator.goTo(Route.Hub(shown.slug, memberId = memberId)) },
                         onOpenStation = openStation,
-                        // The destination set, the origin picked on the map, as a station's sheet does.
-                        onOtw = { stationId ->
-                            viewModel.otwTo(stationId)
+                        // The chosen end set, the other picked on the map, as a station's sheet does.
+                        onOtw = { stationId, end ->
+                            viewModel.otw(stationId, end)
                             controller.clearSelection()
                         },
                         onIsolateLine = { lineKey -> controller.isolateLine(lineKey) },

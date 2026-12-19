@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import id.shiorilabs.commute.core.type.OtwEnd
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -86,7 +87,7 @@ fun HubScreen(
         },
         onOpenStationId = { id -> navigator.goTo(Route.Station(id)) },
         // Plans a trip here, as the station page's own button does.
-        onOtw = { id -> navigator.goTo(Route.Otw(toId = id)) },
+        onOtw = { id, end -> navigator.goTo(if (end == OtwEnd.FROM) Route.Otw(fromId = id) else Route.Otw(toId = id)) },
     )
 }
 
@@ -107,7 +108,7 @@ internal fun HubContent(
     /** A transfer tapped inside a place hub's member, by station id. */
     onOpenStationId: (stationId: String) -> Unit = {},
     /** "OTW Ke Sini" on a place hub's member, by station id. */
-    onOtw: (stationId: String) -> Unit = {},
+    onOtw: (stationId: String, end: OtwEnd) -> Unit = { _, _ -> },
     /** A line card's name tapped: false when it can't be handled in place, for its page to open. */
     onIsolateLine: (lineKey: String) -> Boolean = { false },
     /** A place hub's member picked, for a link to it to follow. */
@@ -218,7 +219,7 @@ private fun HubPlaceContent(
     onClose: () -> Unit,
     onOpenPage: (() -> Unit)?,
     onOpenStation: (stationId: String) -> Unit,
-    onOtw: (stationId: String) -> Unit,
+    onOtw: (stationId: String, end: OtwEnd) -> Unit,
     onIsolateLine: (lineKey: String) -> Boolean,
     onSelectMember: (HubMember) -> Unit,
 ) {
@@ -238,7 +239,7 @@ private fun HubPlaceContent(
             },
             innerPadding = innerPadding,
             onOpenStation = onOpenStation,
-            onOtw = { onOtw(member.id) },
+            onOtw = { end -> onOtw(member.id, end) },
             onIsolateLine = onIsolateLine,
             modifier = Modifier.fillMaxSize(),
         )

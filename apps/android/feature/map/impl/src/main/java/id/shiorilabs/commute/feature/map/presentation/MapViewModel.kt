@@ -1,5 +1,6 @@
 package id.shiorilabs.commute.feature.map.presentation
 
+import id.shiorilabs.commute.core.type.OtwEnd
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -214,10 +215,19 @@ class MapViewModel @Inject constructor(
         }
     }
 
-    /** "OTW Ke Sini": [stationId] the destination, the origin picked on the map next. */
-    fun otwTo(stationId: String) {
-        setPair(routes.value.pair.fromId?.takeIf { it != stationId }, stationId)
-        pickingEnd.value = PairEnd.ORIGIN
+    /**
+     * OTW's "Dari Sini" or "Ke Sini": [stationId] pinned as that [end] straight away, so the map
+     * answers with a pin rather than an empty prompt, and the other end picked on the map next.
+     */
+    fun otw(stationId: String, end: OtwEnd) {
+        val pair = routes.value.pair
+        if (end == OtwEnd.FROM) {
+            setPair(stationId, pair.toId?.takeIf { it != stationId })
+            pickingEnd.value = PairEnd.DESTINATION
+        } else {
+            setPair(pair.fromId?.takeIf { it != stationId }, stationId)
+            pickingEnd.value = PairEnd.ORIGIN
+        }
     }
 
     /** The next station tapped on the map fills [end]. */

@@ -4,31 +4,40 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.shiorilabs.commute.core.constants.AMENITY_LABELS
 import id.shiorilabs.commute.core.ui.components.CommuteButton
 import id.shiorilabs.commute.core.ui.components.CommuteButtonIcon
 import id.shiorilabs.commute.core.ui.components.CommuteButtonText
@@ -36,13 +45,19 @@ import id.shiorilabs.commute.core.ui.components.CommuteButtonVariant
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 import id.shiorilabs.commute.core.ui.theme.Blue500
+import id.shiorilabs.commute.core.ui.theme.Blue700
 import id.shiorilabs.commute.core.ui.theme.Gray600
 import id.shiorilabs.commute.core.ui.theme.Gray700
 import id.shiorilabs.commute.core.ui.theme.Green700
+import id.shiorilabs.commute.core.ui.theme.Paper
 import id.shiorilabs.commute.core.ui.theme.Slate200
+import id.shiorilabs.commute.core.ui.theme.Slate600
+import id.shiorilabs.commute.core.ui.theme.Slate700
 import id.shiorilabs.commute.feature.station.R
 import id.shiorilabs.commute.feature.station.domain.Amenity
-import kotlin.math.roundToInt
+import id.shiorilabs.commute.feature.station.domain.AmenityGroup
+import id.shiorilabs.commute.feature.station.domain.AmenityVariant
+import id.shiorilabs.commute.feature.station.domain.groupAmenities
 
 // Tailwind's colours, as the web's station page uses them.
 
@@ -61,15 +76,24 @@ internal fun SectionHeading(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** The station's facilities, or a line saying the data has none. */
+/**
+ * The station's facilities, the web's Fasilitas grid: icon over name, two columns to fit twice the
+ * list on screen. Variants fold into one tile ([groupAmenities]: Toilet + Aksesibel, Lift + its
+ * areas), and "Tersedia" is dropped, since being listed already says so.
+ *
+ * One bordered block rather than separate tiles: the 1dp gaps over the block's colour draw the inner
+ * lines, and an odd count gets a blank cell so the last row shows no grey hole. Without facilities,
+ * a line saying the data has none.
+ */
 @Composable
 fun AmenityList(
     amenities: List<Amenity>,
     modifier: Modifier = Modifier,
 ) {
+    val groups = remember(amenities) { groupAmenities(amenities) }
     Column(modifier = modifier.fillMaxWidth()) {
         SectionHeading(stringResource(R.string.station_amenities_title))
-        if (amenities.isEmpty()) {
+        if (groups.isEmpty()) {
             Text(
                 text = stringResource(R.string.station_amenities_empty),
                 modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp),
@@ -78,65 +102,119 @@ fun AmenityList(
             )
             return@Column
         }
+        // grid grid-cols-2 gap-px mt-4 rounded-xl overflow-hidden border border-slate-200 bg-slate-200
+        val shape = RoundedCornerShape(12.dp)
         Column(
-            modifier = Modifier.padding(top = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            amenities.forEach { amenity -> AmenityRow(amenity) }
-        }
-    }
-}
-
-@Composable
-private fun AmenityRow(amenity: Amenity) {
-    val textStyle = MaterialTheme.typography.bodyLarge
-    // Half the capitals' height above the baseline: where the icon's middle goes, so it centres on
-    // the letters of the first line rather than on the line's box, which runs lower for descenders.
-    val capMiddle = with(LocalDensity.current) { (textStyle.fontSize.toPx() * CAP_HEIGHT_EM / 2).roundToInt() }
-    // Everything lines up on the first line's baseline: a wrapped name or detail hangs down from it.
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(modifier = Modifier.alignBy { it.measuredHeight / 2 + capMiddle }) {
-            AmenityIcon(amenity.type)
-        }
-        // The name keeps its width and the detail wraps beside it: "Parkir" broken over two lines
-        // reads worse than a long place name over two. Only a name past [AMENITY_NAME_MAX_FRACTION]
-        // of the row wraps too, so a short detail is never squeezed to a few letters a line.
-        Text(
-            // A type newer than this build's labels still shows, as its raw name.
-            text = AMENITY_LABELS[amenity.type] ?: amenity.type,
-            modifier = Modifier.alignByBaseline().layout { measurable, constraints ->
-                val maxWidth = (constraints.maxWidth * AMENITY_NAME_MAX_FRACTION).toInt()
-                val placeable = measurable.measure(
-                    constraints.copy(minWidth = minOf(constraints.minWidth, maxWidth), maxWidth = maxWidth),
-                )
-                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-            },
-            style = textStyle,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Text(
-            text = amenity.text?.takeIf { it.isNotBlank() } ?: stringResource(R.string.station_amenity_available),
             modifier = Modifier
-                .weight(1f)
-                .alignByBaseline(),
-            style = textStyle,
-            color = Gray600,
-            textAlign = TextAlign.End,
-        )
+                .padding(top = 16.dp)
+                .fillMaxWidth()
+                .clip(shape)
+                .background(Slate200)
+                .padding(1.dp),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
+        ) {
+            groups.chunked(2).forEach { row ->
+                // A row's cells share its height, as the grid's do.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(1.dp),
+                ) {
+                    row.forEach { group ->
+                        AmenityTile(group, Modifier.weight(1f).fillMaxHeight())
+                    }
+                    if (row.size == 1) {
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .background(Paper),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
-/** Plus Jakarta Sans's capital height, as a fraction of its size: 745 of 1000 units. */
-private const val CAP_HEIGHT_EM = 0.745f
+/**
+ * One tile: p-4 flex-col gap-2, at least 110dp tall (a cell with one line of description, as the
+ * web measured it), so a row of bare names keeps the grid's rhythm.
+ */
+@Composable
+private fun AmenityTile(group: AmenityGroup, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .background(Paper)
+            .defaultMinSize(minHeight = 110.dp)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        AmenityIcon(group.iconType)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = group.name,
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 20.sp),
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            // Each variant as key over value: its label in the heavier weight (with the wheelchair
+            // mark when accessible), its own qualifier under it. The plain variant has no label, so
+            // only its qualifier shows, if any.
+            group.variants
+                .filter { it.label != null || it.text != null }
+                .forEachIndexed { index, variant ->
+                    AmenityVariantLines(variant, Modifier.padding(top = if (index == 0) 2.dp else 4.dp))
+                }
+        }
+    }
+}
 
-/** The most of a facility row its name takes before it wraps, leaving the rest to the detail. */
-private const val AMENITY_NAME_MAX_FRACTION = 0.6f
+private const val WHEELCHAIR_ID = "wheelchair"
+
+/** text-sm: the label (font-semibold slate-700) over the qualifier (slate-600). */
+@Composable
+private fun AmenityVariantLines(variant: AmenityVariant, modifier: Modifier = Modifier) {
+    val style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp)
+    Column(modifier) {
+        variant.label?.let { label ->
+            val text = remember(label, variant.accessible) {
+                buildAnnotatedString {
+                    if (variant.accessible) {
+                        appendInlineContent(WHEELCHAIR_ID, "♿")
+                    }
+                    append(label)
+                }
+            }
+            val blue = Blue700
+            Text(
+                text = text,
+                style = style,
+                fontWeight = FontWeight.SemiBold,
+                color = Slate700,
+                inlineContent = mapOf(
+                    // w-3.5 h-3.5 me-1: 14 wide and 4 of air before the label.
+                    WHEELCHAIR_ID to InlineTextContent(
+                        Placeholder(width = 18.sp, height = 14.sp, placeholderVerticalAlign = PlaceholderVerticalAlign.Center),
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+                            Icon(
+                                imageVector = CommuteIcons.Wheelchair,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                                tint = blue,
+                            )
+                        }
+                    },
+                ),
+            )
+        }
+        variant.text?.let { qualifier ->
+            Text(text = qualifier, style = style, color = Slate600)
+        }
+    }
+}
 
 /** The web's amenity glyphs. Decorative: the label beside it says what it is. */
 @Composable
@@ -147,7 +225,7 @@ private fun AmenityIcon(type: String) {
         "ESCALATOR_UNPAID", "ESCALATOR_PAID" -> CommuteIcons.Escalator to null
         "ELEVATOR_UNPAID", "ELEVATOR_PAID" -> CommuteIcons.Elevator to null
         "PRAYING_ROOM" -> CommuteIcons.PrayingRoom to Green700
-        "PARKING" -> CommuteIcons.Parking to Blue500
+        "PARKING" -> CommuteIcons.Parking to Blue700
         "WIFI" -> CommuteIcons.Wifi to null
         "BIKE_PARKING" -> CommuteIcons.BikeParking to null
         "LOCKERS" -> CommuteIcons.Lockers to null

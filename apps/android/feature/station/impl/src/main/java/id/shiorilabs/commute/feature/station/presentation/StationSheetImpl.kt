@@ -11,6 +11,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.shiorilabs.commute.core.navigation.LocalNavigator
 import id.shiorilabs.commute.core.navigation.Route
+import id.shiorilabs.commute.core.type.OtwEnd
 import id.shiorilabs.commute.core.ui.network.rememberIsOffline
 import id.shiorilabs.commute.core.ui.time.rememberTimetableNow
 import javax.inject.Inject
@@ -28,7 +29,7 @@ class StationSheetImpl @Inject constructor() : StationSheet {
         onClose: () -> Unit,
         onOpenPage: () -> Unit,
         onOpenStation: (stationId: String) -> Unit,
-        onOtw: () -> Unit,
+        onOtw: (end: OtwEnd) -> Unit,
         onIsolateLine: (lineKey: String) -> Boolean,
         modifier: Modifier,
     ) {

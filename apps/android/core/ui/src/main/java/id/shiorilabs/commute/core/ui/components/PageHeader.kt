@@ -236,6 +236,7 @@ fun CompactTitle(
  *
  * @param state the page's header, given only when a compact bar follows this title.
  * @param titleSlot replaces the heading when the title is richer than a name (hub tiles).
+ * @param nameModifier on the name's text alone: a shared element flying in from the page's opener.
  * @param topPadding the web's `pt-8` by default; a page under the status bar adds its inset.
  */
 @Composable
@@ -249,6 +250,7 @@ fun PageTitleBlock(
     topPadding: Dp = 32.dp,
     eyebrow: (@Composable () -> Unit)? = null,
     titleSlot: (@Composable () -> Unit)? = null,
+    nameModifier: Modifier = Modifier,
     children: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val dark = LocalDarkTheme.current
@@ -318,6 +320,7 @@ fun PageTitleBlock(
                         Column(Modifier.semantics(mergeDescendants = true) { heading() }) {
                             Text(
                                 text = name,
+                                modifier = nameModifier,
                                 style = MaterialTheme.typography.headlineMedium.copy(
                                     fontSize = if (long) 24.sp else 30.sp,
                                     lineHeight = if (long) 30.sp else 37.5.sp,

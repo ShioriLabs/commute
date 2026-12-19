@@ -85,6 +85,9 @@ val Amber950: Color @Composable get() = pick(Amber950Light, Amber100Light)
 
 val Blue500: Color @Composable get() = pick(Blue500Light, Blue500Light)
 
+/** Tailwind blue-700; blue-300 on dark. The parking mark and the accessible variant's wheelchair. */
+val Blue700: Color @Composable get() = pick(Color(0xFF1D4ED8), Color(0xFF93C5FD))
+
 val Green700: Color @Composable get() = pick(Green700Light, Color(0xFF4ADE80))
 
 /** Tailwind emerald-700; emerald-300 on dark. The web's "leaves within the hour" figure. */

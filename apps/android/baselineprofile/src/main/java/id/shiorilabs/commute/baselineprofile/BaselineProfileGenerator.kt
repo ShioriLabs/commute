@@ -272,7 +272,7 @@ class BaselineProfileGenerator {
     }
 
     /**
-     * OTW from the open station page: its button opens the origin picker, a typed origin brings the
+     * OTW from the open station page: its button slides in "Ke Sini", which opens the origin picker, a typed origin brings the
      * route options, whose chips and first option are exercised, and back returns to the station.
      * Allowed to fail like every step past launch.
      */
@@ -280,6 +280,8 @@ class BaselineProfileGenerator {
         runCatching {
             device.wait(Until.hasObject(By.text(OTW_BUTTON)), CONTENT_TIMEOUT_MS)
             device.findObject(By.text(OTW_BUTTON))?.click() ?: return@runCatching
+            device.wait(Until.hasObject(By.text(OTW_TO_HERE)), CONTENT_TIMEOUT_MS)
+            device.findObject(By.text(OTW_TO_HERE))?.click() ?: return@runCatching
             device.wait(Until.hasObject(By.clazz(EDIT_TEXT_CLASS)), CONTENT_TIMEOUT_MS)
             device.findObject(By.clazz(EDIT_TEXT_CLASS))?.text = OTW_ORIGIN_QUERY
             device.wait(Until.hasObject(By.textStartsWith(OTW_ORIGIN)), CONTENT_TIMEOUT_MS)
@@ -359,8 +361,9 @@ class BaselineProfileGenerator {
         const val SEARCH_QUERY = "manggarai"
         const val SEARCH_RESULT = "Manggarai"
 
-        /** The station page's OTW button (station_otw), and an origin to plan from to Manggarai. */
-        const val OTW_BUTTON = "OTW Ke Sini"
+        /** The station page's OTW button (station_otw), its "Ke Sini" (station_otw_to), and an origin to plan from to Manggarai. */
+        const val OTW_BUTTON = "OTW"
+        const val OTW_TO_HERE = "Ke Sini"
         const val OTW_ORIGIN_QUERY = "sudirman"
         const val OTW_ORIGIN = "Sudirman"
 
@@ -390,8 +393,8 @@ class BaselineProfileGenerator {
         const val CROWD_BADGE_DESCRIPTION = "Perkiraan Keramaian"
         const val CROWD_LEGEND_CLOSE = "Tutup arti ikon keramaian"
 
-        /** The station page's timetable button (station_full_timetable) and its filter (station_timetable_filter). */
-        const val TIMETABLE_BUTTON = "Jadwal Lengkap"
+        /** The station page's timetable button (station_timetable) and its filter (station_timetable_filter). */
+        const val TIMETABLE_BUTTON = "Jadwal"
         const val TIMETABLE_FILTER = "Filter Jalur"
 
         /** A line badge (line_badge_description) and a branch toggle (line_branch_description). */

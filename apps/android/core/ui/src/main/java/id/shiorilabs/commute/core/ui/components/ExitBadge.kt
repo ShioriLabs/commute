@@ -8,16 +8,21 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -37,13 +42,18 @@ import id.shiorilabs.commute.core.ui.theme.SignageNavy
  * text is in dp so the system font scale doesn't grow it out of its box.
  */
 @Composable
-fun ExitBadge(code: String, modifier: Modifier = Modifier) {
+fun ExitBadge(
+    code: String,
+    modifier: Modifier = Modifier,
+    /** For a badge on the yellow sign itself, where a yellow badge would vanish: printed the other way round. */
+    inverse: Boolean = false,
+) {
     val fontSize = with(LocalDensity.current) { 14.dp.toSp() }
     Box(
         modifier = modifier
             .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
             .clip(RoundedCornerShape(6.dp))
-            .background(ExitYellow)
+            .background(if (inverse) SignageNavy else ExitYellow)
             .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -54,7 +64,7 @@ fun ExitBadge(code: String, modifier: Modifier = Modifier) {
                 fontWeight = FontWeight.Bold,
                 fontSize = fontSize,
                 lineHeight = 1.em,
-                color = SignageNavy,
+                color = if (inverse) ExitYellow else SignageNavy,
                 platformStyle = PlatformTextStyle(includeFontPadding = false),
                 lineHeightStyle = LineHeightStyle(
                     alignment = LineHeightStyle.Alignment.Center,
@@ -63,6 +73,29 @@ fun ExitBadge(code: String, modifier: Modifier = Modifier) {
             ),
             maxLines = 1,
         )
+    }
+}
+
+/**
+ * [code]'s badge set in a run of text (the web's `align-middle`), sized as [ExitBadge] lays itself
+ * out: the code in the roundel face at 14, 4 either side, at least 22 square.
+ */
+@Composable
+fun exitBadgeInline(code: String, inverse: Boolean = false): InlineTextContent {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val (width, height) = remember(code, density) {
+        with(density) {
+            val text = measurer.measure(
+                code,
+                TextStyle(fontFamily = RoundelFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.dp.toSp()),
+                maxLines = 1,
+            ).size.width
+            maxOf(22.dp.toPx(), text + 8.dp.toPx()).toSp() to 22.dp.toSp()
+        }
+    }
+    return InlineTextContent(Placeholder(width, height, PlaceholderVerticalAlign.Center)) {
+        ExitBadge(code = code, inverse = inverse)
     }
 }
 

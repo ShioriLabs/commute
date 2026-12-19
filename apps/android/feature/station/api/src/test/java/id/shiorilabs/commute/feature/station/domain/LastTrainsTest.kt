@@ -43,6 +43,20 @@ class LastTrainsTest {
     }
 
     @Test
+    fun `the earliest last train leads, an after-midnight one counting as latest`() {
+        val bogor = line(
+            "KCI:B",
+            destination("Bogor", daytime + dep(0, 15)),
+            destination("Depok", daytime + dep(23, 30)),
+            destination("Nambo", daytime + dep(22, 45)),
+        )
+
+        val destinations = lastTrains(listOf(bogor)).single().destinations
+
+        assertEquals(listOf("Nambo", "Depok", "Bogor"), destinations.map { it.boundFor })
+    }
+
+    @Test
     fun `a line that never stops has no last train`() {
         // Every hour round the clock: no overnight gap to find a service start in.
         val roundTheClock = line("TJ:1", destination("Blok M", (0 until 24).map { dep(it, 0) }))

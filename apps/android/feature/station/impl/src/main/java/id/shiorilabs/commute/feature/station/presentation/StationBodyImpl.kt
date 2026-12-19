@@ -11,6 +11,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.shiorilabs.commute.core.navigation.LocalNavigator
 import id.shiorilabs.commute.core.navigation.Route
+import id.shiorilabs.commute.core.type.OtwEnd
 import id.shiorilabs.commute.core.ui.network.rememberIsOffline
 import id.shiorilabs.commute.core.ui.time.rememberTimetableNow
 import javax.inject.Inject
@@ -24,7 +25,7 @@ class StationBodyImpl @Inject constructor() : StationBody {
         header: @Composable () -> Unit,
         innerPadding: PaddingValues,
         onOpenStation: (stationId: String) -> Unit,
-        onOtw: () -> Unit,
+        onOtw: (end: OtwEnd) -> Unit,
         onIsolateLine: (lineKey: String) -> Boolean,
         modifier: Modifier,
     ) {
@@ -49,6 +50,8 @@ class StationBodyImpl @Inject constructor() : StationBody {
                 offline = offline,
                 innerPadding = innerPadding,
                 header = header,
+                // The pin is in the action row, as on the web's hub page.
+                onToggleSave = viewModel::onToggleSave,
                 onRetry = viewModel::retry,
                 onOpenMaps = { station -> mapsUrl(station)?.let(uriHandler::openUri) },
                 onOtw = onOtw,
