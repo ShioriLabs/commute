@@ -39,7 +39,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -50,8 +49,8 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -69,6 +68,7 @@ import id.shiorilabs.commute.core.ui.components.TransferIcon
 import id.shiorilabs.commute.core.ui.ext.Foreground
 import id.shiorilabs.commute.core.ui.ext.foreground
 import id.shiorilabs.commute.core.ui.ext.parseHexColor
+import id.shiorilabs.commute.core.ui.ext.shadowMd
 import id.shiorilabs.commute.core.ui.ext.themedTint
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.theme.Amber100
@@ -93,9 +93,9 @@ import id.shiorilabs.commute.feature.journey.domain.CrossingVia
 import id.shiorilabs.commute.feature.journey.domain.Journey
 import id.shiorilabs.commute.feature.journey.domain.JourneyLeg
 import id.shiorilabs.commute.feature.journey.domain.LINE_COLOR_FALLBACK
+import id.shiorilabs.commute.feature.journey.domain.LeaveIn
 import id.shiorilabs.commute.feature.journey.domain.LegLine
 import id.shiorilabs.commute.feature.journey.domain.LegOption
-import id.shiorilabs.commute.feature.journey.domain.LeaveIn
 import id.shiorilabs.commute.feature.journey.domain.TileLead
 import id.shiorilabs.commute.feature.journey.domain.TimedLeg
 import id.shiorilabs.commute.feature.journey.domain.changeAt
@@ -414,7 +414,7 @@ private fun DepartureTile(
         modifier = Modifier
             .fillMaxHeight()
             .widthIn(min = 72.dp, max = 112.dp)
-            .then(if (option.selected) Modifier.shadow(6.dp, shape) else Modifier)
+            .then(if (option.selected) Modifier.shadowMd(shape) else Modifier)
             .clip(shape)
             .background(if (option.selected) tileColor else tileColor.themedTint(0.25f))
             .clickable(enabled = !blocked, role = Role.Button) { onPick(option.departure.tripId) }

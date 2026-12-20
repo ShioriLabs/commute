@@ -15,8 +15,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.AndroidExternalSurface
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,12 +28,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -54,36 +54,34 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.movableContentWithReceiverOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Path
-import kotlin.math.abs
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -111,6 +109,8 @@ import id.shiorilabs.commute.core.ui.components.CommuteIconButton
 import id.shiorilabs.commute.core.ui.components.LineRoundel
 import id.shiorilabs.commute.core.ui.components.ProblemPanel
 import id.shiorilabs.commute.core.ui.components.RoundelSize
+import id.shiorilabs.commute.core.ui.ext.shadowLg
+import id.shiorilabs.commute.core.ui.ext.shadowXl
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.morph.LocalNavAnimatedVisibilityScope
 import id.shiorilabs.commute.core.ui.morph.LocalSharedTransitionScope
@@ -130,15 +130,16 @@ import id.shiorilabs.commute.feature.map.R
 import id.shiorilabs.commute.feature.map.domain.BusMapLineInfo
 import id.shiorilabs.commute.feature.map.domain.MapData
 import id.shiorilabs.commute.feature.map.domain.MapLine
-import id.shiorilabs.commute.feature.map.domain.lineKeyOf
 import id.shiorilabs.commute.feature.map.domain.MapSelection
 import id.shiorilabs.commute.feature.map.domain.Viewport
 import id.shiorilabs.commute.feature.map.domain.approximateSpot
+import id.shiorilabs.commute.feature.map.domain.lineKeyOf
 import id.shiorilabs.commute.feature.station.presentation.StationSheet
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 
 /**
@@ -215,7 +216,7 @@ private fun BoxScope.MapChrome(
             .padding(top = innerPadding.calculateTopPadding() + 8.dp, end = 12.dp)
             .chromeEnter(0)
             .size(40.dp)
-            .shadow(2.dp, CircleShape)
+            .shadowLg(CircleShape)
             .background(MaterialTheme.colorScheme.surface, CircleShape),
     ) {
         Icon(
@@ -236,7 +237,7 @@ private fun BoxScope.MapChrome(
                     alpha = shown
                     fadeShadowsWhole()
                 }
-                .shadow(4.dp, CircleShape)
+                .shadowLg(CircleShape)
                 .background(MaterialTheme.colorScheme.surface, CircleShape)
                 .padding(horizontal = 16.dp, vertical = 9.dp),
             style = MaterialTheme.typography.titleMedium,
@@ -310,7 +311,7 @@ private fun MapButton(icon: androidx.compose.ui.graphics.vector.ImageVector, des
         onClick = onClick,
         modifier = modifier
             .size(44.dp)
-            .shadow(4.dp, CircleShape)
+            .shadowLg(CircleShape)
             .background(MaterialTheme.colorScheme.surface, CircleShape),
     ) {
         Icon(imageVector = icon, contentDescription = description, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurface)
@@ -325,7 +326,7 @@ private fun NorthButton(bearing: Float, onClick: () -> Unit, modifier: Modifier 
         onClick = onClick,
         modifier = modifier
             .size(44.dp)
-            .shadow(4.dp, CircleShape)
+            .shadowLg(CircleShape)
             .background(MaterialTheme.colorScheme.surface, CircleShape)
             .semantics { contentDescription = description },
     ) {
@@ -367,11 +368,11 @@ private fun Attribution(version: String, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier
             .widthIn(max = 320.dp)
-            .semantics { paneTitle = title },
+            .semantics { paneTitle = title }
+            .shadowXl(RoundedCornerShape(12.dp)),
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(1.dp, Slate200),
-        shadowElevation = 12.dp,
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(text = title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
@@ -781,7 +782,6 @@ private fun MapWithSheet(
             fullTop = topInset + SHEET_TOP_GAP,
             shape = RoundedCornerShape(topStart = SHEET_CORNER, topEnd = SHEET_CORNER),
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            shadowElevation = 8.dp,
         ) {
             when (val shown = selection) {
                 is MapSelection.Station -> key(shown.stationId) {
@@ -1129,10 +1129,10 @@ private fun StreetsLayer(
 @Composable
 private fun StreetsLinePill(line: BusMapLineInfo, onClose: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
-        modifier = modifier.widthIn(max = 360.dp),
+        modifier = modifier.widthIn(max = 360.dp)
+            .shadowLg(RoundedCornerShape(percent = 50)),
         shape = RoundedCornerShape(percent = 50),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        shadowElevation = 6.dp,
     ) {
         Row(
             modifier = Modifier.padding(start = 8.dp, top = 6.dp, end = 6.dp, bottom = 6.dp),
@@ -1160,11 +1160,11 @@ private fun StreetsAttribution(busMapCredit: String?, modifier: Modifier = Modif
     Surface(
         modifier = modifier
             .widthIn(max = 320.dp)
-            .semantics { paneTitle = title },
+            .semantics { paneTitle = title }
+            .shadowXl(RoundedCornerShape(12.dp)),
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(1.dp, Slate200),
-        shadowElevation = 12.dp,
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(text = title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
@@ -1178,10 +1178,10 @@ private fun StreetsAttribution(busMapCredit: String?, modifier: Modifier = Modif
 @Composable
 private fun PickPill(end: PairEnd, onCancel: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
-        modifier = modifier,
+        modifier = modifier
+            .shadowLg(RoundedCornerShape(percent = 50)),
         shape = RoundedCornerShape(percent = 50),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        shadowElevation = 6.dp,
     ) {
         Row(
             modifier = Modifier.padding(start = 20.dp, top = 6.dp, end = 8.dp, bottom = 6.dp),
@@ -1208,11 +1208,11 @@ private fun LineChooser(lines: List<MapLine>, onChoose: (lineKey: String) -> Uni
     Surface(
         modifier = modifier
             .widthIn(max = 320.dp)
-            .semantics { paneTitle = title },
+            .semantics { paneTitle = title }
+            .shadowXl(RoundedCornerShape(12.dp)),
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(1.dp, Slate200),
-        shadowElevation = 12.dp,
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
@@ -1613,7 +1613,6 @@ private fun HomeFeedSheet(
         fullTop = topInset + SHEET_TOP_GAP,
         shape = RoundedCornerShape(topStart = SHEET_CORNER, topEnd = SHEET_CORNER),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        shadowElevation = 8.dp,
         rest = screenHeight * HOME_REST_FRACTION.toFloat(),
         stops = stops,
         content = content,

@@ -24,7 +24,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -33,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import id.shiorilabs.commute.core.ui.ext.shadowLg
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 import id.shiorilabs.commute.feature.saved.R
@@ -93,7 +93,7 @@ internal fun RefreshNoticePill(
     val failed = notice is RefreshNotice.Failed
     Row(
         modifier = modifier
-            .shadow(6.dp, PillShape)
+            .shadowLg(PillShape)
             .background(MaterialTheme.colorScheme.inverseSurface, PillShape)
             .padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },

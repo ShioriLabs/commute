@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import id.shiorilabs.commute.core.ui.ext.shadow2xl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -180,7 +181,6 @@ internal fun MapSheet(
     fullTop: Dp,
     shape: Shape,
     color: Color,
-    shadowElevation: Dp,
     modifier: Modifier = Modifier,
     rest: Dp = peek,
     stops: Set<SheetStop> = DefaultStops,
@@ -209,6 +209,8 @@ internal fun MapSheet(
             .offset { IntOffset(0, state.offset.takeUnless { it.isNaN() }?.roundToInt() ?: hiddenPx.roundToInt()) }
             .fillMaxWidth()
             .height(height)
+            // The web's bottom sheet: shadow-2xl.
+            .shadow2xl(shape)
             .nestedScroll(connection)
             .draggable(
                 state = dragState,
@@ -217,7 +219,6 @@ internal fun MapSheet(
             ),
         shape = shape,
         color = color,
-        shadowElevation = shadowElevation,
         content = content,
     )
 }

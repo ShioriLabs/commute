@@ -10,10 +10,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import id.shiorilabs.commute.core.ui.ext.shadowLg
 import id.shiorilabs.commute.core.ui.ext.tint
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 
@@ -32,7 +32,7 @@ fun CommuteCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(8.dp, shape)
+            .shadowLg(shape)
             .clip(shape)
             .background(color),
         content = content,

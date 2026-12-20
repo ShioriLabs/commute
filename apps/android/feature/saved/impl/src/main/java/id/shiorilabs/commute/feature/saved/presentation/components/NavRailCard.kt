@@ -31,6 +31,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.shiorilabs.commute.core.ui.ext.shadow2xs
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.icons.KmtSun
 import id.shiorilabs.commute.core.ui.morph.NavCardFacePart
@@ -97,6 +98,7 @@ fun NavRailCard(
     Box(
         modifier = modifier
             .size(width = CardWidth, height = CardHeight)
+            .shadow2xs(MaterialTheme.shapes.medium)
             .clip(MaterialTheme.shapes.medium)
             .background(containerColor)
             .border(2.dp, borderColor, MaterialTheme.shapes.medium)

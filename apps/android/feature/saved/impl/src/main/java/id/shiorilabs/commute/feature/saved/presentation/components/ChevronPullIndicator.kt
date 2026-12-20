@@ -8,17 +8,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import id.shiorilabs.commute.core.ui.ext.shadowLg
 import id.shiorilabs.commute.feature.station.presentation.components.PidsChevronsProgress
 
 private val IndicatorShape = RoundedCornerShape(percent = 50)
-private val IndicatorElevation = 6.dp
 private val IndicatorWidth = 64.dp
 private val IndicatorHeight = 40.dp
 private val ChevronHeight = 12.dp
@@ -41,6 +45,8 @@ internal fun ChevronPullIndicator(
     modifier: Modifier = Modifier,
     threshold: Dp = PullToRefreshDefaults.PositionalThreshold,
 ) {
+    // Read through derivedStateOf, so a pull recomposes only when the shadow comes or goes.
+    val shown by remember(state) { derivedStateOf { state.distanceFraction > 0f } }
     Box(
         modifier = modifier
             // Hidden above its anchor line until pulled down past it, as Material's is.
@@ -51,15 +57,14 @@ internal fun ChevronPullIndicator(
             }
             .graphicsLayer {
                 val fraction = state.distanceFraction
-                val shown = fraction > 0f || isRefreshing
                 translationY = fraction * threshold.toPx() - size.height
                 val scale = MIN_SCALE + (1f - MIN_SCALE) * fraction.coerceIn(0f, 1f)
                 scaleX = scale
                 scaleY = scale
-                shadowElevation = if (shown) IndicatorElevation.toPx() else 0f
-                shape = IndicatorShape
-                clip = true
             }
+            // Faded out at rest, or it would show under the anchor line the pill hides above.
+            .shadowLg(IndicatorShape, alpha = if (shown || isRefreshing) 1f else 0f)
+            .clip(IndicatorShape)
             .background(MaterialTheme.colorScheme.surface, IndicatorShape)
             .size(width = IndicatorWidth, height = IndicatorHeight),
         contentAlignment = Alignment.Center,

@@ -494,3 +494,24 @@ decision here.
 54. **Tile and band tints in dark** use `themedTint`; the web has no dark
     recipe for them (see #1).
 55. **Walk-only recap line.** Dropped, as on the web.
+56. **Shadows ported mechanically.** Every shadow is now a Tailwind v4
+    level from `core/ui/ext/TailwindShadow.kt` (`shadow2xs` to
+    `shadow2xl`), layer for layer at Tailwind's offsets, spreads and inks.
+    Each layer is drawn on the canvas as CSS draws it (grown by the
+    spread, dropped, blurred, clipped out under the shape), not with
+    Compose's `dropShadow`: that renders into a bitmap padded by only the
+    blur radius, so every shadow ends in a hard cut, which the user saw
+    under the connected groups. Only the blur is converted: CSS blur b is
+    σ = b/2, Skia's mask blur σ = 0.577 r + 0.5 in pixels, so
+    `skiaBlurRadius` solves for r per screen density. Copying b straight
+    in blurred 50–65 % wider, the heavy halo the user saw (2026-12-20). Where the web has a shadow, Android
+    takes the same level; the swap buttons and settings segment take
+    `shadow-sm`, the selected tile `shadow-md`, the map's popovers and
+    route chip `shadow-xl`, the map sheets `shadow-2xl`. Android-only
+    shadows take the nearest level, `shadow-lg`: the home pills, the
+    pull chevron, the map's pick and line pills, layer picker and debug
+    panels. The home nav cards gain the web's `shadow-2xs`, which they
+    lacked. Open: the picker and settings sheets lack the web's
+    `shadow-2xl`, because M3's `ModalBottomSheet` applies the caller's
+    modifier before its drag offset and hides the inner sheet's
+    `shadowElevation`, so a drawn shadow would not follow the sheet.

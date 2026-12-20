@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import id.shiorilabs.commute.core.ui.ext.shadowLg
 import id.shiorilabs.commute.feature.map.R
 
 /**
@@ -42,10 +43,10 @@ internal fun LayerPicker(
 ) {
     val title = stringResource(R.string.map_layers_title)
     Surface(
-        modifier = modifier.width(LAYER_CARD_WIDTH).semantics { paneTitle = title },
+        modifier = modifier.width(LAYER_CARD_WIDTH).semantics { paneTitle = title }
+            .shadowLg(RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        shadowElevation = 12.dp,
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(text = title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)

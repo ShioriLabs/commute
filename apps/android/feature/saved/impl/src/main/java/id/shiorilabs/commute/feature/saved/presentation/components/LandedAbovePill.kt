@@ -20,13 +20,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import id.shiorilabs.commute.core.ui.ext.shadowLg
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 
@@ -53,7 +53,7 @@ internal fun LandedAbovePill(
         Row(
             modifier = Modifier
                 .padding(horizontal = 16.dp)
-                .shadow(6.dp, PillShape)
+                .shadowLg(PillShape)
                 .clip(PillShape)
                 .background(MaterialTheme.colorScheme.inverseSurface)
                 .clickable(onClick = onClick)

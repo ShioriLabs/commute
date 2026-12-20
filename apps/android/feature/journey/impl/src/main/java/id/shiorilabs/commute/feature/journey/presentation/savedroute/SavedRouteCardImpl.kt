@@ -14,7 +14,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -35,6 +34,7 @@ import id.shiorilabs.commute.core.type.UIState
 import id.shiorilabs.commute.core.type.isOffline
 import id.shiorilabs.commute.core.ui.components.ProblemPanel
 import id.shiorilabs.commute.core.ui.components.SkeletonBlock
+import id.shiorilabs.commute.core.ui.ext.shadowLg
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 import id.shiorilabs.commute.core.ui.startup.HoldStartupWhile
 import id.shiorilabs.commute.core.ui.theme.Slate600
@@ -180,7 +180,7 @@ private fun RouteBoard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(8.dp, shape)
+            .shadowLg(shape)
             .clip(shape)
             .background(Stone100),
     ) {

@@ -19,9 +19,9 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -52,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.shiorilabs.commute.core.ui.components.CommuteBottomSheet
+import id.shiorilabs.commute.core.ui.ext.shadowSm
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 import id.shiorilabs.commute.core.ui.theme.LocalDarkTheme
@@ -62,7 +62,6 @@ import id.shiorilabs.commute.core.ui.theme.Rose100
 import id.shiorilabs.commute.core.ui.theme.Rose50
 import id.shiorilabs.commute.core.ui.theme.Slate600
 import id.shiorilabs.commute.core.ui.theme.TABULAR
-import id.shiorilabs.commute.core.ui.theme.Stone100 as Stone100Solid
 import id.shiorilabs.commute.feature.journey.R
 import id.shiorilabs.commute.feature.journey.domain.Departure
 import id.shiorilabs.commute.feature.journey.domain.JourneyCriteria
@@ -71,6 +70,7 @@ import id.shiorilabs.commute.feature.journey.domain.PaymentMethod
 import id.shiorilabs.commute.feature.journey.domain.WalkingSpeed
 import id.shiorilabs.commute.feature.journey.domain.formatDepartureLabel
 import id.shiorilabs.commute.feature.journey.presentation.JourneyPreviewData
+import id.shiorilabs.commute.core.ui.theme.Stone100 as Stone100Solid
 import java.time.Instant
 
 /** Which criteria sheet is up: one union, so the two can never both be open. */
@@ -426,7 +426,7 @@ private fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect:
                 text = label,
                 modifier = Modifier
                     .weight(1f)
-                    .then(if (isSelected) Modifier.shadow(1.dp, shape) else Modifier)
+                    .then(if (isSelected) Modifier.shadowSm(shape) else Modifier)
                     .clip(shape)
                     .background(if (isSelected) thumb else Color.Transparent)
                     .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(value) }

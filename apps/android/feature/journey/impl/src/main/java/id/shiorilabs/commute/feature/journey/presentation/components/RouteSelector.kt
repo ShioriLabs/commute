@@ -35,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
@@ -67,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.zIndex
+import id.shiorilabs.commute.core.ui.ext.shadowSm
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.theme.PageGround
 import id.shiorilabs.commute.core.ui.theme.Paper
@@ -370,7 +370,7 @@ private fun CardBody(
             ) {
                 Box(
                     modifier = Modifier
-                        .shadow(1.dp, CircleShape)
+                        .shadowSm(CircleShape)
                         .background(Paper, CircleShape)
                         .border(2.dp, divider, CircleShape)
                         .clip(CircleShape)

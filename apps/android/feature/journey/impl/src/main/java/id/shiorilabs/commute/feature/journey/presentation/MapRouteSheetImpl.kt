@@ -1,5 +1,6 @@
 package id.shiorilabs.commute.feature.journey.presentation
 
+import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,11 +36,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import android.content.Intent
 import id.shiorilabs.commute.core.navigation.LocalNavigator
 import id.shiorilabs.commute.core.navigation.Route
 import id.shiorilabs.commute.core.time.JAKARTA
 import id.shiorilabs.commute.core.ui.components.CommuteCloseButton
+import id.shiorilabs.commute.core.ui.ext.shadowXl
 import id.shiorilabs.commute.core.ui.theme.Slate500
 import id.shiorilabs.commute.core.ui.time.rememberJakartaNow
 import id.shiorilabs.commute.feature.card.api.CardFareCheck
@@ -251,10 +252,10 @@ class MapRouteSheetImpl @Inject constructor(private val cardFareCheck: CardFareC
     override fun Chip(shown: MapRouteShown, onOpen: () -> Unit, onClear: () -> Unit, modifier: Modifier) {
         val openDescription = stringResource(R.string.journey_map_chip_open)
         Surface(
-            modifier = modifier,
+            modifier = modifier
+                .shadowXl(RoundedCornerShape(percent = 50)),
             shape = RoundedCornerShape(percent = 50),
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            shadowElevation = 6.dp,
         ) {
             Row(
                 modifier = Modifier.padding(start = 20.dp, end = 8.dp),

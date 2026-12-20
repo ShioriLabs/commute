@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import id.shiorilabs.commute.core.ui.ext.shadowLg
 import id.shiorilabs.commute.core.ui.frost.FrostTuning
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import kotlinx.coroutines.launch
@@ -65,8 +66,7 @@ fun BoxScope.FrostTunerOverlay(
                 shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
                 tonalElevation = 6.dp,
-                shadowElevation = 6.dp,
-                modifier = Modifier.fillMaxWidth(0.86f),
+                modifier = Modifier.fillMaxWidth(0.86f).shadowLg(MaterialTheme.shapes.large),
             ) {
                 Column(
                     modifier = Modifier

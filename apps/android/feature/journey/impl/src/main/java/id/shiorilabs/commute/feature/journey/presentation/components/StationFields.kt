@@ -1,10 +1,5 @@
 package id.shiorilabs.commute.feature.journey.presentation.components
 
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.sp
-import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
-import id.shiorilabs.commute.core.ui.theme.PageGround
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -26,32 +22,36 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import id.shiorilabs.commute.core.ui.components.LineRoundel
 import id.shiorilabs.commute.core.ui.components.RoundelSize
+import id.shiorilabs.commute.core.ui.ext.shadowSm
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
+import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
+import id.shiorilabs.commute.core.ui.theme.PageGround
+import id.shiorilabs.commute.core.ui.theme.Paper
 import id.shiorilabs.commute.core.ui.theme.Slate300
 import id.shiorilabs.commute.core.ui.theme.Slate400
 import id.shiorilabs.commute.core.ui.theme.Slate500
 import id.shiorilabs.commute.feature.journey.R
+import id.shiorilabs.commute.feature.journey.domain.JourneyCriteria
+import id.shiorilabs.commute.feature.journey.domain.PairEnd
 import id.shiorilabs.commute.feature.journey.presentation.JourneyPreviewData
 import id.shiorilabs.commute.feature.journey.presentation.PairEndpoint
 import id.shiorilabs.commute.feature.search.domain.SearchLine
-import kotlin.math.pow
-import androidx.compose.foundation.shape.RoundedCornerShape
-import id.shiorilabs.commute.core.ui.theme.Paper
-import id.shiorilabs.commute.feature.journey.domain.JourneyCriteria
-import id.shiorilabs.commute.feature.journey.domain.PairEnd
 import java.time.Instant
+import kotlin.math.pow
 
 /** The label column's width in the label's own ems: 32 dp at the default 14 sp. */
 internal const val LABEL_WIDTH_EM = 32f / 14f
@@ -115,7 +115,7 @@ internal fun FareFields(
                     .align(Alignment.CenterEnd)
                     .padding(end = 8.dp)
                     .zIndex(1f)
-                    .shadow(1.dp, CircleShape)
+                    .shadowSm(CircleShape)
                     .background(Paper, CircleShape)
                     .border(2.dp, RowDivider, CircleShape)
                     .clip(CircleShape)
