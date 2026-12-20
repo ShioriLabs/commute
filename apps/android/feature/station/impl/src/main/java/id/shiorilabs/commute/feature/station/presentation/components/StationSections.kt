@@ -1,6 +1,7 @@
 package id.shiorilabs.commute.feature.station.presentation.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -102,15 +103,17 @@ fun AmenityList(
             )
             return@Column
         }
-        // grid grid-cols-2 gap-px mt-4 rounded-xl overflow-hidden border border-slate-200 bg-slate-200
-        val shape = RoundedCornerShape(12.dp)
+        // grid grid-cols-2 gap-px mt-4 rounded-xl overflow-hidden border border-slate-200 bg-slate-200:
+        // the border on the 12dp curve, and inside it overflow-hidden clips the tiles to the padding
+        // edge's curve, 12 less the border's 1, so their square corners never cover the border.
         Column(
             modifier = Modifier
                 .padding(top = 16.dp)
                 .fillMaxWidth()
-                .clip(shape)
-                .background(Slate200)
-                .padding(1.dp),
+                .border(1.dp, Slate200, RoundedCornerShape(12.dp))
+                .padding(1.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(Slate200),
             verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             groups.chunked(2).forEach { row ->
