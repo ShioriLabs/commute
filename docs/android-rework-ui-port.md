@@ -2,7 +2,8 @@
 
 **Status:** in progress on `feature/android-app`. Settings done (3a93b03a),
 P0 foundations done (09ff8f74), P1 home feed done (51db221f), P2 station page
-done (e5ebbe0a), P3 timetable built (awaiting commit), P4–P8 to go. Companion to `android-app.md`.
+done (e5ebbe0a), P3 timetable done (e22be306), P4 line and hub pages built
+(awaiting commit), P5–P8 to go. Companion to `android-app.md`.
 
 ## Context
 
@@ -171,7 +172,7 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
   - The map sheet keeps `StationHeader` (open page + close) until P7; its pin
     moved into the action row.
 
-### P3 · Timetable page — built, awaiting commit
+### P3 · Timetable page — done (e22be306)
 
 - **Web sources:** `routes/timetable.tsx`, `timetable-content/index.tsx`.
 - Direction tabs named by `directionName`.
@@ -194,7 +195,7 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
     `TimetableSections.kt` and its test are deleted; the baseline profile
     taps the second tab instead of the filter.
 
-### P4 · Line page and hub page
+### P4 · Line page and hub page — built, awaiting commit
 
 - **Line page:**
   - Header band from `lineHeaderTint`, with the summary "A – B".
@@ -203,6 +204,34 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
 - **Hub page:**
   - Operator tiles inline with the title, with Arah pills below them.
   - The last side picked is remembered per operator.
+- **Outcome:**
+  - Line page: `PageHeaderScaffold` + `PageTitleBlock` with the MD roundel as
+    eyebrow, the operator, then the "A – B" summary; SM roundel in the compact
+    bar. A skeleton title until the line loads, as the web's
+    `isLoading={!detail}`.
+  - Strip: the web's line-strip geometry (rail 10 dp, TJ 14 dp, 52 dp gutter,
+    32 dp nodes with the line letter over the number, an 8 dp dot on TJ),
+    top-aligned rows, names wrapping. Transfers: rail roundels open their
+    line, TJ sorted and capped at 3 (2 in a loop) with "+N", not tappable.
+    Each roundel keeps the web's 29.6 px list-item height (a 24 px roundel on
+    a text baseline), so rows space as on the web.
+  - Branch ramp ("arah X" pill, the rail running on behind it) and the loop
+    ring with its two-column cells, as the web's `BranchRamp` and
+    `LoopSection`. The strip's skeleton is the web's.
+  - `LineStrip`: tails drop stops already on the trunk, and an empty tail
+    goes (TJ 1's tail is now ASEAN alone); a stop is emphasised for a rail
+    transfer, not for TJ alone. Tests ported.
+  - Hub page: operator groups (mode icon + uppercase operator, a stone box of
+    rows: name, sponsor, SM roundels, chevron); mode glyphs in the compact
+    bar. A place hub's page is the member station's page under the hub's own
+    title block (tiles, pills, the member's roundels), through the new
+    `StationBody.Page` + `StationPageHeader`.
+  - `RoundelList` / `StationRoundels` moved to station/api so the hub shares
+    the station header's roundel deck.
+  - Checked side by side at 412 px against the local API: Lin Bogor (rows,
+    transfers, Nambo ramp), Lin Cikarang (loop), Dukuh Atas, Pancoran (place
+    hub). TJ corridor strips are reached only from the map; not checked on
+    device.
 
 ### P5 · Temukan (search)
 
@@ -276,8 +305,10 @@ decision here.
    Vulkan shader is real renderer work.
 8. **"Buka di Google Maps"** is a maps.google.com URL on the web; Android may
    use a `geo:` intent today.
-9. **TJ line pages.** If the web now has them (a70a0501), Android's TJ roundels
-   become links.
+9. **TJ line pages.** Settled in P4: the web has the page but still never
+   links it from line cards, Integrasi, strip transfers or the line sheet's
+   exit link (only the map's line sheet opens one), so Android's TJ links
+   stay off.
 10. **The map-home prototype (Experimental)** reuses home cards and map
     sheets, so it inherits these changes. Its own layout stays.
 11. **Header bar edge.** The web's page header bar has a `border-b
@@ -336,3 +367,23 @@ decision here.
 31. **"Data lama" notice.** Android also shows its outdated-board notice
     (with age) on the timetable and station pages; the web only has the
     offline one. Kept from before the port.
+32. **Line page needs the new API.** The line detail's `transferLines` is
+    required in the generated model since P0, and production's
+    `/lines/{op}/{code}` doesn't send it yet, so the line page shows an error
+    against production until the API is deployed. The web tolerates its
+    absence (`?? []`). Either deploy the API first or decode it leniently.
+33. **Line error title.** Android's own "Gagal Memuat Data" is dropped; the
+    error state uses the shared default "Gagal Memuat Jadwal", as the web.
+34. **Hub error and extras.** On error the web keeps the skeleton forever;
+    Android keeps its problem panel with retry, the offline banner, and
+    "Laporkan masalah" at the end.
+35. **Line offline/outdated banner** above the strip is Android-only; kept.
+36. **Line and hub loading title** keep the name opened with, as #22.
+37. **Map line and hub sheets** keep interim headers until P7 (the line
+    sheet's header now carries the web's pane header content).
+38. **Place hub per member.** Switching operator rebuilds the page scaffold
+    (keyed by member), so the scroll goes back to the top.
+39. **Hub row dividers in dark** use `PageGround`, the web's white, mirrored.
+40. **Board destinations wrap.** The web's full board truncates a long
+    destination ("Dukuh Atas Bank Syariah Indone…"); Android wraps it, under
+    the keep-sponsor-names-whole rule. Seen on Pancoran's Lin Cibubur card.

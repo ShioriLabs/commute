@@ -48,6 +48,7 @@ class HubSheetImpl @Inject constructor(
                 offline = offline,
                 initialMemberId = initialMemberId,
                 stationBody = stationBody,
+                sheet = true,
                 onClose = onClose,
                 onRetry = viewModel::retry,
                 onOpenStation = { member -> onOpenStation(member.id) },

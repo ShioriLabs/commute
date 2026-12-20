@@ -43,6 +43,7 @@ class LineSheetImpl @Inject constructor() : LineSheet {
                 offline = offline,
                 placeholderTitle = title,
                 placeholderColor = colorCode,
+                sheet = true,
                 onClose = onClose,
                 onBack = onBack,
                 onOpenPage = onOpenPage,

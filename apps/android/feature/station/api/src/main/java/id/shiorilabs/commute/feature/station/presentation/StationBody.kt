@@ -1,9 +1,12 @@
 package id.shiorilabs.commute.feature.station.presentation
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import id.shiorilabs.commute.core.type.OtwEnd
+import id.shiorilabs.commute.core.ui.components.PageHeaderState
 
 /**
  * A station's page under a header of the caller's own, the web's StationContent inside a hub's
@@ -28,4 +31,33 @@ interface StationBody {
         onIsolateLine: (lineKey: String) -> Boolean,
         modifier: Modifier,
     )
+
+    /**
+     * Station [stationId]'s content as the body of a hub's own page (the web's `routes/hub.tsx`):
+     * [header]'s large title as the list's first row, and its compact bar fading in over the list.
+     */
+    @Composable
+    fun Page(
+        stationId: String,
+        header: StationPageHeader,
+        innerPadding: PaddingValues,
+        onOpenStation: (stationId: String) -> Unit,
+        onOtw: (end: OtwEnd) -> Unit,
+        onIsolateLine: (lineKey: String) -> Boolean,
+        modifier: Modifier,
+    )
 }
+
+/**
+ * A page header of the caller's own over a station's content: what `PageHeaderScaffold` needs, and
+ * [titleBlock], a `PageTitleBlock` given the scaffold's state and the top padding that clears the
+ * status bar.
+ */
+class StationPageHeader(
+    val tints: List<String>,
+    val title: String?,
+    val closeLabel: String,
+    val onClose: () -> Unit,
+    val compactExtra: (@Composable RowScope.() -> Unit)?,
+    val titleBlock: @Composable (state: PageHeaderState, topPadding: Dp) -> Unit,
+)

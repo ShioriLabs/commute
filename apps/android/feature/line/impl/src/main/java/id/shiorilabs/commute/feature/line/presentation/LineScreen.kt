@@ -1,39 +1,47 @@
 package id.shiorilabs.commute.feature.line.presentation
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.chrisbanes.haze.hazeSource
+import id.shiorilabs.commute.core.constants.OPERATOR_NAMES
 import id.shiorilabs.commute.core.navigation.LocalNavigator
 import id.shiorilabs.commute.core.navigation.Route
 import id.shiorilabs.commute.core.type.UIState
 import id.shiorilabs.commute.core.type.isOffline
+import id.shiorilabs.commute.core.ui.components.LineRoundel
 import id.shiorilabs.commute.core.ui.components.LoadProblem
 import id.shiorilabs.commute.core.ui.components.LoadProblemState
 import id.shiorilabs.commute.core.ui.components.NoticeBanner
-import id.shiorilabs.commute.core.ui.components.SkeletonBlock
+import id.shiorilabs.commute.core.ui.components.PageHeaderScaffold
+import id.shiorilabs.commute.core.ui.components.PageTitleBlock
+import id.shiorilabs.commute.core.ui.components.RoundelSize
+import id.shiorilabs.commute.core.ui.components.TitleSkeletonShape
+import id.shiorilabs.commute.core.ui.components.rememberPageHeaderState
 import id.shiorilabs.commute.core.ui.frost.FrostedHeaderPage
 import id.shiorilabs.commute.core.ui.network.rememberIsOffline
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
+import id.shiorilabs.commute.core.ui.theme.PageGround
+import id.shiorilabs.commute.core.ui.theme.Slate600
+import id.shiorilabs.commute.core.ui.theme.Slate700
 import id.shiorilabs.commute.core.ui.time.updatedAgoText
 import id.shiorilabs.commute.feature.line.R
 import id.shiorilabs.commute.feature.line.domain.LineDetail
@@ -41,21 +49,20 @@ import id.shiorilabs.commute.feature.line.domain.LineSegment
 import id.shiorilabs.commute.feature.line.domain.LineStop
 import id.shiorilabs.commute.feature.line.domain.SegmentKind
 import id.shiorilabs.commute.feature.line.domain.lineStrip
+import id.shiorilabs.commute.feature.line.domain.lineSummary
+import id.shiorilabs.commute.feature.line.domain.lineTitle
 import id.shiorilabs.commute.feature.line.presentation.components.LineHeader
+import id.shiorilabs.commute.feature.line.presentation.components.LineStripSkeleton
 import id.shiorilabs.commute.feature.line.presentation.components.LineStripView
 import id.shiorilabs.commute.feature.station.domain.LineInfo
-
-/** The page is white, as on the web, like the station page. */
-private val LineBackground: Color
-    @Composable get() = MaterialTheme.colorScheme.surfaceContainerLowest
 
 /** The web's `max-w-md`, which the strip and its skeleton are centred in. */
 private val ContentMaxWidth = 448.dp
 
 /**
- * A line's page, the web's `/lines/{operator}/{lineCode}`: its roundel and name, then its stations
- * down a rail in its colour. While the line loads, [placeholderTitle] and [placeholderColor] (what
- * the opener showed of it) stand in for the header.
+ * A line's page, the web's `/lines/{operator}/{lineCode}`: its roundel, name and ends as the page's
+ * tinted title, then its stations down a rail in its colour. While the line loads,
+ * [placeholderTitle] and [placeholderColor] (what the opener showed of it) stand in for the title.
  */
 @Composable
 fun LineScreen(
@@ -90,7 +97,13 @@ fun LineScreen(
     )
 }
 
-/** The line page itself, for [LineScreen] and the map's sheet ([LineSheetImpl]). */
+/**
+ * The line page itself, for [LineScreen] and, with [sheet], the map's sheet ([LineSheetImpl]).
+ *
+ * The page wears the web's `PageHeader`: a tinted large title that scrolls away with the strip, and
+ * a compact bar with the name and X fading in over it. The sheet keeps a header of its own floating
+ * over the list ([onBack], [onOpenPage]).
+ */
 @Composable
 internal fun LineContent(
     state: LineUiState,
@@ -100,6 +113,7 @@ internal fun LineContent(
     offline: Boolean = false,
     placeholderTitle: String? = null,
     placeholderColor: String? = null,
+    sheet: Boolean = false,
     onClose: () -> Unit = {},
     /** In the map's sheet, opened from a station's: back to it. */
     onBack: (() -> Unit)? = null,
@@ -110,8 +124,15 @@ internal fun LineContent(
     onOpenStation: (LineStop) -> Unit = {},
     onOpenLine: (LineInfo) -> Unit = {},
 ) {
+    val body: LazyListScope.() -> Unit = {
+        lineBody(state, offline, onRetry, onShowBranch, onOpenStation, onOpenLine)
+    }
+    if (!sheet) {
+        LinePage(state, operator, lineCode, innerPadding, placeholderTitle, placeholderColor, onClose, body)
+        return
+    }
     FrostedHeaderPage(
-        surfaceColor = LineBackground,
+        surfaceColor = PageGround,
         header = {
             LineHeader(
                 line = state.line,
@@ -131,90 +152,144 @@ internal fun LineContent(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(hazeState),
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                top = headerHeight + 8.dp,
-                end = 16.dp,
-                bottom = innerPadding.calculateBottomPadding() + 48.dp,
-            ),
+            contentPadding = PaddingValues(top = headerHeight, bottom = innerPadding.calculateBottomPadding()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            content = body,
+        )
+    }
+}
+
+/**
+ * The standalone page (the web's `routes/line.tsx`): [PageTitleBlock] as the list's first row, the
+ * line's MD roundel over its name, its operator and ends under it, tinted in its colour; the compact
+ * bar carries its SM roundel after the name.
+ */
+@Composable
+private fun LinePage(
+    state: LineUiState,
+    operator: String,
+    lineCode: String,
+    innerPadding: PaddingValues,
+    placeholderTitle: String?,
+    placeholderColor: String?,
+    onClose: () -> Unit,
+    body: LazyListScope.() -> Unit,
+) {
+    val loaded = (state.line as? UIState.Success)?.data
+    val placeholder = state.line !is UIState.Error
+    val name = loaded?.name ?: placeholderTitle?.takeIf { placeholder }
+    val color = loaded?.colorCode ?: placeholderColor?.takeIf { placeholder }
+    val title = name?.let { lineTitle(loaded?.operator ?: operator, it, loaded?.lineCode ?: lineCode) }
+    val code = loaded?.lineCode ?: lineCode
+    val tints = remember(color) { listOfNotNull(color) }
+    val summary = remember(loaded) { loaded?.let(::lineSummary) }
+    val topInset = innerPadding.calculateTopPadding()
+    val headerState = rememberPageHeaderState()
+
+    PageHeaderScaffold(
+        state = headerState,
+        tints = tints,
+        title = title,
+        onClose = onClose,
+        closeLabel = stringResource(R.string.line_close_description),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(PageGround),
+        topInset = topInset,
+        compactExtra = color?.let { { LineRoundel(code = code, color = it, operator = operator, size = RoundelSize.SM) } },
+    ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            when (val line = state.line) {
-                is UIState.Idle, is UIState.Loading -> item(key = "loading") { StripSkeleton() }
-
-                // The web's empty state, titled for a line rather than a schedule when it failed.
-                is UIState.Error -> item(key = "failed") {
-                    val problem = if (offline || line.isOffline()) LoadProblem.OFFLINE else LoadProblem.ERROR
-                    LoadProblemState(
-                        problem = problem,
-                        onRetry = onRetry,
-                        title = if (problem == LoadProblem.ERROR) stringResource(R.string.line_failed_title) else null,
-                    )
-                }
-
-                is UIState.Success -> {
-                    // Over a line loaded before the connection went, or one that couldn't be
-                    // refreshed when it was due: either way, how old it is.
-                    if (offline || state.isOutdated) {
-                        item(key = "offline-banner") {
-                            NoticeBanner(
-                                message = stringResource(
-                                    if (offline) R.string.line_offline_banner else R.string.line_outdated_banner,
-                                ),
-                                detail = state.updatedAt?.let { updatedAgoText(it) },
-                                modifier = Modifier
-                                    .widthIn(max = ContentMaxWidth)
-                                    .padding(bottom = 16.dp),
+            item(key = "title") {
+                PageTitleBlock(
+                    tints = tints,
+                    // As the web's `isLoading={!detail}`: a line that failed keeps the skeleton.
+                    isLoading = title == null,
+                    title = title,
+                    state = headerState,
+                    skeleton = TitleSkeletonShape(roundels = 1, lines = 2),
+                    topPadding = topInset + 32.dp,
+                    eyebrow = color?.let { { LineRoundel(code = code, color = it, operator = operator, size = RoundelSize.MD) } },
+                    children = {
+                        Text(
+                            text = loaded?.operatorName ?: OPERATOR_NAMES[operator] ?: operator,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                            fontWeight = FontWeight.SemiBold,
+                            color = Slate600,
+                        )
+                        if (summary != null) {
+                            Text(
+                                text = summary,
+                                modifier = Modifier.padding(top = 4.dp),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                                fontWeight = FontWeight.SemiBold,
+                                color = Slate700,
                             )
                         }
-                    }
-                    val strip = state.strip ?: return@LazyColumn
-                    // One item: the loop's ring is drawn under the junction's row, which only
-                    // siblings in one layout can arrange.
-                    item(key = "strip") {
-                        LineStripView(
-                            strip = strip,
-                            colorCode = line.data.colorCode,
-                            operator = line.data.operator,
-                            lines = state.lines,
-                            onOpenStation = onOpenStation,
-                            onOpenLine = onOpenLine,
-                            onShowBranch = onShowBranch,
-                        )
-                    }
+                    },
+                )
+            }
+            body()
+        }
+    }
+}
+
+/** Under the title: px-4 py-6 pb-12, the strip or its skeleton, or what went wrong. */
+private fun LazyListScope.lineBody(
+    state: LineUiState,
+    offline: Boolean,
+    onRetry: () -> Unit,
+    onShowBranch: (Int) -> Unit,
+    onOpenStation: (LineStop) -> Unit,
+    onOpenLine: (LineInfo) -> Unit,
+) {
+    val padding = Modifier.padding(start = 16.dp, top = 24.dp, end = 16.dp, bottom = 48.dp)
+    when (val line = state.line) {
+        is UIState.Idle, is UIState.Loading -> item(key = "loading") { LineStripSkeleton(padding) }
+
+        is UIState.Error -> item(key = "failed") {
+            LoadProblemState(
+                problem = if (offline || line.isOffline()) LoadProblem.OFFLINE else LoadProblem.ERROR,
+                onRetry = onRetry,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
+
+        is UIState.Success -> {
+            // Over a line loaded before the connection went, or one that couldn't be refreshed when
+            // it was due: either way, how old it is.
+            if (offline || state.isOutdated) {
+                item(key = "offline-banner") {
+                    NoticeBanner(
+                        message = stringResource(if (offline) R.string.line_offline_banner else R.string.line_outdated_banner),
+                        detail = state.updatedAt?.let { updatedAgoText(it) },
+                        modifier = Modifier
+                            .padding(start = 16.dp, top = 16.dp, end = 16.dp)
+                            .widthIn(max = ContentMaxWidth),
+                    )
                 }
+            }
+            val strip = state.strip ?: return
+            // One item: the loop's ring is drawn under the junction's row, which only siblings in
+            // one layout can arrange.
+            item(key = "strip") {
+                LineStripView(
+                    strip = strip,
+                    colorCode = line.data.colorCode,
+                    operator = line.data.operator,
+                    lines = state.lines,
+                    onOpenStation = onOpenStation,
+                    onOpenLine = onOpenLine,
+                    onShowBranch = onShowBranch,
+                    modifier = padding,
+                )
             }
         }
     }
 }
-
-/** The web's loading strip: a pill, then eight bars. */
-@Composable
-private fun StripSkeleton() {
-    Column(
-        modifier = Modifier
-            .widthIn(max = ContentMaxWidth)
-            .fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        SkeletonBlock(
-            modifier = Modifier
-                .width(160.dp)
-                .height(28.dp),
-            shape = CircleShape,
-        )
-        repeat(SKELETON_BARS) {
-            SkeletonBlock(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(40.dp),
-            )
-        }
-    }
-}
-
-private const val SKELETON_BARS = 8
-
 
 private val previewLine = LineDetail(
     operator = "KCI",

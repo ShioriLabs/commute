@@ -52,14 +52,15 @@ class LineStripTest {
         assertEquals(StripRow.Stop(stops.last().station, NodeKind.TERMINUS, RailCap.END), stops.last())
         val middle = stops.drop(1).dropLast(1)
         assertTrue(middle.all { it.railCap == null })
-        assertTrue(middle.all { it.kind == if (it.station.isInterchange) NodeKind.INTERCHANGE else NodeKind.REGULAR })
+        assertTrue(middle.all { it.kind == if (hasRailTransfer(it.station)) NodeKind.INTERCHANGE else NodeKind.REGULAR })
     }
 
     @Test
     fun `a single tail just carries on, and ramps joining mid-trunk are left out`() {
         val strip = lineStrip(line("line_tj_1.json"))
 
-        assertEquals(22 + 2, strip.stops.size)
+        // Its tail's second stop, Masjid Agung, is back on the trunk, so only ASEAN carries on.
+        assertEquals(22 + 1, strip.stops.size)
         assertTrue(strip.ramps.isEmpty())
         assertTrue(strip.stops.none { it.kind == NodeKind.JUNCTION })
         assertEquals(NodeKind.TERMINUS, strip.stops.last().kind)
@@ -89,6 +90,51 @@ class LineStripTest {
         val loop = foldLoop(listOf(a, b, c))
 
         assertEquals(listOf(LoopRow(a, null), LoopRow(b, c)), loop.rows)
+    }
+
+    @Test
+    fun `a tail's stops already on the trunk are left out, and a tail left empty goes`() {
+        fun stop(code: String) = LineStop("TJ-$code", code, code, "1-$code", false, emptyList())
+        val (a, b, c, d) = listOf("A", "B", "C", "D").map(::stop)
+        val detail = LineDetail(
+            operator = "TJ",
+            operatorName = "TransJakarta",
+            name = "A - C",
+            lineCode = "1",
+            colorCode = "#000000",
+            segments = listOf(
+                LineSegment(SegmentKind.TRUNK, null, listOf(a, b, c)),
+                LineSegment(SegmentKind.CONTINUATION, "C", listOf(b, d)),
+                LineSegment(SegmentKind.RAMP, "C", listOf(a)),
+            ),
+        )
+
+        val strip = lineStrip(detail)
+
+        assertEquals(listOf("A", "B", "C", "D"), strip.stops.map { it.station.code })
+        assertTrue(strip.ramps.isEmpty())
+    }
+
+    @Test
+    fun `a stop is emphasised for a rail transfer, not for TJ alone`() {
+        fun stop(code: String, others: List<String>, transfers: List<String>) =
+            LineStop("KCI-$code", code, code, "B$code", false, others, transfers)
+        val tj = stop("X", emptyList(), listOf("TJ:1"))
+        val mrt = stop("Y", emptyList(), listOf("MRTJ:M"))
+        val detail = LineDetail(
+            operator = "KCI",
+            operatorName = "Commuter Line",
+            name = "Lin X",
+            lineCode = "X",
+            colorCode = "#000000",
+            segments = listOf(
+                LineSegment(SegmentKind.TRUNK, null, listOf(stop("A", emptyList(), emptyList()), tj, mrt, stop("B", emptyList(), emptyList()))),
+            ),
+        )
+
+        val kinds = lineStrip(detail).stops.map { it.kind }
+
+        assertEquals(listOf(NodeKind.TERMINUS, NodeKind.REGULAR, NodeKind.INTERCHANGE, NodeKind.TERMINUS), kinds)
     }
 
     @Test

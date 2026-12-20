@@ -191,8 +191,10 @@ internal fun StationContent(
     onOpenLine: (lineKey: String) -> Unit = {},
     /** A line card's name tapped: its page, or in the map's sheet the line isolated on the map. */
     onOpenLineCard: (lineKey: String) -> Unit = onOpenLine,
-    /** Stands in for the station's own header, as under a hub's title ([StationBodyImpl]). */
+    /** Stands in for the station's own header, as under a hub's title in the map's sheet ([StationBodyImpl]). */
     header: (@Composable () -> Unit)? = null,
+    /** A hub page's own title and bar in place of the station's ([StationBodyImpl]). */
+    pageHeader: StationPageHeader? = null,
 ) {
     val board = state.board
     val station = (board.station as? UIState.Success)?.data
@@ -214,7 +216,7 @@ internal fun StationContent(
     )
 
     if (header == null && onOpenPage == null) {
-        StationPage(state, now, offline, innerPadding, placeholderTitle, placeholderLineKeys, openedFromSearch, onClose, actions)
+        StationPage(state, now, offline, innerPadding, placeholderTitle, placeholderLineKeys, openedFromSearch, onClose, actions, pageHeader)
     } else {
         FloatingHeaderStation(state, now, offline, innerPadding, placeholderTitle, placeholderLineKeys, onClose, onOpenPage, header, actions)
     }
@@ -250,6 +252,7 @@ private fun StationPage(
     openedFromSearch: Boolean,
     onClose: () -> Unit,
     actions: StationListActions,
+    pageHeader: StationPageHeader? = null,
 ) {
     val board = state.board
     val unservedName = state.unserved?.let { stringResource(it.name) }
@@ -270,15 +273,19 @@ private fun StationPage(
 
     PageHeaderScaffold(
         state = headerState,
-        tints = tints,
-        title = shown?.first,
-        onClose = onClose,
-        closeLabel = stringResource(R.string.station_close_description),
+        tints = pageHeader?.tints ?: tints,
+        title = if (pageHeader != null) pageHeader.title else shown?.first,
+        onClose = pageHeader?.onClose ?: onClose,
+        closeLabel = pageHeader?.closeLabel ?: stringResource(R.string.station_close_description),
         modifier = Modifier
             .fillMaxSize()
             .background(StationBackground),
         topInset = topInset,
-        compactExtra = { StationRoundelRow(board.stationId, resolved, RoundelSize.SM) },
+        compactExtra = if (pageHeader != null) {
+            pageHeader.compactExtra
+        } else {
+            { StationRoundelRow(board.stationId, resolved, RoundelSize.SM) }
+        },
     ) {
         StationList(
             state = state,
@@ -287,11 +294,16 @@ private fun StationPage(
             listState = rememberLazyListState(),
             contentPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding() + 32.dp),
             stickyTop = topInset + PageBarHeight,
-            crowdInHeader = true,
+            // A hub's title has no room for this station's crowd: it stays in the list, as in a sheet.
+            crowdInHeader = pageHeader == null,
             actions = actions,
             modifier = Modifier.fillMaxSize(),
             title = {
                 item(key = "title") {
+                    if (pageHeader != null) {
+                        pageHeader.titleBlock(headerState, topInset + 32.dp)
+                        return@item
+                    }
                     PageTitleBlock(
                         tints = tints,
                         isLoading = shown == null && board.station !is UIState.Error,

@@ -23,6 +23,7 @@ dependencies {
     implementation(project(":core:navigation"))
     // LineRoundel, CommuteIcons, SkeletonBlock, CommuteEmptyState, NoticeBanner, the frosted page.
     implementation(project(":core:ui"))
+    implementation(project(":core:font"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.runtime)

@@ -5,13 +5,12 @@
     <string name="line_back_description">Kembali</string>
     <string name="line_open_page_description">Buka halaman lin</string>
 
-    <!-- Strip. %1$s is a branch's last station; a line's name in the badge description. -->
+    <!-- Strip. %1$s is a branch's last station. A rail transfer: %1$s its code, %2$s its name. -->
     <string name="line_branch">arah %1$s</string>
     <string name="line_branch_description">Tampilkan rute arah %1$s</string>
-    <string name="line_badge_description">Lihat %1$s</string>
+    <string name="line_transfer_description">%1$s, %2$s</string>
 
-    <!-- States: the shared LoadProblemState, titled for a line when it failed. -->
-    <string name="line_failed_title">Gagal Memuat Data</string>
+    <!-- States: the shared LoadProblemState, as the web's EmptyState. -->
     <string name="line_offline_banner">Kamu sedang offline, data mungkin tidak up-to-date</string>
     <string name="line_outdated_banner">Data belum bisa diperbarui, mungkin tidak up-to-date</string>
 </resources>

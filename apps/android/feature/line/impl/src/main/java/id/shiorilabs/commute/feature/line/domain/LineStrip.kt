@@ -7,16 +7,16 @@ package id.shiorilabs.commute.feature.line.domain
 
 /** How a station's node is drawn on the rail. */
 enum class NodeKind {
-    /** Either end of the strip: filled with the line's colour. */
+    /** Either end of the strip. */
     TERMINUS,
 
-    /** Where branches part, or where the loop hangs off: filled, like a terminus. */
+    /** Where branches part, or where the loop hangs off. */
     JUNCTION,
 
-    /** A stop the operator's other lines call at: outlined, with a shadow, its name in bold. */
+    /** A stop with a rail transfer (a TJ halte alone doesn't count). */
     INTERCHANGE,
 
-    /** Outlined. */
+    /** Every other stop; the only kind whose name isn't emphasised. */
     REGULAR,
 }
 
@@ -84,9 +84,13 @@ fun lineStrip(detail: LineDetail, activeTail: Int = 0): LineStrip {
     }
 
     val trunkEnd = trunk.stations.last().code
-    val tails = detail.segments.filter {
-        (it.kind == SegmentKind.CONTINUATION || it.kind == SegmentKind.RAMP) && it.joinsAtCode == trunkEnd
-    }
+    // Stops already on the trunk are left out of a tail: a TJ corridor's return trip can pass a
+    // trunk halte again, which isn't a branch to show.
+    val onTrunk = trunk.stations.mapTo(HashSet()) { it.id }
+    val tails = detail.segments
+        .filter { (it.kind == SegmentKind.CONTINUATION || it.kind == SegmentKind.RAMP) && it.joinsAtCode == trunkEnd }
+        .map { tail -> tail.copy(stations = tail.stations.filterNot { it.id in onTrunk }) }
+        .filter { it.stations.isNotEmpty() }
     val active = activeTailIndex(activeTail, tails.size)
     val main = trunk.stations + (active?.let { tails[it].stations }.orEmpty())
     val junction = trunkEnd.takeIf { tails.size > 1 }
@@ -122,7 +126,7 @@ private fun railCap(index: Int, lastIndex: Int): RailCap? = when (index) {
     else -> null
 }
 
-private fun LineStop.passingKind(): NodeKind = if (isInterchange) NodeKind.INTERCHANGE else NodeKind.REGULAR
+private fun LineStop.passingKind(): NodeKind = if (hasRailTransfer(this)) NodeKind.INTERCHANGE else NodeKind.REGULAR
 
 /**
  * Folds [stations] into two columns: the first half (rounded up) runs down the left, the rest back

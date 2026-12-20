@@ -1,26 +1,37 @@
 package id.shiorilabs.commute.feature.line.presentation.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -29,25 +40,37 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import id.shiorilabs.commute.core.constants.OPERATOR_APCGK
+import id.shiorilabs.commute.core.constants.OPERATOR_TJ
+import id.shiorilabs.commute.core.font.RoundelNarrowFontFamily
 import id.shiorilabs.commute.core.ui.components.LineRoundel
 import id.shiorilabs.commute.core.ui.components.RoundelSize
-import id.shiorilabs.commute.core.ui.ext.Foreground
-import id.shiorilabs.commute.core.ui.ext.foreground
+import id.shiorilabs.commute.core.ui.components.SkeletonBlock
+import id.shiorilabs.commute.core.ui.components.splitStationNumber
 import id.shiorilabs.commute.core.ui.ext.parseHexColor
 import id.shiorilabs.commute.core.ui.ext.themedTint
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
+import id.shiorilabs.commute.core.ui.theme.PageGround
+import id.shiorilabs.commute.core.ui.theme.Slate600
+import id.shiorilabs.commute.core.ui.theme.Slate900
 import id.shiorilabs.commute.feature.line.R
 import id.shiorilabs.commute.feature.line.domain.LineStop
 import id.shiorilabs.commute.feature.line.domain.LineStrip
@@ -56,16 +79,41 @@ import id.shiorilabs.commute.feature.line.domain.LoopRow
 import id.shiorilabs.commute.feature.line.domain.NodeKind
 import id.shiorilabs.commute.feature.line.domain.RailCap
 import id.shiorilabs.commute.feature.line.domain.StripRow
+import id.shiorilabs.commute.feature.line.domain.hasRailTransfer
+import id.shiorilabs.commute.feature.line.domain.stationTransfers
 import id.shiorilabs.commute.feature.station.domain.LineInfo
+import id.shiorilabs.commute.feature.station.domain.sortLineKeysForDisplay
 
 /*
- * The rail vocabulary, the web's transit-geometry.ts: a 6dp bar centred 22dp into a 44dp gutter
- * carrying a station's roundel. The loop's ring lines its sides up with the same centreline.
+ * The web's line strip (line-strip/station-row.tsx, branch-ramp.tsx, loop-section.tsx and
+ * skeletons.tsx's LineStripSkeleton). Keep the numbers in step.
+ *
+ * The strip's own gauge, heavier than the fare timeline's: a 10dp rail centred 26dp into a 52dp
+ * gutter. The loop's ring and the branch ramp line up with the same centreline.
  */
-private val RailWidth = 6.dp
-private val RailCenter = 22.dp
-private val Gutter = 44.dp
-private val NodeSize = RoundelSize.MD
+private val RailWidth = 10.dp
+
+/** TransJakarta's dots sit inside the rail, so it runs wider. */
+private val TjRailWidth = 14.dp
+private val RailCenter = 26.dp
+private val Gutter = 52.dp
+
+/** The FDTJ node: one size for every stop. */
+private val NodeSize = 32.dp
+private val NodeRing = 4.dp
+private val TjDot = 8.dp
+
+/**
+ * Rows are top-aligned: the node sits on the name's first line, so a wrapping name and the transfer
+ * roundels under it grow downward. The line heights are the names' own.
+ */
+private val RowPad = 10.dp
+private val MajorLine = 28.dp
+private val RegularLine = 24.dp
+private val CompactLine = 20.dp
+
+// A transfer roundel's list item on the web: a 24px roundel on a 24px line's baseline.
+private val TransferSlotHeight = 29.6.dp
 
 /** The web's `max-w-md`. */
 private val StripMaxWidth = 448.dp
@@ -74,20 +122,33 @@ private val StripMaxWidth = 448.dp
 private val RingRadius = 24.dp
 private val JunctionCurve = 16.dp
 
-/** How far above the loop its ring starts: the junction node's centre, a standard row's half. */
-private val JunctionRise = 24.dp
+/** How far above the loop its ring starts when the junction's row hasn't been measured yet. */
+private val FallbackRise = 24.dp
 
-/** Text on a node's white face and on a pale fill, the web's `text-slate-900`. */
+/** From the pill back across its pl-3 and the gutter to the rail's left edge. */
+private val RampReach = Gutter + 12.dp - (RailCenter - RailWidth / 2)
+
+/** The node's face and ink, and the TJ dot: white and slate-900 whatever the theme, as a roundel's. */
+private val NodeFace = Color.White
 private val NodeInk = Color(0xFF0F172A)
 
 /** Which side of the loop a station sits on: down the left, or back up the right. */
 private enum class LoopSide { LEFT, RIGHT }
 
+/** Where a row's node centre sits below its top: the padding, then half the name's first line. */
+private fun nodeCenter(kind: NodeKind, compact: Boolean): Dp = RowPad + lineHeight(kind, compact) / 2
+
+private fun lineHeight(kind: NodeKind, compact: Boolean): Dp = when {
+    compact -> CompactLine
+    kind != NodeKind.REGULAR -> MajorLine
+    else -> RegularLine
+}
+
 /**
  * A line's stations down a rail in its colour, the web's line strip: one row per station, each
- * opening its page, with the operator's other lines that call there as badges opening theirs. A
- * branch not shown inline peels off its junction as a pill that shows it instead; a loop hangs off
- * the end of the trunk as a ring.
+ * opening its page, with the lines to change to there under its name. A branch not shown inline
+ * peels off its junction as a pill that shows it instead; a loop hangs off the end of the trunk as a
+ * ring.
  */
 @Composable
 fun LineStripView(
@@ -101,22 +162,32 @@ fun LineStripView(
     modifier: Modifier = Modifier,
 ) {
     val color = parseHexColor(colorCode)
+    // The junction's row, which the loop's ring rises into up to the node's centre.
+    var junctionHeight by remember { mutableIntStateOf(0) }
     Column(
         modifier = modifier
             .widthIn(max = StripMaxWidth)
             .fillMaxWidth(),
     ) {
-        strip.rows.forEach { row ->
+        strip.rows.forEachIndexed { index, row ->
             when (row) {
                 is StripRow.Stop -> StationRow(
                     stop = row,
-                    colorCode = colorCode,
+                    color = color,
                     operator = operator,
                     lines = lines,
                     onClick = { onOpenStation(row.station) },
                     onOpenLine = onOpenLine,
                     // Over the loop's ring, which rises into the junction's row behind its node.
-                    modifier = Modifier.zIndex(1f),
+                    modifier = Modifier
+                        .zIndex(1f)
+                        .then(
+                            if (strip.loop != null && index == strip.rows.lastIndex) {
+                                Modifier.onSizeChanged { junctionHeight = it.height }
+                            } else {
+                                Modifier
+                            },
+                        ),
                 )
 
                 is StripRow.Ramp -> BranchRamp(
@@ -128,11 +199,19 @@ fun LineStripView(
             }
         }
         strip.loop?.let { loop ->
+            val junction = strip.rows.lastOrNull() as? StripRow.Stop
+            val density = LocalDensity.current
+            val rise = if (junction == null || junctionHeight == 0) {
+                FallbackRise
+            } else {
+                with(density) { junctionHeight.toDp() } - nodeCenter(junction.kind, compact = false)
+            }
             LoopSection(
                 loop = loop,
-                colorCode = colorCode,
+                color = color,
                 operator = operator,
                 lines = lines,
+                rise = rise,
                 onOpenStation = onOpenStation,
                 onOpenLine = onOpenLine,
             )
@@ -141,39 +220,38 @@ fun LineStripView(
 }
 
 /**
- * One station on the single rail: its node on the rail, its name and badges beside it. The rail
- * stops at the node on the strip's first and last rows.
+ * One station on the single rail: its node on the rail at the name's first line, its name and
+ * transfers beside it. The rail stops, rounded, at the node on the strip's first and last rows.
  */
 @Composable
 private fun StationRow(
     stop: StripRow.Stop,
-    colorCode: String,
+    color: Color,
     operator: String,
     lines: Map<String, LineInfo>,
     onClick: () -> Unit,
     onOpenLine: (LineInfo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val color = parseHexColor(colorCode)
-    Row(
+    val railWidth = if (operator == OPERATOR_TJ) TjRailWidth else RailWidth
+    val center = nodeCenter(stop.kind, compact = false)
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .drawBehind {
-                val top = if (stop.railCap == RailCap.START) size.height / 2 else 0f
-                val bottom = if (stop.railCap == RailCap.END) size.height / 2 else size.height
-                drawRect(
-                    color = color,
-                    topLeft = Offset((RailCenter - RailWidth / 2).toPx(), top),
-                    size = Size(RailWidth.toPx(), bottom - top),
-                )
+                val half = railWidth.toPx() / 2
+                val x = RailCenter.toPx()
+                val node = center.toPx()
+                // Elsewhere 1px up into the row above, against a hairline seam at fractional pixels.
+                val top = if (stop.railCap == RailCap.START) node else -1f
+                val bottom = if (stop.railCap == RailCap.END) node else size.height
+                drawRect(color, Offset(x - half, top), Size(half * 2, bottom - top))
+                // The ends round off centred on the end stop.
+                if (stop.railCap != null) drawCircle(color, half, Offset(x, node))
             }
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = stop.station.name },
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.width(Gutter), contentAlignment = Alignment.Center) {
-            StationNode(stop.kind, colorCode, stop.station.stationNumber, operator)
-        }
         StopContent(
             station = stop.station,
             kind = stop.kind,
@@ -181,44 +259,75 @@ private fun StationRow(
             compact = false,
             alignEnd = false,
             onOpenLine = onOpenLine,
-            // pl-3: a wide number's node reaches past the gutter, so the name keeps clear of it.
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 12.dp, top = 12.dp, bottom = 12.dp),
+            modifier = Modifier.padding(start = Gutter + 8.dp),
+        )
+        StripNode(
+            stationNumber = stop.station.stationNumber,
+            operator = operator,
+            color = color,
+            modifier = Modifier.centredAt(RailCenter, center),
         )
     }
 }
 
+/** Places a node's centre at ([x], [y]) in its parent, the web's `translate(-50%, -50%)`. */
+private fun Modifier.centredAt(x: Dp, y: Dp): Modifier = offset(x = x - NodeSize / 2, y = y - NodeSize / 2)
+
 /**
- * The station's roundel riding the rail: its number stacked as the line's prefix over its position,
- * as the FDTJ map prints them. Filled with the line's colour at the strip's anchors (termini,
- * junctions) and ringed elsewhere, whatever the operator, so the anchors read at a glance.
- *
- * The web draws its own node here; the app uses the roundel, so a station number looks the same
- * wherever it is shown. Flat, unlike the web's `shadow-sm` on anchors and interchanges: Android
- * lights an elevation shadow from above, so it pooled under the node, on the rail leaving it, as a
- * dark band across the line.
+ * The FDTJ map's node: the line's letter stacked over the station's position, in a white circle
+ * ringed in the line's colour, one size for every stop. TransJakarta's haltes have no numbers worth
+ * showing: a white dot on the rail. The Kalayang stacks an aircraft over the position instead.
  */
 @Composable
-private fun StationNode(
-    kind: NodeKind,
-    colorCode: String,
-    stationNumber: String,
-    operator: String,
-    modifier: Modifier = Modifier,
-) {
-    LineRoundel(
-        code = stationNumber,
-        color = colorCode,
-        operator = operator,
-        size = NodeSize,
-        station = true,
-        filled = kind == NodeKind.TERMINUS || kind == NodeKind.JUNCTION,
-        modifier = modifier,
+private fun StripNode(stationNumber: String, operator: String, color: Color, modifier: Modifier = Modifier) {
+    Box(modifier.size(NodeSize), contentAlignment = Alignment.Center) {
+        if (operator == OPERATOR_TJ) {
+            Box(
+                Modifier
+                    .size(TjDot)
+                    .background(NodeFace, CircleShape),
+            )
+            return@Box
+        }
+        val (prefix, position) = splitStationNumber(stationNumber)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(NodeSize)
+                .background(NodeFace, CircleShape)
+                .border(NodeRing, color, CircleShape),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            if (operator == OPERATOR_APCGK) {
+                Icon(CommuteIcons.Airplane, contentDescription = null, modifier = Modifier.size(9.dp), tint = NodeInk)
+            } else if (prefix.isNotEmpty()) {
+                NodeText(prefix, 8)
+            }
+            NodeText(position, 11)
+        }
+    }
+}
+
+/** `font-roundel-narrow font-bold tabular-nums leading-none` at [size] px. */
+@Composable
+private fun NodeText(text: String, size: Int) {
+    Text(
+        text = text,
+        style = TextStyle(
+            fontFamily = RoundelNarrowFontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = size.sp,
+            lineHeight = size.sp,
+            fontFeatureSettings = "tnum",
+            color = NodeInk,
+            platformStyle = PlatformTextStyle(includeFontPadding = false),
+            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
+        ),
     )
 }
 
-/** A station's name, bold at an interchange or junction, over its other lines' badges. */
+/** A station's name, emphasised unless it's a plain stop, over the lines to change to there. */
 @Composable
 private fun StopContent(
     station: LineStop,
@@ -229,62 +338,109 @@ private fun StopContent(
     onOpenLine: (LineInfo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val horizontal = if (alignEnd) Alignment.End else Alignment.Start
+    val major = kind != NodeKind.REGULAR
+    val line = lineHeight(kind, compact)
     Column(
-        modifier = modifier,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = RowPad),
         verticalArrangement = Arrangement.spacedBy(4.dp),
-        horizontalAlignment = horizontal,
+        horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
     ) {
         Text(
             text = station.name,
-            fontSize = if (compact) 14.sp else 16.sp,
-            lineHeight = if (compact) 20.sp else 24.sp,
-            fontWeight = if (kind == NodeKind.INTERCHANGE || kind == NodeKind.JUNCTION) {
-                FontWeight.Bold
-            } else {
-                FontWeight.SemiBold
+            fontSize = when {
+                compact -> 14.sp
+                major -> 18.sp
+                else -> 16.sp
             },
-            color = MaterialTheme.colorScheme.onBackground,
+            lineHeight = with(LocalDensity.current) { line.toSp() },
+            fontWeight = if (major) FontWeight.Bold else FontWeight.SemiBold,
+            color = if (major) Slate900 else Slate600,
             textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
-        // Until the dictionary loads there is nothing to draw a badge with.
-        val others = station.otherLines.mapNotNull { lines[it] }
-        if (others.isNotEmpty()) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(4.dp, horizontal),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                others.forEach { line -> LineBadge(line, compact, onClick = { onOpenLine(line) }) }
+        Transfers(station, lines, compact, alignEnd, onOpenLine)
+    }
+}
+
+/**
+ * The lines to change to here: rail first, each opening its line's page, then TransJakarta's
+ * corridors, capped with a "+N" and taking no taps of their own (the row does).
+ */
+@Composable
+private fun Transfers(
+    station: LineStop,
+    lines: Map<String, LineInfo>,
+    compact: Boolean,
+    alignEnd: Boolean,
+    onOpenLine: (LineInfo) -> Unit,
+) {
+    val transfers = stationTransfers(station)
+    val tjSorted = sortLineKeysForDisplay(transfers.tj, OPERATOR_TJ)
+    val tjShown = tjSorted.take(if (compact) 2 else 3)
+    val tjMore = tjSorted.size - tjShown.size
+    if (transfers.rail.isEmpty() && tjSorted.isEmpty()) return
+    // flex-wrap items-center gap-0.5, over the row's own link. A loop's rows are sized by their
+    // intrinsic height, and FlowRow drops a line that overshoots its bound by even a pixel of
+    // rounding, so the row measures unbounded.
+    FlowRow(
+        modifier = Modifier
+            .zIndex(1f)
+            .wrapContentHeight(Alignment.Top, unbounded = true),
+        horizontalArrangement = Arrangement.spacedBy(2.dp, if (alignEnd) Alignment.End else Alignment.Start),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        transfers.rail.forEach { key ->
+            // Until the dictionary loads there is nothing to draw a roundel with.
+            val line = lines[key] ?: return@forEach
+            val description = stringResource(R.string.line_transfer_description, line.lineCode, line.name)
+            TransferSlot {
+                LineRoundel(
+                    code = line.lineCode,
+                    color = line.colorCode,
+                    operator = key.substringBefore(':'),
+                    size = RoundelSize.SM,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button, onClick = { onOpenLine(line) })
+                        .semantics { contentDescription = description },
+                )
             }
+        }
+        tjShown.forEach { key ->
+            val line = lines[key] ?: return@forEach
+            TransferSlot {
+                LineRoundel(code = line.lineCode, color = line.colorCode, operator = OPERATOR_TJ, size = RoundelSize.SM)
+            }
+        }
+        if (tjMore > 0) {
+            Text(
+                text = "+$tjMore",
+                modifier = Modifier.padding(start = 2.dp),
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = Slate600,
+            )
         }
     }
 }
 
-/** Another line that calls here, as a pill in its colour: its name, or its code in the loop. */
+/**
+ * One transfer roundel's place in the row. On the web each roundel is an inline-flex box sitting on
+ * a 24px line's baseline, which leaves its list item 29.6px tall with the roundel at the top; the
+ * rows are spaced by that, so the slot keeps the same height.
+ */
 @Composable
-private fun LineBadge(line: LineInfo, compact: Boolean, onClick: () -> Unit) {
-    val color = parseHexColor(line.colorCode)
-    val description = stringResource(R.string.line_badge_description, line.name)
-    Text(
-        text = if (compact) line.lineCode else line.name.replace("Lin ", ""),
-        modifier = Modifier
-            .background(color, CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description }
-            .padding(horizontal = if (compact) 6.dp else 10.dp),
-        fontSize = if (compact) 10.sp else 14.sp,
-        lineHeight = if (compact) 16.sp else 20.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = if (color.foreground() == Foreground.LIGHT) Color.White else NodeInk,
-    )
+private fun TransferSlot(content: @Composable () -> Unit) {
+    Box(modifier = Modifier.height(TransferSlotHeight), contentAlignment = Alignment.TopCenter) { content() }
 }
 
 /**
- * A branch not shown inline: the rail carries on behind it while a quarter-turn peels off into an
- * "arah {terminus}" pill. Tapping it shows that branch inline, and the one shown until now peels
- * off here instead.
+ * A branch not shown inline, the web's BranchRamp: the rail carries on behind it while a
+ * quarter-turn peels off into an "arah {terminus}" pill. Tapping it shows that branch inline, and the
+ * one shown until now peels off here instead.
  */
 @Composable
 private fun BranchRamp(
@@ -294,6 +450,7 @@ private fun BranchRamp(
     modifier: Modifier = Modifier,
 ) {
     val description = stringResource(R.string.line_branch_description, terminusName)
+    val ink = Slate900
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -301,10 +458,12 @@ private fun BranchRamp(
                 val rail = RailWidth.toPx()
                 val center = RailCenter.toPx()
                 drawRect(color, Offset(center - rail / 2, 0f), Size(rail, size.height))
-                // The web's 44×28 box with a rounded bottom-left border, 2dp above the pill's row:
-                // its centreline runs down the rail, then turns into the pill's middle.
-                val bottom = (26.dp - RailWidth / 2).toPx()
+                // The web's box: from the rail's left edge, 6px above the pill's py-1, 28px tall with
+                // its left and bottom borders in the rail's width and a rounded-bl-2xl corner,
+                // running 7px under the pill. Drawn as its borders' centreline.
+                val bottom = (4.dp - 6.dp + 28.dp - RailWidth / 2).toPx()
                 val radius = (JunctionCurve - RailWidth / 2).toPx()
+                val right = (RailCenter - RailWidth / 2 + RampReach + 7.dp).toPx()
                 val curve = Path().apply {
                     moveTo(center, (-2).dp.toPx())
                     lineTo(center, bottom - radius)
@@ -314,7 +473,7 @@ private fun BranchRamp(
                         sweepAngleDegrees = -90f,
                         forceMoveTo = false,
                     )
-                    lineTo((Gutter + 19.dp).toPx(), bottom)
+                    lineTo(right, bottom)
                 }
                 drawPath(curve, color, style = Stroke(width = rail))
             },
@@ -323,9 +482,10 @@ private fun BranchRamp(
         Row(
             modifier = Modifier
                 .padding(start = 12.dp, top = 4.dp, bottom = 4.dp)
-                .background(color.themedTint(0.15f), CircleShape)
+                .clip(CircleShape)
+                .background(color.themedTint(0.15f))
                 .clickable(role = Role.Button, onClick = onClick)
-                .semantics(mergeDescendants = true) { contentDescription = description }
+                .clearAndSetSemantics { contentDescription = description }
                 .padding(horizontal = 12.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -334,96 +494,100 @@ private fun BranchRamp(
                 imageVector = CommuteIcons.Branch,
                 contentDescription = null,
                 modifier = Modifier.size(14.dp),
-                tint = NodeInk,
+                tint = ink,
             )
             Text(
                 text = stringResource(R.string.line_branch, terminusName),
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
                 fontWeight = FontWeight.Bold,
-                color = NodeInk,
+                color = ink,
             )
         }
     }
 }
 
 /**
- * The loop folded into two columns inside one ring: down the left, round the bottom and back up
- * the right, then across the top and up into the junction above. The ring is one stroke, drawn
- * under the junction's row so its node covers where the two meet.
+ * The loop folded into two columns inside one ring: down the left, round the bottom and back up the
+ * right, then across the top and up into the junction's node, [rise] above. The ring is one stroke,
+ * drawn under the junction's row so its node covers where the two meet.
  */
 @Composable
 private fun LoopSection(
     loop: LoopLayout,
-    colorCode: String,
+    color: Color,
     operator: String,
     lines: Map<String, LineInfo>,
+    rise: Dp,
     onOpenStation: (LineStop) -> Unit,
     onOpenLine: (LineInfo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val color = parseHexColor(colorCode)
+    val ringInset = RailCenter - RailWidth / 2
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .drawBehind { drawPath(ringPath(size), color, style = Stroke(width = RailWidth.toPx())) }
-            // Each column sits just inside the ring's side, which its nodes ride.
-            .padding(horizontal = RailCenter + RailWidth / 2, vertical = 20.dp),
+            .drawBehind { drawPath(ringPath(size, rise.toPx()), color, style = Stroke(width = RailWidth.toPx())) }
+            // Each column sits just inside the ring's side, which its nodes ride; py-5.
+            .padding(horizontal = ringInset + RailWidth, vertical = 20.dp),
     ) {
         loop.rows.forEach { row ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.height(IntrinsicSize.Min)) {
                 LoopCell(
                     station = row.left,
                     side = LoopSide.LEFT,
-                    colorCode = colorCode,
+                    color = color,
                     operator = operator,
                     lines = lines,
                     onClick = { onOpenStation(row.left) },
                     onOpenLine = onOpenLine,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
                 )
-                Box(Modifier.weight(1f)) {
-                    row.right?.let { right ->
-                        LoopCell(
-                            station = right,
-                            side = LoopSide.RIGHT,
-                            colorCode = colorCode,
-                            operator = operator,
-                            lines = lines,
-                            onClick = { onOpenStation(right) },
-                            onOpenLine = onOpenLine,
-                        )
-                    }
+                val right = row.right
+                if (right == null) {
+                    Spacer(Modifier.weight(1f))
+                } else {
+                    LoopCell(
+                        station = right,
+                        side = LoopSide.RIGHT,
+                        color = color,
+                        operator = operator,
+                        lines = lines,
+                        onClick = { onOpenStation(right) },
+                        onOpenLine = onOpenLine,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                    )
                 }
             }
         }
     }
 }
 
-/** A loop station: compact, its node pinned onto the ring's side just outside the cell. */
+/** A loop station: compact, its node pinned onto the ring's centreline just outside the cell. */
 @Composable
 private fun LoopCell(
     station: LineStop,
     side: LoopSide,
-    colorCode: String,
+    color: Color,
     operator: String,
     lines: Map<String, LineInfo>,
     onClick: () -> Unit,
     onOpenLine: (LineInfo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val kind = if (station.isInterchange) NodeKind.INTERCHANGE else NodeKind.REGULAR
+    val kind = if (hasRailTransfer(station)) NodeKind.INTERCHANGE else NodeKind.REGULAR
     val left = side == LoopSide.LEFT
-    // The node's centre sits on the ring's centreline, half a rail outside the cell's edge.
-    val nodeShift = RailWidth / 2 + NodeSize.diameter / 2
-    // The name keeps the same clearance from the node as on the web.
-    val contentInset = nodeShift + 9.dp
+    val center = nodeCenter(kind, compact = true)
     Box(
         modifier = modifier
-            .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = station.name },
     ) {
+        // pl-7 pr-1 on the left, pr-7 pl-1 on the right.
         StopContent(
             station = station,
             kind = kind,
@@ -431,33 +595,29 @@ private fun LoopCell(
             compact = true,
             alignEnd = !left,
             onOpenLine = onOpenLine,
-            // Wider on the ring's side: the node straddles it and reaches into the cell.
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    start = if (left) contentInset else 4.dp,
-                    end = if (left) 4.dp else contentInset,
-                    top = 8.dp,
-                    bottom = 8.dp,
-                ),
+            modifier = Modifier.padding(start = if (left) 28.dp else 4.dp, end = if (left) 4.dp else 28.dp),
         )
-        StationNode(
-            kind = kind,
-            colorCode = colorCode,
+        StripNode(
             stationNumber = station.stationNumber,
             operator = operator,
+            color = color,
             modifier = Modifier
-                .align(if (left) Alignment.CenterStart else Alignment.CenterEnd)
-                .offset(x = if (left) -nodeShift else nodeShift),
+                .align(if (left) Alignment.TopStart else Alignment.TopEnd)
+                // Half a rail outside the cell's edge, then centred.
+                .offset(
+                    x = if (left) -(RailWidth / 2) - NodeSize / 2 else RailWidth / 2 + NodeSize / 2,
+                    y = center - NodeSize / 2,
+                ),
         )
     }
 }
 
 /**
- * The ring as one path, so it has no joints to come apart: from the junction's node down the left
- * side, round the bottom, up the right, back along the top, and curving up into the left side.
+ * The ring as one path, so it has no joints to come apart: from the junction's node [rise] above
+ * down the left side, round the bottom, up the right, back along the top, and curving up into the
+ * left side.
  */
-private fun DrawScope.ringPath(size: Size): Path {
+private fun DrawScope.ringPath(size: Size, rise: Float): Path {
     val half = RailWidth.toPx() / 2
     val lx = RailCenter.toPx()
     val rx = size.width - RailCenter.toPx()
@@ -466,7 +626,7 @@ private fun DrawScope.ringPath(size: Size): Path {
     val r = RingRadius.toPx() - half
     val jr = JunctionCurve.toPx() - half
     return Path().apply {
-        moveTo(lx, -JunctionRise.toPx())
+        moveTo(lx, -rise)
         lineTo(lx, by - r)
         arcTo(Rect(Offset(lx + r, by - r), r), startAngleDegrees = 180f, sweepAngleDegrees = -90f, forceMoveTo = false)
         lineTo(rx - r, by)
@@ -478,9 +638,99 @@ private fun DrawScope.ringPath(size: Size): Path {
     }
 }
 
+/** The bars' widths down the skeleton, as shares of the name's column. */
+private val SkeletonRows = listOf(52, 40, 32, 44, 36, 48, 30, 40, 44, 34)
 
-private fun previewStop(code: String, name: String, number: String, others: List<String> = emptyList()) =
-    LineStop("KCI-$code", code, name, number, others.isNotEmpty(), others)
+/** Rows with transfer roundels hanging under the name: four on the first, two on the others. */
+private val SkeletonTransfers = setOf(0, 4, 8)
+
+/**
+ * The web's LineStripSkeleton, traced from the loaded strip: 44dp rows (10dp padding around a 24dp
+ * name) on the strip's gutter, a few taller where transfer roundels hang under the name.
+ */
+@Composable
+fun LineStripSkeleton(modifier: Modifier = Modifier) {
+    val face = PageGround
+    Box(
+        modifier = modifier
+            .widthIn(max = StripMaxWidth)
+            .fillMaxWidth()
+            .clearAndSetSemantics {},
+    ) {
+        // The rail, 22dp in at either end, under the nodes.
+        Box(
+            Modifier
+                .matchParentSize()
+                .padding(start = RailCenter - RailWidth / 2, top = 22.dp, bottom = 22.dp),
+        ) {
+            SkeletonBlock(
+                modifier = Modifier
+                    .width(RailWidth)
+                    .fillMaxHeight(),
+                shape = CircleShape,
+            )
+        }
+        Column(Modifier.fillMaxWidth()) {
+            SkeletonRows.forEachIndexed { index, width ->
+                Box(Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = Gutter + 8.dp, top = RowPad, bottom = RowPad),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Box(
+                            Modifier
+                                .height(24.dp)
+                                .fillMaxWidth(),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            SkeletonBlock(
+                                modifier = Modifier
+                                    .fillMaxWidth(width / 100f)
+                                    .height(16.dp),
+                                shape = RoundedCornerShape(4.dp),
+                            )
+                        }
+                        if (index in SkeletonTransfers) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                repeat(if (index == 0) 4 else 2) {
+                                    SkeletonBlock(Modifier.size(24.dp), CircleShape)
+                                }
+                            }
+                        }
+                    }
+                    // A white face in a slate-200 ring.
+                    Box(
+                        Modifier
+                            .centredAt(RailCenter, 22.dp)
+                            .size(NodeSize),
+                    ) {
+                        SkeletonBlock(Modifier.fillMaxSize(), CircleShape)
+                        Box(
+                            Modifier
+                                .padding(NodeRing)
+                                .fillMaxSize()
+                                .background(face, CircleShape),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun previewStop(code: String, name: String, number: String, others: List<String> = emptyList(), transfers: List<String> = emptyList()) =
+    LineStop("KCI-$code", code, name, number, others.isNotEmpty(), others, transfers)
+
+private val previewLines = mapOf(
+    "KCI:B" to LineInfo("Lin Bogor", "B", "#EE3D43", "KCI"),
+    "MRTJ:M" to LineInfo("Lin Utara Selatan", "M", "#DD0067", "MRTJ"),
+    "TJ:1" to LineInfo("Blok M - Kota", "1", "#1D4ED8", "TJ"),
+    "TJ:4" to LineInfo("Pulo Gadung - Dukuh Atas", "4", "#7C3AED", "TJ"),
+    "TJ:6" to LineInfo("Ragunan - Galunggung", "6", "#16A34A", "TJ"),
+    "TJ:9" to LineInfo("Pinang Ranti - Pluit", "9", "#059669", "TJ"),
+)
 
 @Preview(showBackground = true, heightDp = 900)
 @Composable
@@ -490,25 +740,19 @@ private fun LineStripLoopPreview() {
             strip = LineStrip(
                 rows = listOf(
                     StripRow.Stop(previewStop("CKR", "Cikarang", "C01"), NodeKind.TERMINUS, RailCap.START),
-                    StripRow.Stop(previewStop("BKS", "Bekasi", "C05"), NodeKind.REGULAR),
+                    StripRow.Stop(previewStop("BKS", "Bekasi", "C05", transfers = listOf("TJ:1", "TJ:4", "TJ:6", "TJ:9")), NodeKind.REGULAR),
                     StripRow.Stop(previewStop("JNG", "Jatinegara", "C12", listOf("KCI:B")), NodeKind.JUNCTION, RailCap.END),
                 ),
                 loop = LoopLayout(
                     listOf(
-                        LoopRow(
-                            previewStop("POK", "Pondok Jati", "C13"),
-                            previewStop("MTR", "Matraman", "C26"),
-                        ),
-                        LoopRow(
-                            previewStop("MRI", "Manggarai", "C14", listOf("KCI:B")),
-                            previewStop("SUD", "Sudirman", "C25"),
-                        ),
+                        LoopRow(previewStop("POK", "Pondok Jati", "C13"), previewStop("MTR", "Matraman", "C26")),
+                        LoopRow(previewStop("MRI", "Manggarai", "C14", listOf("KCI:B")), previewStop("SUD", "Sudirman", "C25")),
                     ),
                 ),
             ),
             colorCode = "#25B8EB",
             operator = "KCI",
-            lines = mapOf("KCI:B" to LineInfo("Lin Bogor", "B", "#EE3D43", "KCI")),
+            lines = previewLines,
             onOpenStation = {},
             onOpenLine = {},
             onShowBranch = {},
@@ -538,5 +782,13 @@ private fun LineStripBranchPreview() {
             onShowBranch = {},
             modifier = Modifier.padding(16.dp),
         )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun LineStripSkeletonPreview() {
+    CommutePreviewScaffold {
+        LineStripSkeleton(Modifier.padding(16.dp))
     }
 }

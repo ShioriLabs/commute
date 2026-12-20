@@ -16,7 +16,10 @@ import id.shiorilabs.commute.core.ui.network.rememberIsOffline
 import id.shiorilabs.commute.core.ui.time.rememberTimetableNow
 import javax.inject.Inject
 
-/** The station page under a hub's header: the same content, a [header] in place of the station's own. */
+/**
+ * The station page under a hub's header: the same content, a [header] floating in place of the
+ * station's own (the map's sheet), or a hub page's own large title and compact bar.
+ */
 class StationBodyImpl @Inject constructor() : StationBody {
 
     @Composable
@@ -28,6 +31,33 @@ class StationBodyImpl @Inject constructor() : StationBody {
         onOtw: (end: OtwEnd) -> Unit,
         onIsolateLine: (lineKey: String) -> Boolean,
         modifier: Modifier,
+    ) {
+        Body(stationId, innerPadding, onOpenStation, onOtw, onIsolateLine, modifier, header = header)
+    }
+
+    @Composable
+    override fun Page(
+        stationId: String,
+        header: StationPageHeader,
+        innerPadding: PaddingValues,
+        onOpenStation: (stationId: String) -> Unit,
+        onOtw: (end: OtwEnd) -> Unit,
+        onIsolateLine: (lineKey: String) -> Boolean,
+        modifier: Modifier,
+    ) {
+        Body(stationId, innerPadding, onOpenStation, onOtw, onIsolateLine, modifier, pageHeader = header)
+    }
+
+    @Composable
+    private fun Body(
+        stationId: String,
+        innerPadding: PaddingValues,
+        onOpenStation: (stationId: String) -> Unit,
+        onOtw: (end: OtwEnd) -> Unit,
+        onIsolateLine: (lineKey: String) -> Boolean,
+        modifier: Modifier,
+        header: (@Composable () -> Unit)? = null,
+        pageHeader: StationPageHeader? = null,
     ) {
         // One per member shown, keyed apart from the station's own page and the map's sheet.
         val viewModel = hiltViewModel<StationViewModel, StationViewModel.Factory>(
@@ -50,6 +80,7 @@ class StationBodyImpl @Inject constructor() : StationBody {
                 offline = offline,
                 innerPadding = innerPadding,
                 header = header,
+                pageHeader = pageHeader,
                 // The pin is in the action row, as on the web's hub page.
                 onToggleSave = viewModel::onToggleSave,
                 onRetry = viewModel::retry,

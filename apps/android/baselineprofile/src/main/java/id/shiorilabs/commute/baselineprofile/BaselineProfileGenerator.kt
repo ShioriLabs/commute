@@ -189,7 +189,7 @@ class BaselineProfileGenerator {
         }
     }
 
-    /** A line badge on the station page opens the line, whose other branch is then shown. */
+    /** A line card's header on the station page opens the line, whose other branch is then shown. */
     private fun MacrobenchmarkScope.openLine() {
         runCatching {
             device.findObject(By.descStartsWith(LINE_BADGE_DESCRIPTION))?.click() ?: return@runCatching
@@ -399,7 +399,7 @@ class BaselineProfileGenerator {
         const val TIMETABLE_TABS = "Pilih arah"
         const val TIMETABLE_TAB_MARK = " arah "
 
-        /** A line badge (line_badge_description) and a branch toggle (line_branch_description). */
+        /** A line card's header (line_card_open_line_description) and a branch toggle (line_branch_description). */
         const val LINE_BADGE_DESCRIPTION = "Lihat "
         const val LINE_BRANCH_DESCRIPTION = "Tampilkan rute arah"
 

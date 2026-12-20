@@ -19,18 +19,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -41,14 +40,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.shiorilabs.commute.core.constants.OPERATOR_NAMES
-import id.shiorilabs.commute.core.ui.components.LineRoundel
 import id.shiorilabs.commute.core.ui.components.RoundelSize
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
+import id.shiorilabs.commute.core.ui.theme.Gray600
 import id.shiorilabs.commute.core.ui.theme.Slate100
 import id.shiorilabs.commute.core.ui.theme.Slate300
-import id.shiorilabs.commute.core.ui.theme.Gray500
-import id.shiorilabs.commute.core.ui.theme.Gray600
-import id.shiorilabs.commute.feature.hub.R
 import id.shiorilabs.commute.feature.hub.domain.Heading
 import id.shiorilabs.commute.feature.hub.domain.Hub
 import id.shiorilabs.commute.feature.hub.domain.HubMember
@@ -60,7 +56,7 @@ import id.shiorilabs.commute.feature.hub.domain.orderDirections
 import id.shiorilabs.commute.feature.hub.domain.resolveMember
 import id.shiorilabs.commute.feature.hub.domain.tileLabel
 import id.shiorilabs.commute.feature.station.domain.LineInfo
-import id.shiorilabs.commute.feature.station.domain.sortLineKeysForDisplay
+import id.shiorilabs.commute.feature.station.presentation.components.StationRoundels
 
 /*
  * A place hub's header, the web's hub-switcher: one tile per operator inline with the title, then a
@@ -176,7 +172,8 @@ private fun HubTitle(name: String, modifier: Modifier = Modifier) {
                 append(name.substring(at + phrase.length))
             }
         },
-        style = MaterialTheme.typography.titleLarge,
+        // font-bold text-xl leading-tight
+        style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 25.sp),
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onBackground,
         modifier = modifier.semantics { heading() },
@@ -211,17 +208,17 @@ private fun OperatorTile(member: HubMember, selected: Boolean, onSelect: () -> U
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Icon(
-                imageVector = modeIcon(member),
+                imageVector = memberModeIcon(member),
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
-                tint = if (selected) ink else Gray500,
+                tint = if (selected) ink else Gray600,
             )
             Text(
                 text = tileLabel(member),
                 fontSize = 10.sp,
                 lineHeight = 10.sp,
                 fontWeight = FontWeight.Bold,
-                color = if (selected) ink else Gray500,
+                color = if (selected) ink else Gray600,
             )
         }
         if (heading != null && selected) {
@@ -246,7 +243,8 @@ private fun OperatorTile(member: HubMember, selected: Boolean, onSelect: () -> U
     }
 }
 
-private fun modeIcon(member: HubMember): ImageVector = when {
+/** The mode glyph for a member, the web's `memberVehicleIcon`: airport rail gets its own train. */
+internal fun memberModeIcon(member: HubMember): ImageVector = when {
     isAirportRail(member) -> CommuteIcons.ModeAirportRail
     member.operator == "MRTJ" -> CommuteIcons.ModeSubway
     member.operator == "LRTJ" || member.operator == "LRTJBDB" || member.operator == "APCGK" -> CommuteIcons.ModeTram
@@ -271,7 +269,7 @@ fun HubMemberSummary(
     val member = selection.member
     val sides = selection.sides
     // Until the dictionary loads there is nothing to draw a roundel with.
-    val resolved = sortLineKeysForDisplay(member.lineKeys, member.operator).mapNotNull { lines[it] }
+    val resolved = memberLines(member, lines)
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // A single-operator hub (a directional halte) needs no naming: it has no tiles to tell
         // apart, and its pills already say what it is.
@@ -293,21 +291,7 @@ fun HubMemberSummary(
                 }
             }
         }
-        if (resolved.isNotEmpty()) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                resolved.forEach { line ->
-                    LineRoundel(
-                        code = line.lineCode,
-                        color = line.colorCode,
-                        operator = line.operator,
-                        size = RoundelSize.SM,
-                    )
-                }
-            }
-        }
+        StationRoundels(lines = resolved, size = RoundelSize.SM, description = resolved.joinToString { it.name })
     }
 }
 
@@ -358,7 +342,7 @@ private fun DirectionPill(member: HubMember, selected: Boolean, onSelect: () -> 
             text = directionLabel(member).orEmpty(),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
-            color = if (selected) Color(0xFF111827) else Gray500,
+            color = if (selected) Color(0xFF111827) else Gray600,
         )
         if (trailing) badge()
     }
