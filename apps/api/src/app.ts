@@ -13,6 +13,7 @@ import { cacheControl, MAX_AGE } from './middleware/cache-control'
 import { rateLimit } from './middleware/rate-limit'
 import { requestLog } from './middleware/request-log'
 import { observedFlag } from './middleware/observed-flag'
+import { honeypot } from './middleware/honeypot'
 
 /**
  * Cloudflare's rate limiting binding. Optional because local `wrangler dev` and
@@ -35,6 +36,9 @@ export interface Bindings {
 }
 
 const app = new Hono<{ Bindings: Bindings }>()
+
+// Scanner probes (/wp-admin, /.env, ...) get a rickroll before anything costs a read.
+app.use('*', honeypot())
 
 /*
  * First, ahead of everything else, so its timing covers the whole request
