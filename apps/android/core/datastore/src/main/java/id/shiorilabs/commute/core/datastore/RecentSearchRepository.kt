@@ -20,6 +20,11 @@ import javax.inject.Singleton
 data class RecentSearch(
     val type: Type,
     val id: String,
+    /**
+     * When it was recorded, epoch millis, so search can interleave places and pairs into one
+     * history ([mergeHistory]). Absent on entries written before that list existed.
+     */
+    val at: Long? = null,
 ) {
 
     enum class Type { STATION, HUB }
@@ -39,10 +44,14 @@ class RecentSearchRepository @Inject constructor(
         decode(prefs[RECENTS_KEY])
     }
 
+    /** The clock [record] stamps with; tests set their own. */
+    internal var now: () -> Long = System::currentTimeMillis
+
     suspend fun record(entry: RecentSearch) {
         dataStore.edit { prefs ->
-            val rest = decode(prefs[RECENTS_KEY]).filterNot { it == entry }
-            prefs[RECENTS_KEY] = Json.encodeToString((listOf(entry) + rest).take(MAX_ENTRIES))
+            val rest = decode(prefs[RECENTS_KEY]).filterNot { it.type == entry.type && it.id == entry.id }
+            val stamped = RecentSearch(entry.type, entry.id, at = now())
+            prefs[RECENTS_KEY] = Json.encodeToString((listOf(stamped) + rest).take(MAX_ENTRIES))
         }
     }
 

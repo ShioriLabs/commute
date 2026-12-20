@@ -88,11 +88,16 @@ class JourneyViewModel @AssistedInject constructor(
     )
 
     // A to-only start is a rider who has just said where they are going, so the origin picker opens
-    // straight away, once, as the web's /fare?to= does.
+    // straight away, once, as the web's /fare?to= does; a from-only one ("Dari Sini") opens the
+    // destination's.
     private val session = MutableStateFlow(
         Session(
             pair = StationPair(seed.fromId, seed.toId),
-            picker = if (seed.toId != null && seed.fromId == null) PairEnd.ORIGIN else null,
+            picker = when {
+                seed.toId != null && seed.fromId == null -> PairEnd.ORIGIN
+                seed.fromId != null && seed.toId == null -> PairEnd.DESTINATION
+                else -> null
+            },
         ),
     )
 
@@ -267,6 +272,39 @@ class JourneyViewModel @AssistedInject constructor(
         val end = session.value.picker ?: return
         riderSetPair(session.value.pair.with(end, station.id))
         viewModelScope.launch { farePreferences.recordStation(station.id) }
+    }
+
+    /**
+     * The ids Temukan's list may fill an end with: every station a fare can start or end at. Empty
+     * until the index is in.
+     */
+    val pickableIds: StateFlow<Set<String>> = stations
+        .map { stations -> stations.orEmpty().mapTo(HashSet()) { it.id } }
+        .stateIn(viewModelScope, WhileUiSubscribed, emptySet())
+
+    /**
+     * Sets [end] to the station [stationId] names, from Temukan's list rather than the picker: the
+     * web's `handleSelect`. False if the index doesn't know it.
+     */
+    fun fill(stationId: String, end: PairEnd): Boolean {
+        val station = stations.value?.let { resolveStationId(it, stationId) } ?: return false
+        riderSetPair(session.value.pair.with(end, station.id))
+        viewModelScope.launch { farePreferences.recordStation(station.id) }
+        return true
+    }
+
+    /** Both ends at once, from a recent pair: the web's `setPair`. False if either is unknown. */
+    fun fillPair(fromId: String, toId: String): Boolean {
+        val stations = stations.value ?: return false
+        val from = resolveStationId(stations, fromId) ?: return false
+        val to = resolveStationId(stations, toId) ?: return false
+        riderSetPair(StationPair(from.id, to.id))
+        return true
+    }
+
+    /** Leaves Temukan's route mode: the web's `resetPair`. */
+    fun resetPair() {
+        riderSetPair(StationPair())
     }
 
     fun onSwap() {

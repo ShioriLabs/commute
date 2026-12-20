@@ -9,7 +9,7 @@ android {
 }
 
 dependencies {
-    // JourneyRepository, the domain models and the OtwPanel seam this module binds.
+    // JourneyRepository, the domain models and the RouteFinder seam this module binds.
     implementation(project(":feature:journey:api"))
     // Reserved for the IC card balance beside a fare, and "Mulai perjalanan" into trip mode.
     implementation(project(":feature:card:api"))

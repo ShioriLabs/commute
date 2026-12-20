@@ -41,6 +41,8 @@ data class RecentRoute(
     /** `OPERATOR-CODE`. */
     val fromId: String,
     val toId: String,
+    /** See [RecentSearch.at]. */
+    val at: Long? = null,
 )
 
 /**
@@ -54,6 +56,9 @@ class FarePreferencesRepository @Inject constructor(
 ) {
 
     private val json = Json { ignoreUnknownKeys = true }
+
+    /** The clock [recordRoute] stamps with; tests set their own. */
+    internal var now: () -> Long = System::currentTimeMillis
 
     /** The criteria as last read or saved this session, for [cachedCriteria]. */
     @Volatile
@@ -104,9 +109,10 @@ class FarePreferencesRepository @Inject constructor(
      * on every pick: a half-made selection or a failed lookup is not a trip worth offering back.
      */
     suspend fun recordRoute(fromId: String, toId: String) {
-        val route = RecentRoute(fromId, toId)
+        val route = RecentRoute(fromId, toId, at = now())
         dataStore.edit { prefs ->
-            val next = (listOf(route) + decodeRoutes(prefs[RECENT_ROUTES_KEY]).filterNot { it == route })
+            val rest = decodeRoutes(prefs[RECENT_ROUTES_KEY]).filterNot { it.fromId == fromId && it.toId == toId }
+            val next = (listOf(route) + rest)
                 .take(MAX_RECENT_ROUTES)
             prefs[RECENT_ROUTES_KEY] = json.encodeToString(next)
         }

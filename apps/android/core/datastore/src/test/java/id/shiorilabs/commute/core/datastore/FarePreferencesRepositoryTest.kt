@@ -57,11 +57,11 @@ class FarePreferencesRepositoryTest {
         repository.recordRoute("A", "B")
         repository.recordRoute("B", "A")
         repository.recordRoute("A", "B")
-        assertEquals(listOf(RecentRoute("A", "B"), RecentRoute("B", "A")), repository.recentRoutes.first())
+        assertEquals(listOf(RecentRoute("A", "B"), RecentRoute("B", "A")), repository.recentRoutes.first().map { it.copy(at = null) })
 
         (1..10).forEach { repository.recordRoute("S$it", "X") }
         assertEquals(5, repository.recentRoutes.first().size)
-        assertEquals(RecentRoute("S10", "X"), repository.recentRoutes.first().first())
+        assertEquals(RecentRoute("S10", "X"), repository.recentRoutes.first().first().copy(at = null))
     }
 
     @Test

@@ -4,10 +4,10 @@ import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import id.shiorilabs.commute.core.datastore.FakePreferencesDataStore
+import id.shiorilabs.commute.core.datastore.FarePreferencesRepository
 import id.shiorilabs.commute.core.datastore.RecentSearch
 import id.shiorilabs.commute.core.datastore.RecentSearchRepository
 import id.shiorilabs.commute.core.datastore.SavedRepository
-import id.shiorilabs.commute.core.datastore.SearchModeRepository
 import id.shiorilabs.commute.core.type.Failure
 import id.shiorilabs.commute.core.type.UIState
 import id.shiorilabs.commute.feature.search.data.SearchRepository
@@ -43,6 +43,7 @@ class SearchViewModelTest {
 
     private val recents = RecentSearchRepository(FakePreferencesDataStore())
     private val saved = SavedRepository(FakePreferencesDataStore())
+    private val fares = FarePreferencesRepository(FakePreferencesDataStore())
 
     @Before
     fun setUp() {
@@ -55,7 +56,7 @@ class SearchViewModelTest {
     }
 
     private fun viewModel(repository: SearchRepository) =
-        SearchViewModel(repository, recents, saved, SearchModeRepository(FakePreferencesDataStore()))
+        SearchViewModel(repository, recents, saved, fares)
 
     private suspend fun SearchViewModel.settled() = state.first { it !is UIState.Loading && it !is UIState.Idle }
 
@@ -113,7 +114,7 @@ class SearchViewModelTest {
         vm.onResultClick(cikarang)
         vm.onResultClick(manggarai)
 
-        assertEquals(listOf(RecentSearch(RecentSearch.Type.STATION, "KCI-MRI")), recents.recents.first())
+        assertEquals(listOf(RecentSearch(RecentSearch.Type.STATION, "KCI-MRI")), recents.recents.first().map { it.copy(at = null) })
     }
 
     @Test
@@ -132,12 +133,35 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun `clearing recents empties the list`() = runTest {
+    fun `clearing the history empties places and pairs both`() = runTest {
         val vm = viewModel(FakeSearchRepository(listOf(manggarai).right()))
         vm.onResultClick(manggarai)
+        fares.recordRoute("KCI-MRI", "KCI-SUD")
 
-        vm.onClearRecents()
+        vm.onClearHistory()
 
         assertEquals(emptyList<RecentSearch>(), recents.recents.first())
+        assertEquals(0, fares.recentRoutes.first().size)
+    }
+
+    @Test
+    fun `places and pairs interleave newest first, a pair naming its pin`() = runTest {
+        val sudirman = station("Sudirman", "KCI-SUD")
+        val vm = viewModel(FakeSearchRepository(listOf(manggarai, sudirman).right()))
+        vm.onResultClick(manggarai)
+        // Stamped by the wall clock: the pair lands a moment later.
+        Thread.sleep(5)
+        fares.recordRoute("KCI-MRI", "KCI-SUD")
+        saved.toggleRoute("KCI-MRI", "KCI-SUD")
+
+        val idle = vm.state.first {
+            (it as? UIState.Success)?.data?.idle?.history?.size == 2 &&
+                ((it.data.idle.history[0] as? HistoryRow.Route)?.saved == true)
+        } as UIState.Success
+
+        assertEquals(
+            listOf(HistoryRow.Route("KCI-MRI", "KCI-SUD", manggarai, sudirman, saved = true), HistoryRow.Place(manggarai)),
+            idle.data.idle.history,
+        )
     }
 }

@@ -2,8 +2,9 @@
 
 **Status:** in progress on `feature/android-app`. Settings done (3a93b03a),
 P0 foundations done (09ff8f74), P1 home feed done (51db221f), P2 station page
-done (e5ebbe0a), P3 timetable done (e22be306), P4 line and hub pages built
-(awaiting commit), P5–P8 to go. Companion to `android-app.md`.
+done (e5ebbe0a), P3 timetable done (e22be306), P4 line and hub pages done
+(a5567108), P5 Temukan built (awaiting commit), P6–P8 to go. Companion to
+`android-app.md`.
 
 ## Context
 
@@ -195,7 +196,7 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
     `TimetableSections.kt` and its test are deleted; the baseline profile
     taps the second tab instead of the filter.
 
-### P4 · Line page and hub page — built, awaiting commit
+### P4 · Line page and hub page — done (a5567108)
 
 - **Line page:**
   - Header band from `lineHeaderTint`, with the summary "A – B".
@@ -243,6 +244,31 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
 - **History:** one merged list of stations and routes, newest first, with the
   OTW pill on station rows.
 - **Ranking:** from `rank-searchables.ts`, with the row entrance stagger.
+- **Outcome:**
+  - `SearchModeRepository` deleted with its datastore. Recents and recent
+    routes carry an `at` stamp; `mergeHistory` interleaves them newest first,
+    unstamped entries last (the web's history tests ported).
+  - Temukan: title row, the round search bar with the OTW pill, Disimpan as a
+    snap-scrolling row of 144×96 tinted tiles with the pencil overhanging its
+    line (-m-2), "Terakhir Dicari" with Hapus, Daftar Lin grouped by operator
+    in one stone box. Rows sit in the shared stone box (`searchBoxRow`); station
+    rows carry OTW and pin, OTW opening "Dari Sini" / "Ke Sini".
+  - Route mode: the bar becomes the Dari/Ke card with an armed end; the list
+    fills it (stations that can be an end only), history drops pairs once an
+    end is set, and the hint names the armed end. Both ends set, the answer
+    shows under the card, which folds into the pair's summary over the first
+    stretch of scroll and snaps to the nearer end (300 ms, iOS spring).
+  - Journey api's `OtwPanel` seam is replaced by `RouteFinder` (state,
+    selector, answer); route mode reuses `JourneyViewModel`.
+  - `Route.Otw` is now its own Cek Tarif page (the web's `/fare`): title row
+    with pin, share and close over the fare panel. The answer's footer is
+    "Buka halaman tarif" plus the route pin.
+  - Haptics where the web calls `haptic()`: pins, OTW, Dari/Ke Sini, pick,
+    recent pair, OTW pill.
+  - Checked side by side at 412 px (idle, results, OTW row, route mode armed,
+    picking, answer, fold in landscape, Cek Tarif). Box sizes measured from the
+    web's DOM; a 2 px border adds to a box's size on the web, so the padding
+    inside bordered buttons is 2 dp more on Android.
 
 ### P6 · OTW / Cek Tarif
 
@@ -387,3 +413,20 @@ decision here.
 40. **Board destinations wrap.** The web's full board truncates a long
     destination ("Dukuh Atas Bank Syariah Indone…"); Android wraps it, under
     the keep-sponsor-names-whole rule. Seen on Pancoran's Lin Cibubur card.
+41. **Route answer body is P6's.** Under the card, Android shows its current
+    `FarePanel` (journey card, old option rows) until P6 ports the web's.
+42. **Criteria row inside the card.** The selector's criteria footer is
+    Android's current chips; the web's attached CriteriaBar and its
+    CriteriaSettingsSheet come in P6.
+43. **Cek Tarif internals are P6's.** The page keeps the old station fields,
+    picker sheet and empty state. Android's "Lihat di peta" and "Rute
+    terakhir" are gone from it, as on the web (the web's recent routes now
+    live in the OTW shortcuts, P6). Their strings stay until P6.
+44. **System back in route mode.** Back is the web's Escape only while an end
+    is armed with both ends set (back to the answer). Otherwise back leaves
+    Temukan, where the web's browser back would leave the page too.
+45. **Fold mechanism.** The web folds with FLIP and CSS variables; Android
+    reads the same progress in graphicsLayer and layout (see #6). Same
+    distances, timings and curve.
+46. **Search placeholder.** "Mau cari apa?" becomes the web's "Cari stasiun
+    atau lin".

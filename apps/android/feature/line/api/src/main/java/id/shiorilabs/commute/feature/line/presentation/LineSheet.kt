@@ -5,7 +5,7 @@ import androidx.compose.ui.Modifier
 
 /**
  * A line's page as the map's sheet shows it, the web's LineSheet: its roundel and name, then its
- * stations down a rail. A seam, as the journey feature's OtwPanel is: the map may not depend on
+ * stations down a rail. A seam, as the journey feature's RouteFinder is: the map may not depend on
  * the line feature's implementation.
  */
 interface LineSheet {

@@ -20,7 +20,7 @@ class RecentSearchRepositoryTest {
 
         assertEquals(
             listOf(RecentSearch(HUB, "dukuh-atas"), RecentSearch(STATION, "KCI-MRI")),
-            repository.recents.first(),
+            repository.recents.first().map { it.copy(at = null) },
         )
     }
 
@@ -34,7 +34,7 @@ class RecentSearchRepositoryTest {
 
         assertEquals(
             listOf(RecentSearch(STATION, "KCI-MRI"), RecentSearch(STATION, "KCI-SUD")),
-            repository.recents.first(),
+            repository.recents.first().map { it.copy(at = null) },
         )
     }
 

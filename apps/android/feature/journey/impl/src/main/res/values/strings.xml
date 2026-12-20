@@ -9,6 +9,15 @@
     <string name="journey_close_description">Tutup perjalanan</string>
     <string name="journey_back_description">Kembali ke pilihan rute</string>
     <string name="journey_map_sheet_title">Cek Tarif</string>
+    <!-- Route.Otw's page, the web's /fare -->
+    <string name="journey_fare_title">Cek Tarif</string>
+    <string name="journey_fare_close">Tutup halaman cek tarif</string>
+    <!-- Temukan's route mode, the web's RouteSelector -->
+    <string name="journey_route_close">Tutup rute</string>
+    <string name="journey_route_type_station">Ketik nama stasiun</string>
+    <string name="journey_route_open_fare">Buka halaman tarif</string>
+    <!-- The folded pair's walking setting, when off its default. %1$s is the speed, lower case. -->
+    <string name="journey_route_walking_short">Jalan %1$s</string>
     <string name="journey_map_sheet_close">Tutup rute</string>
     <string name="journey_map_chip_open">Buka rute</string>
     <string name="journey_map_chip_clear">Hapus rute</string>

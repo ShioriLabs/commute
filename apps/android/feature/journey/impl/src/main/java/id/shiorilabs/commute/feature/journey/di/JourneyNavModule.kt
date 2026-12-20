@@ -9,8 +9,8 @@ import id.shiorilabs.commute.core.navigation.NavGraphContribution
 import id.shiorilabs.commute.feature.journey.navigation.JourneyNavContribution
 import id.shiorilabs.commute.feature.journey.presentation.MapRouteSheet
 import id.shiorilabs.commute.feature.journey.presentation.MapRouteSheetImpl
-import id.shiorilabs.commute.feature.journey.presentation.OtwPanel
-import id.shiorilabs.commute.feature.journey.presentation.OtwPanelImpl
+import id.shiorilabs.commute.feature.journey.presentation.RouteFinder
+import id.shiorilabs.commute.feature.journey.presentation.RouteFinderImpl
 import id.shiorilabs.commute.feature.journey.presentation.SavedRouteCard
 import id.shiorilabs.commute.feature.journey.presentation.savedroute.SavedRouteCardImpl
 
@@ -22,9 +22,9 @@ abstract class JourneyNavModule {
     @IntoSet
     abstract fun bindJourneyNavContribution(impl: JourneyNavContribution): NavGraphContribution
 
-    /** What search's OTW tab renders. */
+    /** Temukan's route mode. */
     @Binds
-    abstract fun bindOtwPanel(impl: OtwPanelImpl): OtwPanel
+    abstract fun bindRouteFinder(impl: RouteFinderImpl): RouteFinder
 
     /** OTW in the map's sheet. */
     @Binds

@@ -1,11 +1,14 @@
 package id.shiorilabs.commute.feature.search.presentation
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -14,95 +17,104 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import id.shiorilabs.commute.core.datastore.SearchMode
 import id.shiorilabs.commute.core.navigation.LocalNavigator
 import id.shiorilabs.commute.core.navigation.Route
 import id.shiorilabs.commute.core.type.UIState
-import id.shiorilabs.commute.core.ui.components.PillToggle
-import id.shiorilabs.commute.core.ui.components.VerticalSpacer
 import id.shiorilabs.commute.core.ui.ext.rowEntrance
+import id.shiorilabs.commute.core.ui.layout.collapseSnapTarget
 import id.shiorilabs.commute.core.ui.morph.NAV_CARD_MORPH_MILLIS
 import id.shiorilabs.commute.core.ui.morph.NavCardMorphTarget
-import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
-import id.shiorilabs.commute.feature.journey.presentation.OtwPanel
+import id.shiorilabs.commute.core.ui.motion.IosSpringEasing
+import id.shiorilabs.commute.feature.journey.domain.PairEnd
+import id.shiorilabs.commute.feature.journey.presentation.RouteFinder
+import id.shiorilabs.commute.feature.journey.presentation.RouteFinderState
+import id.shiorilabs.commute.feature.journey.presentation.RouteFold
 import id.shiorilabs.commute.feature.search.R
 import id.shiorilabs.commute.feature.search.domain.MIN_QUERY_LENGTH
-import id.shiorilabs.commute.feature.search.domain.SearchLine
 import id.shiorilabs.commute.feature.search.domain.Searchable
-import id.shiorilabs.commute.feature.search.presentation.components.LineChips
-import id.shiorilabs.commute.feature.search.presentation.components.RecentHeader
-import id.shiorilabs.commute.feature.search.presentation.components.SavedChips
+import id.shiorilabs.commute.feature.search.presentation.components.HistoryHeading
+import id.shiorilabs.commute.feature.search.presentation.components.HistoryRouteRow
+import id.shiorilabs.commute.feature.search.presentation.components.IdleHint
+import id.shiorilabs.commute.feature.search.presentation.components.LineGroups
+import id.shiorilabs.commute.feature.search.presentation.components.PinnedRail
+import id.shiorilabs.commute.feature.search.presentation.components.SearchBar
 import id.shiorilabs.commute.feature.search.presentation.components.SearchError
-import id.shiorilabs.commute.feature.search.presentation.components.SearchHeader
 import id.shiorilabs.commute.feature.search.presentation.components.SearchNotFound
 import id.shiorilabs.commute.feature.search.presentation.components.SearchResultItem
 import id.shiorilabs.commute.feature.search.presentation.components.SearchResultsSkeleton
-import id.shiorilabs.commute.feature.search.presentation.components.SectionLabelColor
+import id.shiorilabs.commute.feature.search.presentation.components.SearchTitleRow
+import id.shiorilabs.commute.feature.search.presentation.components.searchBoxRow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
-/** Where an opened row sat, for telling a pinned chip from the same station's recent. */
-private const val SOURCE_CHIP = "chip"
-private const val SOURCE_RECENT = "recent"
+/** Where an opened row sat, for telling a pinned tile from the same station's history row. */
+private const val SOURCE_PINNED = "pinned"
+private const val SOURCE_HISTORY = "history"
 private const val SOURCE_RESULT = "result"
 
 /** The sheet the morph opens onto is white, not the app's tinted background, as on web. */
 private val SearchBackground: Color
     @Composable get() = MaterialTheme.colorScheme.surfaceContainerLowest
 
+/** The settle after a fold left part way, as the web's `collapseSnap`. */
+private const val SNAP_MILLIS = 300
+
+/**
+ * Temukan: the web's search page (search-sheet/search-content.tsx). One search bar, which the OTW
+ * pill beside it turns into the Dari/Ke pair, filled from the same list below. With both ends set the
+ * answer shows under the card, which folds into the pair's summary as the answer scrolls.
+ */
 @Composable
 fun SearchScreen(
     innerPadding: PaddingValues,
-    otwPanel: OtwPanel,
-    /** The pair search was opened with as [Route.Otw], or `null` from home's card. */
-    otwSeed: Route.Otw? = null,
+    routeFinder: RouteFinder,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
-    val storedMode by viewModel.mode.collectAsStateWithLifecycle()
+    val routeState = routeFinder.rememberState()
     val navigator = LocalNavigator.current
     val focusManager = LocalFocusManager.current
 
-    // Opened with a pair, the OTW tab shows for this visit until the rider picks a tab, without
-    // touching the tab home's card remembers.
-    var seeded by rememberSaveable { mutableStateOf(otwSeed != null) }
-    val mode = if (seeded) SearchMode.FARE else storedMode
-
-    val content = @Composable {
+    // Opened by the home screen's accent card, so this gathers back into its colour.
+    NavCardMorphTarget(
+        destination = Route.Search,
+        cardTint = MaterialTheme.colorScheme.primary,
+    ) {
         SearchContent(
             state = state,
             query = query,
-            mode = mode,
+            routeFinder = routeFinder,
+            routeState = routeState,
             innerPadding = innerPadding,
-            onModeChange = { next ->
-                // The OTW tab has no use for the station field's keyboard.
-                focusManager.clearFocus()
-                seeded = false
-                viewModel.onModeChange(next)
-            },
-            otwContent = { padding ->
-                otwPanel.Content(seed = otwSeed, contentPadding = padding, modifier = Modifier.fillMaxSize())
-            },
             onQueryChange = viewModel::onQueryChange,
             onClose = {
                 // The keyboard would otherwise slide away against the collapsing screen.
@@ -112,7 +124,7 @@ fun SearchScreen(
             onRetry = viewModel::retry,
             // Recorded as a recent search first, as the web does before navigating, then opens the
             // station's, hub's or line's page.
-            onResultClick = { searchable ->
+            onOpen = { searchable ->
                 viewModel.onResultClick(searchable)
                 routeFor(searchable)?.let { route ->
                     focusManager.clearFocus()
@@ -120,35 +132,13 @@ fun SearchScreen(
                 }
             },
             onTogglePin = viewModel::onToggleSave,
-            // Straight to the station page's "OTW Ke Sini", recorded as a recent search as the trip
-            // through the station page would have been.
-            onOtw = { station ->
-                station.stationId?.let { stationId ->
-                    viewModel.onResultClick(station)
-                    focusManager.clearFocus()
-                    navigator.goTo(Route.Otw(toId = stationId))
-                }
-            },
-            onClearRecents = viewModel::onClearRecents,
+            onToggleSaveRoute = viewModel::onToggleSaveRoute,
+            onClearHistory = viewModel::onClearHistory,
             onEditPins = {
                 focusManager.clearFocus()
                 navigator.goTo(Route.SettingsSavedStations)
             },
-            focusOnOpen = otwSeed == null,
         )
-    }
-
-    if (otwSeed == null) {
-        // Opened by the home screen's accent card, so this gathers back into its colour.
-        NavCardMorphTarget(
-            destination = Route.Search,
-            cardTint = MaterialTheme.colorScheme.primary,
-        ) {
-            content()
-        }
-    } else {
-        // Opened from a station's page or a saved pair: it slides in as any other page does.
-        content()
     }
 }
 
@@ -156,40 +146,112 @@ fun SearchScreen(
 private fun SearchContent(
     state: UIState<SearchUiState>,
     query: String,
-    mode: SearchMode?,
+    routeFinder: RouteFinder,
+    routeState: RouteFinderState,
     innerPadding: PaddingValues,
-    onModeChange: (SearchMode) -> Unit,
-    otwContent: @Composable (PaddingValues) -> Unit,
     onQueryChange: (String) -> Unit,
     onClose: () -> Unit,
     onRetry: () -> Unit,
-    onResultClick: (Searchable) -> Unit,
+    onOpen: (Searchable) -> Unit,
     onTogglePin: (stationId: String) -> Unit,
-    onOtw: (Searchable.Station) -> Unit,
-    onClearRecents: () -> Unit,
-    onEditPins: () -> Unit = {},
-    focusOnOpen: Boolean = true,
+    onToggleSaveRoute: (fromId: String, toId: String) -> Unit,
+    onClearHistory: () -> Unit,
+    onEditPins: () -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
+    // The web's haptic() on every pick, fill and start, as on the row's own buttons.
+    val haptics = LocalHapticFeedback.current
 
-    // The row the rider last opened, by where it sits as well as what it is: the same station can
-    // show twice at once, as a pinned chip and a recent, and only the one tapped flies into the
-    // station page, and back.
-    var opened by rememberSaveable { mutableStateOf<String?>(null) }
-    val openFrom = { source: String, searchable: Searchable ->
-        opened = "$source:${searchable.key}"
-        onResultClick(searchable)
+    /*
+     * Not route mode: the search bar. Route mode: the bar is the Dari/Ke card, and [armedEnd] the
+     * end the list below is filling (null once both are set and the answer shows). Not kept between
+     * visits: the page always opens on the search bar, OTW one tap away.
+     */
+    var routeMode by rememberSaveable { mutableStateOf(false) }
+    var armedEnd by rememberSaveable { mutableStateOf<PairEnd?>(null) }
+    // The station row opened onto "Dari Sini" / "Ke Sini", if any.
+    var otwOpenId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val pair = routeState.pair
+    val pairComplete = pair.isComplete
+    // A route with an empty end always has one armed: the list below has to be filling something.
+    val armed: PairEnd? = when {
+        !routeMode -> null
+        armedEnd != null -> armedEnd
+        pair.fromId == null -> PairEnd.ORIGIN
+        pair.toId == null -> PairEnd.DESTINATION
+        else -> null
+    }
+    val picking = armed != null
+    val showAnswer = routeMode && !picking && pairComplete
+    val pickableIds = routeState.pickableIds
+
+    /*
+     * Fill one end, then move on to whichever end is still empty. Picking the other end's station
+     * swaps, which leaves both filled, so "the other end" is checked against what it held before.
+     */
+    val fillEnd = { stationId: String, end: PairEnd ->
+        val other = if (end == PairEnd.ORIGIN) pair.toId else pair.fromId
+        val same = if (end == PairEnd.ORIGIN) pair.fromId else pair.toId
+        if (routeState.fill(stationId, end)) {
+            val nextOther = if (other == stationId) same else other
+            routeMode = true
+            armedEnd = if (nextOther != null) null else if (end == PairEnd.ORIGIN) PairEnd.DESTINATION else PairEnd.ORIGIN
+            onQueryChange("")
+        }
+    }
+    val actions = RowActions(
+        onOpen = onOpen,
+        onTogglePin = onTogglePin,
+        onPick = { searchable ->
+            val stationId = (searchable as? Searchable.Station)?.stationId
+            if (stationId != null && armed != null) {
+                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                fillEnd(stationId, armed)
+            }
+        },
+        onOtw = { stationId -> otwOpenId = if (otwOpenId == stationId) null else stationId },
+        onOtwChoose = { stationId, toHere ->
+            otwOpenId = null
+            fillEnd(stationId, if (toHere) PairEnd.DESTINATION else PairEnd.ORIGIN)
+        },
+        onRouteFill = { route ->
+            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+            if (routeState.setPair(route.fromId, route.toId)) {
+                otwOpenId = null
+                routeMode = true
+                armedEnd = null
+                onQueryChange("")
+            }
+        },
+        onToggleSaveRoute = { route -> onToggleSaveRoute(route.fromId, route.toId) },
+    )
+    // Carries whatever was typed into Dari: the rider may have been looking for where they start.
+    val startRoute = {
+        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+        otwOpenId = null
+        routeMode = true
+        armedEnd = PairEnd.ORIGIN
+    }
+    val exitRoute = {
+        routeState.reset()
+        routeMode = false
+        armedEnd = null
+        onQueryChange("")
+    }
+    // Backs out of the field, but only to a complete pair: with an end still empty there is nothing
+    // to show but the list that fills it. System back is the web's Escape here.
+    BackHandler(enabled = picking && pairComplete) {
+        onQueryChange("")
+        armedEnd = null
     }
 
     // Focused once the morph has settled, so the keyboard doesn't slide up against the expanding
-    // screen. The web waits the same 250 ms. Not on the OTW tab, which has no field to type in.
-    val currentMode by rememberUpdatedState(mode)
-    if (focusOnOpen) {
-        LaunchedEffect(focusRequester) {
+    // screen; and again on leaving route mode. In route mode the armed field takes the caret itself.
+    LaunchedEffect(routeMode) {
+        if (!routeMode) {
             delay(NAV_CARD_MORPH_MILLIS.toLong())
-            if (currentMode != SearchMode.FARE) {
-                focusRequester.requestFocus()
-            }
+            runCatching { focusRequester.requestFocus() }
         }
     }
 
@@ -201,46 +263,51 @@ private fun SearchContent(
         idleMounted = true
     }
 
+    // The row the rider last opened, by where it sits as well as what it is: the same station can
+    // show twice at once, and only the one tapped flies into the station page, and back.
+    var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    val openFrom = { source: String, searchable: Searchable ->
+        opened = "$source:${searchable.key}"
+        onOpen(searchable)
+    }
+
+    val header = @Composable { modifier: Modifier ->
+        // Boxes (the bar, the card) sit at 16dp; the title row is text, so it takes another 16.
+        Column(modifier = modifier.padding(start = 16.dp, top = 32.dp, end = 16.dp, bottom = 16.dp)) {
+            SearchTitleRow(onClose = onClose)
+            val boxModifier = Modifier.padding(top = 16.dp)
+            if (routeMode) {
+                RouteSelectorSlot(routeFinder, routeState, armed, query, onQueryChange, exitRoute, boxModifier) { end ->
+                    armedEnd = end
+                    onQueryChange("")
+                }
+            } else {
+                SearchBar(
+                    query = query,
+                    onQueryChange = onQueryChange,
+                    onStartRoute = startRoute,
+                    focusRequester = focusRequester,
+                    modifier = boxModifier,
+                )
+            }
+        }
+    }
+
+    val background = SearchBackground
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(SearchBackground)
+            .background(background)
             .padding(top = innerPadding.calculateTopPadding()),
     ) {
-        val searching = query.length >= MIN_QUERY_LENGTH
-        val loaded = (state as? UIState.Success)?.data
-
-        SearchHeader(
-            query = query,
-            onQueryChange = onQueryChange,
-            onClose = onClose,
-            focusRequester = focusRequester,
-            showField = mode != SearchMode.FARE,
-            aboveField = {
-                PillToggle(
-                    options = listOf(stringResource(R.string.search_mode_station), stringResource(R.string.search_mode_otw)),
-                    selected = if (mode == SearchMode.FARE) 1 else 0,
-                    onSelect = { onModeChange(if (it == 1) SearchMode.FARE else SearchMode.STATION) },
-                    description = stringResource(R.string.search_mode_description),
-                    modifier = Modifier.padding(top = 16.dp),
-                )
-            },
-            belowField = {
-                if (!searching && idleMounted && loaded != null) {
-                    SavedChips(
-                        stations = loaded.idle.saved,
-                        onClick = { openFrom(SOURCE_CHIP, it) },
-                        onEdit = onEditPins,
-                        isShared = { opened == "$SOURCE_CHIP:${it.key}" },
-                    )
-                }
-            },
-        )
-        if (mode == SearchMode.FARE) {
-            val insets = WindowInsets.navigationBars.asPaddingValues()
-            otwContent(PaddingValues(start = 16.dp, end = 16.dp, bottom = insets.calculateBottomPadding() + 32.dp))
+        if (showAnswer) {
+            AnswerPage(routeFinder, routeState, armed, query, onQueryChange, onClose, exitRoute, background) { end ->
+                armedEnd = end
+                onQueryChange("")
+            }
             return@Column
         }
+        val searching = query.length >= MIN_QUERY_LENGTH
         // Each query's results start at the top. The list otherwise holds on to its first visible
         // row by key, so once scrolled, a better match ranked in above that row stayed out of sight.
         val listState = rememberLazyListState()
@@ -255,18 +322,17 @@ private fun SearchContent(
             modifier = Modifier.fillMaxSize(),
             contentPadding = WindowInsets.ime.union(WindowInsets.navigationBars).asPaddingValues(),
         ) {
+            // Sticky, and drawn over the rows it scrolls past.
+            stickyHeader(key = "search-header") {
+                header(Modifier.fillMaxWidth().background(background))
+            }
             when (state) {
                 is UIState.Idle, is UIState.Loading -> if (searching) {
-                    item(key = "search-skeleton") {
-                        SearchResultsSkeleton(Modifier.padding(top = 16.dp))
-                    }
+                    item(key = "search-skeleton") { SearchResultsSkeleton() }
                 }
 
                 is UIState.Error -> item(key = "search-error") {
-                    SearchError(
-                        message = state.message.orEmpty(),
-                        onRetry = onRetry,
-                    )
+                    SearchError(message = state.message.orEmpty(), onRetry = onRetry)
                 }
 
                 is UIState.Success -> when (val results = state.data.results) {
@@ -274,30 +340,44 @@ private fun SearchContent(
                         idleContent(
                             idle = state.data.idle,
                             savedStationIds = state.data.savedStationIds,
-                            onClick = { openFrom(SOURCE_RECENT, it) },
-                            onTogglePin = onTogglePin,
-                            onOtw = onOtw,
-                            onClearRecents = onClearRecents,
+                            routeMode = routeMode,
+                            armed = armed,
+                            pairStarted = pair.fromId != null || pair.toId != null,
+                            pickableIds = pickableIds,
+                            otwOpenId = otwOpenId,
+                            actions = actions.copy(onOpen = { openFrom(SOURCE_HISTORY, it) }),
+                            onOpenPinned = { openFrom(SOURCE_PINNED, it) },
+                            onClearHistory = onClearHistory,
+                            onEditPins = onEditPins,
                             opened = opened,
                         )
                     }
 
                     is SearchResults.Found -> {
-                        item(key = "search-results-top") {
-                            VerticalSpacer(16.dp)
+                        // Picking an end, only stations that can be one. Filtered after ranking so
+                        // the order matches what the same query shows while searching.
+                        val visible = if (picking) results.items.filter { it.pickableIn(pickableIds) } else results.items
+                        if (visible.isEmpty()) {
+                            item(key = "search-not-found") { SearchNotFound() }
                         }
-                        itemsIndexed(results.items, key = { _, it -> "search-result:${it.key}" }) { index, searchable ->
+                        itemsIndexed(visible, key = { _, it -> "search-result:${it.key}" }) { index, searchable ->
+                            val stationId = (searchable as? Searchable.Station)?.stationId
                             SearchResultItem(
                                 searchable = searchable,
                                 query = results.query,
                                 onClick = { openFrom(SOURCE_RESULT, searchable) },
-                                pinned = searchable.isPinned(state.data.savedStationIds),
+                                pinned = stationId != null && stationId in state.data.savedStationIds,
                                 onTogglePin = onTogglePin,
-                                onOtw = { (searchable as? Searchable.Station)?.let(onOtw) },
+                                onPick = if (picking) ({ actions.onPick(searchable) }) else null,
+                                onOtw = if (routeMode) null else actions.onOtw,
+                                otwOpen = !routeMode && stationId != null && otwOpenId == stationId,
+                                onOtwChoose = actions.onOtwChoose,
                                 // Keyed rows, so a row that stays across a keystroke keeps its
                                 // place and only the newcomers rise in.
-                                modifier = Modifier.rowEntrance(index),
-                                showDivider = index < results.items.lastIndex,
+                                modifier = Modifier
+                                    .padding(horizontal = 16.dp)
+                                    .searchBoxRow(first = index == 0, last = index == visible.lastIndex)
+                                    .rowEntrance(index),
                                 shared = opened == "$SOURCE_RESULT:${searchable.key}",
                             )
                         }
@@ -312,8 +392,212 @@ private fun SearchContent(
     }
 }
 
-private fun Searchable.isPinned(savedStationIds: Set<String>): Boolean =
-    this is Searchable.Station && stationId in savedStationIds
+/** What a row can do; one value, so the history and the results share it. */
+private data class RowActions(
+    val onOpen: (Searchable) -> Unit,
+    val onTogglePin: (stationId: String) -> Unit,
+    val onPick: (Searchable) -> Unit,
+    val onOtw: (stationId: String) -> Unit,
+    val onOtwChoose: (stationId: String, toHere: Boolean) -> Unit,
+    val onRouteFill: (HistoryRow.Route) -> Unit,
+    val onToggleSaveRoute: (HistoryRow.Route) -> Unit,
+)
+
+/** Only a station that can be a fare end is offered while an end is armed. */
+private fun Searchable.pickableIn(ids: Set<String>): Boolean =
+    this is Searchable.Station && stationId != null && stationId in ids
+
+@Composable
+private fun RouteSelectorSlot(
+    routeFinder: RouteFinder,
+    routeState: RouteFinderState,
+    armed: PairEnd?,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier,
+    fold: RouteFold? = null,
+    onArm: (PairEnd) -> Unit,
+) {
+    routeFinder.Selector(
+        state = routeState,
+        armed = armed,
+        query = query,
+        onQueryChange = onQueryChange,
+        onArm = onArm,
+        onCancel = { onQueryChange("") },
+        onClose = onClose,
+        fold = fold,
+        modifier = modifier,
+    )
+}
+
+/**
+ * Both ends set: the answer under the card, which folds into the pair's summary over the first
+ * stretch of scroll. The header keeps its height as it folds, so the answer never jumps; its white
+ * stops where the card visibly ends, and a fold left part way settles to the nearer end.
+ */
+@Composable
+private fun AnswerPage(
+    routeFinder: RouteFinder,
+    routeState: RouteFinderState,
+    armed: PairEnd?,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onClosePage: () -> Unit,
+    onExitRoute: () -> Unit,
+    background: Color,
+    onArm: (PairEnd) -> Unit,
+) {
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    var distance by remember { mutableIntStateOf(0) }
+    LaunchedEffect(scroll) {
+        snapshotFlow { scroll.isScrollInProgress }.collect { moving ->
+            if (!moving) {
+                collapseSnapTarget(scroll.value, distance, scroll.maxValue)?.let { target ->
+                    scroll.animateScrollTo(target, tween(SNAP_MILLIS, easing = IosSpringEasing))
+                }
+            }
+        }
+    }
+    val fold = remember(scroll) {
+        RouteFold(
+            scrolled = { scroll.value },
+            onDistance = { distance = it },
+            onExpand = { scope.launch { scroll.animateScrollTo(0, tween(SNAP_MILLIS, easing = IosSpringEasing)) } },
+        )
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(scroll),
+    ) {
+        // Sticky by riding the scroll back, so a drag that starts on it still scrolls the page.
+        Column(
+            modifier = Modifier
+                .zIndex(1f)
+                .graphicsLayer { translationY = scroll.value.toFloat() }
+                .drawBehind {
+                    val p = if (distance > 0) (scroll.value / distance.toFloat()).coerceIn(0f, 1f) else 0f
+                    drawRect(background, size = Size(size.width, size.height - p * distance))
+                }
+                .padding(start = 16.dp, top = 32.dp, end = 16.dp, bottom = 16.dp),
+        ) {
+            SearchTitleRow(onClose = onClosePage)
+            RouteSelectorSlot(routeFinder, routeState, armed, query, onQueryChange, onExitRoute, Modifier.padding(top = 16.dp), fold, onArm)
+        }
+        routeFinder.Answer(
+            state = routeState,
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 16.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+        )
+    }
+}
+
+private fun LazyListScope.idleContent(
+    idle: IdleContent,
+    savedStationIds: Set<String>,
+    routeMode: Boolean,
+    armed: PairEnd?,
+    pairStarted: Boolean,
+    pickableIds: Set<String>,
+    otwOpenId: String?,
+    actions: RowActions,
+    onOpenPinned: (Searchable) -> Unit,
+    onClearHistory: () -> Unit,
+    onEditPins: () -> Unit,
+    opened: String?,
+) {
+    val picking = armed != null
+    var first = true
+    // The header's own bottom padding spaces the first section; every later one stands 24dp off.
+    fun top(): androidx.compose.ui.unit.Dp = if (first) 0.dp.also { first = false } else 24.dp
+
+    if (!routeMode && idle.saved.isNotEmpty()) {
+        val pad = top()
+        item(key = "search-pinned") {
+            PinnedRail(
+                stations = idle.saved,
+                onClick = onOpenPinned,
+                onEdit = onEditPins,
+                modifier = Modifier.padding(top = pad),
+                isShared = { opened == "$SOURCE_PINNED:${it.key}" },
+            )
+        }
+    }
+
+    // A recent pair would overwrite the end already filled, so only places once one is set; picking,
+    // only stations that can be an end.
+    val rows = idle.history.filter { row ->
+        when (row) {
+            is HistoryRow.Route -> !pairStarted
+            is HistoryRow.Place -> !picking || row.searchable.pickableIn(pickableIds)
+        }
+    }
+    if (rows.isNotEmpty()) {
+        val pad = top()
+        item(key = "search-history-heading") {
+            HistoryHeading(onClear = onClearHistory, modifier = Modifier.padding(top = pad, bottom = 8.dp))
+        }
+        itemsIndexed(rows, key = { _, row -> "search-history:${row.key}" }) { index, row ->
+            val modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .searchBoxRow(first = index == 0, last = index == rows.lastIndex)
+                .rowEntrance(index)
+            when (row) {
+                is HistoryRow.Place -> {
+                    val searchable = row.searchable
+                    val stationId = (searchable as? Searchable.Station)?.stationId
+                    SearchResultItem(
+                        searchable = searchable,
+                        query = "",
+                        onClick = { actions.onOpen(searchable) },
+                        pinned = stationId != null && stationId in savedStationIds,
+                        onTogglePin = actions.onTogglePin,
+                        onPick = if (picking) ({ actions.onPick(searchable) }) else null,
+                        onOtw = if (picking) null else actions.onOtw,
+                        otwOpen = !picking && stationId != null && otwOpenId == stationId,
+                        onOtwChoose = actions.onOtwChoose,
+                        modifier = modifier,
+                        shared = opened == "$SOURCE_HISTORY:${searchable.key}",
+                    )
+                }
+
+                is HistoryRow.Route -> HistoryRouteRow(
+                    route = row,
+                    onOpen = { actions.onRouteFill(row) },
+                    onTogglePin = { actions.onToggleSaveRoute(row) },
+                    modifier = modifier,
+                )
+            }
+        }
+    }
+
+    if (!routeMode && idle.history.isEmpty() && idle.saved.isEmpty()) {
+        item(key = "search-idle-hint") { IdleHint(stringResource(R.string.search_idle_hint)) }
+    }
+    // Counted before the pickable filter, as the web counts its history.
+    if (routeMode && idle.history.none { !pairStarted || it is HistoryRow.Place }) {
+        item(key = "search-type-hint") {
+            IdleHint(stringResource(if (armed == PairEnd.ORIGIN) R.string.search_type_origin else R.string.search_type_destination))
+        }
+    }
+    if (!routeMode) {
+        val groups = lineGroups(idle.lines)
+        if (groups.isNotEmpty()) {
+            val pad = top()
+            item(key = "search-lines") {
+                LineGroups(
+                    groups = groups,
+                    onClick = actions.onOpen,
+                    modifier = Modifier.padding(top = pad, bottom = 32.dp),
+                )
+            }
+        }
+    }
+}
 
 /**
  * The page a result opens, carrying what its row shows (name, roundels, colour) for the page's
@@ -340,138 +624,4 @@ internal fun routeFor(searchable: Searchable): Route? = when (searchable) {
         title = searchable.line.name,
         colorCode = searchable.line.colorCode,
     )
-}
-
-private fun LazyListScope.idleContent(
-    idle: IdleContent,
-    savedStationIds: Set<String>,
-    onClick: (Searchable) -> Unit,
-    onTogglePin: (stationId: String) -> Unit,
-    onOtw: (Searchable.Station) -> Unit,
-    onClearRecents: () -> Unit,
-    opened: String?,
-) {
-    if (idle.recents.isNotEmpty()) {
-        item(key = "search-recent-header") {
-            RecentHeader(
-                onClear = onClearRecents,
-                modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
-            )
-        }
-        itemsIndexed(idle.recents, key = { _, it -> "search-recent:${it.key}" }) { index, searchable ->
-            SearchResultItem(
-                searchable = searchable,
-                query = "",
-                onClick = { onClick(searchable) },
-                pinned = searchable.isPinned(savedStationIds),
-                onTogglePin = onTogglePin,
-                onOtw = { (searchable as? Searchable.Station)?.let(onOtw) },
-                modifier = Modifier.rowEntrance(index),
-                showDivider = index < idle.recents.lastIndex,
-                shared = opened == "$SOURCE_RECENT:${searchable.key}",
-            )
-        }
-    } else if (idle.saved.isEmpty()) {
-        item(key = "search-idle-hint") {
-            Text(
-                text = stringResource(R.string.search_idle_hint),
-                modifier = Modifier.padding(start = 32.dp, top = 16.dp, end = 32.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = SectionLabelColor,
-            )
-        }
-    }
-    if (idle.lines.isNotEmpty()) {
-        item(key = "search-lines") {
-            LineChips(
-                title = stringResource(R.string.search_lines),
-                lines = idle.lines,
-                onClick = onClick,
-                modifier = Modifier.padding(top = 24.dp, bottom = 32.dp),
-            )
-        }
-    }
-}
-
-private val previewManggarai = Searchable.Station(
-    title = "Manggarai",
-    to = "/stations/KCI/MRI",
-    keywords = listOf("manggarai", "mri"),
-    subtitle = "Commuter Line",
-    score = 95.0,
-    stationId = "KCI-MRI",
-    operator = "KCI",
-    lines = listOf(SearchLine("Lin Bogor", "B", "#EE3D43", "KCI")),
-)
-
-private val previewLine = Searchable.Line(
-    title = "Lin Cikarang",
-    to = "/lines/KCI/C",
-    keywords = listOf("lin cikarang"),
-    subtitle = "Commuter Line",
-    score = null,
-    operator = "KCI",
-    line = SearchLine("Lin Cikarang", "C", "#25B8EB", "KCI"),
-)
-
-@Preview(showBackground = true)
-@Composable
-private fun SearchIdlePreview() {
-    CommutePreviewScaffold {
-        SearchContent(
-            state = UIState.Success(
-                SearchUiState(
-                    idle = IdleContent(
-                        saved = listOf(previewManggarai),
-                        recents = listOf(previewManggarai),
-                        lines = listOf(previewLine),
-                    ),
-                    results = SearchResults.None,
-                    savedStationIds = setOf("KCI-MRI"),
-                ),
-            ),
-            query = "",
-            mode = SearchMode.STATION,
-            innerPadding = PaddingValues(),
-            onModeChange = {},
-            otwContent = {},
-            onQueryChange = {},
-            onClose = {},
-            onRetry = {},
-            onResultClick = {},
-            onTogglePin = {},
-            onOtw = {},
-            onClearRecents = {},
-            focusOnOpen = false,
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun SearchResultsPreview() {
-    CommutePreviewScaffold {
-        SearchContent(
-            state = UIState.Success(
-                SearchUiState(
-                    idle = IdleContent(emptyList(), emptyList(), emptyList()),
-                    results = SearchResults.Found("mang", listOf(previewManggarai)),
-                    savedStationIds = emptySet(),
-                ),
-            ),
-            query = "mang",
-            mode = SearchMode.STATION,
-            innerPadding = PaddingValues(),
-            onModeChange = {},
-            otwContent = {},
-            onQueryChange = {},
-            onClose = {},
-            onRetry = {},
-            onResultClick = {},
-            onTogglePin = {},
-            onOtw = {},
-            onClearRecents = {},
-            focusOnOpen = false,
-        )
-    }
 }

@@ -7,7 +7,7 @@ import id.shiorilabs.commute.core.type.OtwEnd
 /**
  * A hub's page as the map's sheet shows it, the web's HubSheet: its name and kind, then its member
  * stations, or for a place hub (an integrated station, a split halte) the selected member's own
- * page under tiles and sides. A seam, as the journey feature's OtwPanel is: the map may not depend
+ * page under tiles and sides. A seam, as the journey feature's RouteFinder is: the map may not depend
  * on the hub feature's implementation.
  */
 interface HubSheet {

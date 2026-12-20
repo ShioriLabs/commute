@@ -20,7 +20,7 @@ data class MapRouteShown(
 
 /**
  * OTW on the map: the planner and the trip page as the map's sheet shows them, the web's map fare
- * sheet with Android's trip page in it. A seam, as [OtwPanel] is: the map may not depend on the
+ * sheet with Android's trip page in it. A seam, as [RouteFinder] is: the map may not depend on the
  * journey feature's implementation. The map holds the pair; the sheet asks for it under the rider's
  * settings and says what to draw.
  */

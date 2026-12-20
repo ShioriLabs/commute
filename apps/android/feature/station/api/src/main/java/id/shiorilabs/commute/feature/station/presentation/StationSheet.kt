@@ -6,7 +6,7 @@ import id.shiorilabs.commute.core.type.OtwEnd
 
 /**
  * A station's page as the map's sheet shows it, the web's StationSheet: its departures, facilities
- * and transfers. A seam, as the journey feature's OtwPanel is: the map may not depend on the
+ * and transfers. A seam, as the journey feature's RouteFinder is: the map may not depend on the
  * station feature's implementation.
  */
 interface StationSheet {

@@ -94,29 +94,38 @@ internal fun FarePanel(
     modifier: Modifier = Modifier,
     /** Whether an empty pair shows its "pick stations" hint; the host may fill the spot itself. */
     showEmptyHint: Boolean = true,
+    /**
+     * Whether to draw the Dari/Ke card and its "pick both" hint. Temukan turns this off: its own
+     * selector stands in the header, and it only shows this panel once both ends are set. The answer
+     * then starts flush with the panel's top.
+     */
+    fields: Boolean = true,
     footer: @Composable () -> Unit = {},
 ) {
+    val top = if (fields) 24.dp else 0.dp
     Column(modifier = modifier.fillMaxWidth()) {
-        StationFields(
-            origin = state.origin,
-            destination = state.destination,
-            onPickOrigin = { actions.onPick(PairEnd.ORIGIN) },
-            onPickDestination = { actions.onPick(PairEnd.DESTINATION) },
-            onSwap = actions.onSwap,
-            modifier = Modifier.padding(top = 16.dp),
-        )
-        CriteriaBar(criteria = state.criteria, now = now, onChange = actions.onCriteriaChange)
+        if (fields) {
+            StationFields(
+                origin = state.origin,
+                destination = state.destination,
+                onPickOrigin = { actions.onPick(PairEnd.ORIGIN) },
+                onPickDestination = { actions.onPick(PairEnd.DESTINATION) },
+                onSwap = actions.onSwap,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+            CriteriaBar(criteria = state.criteria, now = now, onChange = actions.onCriteriaChange)
+        }
 
         when (val trip = state.trip) {
-            TripState.Idle -> if (showEmptyHint && (state.origin == null || state.destination == null)) {
+            TripState.Idle -> if (fields && showEmptyHint && (state.origin == null || state.destination == null)) {
                 EmptyPair()
             }
 
-            TripState.Loading -> ResultSkeleton()
+            TripState.Loading -> ResultSkeleton(top = top)
 
-            TripState.NotFound -> Problem(text = stringResource(R.string.journey_not_found))
+            TripState.NotFound -> Problem(text = stringResource(R.string.journey_not_found), top = top)
 
-            TripState.Failed -> Problem(text = stringResource(R.string.journey_failed), onRetry = actions.onRetry)
+            TripState.Failed -> Problem(text = stringResource(R.string.journey_failed), onRetry = actions.onRetry, top = top)
 
             is TripState.Loaded -> {
                 // The last answer held, kept on screen when a fresh one couldn't be had: its times
@@ -125,14 +134,14 @@ internal fun FarePanel(
                     NoticeBanner(
                         message = stringResource(R.string.journey_outdated_banner),
                         detail = trip.updatedAt?.let { updatedAgoText(it) },
-                        modifier = Modifier.padding(top = 24.dp),
+                        modifier = Modifier.padding(top = top),
                     )
                 }
                 JourneyResult(
                     journeys = trip.answer.journeys,
                     lines = state.lines,
                     onSelect = actions.onSelectJourney,
-                    modifier = Modifier.padding(top = 24.dp),
+                    modifier = Modifier.padding(top = if (trip.isOutdated) 24.dp else top),
                 )
                 footer()
             }

@@ -49,7 +49,7 @@ import id.shiorilabs.commute.feature.search.domain.SearchLine
 import kotlin.math.pow
 
 /** How deep a field stacks a stop's roundels: the web caps the panel at two. */
-private const val ENDPOINT_ROUNDELS_MAX = 2
+internal const val ENDPOINT_ROUNDELS_MAX = 2
 
 /** Each roundel behind the anchor sits this far under it, and this much smaller. */
 private val RoundelOverlap = 16.dp
@@ -101,7 +101,7 @@ internal fun StationFields(
 }
 
 /** The label column's width in the label's own ems: 32 dp at the default 14 sp. */
-private const val LABEL_WIDTH_EM = 32f / 14f
+internal const val LABEL_WIDTH_EM = 32f / 14f
 
 @Composable
 private fun StationField(label: String, endpoint: PairEndpoint?, onClick: () -> Unit) {
@@ -154,7 +154,7 @@ private fun StationField(label: String, endpoint: PairEndpoint?, onClick: () -> 
  * it smaller: the web's `EndpointMark`. A grey dot holds the column when there is nothing to show.
  */
 @Composable
-private fun EndpointMark(lines: List<SearchLine>, operator: String?) {
+internal fun EndpointMark(lines: List<SearchLine>, operator: String?) {
     Box(modifier = Modifier.width(24.dp), contentAlignment = Alignment.CenterEnd) {
         if (lines.isEmpty()) {
             Box(

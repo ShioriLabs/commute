@@ -3,11 +3,12 @@ package id.shiorilabs.commute.feature.search.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import id.shiorilabs.commute.core.datastore.FarePreferencesRepository
 import id.shiorilabs.commute.core.datastore.RecentSearch
 import id.shiorilabs.commute.core.datastore.RecentSearchRepository
+import id.shiorilabs.commute.core.datastore.SavedEntry
 import id.shiorilabs.commute.core.datastore.SavedRepository
-import id.shiorilabs.commute.core.datastore.SearchMode
-import id.shiorilabs.commute.core.datastore.SearchModeRepository
+import id.shiorilabs.commute.core.datastore.mergeHistory
 import id.shiorilabs.commute.core.ext.WhileUiSubscribed
 import id.shiorilabs.commute.core.ext.toLoading
 import id.shiorilabs.commute.core.type.UIState
@@ -19,7 +20,6 @@ import id.shiorilabs.commute.feature.search.domain.rankSearchables
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
@@ -35,15 +35,11 @@ class SearchViewModel @Inject constructor(
     private val searchRepository: SearchRepository,
     private val recentSearchRepository: RecentSearchRepository,
     private val savedRepository: SavedRepository,
-    private val searchModeRepository: SearchModeRepository,
+    private val farePreferences: FarePreferencesRepository,
 ) : ViewModel() {
 
-    /**
-     * Which tab shows: one station, or OTW. `null` until the stored choice is read, so a rider who
-     * left on OTW does not get the station tab's keyboard first.
-     */
-    val mode: StateFlow<SearchMode?> = searchModeRepository.mode
-        .stateIn(viewModelScope, SharingStarted.Eagerly, initialValue = null)
+    /** Places opened and pairs checked, as one history, newest first. */
+    private val history = combine(recentSearchRepository.recents, farePreferences.recentRoutes, ::mergeHistory)
 
     private val _index = MutableStateFlow<UIState<List<Searchable>>>(UIState.Idle)
 
@@ -72,16 +68,18 @@ class SearchViewModel @Inject constructor(
     val state: StateFlow<UIState<SearchUiState>> = combine(
         _index,
         results,
-        recentSearchRepository.recents,
-        savedRepository.stationIds,
-    ) { index, results, recents, saved ->
+        history,
+        savedRepository.entries,
+    ) { index, results, history, entries ->
+        val saved = entries.filterIsInstance<SavedEntry.Station>().map { it.stationId }
+        val savedRoutes = entries.filterIsInstance<SavedEntry.Route>().mapTo(HashSet()) { it.fromId to it.toId }
         when (index) {
             is UIState.Idle -> UIState.Idle
             is UIState.Loading -> UIState.Loading
             is UIState.Error -> index
             is UIState.Success -> UIState.Success(
                 SearchUiState(
-                    idle = idleContent(index.data, recents, saved),
+                    idle = idleContent(index.data, history, saved, savedRoutes),
                     results = results,
                     savedStationIds = saved.toSet(),
                 ),
@@ -105,14 +103,7 @@ class SearchViewModel @Inject constructor(
         load()
     }
 
-    /** Switches tab, and remembers it for the next time search opens. */
-    fun onModeChange(mode: SearchMode) {
-        viewModelScope.launch {
-            searchModeRepository.setMode(mode)
-        }
-    }
-
-    /** Remembers a station or hub the rider opened, for the "Terakhir dicari" list. */
+    /** Remembers a station or hub the rider opened, for the "Terakhir Dicari" list. */
     fun onResultClick(searchable: Searchable) {
         val recent = when (searchable) {
             is Searchable.Station -> searchable.stationId?.let { RecentSearch(RecentSearch.Type.STATION, it) }
@@ -132,9 +123,18 @@ class SearchViewModel @Inject constructor(
         }
     }
 
-    fun onClearRecents() {
+    /** A recent pair's pin: puts the pair on home, or takes it off. */
+    fun onToggleSaveRoute(fromId: String, toId: String) {
+        viewModelScope.launch {
+            savedRepository.toggleRoute(fromId, toId)
+        }
+    }
+
+    /** The "Hapus" beside "Terakhir Dicari": places and pairs both, the web's `clearHistory`. */
+    fun onClearHistory() {
         viewModelScope.launch {
             recentSearchRepository.clear()
+            farePreferences.clearRecentRoutes()
         }
     }
 

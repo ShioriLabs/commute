@@ -3,28 +3,38 @@
     <!-- Header -->
     <string name="search_title">Temukan</string>
     <string name="search_close_description">Tutup halaman pencarian</string>
-    <string name="search_field_placeholder">Mau cari apa?</string>
+    <string name="search_field_placeholder">Cari stasiun atau lin</string>
     <string name="search_field_description">Cari sesuatu berdasarkan kata kunci</string>
     <string name="search_field_clear">Hapus kata kunci</string>
 
-    <!-- The two halves of search: one station, or a trip between two -->
-    <string name="search_mode_description">Mode pencarian</string>
-    <string name="search_mode_station">Satu stasiun</string>
-    <string name="search_mode_otw">OTW</string>
+    <!-- The OTW pill beside the field, which turns it into the Dari/Ke pair -->
+    <string name="search_otw">OTW</string>
+    <string name="search_otw_description">OTW, cari rute</string>
 
     <!-- Idle state -->
-    <string name="search_recent_title">Terakhir dicari</string>
-    <string name="search_recent_clear">Hapus</string>
-    <string name="search_idle_hint">Stasiun yang kamu cari bakal muncul di sini</string>
-    <string name="search_lines">Lin</string>
+    <string name="search_saved_title">Disimpan</string>
+    <string name="search_saved_edit">Atur yang disimpan</string>
+    <string name="search_history_title">Terakhir Dicari</string>
+    <string name="search_history_clear">Hapus</string>
+    <string name="search_idle_hint">Stasiun dan rute yang kamu cari bakal muncul di sini</string>
+    <!-- Picking a route end with nothing to offer yet -->
+    <string name="search_type_origin">Ketik nama stasiun asal</string>
+    <string name="search_type_destination">Ketik nama stasiun tujuan</string>
+    <string name="search_lines">Daftar Lin</string>
 
-    <!-- A station row's OTW button. %1$s is the station's name. -->
-    <string name="search_otw">OTW ke %1$s</string>
+    <!-- A station row's OTW, which opens it onto its two ends. %1$s is the station's name. -->
+    <string name="search_row_otw">OTW dari atau ke %1$s</string>
+    <string name="search_row_from_here">Dari Sini</string>
+    <string name="search_row_to_here">Ke Sini</string>
 
     <!-- Pins. %1$s is the station's name. -->
-    <string name="search_pin">Pin %1$s</string>
-    <string name="search_unpin">Lepas pin %1$s</string>
-    <string name="search_saved_edit">Atur stasiun yang di-pin</string>
+    <string name="search_pin">Simpan %1$s</string>
+    <string name="search_unpin">Hapus %1$s dari simpanan</string>
+
+    <!-- A recent pair. %1$s is the origin's name, %2$s the destination's. -->
+    <string name="search_route_open">Cek rute %1$s ke %2$s</string>
+    <string name="search_route_pin">Simpan rute %1$s ke %2$s</string>
+    <string name="search_route_unpin">Hapus rute %1$s ke %2$s dari simpanan</string>
 
     <!-- Not found -->
     <string name="search_not_found_illustration_description">Gambar peron stasiun dengan jembatan di atasnya, dengan kaca pembesar bergambar tanda tanya di depannya</string>

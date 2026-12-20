@@ -1,5 +1,5 @@
 plugins {
-    // OtwPanel is a composable seam the search screen renders through.
+    // RouteFinder, MapRouteSheet and SavedRouteCard are composable seams other features render.
     alias(libs.plugins.commute.android.library.compose)
 }
 
@@ -13,12 +13,10 @@ dependencies {
     api(project(":core:common"))
     // Query in JourneyRepository.observeTrips → api.
     api(project(":core:query"))
-    // Route.Otw in OtwPanel's signature → api.
+    // Route.Trip in MapRouteSheet's signature → api.
     api(project(":core:navigation"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.runtime)
     implementation(libs.androidx.compose.ui)
-    // PaddingValues in OtwPanel's signature.
-    implementation(libs.androidx.compose.foundation)
 }

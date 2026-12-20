@@ -71,6 +71,7 @@ import com.adamglin.phosphoricons.fill.HandHeart
 import com.adamglin.phosphoricons.fill.Info
 import com.adamglin.phosphoricons.fill.Lightning
 import com.adamglin.phosphoricons.fill.MapPin
+import com.adamglin.phosphoricons.fill.NavigationArrow as FillNavigationArrow
 import com.adamglin.phosphoricons.fill.MapTrifold
 import com.adamglin.phosphoricons.fill.MinusCircle
 import com.adamglin.phosphoricons.fill.Moon
@@ -153,6 +154,12 @@ object CommuteIcons {
 
     /** Heading somewhere: the station page's OTW. The web mirrors it to point right. */
     val NavigationArrow: ImageVector = PhosphorIcons.Bold.NavigationArrow
+
+    /** [NavigationArrow] filled: the OTW pill, and a station row's OTW once open. */
+    val NavigationArrowFilled: ImageVector = PhosphorIcons.Fill.FillNavigationArrow
+
+    /** A folded box that opens downwards: Temukan's folded Dari/Ke summary. */
+    val Unfold: ImageVector = PhosphorIcons.Bold.CaretDown
 
     /** A station's full day: its "Jadwal". */
     val CalendarDots: ImageVector = PhosphorIcons.Bold.CalendarDots

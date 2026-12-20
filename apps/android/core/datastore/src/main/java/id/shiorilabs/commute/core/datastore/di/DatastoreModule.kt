@@ -18,7 +18,6 @@ import id.shiorilabs.commute.core.datastore.qualifier.OnboardingDataStore
 import id.shiorilabs.commute.core.datastore.qualifier.OtwDataStore
 import id.shiorilabs.commute.core.datastore.qualifier.RecentSearchesDataStore
 import id.shiorilabs.commute.core.datastore.qualifier.SavedDataStore
-import id.shiorilabs.commute.core.datastore.qualifier.SearchModeDataStore
 import javax.inject.Singleton
 
 // One file per store on disk, each under its own name.
@@ -31,7 +30,6 @@ private val Context.onboardingDataStore: DataStore<Preferences> by preferencesDa
 private val Context.otwDataStore: DataStore<Preferences> by preferencesDataStore(name = "commute_otw")
 private val Context.recentSearchesDataStore: DataStore<Preferences> by preferencesDataStore(name = "commute_recent_searches")
 private val Context.savedDataStore: DataStore<Preferences> by preferencesDataStore(name = "commute_saved")
-private val Context.searchModeDataStore: DataStore<Preferences> by preferencesDataStore(name = "commute_search_mode")
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -83,9 +81,4 @@ object DatastoreModule {
     @Singleton
     @SavedDataStore
     fun provideSavedDataStore(@ApplicationContext context: Context): DataStore<Preferences> = context.savedDataStore
-
-    @Provides
-    @Singleton
-    @SearchModeDataStore
-    fun provideSearchModeDataStore(@ApplicationContext context: Context): DataStore<Preferences> = context.searchModeDataStore
 }
