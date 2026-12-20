@@ -1,5 +1,25 @@
 package id.shiorilabs.commute.feature.journey.presentation.trip
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.LineBreak
+import id.shiorilabs.commute.core.ui.ext.parseHexColor
+import id.shiorilabs.commute.feature.journey.domain.LINE_COLOR_FALLBACK
+import id.shiorilabs.commute.feature.journey.domain.rides
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import id.shiorilabs.commute.core.ui.components.ConnectedButtonGroup
+import id.shiorilabs.commute.core.ui.components.connectedApart
+import id.shiorilabs.commute.core.ui.components.connectedShape
+import id.shiorilabs.commute.core.ui.ext.insetRing
+import id.shiorilabs.commute.core.ui.ext.shadowSm
+import id.shiorilabs.commute.core.ui.theme.Paper
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -67,9 +87,6 @@ import id.shiorilabs.commute.core.ui.components.CommuteIconButton
 import id.shiorilabs.commute.core.ui.components.NoticeBanner
 import id.shiorilabs.commute.core.ui.components.ReportIssueLink
 import id.shiorilabs.commute.core.ui.frost.FrostedHeaderPage
-import id.shiorilabs.commute.core.ui.components.CommuteButton
-import id.shiorilabs.commute.core.ui.components.CommuteButtonIcon
-import id.shiorilabs.commute.core.ui.components.CommuteButtonText
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 import id.shiorilabs.commute.core.ui.time.rememberNow
@@ -189,7 +206,7 @@ internal fun TripContent(
 ) {
     FrostedHeaderPage(
         surfaceColor = TripBackground,
-        header = { TripHeader(innerPadding = innerPadding, onClose = onClose, onBack = onBack ?: onSeeOptions) },
+        header = { TripHeader(innerPadding = innerPadding, state = state, onClose = onClose, onBack = onBack ?: onSeeOptions) },
     ) { headerHeight, listState, hazeState ->
         LazyColumn(
             state = listState,
@@ -263,43 +280,37 @@ internal fun TripContent(
 }
 
 /**
- * The way back to the options, the web's "‹ Rincian perjalanan" over a journey's detail, with the
- * page's close beside it.
+ * The route as the page's title: back to the options at the start, the pair's two ends at the
+ * page-title size with the arrow in the first ride's colour (the folded pair's look, grown), and the
+ * page's close at the end. Only the buttons while the journey loads.
  */
 @Composable
-private fun TripHeader(innerPadding: PaddingValues, onClose: () -> Unit, onBack: () -> Unit) {
+private fun TripHeader(innerPadding: PaddingValues, state: TripUiState, onClose: () -> Unit, onBack: () -> Unit) {
+    val journey = (state.trip as? TripPageState.Loaded)?.journey
     Row(
         modifier = Modifier
             .fillMaxWidth()
             // The status bar's height inside the header, so the frost reaches up behind it.
             .padding(top = innerPadding.calculateTopPadding())
-            .padding(start = 28.dp, top = 24.dp, end = 24.dp, bottom = 8.dp)
-            .height(32.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(start = 12.dp, top = 16.dp, end = 24.dp, bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        val description = stringResource(R.string.journey_back_description)
-        Row(
+        val backDescription = stringResource(R.string.journey_back_description)
+        Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
+                .size(40.dp)
+                .clip(CircleShape)
                 .clickable(role = Role.Button, onClick = onBack)
                 .clearAndSetSemantics {
-                    contentDescription = description
+                    contentDescription = backDescription
                     role = Role.Button
-                    heading()
-                }
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                },
+            contentAlignment = Alignment.Center,
         ) {
-            Icon(imageVector = CommuteIcons.Back, contentDescription = null, modifier = Modifier.size(14.dp), tint = Slate600)
-            Text(
-                text = stringResource(R.string.journey_detail_back),
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = Slate600,
-            )
+            Icon(imageVector = CommuteIcons.Back, contentDescription = null, modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onBackground)
+        }
+        Box(modifier = Modifier.weight(1f).padding(top = 5.dp)) {
+            journey?.let { RouteTitle(it, state.lines) }
         }
         CommuteCloseButton(
             onClick = onClose,
@@ -308,9 +319,38 @@ private fun TripHeader(innerPadding: PaddingValues, onClose: () -> Unit, onBack:
     }
 }
 
+/** `text-2xl leading-tight font-bold`, the Cek Tarif title's size. */
+private val RouteTitleStyle = TextStyle(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, lineBreak = LineBreak.Heading)
+
+/** The journey's two ends, origin over the destination behind an arrow; names wrap, never truncate. */
+@Composable
+private fun RouteTitle(journey: Journey, lines: Map<String, LineInfo>) {
+    val from = journey.legs.firstOrNull()?.from?.name ?: return
+    val to = journey.legs.lastOrNull()?.to?.name ?: return
+    val ride = journey.rides.firstOrNull()
+    val accent = parseHexColor(ride?.let { lines[it.line]?.colorCode } ?: LINE_COLOR_FALLBACK)
+    val spoken = "$from ${stringResource(R.string.journey_toward_spoken)} $to"
+    Column(
+        modifier = Modifier.clearAndSetSemantics {
+            contentDescription = spoken
+            heading()
+        },
+    ) {
+        Text(text = from, style = RouteTitleStyle, color = MaterialTheme.colorScheme.onBackground)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The arrow centred on the name's first line.
+            Box(modifier = Modifier.height(30.dp), contentAlignment = Alignment.Center) {
+                Icon(imageVector = CommuteIcons.ArrowCircleRight, contentDescription = null, modifier = Modifier.size(24.dp), tint = accent)
+            }
+            Text(text = to, style = RouteTitleStyle, color = MaterialTheme.colorScheme.onBackground)
+        }
+    }
+}
+
 /**
- * The page's one row of actions: "OTW!" filling it, then pinning the pair to home and sharing the
- * trip as square icons. TalkBack reads each in full.
+ * The page's one row of actions as the station page's connected group: "OTW!" filling it, then the
+ * map and sharing, and last the pin, which stands apart as a full circle once the pair is saved.
+ * TalkBack reads each in full.
  */
 @Composable
 private fun TripActions(
@@ -327,34 +367,48 @@ private fun TripActions(
 ) {
     if (tripStart == null && routeSaved == null && shareUrl == null && onOpenMap == null) return
     val haptics = LocalHapticFeedback.current
-    // As tall as each other: the icons are squares as tall as the OTW button.
-    Row(
+    // A button rounds its end when nothing follows, or only a saved pin, which stands apart.
+    val pinJoins = routeSaved == false
+    ConnectedButtonGroup(
         modifier = modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
     ) {
         tripStart?.let {
-            TripStartButton(start = it, asksLocation = asksLocation, onStart = onStartTrip, onOpen = onOpenTrip, modifier = Modifier.weight(1f))
-        }
-        routeSaved?.let { saved ->
-            TripIconButton(
-                description = stringResource(if (saved) R.string.journey_unsave_route else R.string.journey_save_route),
-                icon = if (saved) CommuteIcons.Pinned else CommuteIcons.Pin,
-                onClick = {
-                    haptics.performHapticFeedback(if (saved) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
-                    onToggleSaveRoute()
-                },
+            TripStartButton(
+                start = it,
+                asksLocation = asksLocation,
+                onStart = onStartTrip,
+                onOpen = onOpenTrip,
+                last = onOpenMap == null && shareUrl == null && !pinJoins,
             )
         }
         onOpenMap?.let { open ->
-            TripIconButton(description = stringResource(R.string.journey_open_map), icon = CommuteIcons.Map, onClick = open)
+            TripIconButton(
+                description = stringResource(R.string.journey_open_map),
+                icon = CommuteIcons.Map,
+                first = tripStart == null,
+                last = shareUrl == null && !pinJoins,
+                onClick = open,
+            )
         }
         shareUrl?.let { url ->
             TripIconButton(
                 description = stringResource(R.string.journey_share_description),
                 icon = CommuteIcons.Share,
+                first = tripStart == null && onOpenMap == null,
+                last = !pinJoins,
                 onClick = { onShare(url) },
+            )
+        }
+        routeSaved?.let { saved ->
+            PinButton(
+                saved = saved,
+                first = tripStart == null && onOpenMap == null && shareUrl == null,
+                onClick = {
+                    haptics.performHapticFeedback(if (saved) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+                    onToggleSaveRoute()
+                },
             )
         }
     }
@@ -366,12 +420,12 @@ private fun TripActions(
  * without location it runs on the clock, without notifications it only shows in the app.
  */
 @Composable
-private fun TripStartButton(
+private fun RowScope.TripStartButton(
     start: TripStart,
     asksLocation: Boolean,
     onStart: () -> Unit,
     onOpen: () -> Unit,
-    modifier: Modifier = Modifier,
+    last: Boolean,
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
@@ -396,18 +450,42 @@ private fun TripStartButton(
     }
     val description = if (start == TripStart.Ready) stringResource(R.string.journey_trip_start_description) else label
     val onClick = if (start == TripStart.Running) onOpen else begin
-    CommuteButton(
+    val interaction = remember { MutableInteractionSource() }
+    val shape = connectedShape(first = true, last = last, interactionSource = interaction)
+    val ink = MaterialTheme.colorScheme.onPrimary
+    ActionPill(
         onClick = onClick,
-        modifier = modifier.clearAndSetSemantics {
-            contentDescription = description
-            role = Role.Button
-            if (enabled) onClick { onClick(); true }
-        },
         enabled = enabled,
+        shape = shape,
+        interaction = interaction,
+        container = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
+            .weight(1f)
+            .shadowSm(shape)
+            .clearAndSetSemantics {
+                contentDescription = description
+                role = Role.Button
+                if (enabled) onClick { onClick(); true }
+            },
+        horizontalPadding = 16.dp,
     ) {
-        // Mirrored to point right, as the station page's "OTW Ke Sini" draws it.
-        CommuteButtonIcon(CommuteIcons.NavigationArrow, modifier = Modifier.scale(scaleX = -1f, scaleY = 1f))
-        CommuteButtonText(label)
+        // Mirrored to point right, as the station page's OTW draws it.
+        Icon(
+            imageVector = CommuteIcons.NavigationArrow,
+            contentDescription = null,
+            modifier = Modifier
+                .size(20.dp)
+                .scale(scaleX = -1f, scaleY = 1f),
+            tint = ink,
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
+            fontWeight = FontWeight.Bold,
+            color = ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -416,25 +494,96 @@ private fun granted(context: Context, permission: String) =
 
 private fun locationGranted(context: Context) = LocationPermissions.any { granted(context, it) }
 
-/** A secondary action as a square on slate, as tall as the row it sits in. */
+/** A secondary action in the group: white, ringed, the icon in brand, as the station page's. */
 @Composable
-private fun TripIconButton(description: String, icon: ImageVector, onClick: () -> Unit) {
-    Box(
+private fun TripIconButton(description: String, icon: ImageVector, first: Boolean, last: Boolean, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val shape = connectedShape(first = first, last = last, interactionSource = interaction)
+    ActionPill(
+        onClick = onClick,
+        enabled = true,
+        shape = shape,
+        interaction = interaction,
+        container = Paper,
+        ring = true,
         modifier = Modifier
-            .fillMaxHeight()
-            .aspectRatio(1f, matchHeightConstraintsFirst = true)
-            .clip(RoundedCornerShape(12.dp))
-            .background(Slate200)
-            .clickable(role = Role.Button, onClick = onClick)
+            .shadowSm(shape)
             .clearAndSetSemantics {
                 contentDescription = description
                 role = Role.Button
                 onClick { onClick(); true }
             },
-        contentAlignment = Alignment.Center,
+        horizontalPadding = 12.dp,
     ) {
-        Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+        Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
     }
+}
+
+/** The pin: brand on white, or white on brand once saved, when it stands apart as a full circle. */
+@Composable
+private fun PinButton(saved: Boolean, first: Boolean, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val shape = connectedShape(first = first, last = true, saved = saved, interactionSource = interaction)
+    val brand = MaterialTheme.colorScheme.primary
+    val description = stringResource(if (saved) R.string.journey_unsave_route else R.string.journey_save_route)
+    ActionPill(
+        onClick = onClick,
+        enabled = true,
+        shape = shape,
+        interaction = interaction,
+        container = if (saved) brand else Paper,
+        ring = true,
+        modifier = Modifier
+            .padding(start = connectedApart(saved))
+            .shadowSm(shape)
+            .clearAndSetSemantics {
+                contentDescription = description
+                role = Role.Button
+                onClick { onClick(); true }
+            },
+        horizontalPadding = 12.dp,
+    ) {
+        Icon(
+            imageVector = if (saved) CommuteIcons.Unpin else CommuteIcons.Pin,
+            contentDescription = null,
+            modifier = Modifier.size(24.dp),
+            tint = if (saved) MaterialTheme.colorScheme.onPrimary else brand,
+        )
+    }
+}
+
+/** A button of the group: its fill, an optional inset ring, centred content with gap-2, py-3. */
+@Composable
+private fun ActionPill(
+    onClick: () -> Unit,
+    enabled: Boolean,
+    shape: Shape,
+    interaction: MutableInteractionSource,
+    container: Color,
+    modifier: Modifier,
+    horizontalPadding: Dp,
+    ring: Boolean = false,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxHeight()
+            .clip(shape)
+            .background(container, shape)
+            .then(if (ring) Modifier.insetRing(shape, 0.1f) else Modifier)
+            .alpha(if (enabled) 1f else 0.5f)
+            .clickable(
+                interactionSource = interaction,
+                indication = LocalIndication.current,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = horizontalPadding, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
 }
 
 private val previewJourney = run {

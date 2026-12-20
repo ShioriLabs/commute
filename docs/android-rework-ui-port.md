@@ -309,8 +309,11 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
   - Station picker restyled: pill search field, "Sering dipilih" stone chips,
     one stone list box with white 2 dp rules, name + operator rows with
     roundels at the end, the selected row rose.
-  - Trip page: "‹ Rincian perjalanan" header row, then `JourneySummary` and
-    `JourneyDetail`; the route bar and subtitle are gone.
+  - Trip page: `JourneySummary` and `JourneyDetail`; the route bar and
+    subtitle are gone. Its actions are the station page's connected group
+    (OTW!, map, share, then the pin, apart once saved). Its header, on the
+    user's call (2026-12-20), puts the route as the title: back, the pair's
+    names at the page-title size with the first ride's arrow, close.
   - 19 strings the old screens used removed.
   - Checked side by side at 412 px, light and dark: folded and unfolded
     pair, options list, trip detail, settings sheet, departure sheet, picker
@@ -476,9 +479,9 @@ decision here.
 48. **A lone journey.** The web shows a single journey's detail straight
     away; Android shows its one option row, so the trip page (and trip start)
     stays a tap away.
-49. **Trip page back row.** "‹ Rincian perjalanan" always shows on the trip
-    page (it goes back to the options); the web shows it only with more than
-    one option.
+49. ~~**Trip page back row.**~~ Replaced by the route-title header, the
+    user's call; its back arrow always shows (the web's back shows only with
+    more than one option).
 50. **"halte" for TJ.** The ride summary keeps "N halte" on TransJakarta
     legs, Android's earlier fix; the web says "stasiun" everywhere.
 51. **OTW shortcuts.** `otw-shortcuts.tsx` only renders on the web's map
