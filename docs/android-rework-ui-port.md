@@ -3,7 +3,7 @@
 **Status:** in progress on `feature/android-app`. Settings done (3a93b03a),
 P0 foundations done (09ff8f74), P1 home feed done (51db221f), P2 station page
 done (e5ebbe0a), P3 timetable done (e22be306), P4 line and hub pages done
-(a5567108), P5 Temukan built (awaiting commit), P6–P8 to go. Companion to
+(a5567108), P5 Temukan done (fafffd1c), P6–P8 to go. Companion to
 `android-app.md`.
 
 ## Context
@@ -234,7 +234,7 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
     hub). TJ corridor strips are reached only from the map; not checked on
     device.
 
-### P5 · Temukan (search)
+### P5 · Temukan (search) — done (fafffd1c)
 
 - The mode toggle goes (`mode-toggle.tsx` and `utils/search-mode.ts` were
   deleted on the web), and so does Android's `SearchMode`.
