@@ -1,32 +1,39 @@
 package id.shiorilabs.commute.feature.station.presentation.timetable
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,73 +43,96 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import id.shiorilabs.commute.core.navigation.LocalNavigator
-import id.shiorilabs.commute.core.time.minuteOfDay
 import id.shiorilabs.commute.core.type.UIState
 import id.shiorilabs.commute.core.type.isOffline
-import id.shiorilabs.commute.core.ui.components.CommuteCloseButton
+import id.shiorilabs.commute.core.ui.components.LineRoundel
 import id.shiorilabs.commute.core.ui.components.LoadProblem
 import id.shiorilabs.commute.core.ui.components.LoadProblemState
 import id.shiorilabs.commute.core.ui.components.NoticeBanner
+import id.shiorilabs.commute.core.ui.components.PageBarHeight
+import id.shiorilabs.commute.core.ui.components.PageHeaderScaffold
+import id.shiorilabs.commute.core.ui.components.PageHeaderState
+import id.shiorilabs.commute.core.ui.components.PageTitleBlock
+import id.shiorilabs.commute.core.ui.components.RoundelSize
 import id.shiorilabs.commute.core.ui.components.SkeletonBlock
+import id.shiorilabs.commute.core.ui.components.TitleSkeletonShape
+import id.shiorilabs.commute.core.ui.components.rememberPageHeaderState
+import id.shiorilabs.commute.core.ui.ext.Foreground
+import id.shiorilabs.commute.core.ui.ext.foreground
 import id.shiorilabs.commute.core.ui.ext.lineColorOf
-import id.shiorilabs.commute.core.ui.frost.FrostedTopChromeBackdrop
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
-import id.shiorilabs.commute.core.ui.layout.TitleSlot
-import id.shiorilabs.commute.core.ui.layout.stuckTitle
+import id.shiorilabs.commute.core.ui.motion.IosSpringEasing
 import id.shiorilabs.commute.core.ui.network.rememberIsOffline
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
-import id.shiorilabs.commute.core.ui.theme.Gray600
+import id.shiorilabs.commute.core.ui.theme.PageGround
 import id.shiorilabs.commute.core.ui.theme.Slate100
-import id.shiorilabs.commute.core.ui.theme.Slate400
-import id.shiorilabs.commute.core.ui.theme.Slate500
+import id.shiorilabs.commute.core.ui.theme.Slate600
 import id.shiorilabs.commute.core.ui.theme.Slate700
 import id.shiorilabs.commute.core.ui.theme.Slate900
 import id.shiorilabs.commute.core.ui.time.rememberTimetableNow
 import id.shiorilabs.commute.core.ui.time.updatedAgoText
 import id.shiorilabs.commute.feature.station.R
 import id.shiorilabs.commute.feature.station.domain.LineInfo
-import id.shiorilabs.commute.feature.station.domain.codeOfLineKey
 import id.shiorilabs.commute.feature.station.domain.directionalBaseName
-import id.shiorilabs.commute.feature.station.domain.formatClock
 import id.shiorilabs.commute.feature.station.domain.formatPlatformCode
-import id.shiorilabs.commute.feature.station.domain.joinLabels
-import id.shiorilabs.commute.feature.station.presentation.components.LineRoundel
+import id.shiorilabs.commute.feature.station.presentation.components.StationRoundelRow
 import id.shiorilabs.commute.feature.station.presentation.components.rememberPulseAlpha
+import id.shiorilabs.commute.feature.station.presentation.components.stationLines
+import java.time.LocalDateTime
+import kotlin.math.abs
+import kotlin.math.max
 
-// Tailwind's colours, as the web's timetable page uses them.
+/*
+ * A station's whole timetable for the day, the web's "Jadwal Lengkap" (routes/timetable.tsx and
+ * timetable-content/index.tsx): a tab per line and direction under the page header, then that
+ * direction's departures as an hour grid, its next one filled in the line's colour. Hours already
+ * gone fold away behind "Tampilkan jam sebelumnya". Keep them in step.
+ */
 
-/** The page is white, as the station page it opens from. */
-private val TimetableBackground: Color
-    @Composable get() = MaterialTheme.colorScheme.surfaceContainerLowest
+/** text-base font-semibold tabular-nums, the grid's minutes. */
+private val MinuteStyle = TextStyle(fontSize = 16.sp, lineHeight = 24.sp, fontFeatureSettings = "tnum")
+
+/** The web's slate-900, the next departure's ink on a light line colour. */
+private val NextInkDark = Color(0xFF0F172A)
+
+/** The web's `${lineColor}26`: the line colour at 15%. */
+private const val TINT_ALPHA = 0x26 / 255f
+
+/** The service day hands over at 03:00 (`serviceDayMidnight`): until then it is still last night. */
+private const val ROLLOVER_HOUR = 3
+private const val DAY_SECONDS = 86_400
 
 /**
- * A station's whole timetable for the day, the web's "Jadwal Lengkap": every departure, a section
- * per line and direction under a sticky header, the next one in each picked out in its line's
- * colour, and a filter to hide lines. It opens scrolled to the soonest departure of all.
- *
  * [placeholderTitle] is the station's name as the page it opened from showed it, for the header to
  * stand on until the station loads.
  */
@@ -117,505 +147,588 @@ fun StationTimetableScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
-    val now = rememberTimetableNow()
     val offline by rememberIsOffline()
 
     StationTimetableContent(
+        stationId = stationId,
         state = state,
-        nowMinute = minuteOfDay(now),
+        now = rememberTimetableNow(),
         innerPadding = innerPadding,
         offline = offline,
         placeholderTitle = placeholderTitle,
         onClose = { navigator.pop() },
-        onToggleLine = viewModel::onToggleLine,
         onRetry = viewModel::retry,
     )
 }
 
 @Composable
 private fun StationTimetableContent(
+    stationId: String,
     state: StationTimetableUiState,
-    nowMinute: Int,
+    now: LocalDateTime,
     innerPadding: PaddingValues,
     offline: Boolean = false,
     placeholderTitle: String? = null,
     onClose: () -> Unit = {},
-    onToggleLine: (String) -> Unit = {},
     onRetry: () -> Unit = {},
 ) {
-    Column(
+    val title = (state.title ?: placeholderTitle)?.let(::directionalBaseName)
+    val resolved = remember(stationId, state.lineKeys, state.lines) { stationLines(stationId, state.lineKeys, state.lines) }
+    val tints = remember(resolved) { resolved.map { it.second.colorCode } }
+    val topInset = innerPadding.calculateTopPadding()
+    val headerState = rememberPageHeaderState()
+
+    PageHeaderScaffold(
+        state = headerState,
+        tints = tints,
+        title = title,
+        onClose = onClose,
+        closeLabel = stringResource(R.string.station_timetable_close_description),
         modifier = Modifier
             .fillMaxSize()
-            .background(TimetableBackground),
+            .background(PageGround),
+        topInset = topInset,
+        compactExtra = { StationRoundelRow(stationId, resolved, RoundelSize.SM, deck = false) },
     ) {
-        TimetableHeader(
-            title = (state.title ?: placeholderTitle)?.let(::directionalBaseName),
-            onClose = onClose,
-            modifier = Modifier.padding(top = innerPadding.calculateTopPadding()),
-        )
-        when (val sections = state.sections) {
-            is UIState.Idle, is UIState.Loading -> SkeletonBlock(
-                modifier = Modifier
-                    .padding(start = 16.dp, top = 8.dp, end = 16.dp)
-                    .fillMaxWidth()
-                    .height(288.dp),
-            )
-
-            // The web's empty state, offline first as there: with nothing to show, being offline
-            // is the likeliest reason, and a retry once connected the remedy.
-            is UIState.Error -> LoadProblemState(
-                problem = if (offline || sections.isOffline()) {
-                    LoadProblem.OFFLINE
-                } else {
-                    LoadProblem.ERROR
-                },
-                onRetry = onRetry,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-
-            is UIState.Success -> if (sections.data.isEmpty()) {
-                LoadProblemState(
-                    problem = if (offline) LoadProblem.OFFLINE else LoadProblem.NO_DATA,
-                    onRetry = onRetry,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-            } else {
-                // Over a board that may have been loaded before the connection went, as on the
-                // web, or one that couldn't be refreshed when it was due: either way, how old it is.
-                if (offline || state.isOutdated) {
-                    NoticeBanner(
-                        message = stringResource(
-                            if (offline) R.string.station_offline_banner else R.string.station_outdated_banner,
-                        ),
-                        detail = state.updatedAt?.let { updatedAgoText(it) },
-                        modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp),
-                    )
+        TimetableList(
+            state = state,
+            now = now,
+            offline = offline,
+            stickyTop = topInset + PageBarHeight,
+            bottomInset = innerPadding.calculateBottomPadding(),
+            onRetry = onRetry,
+            title = {
+                item(key = Keys.TITLE) {
+                    TitleBlock(stationId, title, tints, resolved, headerState, topInset)
                 }
-                LineFilter(
-                    lineKeys = state.lineKeys,
-                    lines = state.lines,
-                    excluded = state.excluded,
-                    onToggle = onToggleLine,
-                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 8.dp),
-                )
-                TimetableList(
-                    sections = state.visibleSections,
-                    lines = state.lines,
-                    nowMinute = nowMinute,
-                    bottomInset = innerPadding.calculateBottomPadding(),
-                )
-            }
-        }
-    }
-}
-
-/** The station's name over "Jadwal Lengkap", with the close button beside it, as on the web. */
-@Composable
-private fun TimetableHeader(
-    title: String?,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            // The web's p-8 pb-4.
-            .padding(start = 32.dp, top = 32.dp, end = 32.dp, bottom = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            if (title != null) {
-                Text(
-                    text = title,
-                    modifier = Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Text(
-                    text = stringResource(R.string.station_timetable_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Gray600,
-                )
-            } else {
-                SkeletonBlock(
-                    modifier = Modifier
-                        .width(256.dp)
-                        .height(24.dp),
-                    shape = MaterialTheme.shapes.small,
-                )
-            }
-        }
-        CommuteCloseButton(
-            onClick = onClose,
-            contentDescription = stringResource(R.string.station_timetable_close_description),
-            tint = MaterialTheme.colorScheme.onBackground,
+            },
         )
     }
 }
 
-/**
- * "Filter Jalur": a chip that opens the station's lines, each switched on or off by a tap. A line
- * switched off shows dimmed and struck through, and the chip counts the lines still shown.
- */
+/** The name over "Jadwal Lengkap", with the station's roundels above it. */
 @Composable
-private fun LineFilter(
-    lineKeys: List<String>,
-    lines: Map<String, LineInfo>,
-    excluded: Set<String>,
-    onToggle: (String) -> Unit,
-    modifier: Modifier = Modifier,
+private fun TitleBlock(
+    stationId: String,
+    title: String?,
+    tints: List<String>,
+    resolved: List<Pair<String, LineInfo>>,
+    headerState: PageHeaderState,
+    topInset: Dp,
 ) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    Box(modifier = modifier) {
-        Row(
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(Slate100)
-                .clickable(role = Role.Button) { open = true }
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    PageTitleBlock(
+        tints = tints,
+        isLoading = title == null,
+        title = title,
+        state = headerState,
+        skeleton = TitleSkeletonShape(roundels = 2, lines = 1),
+        topPadding = topInset + 32.dp,
+        eyebrow = { StationRoundelRow(stationId, resolved, RoundelSize.MD, deck = false) },
+        children = {
             Text(
-                text = stringResource(R.string.station_timetable_filter),
-                style = MaterialTheme.typography.bodyMedium,
+                text = stringResource(R.string.station_timetable_subtitle),
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
                 fontWeight = FontWeight.SemiBold,
-                color = Slate700,
+                color = Slate600,
             )
-            if (excluded.isNotEmpty()) {
-                Text(
-                    text = stringResource(R.string.station_timetable_filter_count, lineKeys.size - excluded.size, lineKeys.size),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-            Icon(
-                imageVector = CommuteIcons.MoveDown,
-                contentDescription = null,
-                modifier = Modifier.size(12.dp),
-                tint = Slate700,
-            )
-        }
-        DropdownMenu(
-            expanded = open,
-            onDismissRequest = { open = false },
-            containerColor = TimetableBackground,
-        ) {
-            lineKeys.forEach { key ->
-                val info = lines[key]
-                val active = key !in excluded
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = info?.name ?: codeOfLineKey(key),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (active) Slate900 else Slate400,
-                            textDecoration = if (active) null else TextDecoration.LineThrough,
-                        )
-                    },
-                    leadingIcon = {
-                        LineRoundel(key, info, modifier = Modifier.alpha(if (active) 1f else 0.4f))
-                    },
-                    onClick = { onToggle(key) },
-                )
-            }
-        }
-    }
+        },
+    )
+}
+
+private object Keys {
+    const val TITLE = "title"
+    const val BANNER = "banner"
+    const val TABS = "tabs"
+    const val PANEL = "panel"
+    const val MARKS = "marks"
+    const val PAST = "past"
+    const val HOURS_TOP = "hours-top"
 }
 
 /**
- * The sections, a header each over its departures. On first showing, the soonest departure of all
- * is scrolled to the middle of the screen.
- *
- * The current section's header stays pinned at the top, pushed out by the next one, as a sticky
- * header would. It is drawn over the list rather than in it, so the frost behind it can blur the
- * departures scrolling under: a header inside the list cannot blur the list it is part of.
+ * The page below its header. The tab row is a list item that pins under the compact bar once it
+ * gets there, as the web's `sticky` row does: drawn over the list, with a spacer holding its place.
  */
 @Composable
 private fun TimetableList(
-    sections: List<TimetableSection>,
-    lines: Map<String, LineInfo>,
-    nowMinute: Int,
+    state: StationTimetableUiState,
+    now: LocalDateTime,
+    offline: Boolean,
+    stickyTop: Dp,
     bottomInset: Dp,
+    onRetry: () -> Unit,
+    title: LazyListScope.() -> Unit,
 ) {
     val listState = rememberLazyListState()
-    val hazeState = rememberHazeState()
     val density = LocalDensity.current
-    // Each section's next departure, re-picked as the clock ticks.
-    val nearest = remember(sections, nowMinute) { sections.associate { it.key to nearestIndex(it, nowMinute) } }
-    // Where each section's header sits in the list: a header, then its rows.
-    val headerRows = remember(sections) {
-        var row = 0
-        sections.map { section -> (row to section).also { row += 1 + section.rows.size } }
-    }
-    val headerIndex = remember(headerRows) { headerRows.associate { (row, section) -> section.key to row } }
-    var headerHeight by remember { mutableIntStateOf(0) }
-    val stuck by remember(headerRows) {
-        derivedStateOf {
-            stuckTitle(
-                visibleTitles = listState.layoutInfo.visibleItemsInfo
-                    .filter { it.contentType == SECTION_HEADER }
-                    .map { TitleSlot(it.index, it.offset) },
-                titleIndices = headerRows.map { it.first },
-                firstVisibleIndex = listState.firstVisibleItemIndex,
-                titleHeight = headerHeight,
-            )
-        }
-    }
-    val stuckSection = stuck?.let { current -> headerRows.firstOrNull { it.first == current.index }?.second }
-    // Off its rest position, the list has departures under the header for the frost to blur.
-    val scrolled by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
+    val groups = (state.groups as? UIState.Success)?.data.orEmpty()
+    var activeKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var showPast by rememberSaveable { mutableStateOf(false) }
+    val group = groups.firstOrNull { it.key == activeKey } ?: groups.firstOrNull()
+    val banner = group != null && (offline || state.isOutdated)
+    var barHeight by remember { mutableIntStateOf(0) }
+    val stickyTopPx = with(density) { stickyTop.roundToPx() }
+    val tabsIndex = if (banner) 2 else 1
+    val barTop by remember(tabsIndex, stickyTopPx) {
+        derivedStateOf { tabBarTop(listState, tabsIndex, stickyTopPx) }
     }
 
-    if (sections.isEmpty()) {
-        Text(
-            text = stringResource(R.string.station_timetable_filtered_empty),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, top = 32.dp, end = 16.dp),
-            style = MaterialTheme.typography.bodyLarge,
-            color = Gray600,
-            textAlign = TextAlign.Center,
-        )
-        return
-    }
-
-    ScrollToSoonest(listState, sections, nearest, nowMinute)
-
-    // Clipped, so the pinned header pushed out goes under the line filter rather than over it.
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .clipToBounds(),
-    ) {
+    Box(Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
-            modifier = Modifier
-                .fillMaxSize()
-                .hazeSource(hazeState),
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = bottomInset + 32.dp),
         ) {
-            sections.forEach { section ->
-                val info = lines[section.lineKey]
-                val lineColor = lineColorOf(info?.colorCode)
-                val nearestIndex = nearest[section.key] ?: -1
-                item(key = "header:${section.key}", contentType = SECTION_HEADER) {
-                    // The pinned copy stands for it while it is at the top; drawn twice, the list's
-                    // would show through the frost.
-                    val pinned = stuck?.index == headerIndex[section.key]
-                    SectionHeader(
-                        section = section,
-                        info = info,
-                        lineColor = lineColor,
+            title()
+            when (val loaded = state.groups) {
+                is UIState.Idle, is UIState.Loading -> item(key = "skeleton") {
+                    // px-4 mt-2, h-72 rounded-lg
+                    SkeletonBlock(
                         modifier = Modifier
-                            .onSizeChanged { headerHeight = it.height }
-                            .graphicsLayer { alpha = if (pinned) 0f else 1f },
+                            .padding(start = 16.dp, top = 8.dp, end = 16.dp)
+                            .fillMaxWidth()
+                            .height(288.dp),
+                        shape = RoundedCornerShape(8.dp),
                     )
                 }
-                section.rows.forEachIndexed { index, row ->
-                    item(key = "row:${section.key}:${row.tripNumber ?: index}:${row.minute}") {
-                        val isNearest = index == nearestIndex
-                        DepartureRow(
-                            row = row,
-                            isNearest = isNearest,
-                            imminent = isNearest && isDepartingNow(row.minute, nowMinute),
-                            lineColor = lineColor,
+
+                // Offline first, as on the web: with nothing to show, being offline is the likeliest
+                // reason, and a retry once connected the remedy.
+                is UIState.Error -> item(key = "problem") {
+                    LoadProblemState(
+                        problem = if (offline || loaded.isOffline()) LoadProblem.OFFLINE else LoadProblem.ERROR,
+                        onRetry = onRetry,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
+
+                is UIState.Success -> if (group == null) {
+                    item(key = "problem") {
+                        LoadProblemState(
+                            problem = if (offline) LoadProblem.OFFLINE else LoadProblem.NO_DATA,
+                            onRetry = onRetry,
+                            modifier = Modifier.padding(horizontal = 16.dp),
                         )
                     }
+                } else {
+                    if (banner) {
+                        item(key = Keys.BANNER) {
+                            NoticeBanner(
+                                message = stringResource(
+                                    if (offline) R.string.station_offline_banner else R.string.station_outdated_banner,
+                                ),
+                                detail = state.updatedAt?.let { updatedAgoText(it) },
+                                modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp),
+                            )
+                        }
+                    }
+                    item(key = Keys.TABS) {
+                        Spacer(Modifier.height(with(density) { barHeight.toDp() }))
+                    }
+                    directionPanel(group, now, showPast) { showPast = !showPast }
                 }
             }
         }
 
-        // The frost gives way with the pinned header as the next one pushes it out.
-        val pinnedHeight = stuck?.let { with(density) { (headerHeight + it.pushOffset).coerceAtLeast(0).toDp() } }
-            ?: 0.dp
-        FrostedTopChromeBackdrop(
-            hazeState = hazeState,
-            chromeHeight = pinnedHeight,
-            surfaceColor = TimetableBackground,
-            scrolled = scrolled,
-        )
-        stuckSection?.let { section ->
-            val info = lines[section.lineKey]
-            SectionHeader(
-                section = section,
-                info = info,
-                lineColor = lineColorOf(info?.colorCode),
-                modifier = Modifier.graphicsLayer { translationY = (stuck?.pushOffset ?: 0).toFloat() },
-            )
-        }
-    }
-}
-
-/** The content type of a section's header row, which the pinned header follows. */
-private const val SECTION_HEADER = "section-header"
-
-/**
- * Scrolls once, when the list first lays out, so the soonest upcoming departure across every
- * section sits mid-screen, as the web does on open.
- */
-@Composable
-private fun ScrollToSoonest(
-    listState: LazyListState,
-    sections: List<TimetableSection>,
-    nearest: Map<String, Int>,
-    nowMinute: Int,
-) {
-    var scrolled by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (scrolled) {
-            return@LaunchedEffect
-        }
-        scrolled = true
-        var itemIndex = 0
-        var target: Int? = null
-        var soonest = Int.MAX_VALUE
-        sections.forEach { section ->
-            val rowIndex = nearest[section.key] ?: -1
-            if (rowIndex >= 0) {
-                // Minutes until it leaves, counting one that left a minute ago as about to.
-                val until = (section.rows[rowIndex].minute - (nowMinute - 1) + DAY_MINUTES) % DAY_MINUTES
-                if (until < soonest) {
-                    soonest = until
-                    target = itemIndex + 1 + rowIndex
-                }
+        if (group != null) {
+            barTop?.let { top ->
+                DirectionTabs(
+                    groups = groups,
+                    active = group.key,
+                    onSelect = { key ->
+                        activeKey = key
+                        showPast = false
+                    },
+                    modifier = Modifier
+                        .offset { IntOffset(0, top) }
+                        .onSizeChanged { barHeight = it.height },
+                )
             }
-            itemIndex += 1 + section.rows.size
         }
-        val index = target ?: return@LaunchedEffect
-        listState.scrollToItem(index)
-        val layout = listState.layoutInfo
-        val item = layout.visibleItemsInfo.firstOrNull { it.index == index } ?: return@LaunchedEffect
-        val viewport = layout.viewportEndOffset - layout.viewportStartOffset
-        listState.scrollBy(-(viewport / 2f - item.size / 2f))
     }
 }
 
-/**
- * A section's header: the line's roundel, where it heads, and its platform. No surface of its own:
- * pinned, it sits on the frost; in the list, on the page.
- */
+/** Where the tab row is drawn: at its place in the list, held under the compact bar once it reaches it. */
+private fun tabBarTop(listState: LazyListState, tabsIndex: Int, stickyTop: Int): Int? {
+    val info = listState.layoutInfo
+    val item = info.visibleItemsInfo.firstOrNull { it.key == Keys.TABS }
+    return when {
+        item != null -> max(item.offset - info.viewportStartOffset, stickyTop)
+        listState.firstVisibleItemIndex > tabsIndex -> stickyTop
+        else -> null
+    }
+}
+
+/** The tab row: a pill per line and direction, the picked one tinted and ringed in its line's colour. */
 @Composable
-private fun SectionHeader(
-    section: TimetableSection,
-    info: LineInfo?,
-    lineColor: Color,
+private fun DirectionTabs(
+    groups: List<GridDirection>,
+    active: String,
+    onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            LineRoundel(section.lineKey, info)
-            Text(
-                text = stringResource(R.string.station_timetable_towards, joinLabels(section.label)),
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { heading() },
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                color = Slate900,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+    val tabsLabel = stringResource(R.string.station_timetable_tabs_description)
+    val border = Slate100
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(PageGround)
+            // border-b border-slate-100
+            .drawBehind {
+                val y = size.height - 0.5.dp.toPx()
+                drawLine(border, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+            }
+            .semantics { contentDescription = tabsLabel }
+            .selectableGroup()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        groups.forEach { g -> DirectionTab(g, selected = g.key == active, onClick = { onSelect(g.key) }) }
+    }
+}
+
+@Composable
+private fun DirectionTab(group: GridDirection, selected: Boolean, onClick: () -> Unit) {
+    val lineColor = lineColorOf(group.lineColor)
+    val spec = tween<Color>(200, easing = IosSpringEasing)
+    val ground by animateColorAsState(if (selected) lineColor.copy(alpha = TINT_ALPHA) else Slate100, spec, label = "tabGround")
+    val ring by animateColorAsState(if (selected) lineColor else lineColor.copy(alpha = 0f), spec, label = "tabRing")
+    val ink by animateColorAsState(if (selected) Slate900 else Slate600, spec, label = "tabInk")
+    val label = stringResource(R.string.station_timetable_tab_description, group.lineName, group.name)
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(ground)
+            // inset 0 0 0 1.5px
+            .border(1.5.dp, ring, CircleShape)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .clearAndSetSemantics {
+                contentDescription = label
+                role = Role.Tab
+                this.selected = selected
+                onClick { onClick(); true }
+            }
+            .padding(start = 4.dp, top = 4.dp, end = 12.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LineRoundel(code = group.lineCode, color = group.lineColor, operator = group.lineKey.substringBefore(':'), size = RoundelSize.SM)
+        Text(
+            text = group.name,
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
+            fontWeight = FontWeight.SemiBold,
+            color = ink,
+            maxLines = 1,
+        )
+    }
+}
+
+/** The picked direction: its header, the destination marks, the fold for hours gone, then the hours. */
+private fun LazyListScope.directionPanel(
+    group: GridDirection,
+    now: LocalDateTime,
+    showPast: Boolean,
+    onTogglePast: () -> Unit,
+) {
+    // The grid's clock: seconds into the service day, so 00.30 runs on past 23.59.
+    val nowSeconds = now.toLocalTime().toSecondOfDay() + if (now.hour < ROLLOVER_HOUR) DAY_SECONDS else 0
+    val cutoff = nowSeconds - 60
+    val blocks = hourBlocks(group.rows)
+    val next = group.rows.firstOrNull { it.serviceMinute * 60 >= cutoff }
+    // Fold leading hours that are fully gone, unless service is over for the day.
+    var pastHours = 0
+    if (next != null) {
+        while (pastHours < blocks.size) {
+            val block = blocks[pastHours]
+            if (block.hour == now.hour || block.rows.last().serviceMinute * 60 >= cutoff) break
+            pastHours++
+        }
+    }
+    val shown = if (showPast) blocks else blocks.drop(pastHours)
+    val marks = destinationMarks(group.rows)
+
+    item(key = "${Keys.PANEL}:${group.key}") { PanelHeader(group) }
+    if (marks.marks.isNotEmpty()) {
+        item(key = "${Keys.MARKS}:${group.key}") { MarksLegend(marks, lineColorOf(group.lineColor)) }
+    }
+    if (pastHours > 0) {
+        item(key = "${Keys.PAST}:${group.key}") { PastToggle(showPast, onTogglePast) }
+    }
+    item(key = "${Keys.HOURS_TOP}:${group.key}") { HorizontalDivider(color = Slate100) }
+    shown.forEach { block ->
+        item(key = "hour:${group.key}:${block.hour}:${block.rows.first().key}") {
+            HourRow(
+                block = block,
+                isNowHour = block.hour == now.hour,
+                nextKey = next?.key,
+                nowSeconds = nowSeconds,
+                cutoff = cutoff,
+                marks = marks.marks,
+                lineColor = lineColorOf(group.lineColor),
             )
-            section.platformCode?.let { platform ->
+        }
+    }
+}
+
+/** The line's name over the direction, arrow first, and the platform it leaves from. */
+@Composable
+private fun PanelHeader(group: GridDirection) {
+    val lineColor = lineColorOf(group.lineColor)
+    val directionLabel = stringResource(R.string.station_timetable_direction_description, group.name)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = group.lineName,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                fontWeight = FontWeight.SemiBold,
+                color = Slate600,
+            )
+            Row(
+                modifier = Modifier.clearAndSetSemantics {
+                    heading()
+                    contentDescription = directionLabel
+                },
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                // h-lh keeps the arrow on the first line when the name wraps.
+                Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = CommuteIcons.ArrowCircleRight,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = lineColor,
+                    )
+                }
                 Text(
-                    text = stringResource(R.string.station_timetable_platform, formatPlatformCode(platform)),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        // The web's line colour at 20%.
-                        .background(lineColor.copy(alpha = 0.2f))
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                    style = MaterialTheme.typography.labelMedium,
+                    text = group.name,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp),
                     fontWeight = FontWeight.Bold,
                     color = Slate900,
                 )
             }
         }
-        HorizontalDivider(color = Slate100)
+        group.platformCode?.let { platform ->
+            val formatted = formatPlatformCode(platform)
+            val description = stringResource(R.string.station_timetable_platform_description, formatted)
+            Text(
+                text = stringResource(R.string.station_timetable_platform, formatted),
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(lineColor.copy(alpha = TINT_ALPHA))
+                    .clearAndSetSemantics { contentDescription = description }
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, lineHeight = 16.sp, fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.Bold,
+                color = Slate900,
+                maxLines = 1,
+            )
+        }
     }
 }
 
-/**
- * One departure: where it goes, and when. The next one in its section is bold in the line's colour,
- * and pulses while it is [imminent], leaving within a minute.
- */
+/** "Tanpa tanda: Bogor", then each other destination after its mark in the line's colour. */
 @Composable
-private fun DepartureRow(
-    row: TimetableRow,
-    isNearest: Boolean,
-    lineColor: Color,
-    imminent: Boolean = false,
-) {
-    val pulse = if (imminent) rememberPulseAlpha() else null
+private fun MarksLegend(marks: DestinationMarks, lineColor: Color) {
+    val style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp)
+    val unmarked = stringResource(R.string.station_timetable_unmarked)
+    val primaryInk = Slate700
+    FlowRow(
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = buildAnnotatedString {
+                append(unmarked)
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = primaryInk)) { append(marks.primary.orEmpty()) }
+            },
+            style = style,
+            color = Slate600,
+        )
+        marks.marks.forEach { (name, mark) ->
+            Text(
+                text = buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = lineColor)) { append(mark) }
+                    append(" ")
+                    append(name)
+                },
+                style = style,
+                color = Slate600,
+            )
+        }
+    }
+}
+
+/** The fold for the hours already gone. */
+@Composable
+private fun PastToggle(showPast: Boolean, onToggle: () -> Unit) {
     Column {
+        HorizontalDivider(color = Slate100)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                .clickable(role = Role.Button, onClick = onToggle)
+                .padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = row.boundFor,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (isNearest) FontWeight.Bold else FontWeight.SemiBold,
-                    color = Slate900,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                row.via?.let { via ->
-                    Text(
-                        text = stringResource(R.string.station_via, via),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Slate500,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+            Icon(
+                imageVector = if (showPast) CommuteIcons.MoveUp else CommuteIcons.MoveDown,
+                contentDescription = null,
+                modifier = Modifier.size(12.dp),
+                tint = Slate600,
+            )
             Text(
-                text = formatClock(row.minute),
-                modifier = Modifier.graphicsLayer { alpha = pulse?.value ?: 1f },
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (isNearest) FontWeight.Bold else FontWeight.SemiBold,
-                color = if (isNearest) lineColor else Slate700,
+                text = stringResource(if (showPast) R.string.station_timetable_hide_past else R.string.station_timetable_show_past),
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                fontWeight = FontWeight.SemiBold,
+                color = Slate600,
             )
         }
-        HorizontalDivider(color = Slate100)
+    }
+}
+
+/** One hour: its number, then each departure's minute, the next one filled in the line's colour. */
+@Composable
+private fun HourRow(
+    block: HourBlock,
+    isNowHour: Boolean,
+    nextKey: String?,
+    nowSeconds: Int,
+    cutoff: Int,
+    marks: Map<String, String>,
+    lineColor: Color,
+) {
+    val hourText = "%02d".format(block.hour)
+    val hourLabel = stringResource(R.string.station_timetable_hour_description, hourText)
+    // border-black/5 and bg-black/3, on whichever ground the theme has.
+    val rule = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.05f)
+    val nowGround = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.03f)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(if (isNowHour) nowGround else Color.Transparent)
+            .drawBehind {
+                val y = size.height - 0.5.dp.toPx()
+                drawLine(rule, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+            }
+            .semantics { contentDescription = hourLabel },
+    ) {
+        Text(
+            text = hourText,
+            modifier = Modifier
+                .width(48.dp)
+                .padding(top = 8.dp)
+                .clearAndSetSemantics {},
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, lineHeight = 28.sp, fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.Bold,
+            color = Slate900,
+            textAlign = TextAlign.Center,
+        )
+        FlowRow(
+            modifier = Modifier.padding(top = 8.dp, end = 12.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            block.rows.forEach { row ->
+                val isNext = row.key == nextKey
+                MinuteCell(
+                    row = row,
+                    isPast = row.serviceMinute * 60 < cutoff,
+                    isNext = isNext,
+                    // isImmediateDeparture: within a minute either side.
+                    imminent = isNext && abs(row.serviceMinute * 60 - nowSeconds) <= 60,
+                    mark = marks[row.boundFor],
+                    lineColor = lineColor,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MinuteCell(
+    row: GridRow,
+    isPast: Boolean,
+    isNext: Boolean,
+    imminent: Boolean,
+    mark: String?,
+    lineColor: Color,
+) {
+    val pulse = if (imminent) rememberPulseAlpha() else null
+    val ink = when {
+        isNext -> if (lineColor.foreground() == Foreground.LIGHT) Color.White else NextInkDark
+        isPast -> Slate600
+        else -> Slate900
+    }
+    val markInk = when {
+        isPast -> Slate600
+        isNext -> ink
+        else -> lineColor
+    }
+    val label = stringResource(R.string.station_timetable_departure_description, formatHourMinute(row.minute), row.boundFor)
+    val description = if (isNext) stringResource(R.string.station_timetable_next_description, label) else label
+    val weight = if (isNext) FontWeight.Bold else FontWeight.SemiBold
+    Row(
+        modifier = Modifier
+            .widthIn(min = 28.dp)
+            .graphicsLayer { alpha = pulse?.value ?: 1f }
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (isNext) lineColor else Color.Transparent)
+            .clearAndSetSemantics { contentDescription = description }
+            .padding(horizontal = if (isNext) 6.dp else 0.dp),
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = "%02d".format(Math.floorMod(row.minute, 60)),
+            modifier = Modifier.alignByBaseline(),
+            style = MinuteStyle,
+            fontWeight = weight,
+            color = ink,
+        )
+        if (mark != null) {
+            // The web's reset sets sup to line-height 0, top -0.5em: raised without growing the row.
+            Text(
+                text = mark,
+                modifier = Modifier
+                    .alignByBaseline()
+                    .padding(start = 1.dp)
+                    // A draw shift, as position: relative is: an offset would move the baseline too.
+                    .graphicsLayer { translationY = -6.dp.toPx() },
+                style = MinuteStyle.copy(fontSize = 12.sp),
+                fontWeight = FontWeight.Bold,
+                color = markInk,
+            )
+        }
     }
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun StationTimetableContentPreview() {
-    val section = TimetableSection(
-        key = "KCI:B:south",
-        lineKey = "KCI:B",
-        label = listOf("Depok", "Bogor"),
-        platformCode = "3/4",
-        rows = (5 * 60..9 * 60 step 20).map { TimetableRow(null, "Bogor", null, it) },
-        serviceStart = 5 * 60,
-    )
+    val rows = (5 * 60..9 * 60 step 12).mapIndexed { index, minute ->
+        val boundFor = if (index % 4 == 0) "Nambo" else "Bogor"
+        GridRow("$boundFor::$minute", null, boundFor, null, minute, minute)
+    }
+    val group = GridDirection("KCI:B:south", "KCI:B", "B", "Lin Bogor", "#EE3D43", "Bogor & Nambo", listOf("Bogor"), "11/12", rows)
     CommutePreviewScaffold {
         StationTimetableContent(
+            stationId = "KCI-MRI",
             state = StationTimetableUiState(
                 title = "Manggarai",
-                sections = UIState.Success(listOf(section)),
-                lines = mapOf("KCI:B" to LineInfo("Lin Bogor", "B", "#EE3D43", "KCI")),
                 lineKeys = listOf("KCI:B"),
-                excluded = emptySet(),
+                groups = UIState.Success(listOf(group, group.copy(key = "KCI:B:north", name = "Jakarta Kota"))),
+                lines = mapOf("KCI:B" to LineInfo("Lin Bogor", "B", "#EE3D43", "KCI")),
             ),
-            nowMinute = 7 * 60,
+            now = LocalDateTime.of(2026, 12, 20, 7, 5),
             innerPadding = PaddingValues(),
         )
     }

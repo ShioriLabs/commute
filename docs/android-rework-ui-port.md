@@ -2,7 +2,7 @@
 
 **Status:** in progress on `feature/android-app`. Settings done (3a93b03a),
 P0 foundations done (09ff8f74), P1 home feed done (51db221f), P2 station page
-built (awaiting commit), P3–P8 to go. Companion to `android-app.md`.
+done (e5ebbe0a), P3 timetable built (awaiting commit), P4–P8 to go. Companion to `android-app.md`.
 
 ## Context
 
@@ -129,7 +129,7 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
   - Checked side by side against the web at 412 px, light, on the same five
     stations and a Manggarai → Bogor pin; the measured sizes match.
 
-### P2 · Station page (and the map's station sheet body) — built, awaiting commit
+### P2 · Station page (and the map's station sheet body) — done (e5ebbe0a)
 
 - **Web sources:** `station-content.tsx`, `routes/station.tsx`,
   `station-actions.tsx`, `station-jump-bar.tsx`, `station-exits.tsx`,
@@ -171,13 +171,28 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
   - The map sheet keeps `StationHeader` (open page + close) until P7; its pin
     moved into the action row.
 
-### P3 · Timetable page
+### P3 · Timetable page — built, awaiting commit
 
 - **Web sources:** `routes/timetable.tsx`, `timetable-content/index.tsx`.
 - Direction tabs named by `directionName`.
 - Hour blocks, with destination letter marks for every destination but the
   most frequent.
 - The old `TimetableSections.kt` goes once the screen switches over.
+- **Outcome:**
+  - The page uses `PageHeaderScaffold` + `PageTitleBlock`: MD roundels (a
+    plain wrapping row, no deck, as the web's list), the name, "Jadwal
+    Lengkap" under it; SM roundels in the compact bar.
+  - Tabs: one per line and direction (`buildGroups`, then
+    `deprioritizeLines`), the picked one tinted at 15% and ringed 1.5 dp in
+    its line colour. The row pins under the compact bar like the station
+    page's jump bar.
+  - Panel: line name over the arrow and direction, the platform chip, the
+    "Tanpa tanda" legend, "Tampilkan / Sembunyikan jam sebelumnya" folding
+    the hours fully gone, then the hour grid; the next departure filled in
+    the line colour, pulsing within a minute of leaving.
+  - The line filter and the open-at-soonest scroll are gone, as on the web.
+    `TimetableSections.kt` and its test are deleted; the baseline profile
+    taps the second tab instead of the filter.
 
 ### P4 · Line page and hub page
 
@@ -310,3 +325,14 @@ decision here.
 27. **Live mark before "N mnt".** The web shows a small live glyph before the
     minutes on some rows; Android has none. Board rows belong to the line
     card, which P2 leaves as P1 made it.
+28. **Timetable tab row without blur.** The web's row is white/90 with a
+    small blur; Android's is opaque `PageGround`, as with the jump bar (#23).
+29. **Hour rule and now-hour tint in dark.** black/5 and black/3 on the web;
+    Android uses the theme's ink at the same alphas so they still show on the
+    dark ground.
+30. **Timetable roundels before the station loads.** The route carries only
+    the name, so the header's roundels and tint appear once the station is
+    cached or fetched (usually at once, from the station page's fetch).
+31. **"Data lama" notice.** Android also shows its outdated-board notice
+    (with age) on the timetable and station pages; the web only has the
+    offline one. Kept from before the port.

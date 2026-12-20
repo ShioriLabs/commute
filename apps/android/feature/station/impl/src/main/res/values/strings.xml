@@ -41,14 +41,22 @@
     <string name="station_exits_osm_copyright">© OpenStreetMap contributors</string>
     <string name="station_exits_osm_link">Lihat Atribusi Data</string>
 
-    <!-- Full timetable. %1$s is the joined direction labels; %1$s a platform; %1$d/%2$d lines shown of all. -->
+    <!-- Full timetable, as the web's TimetableContent. -->
     <string name="station_timetable_subtitle">Jadwal Lengkap</string>
     <string name="station_timetable_close_description">Tutup halaman jadwal lengkap</string>
-    <string name="station_timetable_filter">Filter Jalur</string>
-    <string name="station_timetable_filter_count">%1$d/%2$d</string>
-    <string name="station_timetable_towards">menuju %1$s</string>
+    <string name="station_timetable_tabs_description">Pilih arah</string>
+    <!-- %1$s the line's name, %2$s the direction. -->
+    <string name="station_timetable_tab_description">%1$s arah %2$s</string>
+    <string name="station_timetable_direction_description">Arah %1$s</string>
     <string name="station_timetable_platform">Peron %1$s</string>
-    <string name="station_timetable_filtered_empty">Tidak ada jadwal untuk jalur yang dipilih</string>
+    <string name="station_timetable_platform_description">Berangkat dari peron %1$s</string>
+    <string name="station_timetable_unmarked">"Tanpa tanda: "</string>
+    <string name="station_timetable_show_past">Tampilkan jam sebelumnya</string>
+    <string name="station_timetable_hide_past">Sembunyikan jam sebelumnya</string>
+    <string name="station_timetable_hour_description">Jam %1$s</string>
+    <!-- %1$s the time (HH.MM), %2$s where it goes. -->
+    <string name="station_timetable_departure_description">%1$s ke %2$s</string>
+    <string name="station_timetable_next_description">Keberangkatan berikutnya: %1$s</string>
 
     <!-- Facilities -->
     <string name="station_amenities_title">Fasilitas</string>

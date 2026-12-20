@@ -50,7 +50,7 @@ fun stationLines(stationId: String, lineKeys: List<String>, lines: Map<String, L
 /**
  * [resolved]'s roundels at [size], read out as one list of names. [shared] when a search row
  * opened the page, whose roundels fly in to these; [popIn] has them pop in one after another as the
- * page opens instead.
+ * page opens instead. Without [deck] the row always wraps, as the timetable page's plain list does.
  */
 @Composable
 fun StationRoundelRow(
@@ -60,6 +60,7 @@ fun StationRoundelRow(
     modifier: Modifier = Modifier,
     shared: Boolean = false,
     popIn: Boolean = false,
+    deck: Boolean = true,
 ) {
     if (resolved.isEmpty()) {
         return
@@ -84,7 +85,7 @@ fun StationRoundelRow(
         )
     }
 
-    if (resolved.size < ROUNDEL_DECK_FROM) {
+    if (!deck || resolved.size < ROUNDEL_DECK_FROM) {
         // flex-wrap gap-1
         FlowRow(
             modifier = semantics,

@@ -85,7 +85,7 @@ class StationTimetableViewModelTest {
         // 00:30 on a Saturday: Friday night's trains still run off the weekday board.
         val vm = StationTimetableViewModel("KCI-MRI", stations, FakeLineRepository(), clockAt("2026-10-03T00:30:00"))
 
-        val state = vm.state.first { it.sections is UIState.Success }
+        val state = vm.state.first { it.groups is UIState.Success }
 
         assertEquals(listOf(ServiceDayName.WD), stations.asked)
         assertEquals("Manggarai", state.title)
@@ -104,27 +104,24 @@ class StationTimetableViewModelTest {
         }
 
         val state = StationTimetableViewModel("KCI-MRI", stations, FakeLineRepository(), clockAt("2026-09-30T08:00:00"))
-            .state.first { it.sections is UIState.Success }
+            .state.first { it.groups is UIState.Success }
 
         assertEquals(true, state.isOutdated)
         assertEquals(confirmed, state.updatedAt)
-        assertEquals(listOf("KCI:B"), state.lineKeys)
+        assertEquals(listOf("KCI:B"), (state.groups as UIState.Success).data.map { it.lineKey })
     }
 
     @Test
-    fun `the filter hides a line's sections and brings them back`() = runTest {
+    fun `a tab per line and direction, thin service last`() = runTest {
+        // Lin Cikarang only runs late-night repositioning trips through Jakarta Kota, so its tab goes last.
         val vm = StationTimetableViewModel(
-            "KCI-MRI",
-            FakeStationRepository(listOf(line("KCI:B"), line("KCI:C"))),
+            "KCI-JAKK",
+            FakeStationRepository(listOf(line("KCI:C"), line("KCI:B"))),
             FakeLineRepository(),
             clockAt("2026-09-30T08:00:00"),
         )
-        assertEquals(listOf("KCI:B", "KCI:C"), vm.state.first { it.sections is UIState.Success }.lineKeys)
+        val groups = (vm.state.first { it.groups is UIState.Success }.groups as UIState.Success).data
 
-        vm.onToggleLine("KCI:B")
-        assertEquals(listOf("KCI:C"), vm.state.first { it.excluded.isNotEmpty() }.visibleSections.map { it.lineKey })
-
-        vm.onToggleLine("KCI:B")
-        assertEquals(listOf("KCI:B", "KCI:C"), vm.state.first { it.excluded.isEmpty() }.visibleSections.map { it.lineKey })
+        assertEquals(listOf("KCI:B:g", "KCI:C:g"), groups.map { it.key })
     }
 }

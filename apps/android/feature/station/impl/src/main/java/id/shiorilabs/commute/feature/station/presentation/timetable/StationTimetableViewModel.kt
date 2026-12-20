@@ -6,6 +6,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import id.shiorilabs.commute.core.constants.deprioritizeLines
 import id.shiorilabs.commute.core.ext.WhileUiSubscribed
 import id.shiorilabs.commute.core.query.Query
 import id.shiorilabs.commute.core.query.toUIState
@@ -14,15 +15,13 @@ import id.shiorilabs.commute.core.type.UIState
 import id.shiorilabs.commute.feature.station.data.LineRepository
 import id.shiorilabs.commute.feature.station.data.StationRepository
 import id.shiorilabs.commute.feature.station.domain.LineInfo
-import kotlinx.coroutines.Dispatchers
+import id.shiorilabs.commute.feature.station.domain.LineTimetable
+import id.shiorilabs.commute.feature.station.domain.Station
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.Instant
@@ -32,29 +31,21 @@ import java.time.LocalDateTime
 data class StationTimetableUiState(
     /** The station's name, once known. */
     val title: String?,
-    /** Every section of the day's board, before the filter. */
-    val sections: UIState<List<TimetableSection>>,
+    /** The station's lines, for the header's roundels. Empty until the station loads. */
+    val lineKeys: List<String>,
+    /** The tabs: one per line and direction, in the web's line order. */
+    val groups: UIState<List<GridDirection>>,
     /** Keyed `OPERATOR:CODE`. Empty until it loads; roundels render grey until then. */
     val lines: Map<String, LineInfo>,
-    /** The station's lines in board order, for the filter. */
-    val lineKeys: List<String>,
-    /** Lines the rider filtered out. */
-    val excluded: Set<String>,
     /** When the board shown was last confirmed, for the age line under the offline notice. */
     val updatedAt: Instant? = null,
     /** The board shown couldn't be refreshed when it was due. */
     val isOutdated: Boolean = false,
-) {
-
-    /** The sections left once [excluded] lines are filtered out. */
-    val visibleSections: List<TimetableSection>
-        get() = (sections as? UIState.Success)?.data.orEmpty().filter { it.lineKey !in excluded }
-}
+)
 
 /**
  * The full timetable for a station: the board for the service day running now, the same one the
- * station page shows. The web lets the API pick the calendar day here, which after midnight is
- * already tomorrow's board while tonight's last trains still run off today's.
+ * station page shows, split into the web's direction tabs (`timetable-content/grid.ts`).
  *
  * Observed through the cache like the station page's board: what is held shows at once, offline
  * too, and is refreshed when it is due, with its age for the offline notice.
@@ -72,37 +63,32 @@ class StationTimetableViewModel @AssistedInject constructor(
         fun create(stationId: String): StationTimetableViewModel
     }
 
-    private val title = MutableStateFlow(stationRepository.station(stationId).cached()?.name)
-    private val sections = MutableStateFlow(
-        stationRepository.timetable(stationId, serviceDayOf(now())).cached()
-            ?.let { Query(timetableSections(it)) }
+    private val operator = stationId.substringBefore('-')
+    private val code = stationId.substringAfter('-', "")
+    private val station = MutableStateFlow(stationRepository.station(stationId).cached())
+    private val timetable = MutableStateFlow(
+        stationRepository.timetable(stationId, serviceDayOf(now())).cached()?.let { Query(it) }
             ?: Query(isFetching = true),
     )
     private val lines = lineRepository.dictionary
-    private val excluded = MutableStateFlow<Set<String>>(emptySet())
     private var load: Job? = null
 
-    val state: StateFlow<StationTimetableUiState> = combine(title, sections, lines, excluded, ::uiState).stateIn(
+    val state: StateFlow<StationTimetableUiState> = combine(station, timetable, lines, ::uiState).stateIn(
         scope = viewModelScope,
         started = WhileUiSubscribed,
-        initialValue = uiState(title.value, sections.value, lines.value, excluded.value),
+        initialValue = uiState(station.value, timetable.value, lines.value),
     )
 
     init {
-        if (title.value == null) {
+        if (station.value == null) {
             viewModelScope.launch {
-                stationRepository.station(stationId).fetch().onRight { title.value = it.name }
+                stationRepository.station(stationId).fetch().onRight { station.value = it }
             }
         }
         if (lines.value.isEmpty()) {
             loadLines()
         }
         loadTimetable()
-    }
-
-    /** The filter: hides [lineKey]'s sections, or shows them again. */
-    fun onToggleLine(lineKey: String) {
-        excluded.update { if (lineKey in it) it - lineKey else it + lineKey }
     }
 
     fun retry() {
@@ -124,25 +110,22 @@ class StationTimetableViewModel @AssistedInject constructor(
         // A retry replaces a load still in flight, which would otherwise land after it.
         load?.cancel()
         load = viewModelScope.launch {
-            stationRepository.timetable(stationId, serviceDayOf(now())).observe()
-                .map { query -> query.map(::timetableSections) }
-                .flowOn(Dispatchers.Default)
-                .collect { sections.value = it }
+            stationRepository.timetable(stationId, serviceDayOf(now())).observe().collect { timetable.value = it }
         }
     }
 
     private fun uiState(
-        title: String?,
-        sections: Query<List<TimetableSection>>,
+        station: Station?,
+        timetable: Query<List<LineTimetable>>,
         lines: Map<String, LineInfo>,
-        excluded: Set<String>,
     ): StationTimetableUiState = StationTimetableUiState(
-        title = title,
-        sections = sections.toUIState(),
+        title = station?.name,
+        lineKeys = station?.lineKeys.orEmpty(),
+        groups = timetable.map { board ->
+            deprioritizeLines(buildGroups(board, lines::get, code), { it.lineKey }, operator, code)
+        }.toUIState(),
         lines = lines,
-        lineKeys = sections.data.orEmpty().map { it.lineKey }.distinct(),
-        excluded = excluded,
-        updatedAt = sections.updatedAt,
-        isOutdated = sections.isOutdated,
+        updatedAt = timetable.updatedAt,
+        isOutdated = timetable.isOutdated,
     )
 }

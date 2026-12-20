@@ -176,14 +176,12 @@ class BaselineProfileGenerator {
         }
     }
 
-    /** The full timetable, its line filter sheet and a scroll down the departures. */
+    /** The full timetable, its second direction tab and a scroll down the hours. */
     private fun MacrobenchmarkScope.openTimetable() {
         runCatching {
             device.findObject(By.text(TIMETABLE_BUTTON))?.click() ?: return@runCatching
-            device.wait(Until.hasObject(By.textStartsWith(TIMETABLE_FILTER)), CONTENT_TIMEOUT_MS)
-            device.findObject(By.textStartsWith(TIMETABLE_FILTER))?.click()
-            device.waitForIdle()
-            device.pressBack()
+            device.wait(Until.hasObject(By.desc(TIMETABLE_TABS)), CONTENT_TIMEOUT_MS)
+            device.findObjects(By.descContains(TIMETABLE_TAB_MARK)).getOrNull(1)?.click()
             device.waitForIdle()
             scrollStationPage()
             device.pressBack()
@@ -393,9 +391,13 @@ class BaselineProfileGenerator {
         const val CROWD_BADGE_DESCRIPTION = "Perkiraan Keramaian"
         const val CROWD_LEGEND_CLOSE = "Tutup arti ikon keramaian"
 
-        /** The station page's timetable button (station_timetable) and its filter (station_timetable_filter). */
+        /**
+         * The station page's timetable button (station_timetable), the timetable's tab row
+         * (station_timetable_tabs_description) and what each tab's label holds (station_timetable_tab_description).
+         */
         const val TIMETABLE_BUTTON = "Jadwal"
-        const val TIMETABLE_FILTER = "Filter Jalur"
+        const val TIMETABLE_TABS = "Pilih arah"
+        const val TIMETABLE_TAB_MARK = " arah "
 
         /** A line badge (line_badge_description) and a branch toggle (line_branch_description). */
         const val LINE_BADGE_DESCRIPTION = "Lihat "
