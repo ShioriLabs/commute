@@ -38,6 +38,8 @@ import com.adamglin.phosphoricons.bold.PushPin
 import com.adamglin.phosphoricons.bold.PushPinSlash
 import com.adamglin.phosphoricons.bold.Receipt
 import com.adamglin.phosphoricons.bold.ShareNetwork
+import com.adamglin.phosphoricons.bold.SignIn
+import com.adamglin.phosphoricons.bold.SignOut
 import com.adamglin.phosphoricons.bold.SlidersHorizontal
 import com.adamglin.phosphoricons.bold.Stack
 import com.adamglin.phosphoricons.bold.TrainSimple
@@ -71,10 +73,10 @@ import com.adamglin.phosphoricons.fill.HandHeart
 import com.adamglin.phosphoricons.fill.Info
 import com.adamglin.phosphoricons.fill.Lightning
 import com.adamglin.phosphoricons.fill.MapPin
-import com.adamglin.phosphoricons.fill.NavigationArrow as FillNavigationArrow
 import com.adamglin.phosphoricons.fill.MapTrifold
 import com.adamglin.phosphoricons.fill.MinusCircle
 import com.adamglin.phosphoricons.fill.Moon
+import com.adamglin.phosphoricons.fill.NavigationArrow as FillNavigationArrow
 import com.adamglin.phosphoricons.fill.Palette
 import com.adamglin.phosphoricons.fill.PersonSimpleWalk
 import com.adamglin.phosphoricons.fill.PushPin
@@ -186,6 +188,13 @@ object CommuteIcons {
     val Excluded: ImageVector = PhosphorIcons.Bold.Prohibit
     val Run: ImageVector = PhosphorIcons.Bold.PersonSimpleRun
     val Clock: ImageVector = PhosphorIcons.Bold.Clock
+
+    /** A walk's way out of one station and in at the next, on the OTW detail. */
+    val ExitOut: ImageVector = PhosphorIcons.Bold.SignOut
+    val ExitIn: ImageVector = PhosphorIcons.Bold.SignIn
+
+    /** The walker on the OTW detail's rail. */
+    val WalkFilled: ImageVector = PhosphorIcons.Fill.PersonSimpleWalk
 
     // The "why" tokens on a journey option (the web's LABEL_TOKENS and LAST_TRAIN_TOKEN).
     val TokenCheapest: ImageVector = PhosphorIcons.Fill.Coins

@@ -314,4 +314,20 @@ class LegDeparturesTest {
         assertEquals(at("08:14"), base.arrivalAt)
         assertEquals(true, (base.legs[0] as JourneyLeg.Ride).lastService)
     }
+
+    @Test
+    fun `tileLeadOf counts minutes inside the hour`() {
+        assertEquals(TileLead.Minutes(4), tileLeadOf(at("07:12"), at("07:08")))
+    }
+
+    @Test
+    fun `tileLeadOf says now when it is due or just gone`() {
+        assertEquals(TileLead.Now, tileLeadOf(at("07:08"), at("07:08")))
+        assertEquals(TileLead.Now, tileLeadOf(at("07:07"), at("07:08")))
+    }
+
+    @Test
+    fun `tileLeadOf gives the clock an hour or more out`() {
+        assertEquals(TileLead.Clock(at("08:08")), tileLeadOf(at("08:08"), at("07:08")))
+    }
 }

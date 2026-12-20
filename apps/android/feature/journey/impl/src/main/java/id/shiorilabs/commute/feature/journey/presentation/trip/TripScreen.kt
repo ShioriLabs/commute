@@ -11,12 +11,12 @@ import id.shiorilabs.commute.core.location.rememberLocationPermissionRequest
 import id.shiorilabs.commute.core.notification.rememberNotificationPermissionRequest
 import id.shiorilabs.commute.core.time.formatClock
 import id.shiorilabs.commute.core.ui.theme.Slate200
-import id.shiorilabs.commute.core.ui.theme.Slate400
-import id.shiorilabs.commute.core.ui.theme.Slate500
 import id.shiorilabs.commute.feature.journey.domain.TRIP_START_LEAD
 import id.shiorilabs.commute.feature.journey.domain.TripStart
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.unit.sp
+import id.shiorilabs.commute.core.ui.theme.Slate600
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
@@ -54,12 +54,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -87,14 +82,10 @@ import id.shiorilabs.commute.feature.journey.domain.JourneyLabel
 import id.shiorilabs.commute.feature.journey.domain.JourneyLeg
 import id.shiorilabs.commute.feature.journey.domain.JourneyStop
 import id.shiorilabs.commute.feature.journey.domain.ServiceLine
-import id.shiorilabs.commute.feature.journey.domain.boardsAt
-import id.shiorilabs.commute.feature.journey.domain.formatRupiah
-import id.shiorilabs.commute.feature.journey.domain.routeBarSegments
 import id.shiorilabs.commute.feature.journey.presentation.Problem
-import id.shiorilabs.commute.feature.journey.presentation.ResultSkeleton
+import id.shiorilabs.commute.feature.journey.presentation.FareResultSkeleton
 import id.shiorilabs.commute.feature.journey.presentation.components.JourneyDetail
-import id.shiorilabs.commute.feature.journey.presentation.components.RouteBar
-import id.shiorilabs.commute.feature.journey.presentation.components.legLines
+import id.shiorilabs.commute.feature.journey.presentation.components.JourneySummary
 import id.shiorilabs.commute.feature.station.domain.LineInfo
 import java.time.Instant
 
@@ -170,7 +161,7 @@ private val TripBackground: Color
 /** How often the countdown to departure is looked at again. */
 private const val CLOCK_TICK_MILLIS = 30_000L
 
-/** Between the header and the page, on top of the header's own 16 dp: the page's usual 24 in all. */
+/** Between the header and the page: the summary card brings its own `mt-2`. */
 private val BodyTop = 8.dp
 
 /** The trip page itself, for [TripScreen] and the map's route sheet ([MapRouteSheetImpl]). */
@@ -198,7 +189,7 @@ internal fun TripContent(
 ) {
     FrostedHeaderPage(
         surfaceColor = TripBackground,
-        header = { TripHeader(state = state, innerPadding = innerPadding, onClose = onClose, onBack = onBack) },
+        header = { TripHeader(innerPadding = innerPadding, onClose = onClose, onBack = onBack ?: onSeeOptions) },
     ) { headerHeight, listState, hazeState ->
         LazyColumn(
             state = listState,
@@ -206,16 +197,16 @@ internal fun TripContent(
                 .fillMaxSize()
                 .hazeSource(hazeState),
             contentPadding = PaddingValues(
-                start = 32.dp,
+                start = 16.dp,
                 top = headerHeight,
-                end = 32.dp,
+                end = 16.dp,
                 bottom = innerPadding.calculateBottomPadding() + 32.dp,
             ),
         ) {
             // One item: the page is a single journey, not a list.
             item(key = "trip") {
                 when (val trip = state.trip) {
-                    TripPageState.Loading -> ResultSkeleton(top = BodyTop)
+                    TripPageState.Loading -> FareResultSkeleton()
 
                     TripPageState.Gone -> Problem(
                         text = stringResource(R.string.journey_trip_gone),
@@ -228,7 +219,7 @@ internal fun TripContent(
 
                     TripPageState.Failed -> Problem(text = stringResource(R.string.journey_failed), onRetry = onRetry, top = BodyTop)
 
-                    is TripPageState.Loaded -> Column(modifier = Modifier.padding(top = BodyTop)) {
+                    is TripPageState.Loaded -> Column {
                         // No ride, no trip to start, pin or share: a walk alone has nothing to keep.
                         val hasRide = trip.journey.legs.any { it is JourneyLeg.Ride }
                         TripActions(
@@ -255,14 +246,15 @@ internal fun TripContent(
                         }
                         // A minute-granular countdown, so a page left open keeps counting.
                         val now = rememberNow(CLOCK_TICK_MILLIS)
+                        JourneySummary(journey = trip.journey, lines = state.lines, now = now)
                         JourneyDetail(
                             journey = trip.journey,
+                            timed = trip.timed,
                             lines = state.lines,
                             now = now,
-                            timed = trip.timed,
-                            onPickDeparture = onPickDeparture,
+                            onPick = onPickDeparture,
                         )
-                        ReportIssueLink(page = state.shareUrl, modifier = Modifier.padding(top = 32.dp))
+                        ReportIssueLink(page = state.shareUrl, modifier = Modifier.padding(start = 16.dp, top = 32.dp, end = 16.dp))
                     }
                 }
             }
@@ -271,64 +263,48 @@ internal fun TripContent(
 }
 
 /**
- * The journey's route bar where a title would be, with the close beside it and its clock and fare
- * under it. Until there is a journey to draw, a plain title stands in.
+ * The way back to the options, the web's "‹ Rincian perjalanan" over a journey's detail, with the
+ * page's close beside it.
  */
 @Composable
-private fun TripHeader(state: TripUiState, innerPadding: PaddingValues, onClose: () -> Unit, onBack: (() -> Unit)? = null) {
-    val journey = (state.trip as? TripPageState.Loaded)?.journey
-
-    Column(
+private fun TripHeader(innerPadding: PaddingValues, onClose: () -> Unit, onBack: () -> Unit) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             // The status bar's height inside the header, so the frost reaches up behind it.
             .padding(top = innerPadding.calculateTopPadding())
-            .padding(start = if (onBack != null) 24.dp else 32.dp, top = 32.dp, end = 32.dp, bottom = 16.dp),
+            .padding(start = 28.dp, top = 24.dp, end = 24.dp, bottom = 8.dp)
+            .height(32.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        val description = stringResource(R.string.journey_back_description)
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(role = Role.Button, onClick = onBack)
+                .clearAndSetSemantics {
+                    contentDescription = description
+                    role = Role.Button
+                    heading()
+                }
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (onBack != null) {
-                CommuteIconButton(onClick = onBack, modifier = Modifier.size(32.dp)) {
-                    Icon(
-                        imageVector = CommuteIcons.Back,
-                        contentDescription = stringResource(R.string.journey_back_description),
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-            }
-            val segments = journey?.let { routeBarSegments(it.legs) { ride -> legLines(ride, state.lines) } }
-            if (!segments.isNullOrEmpty()) {
-                RouteBar(
-                    segments = segments,
-                    plateColor = TripBackground,
-                    modifier = Modifier
-                        .weight(1f)
-                        .semantics { heading() },
-                )
-            } else {
-                Text(
-                    text = stringResource(
-                        if (journey != null) R.string.journey_trip_detail_title else R.string.journey_trip_title,
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .semantics { heading() },
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            CommuteCloseButton(
-                onClick = onClose,
-                contentDescription = stringResource(R.string.journey_close_description),
+            Icon(imageVector = CommuteIcons.Back, contentDescription = null, modifier = Modifier.size(14.dp), tint = Slate600)
+            Text(
+                text = stringResource(R.string.journey_detail_back),
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = Slate600,
             )
         }
-
-        if (journey != null) {
-            TripSubtitle(journey, modifier = Modifier.padding(top = 4.dp))
-        }
+        CommuteCloseButton(
+            onClick = onClose,
+            contentDescription = stringResource(R.string.journey_close_description),
+        )
     }
 }
 
@@ -459,42 +435,6 @@ private fun TripIconButton(description: String, icon: ImageVector, onClick: () -
     ) {
         Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
     }
-}
-
-/** When it leaves and arrives, then what it costs; just the fare where the journey isn't timed. */
-@Composable
-private fun TripSubtitle(journey: Journey, modifier: Modifier = Modifier) {
-    val boardsAt = journey.boardsAt
-    val arrivalAt = journey.arrivalAt
-    val fare = journey.totalFare?.let(::formatRupiah) ?: stringResource(R.string.journey_fare_unknown)
-    // The times and the fare set apart by space, as the summary row below sets its own.
-    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        if (boardsAt != null) {
-            SubtitleText(
-                buildAnnotatedString {
-                    append(formatClock(boardsAt))
-                    if (arrivalAt != null) {
-                        withStyle(SpanStyle(color = Slate400)) { append(" → ") }
-                        append(formatClock(arrivalAt))
-                    }
-                },
-            )
-        }
-        SubtitleText(AnnotatedString(fare), Modifier.weight(1f, fill = false))
-    }
-}
-
-@Composable
-private fun SubtitleText(text: AnnotatedString, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        modifier = modifier,
-        style = MaterialTheme.typography.bodyMedium,
-        fontWeight = FontWeight.SemiBold,
-        color = Slate500,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
 }
 
 private val previewJourney = run {

@@ -1,16 +1,12 @@
 package id.shiorilabs.commute.feature.journey.presentation.components
 
-import androidx.compose.ui.tooling.preview.Preview
-import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
-import id.shiorilabs.commute.core.ui.theme.PageGround
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -19,11 +15,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,25 +30,39 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import id.shiorilabs.commute.core.ui.components.CommuteBottomSheet
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
+import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
+import id.shiorilabs.commute.core.ui.theme.LocalDarkTheme
+import id.shiorilabs.commute.core.ui.theme.Paper
+import id.shiorilabs.commute.core.ui.theme.Pink700
 import id.shiorilabs.commute.core.ui.theme.Pink800
 import id.shiorilabs.commute.core.ui.theme.Rose100
-import id.shiorilabs.commute.core.ui.theme.Rose200
-import id.shiorilabs.commute.core.ui.theme.Slate500
+import id.shiorilabs.commute.core.ui.theme.Rose50
 import id.shiorilabs.commute.core.ui.theme.Slate600
+import id.shiorilabs.commute.core.ui.theme.TABULAR
+import id.shiorilabs.commute.core.ui.theme.Stone100 as Stone100Solid
 import id.shiorilabs.commute.feature.journey.R
 import id.shiorilabs.commute.feature.journey.domain.Departure
 import id.shiorilabs.commute.feature.journey.domain.JourneyCriteria
@@ -61,8 +73,8 @@ import id.shiorilabs.commute.feature.journey.domain.formatDepartureLabel
 import id.shiorilabs.commute.feature.journey.presentation.JourneyPreviewData
 import java.time.Instant
 
-/** Which criteria sheet is up; one at a time. */
-internal enum class OpenCriterion { DEPARTURE, PAYMENT, MODES, WALKING }
+/** Which criteria sheet is up: one union, so the two can never both be open. */
+internal enum class OpenCriterion { ALL, DEPARTURE }
 
 @Composable
 internal fun PaymentMethod.label(): String = stringResource(
@@ -129,18 +141,25 @@ internal fun WalkingSpeed.description(): String = stringResource(
     },
 )
 
+/** The bar's value line: `text-xs font-bold`, as tall as a line. */
+private val ValueStyle = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold)
+
 /**
- * The settings under the Dari/Ke fields: one segmented chip showing what each standing setting is
- * set to, a segment tinted only when it is off its default, and the departure on the right. Each
- * segment opens its own setting's sheet, as the departure does. The web's `CriteriaBar`.
+ * The persistent settings rail under the Dari/Ke fields: three equal cells (payment, modes, walking
+ * speed), each its icon over its current value and tinted only when off the default, then the
+ * departure, weighted wider and never narrower than its label. The three open one settings sheet;
+ * the departure its wheels. The web's `CriteriaBar`.
+ *
+ * [attached]: the Dari/Ke card's bottom row, which supplies the border and corners; alone it is its
+ * own box.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CriteriaBar(
     criteria: JourneyCriteria,
     now: Instant,
     onChange: (JourneyCriteria) -> Unit,
     modifier: Modifier = Modifier,
+    attached: Boolean = false,
 ) {
     var open by rememberSaveable { mutableStateOf<OpenCriterion?>(null) }
     val defaults = JourneyCriteria()
@@ -149,113 +168,136 @@ internal fun CriteriaBar(
         haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
         open = criterion
     }
+    val departureLabel = formatDepartureLabel(criteria.departure, now)
+    val shape = RoundedCornerShape(12.dp)
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
 
-    // Wraps rather than squeezes: truncating a departure would drop its day, the one thing that
-    // tells two journeys apart.
-    FlowRow(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
+            .then(if (attached) Modifier else Modifier.padding(top = 12.dp).clip(shape).border(2.dp, CardOutline, shape)),
     ) {
+        val inner = if (attached) maxWidth else maxWidth - 4.dp
+        // flex 3 : 1.75, the departure never narrower than its label and its px-3.
+        val labelWidth = with(density) { measurer.measure(departureLabel, ValueStyle).size.width.toDp() }
+        val departureWidth = maxOf((inner - 2.dp) * (1.75f / 4.75f), labelWidth + 24.dp)
         Row(
             modifier = Modifier
+                .padding(if (attached) 0.dp else 2.dp)
+                .fillMaxWidth()
                 .height(IntrinsicSize.Min)
-                .clip(CircleShape)
-                .background(PageGround)
-                .border(2.dp, Stone200, CircleShape),
+                .background(Stone100),
         ) {
-            ChipSegment(
-                modified = criteria.paymentMethod != defaults.paymentMethod,
-                description = stringResource(R.string.journey_setting_description, stringResource(R.string.journey_payment), criteria.paymentMethod.label()),
-                onClick = { openSheet(OpenCriterion.PAYMENT) },
-            ) { tint ->
-                Icon(imageVector = CommuteIcons.Payment, contentDescription = null, modifier = Modifier.size(16.dp), tint = tint)
-                ChipText(criteria.paymentMethod.shortLabel(), tint)
-            }
-            VerticalDivider(thickness = 2.dp, color = Stone200)
-            // A yes/no, so it reads as a mark: "Tanpa TransJakarta" would set the chip's width alone.
-            ChipSegment(
-                modified = criteria.modes != defaults.modes,
-                description = stringResource(R.string.journey_setting_description, stringResource(R.string.journey_modes), criteria.modes.label()),
-                onClick = { openSheet(OpenCriterion.MODES) },
-            ) { tint ->
-                Icon(imageVector = CommuteIcons.Bus, contentDescription = null, modifier = Modifier.size(16.dp), tint = tint)
-                Icon(
-                    imageVector = if (criteria.modes == Modes.ALL) CommuteIcons.Check else CommuteIcons.Excluded,
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp),
-                    tint = tint,
-                )
-            }
-            VerticalDivider(thickness = 2.dp, color = Stone200)
-            ChipSegment(
-                modified = criteria.walking != defaults.walking,
-                description = stringResource(R.string.journey_setting_description, stringResource(R.string.journey_walking), criteria.walking.label()),
-                onClick = { openSheet(OpenCriterion.WALKING) },
-            ) { tint ->
-                WalkingIcon(speed = criteria.walking, height = 16.dp, tint = tint, reserve = false)
-                ChipText(criteria.walking.shortLabel(), tint)
-            }
-        }
-
-        val departure = criteria.departure
-        val departureLabel = formatDepartureLabel(departure, now)
-        val picked = departure is Departure.At
-        val departureDescription = stringResource(R.string.journey_departure_description, departureLabel.lowercase())
-        Row(
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(if (picked) Rose100 else PageGround)
-                .border(2.dp, if (picked) Rose200 else Stone200, CircleShape)
-                .clickable { openSheet(OpenCriterion.DEPARTURE) }
-                .clearAndSetSemantics {
-                    contentDescription = departureDescription
-                    role = Role.Button
+            val settingsDescription = stringResource(
+                R.string.journey_settings_description,
+                criteria.paymentMethod.label(),
+                criteria.modes.label(),
+                criteria.walking.label(),
+            )
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clickable { openSheet(OpenCriterion.ALL) }
+                    .clearAndSetSemantics {
+                        contentDescription = settingsDescription
+                        role = Role.Button
+                    },
+            ) {
+                ChipSegment(modified = criteria.paymentMethod != defaults.paymentMethod, last = false) { tint ->
+                    Icon(CommuteIcons.Payment, contentDescription = null, modifier = Modifier.size(16.dp), tint = tint)
+                    ValueText(criteria.paymentMethod.shortLabel(), tint)
                 }
-                .padding(horizontal = 14.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val tint = if (picked) Pink800 else Slate500
-            Icon(imageVector = CommuteIcons.Clock, contentDescription = null, modifier = Modifier.size(16.dp), tint = tint)
-            ChipText(departureLabel, tint)
+                ChipSegment(modified = criteria.modes != defaults.modes, last = false) { tint ->
+                    Icon(CommuteIcons.Bus, contentDescription = null, modifier = Modifier.size(16.dp), tint = tint)
+                    Row(Modifier.height(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = if (criteria.modes == Modes.ALL) CommuteIcons.Check else CommuteIcons.Excluded,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                            tint = tint,
+                        )
+                    }
+                }
+                ChipSegment(modified = criteria.walking != defaults.walking, last = true) { tint ->
+                    WalkingIcon(speed = criteria.walking, height = 16.dp, tint = tint, reserve = false)
+                    ValueText(criteria.walking.shortLabel(), tint)
+                }
+            }
+            VerticalDivider(thickness = 2.dp, color = RowDivider)
+            val picked = criteria.departure is Departure.At
+            val departureDescription = stringResource(R.string.journey_departure_description, departureLabel.lowercase())
+            val tint = if (picked) Pink800 else Slate600
+            Column(
+                modifier = Modifier
+                    .width(departureWidth)
+                    .fillMaxHeight()
+                    .background(if (picked) Rose100 else Color.Transparent)
+                    .clickable { openSheet(OpenCriterion.DEPARTURE) }
+                    .clearAndSetSemantics {
+                        contentDescription = departureDescription
+                        role = Role.Button
+                    }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+            ) {
+                Icon(CommuteIcons.Clock, contentDescription = null, modifier = Modifier.size(16.dp), tint = tint)
+                Text(departureLabel, style = ValueStyle.merge(fontFeatureSettings = TABULAR), color = tint, maxLines = 1, softWrap = false)
+            }
         }
     }
 
-    CriteriaSheets(
-        open = open,
-        criteria = criteria,
-        onClose = { open = null },
-        onChange = onChange,
-    )
+    when (open) {
+        null -> Unit
+        OpenCriterion.ALL -> CriteriaSettingsSheet(criteria = criteria, onChange = onChange, onDismiss = { open = null })
+        OpenCriterion.DEPARTURE -> DepartureSheet(
+            departure = criteria.departure,
+            onSelect = { onChange(criteria.copy(departure = it)) },
+            onDismiss = { open = null },
+        )
+    }
 }
 
-/** One setting in the chip, opening its own sheet; [description] is what it is set to, spoken. */
+/** One setting in the bar: its icon over its value, a 2 dp rule on its right unless [last]. */
 @Composable
-private fun ChipSegment(modified: Boolean, description: String, onClick: () -> Unit, content: @Composable (tint: Color) -> Unit) {
-    Row(
+private fun androidx.compose.foundation.layout.RowScope.ChipSegment(
+    modified: Boolean,
+    last: Boolean,
+    content: @Composable (tint: Color) -> Unit,
+) {
+    val rule = RowDivider
+    Column(
         modifier = Modifier
+            .weight(1f)
             .fillMaxHeight()
+            .then(
+                if (last) {
+                    Modifier
+                } else {
+                    Modifier.drawWithContent {
+                        drawContent()
+                        val w = 2.dp.toPx()
+                        drawRect(rule, Offset(size.width - w, 0f), Size(w, size.height))
+                    }
+                },
+            )
             .background(if (modified) Rose100 else Color.Transparent)
-            .clickable(onClick = onClick)
-            .clearAndSetSemantics {
-                contentDescription = description
-                role = Role.Button
-            }
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(end = if (last) 0.dp else 2.dp)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     ) {
-        content(if (modified) Pink800 else Slate500)
+        content(if (modified) Pink800 else Slate600)
     }
 }
 
 @Composable
-private fun ChipText(text: String, tint: Color) {
-    Text(text = text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = tint, maxLines = 1)
+private fun ValueText(text: String, tint: Color) {
+    Row(Modifier.height(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text = text, style = ValueStyle, color = tint, maxLines = 1, softWrap = false)
+    }
 }
 
 /**
@@ -295,46 +337,127 @@ internal fun WalkingIcon(speed: WalkingSpeed, height: Dp, tint: Color, modifier:
     }
 }
 
-/** A sheet per setting, and the departure wheels. Only [open] is ever up. */
+/**
+ * Every standing criterion in one sheet; changes apply as they are tapped. The descriptions are why
+ * these are not inline toggles on the bar. The web's `CriteriaSettingsSheet`.
+ */
 @Composable
-private fun CriteriaSheets(
-    open: OpenCriterion?,
-    criteria: JourneyCriteria,
-    onClose: () -> Unit,
-    onChange: (JourneyCriteria) -> Unit,
-) {
-    when (open) {
-        null -> Unit
-        OpenCriterion.PAYMENT -> ChoiceSheet(
-            title = stringResource(R.string.journey_payment),
-            options = PaymentMethod.entries.map { Choice(it, it.label(), it.description()) },
-            selected = criteria.paymentMethod,
-            onSelect = { onChange(criteria.copy(paymentMethod = it)) },
-            onDismiss = onClose,
-        )
+private fun CriteriaSettingsSheet(criteria: JourneyCriteria, onChange: (JourneyCriteria) -> Unit, onDismiss: () -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    val set = { next: JourneyCriteria ->
+        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        onChange(next)
+    }
+    val title = stringResource(R.string.journey_settings)
+    CommuteBottomSheet(
+        title = title,
+        closeDescription = stringResource(R.string.journey_sheet_close, title.lowercase()),
+        onDismiss = onDismiss,
+    ) {
+        Column(
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            SettingsSection(title = stringResource(R.string.journey_payment), hint = criteria.paymentMethod.description()) {
+                Segmented(
+                    options = PaymentMethod.entries.map { it to it.shortLabel() },
+                    selected = criteria.paymentMethod,
+                    onSelect = { set(criteria.copy(paymentMethod = it)) },
+                )
+            }
+            SettingsSection(title = stringResource(R.string.journey_modes), hint = criteria.modes.description()) {
+                Segmented(
+                    options = Modes.entries.map { it to it.label() },
+                    selected = criteria.modes,
+                    onSelect = { set(criteria.copy(modes = it)) },
+                )
+            }
+            SettingsSection(title = stringResource(R.string.journey_walking_speed)) {
+                Column(modifier = Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    WalkingSpeed.entries.chunked(2).forEach { pair ->
+                        Row(modifier = Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            pair.forEach { speed ->
+                                WalkingTile(
+                                    speed = speed,
+                                    selected = speed == criteria.walking,
+                                    onClick = { set(criteria.copy(walking = speed)) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
-        OpenCriterion.MODES -> ChoiceSheet(
-            title = stringResource(R.string.journey_modes),
-            options = Modes.entries.map { Choice(it, it.label(), it.description()) },
-            selected = criteria.modes,
-            onSelect = { onChange(criteria.copy(modes = it)) },
-            onDismiss = onClose,
-        )
+@Composable
+private fun SettingsSection(title: String, hint: String? = null, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = Slate600)
+        content()
+        if (hint != null) {
+            Text(hint, modifier = Modifier.padding(horizontal = 4.dp), fontSize = 12.sp, lineHeight = 16.sp, color = Slate600)
+        }
+    }
+}
 
-        OpenCriterion.WALKING -> ChoiceSheet(
-            title = stringResource(R.string.journey_walking_speed),
-            options = WalkingSpeed.entries.map { Choice(it, it.label(), it.description()) },
-            selected = criteria.walking,
-            onSelect = { onChange(criteria.copy(walking = it)) },
-            onDismiss = onClose,
-            icon = { WalkingIcon(speed = it, height = 28.dp, tint = Slate600) },
-        )
+/** `flex p-1 gap-1 rounded-xl bg-stone-100`, the chosen one a white raised plate. */
+@Composable
+private fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(Stone100Solid)
+            .padding(4.dp)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        // The web's white thumb on stone; in dark, Paper is the track's own colour, so one step up.
+        val thumb = if (LocalDarkTheme.current) MaterialTheme.colorScheme.surfaceContainerHighest else Paper
+        options.forEach { (value, label) ->
+            val isSelected = value == selected
+            val shape = RoundedCornerShape(8.dp)
+            Text(
+                text = label,
+                modifier = Modifier
+                    .weight(1f)
+                    .then(if (isSelected) Modifier.shadow(1.dp, shape) else Modifier)
+                    .clip(shape)
+                    .background(if (isSelected) thumb else Color.Transparent)
+                    .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(value) }
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (isSelected) Pink700 else Slate600,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                maxLines = 1,
+            )
+        }
+    }
+}
 
-        OpenCriterion.DEPARTURE -> DepartureSheet(
-            departure = criteria.departure,
-            onSelect = { onChange(criteria.copy(departure = it)) },
-            onDismiss = onClose,
-        )
+@Composable
+private fun WalkingTile(speed: WalkingSpeed, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(12.dp)
+    val brand = androidx.compose.material3.MaterialTheme.colorScheme.primary
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(if (selected) Rose50 else Stone100Solid)
+            .then(if (selected) Modifier.border(2.dp, brand, shape) else Modifier)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        WalkingIcon(speed = speed, height = 24.dp, tint = Slate600, reserve = false)
+        Text(speed.label(), fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, color = if (selected) Pink700 else androidx.compose.ui.graphics.Color.Unspecified)
+        Text(speed.description(), fontSize = 12.sp, lineHeight = 16.sp, color = Slate600)
     }
 }
 
@@ -354,16 +477,6 @@ private fun CriteriaBarPreview() {
                 now = JourneyPreviewData.now,
                 onChange = {},
             )
-        }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun WalkingIconPreview() {
-    CommutePreviewScaffold {
-        Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            WalkingSpeed.entries.forEach { WalkingIcon(speed = it, height = 28.dp, tint = Slate600) }
         }
     }
 }

@@ -37,14 +37,3 @@ val Journey.isLastTrain: Boolean get() = rides.any { it.lastService }
 /** Paid corridor transfers, which the fare breakdown lists beside the operators' segments. */
 val Journey.surchargedTransfers: List<JourneyLeg.Transfer>
     get() = legs.filterIsInstance<JourneyLeg.Transfer>().filter { it.fare != null && it.corridorLabel != null }
-
-/**
- * The line a journey is boarded on and the one it is left from. A stop's own line list cannot say:
- * Manggarai serves three lines and leads with the airport's.
- */
-data class BoardingLines(val from: String?, val to: String?)
-
-fun boardingLineKeys(journey: Journey?): BoardingLines {
-    val rides = journey?.rides.orEmpty()
-    return BoardingLines(from = rides.firstOrNull()?.line, to = rides.lastOrNull()?.line)
-}

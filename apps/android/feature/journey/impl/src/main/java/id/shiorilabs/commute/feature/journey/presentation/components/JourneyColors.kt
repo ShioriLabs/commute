@@ -23,3 +23,10 @@ internal val OptionPlate: Color
 internal val Stone200: Color
     @Composable get() = themed(Color(0xB3E7E5E4), StoneLineDark)
 
+/** `border-stone-200/40`, the Dari/Ke card's and the step cards' frame. */
+internal val CardOutline: Color
+    @Composable get() = themed(Color(0x66E7E5E4), StoneLineDark)
+
+/** `divide-stone-200/60`, between a card's rows, and the swap button's ring. */
+internal val RowDivider: Color
+    @Composable get() = themed(Color(0x99E7E5E4), StoneLineDark)

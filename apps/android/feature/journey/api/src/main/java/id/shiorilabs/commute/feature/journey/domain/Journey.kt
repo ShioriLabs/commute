@@ -89,6 +89,9 @@ data class LegDeparture(
 /** How the rider reaches a ride's platform across a station's tracks: over the level crossing, or round by the concourse while it is shut. */
 enum class CrossingVia { CROSSING, CONCOURSE }
 
+/** `ORIGIN_SEAT`: the next train starts here, so a seat is likelier. `SAME_PLATFORM`: it comes in where the rider stands. */
+enum class ChangeHint { ORIGIN_SEAT, SAME_PLATFORM }
+
 sealed interface JourneyLeg {
 
     val from: JourneyStop
@@ -136,6 +139,10 @@ sealed interface JourneyLeg {
         val minChangeS: Int? = null,
         /** Boarded across a level crossing: which way round, for the trains as timed. `null` everywhere else. */
         val crossingVia: CrossingVia? = null,
+        /** Where the train changes number and runs on, the rider staying aboard. */
+        val continuesAs: JourneyStop? = null,
+        /** Why a same-line change is made here: the second ride only. */
+        val changeHint: ChangeHint? = null,
     ) : JourneyLeg
 
     data class Transfer(
@@ -149,6 +156,11 @@ sealed interface JourneyLeg {
         val fromExit: String? = null,
         /** That exit's board, its entries as printed; empty until transcribed. */
         val fromExitSigns: List<ExitSignLine> = emptyList(),
+        /** The street or landmark [fromExit] opens onto, where recorded. */
+        val fromExitName: String? = null,
+        /** The exit the walk goes in by at its far end, as the board prints it. */
+        val toExit: String? = null,
+        val toExitName: String? = null,
     ) : JourneyLeg
 }
 

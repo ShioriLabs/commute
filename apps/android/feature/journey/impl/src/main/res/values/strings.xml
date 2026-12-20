@@ -3,9 +3,6 @@
     <!-- Copy is the web's fare sheet, verbatim, so the two clients say the same thing. -->
 
     <!-- The trip page: one journey in full, opened from an OTW option or a saved pair's row -->
-    <string name="journey_trip_title">Perjalanan</string>
-    <!-- Stands in for the route bar when the journey has no ride to draw (a walk only) -->
-    <string name="journey_trip_detail_title">Detail OTW</string>
     <string name="journey_close_description">Tutup perjalanan</string>
     <string name="journey_back_description">Kembali ke pilihan rute</string>
     <string name="journey_map_sheet_title">Cek Tarif</string>
@@ -97,58 +94,38 @@
     <string name="journey_next_departures">berikutnya %1$s</string>
     <!-- A change between two trains in the timeline; %1$d is minutes -->
     <string name="journey_change_gap">%1$d mnt</string>
-    <string name="journey_change_gap_tight">%1$d mnt, mepet</string>
+    <string name="journey_change_gap_tight">%1$d mnt · mepet</string>
     <!-- A departure chip's caption: %1$d is minutes to the next train, %1$s a clock time -->
     <string name="journey_pick_change">transit %1$d mnt</string>
     <string name="journey_pick_change_tight">mepet %1$d mnt</string>
     <string name="journey_pick_missed">tak terkejar</string>
     <string name="journey_pick_no_onward">tak tersambung</string>
     <string name="journey_pick_arrives">tiba %1$s</string>
-    <string name="journey_pick_description">Pilih kereta berangkat %1$s</string>
     <!-- Countdown above the timeline; %1$d is minutes -->
     <string name="journey_leave_in">Berangkat %1$d mnt lagi</string>
     <string name="journey_leave_now">Berangkat sekarang</string>
     <string name="journey_left_already">Sudah berangkat</string>
     <string name="journey_service_ended">Layanan hari ini sudah selesai. Berangkat pertama %1$s</string>
     <string name="journey_clock_arrives">Tiba %1$s</string>
-    <string name="journey_clock_departs_arrives">Berangkat %1$s, tiba %2$s</string>
     <!-- %1$d is the number of transfers -->
     <string name="journey_transfer_count">transit %1$dx</string>
-    <string name="journey_walk_only_summary">Jalan aja udeh, cuma %1$dm</string>
     <!-- %1$s is the boarding time, %2$s the arrival, both like 07.14 -->
     <!-- %1$s is a platform code like 3·4 -->
     <string name="journey_platform">Peron %1$s</string>
     <string name="journey_platform_description">Berangkat dari peron %1$s</string>
-    <!-- The tag on a ride's last stop, as the live trip screen marks it. -->
-    <string name="journey_get_off">TURUN</string>
-    <string name="journey_get_off_description">Turun di sini</string>
     <string name="journey_board_any_train">Naik salah satu kereta</string>
     <string name="journey_board_any_bus">Naik salah satu bus</string>
-    <!-- %1$s is where the service is headed -->
-    <string name="journey_headsign">arah %1$s</string>
     <string name="journey_change_train">Pindah kereta</string>
     <string name="journey_change_bus">Pindah bus</string>
-    <!-- %1$d is the stations ridden through, %2$s the distance like 4,2 km -->
-    <string name="journey_ride_summary">%1$d stasiun • %2$s</string>
-    <string name="journey_ride_summary_estimate">%1$d stasiun • %2$s • %3$s</string>
-    <string name="journey_ride_summary_halte">%1$d halte • %2$s</string>
-    <string name="journey_ride_summary_estimate_halte">%1$d halte • %2$s • %3$s</string>
-    <!-- %1$s is the station walked to -->
-    <string name="journey_transfer_to">Transit ke %1$s</string>
     <!-- Under a walk whose far side is a level crossing that will be shut for a train: go round by the concourse -->
     <string name="journey_transfer_via_concourse">Perlintasan ditutup, lewat atas</string>
     <!-- %1$d is metres walked -->
-    <string name="journey_walk">Jalan kaki ±%1$dm</string>
-    <!-- %1$s is a paid corridor's name, %2$s its fare -->
-    <string name="journey_corridor">%1$s • %2$s</string>
+    <string name="journey_walk">Jalan kaki ±%1$d m</string>
+    <!-- %1$s is a paid corridor's fare, after its name -->
+    <string name="journey_corridor_fare">· %1$s</string>
     <string name="journey_fare_breakdown">Rincian Tarif</string>
     <string name="journey_fare_na">N/A</string>
-    <string name="journey_disclaimer">Estimasi berdasarkan tarif resmi per Juli 2026. Tarif LRT Jabodebek memakai batas atas jam sibuk; di luar jam sibuk dan akhir pekan bisa lebih murah</string>
-    <!-- The route bar, read aloud -->
-    <string name="journey_route_description">Rute: %1$s</string>
-    <string name="journey_route_description_empty">Rute perjalanan</string>
-    <string name="journey_route_walk_description">jalan kaki %1$d m</string>
-    <string name="journey_route_change_description">pindah kendaraan</string>
+    <string name="journey_disclaimer">Estimasi berdasarkan tarif resmi per Oktober 2026. Tarif LRT Jabodebek mengikuti waktu berangkat: maksimal Rp20.000 pada jam sibuk (Senin–Jumat 06.00–08.59 dan 16.00–19.59), dan maksimal Rp10.000 di luar jam sibuk, akhir pekan, serta hari libur</string>
 
     <!-- Labels -->
     <string name="journey_label_cheapest">Termurah</string>
@@ -157,13 +134,10 @@
     <string name="journey_label_shortest_wait">Sering lewat</string>
 
     <!-- Settings -->
-    <!-- A chip segment, spoken: %1$s is the setting, %2$s what it is set to -->
-    <string name="journey_setting_description">%1$s: %2$s</string>
     <!-- %1$s is the departure as the chip shows it, lowercased -->
     <string name="journey_departure_description">Berangkat %1$s</string>
     <string name="journey_payment">Pembayaran</string>
     <string name="journey_modes">Jalur</string>
-    <string name="journey_walking">Jalan kaki</string>
     <string name="journey_walking_speed">Kecepatan jalan</string>
     <!-- %1$s is a sheet's title, lowercased -->
     <string name="journey_sheet_close">Tutup %1$s</string>
@@ -172,7 +146,7 @@
     <string name="journey_payment_stored_value_short">KUE</string>
     <string name="journey_payment_stored_value_description">Kartu bank kayak Flazz, e-Money, Brizzi, atau TapCash, atau KMT-nya Commuter Line</string>
     <string name="journey_payment_qris">QRIS Tap</string>
-    <string name="journey_payment_qris_short">QRIS</string>
+    <string name="journey_payment_qris_short">QRIS Tap</string>
     <string name="journey_payment_qris_description">Bayar pakai QRIS Tap dari e-wallet kayak GoPay atau mobile banking kayak myBCA</string>
 
     <string name="journey_modes_all">Semua</string>
@@ -191,13 +165,14 @@
     <string name="journey_walking_slowest_description">Lagi bawa barang gede, atau jalan bareng anak atau orang tua</string>
 
     <!-- The departure sheet -->
-    <string name="journey_departure_title">Kapan Berangkat</string>
+    <string name="journey_departure_title">Kapan berangkat</string>
     <string name="journey_departure_day">Tanggal berangkat</string>
     <string name="journey_departure_hour">Jam berangkat</string>
     <string name="journey_departure_minute">Menit berangkat</string>
     <!-- %1$d is the slot length in minutes -->
-    <string name="journey_departure_earlier">%1$d mnt awal</string>
-    <string name="journey_departure_later">%1$d mnt lagi</string>
+    <string name="journey_departure_earlier">−%1$d mnt</string>
+    <string name="journey_departure_later">+%1$d mnt</string>
+    <string name="journey_departure_hour_later">+1 jam</string>
     <string name="journey_departure_now">Sekarang</string>
     <string name="journey_departure_set">Atur</string>
 
@@ -213,4 +188,38 @@
     <string name="journey_picker_locating">Lagi cari lokasi kamu…</string>
     <string name="journey_picker_none_nearby">Nggak ada stasiun dalam 1,5 km dari kamu</string>
     <string name="journey_picker_location_unavailable">Lokasi kamu belum ketemu. Cek izin lokasi atau GPS-nya ya</string>
+    <!-- P6: the web's reworked OTW answer (fare-result-card.tsx, journey-cards.tsx) -->
+    <string name="journey_detail_back">Rincian perjalanan</string>
+    <!-- %1$s is a clock -->
+    <string name="journey_summary_departs">Berangkat %1$s</string>
+    <string name="journey_tiles_description">Pilih kereta</string>
+    <string name="journey_tile_minutes">menit</string>
+    <!-- %1$s is the platform code -->
+    <string name="journey_tile_platform">PERON %1$s</string>
+    <!-- %1$s is the clock, %2$s what it leads to -->
+    <string name="journey_tile_description">%1$s, %2$s</string>
+    <!-- %1$s is the clock, %2$s another destination, %3$s what it leads to -->
+    <string name="journey_tile_description_elsewhere">%1$s, ke %2$s, %3$s</string>
+    <!-- %1$s is the line's name, or names joined by " / " -->
+    <string name="journey_board_line">Naik %1$s</string>
+    <string name="journey_direction_spoken">arah</string>
+    <string name="journey_toward_spoken">ke</string>
+    <!-- %1$s is the station where the train changes number -->
+    <string name="journey_continues_as">Ganti nomor di %1$s, tetap di kereta</string>
+    <!-- %1$d is stations ridden, %2$s distance; then the TransJakarta estimate -->
+    <string name="journey_ride_stops">%1$d stasiun</string>
+    <string name="journey_ride_stops_halte">%1$d halte</string>
+    <!-- %1$s is the station -->
+    <string name="journey_alight_at">Turun di %1$s</string>
+    <!-- %1$d is metres -->
+    <string name="journey_walk_metres">Jalan %1$d m</string>
+    <string name="journey_change_on_spot">Pindah</string>
+    <string name="journey_exit_out">keluar</string>
+    <string name="journey_exit_in">masuk</string>
+    <string name="journey_change_hint_origin_seat">Keretanya berangkat dari sini</string>
+    <string name="journey_change_hint_same_platform">Keretanya bakal berangkat dari peron kamu</string>
+    <string name="journey_fold">Lipat</string>
+    <string name="journey_settings">Pengaturan</string>
+    <!-- %1$s payment, %2$s modes, %3$s walking -->
+    <string name="journey_settings_description">Pengaturan tarif: %1$s, %2$s, %3$s</string>
 </resources>

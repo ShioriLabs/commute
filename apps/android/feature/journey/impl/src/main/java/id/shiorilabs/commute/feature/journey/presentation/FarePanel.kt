@@ -1,6 +1,31 @@
 package id.shiorilabs.commute.feature.journey.presentation
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
+import id.shiorilabs.commute.core.ui.components.FoldedPairNames
+import id.shiorilabs.commute.core.ui.ext.parseHexColor
+import id.shiorilabs.commute.core.ui.theme.Slate200
+import id.shiorilabs.commute.core.ui.theme.Slate500
+import id.shiorilabs.commute.core.ui.theme.Slate600
+import id.shiorilabs.commute.core.ui.theme.Stone100 as Stone100Solid
+import id.shiorilabs.commute.feature.journey.domain.LINE_COLOR_FALLBACK
+import id.shiorilabs.commute.feature.journey.domain.rides
+import id.shiorilabs.commute.feature.journey.presentation.components.CardOutline
+import id.shiorilabs.commute.feature.journey.presentation.components.FareFields
+import id.shiorilabs.commute.feature.journey.presentation.components.FareOptions
+import id.shiorilabs.commute.feature.journey.presentation.components.FoldedPairSettings
+import id.shiorilabs.commute.feature.journey.presentation.components.Stone100
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,7 +56,6 @@ import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 import id.shiorilabs.commute.core.ui.theme.Amber100
 import id.shiorilabs.commute.core.ui.theme.Amber950
-import id.shiorilabs.commute.core.ui.theme.Slate400
 import id.shiorilabs.commute.core.ui.time.updatedAgoText
 import id.shiorilabs.commute.feature.journey.R
 import id.shiorilabs.commute.feature.journey.domain.Journey
@@ -40,10 +64,6 @@ import id.shiorilabs.commute.feature.journey.domain.JourneyStop
 import id.shiorilabs.commute.feature.journey.domain.PairEnd
 import id.shiorilabs.commute.feature.journey.domain.PickableStation
 import id.shiorilabs.commute.feature.journey.domain.TripAnswer
-import id.shiorilabs.commute.feature.journey.presentation.components.CriteriaBar
-import id.shiorilabs.commute.feature.journey.presentation.components.JourneyResult
-import id.shiorilabs.commute.feature.journey.presentation.components.OptionPlate
-import id.shiorilabs.commute.feature.journey.presentation.components.StationFields
 import id.shiorilabs.commute.feature.journey.presentation.components.StationPickerSheet
 import java.time.Instant
 
@@ -79,8 +99,8 @@ internal fun JourneyViewModel.panelActions(
 )
 
 /**
- * The OTW panel: the Dari/Ke fields, the settings, then the answer, with the station picker over it
- * when one end is being chosen. Rendered by search's OTW tab, which scrolls it. The web's
+ * The OTW panel: the Dari/Ke card with its settings, folded to a summary once both ends are set,
+ * then the answer, with the station picker over it when one end is being chosen. The web's
  * `FarePanel`. [footer] follows a loaded answer.
  */
 @Composable
@@ -96,36 +116,59 @@ internal fun FarePanel(
     showEmptyHint: Boolean = true,
     /**
      * Whether to draw the Dari/Ke card and its "pick both" hint. Temukan turns this off: its own
-     * selector stands in the header, and it only shows this panel once both ends are set. The answer
-     * then starts flush with the panel's top.
+     * selector stands in the header, and it only shows this panel once both ends are set.
      */
     fields: Boolean = true,
     footer: @Composable () -> Unit = {},
 ) {
-    val top = if (fields) 24.dp else 0.dp
+    val paired = state.origin != null && state.destination != null
+    var unfolded by rememberSaveable { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxWidth()) {
         if (fields) {
-            StationFields(
-                origin = state.origin,
-                destination = state.destination,
-                onPickOrigin = { actions.onPick(PairEnd.ORIGIN) },
-                onPickDestination = { actions.onPick(PairEnd.DESTINATION) },
-                onSwap = actions.onSwap,
-                modifier = Modifier.padding(top = 16.dp),
-            )
-            CriteriaBar(criteria = state.criteria, now = now, onChange = actions.onCriteriaChange)
+            if (paired && !unfolded) {
+                FoldedPair(
+                    state = state,
+                    now = now,
+                    accent = accentOf(state),
+                    onOpen = { unfolded = true },
+                )
+            } else {
+                FareFields(
+                    origin = state.origin,
+                    destination = state.destination,
+                    criteria = state.criteria,
+                    now = now,
+                    onPick = actions.onPick,
+                    onSwap = actions.onSwap,
+                    onCriteriaChange = actions.onCriteriaChange,
+                )
+                if (paired) {
+                    Text(
+                        text = stringResource(R.string.journey_fold),
+                        modifier = Modifier
+                            .padding(top = 8.dp)
+                            .fillMaxWidth()
+                            .clickable(role = Role.Button) { unfolded = false },
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Slate600,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
         }
 
         when (val trip = state.trip) {
-            TripState.Idle -> if (fields && showEmptyHint && (state.origin == null || state.destination == null)) {
-                EmptyPair()
+            TripState.Idle -> if (fields && showEmptyHint && !paired) {
+                PickBothHint()
             }
 
-            TripState.Loading -> ResultSkeleton(top = top)
+            TripState.Loading -> FareResultSkeleton()
 
-            TripState.NotFound -> Problem(text = stringResource(R.string.journey_not_found), top = top)
+            TripState.NotFound -> Problem(text = stringResource(R.string.journey_not_found))
 
-            TripState.Failed -> Problem(text = stringResource(R.string.journey_failed), onRetry = actions.onRetry, top = top)
+            TripState.Failed -> Problem(text = stringResource(R.string.journey_failed), onRetry = actions.onRetry)
 
             is TripState.Loaded -> {
                 // The last answer held, kept on screen when a fresh one couldn't be had: its times
@@ -134,14 +177,14 @@ internal fun FarePanel(
                     NoticeBanner(
                         message = stringResource(R.string.journey_outdated_banner),
                         detail = trip.updatedAt?.let { updatedAgoText(it) },
-                        modifier = Modifier.padding(top = top),
+                        modifier = Modifier.padding(top = 24.dp),
                     )
                 }
-                JourneyResult(
+                FareOptions(
                     journeys = trip.answer.journeys,
                     lines = state.lines,
+                    now = now,
                     onSelect = actions.onSelectJourney,
-                    modifier = Modifier.padding(top = if (trip.isOutdated) 24.dp else top),
                 )
                 footer()
             }
@@ -168,49 +211,128 @@ internal fun FarePanel(
     }
 }
 
+/** The first ride's line colour, which the folded pair's arrow takes; grey before an answer. */
 @Composable
-private fun EmptyPair() {
+private fun accentOf(state: JourneyUiState): Color {
+    val ride = (state.trip as? TripState.Loaded)?.answer?.journeys?.firstOrNull()?.rides?.firstOrNull()
+    return parseHexColor(ride?.let { state.lines[it.line]?.colorCode } ?: LINE_COLOR_FALLBACK)
+}
+
+/** Both ends set: the card folds to their names and settings, a tap opening it again. */
+@Composable
+private fun FoldedPair(state: JourneyUiState, now: Instant, accent: Color, onOpen: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    // mt-4 w-full flex items-start gap-3 rounded-xl border-2 bg-stone-100/80 px-4 py-3
+    Row(
+        modifier = Modifier
+            .padding(top = 16.dp)
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Stone100)
+            .border(2.dp, CardOutline, shape)
+            .clickable(role = Role.Button, onClick = onOpen)
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            FoldedPairNames(
+                from = state.origin?.name.orEmpty(),
+                to = state.destination?.name.orEmpty(),
+                accent = accent,
+            )
+            FoldedPairSettings(criteria = state.criteria, now = now)
+        }
+        Icon(
+            imageVector = CommuteIcons.Unfold,
+            contentDescription = null,
+            modifier = Modifier
+                .padding(top = 4.dp)
+                .size(16.dp),
+            tint = Slate500,
+        )
+    }
+}
+
+/** The empty pair's hint: the web's `PickBothHint`. */
+@Composable
+private fun PickBothHint() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 48.dp),
+            .padding(start = 16.dp, top = 32.dp, end = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Icon(imageVector = CommuteIcons.Pair, contentDescription = null, modifier = Modifier.size(48.dp), tint = Slate400)
+        Icon(imageVector = CommuteIcons.Pair, contentDescription = null, modifier = Modifier.size(40.dp), tint = Slate600)
         Text(
             text = stringResource(R.string.journey_empty),
-            style = MaterialTheme.typography.bodyLarge,
-            color = Slate400,
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Slate600,
             textAlign = TextAlign.Center,
         )
     }
 }
 
-/** A plate's outline, pulsing, while the answer is worked out. Also the trip page's loading. */
+/** The answer's outline while it is worked out: the web's `FareResultSkeleton`. Also the trip page's. */
 @Composable
-internal fun ResultSkeleton(top: Dp = 24.dp) {
+internal fun FareResultSkeleton() {
     val description = stringResource(R.string.journey_loading_description)
+    val bar = RoundedCornerShape(4.dp)
+    val shape = RoundedCornerShape(12.dp)
     Column(
         modifier = Modifier
-            .padding(top = top)
+            .padding(top = 24.dp)
+            .fillMaxWidth()
             .semantics { contentDescription = description },
     ) {
         Column(
             modifier = Modifier
+                .padding(top = 8.dp)
                 .fillMaxWidth()
-                .background(OptionPlate, MaterialTheme.shapes.extraSmall)
-                .padding(16.dp),
+                .clip(shape)
+                .background(Stone100)
+                .border(2.dp, CardOutline, shape)
+                .padding(horizontal = 18.dp, vertical = 14.dp),
         ) {
-            SkeletonBlock(Modifier.fillMaxWidth().height(28.dp), MaterialTheme.shapes.extraSmall)
-            Row(modifier = Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SkeletonBlock(Modifier.width(96.dp).height(20.dp), MaterialTheme.shapes.extraSmall)
-                SkeletonBlock(Modifier.width(80.dp).height(12.dp), MaterialTheme.shapes.extraSmall)
+            Row(modifier = Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically) {
+                SkeletonBlock(Modifier.size(24.dp), CircleShape)
+                Spacer(Modifier.weight(1f))
+                SkeletonBlock(Modifier.width(144.dp).height(24.dp), bar)
             }
-            SkeletonBlock(Modifier.padding(top = 6.dp).width(160.dp).height(12.dp), MaterialTheme.shapes.extraSmall)
+            Row(
+                modifier = Modifier.padding(top = 8.dp).fillMaxWidth().height(20.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SkeletonBlock(Modifier.width(128.dp).height(14.dp), bar)
+                SkeletonBlock(Modifier.width(80.dp).height(14.dp), bar)
+            }
+            SkeletonBlock(Modifier.padding(top = 12.dp).fillMaxWidth().height(12.dp), CircleShape)
         }
-        SkeletonBlock(Modifier.padding(top = 24.dp).width(192.dp).height(16.dp), MaterialTheme.shapes.extraSmall)
-        SkeletonBlock(Modifier.padding(top = 8.dp).width(128.dp).height(16.dp), MaterialTheme.shapes.extraSmall)
+        Row(modifier = Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            repeat(4) { i ->
+                SkeletonBlock(
+                    Modifier.width(96.dp).height(88.dp),
+                    RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
+                    color = if (i == 0) Slate200 else Stone100Solid,
+                )
+            }
+        }
+        SkeletonBlock(
+            Modifier.fillMaxWidth().height(176.dp),
+            RoundedCornerShape(topStart = 0.dp, topEnd = 12.dp, bottomEnd = 12.dp, bottomStart = 12.dp),
+            color = Stone100Solid,
+        )
+        SkeletonBlock(Modifier.padding(top = 12.dp).fillMaxWidth().height(52.dp), shape, color = Stone100Solid)
+        Row(
+            modifier = Modifier.padding(start = 16.dp, top = 24.dp, end = 16.dp).height(20.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            listOf(56.dp, 64.dp, 64.dp, 56.dp).forEach { SkeletonBlock(Modifier.width(it).height(14.dp), bar) }
+        }
     }
 }
 
@@ -288,7 +410,7 @@ private fun FarePanelEmptyPreview() {
 @Composable
 private fun ResultSkeletonPreview() {
     CommutePreviewScaffold {
-        Column(modifier = Modifier.padding(horizontal = 16.dp)) { ResultSkeleton() }
+        Column(modifier = Modifier.padding(horizontal = 16.dp)) { FareResultSkeleton() }
     }
 }
 

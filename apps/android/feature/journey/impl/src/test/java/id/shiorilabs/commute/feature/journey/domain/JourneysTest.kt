@@ -38,43 +38,6 @@ class JourneysTest {
     }
 
     @Test
-    fun `the boarding lines are the first and last rides, past any walk`() {
-        val walkFirst = journey(walk("KCI-SUD", "MRTJ-DKA"), ride("MRTJ:M", "MRTJ-DKA", "MRTJ-LBB"))
-
-        assertEquals(BoardingLines("KCI:B", "MRTJ:M"), boardingLineKeys(sudirmanToLebakBulus))
-        assertEquals(BoardingLines("MRTJ:M", "MRTJ:M"), boardingLineKeys(walkFirst))
-        assertEquals(BoardingLines(null, null), boardingLineKeys(null))
-    }
-
-    @Test
-    fun `the route bar sizes rides by distance and keeps only walks between them`() {
-        val legs = listOf(
-            walk("KCI-SUD", "KCI-SUD2", 50),
-            ride("KCI:C", "KCI-SUD2", "KCI-MRI", distanceM = 3000),
-            walk("KCI-MRI", "TJ-H1", 0),
-            ride("TJ:9", "TJ-H1", "TJ-H2", distanceM = 1000),
-            walk("TJ-H2", "MRTJ-SSM", 200),
-        )
-
-        val segments = routeBarSegments(legs) { listOf(LegLine(it.line, it.line.substringAfter(':'), "Lin", "#123456", null)) }
-
-        assertEquals(3, segments.size)
-        val first = segments[0] as RouteBarSegment.Ride
-        assertEquals(0.75, first.share, 1e-9)
-        assertEquals("C", first.code)
-        // An unmeasured walk is a bare badge, not "0 m".
-        assertEquals(RouteBarSegment.Walk(null), segments[1])
-        assertEquals("TJ", (segments[2] as RouteBarSegment.Ride).operator)
-    }
-
-    @Test
-    fun `an unknown line draws grey`() {
-        val segments = routeBarSegments(listOf(ride("KCI:Z", "A", "B"))) { emptyList() }
-
-        assertEquals(listOf(LINE_COLOR_FALLBACK), (segments.single() as RouteBarSegment.Ride).colors)
-    }
-
-    @Test
     fun `picking the other end's station swaps the pair`() {
         val pair = StationPair("A", "B")
 

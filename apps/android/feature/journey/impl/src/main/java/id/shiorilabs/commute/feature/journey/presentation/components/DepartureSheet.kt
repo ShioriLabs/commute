@@ -1,8 +1,23 @@
 package id.shiorilabs.commute.feature.journey.presentation.components
 
-import id.shiorilabs.commute.core.ui.theme.themed
-import id.shiorilabs.commute.core.ui.theme.StoneFillDark
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import id.shiorilabs.commute.core.ui.theme.LocalDarkTheme
+import id.shiorilabs.commute.core.ui.theme.Paper
+import id.shiorilabs.commute.core.ui.theme.Pink700
+import id.shiorilabs.commute.core.ui.theme.Rose50
+import id.shiorilabs.commute.core.ui.theme.Slate600
+import id.shiorilabs.commute.core.ui.theme.TABULAR
+import id.shiorilabs.commute.core.ui.theme.Stone100 as Stone100Solid
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
@@ -13,12 +28,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,7 +46,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -45,8 +57,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.shiorilabs.commute.core.ui.components.CommuteBottomSheet
-import id.shiorilabs.commute.core.ui.icons.CommuteIcons
-import id.shiorilabs.commute.core.ui.theme.Slate400
 import id.shiorilabs.commute.core.ui.theme.Slate500
 import id.shiorilabs.commute.core.ui.theme.Slate900
 import id.shiorilabs.commute.feature.journey.R
@@ -70,14 +80,10 @@ private val RowHeight = 44.dp
 /** Rows above and below the selection, so the first and last can reach the centre. */
 private const val PADDING_ROWS = 2
 
-/** `bg-stone-100/80`, the band behind the selected row. */
-private val SelectionBand: Color
-    @Composable get() = themed(Color(0xCCF5F5F4), StoneFillDark)
-
 /**
- * When the rider is leaving: a day, an hour and a minute on wheels, the minutes on the 20-minute grid
- * the API answers on, so the wheel never shows a time it would floor. Nudges a slot either way,
- * goes back to now, or sets the picked time. The web's `DepartureSheet`.
+ * When the rider is leaving: a day from chips, then an hour and a minute on two wheels, the minutes
+ * on the 20-minute grid the API answers on, so the wheel never shows a time it would floor. Nudges by
+ * whole slots or an hour, goes back to now, or sets the picked time. The web's `DepartureSheet`.
  */
 @Composable
 internal fun DepartureSheet(departure: Departure, onSelect: (Departure) -> Unit, onDismiss: () -> Unit) {
@@ -92,6 +98,7 @@ internal fun DepartureSheet(departure: Departure, onSelect: (Departure) -> Unit,
         )
     }
     val local = draft.atZone(JAKARTA)
+    val dayIndex = days.indexOf(local.toLocalDate()).coerceAtLeast(0)
     val title = stringResource(R.string.journey_departure_title)
     val haptics = LocalHapticFeedback.current
     val nudge = { slots: Int ->
@@ -104,23 +111,67 @@ internal fun DepartureSheet(departure: Departure, onSelect: (Departure) -> Unit,
         closeDescription = stringResource(R.string.journey_sheet_close, title.lowercase()),
         onDismiss = onDismiss,
     ) { hide ->
-        Column(modifier = Modifier.padding(horizontal = 32.dp)) {
-            Box(contentAlignment = Alignment.Center) {
+        Column(
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // The day is a tap, not a spin: a handful of days, all visible at once.
+            val dayLabel = stringResource(R.string.journey_departure_day)
+            Row(
+                modifier = Modifier
+                    .layout { measurable, constraints ->
+                        // -mx-4 px-4: the chips run out to the sheet's edges.
+                        val bleed = 16.dp.roundToPx()
+                        val width = constraints.maxWidth + bleed * 2
+                        val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                        layout(constraints.maxWidth, placeable.height) { placeable.place(-bleed, 0) }
+                    }
+                    .semantics { contentDescription = dayLabel }
+                    .selectableGroup()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                days.forEachIndexed { index, day ->
+                    val selected = index == dayIndex
+                    Text(
+                        text = formatDepartureDay(day, now),
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (selected) MaterialTheme.colorScheme.primary else Stone100Solid)
+                            .selectable(selected = selected, role = Role.RadioButton) {
+                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                draft = composeDeparture(days[index], local.hour, local.minute)
+                            }
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (selected) Color.White else Slate600,
+                        maxLines = 1,
+                    )
+                }
+            }
+
+            // One band behind both columns: they are one value, not two lists.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Stone100Solid)
+                    .padding(vertical = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
                 Box(
                     modifier = Modifier
+                        .padding(horizontal = 12.dp)
                         .fillMaxWidth()
                         .height(RowHeight)
-                        .clip(MaterialTheme.shapes.medium)
-                        .background(SelectionBand),
+                        .clip(RoundedCornerShape(8.dp))
+                        // White on stone; in dark Paper is the stone itself, so one step up.
+                        .background(if (LocalDarkTheme.current) MaterialTheme.colorScheme.surfaceContainerHighest else Paper),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    WheelColumn(
-                        items = days,
-                        selected = days.indexOf(local.toLocalDate()).coerceAtLeast(0),
-                        onSettle = { draft = composeDeparture(days[it], local.hour, local.minute) },
-                        label = stringResource(R.string.journey_departure_day),
-                        modifier = Modifier.weight(1f),
-                    ) { day -> formatDepartureDay(day, now) }
+                Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                     WheelColumn(
                         items = DEPARTURE_HOURS,
                         selected = local.hour,
@@ -138,45 +189,24 @@ internal fun DepartureSheet(departure: Departure, onSelect: (Departure) -> Unit,
                 }
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                NudgeButton(
-                    text = stringResource(R.string.journey_departure_earlier, DEPARTURE_SLOT_MINUTES),
-                    leading = true,
-                    onClick = { nudge(-1) },
-                )
-                Text(
-                    text = stringResource(R.string.journey_departure_now),
-                    modifier = Modifier
-                        .clip(MaterialTheme.shapes.small)
-                        .clickable(role = Role.Button) {
-                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                            onSelect(Departure.Now)
-                            hide()
-                        }
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                NudgeButton(
-                    text = stringResource(R.string.journey_departure_later, DEPARTURE_SLOT_MINUTES),
-                    leading = false,
-                    onClick = { nudge(1) },
-                )
+            // Nudges move by whole slots; a smaller step would move the label, not the answer.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill(stringResource(R.string.journey_departure_earlier, DEPARTURE_SLOT_MINUTES)) { nudge(-1) }
+                Pill(stringResource(R.string.journey_departure_now), fill = Rose50, ink = Pink700) {
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    onSelect(Departure.Now)
+                    hide()
+                }
+                Pill(stringResource(R.string.journey_departure_later, DEPARTURE_SLOT_MINUTES)) { nudge(1) }
+                Pill(stringResource(R.string.journey_departure_hour_later)) { nudge(60 / DEPARTURE_SLOT_MINUTES) }
             }
 
             Text(
                 text = stringResource(R.string.journey_departure_set),
                 modifier = Modifier
-                    .padding(top = 16.dp, bottom = 32.dp)
+                    .padding(top = 4.dp)
                     .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.medium)
+                    .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.primary)
                     .clickable(role = Role.Button) {
                         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -184,33 +214,35 @@ internal fun DepartureSheet(departure: Departure, onSelect: (Departure) -> Unit,
                         hide()
                     }
                     .padding(vertical = 14.dp),
-                style = MaterialTheme.typography.bodyLarge,
+                fontSize = 16.sp,
+                lineHeight = 24.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimary,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                color = Color.White,
+                textAlign = TextAlign.Center,
             )
         }
     }
 }
 
+/** `flex-1 rounded-full bg-stone-100 py-2 text-sm font-semibold text-slate-600`. */
 @Composable
-private fun NudgeButton(text: String, leading: Boolean, onClick: () -> Unit) {
-    Row(
+private fun RowScope.Pill(text: String, fill: Color = Stone100Solid, ink: Color = Slate600, onClick: () -> Unit) {
+    Text(
+        text = text,
         modifier = Modifier
-            .clip(MaterialTheme.shapes.small)
+            .weight(1f)
+            .clip(CircleShape)
+            .background(fill)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (leading) {
-            Icon(imageVector = CommuteIcons.Back, contentDescription = null, modifier = Modifier.size(14.dp), tint = Slate500)
-        }
-        Text(text = text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Slate500)
-        if (!leading) {
-            Icon(imageVector = CommuteIcons.Chevron, contentDescription = null, modifier = Modifier.size(14.dp), tint = Slate500)
-        }
-    }
+            .padding(vertical = 8.dp),
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = ink,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        softWrap = false,
+    )
 }
 
 /**
@@ -276,12 +308,12 @@ private fun <T> WheelColumn(
             ) {
                 Text(
                     text = render(item),
-                    modifier = Modifier
-                        .padding(horizontal = 8.dp)
-                        .scale(if (isSelected) 1f else 0.95f),
-                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                    fontSize = 18.sp,
+                    lineHeight = 28.sp,
+                    style = MaterialTheme.typography.titleMedium.merge(fontFeatureSettings = TABULAR),
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                    color = if (isSelected) Slate900 else Slate400,
+                    color = if (isSelected) Slate900 else Slate500,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

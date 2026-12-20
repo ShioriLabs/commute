@@ -7,7 +7,6 @@ import id.shiorilabs.commute.feature.journey.domain.JourneyLeg
 import id.shiorilabs.commute.feature.journey.domain.JourneyStop
 import id.shiorilabs.commute.feature.journey.domain.LegDeparture
 import id.shiorilabs.commute.feature.journey.domain.PickableStation
-import id.shiorilabs.commute.feature.journey.domain.RouteBarSegment
 import id.shiorilabs.commute.feature.journey.domain.ServiceLine
 import id.shiorilabs.commute.feature.search.domain.SearchLine
 import id.shiorilabs.commute.feature.station.domain.LineInfo
@@ -105,11 +104,5 @@ internal object JourneyPreviewData {
         boardings = 1,
         walkDistanceM = 0,
         arrivalAt = firstRide[0].arrivalAt,
-    )
-
-    val routeBar = listOf(
-        RouteBarSegment.Ride(50_000, 0.92, listOf("#E4002B"), "B", "Commuter Line Bogor", "KCI"),
-        RouteBarSegment.Walk(80),
-        RouteBarSegment.Ride(4_000, 0.08, listOf("#00A9E0"), "C", "Commuter Line Cikarang", "KCI"),
     )
 }

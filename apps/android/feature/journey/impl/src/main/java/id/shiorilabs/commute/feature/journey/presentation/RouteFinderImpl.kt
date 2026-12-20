@@ -142,14 +142,11 @@ class RouteFinderImpl @Inject constructor() : RouteFinder {
             onSwap = impl::swap,
             onClose = onClose,
             footer = {
-                // Android's criteria chips until P6 ports the web's attached bar.
                 CriteriaBar(
                     criteria = journey.criteria,
                     now = now,
                     onChange = impl.viewModel::onCriteriaChange,
-                    modifier = Modifier
-                        .background(Stone100)
-                        .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                    attached = true,
                 )
             },
             criteria = journey.criteria,

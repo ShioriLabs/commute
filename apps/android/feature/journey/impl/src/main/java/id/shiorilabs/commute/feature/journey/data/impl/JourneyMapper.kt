@@ -5,6 +5,7 @@ import id.shiorilabs.commute.core.model.models.FareLegDeparture
 import id.shiorilabs.commute.core.model.models.FareRideLeg
 import id.shiorilabs.commute.core.model.models.FareTransferLeg
 import id.shiorilabs.commute.core.model.models.TripResult
+import id.shiorilabs.commute.feature.journey.domain.ChangeHint
 import id.shiorilabs.commute.feature.journey.domain.CrossingVia
 import id.shiorilabs.commute.feature.journey.domain.ExitSignLine
 import id.shiorilabs.commute.feature.journey.domain.FareSegment
@@ -81,6 +82,8 @@ private fun FareRideLeg.toRide(): JourneyLeg.Ride = JourneyLeg.Ride(
     minChangeS = minChangeS?.roundToInt(),
     // The API may add ways round; one this version does not know is said nothing about.
     crossingVia = CrossingVia.entries.firstOrNull { it.name == crossingVia },
+    continuesAs = continuesAs?.station?.toStop(),
+    changeHint = ChangeHint.entries.firstOrNull { it.name == changeHint },
 )
 
 private fun FareLegDeparture.toDeparture(): LegDeparture? {
@@ -97,6 +100,9 @@ private fun FareTransferLeg.toTransfer(): JourneyLeg.Transfer = JourneyLeg.Trans
     corridorLabel = corridorLabel,
     fromExit = fromExit?.ref,
     fromExitSigns = fromExit?.signs.orEmpty().map { ExitSignLine(it.text, it.stationId) },
+    fromExitName = fromExit?.name,
+    toExit = toExit?.ref,
+    toExitName = toExit?.name,
 )
 
 private fun FareSegmentDto.toSegment(): FareSegment = FareSegment(

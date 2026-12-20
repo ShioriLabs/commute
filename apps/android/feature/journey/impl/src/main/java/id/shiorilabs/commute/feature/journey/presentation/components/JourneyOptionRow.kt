@@ -62,16 +62,27 @@ import java.time.Instant
  * (fare-sheet/journey-chain.tsx): one option in Temukan's list, and the row home's saved pairs show.
  */
 
-/** The "why" as glyph tokens, after JR East's 早/楽/安: icon and fill per label. */
-private data class Token(val icon: ImageVector, val fill: Color)
+/** A label's name, as the legend and the token's spoken name say it. */
+@Composable
+internal fun JourneyLabel.text(): String = stringResource(
+    when (this) {
+        JourneyLabel.CHEAPEST -> R.string.journey_label_cheapest
+        JourneyLabel.FEWEST_CHANGES -> R.string.journey_label_fewest_changes
+        JourneyLabel.LEAST_WALKING -> R.string.journey_label_least_walking
+        JourneyLabel.SHORTEST_WAIT -> R.string.journey_label_shortest_wait
+    },
+)
 
-private val LABEL_TOKENS = mapOf(
+/** The "why" as glyph tokens, after JR East's 早/楽/安: icon and fill per label. */
+internal data class Token(val icon: ImageVector, val fill: Color)
+
+internal val LABEL_TOKENS = mapOf(
     JourneyLabel.CHEAPEST to Token(CommuteIcons.TokenCheapest, Color(0xFFFBBF24)),
     JourneyLabel.FEWEST_CHANGES to Token(CommuteIcons.TokenFewestChanges, Color(0xFF10B981)),
     JourneyLabel.LEAST_WALKING to Token(CommuteIcons.TokenLeastWalking, Color(0xFF0EA5E9)),
     JourneyLabel.SHORTEST_WAIT to Token(CommuteIcons.TokenShortestWait, Color(0xFF8B5CF6)),
 )
-private val LAST_TRAIN_TOKEN = Token(CommuteIcons.TokenLastTrain, Color(0xFFB45309))
+internal val LAST_TRAIN_TOKEN = Token(CommuteIcons.TokenLastTrain, Color(0xFFB45309))
 
 /** Within this, the lead counts down ("8 mnt lagi") in green; past it, the clock. */
 private const val LIVE_MINUTES = 60

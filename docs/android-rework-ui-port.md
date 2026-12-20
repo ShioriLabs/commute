@@ -270,7 +270,7 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
     web's DOM; a 2 px border adds to a box's size on the web, so the padding
     inside bordered buttons is 2 dp more on Android.
 
-### P6 · OTW / Cek Tarif
+### P6 · OTW / Cek Tarif — done
 
 - **Deleted, as on the web:**
   - `RouteBar.kt`.
@@ -283,6 +283,46 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
   - Exit rows, `CHANGE_HINT_COPY` and `continuesAs`.
 - **Station fields, picker and OTW shortcuts:** the reworked versions.
 - **Trip page:** Android's `TripScreen` checked against the web's trip detail.
+- **Outcome so far:**
+  - Domain: `Ride.continuesAs`, `Ride.changeHint` (`ChangeHint`),
+    `Transfer.fromExitName/toExit/toExitName` mapped from the API;
+    `tileLeadOf` (now / minutes / clock) with tests. `RouteBarSegments.kt`,
+    `BoardingLines` and their tests deleted; `LegLine` kept in `LegLines.kt`.
+  - `JourneyCards.kt` ports `journey-cards.tsx`: `JourneySummary`, departure
+    tiles (tap re-times the legs after), ride / walk / change / exit steps on
+    one rail, the pin card. `FareResultCard.kt` ports the options box
+    ("N pilihan rute", token legend) and `JourneyDetail` (resumes notice,
+    recap, Rincian Tarif, the October 2026 disclaimer).
+  - Deleted with the web's removals: JourneyTimeline, JourneyDetail (old),
+    JourneyCard, JourneyResult, RouteBar, DeparturePicker, CriteriaSheets.
+  - `FarePanel`: FoldedPair (names, settings, caret) unfolding to
+    `FareFields` (Dari/Ke, straddling swap, attached `CriteriaBar`) with
+    "Lipat"; PickBothHint; `FareResultSkeleton` traced from the web's (also
+    the trip page's loading state); the amber error box.
+  - `CriteriaBar` rewritten as the web's attached bar (three segments plus
+    departure, rose when changed) opening the settings sheet (segmented
+    payment and modes, walking tiles) or the departure sheet (day chips,
+    hour and minute wheels on a white band, −15 / Sekarang / +15 / +1 jam,
+    Atur). Temukan's selector footer uses it attached.
+  - `CommuteBottomSheet` takes the web's sheet shell: 24 dp corners, grabber,
+    20 sp bold title, 32 dp stone close circle (`SheetCloseButton`).
+  - Station picker restyled: pill search field, "Sering dipilih" stone chips,
+    one stone list box with white 2 dp rules, name + operator rows with
+    roundels at the end, the selected row rose.
+  - Trip page: "‹ Rincian perjalanan" header row, then `JourneySummary` and
+    `JourneyDetail`; the route bar and subtitle are gone.
+  - 19 strings the old screens used removed.
+  - Checked side by side at 412 px, light and dark: folded and unfolded
+    pair, options list, trip detail, settings sheet, departure sheet, picker
+    (quick picks, query results). Fixes from the check:
+    - Departure tiles stretched to their 7rem cap: a `fillMaxWidth` the
+      web's `w-full` doesn't mean. Tiles now take their content's width.
+    - In dark, `Paper` is the stone colour itself, so the selected segment
+      and the wheel band vanished: both take `surfaceContainerHighest` there.
+      The picker's 2 dp rules take `PageGround` (the sheet's white), which
+      also stops them filling the last row's rounded corners.
+  - The web's long-name truncation in the unfolded fields came from the
+    iframe's desktop scrollbar (15 px), not the layout.
 
 ### P7 · Map (phone)
 
@@ -413,12 +453,12 @@ decision here.
 40. **Board destinations wrap.** The web's full board truncates a long
     destination ("Dukuh Atas Bank Syariah Indone…"); Android wraps it, under
     the keep-sponsor-names-whole rule. Seen on Pancoran's Lin Cibubur card.
-41. **Route answer body is P6's.** Under the card, Android shows its current
+41. ~~**Route answer body is P6's.**~~ Settled by P6. Under the card, Android shows its current
     `FarePanel` (journey card, old option rows) until P6 ports the web's.
-42. **Criteria row inside the card.** The selector's criteria footer is
+42. ~~**Criteria row inside the card.**~~ Settled by P6. The selector's criteria footer is
     Android's current chips; the web's attached CriteriaBar and its
     CriteriaSettingsSheet come in P6.
-43. **Cek Tarif internals are P6's.** The page keeps the old station fields,
+43. ~~**Cek Tarif internals are P6's.**~~ Settled by P6, except the OTW shortcuts (#51). The page keeps the old station fields,
     picker sheet and empty state. Android's "Lihat di peta" and "Rute
     terakhir" are gone from it, as on the web (the web's recent routes now
     live in the OTW shortcuts, P6). Their strings stay until P6.
@@ -430,3 +470,24 @@ decision here.
     distances, timings and curve.
 46. **Search placeholder.** "Mau cari apa?" becomes the web's "Cari stasiun
     atau lin".
+47. **Options open the trip page.** The web pages from the options to the
+    detail in place; Android still opens its trip page, which carries the
+    Android-only OTW! start, pin, map and share.
+48. **A lone journey.** The web shows a single journey's detail straight
+    away; Android shows its one option row, so the trip page (and trip start)
+    stays a tap away.
+49. **Trip page back row.** "‹ Rincian perjalanan" always shows on the trip
+    page (it goes back to the options); the web shows it only with more than
+    one option.
+50. **"halte" for TJ.** The ride summary keeps "N halte" on TransJakarta
+    legs, Android's earlier fix; the web says "stasiun" everywhere.
+51. **OTW shortcuts.** `otw-shortcuts.tsx` only renders on the web's map
+    fare sheet, so it waits for P7.
+52. **Picker's Android rows.** "Pakai lokasi kamu" and "Pilih di peta" stay
+    in the restyled picker; the web has neither.
+53. **One sheet shell for all.** Restyling `CommuteBottomSheet` also changes
+    the crowd badge, reminder and trip-upload sheets, which have no web
+    counterpart.
+54. **Tile and band tints in dark** use `themedTint`; the web has no dark
+    recipe for them (see #1).
+55. **Walk-only recap line.** Dropped, as on the web.

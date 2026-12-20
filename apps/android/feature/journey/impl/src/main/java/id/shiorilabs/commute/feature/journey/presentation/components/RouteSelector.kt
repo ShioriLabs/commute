@@ -62,6 +62,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
@@ -86,14 +87,6 @@ import java.time.Instant
  * Temukan's Dari/Ke card, the web's `RouteSelector` (search-sheet/route-selector.tsx) and the
  * `StationField` it is built from (fare-sheet/station-field.tsx). Keep them in step.
  */
-
-/** `border-stone-200/40`, the card's frame. */
-private val CardOutline: Color
-    @Composable get() = themed(Color(0x66E7E5E4), StoneLineDark)
-
-/** `divide-stone-200/60`, between the rows, and the swap button's ring. */
-private val RowDivider: Color
-    @Composable get() = themed(Color(0x99E7E5E4), StoneLineDark)
 
 private val CardShape = RoundedCornerShape(12.dp)
 
@@ -121,6 +114,8 @@ internal fun RouteStationField(
     labelModifier: Modifier = Modifier,
     markModifier: Modifier = Modifier,
     nameModifier: Modifier = Modifier,
+    /** `pr-28` beside two straddling controls (swap and close); `pr-16` beside the swap alone. */
+    endPadding: Dp = 112.dp,
 ) {
     val labelWidth = with(LocalDensity.current) { MaterialTheme.typography.bodyMedium.fontSize.toDp() } * LABEL_WIDTH_EM
     val station = endpoint?.station
@@ -137,7 +132,7 @@ internal fun RouteStationField(
             .fillMaxWidth()
             .background(if (armed && focused) PageGround else fill)
             .then(if (!armed) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick) else Modifier)
-            .padding(start = 16.dp, top = 10.dp, end = 112.dp, bottom = 10.dp),
+            .padding(start = 16.dp, top = 10.dp, end = endPadding, bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -4,6 +4,18 @@ import id.shiorilabs.commute.core.ui.theme.themed
 import id.shiorilabs.commute.core.ui.theme.StoneLineDark
 import id.shiorilabs.commute.core.ui.theme.StoneFillDark
 import androidx.compose.foundation.background
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
+import id.shiorilabs.commute.core.ui.theme.PageGround
+import id.shiorilabs.commute.core.ui.theme.Pink700
+import id.shiorilabs.commute.core.ui.theme.Slate600
+import id.shiorilabs.commute.core.ui.theme.Stone100 as Stone100Solid
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -132,7 +144,7 @@ internal fun StationPickerSheet(
             query = text,
             onQueryChange = onQueryChange,
             modifier = Modifier
-                .padding(horizontal = 32.dp)
+                .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
                 .focusRequester(focusRequester),
         )
 
@@ -146,9 +158,7 @@ internal fun StationPickerSheet(
 
         LazyColumn(
             state = listState,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = 8.dp),
+            modifier = Modifier.fillMaxSize(),
             contentPadding = WindowInsets.ime.union(WindowInsets.navigationBars).asPaddingValues(),
         ) {
             if (onPickOnMap != null && text.length < MIN_QUERY_LENGTH) {
@@ -183,13 +193,17 @@ internal fun StationPickerSheet(
                 }
             }
             val highlight = if (picker.query.length >= MIN_QUERY_LENGTH) picker.query else ""
+            // mx-4 mb-8 rounded-xl bg-stone-100 divide-y-2 divide-white
+            val lastIndex = picker.stations.lastIndex
             itemsIndexed(picker.stations, key = { _, it -> it.id }) { index, station ->
                 StationRow(
                     station = station,
                     query = highlight,
                     selected = station.id == selectedId,
                     onClick = { pick(station) },
-                    modifier = Modifier.rowEntrance(index),
+                    modifier = Modifier
+                        .rowEntrance(index)
+                        .listBox(first = index == 0, last = index == lastIndex),
                 )
             }
             if (picker.loaded && picker.stations.isEmpty()) {
@@ -197,22 +211,45 @@ internal fun StationPickerSheet(
                     Text(
                         text = stringResource(R.string.journey_picker_not_found),
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 32.dp, vertical = 40.dp),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = Slate400,
+                            .listBox(first = true, last = true)
+                            .padding(horizontal = 16.dp, vertical = 40.dp),
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        color = Slate600,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
                 }
             }
+            item(key = "end") { Spacer(Modifier.height(32.dp)) }
         }
     }
 }
 
+/** One row of the picker's list in its box: stone, 12 dp corners at the ends, 2 dp rules of the sheet's white between. */
+@Composable
+private fun Modifier.listBox(first: Boolean, last: Boolean): Modifier {
+    val shape = RoundedCornerShape(
+        topStart = if (first) 12.dp else 0.dp,
+        topEnd = if (first) 12.dp else 0.dp,
+        bottomStart = if (last) 12.dp else 0.dp,
+        bottomEnd = if (last) 12.dp else 0.dp,
+    )
+    return this
+        .padding(horizontal = 16.dp)
+        .fillMaxWidth()
+        .then(if (first) Modifier else Modifier.background(PageGround).padding(top = 2.dp))
+        .clip(shape)
+        .background(Stone100Solid)
+}
+
+/** `w-full pl-11 pr-4 py-3 rounded-full bg-stone-100`, the glass at `left-4`. */
 @Composable
 private fun PickerField(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier) {
     val description = stringResource(R.string.journey_picker_field_description)
-    val textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onBackground)
+    val textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp, color = MaterialTheme.colorScheme.onBackground)
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val outline = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
     BasicTextField(
         value = query,
         onValueChange = onQueryChange,
@@ -221,20 +258,22 @@ private fun PickerField(query: String, onQueryChange: (String) -> Unit, modifier
             .semantics { contentDescription = description },
         textStyle = textStyle,
         singleLine = true,
+        interactionSource = interaction,
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         decorationBox = { inner ->
             Row(
                 modifier = Modifier
-                    .background(FieldFill, MaterialTheme.shapes.medium)
-                    .border(2.dp, FieldOutline, MaterialTheme.shapes.medium)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .clip(CircleShape)
+                    .background(Stone100Solid)
+                    .then(if (focused) Modifier.border(2.dp, outline, CircleShape) else Modifier)
+                    .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(imageVector = CommuteIcons.Search, contentDescription = null, modifier = Modifier.size(20.dp), tint = Slate400)
-                HorizontalSpacer(10.dp)
+                Icon(imageVector = CommuteIcons.Search, contentDescription = null, modifier = Modifier.size(20.dp), tint = Slate500)
+                HorizontalSpacer(8.dp)
                 Box(modifier = Modifier.weight(1f)) {
                     if (query.isEmpty()) {
-                        Text(text = stringResource(R.string.journey_picker_placeholder), style = textStyle, color = Slate400)
+                        Text(text = stringResource(R.string.journey_picker_placeholder), style = textStyle, color = Slate500)
                     }
                     inner()
                 }
@@ -320,28 +359,31 @@ private fun formatDistance(metres: Int): String =
 
 @Composable
 private fun QuickPicks(stations: List<PickableStation>, onPick: (PickableStation) -> Unit) {
-    Column {
-        SectionLabel(
+    Column(modifier = Modifier.padding(bottom = 12.dp)) {
+        Text(
             text = stringResource(R.string.journey_picker_quick_picks),
-            modifier = Modifier.padding(start = 32.dp, top = 4.dp, end = 32.dp),
+            modifier = Modifier.padding(horizontal = 20.dp),
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Slate600,
         )
         LazyRow(
-            contentPadding = PaddingValues(start = 32.dp, top = 8.dp, end = 32.dp, bottom = 4.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(stations, key = { it.id }) { station ->
                 Row(
                     modifier = Modifier
-                        .background(Rose100, CircleShape)
+                        .clip(CircleShape)
+                        .background(Stone100Solid)
                         .clickable(role = Role.Button) { onPick(station) }
-                        .padding(start = 8.dp, top = 6.dp, end = 14.dp, bottom = 6.dp),
+                        .padding(start = 6.dp, top = 6.dp, end = 12.dp, bottom = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (station.lines.isNotEmpty()) {
-                        // Overlapped by spacing, not an offset: an offset leaves the row its full
-                        // width, which grew the gap before the name with every line.
-                        Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             station.lines.forEach { line ->
                                 LineRoundel(
                                     code = line.lineCode,
@@ -352,12 +394,7 @@ private fun QuickPicks(stations: List<PickableStation>, onPick: (PickableStation
                             }
                         }
                     }
-                    Text(
-                        text = station.name,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Pink800,
-                    )
+                    Text(text = station.name, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -377,50 +414,50 @@ private fun StationRow(
 ) {
     val highlight = MaterialTheme.colorScheme.primary
     val title = remember(station.name, query, highlight) { station.name.highlightMatch(query, highlight) }
+    val selectedSpoken = stringResource(R.string.journey_picker_selected)
     Row(
         modifier = modifier
-            .fillMaxWidth()
             .background(if (selected) Rose50 else Color.Transparent)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 32.dp, vertical = 12.dp),
+            .then(if (selected) Modifier.semantics { stateDescription = selectedSpoken } else Modifier)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = buildAnnotatedString {
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(title) }
-                    append("  ")
-                    withStyle(SpanStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Slate500)) {
-                        append(OPERATOR_NAMES[station.operator] ?: station.operator)
-                    }
-                },
-                style = MaterialTheme.typography.titleMedium,
+                text = title,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (selected) Pink700 else Color.Unspecified,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            if (station.lines.isNotEmpty()) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    station.lines.forEach { line ->
-                        LineRoundel(code = line.lineCode, color = line.colorCode, operator = station.operator, size = RoundelSize.SM)
-                    }
-                }
-            }
+            Text(
+                text = OPERATOR_NAMES[station.operator] ?: station.operator,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                color = Slate600,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
-        // How far, at the row's end where a list of what's near puts it.
+        // How far, for a station offered as near the rider: Android's own row.
         distanceM?.let {
             Text(
                 text = formatDistance(it),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = Slate500,
+                color = Slate600,
             )
         }
-        if (selected) {
-            Icon(
-                imageVector = CommuteIcons.Selected,
-                contentDescription = stringResource(R.string.journey_picker_selected),
-                modifier = Modifier.size(24.dp),
-                tint = MaterialTheme.colorScheme.primary,
-            )
+        if (station.lines.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                station.lines.forEach { line ->
+                    LineRoundel(code = line.lineCode, color = line.colorCode, operator = station.operator, size = RoundelSize.SM)
+                }
+            }
         }
     }
 }

@@ -254,3 +254,21 @@ fun leaveInOf(departureAt: Instant, now: Instant): LeaveIn? {
         else -> null
     }
 }
+
+/** A departure tile's big figure: minutes inside the hour, else the clock. The web's `tileLead`. */
+sealed interface TileLead {
+    data object Now : TileLead
+
+    data class Minutes(val minutes: Int) : TileLead
+
+    data class Clock(val at: Instant) : TileLead
+}
+
+fun tileLeadOf(departureAt: Instant, now: Instant): TileLead {
+    val minutes = Math.floorDiv(Duration.between(now, departureAt).toMillis(), 60_000L)
+    return when {
+        minutes <= 0 -> TileLead.Now
+        minutes < 60 -> TileLead.Minutes(minutes.toInt())
+        else -> TileLead.Clock(departureAt)
+    }
+}
