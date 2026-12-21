@@ -62,6 +62,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import id.shiorilabs.commute.core.ui.sheet.DockCentre
+import id.shiorilabs.commute.core.ui.motion.IosSpringEasing
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.draw.scale
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import id.shiorilabs.commute.core.ui.sheet.LocalDetailSheetHost
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.snapshotFlow
@@ -288,9 +298,19 @@ private fun GraphicsLayerScope.fadeShadowsWhole() {
     compositingStrategy = CompositingStrategy.ModulateAlpha
 }
 
-/** The selections whose sheet floats its header over the map: the web's `floatingHeaderOpen`. */
-private fun floatsHeader(selection: MapSelection): Boolean =
-    selection is MapSelection.Station || selection is MapSelection.Hub || selection is MapSelection.Line
+/** The corner's knock out and back in: the web's 200 ms on the iOS spring. */
+private const val KNOCK_MILLIS = 200
+
+/** Half the OTW sheet's dock pill (p-3 round a 24 dp icon), for its top edge. */
+private val DockPillHalf = 24.dp
+
+/**
+ * The selections whose sheet floats its header over the map: the web's `floatingHeaderOpen`. OTW's
+ * only while it shows the options: a journey opens Android's trip page, in the plain sheet.
+ */
+private fun floatsHeader(selection: MapSelection, journeyOpen: Boolean): Boolean =
+    selection is MapSelection.Station || selection is MapSelection.Hub || selection is MapSelection.Line ||
+        (selection == MapSelection.Route && !journeyOpen)
 
 /** A tap's ripple, the web's `map-ripple`: a ring grown out of where it landed, fading. */
 @Composable
@@ -331,6 +351,48 @@ private fun MapButton(icon: androidx.compose.ui.graphics.vector.ImageVector, des
             .background(MaterialTheme.colorScheme.surface, CircleShape),
     ) {
         Icon(imageVector = icon, contentDescription = description, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+/**
+ * The map's primary action (the web's `RoutePill`): the only phone chrome that isn't a white circle,
+ * reading OTW as a station's OTW does. `rounded-full bg-brand text-white shadow-lg h-11 pl-4 pr-5`.
+ */
+@Composable
+private fun RoutePill(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.98f else 1f, tween(150, easing = FastOutSlowInEasing), label = "routePill")
+    val description = stringResource(R.string.map_route_pill_description)
+    Row(
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .height(44.dp)
+            .shadowLg(CircleShape)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primary)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description }
+            .padding(start = 16.dp, end = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = CommuteIcons.NavigationArrow,
+            contentDescription = null,
+            modifier = Modifier.size(20.dp).scale(scaleX = -1f, scaleY = 1f),
+            tint = MaterialTheme.colorScheme.onPrimary,
+        )
+        Text(
+            text = stringResource(R.string.map_route_pill),
+            modifier = Modifier.clearAndSetSemantics {},
+            style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, lineHeight = 20.sp),
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onPrimary,
+        )
     }
 }
 
@@ -476,6 +538,10 @@ private fun MapWithSheet(
     }
     // Opened from "Cek rute dan tarif": up at full, as the web's, rather than its peek.
     var routeSheetFull by remember { mutableStateOf(false) }
+    // The route card's height, for the corner buttons riding above it, and whether OTW's sheet was
+    // opened from it, which holds them there.
+    var chipHeightPx by remember { mutableIntStateOf(0) }
+    var routeFromChip by remember { mutableStateOf(false) }
     // The streets layer, Experimental "Peta Jalan", picked from the layers button as Google Maps'
     // satellite is, on home's map as on this one. Not while a pair is planned or an end picked:
     // routes are drawn on the artwork.
@@ -570,7 +636,8 @@ private fun MapWithSheet(
     )
     // A station's, hub's or line's sheet floats its header over the map and rises into the page
     // (MapDetailSheet). What it showed stays while it slides away, as the web's closing sheet does.
-    val detail = selection?.takeIf(::floatsHeader)
+    val journeyOpen = mapRoute.journey != null
+    val detail = selection?.takeIf { floatsHeader(it, journeyOpen) }
     var lastDetail by remember { mutableStateOf<MapSelection?>(null) }
     SideEffect { if (detail != null) lastDetail = detail }
     LaunchedEffect(selection) {
@@ -581,10 +648,13 @@ private fun MapWithSheet(
                 lastDetail = null
             }
 
-            !floatsHeader(now) -> lastDetail = null
+            !floatsHeader(now, journeyOpen) -> lastDetail = null
         }
     }
-    val shownDetail = detail ?: lastDetail
+    // Only while the selection itself has gone: a journey opened in OTW's sheet swaps it for the plain one.
+    val shownDetail = detail ?: lastDetail?.takeIf { selection == null }
+    val routeDocked = mapRoute.fromId != null && mapRoute.toId != null && mapRoute.fromId != mapRoute.toId
+    LaunchedEffect(routeDocked) { controller.setRouteDocked(routeDocked) }
     val detailHost = remember(sheetState) { MapDetailHost(sheetState) }
     // Set here rather than after: the sheet reads them in this same pass.
     detailHost.closing = detail == null
@@ -621,7 +691,10 @@ private fun MapWithSheet(
         )
     }
     LaunchedEffect(selection) {
-        if (selection != MapSelection.Route) routeSheetFull = false
+        if (selection != MapSelection.Route) {
+            routeSheetFull = false
+            routeFromChip = false
+        }
     }
     BackHandler(enabled = selection != null) {
         when {
@@ -813,6 +886,29 @@ private fun MapWithSheet(
             }
         }
 
+        val routeContent = @Composable {
+            routeSheet.Content(
+                fromId = mapRoute.fromId,
+                toId = mapRoute.toId,
+                journey = mapRoute.journey,
+                onPairChange = viewModel::setPair,
+                onOpenJourney = viewModel::openJourney,
+                onCloseJourney = viewModel::closeJourney,
+                onShown = viewModel::onShown,
+                onPickOnMap = { end ->
+                    viewModel.arm(end)
+                    controller.clearSelection()
+                },
+                // The trip runs, drawn on the map with the rider on it, its bar over the screen.
+                onTripStarted = {
+                    viewModel.clearRoute()
+                    controller.clearSelection()
+                },
+                onClose = controller::clearSelection,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
         if (shownDetail != null) {
             detailHost.screenHeight = height
             detailHost.topInset = topInset
@@ -864,7 +960,7 @@ private fun MapWithSheet(
                         )
                     }
 
-                    else -> Unit
+                    MapSelection.Route -> routeContent()
                 }
             }
         }
@@ -883,26 +979,7 @@ private fun MapWithSheet(
                 // Floating their headers: drawn above.
                 is MapSelection.Station, is MapSelection.Hub, is MapSelection.Line -> Unit
 
-                MapSelection.Route -> routeSheet.Content(
-                    fromId = mapRoute.fromId,
-                    toId = mapRoute.toId,
-                    journey = mapRoute.journey,
-                    onPairChange = viewModel::setPair,
-                    onOpenJourney = viewModel::openJourney,
-                    onCloseJourney = viewModel::closeJourney,
-                    onShown = viewModel::onShown,
-                    onPickOnMap = { end ->
-                        viewModel.arm(end)
-                        controller.clearSelection()
-                    },
-                    // The trip runs, drawn on the map with the rider on it, its bar over the screen.
-                    onTripStarted = {
-                        viewModel.clearRoute()
-                        controller.clearSelection()
-                    },
-                    onClose = controller::clearSelection,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                MapSelection.Route -> routeContent()
 
                 // Kept while it slides away for home's feed, rather than emptied as it goes.
                 null -> if (home != null) {
@@ -917,55 +994,103 @@ private fun MapWithSheet(
         // With no sheet up, as the web's phone corners: at the left the end being picked, the route
         // folded away, or the way into OTW; at the right the way back to the whole map and the credit.
         // On home, only once the map is being looked at or a pair is under way, and above the sheet.
+        // OTW's options keep the right-hand corner, knocked out as the sheet reaches it.
         val homeRow = home == null || mode == HomeMode.Nearby || picking != null || mapRoute.isSet
         val sheetHeightPx = with(LocalDensity.current) { height.toPx() }
-        if (selection == null && homeRow) {
+        val routeOpen = selection == MapSelection.Route && !journeyOpen
+        if ((selection == null && homeRow) || routeOpen) {
+            val density = LocalDensity.current
             val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp
+            // The drawn route's card (the web's MapFareChip, `inset-x-3 bottom-3`): the corner
+            // buttons ride above it, its top edge plus 8 dp, and stay there while the sheet is up
+            // from it, so a swipe back down brings them back in place.
+            val armed = picking
+            val chipShown = mapRoute.isSet && armed == null && selection == null
+            val chipBottom = if (home != null) 12.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 12.dp
+            val chipLift = with(density) { chipHeightPx.toDp() } + 8.dp
+            val lifted = (chipShown || (routeOpen && routeFromChip)) && chipHeightPx > 0
+            val rowBottom = if (lifted) chipBottom + chipLift else if (home != null) 12.dp else bottom
+            val riseAboveSheet = Modifier.offset {
+                val top = if (home != null && !routeOpen) minOf(sheetState.offset, feedState.offset) else sheetHeightPx
+                IntOffset(0, -(sheetHeightPx - top).coerceAtLeast(0f).toInt())
+            }
+            // The OTW sheet's dock pills (48 dp, centred 16 dp under its top), or its top without
+            // them, knock the corner out once they reach its foot: the web's `handleFareFrame`.
+            val cornerFootPx = sheetHeightPx - with(density) { rowBottom.toPx() }
+            val pillLiftPx = with(density) { (DockPillHalf - DockCentre).toPx() }
+            val knocked by remember(routeOpen, routeDocked, cornerFootPx, pillLiftPx) {
+                derivedStateOf {
+                    routeOpen && sheetState.offset - (if (routeDocked) pillLiftPx else 0f) < cornerFootPx
+                }
+            }
+            val knock by animateFloatAsState(if (knocked) 1f else 0f, tween(KNOCK_MILLIS, easing = IosSpringEasing), label = "cornerKnock")
+            val knockOut = Modifier.graphicsLayer {
+                alpha = 1f - knock
+                scaleX = 1f - 0.1f * knock
+                scaleY = 1f - 0.1f * knock
+            }
             AnimatedVisibility(
                 visible = attributionOpen,
                 enter = fadeIn(tween(CHOOSER_FADE_MILLIS)) + scaleIn(tween(CHOOSER_FADE_MILLIS), initialScale = 0.92f),
                 exit = fadeOut(tween(CHOOSER_FADE_MILLIS)),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(start = 16.dp, end = 16.dp, bottom = bottom + 56.dp),
+                    .then(riseAboveSheet)
+                    .padding(start = 16.dp, end = 16.dp, bottom = rowBottom + 56.dp),
             ) {
                 if (streets) StreetsAttribution(busMap?.attribution) else Attribution(version = data.manifest.version)
+            }
+            if (chipShown) {
+                routeSheet.Chip(
+                    shown = mapRoute.shown?.takeIf { it.fromId == mapRoute.fromId && it.toId == mapRoute.toId }
+                        ?: MapRouteShown(mapRoute.fromId, mapRoute.toId),
+                    onOpen = {
+                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                        // Full: the card already shows what the peek would, so it opens on the route.
+                        routeSheetFull = true
+                        routeFromChip = true
+                        controller.openRouteSheet()
+                    },
+                    onClear = viewModel::clearRoute,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .then(riseAboveSheet)
+                        .padding(start = 12.dp, end = 12.dp, bottom = chipBottom)
+                        .fillMaxWidth()
+                        .chromeEnter(2)
+                        .onSizeChanged { chipHeightPx = it.height },
+                )
             }
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .offset {
-                        val top = if (home != null) minOf(sheetState.offset, feedState.offset) else sheetHeightPx
-                        IntOffset(0, -(sheetHeightPx - top).coerceAtLeast(0f).toInt())
-                    }
+                    .then(riseAboveSheet)
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, bottom = if (home != null) 12.dp else bottom),
+                    .padding(start = 16.dp, end = 16.dp, bottom = rowBottom),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.weight(1f).chromeEnter(2)) {
-                    val armed = picking
                     when {
+                        // Under the sheet, on the web.
+                        routeOpen -> Unit
+
                         armed != null -> PickPill(end = armed, onCancel = viewModel::disarm)
 
-                        mapRoute.isSet -> routeSheet.Chip(
-                            shown = mapRoute.shown?.takeIf { it.fromId == mapRoute.fromId && it.toId == mapRoute.toId }
-                                ?: MapRouteShown(mapRoute.fromId, mapRoute.toId),
-                            onOpen = controller::openRouteSheet,
-                            onClear = viewModel::clearRoute,
-                            modifier = Modifier,
-                        )
+                        // Hidden once a pair is drawn: the card takes the foot.
+                        chipShown -> Unit
 
-                        else -> CommuteButton(
+                        else -> RoutePill(
                             onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                // Cancel a half-finished pick: the sheet is a second way to set the pair.
                                 viewModel.disarm()
-                                routeSheetFull = true
+                                // Peek: the map stays visible behind the empty fields.
+                                routeSheetFull = false
+                                routeFromChip = false
                                 controller.openRouteSheet()
                             },
-                        ) {
-                            CommuteButtonIcon(CommuteIcons.Fare)
-                            CommuteButtonText(stringResource(R.string.map_check_route))
-                        }
+                        )
                     }
                 }
                 // Faded in place rather than gone, so the credit beside it never jumps.
@@ -974,11 +1099,14 @@ private fun MapWithSheet(
                     icon = if (streets) CommuteIcons.NavigationArrow else CommuteIcons.MapRecenter,
                     description = stringResource(if (streets) R.string.map_streets_recenter else R.string.map_recenter),
                     onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                        if (streets) streetsState.recenter() else controller.recenter()
+                        if (!knocked) {
+                            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                            if (streets) streetsState.recenter() else controller.recenter()
+                        }
                     },
                     modifier = Modifier
                         .chromeEnter(3)
+                        .then(knockOut)
                         .graphicsLayer {
                             alpha = recenterShown
                             fadeShadowsWhole()
@@ -988,10 +1116,14 @@ private fun MapWithSheet(
                     icon = CommuteIcons.MapInfo,
                     description = stringResource(R.string.map_attribution_open),
                     onClick = {
-                        layersOpen = false
-                        attributionOpen = !attributionOpen
+                        if (!knocked) {
+                            layersOpen = false
+                            attributionOpen = !attributionOpen
+                        }
                     },
-                    modifier = Modifier.chromeEnter(4),
+                    modifier = Modifier
+                        .chromeEnter(4)
+                        .then(knockOut),
                 )
             }
         }

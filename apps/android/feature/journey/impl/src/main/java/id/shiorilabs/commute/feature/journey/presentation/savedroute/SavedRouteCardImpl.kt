@@ -13,6 +13,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import id.shiorilabs.commute.core.constants.splitSponsor
+import id.shiorilabs.commute.feature.journey.domain.LINE_COLOR_FALLBACK
+import id.shiorilabs.commute.core.ui.theme.Slate500
+import id.shiorilabs.commute.core.ui.icons.CommuteIcons
+import id.shiorilabs.commute.core.ui.ext.parseHexColor
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
@@ -114,6 +130,105 @@ class SavedRouteCardImpl @Inject constructor() : SavedRouteCard {
     }
 }
 
+/**
+ * A saved pair among the OTW sheet's shortcuts (the web's `SavedRouteCard` with `flush` and
+ * `onSelect`): its title on the text column, unstuck, over the box without home's shadow. Every tap
+ * on it, the title's and the row's, sets the pair in the sheet ([onSelect]) rather than opening it.
+ * Until its answer is in, the title's bar and the box's; failed, the panel alone.
+ */
+@Composable
+internal fun SavedRouteShortcut(fromId: String, toId: String, onSelect: () -> Unit, modifier: Modifier = Modifier) {
+    val viewModel = savedRouteViewModel(fromId, toId)
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val now = rememberJakartaNow().atZone(JAKARTA).toInstant()
+    LaunchedEffect(now) {
+        viewModel.onClockTick(now)
+    }
+    Column(modifier) {
+        when (val answer = state.answer) {
+            // h-6 w-64 mt-4 mb-4, over the box's
+            is UIState.Idle, is UIState.Loading -> SkeletonBlock(
+                Modifier
+                    .padding(vertical = 16.dp)
+                    .width(256.dp)
+                    .height(24.dp),
+                RoundedCornerShape(4.dp),
+            )
+
+            is UIState.Error -> Unit
+
+            is UIState.Success -> {
+                val lineColor = leadJourney(answer.data, state.nextAnswer, now)?.rides?.firstOrNull()?.let { state.lines[it.line] }?.colorCode
+                ShortcutTitle(answer.data.from.name, answer.data.to.name, lineColor, onSelect)
+            }
+        }
+        SavedRouteCardContent(
+            state = state,
+            now = now,
+            onOpen = { _, _ -> onSelect() },
+            onRetry = viewModel::retry,
+            modifier = if (state.answer is UIState.Error) Modifier.padding(top = 16.dp) else Modifier,
+            flush = true,
+        )
+    }
+}
+
+/**
+ * The flush card's title (`px-4 pt-5 pb-3`, its link unpadded): the origin, then an arrow in the
+ * route's line colour and the destination under it, and a caret at the end.
+ */
+@Composable
+private fun ShortcutTitle(fromName: String, toName: String, lineColor: String?, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(start = 16.dp, top = 20.dp, end = 16.dp, bottom = 12.dp)
+            .semantics(mergeDescendants = true) { heading() },
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            PairEndName(fromName)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = CommuteIcons.ArrowCircleRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = parseHexColor(lineColor ?: LINE_COLOR_FALLBACK),
+                )
+                PairEndName(toName)
+            }
+        }
+        Icon(imageVector = CommuteIcons.Chevron, contentDescription = null, modifier = Modifier.size(16.dp), tint = Slate500)
+    }
+}
+
+/** One end of the pair (the web's `PairEnd`): text-xl leading-6 bold, a long sponsor xs semibold slate-600 after it. */
+@Composable
+private fun PairEndName(full: String) {
+    val (name, sponsor) = splitSponsor(full)
+    Text(
+        text = buildAnnotatedString {
+            append(name)
+            if (sponsor != null) {
+                withStyle(SpanStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Slate600)) {
+                    append(" ")
+                    append(sponsor)
+                }
+            }
+        },
+        style = MaterialTheme.typography.titleLarge.copy(
+            fontSize = 20.sp,
+            lineHeight = 24.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground,
+        ),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
 @Composable
 private fun savedRouteViewModel(fromId: String, toId: String): SavedRouteViewModel =
     hiltViewModel<SavedRouteViewModel, SavedRouteViewModel.Factory>(
@@ -138,8 +253,10 @@ private fun SavedRouteCardContent(
     onOpen: (UpcomingRow?, JourneyCriteria?) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    flush: Boolean = false,
 ) {
-    val inset = modifier.padding(horizontal = 16.dp)
+    // Flush: the host already pads to the box margin (the OTW sheet).
+    val inset = if (flush) modifier else modifier.padding(horizontal = 16.dp)
     when (val answer = state.answer) {
         is UIState.Idle, is UIState.Loading -> SkeletonBlock(
             modifier = inset
@@ -156,7 +273,7 @@ private fun SavedRouteCardContent(
             modifier = inset,
         )
 
-        is UIState.Success -> RouteBoard(answer.data, state, now, onOpen, inset)
+        is UIState.Success -> RouteBoard(answer.data, state, now, onOpen, inset, shadowed = !flush)
     }
 }
 
@@ -168,6 +285,7 @@ private fun RouteBoard(
     now: Instant,
     onOpen: (UpcomingRow?, JourneyCriteria?) -> Unit,
     modifier: Modifier = Modifier,
+    shadowed: Boolean = true,
 ) {
     val rows = upcomingJourneys(answer.journeys, now)
     val resumesAt = resumeTimeOf(answer.journeys)
@@ -180,7 +298,8 @@ private fun RouteBoard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .shadowLg(shape)
+            // Shadowed on home like the line cards beside it; flush inside OTW's tinted boxes.
+            .then(if (shadowed) Modifier.shadowLg(shape) else Modifier)
             .clip(shape)
             .background(Stone100),
     ) {

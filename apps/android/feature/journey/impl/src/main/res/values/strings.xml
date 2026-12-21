@@ -5,7 +5,7 @@
     <!-- The trip page: one journey in full, opened from an OTW option or a saved pair's row -->
     <string name="journey_close_description">Tutup perjalanan</string>
     <string name="journey_back_description">Kembali ke pilihan rute</string>
-    <string name="journey_map_sheet_title">Cek Tarif</string>
+    <string name="journey_map_sheet_title">OTW</string>
     <!-- Route.Otw's page, the web's /fare -->
     <string name="journey_fare_title">Cek Tarif</string>
     <string name="journey_fare_close">Tutup halaman cek tarif</string>
@@ -15,9 +15,13 @@
     <string name="journey_route_open_fare">Buka halaman tarif</string>
     <!-- The folded pair's walking setting, when off its default. %1$s is the speed, lower case. -->
     <string name="journey_route_walking_short">Jalan %1$s</string>
-    <string name="journey_map_sheet_close">Tutup rute</string>
+    <string name="journey_map_sheet_close">Tutup cek tarif</string>
     <string name="journey_map_chip_open">Buka rute</string>
-    <string name="journey_map_chip_clear">Hapus rute</string>
+    <string name="journey_map_chip_clear">Hapus rute dari peta</string>
+    <string name="journey_map_chip_see_route">Lihat rute</string>
+    <string name="journey_otw_pick_on_map">Pilih stasiun di peta</string>
+    <string name="journey_otw_saved">Rute tersimpan</string>
+    <string name="journey_otw_recent">Terakhir dicari</string>
     <string name="journey_open_map">Lihat di peta</string>
     <string name="journey_share_description">Bagikan rute ini</string>
     <!-- The trip page's buttons under its header; TalkBack reads the longer descriptions instead -->

@@ -2,6 +2,7 @@ package id.shiorilabs.commute.core.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /*
@@ -48,22 +49,34 @@ private val Blue500Light = Color(0xFF3B82F6)
 
 private val Green700Light = Color(0xFF15803D)
 
+/**
+ * Inside a box tinted by its lines (the web's `data-tinted-boxes`, the map's OTW sheet): the
+ * stone fills and slate greys turn black at an alpha, so they take the tint instead of blue-grey.
+ * Light theme only, as the web has no dark one.
+ */
+val LocalTintedBoxes = staticCompositionLocalOf { false }
+
+/** The web's tinted values: `oklch(0% 0 0 / a)`. */
+@Composable
+private fun tinted(alpha: Float, otherwise: Color): Color =
+    if (LocalTintedBoxes.current && !LocalDarkTheme.current) Color.Black.copy(alpha = alpha) else otherwise
+
 /** A shade's light value, or its dark mirror on the dark themes. */
 @Composable
 private fun pick(light: Color, dark: Color): Color = if (LocalDarkTheme.current) dark else light
 
 val Slate100: Color @Composable get() = pick(Slate100Light, Slate800Light)
 val Slate200: Color @Composable get() = pick(Slate200Light, Slate700Light)
-val Slate300: Color @Composable get() = pick(Slate300Light, Slate600Light)
-val Slate400: Color @Composable get() = pick(Slate400Light, Slate500Light)
-val Slate500: Color @Composable get() = pick(Slate500Light, Slate400Light)
-val Slate600: Color @Composable get() = pick(Slate600Light, Slate300Light)
+val Slate300: Color @Composable get() = tinted(0.17f, pick(Slate300Light, Slate600Light))
+val Slate400: Color @Composable get() = tinted(0.47f, pick(Slate400Light, Slate500Light))
+val Slate500: Color @Composable get() = tinted(0.55f, pick(Slate500Light, Slate400Light))
+val Slate600: Color @Composable get() = tinted(0.78f, pick(Slate600Light, Slate300Light))
 val Slate700: Color @Composable get() = pick(Slate700Light, Slate200Light)
 val Slate800: Color @Composable get() = pick(Slate800Light, Slate100Light)
 val Slate900: Color @Composable get() = pick(Slate900Light, Slate100Light)
 
 /** The web's `bg-stone-100` boxes, settings rows grouped in one; the dark themes' card surface. */
-val Stone100: Color @Composable get() = pick(Stone100Light, MaterialTheme.colorScheme.surfaceContainer)
+val Stone100: Color @Composable get() = tinted(0.075f, pick(Stone100Light, MaterialTheme.colorScheme.surfaceContainer))
 
 val Gray500: Color @Composable get() = pick(Gray500Light, Slate400Light)
 val Gray600: Color @Composable get() = pick(Gray600Light, Slate300Light)

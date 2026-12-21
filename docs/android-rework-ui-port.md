@@ -593,3 +593,17 @@ decision here.
     tint jumps to the new side's lines rather than easing.
 69. **Plain hub camera reserve (P7a).** The camera keeps the 8 dp dock
     reserve for every hub; on the web only a place hub (which docks) has it.
+70. **OTW sheet's journey page (P7b).** As #47, an option opens Android's
+    trip page in the map's sheet. That page has its own header, so opening one
+    swaps the floating OTW sheet for the plain sheet (same height), and back
+    swaps the floating one in again.
+71. **Text halo not inherited (P7b).** The web's `text-halo` is a
+    `text-shadow`, which every text under it inherits. Android sets it on the
+    shortcuts' own text (pick on map, the section headings, recent pairs). The
+    saved routes' option rows inside it go without.
+72. **Save haptics on the OTW sheet (P7b).** The web's save pin has no haptic.
+    The OTW sheet's header and dock pins keep Android's toggle haptic, as the
+    Cek Tarif page's pin already does.
+73. **No first-frame skeleton (P7b).** The web's map fare sheet shows a
+    `h-32` pulse until its body is ready (a first-frame deferral). Android's
+    body is ready at once, so the skeleton is left out.

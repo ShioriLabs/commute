@@ -23,6 +23,7 @@ import com.adamglin.phosphoricons.bold.CaretDown
 import com.adamglin.phosphoricons.bold.CaretLeft
 import com.adamglin.phosphoricons.bold.CaretRight
 import com.adamglin.phosphoricons.bold.CaretUp
+import com.adamglin.phosphoricons.bold.ClockCounterClockwise
 import com.adamglin.phosphoricons.bold.Check
 import com.adamglin.phosphoricons.bold.Clock
 import com.adamglin.phosphoricons.bold.CornersIn
@@ -146,6 +147,9 @@ object CommuteIcons {
     /** Back one page; [Chevron] trails a row that opens another. */
     val Back: ImageVector = PhosphorIcons.Bold.CaretLeft
     val Chevron: ImageVector = PhosphorIcons.Bold.CaretRight
+
+    /** A pair asked for before: the OTW sheet's "Terakhir dicari". */
+    val History: ImageVector = PhosphorIcons.Bold.ClockCounterClockwise
 
     /** A line's branch peeling off the way it isn't shown: tapping it shows that way instead. */
     val Branch: ImageVector = PhosphorIcons.Bold.ArrowBendDownRight

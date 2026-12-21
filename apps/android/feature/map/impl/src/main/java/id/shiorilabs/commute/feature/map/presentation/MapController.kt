@@ -111,6 +111,12 @@ class MapController(
     /** The floating header over the map's top, measured; 0 until a sheet has floated one. */
     private var headerHeight: Double = 0.0
 
+    /**
+     * Whether OTW's sheet has a pair, and so docks save and share above its peek: the web's
+     * `fareDocked`, which keeps the dock's reserve off the foot.
+     */
+    private var routeDocked: Boolean = false
+
     /** Where to open once the surface is up, asked for before it was. */
     private var startSpot: Pair<Double, Double>? = null
 
@@ -505,6 +511,13 @@ class MapController(
         return true
     }
 
+    /** OTW's pair is [docked] (both ends set): its sheet's dock takes its reserve off the foot. */
+    fun setRouteDocked(docked: Boolean) {
+        if (docked == routeDocked) return
+        routeDocked = docked
+        if (selected.value == MapSelection.Route) applyInsets(selected.value)
+    }
+
     /** Opens OTW's sheet over the route, standing down a spotlight or an isolated line. */
     fun openRouteSheet() {
         choices.value = emptyList()
@@ -593,8 +606,10 @@ class MapController(
      */
     private fun Viewport.withInsets(selection: MapSelection?): Viewport = when (selection) {
         null -> copy(insetBottom = height * restFraction, insetTop = 0.0)
-        // The route's sheet floats no header yet (P7b).
-        MapSelection.Route -> copy(insetBottom = height * Viewport.PEEK_FRACTION, insetTop = 0.0)
+        MapSelection.Route -> copy(
+            insetBottom = height * Viewport.PEEK_FRACTION + if (routeDocked) DOCK_RESERVE_DP else 0.0,
+            insetTop = floatingHeader(),
+        )
         is MapSelection.Line -> copy(insetBottom = height * Viewport.PEEK_FRACTION, insetTop = floatingHeader())
         is MapSelection.Station, is MapSelection.Hub -> copy(
             insetBottom = height * Viewport.PEEK_FRACTION + DOCK_RESERVE_DP,
@@ -612,9 +627,8 @@ class MapController(
         if (heightDp <= 0 || heightDp == headerHeight) return
         headerHeight = heightDp
         val selection = selected.value ?: return
-        if (selection == MapSelection.Route) return
         // A spotlit station or hub goes back to the middle of what the header leaves, as the web
-        // flies to it again once its header is measured; a line has no point and only settles.
+        // flies to it again once its header is measured; a line or a route has no point and only settles.
         if (selection !is MapSelection.Spotlit) {
             applyInsets(selection)
             return

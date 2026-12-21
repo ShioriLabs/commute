@@ -67,6 +67,18 @@ data class RecentRouteRow(
     val saved: Boolean,
 )
 
+/** The OTW sheet's shortcut pairs: saved routes, then recent ones, both named from the station index. */
+data class OtwShortcutRoutes(
+    val saved: List<RecentRouteRow> = emptyList(),
+    val recent: List<RecentRouteRow> = emptyList(),
+)
+
+/** Saved routes the OTW sheet offers, as the web's `SAVED_SHOWN`. */
+internal const val OTW_SAVED_SHOWN = 3
+
+/** Recent pairs the OTW sheet offers, as the web's `RECENT_SHOWN`. */
+internal const val OTW_RECENT_SHOWN = 4
+
 /** The picker's list for what the rider has typed, and the quick picks above it. */
 data class PickerUiState(
     val query: String = "",

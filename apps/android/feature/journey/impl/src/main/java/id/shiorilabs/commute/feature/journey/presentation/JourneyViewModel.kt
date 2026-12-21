@@ -184,6 +184,34 @@ class JourneyViewModel @AssistedInject constructor(
         }
     }.stateIn(viewModelScope, WhileUiSubscribed, emptyList())
 
+    /**
+     * The OTW sheet's shortcuts (the web's `OtwShortcuts`): the rider's saved routes, then recent
+     * pairs not among them, each only when both ends are in the station index.
+     */
+    val otwShortcuts: StateFlow<OtwShortcutRoutes> = combine(
+        farePreferences.recentRoutes,
+        stations,
+        savedRepository.entries,
+    ) { routes, stations, entries ->
+        if (stations == null) {
+            return@combine OtwShortcutRoutes()
+        }
+        fun row(fromId: String, toId: String, saved: Boolean): RecentRouteRow? {
+            val from = resolveStationId(stations, fromId) ?: return null
+            val to = resolveStationId(stations, toId) ?: return null
+            return RecentRouteRow(fromId = fromId, toId = toId, fromName = from.name, toName = to.name, saved = saved)
+        }
+        val saved = entries.filterIsInstance<SavedEntry.Route>()
+            .mapNotNull { row(it.fromId, it.toId, saved = true) }
+            .take(OTW_SAVED_SHOWN)
+        val savedKeys = saved.mapTo(HashSet()) { it.fromId to it.toId }
+        val recent = routes
+            .filter { (it.fromId to it.toId) !in savedKeys }
+            .mapNotNull { row(it.fromId, it.toId, saved = false) }
+            .take(OTW_RECENT_SHOWN)
+        OtwShortcutRoutes(saved, recent)
+    }.stateIn(viewModelScope, WhileUiSubscribed, OtwShortcutRoutes())
+
     /** "Pakai lokasi kamu" unless the rider turned it off in Pengaturan → Lokasi. */
     private val nearbyOffered = combine(nearby, locationPreferences.use) { nearby, use ->
         if (use.allowsPickerNearby) nearby else NearbyPicks.Off

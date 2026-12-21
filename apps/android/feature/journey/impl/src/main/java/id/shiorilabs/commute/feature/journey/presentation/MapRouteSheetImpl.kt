@@ -25,6 +25,39 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import id.shiorilabs.commute.feature.journey.presentation.components.OtwShortcuts
+import id.shiorilabs.commute.feature.journey.domain.rides
+import id.shiorilabs.commute.feature.journey.domain.journeyKey
+import id.shiorilabs.commute.feature.journey.domain.fareShareUrl
+import id.shiorilabs.commute.feature.journey.domain.Journey
+import id.shiorilabs.commute.core.ui.theme.Slate700
+import id.shiorilabs.commute.core.ui.theme.LocalTintedBoxes
+import id.shiorilabs.commute.core.ui.sheet.LocalSheetChrome
+import id.shiorilabs.commute.core.ui.sheet.LocalDetailSheetHost
+import id.shiorilabs.commute.core.ui.sheet.DetailSheetHost
+import id.shiorilabs.commute.core.ui.icons.CommuteIcons
+import id.shiorilabs.commute.core.ui.components.CommuteIconButton
+import id.shiorilabs.commute.core.ui.color.toColor
+import id.shiorilabs.commute.core.ui.color.lineInk
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.border
+import id.shiorilabs.commute.feature.journey.presentation.components.MapFareChipBody
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -98,14 +131,19 @@ class MapRouteSheetImpl @Inject constructor(private val cardFareCheck: CardFareC
             val first = (state.trip as? TripState.Loaded)?.answer?.journeys?.firstOrNull()?.takeIf { answeredPair == state.pair }
             val reported = MapRouteShown(state.pair.fromId, state.pair.toId, state.origin?.name, state.destination?.name, first)
             LaunchedEffect(reported) { shown(reported) }
-            PlannerPage(
-                viewModel = viewModel,
-                state = state,
-                onOpenJourney = onOpenJourney,
-                onPickOnMap = onPickOnMap,
-                onClose = onClose,
-                modifier = modifier,
-            )
+            val host = LocalDetailSheetHost.current
+            if (host != null) {
+                OtwSheet(host, viewModel, state, first, onOpenJourney, onPickOnMap)
+            } else {
+                PlannerPage(
+                    viewModel = viewModel,
+                    state = state,
+                    onOpenJourney = onOpenJourney,
+                    onPickOnMap = onPickOnMap,
+                    onClose = onClose,
+                    modifier = modifier,
+                )
+            }
         } else {
             key(journey) {
                 JourneyPage(
@@ -118,6 +156,109 @@ class MapRouteSheetImpl @Inject constructor(private val cardFareCheck: CardFareC
                     onClose = onClose,
                     modifier = modifier,
                 )
+            }
+        }
+    }
+
+    /**
+     * The web's `MapFareSheet` on the phone's map: its header ("OTW", the page's save and share
+     * fading in over the rise's second half, the close) floats over the map in the shown route's
+     * colours, or the brand's; save and share dock above the sheet once there is a pair. Its boxes
+     * take the tint, and an empty pair offers [OtwShortcuts].
+     */
+    @Composable
+    private fun OtwSheet(
+        host: DetailSheetHost,
+        viewModel: JourneyViewModel,
+        state: JourneyUiState,
+        first: Journey?,
+        onOpenJourney: (Route.Trip) -> Unit,
+        onPickOnMap: (PairEnd) -> Unit,
+    ) {
+        val picker by viewModel.picker.collectAsStateWithLifecycle()
+        val pickerText by viewModel.pickerText.collectAsStateWithLifecycle()
+        val routeSaved by viewModel.routeSaved.collectAsStateWithLifecycle()
+        val shortcuts by viewModel.otwShortcuts.collectAsStateWithLifecycle()
+        val context = LocalContext.current
+        val shareTitle = stringResource(R.string.journey_share_title)
+        val fromId = state.pair.fromId
+        val toId = state.pair.toId
+        val hasPair = fromId != null && toId != null && fromId != toId
+        // The shown journey's ridden lines, a colour once per run of it.
+        val tints = remember(first, state.lines) {
+            val colours = mutableListOf<String>()
+            first?.rides?.forEach { ride ->
+                val colour = state.lines[ride.line]?.colorCode
+                if (colour != null && colours.lastOrNull() != colour) colours += colour
+            }
+            colours.ifEmpty { listOf(BRAND_TINT) }
+        }
+        val shareUrl = fareShareUrl(fromId, toId, state.criteria, first?.let(::journeyKey))
+        val share: (() -> Unit)? = shareUrl?.let { url ->
+            {
+                val send = Intent(Intent.ACTION_SEND)
+                    .setType("text/plain")
+                    .putExtra(Intent.EXTRA_TEXT, url)
+                    .putExtra(Intent.EXTRA_TITLE, shareTitle)
+                context.startActivity(Intent.createChooser(send, shareTitle))
+            }
+        }
+        val saved = routeSaved.takeIf { hasPair }
+
+        host.Sheet(
+            tints = tints,
+            pageMode = false,
+            header = { close ->
+                OtwSheetHeader(
+                    tints = tints,
+                    saved = saved,
+                    onToggleSave = viewModel::onToggleSaveRoute,
+                    onShare = share,
+                    onClose = close,
+                )
+            },
+            dock = if (hasPair) {
+                {
+                    // flex gap-2 justify-end
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                        saved?.let { DockSaveButton(it, viewModel::onToggleSaveRoute) }
+                        share?.let { DockShareButton(it) }
+                    }
+                }
+            } else {
+                null
+            },
+        ) {
+            val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 32.dp
+            // px-4 pb-8, the boxes tinted.
+            CompositionLocalProvider(LocalTintedBoxes provides true) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 16.dp, end = 16.dp, bottom = bottom),
+                ) {
+                    FarePanel(
+                        state = state,
+                        picker = picker,
+                        pickerText = pickerText,
+                        now = rememberJakartaNow().atZone(JAKARTA).toInstant(),
+                        actions = viewModel.panelActions(
+                            onSelectJourney = { journey ->
+                                if (fromId != null && toId != null) onOpenJourney(tripRoute(fromId, toId, journey, state.criteria))
+                            },
+                            onPickOnMap = onPickOnMap,
+                        ),
+                        empty = {
+                            OtwShortcuts(
+                                routes = shortcuts,
+                                hasOrigin = state.origin != null,
+                                onPickOnMap = onPickOnMap,
+                                onPick = viewModel::onOpenRecent,
+                            )
+                        },
+                    )
+                }
             }
         }
     }
@@ -250,37 +391,162 @@ class MapRouteSheetImpl @Inject constructor(private val cardFareCheck: CardFareC
 
     @Composable
     override fun Chip(shown: MapRouteShown, onOpen: () -> Unit, onClear: () -> Unit, modifier: Modifier) {
-        val openDescription = stringResource(R.string.journey_map_chip_open)
-        Surface(
-            modifier = modifier
-                .shadowXl(RoundedCornerShape(percent = 50)),
-            shape = RoundedCornerShape(percent = 50),
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        // The planner's own, as the sheet's: its line dictionary and whether its answer is in.
+        val viewModel = hiltViewModel<JourneyViewModel, JourneyViewModel.Factory>(
+            key = MAP_ROUTE_KEY,
+            creationCallback = { factory -> factory.create(Route.Otw(fromId = shown.fromId, toId = shown.toId)) },
+        )
+        LaunchedEffect(viewModel, shown.fromId, shown.toId) { viewModel.setPair(shown.fromId, shown.toId) }
+        val state by viewModel.state.collectAsStateWithLifecycle()
+        val answeredPair by viewModel.answeredPair.collectAsStateWithLifecycle()
+        val trip = state.trip
+        val current = answeredPair == state.pair
+        val first = (trip as? TripState.Loaded)?.answer?.journeys?.firstOrNull()?.takeIf { current }
+        val shape = RoundedCornerShape(24.dp)
+        // bg-white rounded-3xl shadow-xl overflow-hidden
+        Box(
+            modifier
+                .shadowXl(shape)
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surfaceContainerLowest),
         ) {
-            Row(
-                modifier = Modifier.padding(start = 20.dp, end = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .clickable(role = Role.Button, onClickLabel = openDescription, onClick = onOpen)
-                        .padding(vertical = 10.dp),
-                ) {
-                    Text(
-                        text = "${shown.fromName ?: "…"} → ${shown.toName ?: "…"}",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    shown.journey?.totalFare?.let { fare ->
-                        Text(text = formatRupiah(fare), style = MaterialTheme.typography.bodySmall, color = Slate500)
-                    }
-                }
-                CommuteCloseButton(onClick = onClear, contentDescription = stringResource(R.string.journey_map_chip_clear))
-            }
+            MapFareChipBody(
+                fromName = shown.fromName ?: state.origin?.name,
+                toName = shown.toName ?: state.destination?.name,
+                journey = shown.journey ?: first,
+                lines = state.lines,
+                isLoading = trip is TripState.Loading || (trip is TripState.Loaded && !current),
+                hasError = trip !is TripState.Idle && trip !is TripState.Loading && trip !is TripState.Loaded,
+                now = rememberJakartaNow().atZone(JAKARTA).toInstant(),
+                onOpen = onOpen,
+                onClear = onClear,
+            )
         }
     }
 }
+
+/** Keep in step with the brand colour: the OTW sheet's tint until a route is drawn. */
+private const val BRAND_TINT = "#F55875"
+
+/**
+ * The OTW sheet's floating header: "OTW" in the tint's ink, sliding 8 dp in as the sheet rises; the
+ * page's save and share (36 dp, 24 dp icons) faded in over the rise's second half and inert until
+ * the sheet has settled full; and the close (36 dp, a 20 dp X).
+ */
+@Composable
+private fun OtwSheetHeader(
+    tints: List<String>,
+    saved: Boolean?,
+    onToggleSave: () -> Unit,
+    onShare: (() -> Unit)?,
+    onClose: () -> Unit,
+) {
+    val chrome = LocalSheetChrome.current
+    val ink = remember(tints) { lineInk(tints)?.toColor() } ?: MaterialTheme.colorScheme.onBackground
+    // flex items-center justify-between gap-3
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // floating-header-lead floating-name-ink flex-1 min-w-0 font-bold text-xl
+        Text(
+            text = stringResource(R.string.journey_map_sheet_title),
+            modifier = Modifier
+                .weight(1f)
+                .graphicsLayer { translationX = (chrome?.progress?.invoke() ?: 0f) * 8.dp.toPx() }
+                .semantics { heading() },
+            style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 25.sp),
+            fontWeight = FontWeight.Bold,
+            color = ink,
+        )
+        if (saved != null || onShare != null) {
+            val settled = chrome?.settledFull != false
+            // flex gap-1 shrink-0, at 2p - 1
+            Row(
+                modifier = Modifier
+                    .graphicsLayer { alpha = (2f * (chrome?.progress?.invoke() ?: 1f) - 1f).coerceIn(0f, 1f) }
+                    .then(if (settled) Modifier else Modifier.inert()),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                saved?.let { HeaderSaveButton(it, onToggleSave) }
+                onShare?.let { share ->
+                    HeaderButton(onClick = share) {
+                        Icon(CommuteIcons.Share, stringResource(R.string.journey_share_description), Modifier.size(24.dp), tint = Slate700)
+                    }
+                }
+            }
+        }
+        HeaderButton(onClick = onClose) {
+            Icon(CommuteIcons.Close, stringResource(R.string.journey_map_sheet_close), Modifier.size(20.dp), tint = Slate700)
+        }
+    }
+}
+
+/** HEADER_BUTTON: rounded-full w-9 h-9 text-slate-700. */
+@Composable
+private fun HeaderButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+    CommuteIconButton(onClick = onClick, modifier = Modifier.size(36.dp), content = content)
+}
+
+/** The web's `SaveRouteButton` in the header: the pin, filled once saved. */
+@Composable
+private fun HeaderSaveButton(saved: Boolean, onToggle: () -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    HeaderButton(
+        onClick = {
+            haptics.performHapticFeedback(if (saved) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+            onToggle()
+        },
+    ) {
+        Icon(
+            imageVector = if (saved) CommuteIcons.Pinned else CommuteIcons.Pin,
+            contentDescription = stringResource(if (saved) R.string.journey_unsave_route else R.string.journey_save_route),
+            modifier = Modifier.size(24.dp),
+            tint = Slate700,
+        )
+    }
+}
+
+/** DOCK_PILL: rounded-full p-3 bg-white text-brand inset-ring-1 inset-ring-black/5, a 24 dp icon. */
+@Composable
+private fun DockPillButton(onClick: () -> Unit, icon: ImageVector, description: String) {
+    Box(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(Color.White)
+            .border(1.dp, Color.Black.copy(alpha = 0.05f), CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(12.dp),
+    ) {
+        Icon(icon, description, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+    }
+}
+
+@Composable
+private fun DockSaveButton(saved: Boolean, onToggle: () -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    DockPillButton(
+        onClick = {
+            haptics.performHapticFeedback(if (saved) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+            onToggle()
+        },
+        icon = if (saved) CommuteIcons.Pinned else CommuteIcons.Pin,
+        description = stringResource(if (saved) R.string.journey_unsave_route else R.string.journey_save_route),
+    )
+}
+
+@Composable
+private fun DockShareButton(onShare: () -> Unit) {
+    DockPillButton(onClick = onShare, icon = CommuteIcons.Share, description = stringResource(R.string.journey_share_description))
+}
+
+/** HTML's `inert`: no taps reach it and it is out of the accessibility tree. */
+private fun Modifier.inert(): Modifier =
+    clearAndSetSemantics {}.pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+            }
+        }
+    }

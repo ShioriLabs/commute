@@ -119,6 +119,8 @@ internal fun FarePanel(
      * selector stands in the header, and it only shows this panel once both ends are set.
      */
     fields: Boolean = true,
+    /** In an empty pair's spot instead of the "pick stations" hint: the map's OTW shortcuts. */
+    empty: (@Composable () -> Unit)? = null,
     footer: @Composable () -> Unit = {},
 ) {
     val paired = state.origin != null && state.destination != null
@@ -160,8 +162,8 @@ internal fun FarePanel(
         }
 
         when (val trip = state.trip) {
-            TripState.Idle -> if (fields && showEmptyHint && !paired) {
-                PickBothHint()
+            TripState.Idle -> if (fields && !paired) {
+                if (empty != null) empty() else if (showEmptyHint) PickBothHint()
             }
 
             TripState.Loading -> FareResultSkeleton()
@@ -255,7 +257,7 @@ private fun FoldedPair(state: JourneyUiState, now: Instant, accent: Color, onOpe
 
 /** The empty pair's hint: the web's `PickBothHint`. */
 @Composable
-private fun PickBothHint() {
+internal fun PickBothHint() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
