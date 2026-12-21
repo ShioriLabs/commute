@@ -23,6 +23,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -118,6 +120,13 @@ internal class MapDetailHost(
     var onClose: () -> Unit = {}
     var onFloatingHeaderHeight: (Dp) -> Unit = {}
 
+    /**
+     * The header and dock in, 0..1: in from nothing as a sheet opens (the web's `starting:`
+     * opacity-0, -translate-y-2), out as it closes. Kept here rather than in the sheet, so one
+     * station swapped for another stays in.
+     */
+    val shown = Animatable(0f)
+
     @Composable
     override fun Sheet(
         tints: List<String>,
@@ -178,11 +187,13 @@ private fun MapDetailSheet(
     val barProgress = remember(chrome, fadeStart, fade) { { chrome.pageHeader.progress(fadeStart, fade) } }
 
     val reduced = rememberReducedMotion()
-    val shown by animateFloatAsState(
-        targetValue = if (host.closing) 0f else 1f,
-        animationSpec = if (reduced) snap() else tween(OPEN_MILLIS, easing = IosSpringEasing),
-        label = "detailSheetOpen",
-    )
+    LaunchedEffect(host, host.closing) {
+        host.shown.animateTo(
+            targetValue = if (host.closing) 0f else 1f,
+            animationSpec = if (reduced) snap() else tween(OPEN_MILLIS, easing = IosSpringEasing),
+        )
+    }
+    val shown = host.shown.value
     val close = host.onClose
 
     CompositionLocalProvider(LocalSheetChrome provides chrome, LocalSheetBarProgress provides barProgress) {

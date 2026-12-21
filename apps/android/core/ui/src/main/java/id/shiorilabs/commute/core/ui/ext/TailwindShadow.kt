@@ -169,6 +169,15 @@ fun Modifier.shadowLg(shape: Shape, alpha: Float = 1f): Modifier = boxShadow(sha
 /** `shadow-xl`: 0 20px 25px -5px, and 0 8px 10px -6px, both black/10. */
 fun Modifier.shadowXl(shape: Shape, alpha: Float = 1f): Modifier = boxShadow(shape, ShadowXl, alpha)
 
+/**
+ * `shadow-xl` with its ink at [alpha] and its [shape] read per frame: a floating card settling flat
+ * as it morphs, its corners changing as it goes.
+ */
+fun Modifier.shadowXl(shape: (Size) -> Shape, alpha: () -> Float): Modifier = boxShadow(shape, 1f) {
+    val a = alpha().coerceIn(0f, 1f)
+    ShadowXl.map { ShadowLayer(y = it.y, blur = it.blur, spread = it.spread, ink = it.ink * a) }
+}
+
 /** `shadow-2xl`: 0 25px 50px -12px black/25. */
 fun Modifier.shadow2xl(shape: Shape, alpha: Float = 1f): Modifier = boxShadow(shape, Shadow2xl, alpha)
 

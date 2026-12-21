@@ -62,6 +62,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Spacer
+import kotlin.math.roundToInt
+import id.shiorilabs.commute.feature.journey.presentation.MapChipMorph
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import id.shiorilabs.commute.core.ui.sheet.DockCentre
 import id.shiorilabs.commute.core.ui.motion.IosSpringEasing
 import androidx.compose.runtime.derivedStateOf
@@ -542,6 +547,11 @@ private fun MapWithSheet(
     // opened from it, which holds them there.
     var chipHeightPx by remember { mutableIntStateOf(0) }
     var routeFromChip by remember { mutableStateOf(false) }
+    // A drag up from the chip pulls the sheet itself; the chip stays (unseen) to hold the finger.
+    var chipDragging by remember { mutableStateOf(false) }
+    val chipMorph = remember { MapChipMorph() }
+    // The map's place in the root, for the ghost and the twins it lands on.
+    val mapOrigin = remember { floatArrayOf(0f, 0f) }
     // The streets layer, Experimental "Peta Jalan", picked from the layers button as Google Maps'
     // satellite is, on home's map as on this one. Not while a pair is planned or an end picked:
     // routes are drawn on the artwork.
@@ -646,6 +656,8 @@ private fun MapWithSheet(
             now == null -> {
                 snapshotFlow { sheetState.stop == SheetStop.Hidden && sheetState.isAtStop }.first { it }
                 lastDetail = null
+                // Closed back into the chip, which its ghost has just landed on.
+                routeFromChip = false
             }
 
             !floatsHeader(now, journeyOpen) -> lastDetail = null
@@ -654,6 +666,16 @@ private fun MapWithSheet(
     // Only while the selection itself has gone: a journey opened in OTW's sheet swaps it for the plain one.
     val shownDetail = detail ?: lastDetail?.takeIf { selection == null }
     val routeDocked = mapRoute.fromId != null && mapRoute.toId != null && mapRoute.fromId != mapRoute.toId
+    // The chip turns into the sheet's Dari/Ke box below the peek, while the sheet is up from it:
+    // from the drag's first frame, before the selection has come round, and back into the chip
+    // as the sheet slides away, where the chip then shows again at once (the web's chipInstant).
+    val chipReturning = selection == null && routeFromChip && shownDetail == MapSelection.Route
+    val chipGhosting = chipDragging || chipReturning || (selection == MapSelection.Route && !journeyOpen && routeFromChip)
+    chipMorph.active = { chipDragging || (routeFromChip && !journeyOpen && (selection == MapSelection.Route || (selection == null && shownDetail == MapSelection.Route))) }
+    var chipInstantLatch by remember { mutableStateOf(false) }
+    SideEffect { if (chipReturning) chipInstantLatch = true }
+    LaunchedEffect(mapRoute.fromId, mapRoute.toId) { chipInstantLatch = false }
+    val chipInstant = chipReturning || chipInstantLatch
     LaunchedEffect(routeDocked) { controller.setRouteDocked(routeDocked) }
     val detailHost = remember(sheetState) { MapDetailHost(sheetState) }
     // Set here rather than after: the sheet reads them in this same pass.
@@ -681,6 +703,8 @@ private fun MapWithSheet(
     // on the map rather than in the sheet.
     val showsLine = selection is MapSelection.Line
     LaunchedEffect(selection != null, showsLine, routeSheetFull, mode) {
+        // The chip's drag has the sheet: it lets go where the finger does.
+        if (chipDragging) return@LaunchedEffect
         sheetState.moveTo(
             when {
                 selection == null && home != null -> if (mode == HomeMode.Feed) SheetStop.Hidden else SheetStop.Peek
@@ -691,10 +715,9 @@ private fun MapWithSheet(
         )
     }
     LaunchedEffect(selection) {
-        if (selection != MapSelection.Route) {
-            routeSheetFull = false
-            routeFromChip = false
-        }
+        if (selection != MapSelection.Route) routeSheetFull = false
+        // Gone for something else: no ghost to take back. Gone for nothing, it rides the slide down.
+        if (selection != null && selection != MapSelection.Route) routeFromChip = false
     }
     BackHandler(enabled = selection != null) {
         when {
@@ -906,6 +929,7 @@ private fun MapWithSheet(
                 },
                 onClose = controller::clearSelection,
                 modifier = Modifier.fillMaxSize(),
+                morph = chipMorph,
             )
         }
 
@@ -965,6 +989,35 @@ private fun MapWithSheet(
             }
         }
 
+        // Always there, so the map's place is known before a ghost first needs it.
+        Spacer(
+            Modifier
+                .matchParentSize()
+                .onGloballyPositioned {
+                    val at = it.positionInRoot()
+                    mapOrigin[0] = at.x
+                    mapOrigin[1] = at.y
+                },
+        )
+        // The chip's ghost over the sheet and its header, while it turns into the Dari/Ke box.
+        if ((selection == MapSelection.Route && !journeyOpen) || chipGhosting) {
+            val peekPx = with(LocalDensity.current) { (height.toPx() * Viewport.PEEK_FRACTION.toFloat()).roundToInt().toFloat() }
+            val screenPx = with(LocalDensity.current) { height.toPx() }
+            // Hidden, and so 0, until the sheet has its stops.
+            val sheetTop = { sheetState.offset.takeUnless { it.isNaN() } ?: screenPx }
+            chipMorph.q = { ((screenPx - sheetTop()) / peekPx).coerceIn(0f, 1f) }
+            chipMorph.origin = { Offset(mapOrigin[0], mapOrigin[1]) }
+            chipMorph.peekTop = { mapOrigin[1] + screenPx - peekPx }
+            chipMorph.sheetTop = { mapOrigin[1] + sheetTop() }
+            Box(Modifier.fillMaxSize()) {
+                routeSheet.ChipGhost(
+                    shown = mapRoute.shown?.takeIf { it.fromId == mapRoute.fromId && it.toId == mapRoute.toId }
+                        ?: MapRouteShown(mapRoute.fromId, mapRoute.toId),
+                    morph = chipMorph,
+                )
+            }
+        }
+
         // Full stops short of the status bar, the clock left clear.
         if (shownDetail == null) MapSheet(
             state = sheetState,
@@ -1005,7 +1058,7 @@ private fun MapWithSheet(
             // buttons ride above it, its top edge plus 8 dp, and stay there while the sheet is up
             // from it, so a swipe back down brings them back in place.
             val armed = picking
-            val chipShown = mapRoute.isSet && armed == null && selection == null
+            val chipShown = mapRoute.isSet && armed == null && (selection == null || chipDragging)
             val chipBottom = if (home != null) 12.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 12.dp
             val chipLift = with(density) { chipHeightPx.toDp() } + 8.dp
             val lifted = (chipShown || (routeOpen && routeFromChip)) && chipHeightPx > 0
@@ -1057,8 +1110,36 @@ private fun MapWithSheet(
                         .then(riseAboveSheet)
                         .padding(start = 12.dp, end = 12.dp, bottom = chipBottom)
                         .fillMaxWidth()
-                        .chromeEnter(2)
-                        .onSizeChanged { chipHeightPx = it.height },
+                        .then(if (chipInstant) Modifier else Modifier.chromeEnter(2))
+                        .onSizeChanged { chipHeightPx = it.height }
+                        .graphicsLayer { alpha = if (chipDragging || chipReturning) 0f else 1f },
+                    morph = chipMorph,
+                    // "Lihat rute" at the peek, on purpose unlike the web's full: the route and the
+                    // first options together, the map still in view.
+                    onSeeRoute = {
+                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                        routeSheetFull = false
+                        routeFromChip = true
+                        controller.openRouteSheet()
+                    },
+                    // Opens at the peek under the finger, the sheet following it from there.
+                    onDragStart = {
+                        chipDragging = true
+                        routeSheetFull = false
+                        routeFromChip = true
+                        controller.openRouteSheet()
+                    },
+                    onDragMove = { risen ->
+                        if (sheetState.hasAnchors) sheetState.drag(sheetHeightPx - risen - sheetState.offset)
+                    },
+                    onDragEnd = { velocity ->
+                        chipDragging = false
+                        if (sheetState.hasAnchors) {
+                            sheetState.settle(velocity, with(density) { FLICK_VELOCITY.toPx() }, with(density) { COMMIT_DISTANCE.toPx() })
+                        } else {
+                            sheetState.moveTo(SheetStop.Peek)
+                        }
+                    },
                 )
             }
             Row(

@@ -366,6 +366,27 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
     as they were before the PR; the PR's release rules are listed, not grafted on.
   - Camera: `Viewport.insetTop` (the header) as `map-clamp-transform`'s `insetT`; bottom =
     peek + 8 dp dock reserve (`surfaceInset`).
+- **P7b outcome (done, checked on the S23):** the fare chip, the OTW sheet on the floating host,
+  and the chip's morph into it. Notes:
+  - `MapFareChipBody` is the web's `ChipBody`. The map's corner buttons sit above the chip, and
+    stay there while the sheet is up from it. With no pair, the "OTW" pill opens the sheet at
+    its peek.
+  - The OTW sheet calls `DetailSheetHost.Sheet(pageMode = false)` with the route's run of line
+    colours (or the brand's). Its header is "OTW", with save and share fading in at 2p − 1, and
+    the close. With a pair, save and share dock above it. An empty pair shows `OtwShortcuts`
+    (settling #51). Opening a journey swaps in the plain sheet (#70).
+  - Tinted boxes (`data-tinted-boxes`): `LocalTintedBoxes` makes the palette's stone/slate
+    shades and journey's see-through stone shades black at the web's alphas.
+  - The corner knocks out (opacity 0, scale 0.9, 200 ms) once the dock pills' top, or the
+    sheet's top without them, passes the corner's foot.
+  - The morph (`MapChipMorph`):
+    - below the peek, `MapFareChipGhost` moves the chip's card and names onto the folded box
+      (`chipTwin`) by q = height / peek, landing where the box sits at the peek; the box takes
+      over at q > 0.9995;
+    - it also runs back into the chip as the sheet closes, and the chip then shows at once;
+    - a drag up from the chip (8 dp) pulls the sheet and settles it as the sheet's own drag.
+  - The floating header (every map sheet) now fades and drops in over 300 ms as a sheet opens,
+    as the web's `starting:` styles do.
 
 ### P8 · Sweep
 
@@ -607,3 +628,7 @@ decision here.
 73. **No first-frame skeleton (P7b).** The web's map fare sheet shows a
     `h-32` pulse until its body is ready (a first-frame deferral). Android's
     body is ready at once, so the skeleton is left out.
+74. **"Lihat rute" opens at the peek (P7b, user's call).** On the web the
+    chip's every tap opens the OTW sheet full. On Android its "Lihat rute"
+    button opens it at the peek (the rest of the card still opens it full), a
+    deliberate drift the user asked for.

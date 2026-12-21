@@ -48,9 +48,30 @@ interface MapRouteSheet {
         onTripStarted: () -> Unit,
         onClose: () -> Unit,
         modifier: Modifier,
+        morph: MapChipMorph? = null,
     )
 
-    /** The route folded away, the web's fare chip: "From → To" and [shown]'s fare. */
+    /**
+     * The route folded away, the web's fare chip: "From → To" and [shown]'s fare. A drag up on it
+     * pulls the sheet: [onDragStart] once it is one, [onDragMove] with how far the finger has come
+     * up from where it went down, [onDragEnd] with its speed in pixels a second (up negative).
+     * [onSeeRoute] is its "Lihat rute" button, [onOpen] the rest of the card. As
+     * it opens the sheet, either way, it leaves its rects in [morph].
+     */
     @Composable
-    fun Chip(shown: MapRouteShown, onOpen: () -> Unit, onClear: () -> Unit, modifier: Modifier)
+    fun Chip(
+        shown: MapRouteShown,
+        onOpen: () -> Unit,
+        onClear: () -> Unit,
+        modifier: Modifier,
+        morph: MapChipMorph? = null,
+        onSeeRoute: () -> Unit = onOpen,
+        onDragStart: () -> Unit = {},
+        onDragMove: (risenPx: Float) -> Unit = {},
+        onDragEnd: (velocity: Float) -> Unit = {},
+    )
+
+    /** The chip's ghost, over everything, while [morph] has it standing in for the box. */
+    @Composable
+    fun ChipGhost(shown: MapRouteShown, morph: MapChipMorph)
 }

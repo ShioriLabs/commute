@@ -25,6 +25,22 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlin.math.abs
+import java.time.Instant
+import id.shiorilabs.commute.feature.station.domain.LineInfo
+import id.shiorilabs.commute.feature.journey.presentation.components.MapFareChipGhost
+import id.shiorilabs.commute.feature.journey.domain.JourneyCriteria
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import id.shiorilabs.commute.feature.journey.presentation.components.OtwShortcuts
 import id.shiorilabs.commute.feature.journey.domain.rides
 import id.shiorilabs.commute.feature.journey.domain.journeyKey
@@ -110,6 +126,7 @@ class MapRouteSheetImpl @Inject constructor(private val cardFareCheck: CardFareC
         onTripStarted: () -> Unit,
         onClose: () -> Unit,
         modifier: Modifier,
+        morph: MapChipMorph?,
     ) {
         val viewModel = hiltViewModel<JourneyViewModel, JourneyViewModel.Factory>(
             key = MAP_ROUTE_KEY,
@@ -133,7 +150,9 @@ class MapRouteSheetImpl @Inject constructor(private val cardFareCheck: CardFareC
             LaunchedEffect(reported) { shown(reported) }
             val host = LocalDetailSheetHost.current
             if (host != null) {
-                OtwSheet(host, viewModel, state, first, onOpenJourney, onPickOnMap)
+                CompositionLocalProvider(LocalChipMorph provides morph) {
+                    OtwSheet(host, viewModel, state, first, onOpenJourney, onPickOnMap)
+                }
             } else {
                 PlannerPage(
                     viewModel = viewModel,
@@ -390,7 +409,131 @@ class MapRouteSheetImpl @Inject constructor(private val cardFareCheck: CardFareC
     }
 
     @Composable
-    override fun Chip(shown: MapRouteShown, onOpen: () -> Unit, onClear: () -> Unit, modifier: Modifier) {
+    override fun Chip(
+        shown: MapRouteShown,
+        onOpen: () -> Unit,
+        onClear: () -> Unit,
+        modifier: Modifier,
+        morph: MapChipMorph?,
+        onSeeRoute: () -> Unit,
+        onDragStart: () -> Unit,
+        onDragMove: (risenPx: Float) -> Unit,
+        onDragEnd: (velocity: Float) -> Unit,
+    ) {
+        val chip = chipInputs(shown)
+        val shape = RoundedCornerShape(24.dp)
+        // Where the card, its names and its X stand, for the ghost and for where a drag starts.
+        val rects = remember { ChipRects() }
+        val leave = {
+            morph?.chipCard = rects.card
+            morph?.chipPair = rects.pair
+        }
+        val opened = {
+            leave()
+            onOpen()
+        }
+        val seeRoute = {
+            leave()
+            onSeeRoute()
+        }
+        val start by rememberUpdatedState(onDragStart)
+        val move by rememberUpdatedState(onDragMove)
+        val end by rememberUpdatedState(onDragEnd)
+        // bg-white rounded-3xl shadow-xl overflow-hidden
+        Box(
+            modifier
+                .onGloballyPositioned { rects.card = it.rootRect() }
+                .pointerInput(Unit) {
+                    val slop = DRAG_START.toPx()
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val card = rects.card
+                        val clear = rects.clear
+                        if (card != null && clear != null && clear.contains(card.topLeft + down.position)) return@awaitEachGesture
+                        val tracker = VelocityTracker()
+                        tracker.addPosition(down.uptimeMillis, down.position)
+                        var active = false
+                        try {
+                            while (true) {
+                                val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                                tracker.addPosition(change.uptimeMillis, change.position)
+                                val dy = change.position.y - down.position.y
+                                if (!change.pressed) {
+                                    if (active) {
+                                        change.consume()
+                                        active = false
+                                        end(tracker.calculateVelocity().y)
+                                    }
+                                    break
+                                }
+                                if (!active) {
+                                    if (dy < -slop) {
+                                        active = true
+                                        change.consume()
+                                        leave()
+                                        start()
+                                        move(-dy)
+                                    } else if (abs(dy) > slop) {
+                                        break
+                                    }
+                                } else {
+                                    change.consume()
+                                    move(-dy)
+                                }
+                            }
+                        } finally {
+                            if (active) end(0f)
+                        }
+                    }
+                }
+                .shadowXl(shape)
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surfaceContainerLowest),
+        ) {
+            MapFareChipBody(
+                fromName = chip.fromName,
+                toName = chip.toName,
+                journey = chip.journey,
+                lines = chip.lines,
+                isLoading = chip.isLoading,
+                hasError = chip.hasError,
+                now = chip.now,
+                onOpen = opened,
+                onSeeRoute = seeRoute,
+                onClear = onClear,
+                pairModifier = Modifier.onGloballyPositioned { rects.pair = it.rootRect() },
+                clearModifier = Modifier.onGloballyPositioned { rects.clear = it.rootRect() },
+            )
+        }
+    }
+
+    @Composable
+    override fun ChipGhost(shown: MapRouteShown, morph: MapChipMorph) {
+        val showing by remember(morph) { derivedStateOf { morph.morphing() } }
+        if (!showing) return
+        val chip = chipInputs(shown)
+        Box(
+            Modifier
+                .fillMaxSize()
+                .clearAndSetSemantics {},
+        ) {
+            MapFareChipGhost(
+                morph = morph,
+                fromName = chip.fromName,
+                toName = chip.toName,
+                journey = chip.journey,
+                lines = chip.lines,
+                isLoading = chip.isLoading,
+                hasError = chip.hasError,
+                now = chip.now,
+                criteria = chip.criteria,
+            )
+        }
+    }
+
+    /** What the chip and its ghost show: the planner's own answer, as the sheet's. */
+    @Composable
+    private fun chipInputs(shown: MapRouteShown): ChipInputs {
         // The planner's own, as the sheet's: its line dictionary and whether its answer is in.
         val viewModel = hiltViewModel<JourneyViewModel, JourneyViewModel.Factory>(
             key = MAP_ROUTE_KEY,
@@ -402,27 +545,43 @@ class MapRouteSheetImpl @Inject constructor(private val cardFareCheck: CardFareC
         val trip = state.trip
         val current = answeredPair == state.pair
         val first = (trip as? TripState.Loaded)?.answer?.journeys?.firstOrNull()?.takeIf { current }
-        val shape = RoundedCornerShape(24.dp)
-        // bg-white rounded-3xl shadow-xl overflow-hidden
-        Box(
-            modifier
-                .shadowXl(shape)
-                .clip(shape)
-                .background(MaterialTheme.colorScheme.surfaceContainerLowest),
-        ) {
-            MapFareChipBody(
-                fromName = shown.fromName ?: state.origin?.name,
-                toName = shown.toName ?: state.destination?.name,
-                journey = shown.journey ?: first,
-                lines = state.lines,
-                isLoading = trip is TripState.Loading || (trip is TripState.Loaded && !current),
-                hasError = trip !is TripState.Idle && trip !is TripState.Loading && trip !is TripState.Loaded,
-                now = rememberJakartaNow().atZone(JAKARTA).toInstant(),
-                onOpen = onOpen,
-                onClear = onClear,
-            )
-        }
+        return ChipInputs(
+            fromName = shown.fromName ?: state.origin?.name,
+            toName = shown.toName ?: state.destination?.name,
+            journey = shown.journey ?: first,
+            lines = state.lines,
+            isLoading = trip is TripState.Loading || (trip is TripState.Loaded && !current),
+            hasError = trip !is TripState.Idle && trip !is TripState.Loading && trip !is TripState.Loaded,
+            now = rememberJakartaNow().atZone(JAKARTA).toInstant(),
+            criteria = state.criteria,
+        )
     }
+}
+
+/** How far up a press must go before it drags the sheet: the web's DRAG_START_PX. */
+private val DRAG_START = 8.dp
+
+private class ChipRects {
+    var card: Rect? = null
+    var pair: Rect? = null
+    var clear: Rect? = null
+}
+
+private class ChipInputs(
+    val fromName: String?,
+    val toName: String?,
+    val journey: Journey?,
+    val lines: Map<String, LineInfo>,
+    val isLoading: Boolean,
+    val hasError: Boolean,
+    val now: Instant,
+    val criteria: JourneyCriteria,
+)
+
+/** Where this stands in the root, unclipped. */
+private fun LayoutCoordinates.rootRect(): Rect {
+    val at = positionInRoot()
+    return Rect(at, androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat()))
 }
 
 /** Keep in step with the brand colour: the OTW sheet's tint until a route is drawn. */

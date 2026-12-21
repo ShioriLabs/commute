@@ -115,6 +115,10 @@ internal class MapSheetState(
         return anchored.dispatchRawDelta(delta)
     }
 
+    /** Whether the sheet has its stops yet, and so can be dragged. */
+    val hasAnchors: Boolean
+        get() = anchored.anchors.size > 0 && !anchored.offset.isNaN()
+
     /** Whether the sheet stands at one of its stops rather than somewhere between. */
     val isAtStop: Boolean
         get() {
@@ -267,7 +271,7 @@ private val SettleSpring = spring(dampingRatio = 1f, stiffness = 700f, visibilit
 private const val AT_STOP_PX = 0.5f
 
 /** A release faster than this, a second, is a flick to the next stop: Material's figure. */
-private val FLICK_VELOCITY = 125.dp
+internal val FLICK_VELOCITY = 125.dp
 
 /** A slow release this far past where the drag started goes on to the next stop: Material's. */
-private val COMMIT_DISTANCE = 56.dp
+internal val COMMIT_DISTANCE = 56.dp

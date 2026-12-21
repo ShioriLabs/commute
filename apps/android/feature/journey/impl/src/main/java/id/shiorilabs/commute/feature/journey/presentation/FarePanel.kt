@@ -41,6 +41,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -224,10 +229,12 @@ private fun accentOf(state: JourneyUiState): Color {
 @Composable
 private fun FoldedPair(state: JourneyUiState, now: Instant, accent: Color, onOpen: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
+    val morph = LocalChipMorph.current
     // mt-4 w-full flex items-start gap-3 rounded-xl border-2 bg-stone-100/80 px-4 py-3
     Row(
         modifier = Modifier
             .padding(top = 16.dp)
+            .chipTwin(morph, card = true)
             .fillMaxWidth()
             .clip(shape)
             .background(Stone100)
@@ -236,7 +243,11 @@ private fun FoldedPair(state: JourneyUiState, now: Instant, accent: Color, onOpe
             .padding(horizontal = 18.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .chipTwin(morph, card = false),
+        ) {
             FoldedPairNames(
                 from = state.origin?.name.orEmpty(),
                 to = state.destination?.name.orEmpty(),
@@ -253,6 +264,30 @@ private fun FoldedPair(state: JourneyUiState, now: Instant, accent: Color, onOpe
             tint = Slate500,
         )
     }
+}
+
+/** The map's chip morph, when this panel is the OTW sheet's on the map. */
+internal val LocalChipMorph = staticCompositionLocalOf<MapChipMorph?> { null }
+
+/**
+ * The folded box ([card]) or its names as the chip's ghost's landing (the web's `data-open-twin`):
+ * where it stands down from the sheet's top, taken below the peek, where the body doesn't move
+ * against the sheet. The box stays hidden while the ghost stands in for it.
+ */
+private fun Modifier.chipTwin(morph: MapChipMorph?, card: Boolean): Modifier {
+    if (morph == null) return this
+    val measured = onGloballyPositioned { coordinates ->
+        if (morph.q() >= CHIP_HANDOVER_Q) return@onGloballyPositioned
+        val at = coordinates.positionInRoot()
+        val top = at.y - morph.sheetTop()
+        val rect = Rect(at.x, top, at.x + coordinates.size.width, top + coordinates.size.height)
+        if (card) {
+            if (morph.twinCard != rect) morph.twinCard = rect
+        } else if (morph.twinPair != rect) {
+            morph.twinPair = rect
+        }
+    }
+    return if (card) measured.graphicsLayer { alpha = if (morph.morphing()) 0f else 1f } else measured
 }
 
 /** The empty pair's hint: the web's `PickBothHint`. */
