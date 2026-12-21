@@ -6,6 +6,8 @@ import { fetcher } from 'utils/fetcher'
 import EmptyState from '~/components/empty-state'
 import LineStrip from '~/components/line-strip'
 import { useNetworkStatus } from '~/hooks/network'
+import { lineSummary, lineTitle } from '~/components/line-strip/summary'
+import { LineStripSkeleton } from './skeletons'
 
 /*
  * A line's stop list, rendered inside a surface rather than on its own page.
@@ -33,6 +35,8 @@ export interface LineHeader {
   operator: string | null
   /** The operator's display name, shown under the line's as on its own page. */
   operatorName: string | null
+  // "Jakarta Kota – Bogor"
+  summary: string | null
 }
 
 /*
@@ -50,13 +54,22 @@ export function useLineHeader(operator: string, code: string): { header: LineHea
   return {
     header: {
       isLoading: line.isLoading,
-      name: detail?.line.name ?? null,
+      name: detail ? lineTitle(detail.operator.code, detail.line) : null,
       colorCode: detail?.line.colorCode ?? null,
       lineCode: detail?.line.lineCode ?? null,
       operator: detail?.operator.code ?? null,
-      operatorName: detail?.operator.name ?? null
+      operatorName: detail?.operator.name ?? null,
+      summary: detail ? lineSummary(detail) : null
     }
   }
+}
+
+// A line's colour, or null while loading or when there's no line (SWR dedupes
+// with the header's own read).
+export function useLineColour(operator: string | null | undefined, code: string | null | undefined): string | null {
+  const url = operator && code ? lineUrl(operator, code) : null
+  const line = useSWR<StandardResponse<LineDetail>>(url, fetcher, swrConfig)
+  return line.data?.data?.line.colorCode ?? null
 }
 
 interface LineContentProps {
@@ -72,8 +85,8 @@ const LineContent = memo(function LineContent({ operator, code }: LineContentPro
 
   if (isLoading) {
     return (
-      <div className="px-4 pt-4 flex flex-col gap-2 max-w-3xl mx-auto">
-        <div className="animate-pulse w-full h-32 bg-slate-200 rounded-lg" />
+      <div className="max-w-3xl mx-auto px-4 py-6 pb-12">
+        <LineStripSkeleton />
       </div>
     )
   }

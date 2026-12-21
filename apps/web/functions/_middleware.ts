@@ -1,3 +1,4 @@
+import { matchTrap, trapResponse } from '@commute/constants'
 import type { CompactGroupedTimetable, Hub, Line, LineDetail, OperatorWithLines, Station } from '@commute/schemas'
 import {
   FARE_PAGE_DESCRIPTION,
@@ -687,6 +688,10 @@ export const onRequest: PagesFunction<Env> = async (ctx) => {
       ? assetNotFound()
       : res
   }
+
+  // Scanner probes get a fake page and a rickroll, never the SPA shell.
+  const trap = matchTrap(url.pathname)
+  if (trap) return trapResponse(trap, request.method)
 
   // Sitemap is served for every UA, built from the API and edge-cached.
   if (url.pathname === '/sitemap.xml') {

@@ -7,7 +7,6 @@ import { useReducedMotion } from '~/hooks/reduced-motion'
 interface Props {
   // URL swapped in with pushState while the sheet is open ('/search', '/fare', …)
   url: string
-  ariaLabel: string
   // Button face: bold first line, rest of the label, and the icon in the
   // bottom-right circle (pass sizing classes on the icon, e.g. "w-12 h-12").
   title: string
@@ -32,7 +31,7 @@ interface Props {
 // navigation.
 
 // Card face (and the tint that stands in for it during the morph).
-const ACCENT_BG = 'bg-[#F55875]'
+const ACCENT_BG = 'bg-brand'
 
 // Timing for the morph. Derived from one another rather than restated, and fed
 // to the elements as custom properties, because the relationships between them
@@ -95,7 +94,7 @@ const LEAVE_FALLBACK_MS = 2500
 // mine?" has to be answerable — see runPendingBack.
 let sheetEntrySeq = 0
 
-export default function SheetButton({ url, ariaLabel, title, subtitle, icon, className, accent = false, children }: Props) {
+export default function SheetButton({ url, title, subtitle, icon, className, accent = false, children }: Props) {
   const [isOpen, setIsOpen] = useState(false)
   const reducedMotion = useReducedMotion()
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -336,10 +335,9 @@ export default function SheetButton({ url, ariaLabel, title, subtitle, icon, cla
         type="button"
         className={clsx(
           'p-4 rounded-xl shadow-2xs w-screen h-screen max-w-42 max-h-32 border-2 flex flex-col relative overflow-clip select-none text-left cursor-pointer scale-100 lg:hover:scale-105 transition-transform transform-gpu ease-in-out shrink-0',
-          accent ? clsx(ACCENT_BG, 'text-white border-[#F55875]') : 'bg-white border-rose-50',
+          accent ? clsx(ACCENT_BG, 'text-white border-brand') : 'bg-white border-rose-50',
           className
         )}
-        aria-label={ariaLabel}
         onClick={handleOpen}
         ref={buttonRef}
       >

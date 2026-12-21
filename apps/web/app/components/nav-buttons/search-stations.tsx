@@ -29,7 +29,6 @@ export default function SearchStationsButton({ className }: Props) {
   return (
     <SheetButton
       url="/search"
-      ariaLabel="Cari stasiun, rute, dan tarif"
       title="Mau ke mana?"
       subtitle={(
         <>

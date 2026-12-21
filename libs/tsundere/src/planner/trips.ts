@@ -88,6 +88,22 @@ export interface TripPattern {
  * because it is what makes the binary search valid at stops other than the
  * first; a feed with overtaking would need a per-stop index instead.
  */
+/**
+ * A vehicle that changes trip number mid-run and carries on: trip `fromTripId`
+ * reaches `stationId` and leaves it again as `toTripId`, with the same riders
+ * on board (KCI Full Racket trains at Kampung Bandan). Opaque ids, like Trip.id.
+ */
+export interface TripContinuation {
+  fromTripId: string
+  stationId: string
+  toTripId: string
+}
+
+/** A trip joined across a continuation, built per leg; see departures.ts throughPattern. */
+export interface ThroughTrip extends Trip {
+  continuesAs: { stationId: string, tripId: string }
+}
+
 export interface IndexedPattern extends TripPattern {
   /** Position of each station in `stationIds`, for O(1) "does this pattern serve X". */
   readonly stopIndex: ReadonlyMap<string, number>
@@ -108,6 +124,12 @@ export interface TripIndex {
   /** Patterns run by a line, for filtering a scan to lines a rider may board. */
   readonly byLine: ReadonlyMap<string, readonly IndexedPattern[]>
   readonly tripCount: number
+  /** Continuations by the trip that hands over. Empty when none were loaded. */
+  readonly continuations: ReadonlyMap<string, { stationId: string, toTripId: string }>
+  /** Stations where some continuation hands over, to skip the join on every other leg. */
+  readonly continuationStations: ReadonlySet<string>
+  /** Where each continuation's receiving trip runs, by its id. */
+  readonly continuationTargets: ReadonlyMap<string, readonly { pattern: IndexedPattern, trip: Trip }[]>
 }
 
 /**
@@ -118,7 +140,7 @@ export interface TripIndex {
  * start. What is dropped is a pattern that cannot be scanned at all — fewer
  * than two stops, or a trip whose times do not line up with the stops.
  */
-export function buildTripIndex(patterns: readonly TripPattern[]): TripIndex {
+export function buildTripIndex(patterns: readonly TripPattern[], continuationList: readonly TripContinuation[] = []): TripIndex {
   const indexed: IndexedPattern[] = []
   let tripCount = 0
 
@@ -168,7 +190,29 @@ export function buildTripIndex(patterns: readonly TripPattern[]): TripIndex {
     else byLine.set(pattern.lineCode, [pattern])
   }
 
-  return { patterns: indexed, byStop, byLine, tripCount }
+  const continuations = new Map(continuationList.map(c => [c.fromTripId, { stationId: c.stationId, toTripId: c.toTripId }]))
+  const wanted = new Set(continuationList.map(c => c.toTripId))
+  const continuationTargets = new Map<string, { pattern: IndexedPattern, trip: Trip }[]>()
+  if (wanted.size > 0) {
+    for (const pattern of indexed) {
+      for (const trip of pattern.trips) {
+        if (!wanted.has(trip.id)) continue
+        const bucket = continuationTargets.get(trip.id)
+        if (bucket) bucket.push({ pattern, trip })
+        else continuationTargets.set(trip.id, [{ pattern, trip }])
+      }
+    }
+  }
+
+  return {
+    patterns: indexed,
+    byStop,
+    byLine,
+    tripCount,
+    continuations,
+    continuationStations: new Set(continuationList.map(c => c.stationId)),
+    continuationTargets
+  }
 }
 
 /**

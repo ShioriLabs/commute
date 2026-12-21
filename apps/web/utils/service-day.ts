@@ -88,10 +88,23 @@ export function servicePosition(minute: number, start: number): number {
   return ((minute - start) % DAY_MINUTES + DAY_MINUTES) % DAY_MINUTES
 }
 
-/** The last `n` departures of the service day, earliest first. */
+/*
+ * The last `n` departures of the service day, earliest first, one per minute.
+ *
+ * Two departures to the same destination in the same minute are, to a rider,
+ * one departure: a duplicated row in the timetable, or two trains nobody could
+ * tell apart on the board. Kept once, so the list shows `n` distinct times
+ * instead of "22.25 22.25", and the minute can key the row.
+ */
 export function lastDepartures(schedules: readonly CompactSchedule[], start: number, n = 3): CompactSchedule[] {
+  const seen = new Set<number>()
   return [...schedules]
     .sort((a, b) => servicePosition(a[1], start) - servicePosition(b[1], start))
+    .filter((schedule) => {
+      if (seen.has(schedule[1])) return false
+      seen.add(schedule[1])
+      return true
+    })
     .slice(-n)
 }
 

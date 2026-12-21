@@ -211,3 +211,22 @@ describe('buildFareBody', () => {
     expect(html).not.toContain('<b>')
   })
 })
+
+describe('scanner honeypot', () => {
+  it('answers a probe path before the SPA shell, and leaves real paths alone', async () => {
+    const { onRequest } = await import('./_middleware')
+    const ctx = (path: string) => ({
+      request: new Request(`https://commute.shiorilabs.id${path}`),
+      next: async () => new Response('shell'),
+      env: {},
+      waitUntil: () => {}
+    }) as unknown as Parameters<typeof onRequest>[0]
+
+    const trap = await onRequest(ctx('/wp-admin'))
+    expect(trap.status).toBe(200)
+    expect(await trap.text()).toContain('dQw4w9WgXcQ')
+
+    const real = await onRequest(ctx('/settings'))
+    expect(await real.text()).toBe('shell')
+  })
+})

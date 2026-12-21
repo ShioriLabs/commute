@@ -70,3 +70,13 @@ Add same-line changes as a **per-request pass after the search** (approach A bel
 - **A hint on the direct card** ("lebih cepat kalau ganti di Cakung") instead of its own card. Rejected by the user in favour of a separate card.
 - **Making the split the default answer.** Rejected: it pushes a change onto riders who would rather sit through.
 - **Always showing both ways round a loop, like JR East.** Rejected: on line C the long way can be an hour or more plus a change, and it mostly clutters the list. The 20 min window keeps the real choices, such as Senen versus Manggarai.
+
+## Addendum (2026-12-06): through-running is not a change
+
+Full Racket trains (55xx, 60xx) change number at Kampung Bandan and run on as N+1. KAI Commuter announced the rule on 2025-04-04, and the timetable trace matches it. The planner now treats N plus N+1 as **one ride leg**, not a split.
+
+- **Engine:** `loadGraph({ continuations })` puts the hand-overs into the trip index. `candidatePatterns` (in `departures.ts`) also returns a one-off pattern over the leg's own stops, joining N and N+1. Building it per leg avoids loops that repeat a station. No change time is charged. The leg keeps N's trip id, uses N+1's headsign, and carries `continuesAs`. `bestRideSplit` never offers a continuation pair as a change.
+- **API:** `buildContinuations` (`apps/api/src/utils/continuations.ts`) derives the list from `TRIP_PATTERNS` and `THROUGH_RUNNING`. On 2026-12-06 it found 79 hand-overs (45 of them 55xx, 34 of them 60xx). The wire leg gets `continuesAs: { tripId, station }`.
+- **Web:** the fare card shows "Ganti nomor di Kp. Bandan, tetap di kereta". The new number is left out, because picking a later train in the departure picker would make it stale.
+- **Measured:** Rajawali to Duri at 07:00 was 6011, then a change to 5038, arriving 07:47. It is now 6011 running on as 6012, arriving 07:32.
+- **Open: Android.** Trip mode tracks the train by `tripId` (N). After Kampung Bandan the live train is N+1, so it should follow `continuesAs`.

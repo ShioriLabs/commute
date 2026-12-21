@@ -13,7 +13,7 @@ import {
   TramIcon
 } from '@phosphor-icons/react'
 import clsx from 'clsx'
-import LineRoundel from '~/components/line-roundel'
+import { StationRoundels } from '~/components/station-roundels'
 import { useLines } from '~/hooks/use-lines'
 import { sortLineKeysForDisplay } from '~/utils/lines'
 import {
@@ -112,9 +112,14 @@ export function useHubSelection(hub: Hub | null, initialMemberId?: string | null
   return { member, sides, multiOperator, selectOperator, selectMember }
 }
 
-function OperatorTile({ member, selected, onSelect }: { member: HubMember, selected: boolean, onSelect: () => void }) {
+/** The mode icon for a member: airport rail gets its own train. */
+export function memberVehicleIcon(member: HubMember): typeof BusIcon {
   const mode = OPERATORS[member.operator as keyof typeof OPERATORS]?.mode as string | undefined
-  const Vehicle = isAirportRail(member) ? TrainRegionalIcon : MODE_ICON[mode ?? ''] ?? TrainIcon
+  return isAirportRail(member) ? TrainRegionalIcon : MODE_ICON[mode ?? ''] ?? TrainIcon
+}
+
+function OperatorTile({ member, selected, onSelect }: { member: HubMember, selected: boolean, onSelect: () => void }) {
+  const Vehicle = memberVehicleIcon(member)
   const heading = headingOf(member)
   const Arrow = heading ? ARROW[heading] : null
   return (
@@ -126,7 +131,7 @@ function OperatorTile({ member, selected, onSelect }: { member: HubMember, selec
       onClick={onSelect}
       className={clsx(
         'relative min-w-12 h-12 px-1.5 shrink-0 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors',
-        selected ? 'bg-gray-900 text-white' : 'bg-slate-100 text-gray-400'
+        selected ? 'bg-gray-900 text-white' : 'bg-slate-100 text-gray-600'
       )}
     >
       <Vehicle weight="fill" className="w-5 h-5" />
@@ -143,7 +148,7 @@ function OperatorTile({ member, selected, onSelect }: { member: HubMember, selec
 function HubTitle({ name, as: Heading }: { name: string, as: 'h1' | 'h2' }) {
   const parts = splitKeepTogether(name)
   return (
-    <Heading className="font-bold text-xl leading-tight min-w-0">
+    <Heading className="floating-name-ink font-bold text-xl leading-tight min-w-0">
       {parts
         ? (
             <>
@@ -203,7 +208,7 @@ function DirectionPill({ member, selected, onSelect }: { member: HubMember, sele
       className={clsx(
         'inline-flex items-center gap-1 rounded-full py-0.5 text-sm font-bold cursor-pointer transition-colors',
         trailing ? 'pl-2.5 pr-0.5' : 'pl-0.5 pr-2.5',
-        selected ? 'bg-amber-400 text-gray-900' : 'bg-slate-100 text-gray-500'
+        selected ? 'bg-amber-400 text-gray-900' : 'bg-slate-100 text-gray-600'
       )}
     >
       {!trailing && badge}
@@ -229,16 +234,29 @@ export function HubMemberSummary({ selection }: { selection: HubSelection }) {
           ))}
         </div>
       )}
-      {member.lines.length > 0 && (
-        <ul className="flex flex-row gap-1 flex-wrap">
-          {resolveLines(sortLineKeysForDisplay(member.lines, member.operator)).map(line => (
-            <li key={line.lineCode}>
-              <LineRoundel size="SM" code={line.lineCode} color={line.colorCode} operator={member.operator} />
-              <span className="sr-only">{line.name}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <StationRoundels lines={resolveLines(sortLineKeysForDisplay(member.lines, member.operator))} operator={member.operator} size="SM" />
     </div>
+  )
+}
+
+/** Before the X in a hub's compact bar: the shown side's lines, or one mode icon per operator for a member list. */
+export function HubCompactExtra({ hub, selection }: { hub: Hub | null, selection: HubSelection | null }) {
+  const { lines: resolveLines } = useLines()
+  if (selection) {
+    const { member } = selection
+    return <StationRoundels lines={resolveLines(sortLineKeysForDisplay(member.lines, member.operator))} operator={member.operator} size="SM" />
+  }
+  if (!hub) return null
+  return (
+    <span className="flex gap-1 shrink-0">
+      {groupByOperator(hub.members).map((group) => {
+        const Vehicle = memberVehicleIcon(group.members[0]!)
+        return (
+          <span key={group.operator} className="w-6 h-6 rounded-md bg-slate-100 text-slate-600 flex items-center justify-center">
+            <Vehicle weight="fill" className="w-4 h-4" />
+          </span>
+        )
+      })}
+    </span>
   )
 }

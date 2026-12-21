@@ -18,7 +18,11 @@ export const LineStationSchema = v.pipe(
     ),
     otherLines: v.pipe(
       v.array(LineKeySchema),
-      v.description('Lin lain dari operator yang SAMA yang berhenti di sini, berupa line key. Lin yang sedang dibuka tidak termasuk. Sambungan lintas operator ada di transfer stasiunnya.')
+      v.description('Lin lain dari operator yang SAMA yang berhenti di sini, berupa line key. Lin yang sedang dibuka tidak termasuk.')
+    ),
+    transferLines: v.pipe(
+      v.array(LineKeySchema),
+      v.description('Lin operator LAIN yang bisa dicapai lewat transfer dari stasiun ini, berupa line key. Detail jalannya ada di transfer stasiunnya.')
     )
   }),
   v.title('LineStation'),

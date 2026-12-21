@@ -18,17 +18,14 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
 }
 
 /*
- * The same methods, short enough to sit in a chip segment.
- *
- * "Kartu Uang Elektronik" is four words for the thing everyone calls a kartu;
- * KUE is what fits beside two other settings on one row and is how the card is
- * spoken about anyway. The long forms stay above for the sheet, where a rider
- * is choosing rather than checking.
+ * The same methods, short enough to sit in a chip segment. KUE is how the card
+ * is spoken about anyway. Never shorten QRIS Tap to "QRIS": that is the QR code,
+ * a different thing at the gate.
  */
 export const PAYMENT_METHOD_SHORT_LABELS: Record<PaymentMethod, string> = {
   STORED_VALUE: 'KUE',
   JAKLINGKO: 'JakLingko',
-  QRIS_TAP: 'QRIS'
+  QRIS_TAP: 'QRIS Tap'
 }
 
 /*

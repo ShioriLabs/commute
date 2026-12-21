@@ -12,7 +12,7 @@
  *      ids referenced by those elements.
  *   5. Emit manifest.json describing the tile layout.
  *
- * Run: pnpm build:map-tiles
+ * Run: pnpm map:update "<edition>.pdf" (or MAP_PDF=... MAP_VERSION=... pnpm build:map-tiles)
  */
 
 import { execFileSync } from 'node:child_process'
@@ -27,18 +27,13 @@ import { stampServiceWorker } from './stamp-service-worker'
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
 const WEB_ROOT = path.resolve(SCRIPT_DIR, '..')
 const REPO_ROOT = path.resolve(WEB_ROOT, '..', '..')
-/*
- * Source artwork and the edition it represents. Overridable so a new FDTJ
- * release can be rendered without editing this file, and so an unreleased
- * edition can be built from a gitignored path:
- *   MAP_PDF=scratch/fdtj/2026-08.pdf MAP_VERSION=2026-08 pnpm build:map-tiles
- * VERSION is what the manifest and the tile URLs carry, so it must change
- * whenever the artwork does — the rasters are served immutable.
- */
-const PDF_PATH = process.env.MAP_PDF
-  ? path.resolve(REPO_ROOT, process.env.MAP_PDF)
-  : path.join(REPO_ROOT, '2026-12 Peta Integrasi Jakarta FDTJ Web.pdf')
-const VERSION = process.env.MAP_VERSION ?? '2026-12'
+// No defaults: a stale default silently rebuilt an old edition twice. Normally run via `pnpm map:update`.
+// VERSION is what the manifest and tile URLs carry; the rasters are served immutable.
+if (!process.env.MAP_PDF || !process.env.MAP_VERSION) {
+  throw new Error('MAP_PDF and MAP_VERSION are required; use `pnpm map:update "<edition>.pdf"`')
+}
+const PDF_PATH = path.resolve(REPO_ROOT, process.env.MAP_PDF)
+const VERSION = process.env.MAP_VERSION
 const OUT_DIR = path.join(WEB_ROOT, 'public', 'maps', 'fdtj')
 const SW_PATH = path.join(WEB_ROOT, 'public', 'service-worker.js')
 // Grid granularity. This is the single biggest lever on GPU memory, though not

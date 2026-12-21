@@ -59,9 +59,13 @@ export function minScaleFor(
  * not one pixel of vertical slack and roughly a third of the network sits under
  * the sheet with no gesture able to bring it out.
  *
- * The other two bounds are deliberately untouched. Nothing covers the right
- * edge or the top edge in either layout, so both must still come flush to the
- * real viewport edge; pulling them in would invent a band that is not there.
+ * `insetT` is the phone's floating station header (BottomSheet's
+ * `floatingHeader`), a band on the LOW end of y: the mirror of the sheet. The
+ * UPPER bound moves down to `insetT`, so a station near the north edge can be
+ * brought out from under the header. Zero whenever no header floats.
+ *
+ * The right edge stays untouched. Nothing covers it in either layout, so it
+ * must still come flush to the real viewport edge.
  */
 export function clampTransform(
   t: Transform,
@@ -71,7 +75,8 @@ export function clampTransform(
   mapH: number,
   minScale: number,
   insetL = 0,
-  insetB = 0
+  insetB = 0,
+  insetT = 0
 ): Transform {
   const scale = Math.max(minScale, Math.min(MAX_SCALE, t.scale))
   const scaledW = mapW * scale
@@ -81,24 +86,23 @@ export function clampTransform(
   // invert the range and strand the camera.
   const bandL = Math.max(0, Math.min(insetL, viewportW))
   const bandB = Math.max(0, Math.min(insetB, viewportH))
+  const bandT = Math.max(0, Math.min(insetT, viewportH - bandB))
   const usableW = viewportW - bandL
-  const usableH = viewportH - bandB
+  const usableH = viewportH - bandT - bandB
   /*
    * If the map is smaller than the usable area on an axis, center it there;
    * otherwise clamp so the map edge can't be dragged inside that area.
    *
-   * The two centring branches are asymmetric, and it is the easiest line here
-   * to "fix" back into a bug: the visible strip on x STARTS at the pane's inner
-   * edge, so a too-small map centres at `bandL + half the slack`. The strip on
-   * y starts at the top of the viewport and merely ENDS early at the sheet, so
-   * the same map centres with no leading term. Adding one for symmetry would
-   * push the map down behind the sheet.
+   * Each axis centres within its visible strip, which STARTS at its leading
+   * band: the pane's inner edge on x, the floating header's bottom on y (0
+   * when none floats). The sheet only makes the y strip END early, so it has no
+   * leading term; adding one for it would push the map down behind the sheet.
    */
   const tx = scaledW <= usableW
     ? bandL + (usableW - scaledW) / 2
     : Math.min(bandL, Math.max(viewportW - scaledW, t.tx))
   const ty = scaledH <= usableH
-    ? (usableH - scaledH) / 2
-    : Math.min(0, Math.max(usableH - scaledH, t.ty))
+    ? bandT + (usableH - scaledH) / 2
+    : Math.min(bandT, Math.max(bandT + usableH - scaledH, t.ty))
   return { tx, ty, scale }
 }

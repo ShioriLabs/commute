@@ -7,23 +7,17 @@
 
 ## Commands
 
+Built as part of `pnpm map:update` (see `docs/map-update.md`), or on its own:
+
 ```
-MAP_PDF="<edition>.pdf" python3 apps/web/scripts/build_label_points.py
-MAP_PDF="<edition>.pdf" python3 apps/web/scripts/audit_label_points.py
+MAP_PDF="<edition>.pdf" pnpm build:label-points
 ```
 
-The build is idempotent — byte-identical output on an unchanged PDF, which is
-what makes `utils/label-points-geometry.test.ts` meaningful. The audit writes a
-contact sheet (60 cells on an 800-unit grid, each with a 100-unit coordinate
-overlay, every box drawn and a leader line to its marker) plus `defects.tsv`,
-into `scratch/label-audit/`.
-
-**Python, not TypeScript beside the other build scripts.** This needs per-line
-text geometry, and `pdf2svg` — what `build-map-tiles.ts` uses — renders text as
-glyph OUTLINES: the master SVG for this edition has zero `<text>` elements and
-11,583 `<use>` references into anonymous `glyph-N-M` paths. A Node port would
-have to re-implement text layout to recover which glyphs spell which word.
-PyMuPDF hands over assembled lines already in points.json's world space.
+The build is idempotent: byte-identical output on an unchanged PDF, which is
+what makes `utils/label-points-geometry.test.ts` meaningful. It reads the PDF's
+text layer through the `mupdf` npm package, because `pdf2svg` (what
+`build-map-tiles.ts` uses) renders text as glyph outlines. It replaced the old
+PyMuPDF script on 2026-12-14 with byte-identical output.
 
 ## Why a visual sweep, not just metrics
 
@@ -193,6 +187,4 @@ and only the drawn result differs. Both renderers already guard on
 
 ## Regenerating
 
-The extraction lives in this session's scratchpad rather than a committed script —
-it is a prototype and the merge heuristics are still moving. Promote it to
-`apps/web/scripts/` if this becomes real.
+See `docs/map-update.md`.

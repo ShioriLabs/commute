@@ -7,7 +7,7 @@ export default function HighlightMatch({ text, query }: { text: string, query?: 
   return (
     <>
       {text.slice(0, matchIndex)}
-      <span className="text-[#F55875]">{text.slice(matchIndex, matchIndex + query.length)}</span>
+      <span className="text-brand">{text.slice(matchIndex, matchIndex + query.length)}</span>
       {text.slice(matchIndex + query.length)}
     </>
   )

@@ -261,6 +261,79 @@ describe('assembleJourney', () => {
     })
   })
 
+  describe('car positions', () => {
+    const rideOf = (legs: RouteLeg[], i = 0) => {
+      const leg = build(legs).journey.legs[i]!
+      if (leg.type !== 'RIDE') throw new Error('expected a ride leg')
+      return leg
+    }
+
+    it('keeps Setiabudi southbound windows raw, for the default exit', () => {
+      const leg = rideOf([ride('LRTJBDB', 'BK', ['DKA', 'SET'], 1000)])
+      expect(leg.carPositionFor).toBe('LRTJBDB-SET:A')
+      expect(leg.carPositionWindows).toHaveLength(2)
+      expect('carPosition' in leg).toBe(false)
+    })
+
+    it('omits everything northbound, which nobody has checked', () => {
+      const leg = rideOf([ride('LRTJBDB', 'BK', ['RAS', 'SET'], 1000)])
+      expect('carPositionFor' in leg).toBe(false)
+      expect('carPositionWindows' in leg).toBe(false)
+    })
+
+    it('omits everything when the rider changes there instead of leaving', () => {
+      const leg = rideOf([
+        ride('LRTJBDB', 'BK', ['DKA', 'SET'], 1000),
+        walk('LRTJBDB-SET', 'TJ-H00001', 200),
+        ride('TJ', '1', ['H00001', 'H00002'], 1000)
+      ])
+      expect('carPositionFor' in leg).toBe(false)
+    })
+
+    it('falls back to the any-target entry on Lin Cikarang, Jatinegara to Kranji', () => {
+      // Cakung has exits but no default exit, so only `*` can answer.
+      const east = rideOf([ride('KCI', 'C', ['JNG', 'KLD', 'BUA', 'KLDB', 'CUK'], 6000)])
+      expect(east.carPosition).toBe(2)
+      expect('carPositionFor' in east).toBe(false)
+
+      // A walk on keeps the middle hint and names where it is heading.
+      const changing = rideOf([
+        ride('KCI', 'C', ['BKS', 'KRI'], 3000),
+        walk('KCI-KRI', 'TJ-H00001', 200),
+        ride('TJ', '1', ['H00001', 'H00002'], 1000)
+      ])
+      expect(changing).toMatchObject({ carPosition: 2, carPositionFor: 'transfer:TJ-H00001' })
+    })
+
+    it('uses the door a pinned walk leaves Sudirman by, per direction', () => {
+      const exitC = { id: 'KCI-SUD:C', ref: 'C', name: null, signs: null }
+      const legOf = (stations: string[]) => {
+        const legs = [ride('KCI', 'C', stations, 3000), walk('KCI-SUD', 'MRTJ-DKA', 300)]
+        const plan = planJourney(legs, criteria(), [], CONTEXT)
+        const leg = assembleJourney(plan, namerFor(plan.legs, plan.stationIds), CONTEXT, () => ({ fromExit: exitC })).legs[0]!
+        if (leg.type !== 'RIDE') throw new Error('expected a ride leg')
+        return leg
+      }
+      // SUDB-bound (from Manggarai): exit C is middle–back.
+      expect(legOf(['MRI', 'SUD'])).toMatchObject({ carPosition: 6, carPositionFor: 'KCI-SUD:C' })
+      // MRI-bound (from Sudirman Baru): exit C is front–middle.
+      expect(legOf(['SUDB', 'SUD'])).toMatchObject({ carPosition: 3, carPositionFor: 'KCI-SUD:C' })
+    })
+
+    it('ends a Sudirman journey at exit B, the MRT side', () => {
+      expect(rideOf([ride('KCI', 'C', ['MRI', 'SUD'], 3000)])).toMatchObject({ carPosition: 1, carPositionFor: 'KCI-SUD:B' })
+      expect(rideOf([ride('KCI', 'C', ['SUDB', 'SUD'], 3000)])).toMatchObject({ carPosition: 6, carPositionFor: 'KCI-SUD:B' })
+    })
+
+    it('stops at the end of the stretch', () => {
+      expect('carPosition' in rideOf([ride('KCI', 'C', ['KRI', 'BKS'], 3000)])).toBe(false)
+    })
+
+    it('omits everything on a single-stop leg', () => {
+      expect('carPositionFor' in rideOf([ride('LRTJBDB', 'BK', ['SET'], 0)])).toBe(false)
+    })
+  })
+
   it('carries the engine criteria onto the journey', () => {
     const { journey } = build([ride('KCI', 'C', ['BOO', 'MRI'], 1000)], { boardings: 3, walkDistanceM: 460 })
     expect(journey.boardings).toBe(3)
@@ -395,6 +468,17 @@ describe('assembleJourney exits', () => {
     expect(transfer).toMatchObject({ fare: expect.any(Number) as number })
     expect(transfer).not.toHaveProperty('fromExit')
     expect(transfer).not.toHaveProperty('toExit')
-    expect(resolver).not.toHaveBeenCalled()
+  })
+
+  it('still aims the car position at a charged walk\'s door', () => {
+    const qris: FareContext = { ...CONTEXT, paymentMethod: 'QRIS_TAP' }
+    const exitB = () => ({ fromExit: { id: 'LRTJBDB-DKA:B', ref: 'B', name: null, signs: null } })
+    const plan = planJourney([
+      ride('LRTJBDB', 'BK', ['RAS', 'SET', 'DKA'], 3000),
+      walk('LRTJBDB-DKA', 'KCI-SUD', 310)
+    ], criteria({ boardings: 1, walkDistanceM: 310 }), [], qris)
+    const legs = assembleJourney(plan, namerFor(plan.legs, plan.stationIds), qris, exitB).legs
+    expect(legs[0]).toMatchObject({ carPosition: 3, carPositionFor: 'LRTJBDB-DKA:B' })
+    expect(legs[1]).not.toHaveProperty('fromExit')
   })
 })

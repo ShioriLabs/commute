@@ -7,7 +7,7 @@ import SearchContent from './search-content'
 export default function SearchSheet() {
   return (
     <SearchContent
-      title={<DialogTitle className="font-bold text-2xl">Temukan</DialogTitle>}
+      title={<DialogTitle className="font-bold text-2xl leading-tight">Temukan</DialogTitle>}
       closeButton={(
         <CloseButton
           aria-label="Tutup halaman pencarian"

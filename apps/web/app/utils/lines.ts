@@ -1,4 +1,5 @@
 import type { Line } from '@commute/schemas'
+import { DEPRIORITIZED_LINES } from '@commute/constants'
 
 // Parse a TJ corridor code into sortable parts. Codes look like `6`, `6A`,
 // `13E`, `L13E` (an express variant of 13 — the `L` is ignored for ordering, so
@@ -30,6 +31,14 @@ export function sortLinesForDisplay(lines: readonly Line[], operator?: string): 
   return lines
     .filter(line => !HIDDEN_TJ_CODES.has(line.lineCode))
     .sort((a, b) => compareTJLineCode(a.lineCode, b.lineCode))
+}
+
+// A list that may span operators (a hub): other lines keep their order, TJ corridors follow in corridor order.
+export function sortMixedLinesForDisplay<T extends { lineCode: string, operator: string }>(lines: readonly T[]): T[] {
+  const tj = lines
+    .filter(line => line.operator === 'TJ' && !HIDDEN_TJ_CODES.has(line.lineCode))
+    .sort((a, b) => compareTJLineCode(a.lineCode, b.lineCode))
+  return [...lines.filter(line => line.operator !== 'TJ'), ...tj]
 }
 
 /*
@@ -73,4 +82,11 @@ function normalizeLineKeys(keys: readonly string[], operator?: string): string[]
 /** `TJ:6A` -> `6A`. Assumes an already-normalized key. */
 function codeOfKey(key: string): string {
   return key.split(':')[1] ?? key
+}
+
+// Moves a station's DEPRIORITIZED_LINES to the end, keeping the rest in order.
+export function deprioritizeLines<T>(items: readonly T[], keyOf: (item: T) => string, operator?: string | null, stationCode?: string | null): T[] {
+  const last = operator && stationCode ? DEPRIORITIZED_LINES[`${operator}:${stationCode.toUpperCase()}`] : undefined
+  if (!last) return [...items]
+  return [...items.filter(item => !last.includes(keyOf(item))), ...items.filter(item => last.includes(keyOf(item)))]
 }

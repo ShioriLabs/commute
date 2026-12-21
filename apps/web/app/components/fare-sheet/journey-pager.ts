@@ -13,7 +13,7 @@ import type { FareJourney } from '@commute/schemas'
  * — which is the same two implementations again, wearing one name.
  *
  * What genuinely IS shared is the state machine, and every rule in it was
- * learned the hard way in map-trip-card.tsx. That is what lives here.
+ * learned the hard way in the old desktop trip card. That is what lives here.
  */
 
 export type JourneyPage = 'options' | 'detail'
@@ -32,7 +32,7 @@ export interface JourneyPager {
    * A `key` alone does not do it: both pages render a plain element into the
    * same slot, so React reconciles them as one node, the element is never
    * remounted, and a CSS animation that already ran stays finished. Measured in
-   * map-trip-card.tsx — the same DOM node survived the swap with its animation
+   * the old desktop trip card — the same DOM node survived the swap with its animation
    * sitting at its 180ms end. Rewinding by hand is what actually restarts it.
    */
   pageFadeRef: React.RefObject<HTMLDivElement | null>

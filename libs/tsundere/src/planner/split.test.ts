@@ -88,3 +88,23 @@ describe('splitLegsAt', () => {
     expect(first!.distanceM + second!.distanceM).toBe(5000)
   })
 })
+
+describe('continuations', () => {
+  const inbound: TripPattern = {
+    lineCode: 'C',
+    stationIds: ['KCI-KMO', 'KCI-RJW', 'KCI-KPB'],
+    trips: [{ id: '6011', dayMask: ALL_DAYS, departuresS: [at(7, 12), at(7, 15), at(7, 18)] }]
+  }
+  const onward: TripPattern = {
+    lineCode: 'C',
+    stationIds: ['KCI-KPB', 'KCI-AK', 'KCI-DU'],
+    trips: [{ id: '6012', dayMask: ALL_DAYS, departuresS: [at(7, 25), at(7, 29), at(7, 33)] }]
+  }
+  const legs = [ride('C', ['KCI-KMO', 'KCI-RJW', 'KCI-KPB', 'KCI-AK', 'KCI-DU'])]
+  const options = { departureS: at(7), dayMask: ALL_DAYS }
+
+  it('never offers one train under two numbers as a change', () => {
+    expect(bestRideSplit(legs, 0, buildTripIndex([inbound, onward]), options)?.changeIndex).toBe(2)
+    expect(bestRideSplit(legs, 0, buildTripIndex([inbound, onward], [{ fromTripId: '6011', stationId: 'KCI-KPB', toTripId: '6012' }]), options)).toBeNull()
+  })
+})
