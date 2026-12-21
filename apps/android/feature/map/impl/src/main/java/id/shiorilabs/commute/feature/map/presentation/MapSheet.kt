@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -170,7 +171,8 @@ internal fun rememberMapSheetState(onHiding: () -> Unit, initial: SheetStop = Sh
 /**
  * [state]'s sheet over the screen, [height] tall: [peek] of it shows at its peek, [rest] at its
  * rest, and at full its top stands [fullTop] from the top of the screen, [screenHeight] tall. It
- * stops only at [stops].
+ * stops only at [stops]. [floating] draws no surface of its own, unclipped: a floating header's
+ * sheet paints its own tint, which reaches above its top ([MapDetailSheet]).
  */
 @Composable
 internal fun MapSheet(
@@ -184,6 +186,7 @@ internal fun MapSheet(
     modifier: Modifier = Modifier,
     rest: Dp = peek,
     stops: Set<SheetStop> = DefaultStops,
+    floating: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
@@ -204,19 +207,24 @@ internal fun MapSheet(
     val connection = remember(state, flickPx, commitPx) { SheetScrollConnection(state, flickPx, commitPx) }
     val dragState = rememberDraggableState { delta -> state.drag(delta) }
 
+    val placed = modifier
+        .offset { IntOffset(0, state.offset.takeUnless { it.isNaN() }?.roundToInt() ?: hiddenPx.roundToInt()) }
+        .fillMaxWidth()
+        .height(height)
+    val gestures = Modifier
+        .nestedScroll(connection)
+        .draggable(
+            state = dragState,
+            orientation = Orientation.Vertical,
+            onDragStopped = { velocity -> state.settle(velocity, flickPx, commitPx) },
+        )
+    if (floating) {
+        Box(placed.then(gestures)) { content() }
+        return
+    }
     Surface(
-        modifier = modifier
-            .offset { IntOffset(0, state.offset.takeUnless { it.isNaN() }?.roundToInt() ?: hiddenPx.roundToInt()) }
-            .fillMaxWidth()
-            .height(height)
-            // The web's bottom sheet: shadow-2xl.
-            .shadow2xl(shape)
-            .nestedScroll(connection)
-            .draggable(
-                state = dragState,
-                orientation = Orientation.Vertical,
-                onDragStopped = { velocity -> state.settle(velocity, flickPx, commitPx) },
-            ),
+        // The web's bottom sheet: shadow-2xl.
+        modifier = placed.shadow2xl(shape).then(gestures),
         shape = shape,
         color = color,
         content = content,

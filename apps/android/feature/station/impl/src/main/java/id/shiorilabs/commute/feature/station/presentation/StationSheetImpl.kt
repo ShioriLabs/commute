@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import id.shiorilabs.commute.core.ui.sheet.LocalDetailSheetHost
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -18,7 +19,8 @@ import javax.inject.Inject
 
 /**
  * The station page in the map's sheet: the same content, with the close, the transfers and the
- * line cards' names handed to the map, and a button out to the full page. What the map doesn't
+ * line cards' names handed to the map; its header floats over the map and it rises into the page
+ * in place. What the map doesn't
  * handle (the timetable, a line it can't isolate, the maps app) opens as it does from the page.
  */
 class StationSheetImpl @Inject constructor() : StationSheet {
@@ -27,7 +29,6 @@ class StationSheetImpl @Inject constructor() : StationSheet {
     override fun Content(
         stationId: String,
         onClose: () -> Unit,
-        onOpenPage: () -> Unit,
         onOpenStation: (stationId: String) -> Unit,
         onOtw: (end: OtwEnd) -> Unit,
         onIsolateLine: (lineKey: String) -> Boolean,
@@ -55,7 +56,6 @@ class StationSheetImpl @Inject constructor() : StationSheet {
                 innerPadding = PaddingValues(),
                 onToggleSave = viewModel::onToggleSave,
                 onClose = onClose,
-                onOpenPage = onOpenPage,
                 onRetry = viewModel::retry,
                 onOpenMaps = { station -> mapsUrl(station)?.let(uriHandler::openUri) },
                 onOtw = onOtw,
@@ -66,6 +66,7 @@ class StationSheetImpl @Inject constructor() : StationSheet {
                 onOpenLineCard = { key ->
                     if (!onIsolateLine(key)) lineRoute(key, state.lines)?.let(navigator::goTo)
                 },
+                host = LocalDetailSheetHost.current,
             )
         }
     }

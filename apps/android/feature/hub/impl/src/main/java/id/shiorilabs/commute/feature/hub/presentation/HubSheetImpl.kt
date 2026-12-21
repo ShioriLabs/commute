@@ -25,7 +25,6 @@ class HubSheetImpl @Inject constructor(
         slug: String,
         initialMemberId: String?,
         onClose: () -> Unit,
-        onOpenPage: (memberId: String?) -> Unit,
         onOpenStation: (stationId: String) -> Unit,
         onOtw: (stationId: String, end: OtwEnd) -> Unit,
         onIsolateLine: (lineKey: String) -> Boolean,
@@ -37,8 +36,6 @@ class HubSheetImpl @Inject constructor(
         )
         val state by viewModel.state.collectAsStateWithLifecycle()
         val offline by rememberIsOffline()
-        // The side showing, so the full page opens on it.
-        var showing by remember(slug, initialMemberId) { mutableStateOf(initialMemberId) }
 
         Box(modifier) {
             HubContent(
@@ -55,8 +52,6 @@ class HubSheetImpl @Inject constructor(
                 onOpenStationId = onOpenStation,
                 onOtw = onOtw,
                 onIsolateLine = onIsolateLine,
-                onSelectMember = { member -> showing = member.id },
-                onOpenPage = { onOpenPage(showing) },
             )
         }
     }

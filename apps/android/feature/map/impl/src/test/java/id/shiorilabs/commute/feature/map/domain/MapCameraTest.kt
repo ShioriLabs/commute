@@ -178,4 +178,34 @@ class MapCameraTest {
         // About 81% of the way by half time, as the web pins it.
         assertEquals(0.81, easeCameraFlight(0.5), 0.02)
     }
+
+    // The phone's floating station header: a band off the top, the mirror of the sheet. Without it
+    // a station near the north edge is framed under the header that names it.
+    private val header = 104.0
+    private val headed = sheeted.copy(insetTop = header)
+
+    @Test
+    fun `a header lets the map come down to its bottom, and no further`() {
+        val out = headed.clamp(Transform(0.0, 500.0, headed.minScale * 4))
+        assertEquals(header, out.ty, 0.0)
+    }
+
+    @Test
+    fun `a header keeps the lower bound where the sheet puts it`() {
+        val s = headed.minScale * 4
+        val out = headed.clamp(Transform(0.0, -1e6, s))
+        assertEquals(phone.height - peek - phone.worldHeight * s, out.ty, 1e-9)
+    }
+
+    @Test
+    fun `no header changes nothing`() {
+        val t = Transform(-100.0, -200.0, phone.minScale * 4)
+        assertEquals(sheeted.clamp(t), sheeted.copy(insetTop = 0.0).clamp(t))
+    }
+
+    @Test
+    fun `focusing with a header puts a point in the middle of the strip between header and sheet`() {
+        val t = headed.focus(Transform(0.0, 0.0, 0.5), 3600.0, 3700.0)
+        assertEquals(header + (phone.height - header - peek) / 2, t.ty + 3700.0 * t.scale, 1e-9)
+    }
 }

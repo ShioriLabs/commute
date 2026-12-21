@@ -3,6 +3,8 @@ package id.shiorilabs.commute.feature.station.presentation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.fillMaxSize
+import id.shiorilabs.commute.core.ui.sheet.DetailSheetHost
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -17,22 +19,21 @@ import id.shiorilabs.commute.core.ui.time.rememberTimetableNow
 import javax.inject.Inject
 
 /**
- * The station page under a hub's header: the same content, a [header] floating in place of the
- * station's own (the map's sheet), or a hub page's own large title and compact bar.
+ * The station page under a hub's header: the same content, a hub's header floating over the phone
+ * map in place of the station's own, or a hub page's own large title and compact bar.
  */
 class StationBodyImpl @Inject constructor() : StationBody {
 
     @Composable
-    override fun Content(
+    override fun Sheet(
         stationId: String,
-        header: @Composable () -> Unit,
-        innerPadding: PaddingValues,
+        host: DetailSheetHost,
+        header: StationSheetHeader,
         onOpenStation: (stationId: String) -> Unit,
         onOtw: (end: OtwEnd) -> Unit,
         onIsolateLine: (lineKey: String) -> Boolean,
-        modifier: Modifier,
     ) {
-        Body(stationId, innerPadding, onOpenStation, onOtw, onIsolateLine, modifier, header = header)
+        Body(stationId, PaddingValues(), onOpenStation, onOtw, onIsolateLine, Modifier.fillMaxSize(), host = host, sheetHeader = header)
     }
 
     @Composable
@@ -56,8 +57,9 @@ class StationBodyImpl @Inject constructor() : StationBody {
         onOtw: (end: OtwEnd) -> Unit,
         onIsolateLine: (lineKey: String) -> Boolean,
         modifier: Modifier,
-        header: (@Composable () -> Unit)? = null,
         pageHeader: StationPageHeader? = null,
+        host: DetailSheetHost? = null,
+        sheetHeader: StationSheetHeader? = null,
     ) {
         // One per member shown, keyed apart from the station's own page and the map's sheet.
         val viewModel = hiltViewModel<StationViewModel, StationViewModel.Factory>(
@@ -79,8 +81,9 @@ class StationBodyImpl @Inject constructor() : StationBody {
                 now = now,
                 offline = offline,
                 innerPadding = innerPadding,
-                header = header,
                 pageHeader = pageHeader,
+                host = host,
+                sheetHeader = sheetHeader,
                 // The pin is in the action row, as on the web's hub page.
                 onToggleSave = viewModel::onToggleSave,
                 onRetry = viewModel::retry,

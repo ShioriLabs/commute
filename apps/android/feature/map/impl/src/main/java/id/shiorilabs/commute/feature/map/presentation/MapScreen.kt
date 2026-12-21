@@ -62,6 +62,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import id.shiorilabs.commute.core.ui.sheet.LocalDetailSheetHost
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
@@ -197,11 +201,15 @@ private fun BoxScope.MapChrome(
     title: Boolean = false,
     titleVisible: Boolean = true,
     @StringRes titleRes: Int = R.string.map_title,
+    floatingHeader: Boolean = false,
 ) {
     // Light icons over a navy scrim that fades out below the status bar, as KitKat's translucent
     // bar did, whatever the theme: the artwork's busy top edge would otherwise run under the
-    // clock, and a solid bar would cut it off.
-    DarkStatusBarIcons()
+    // clock, and a solid bar would cut it off. A floating header's pale scrim covers it: the
+    // app's own icons then.
+    if (!floatingHeader) DarkStatusBarIcons()
+    // A floating header takes the top corners: it names what is selected, and its own X closes it.
+    val cornersShown by animateFloatAsState(if (floatingHeader) 0f else 1f, tween(TITLE_FADE_MILLIS), label = "topCorners")
     Box(
         Modifier
             .fillMaxWidth()
@@ -210,11 +218,15 @@ private fun BoxScope.MapChrome(
     )
 
     if (onBack != null) CommuteIconButton(
-        onClick = onBack,
+        onClick = { if (!floatingHeader) onBack() },
         modifier = Modifier
             .align(Alignment.TopEnd)
             .padding(top = innerPadding.calculateTopPadding() + 8.dp, end = 12.dp)
             .chromeEnter(0)
+            .graphicsLayer {
+                alpha = cornersShown
+                fadeShadowsWhole()
+            }
             .size(40.dp)
             .shadowLg(CircleShape)
             .background(MaterialTheme.colorScheme.surface, CircleShape),
@@ -234,7 +246,7 @@ private fun BoxScope.MapChrome(
                 .padding(top = innerPadding.calculateTopPadding() + 8.dp, start = 16.dp, end = 64.dp)
                 .chromeEnter(1)
                 .graphicsLayer {
-                    alpha = shown
+                    alpha = shown * cornersShown
                     fadeShadowsWhole()
                 }
                 .shadowLg(CircleShape)
@@ -275,6 +287,10 @@ private fun Modifier.chromeEnter(index: Int): Modifier {
 private fun GraphicsLayerScope.fadeShadowsWhole() {
     compositingStrategy = CompositingStrategy.ModulateAlpha
 }
+
+/** The selections whose sheet floats its header over the map: the web's `floatingHeaderOpen`. */
+private fun floatsHeader(selection: MapSelection): Boolean =
+    selection is MapSelection.Station || selection is MapSelection.Hub || selection is MapSelection.Line
 
 /** A tap's ripple, the web's `map-ripple`: a ring grown out of where it landed, fading. */
 @Composable
@@ -552,6 +568,29 @@ private fun MapWithSheet(
             if (controller.selection.value != null) controller.clearSelection() else if (home != null) mode = HomeMode.Feed
         },
     )
+    // A station's, hub's or line's sheet floats its header over the map and rises into the page
+    // (MapDetailSheet). What it showed stays while it slides away, as the web's closing sheet does.
+    val detail = selection?.takeIf(::floatsHeader)
+    var lastDetail by remember { mutableStateOf<MapSelection?>(null) }
+    SideEffect { if (detail != null) lastDetail = detail }
+    LaunchedEffect(selection) {
+        val now = selection
+        when {
+            now == null -> {
+                snapshotFlow { sheetState.stop == SheetStop.Hidden && sheetState.isAtStop }.first { it }
+                lastDetail = null
+            }
+
+            !floatsHeader(now) -> lastDetail = null
+        }
+    }
+    val shownDetail = detail ?: lastDetail
+    val detailHost = remember(sheetState) { MapDetailHost(sheetState) }
+    // Set here rather than after: the sheet reads them in this same pass.
+    detailHost.closing = detail == null
+    detailHost.onClose = controller::clearSelection
+    detailHost.onFloatingHeaderHeight = { controller.setFloatingHeaderHeight(it.value.toDouble()) }
+
     // Home's feed in a sheet of its own, so it slides away as the map's comes up over it, as
     // Citymapper's does, and keeps its place in the list meanwhile. Up at its rest from the start.
     // Dragged away, it leaves the map to be looked at, as a pan does.
@@ -697,9 +736,10 @@ private fun MapWithSheet(
                     title = true,
                     titleVisible = streets || chromeVisible,
                     titleRes = if (streets) R.string.map_streets_title else R.string.map_title,
+                    floatingHeader = detail != null,
                 )
             } else {
-                MapChrome(innerPadding, onBack = null)
+                MapChrome(innerPadding, onBack = null, floatingHeader = detail != null)
             }
             if (layersOffered) {
                 MapButton(
@@ -773,8 +813,64 @@ private fun MapWithSheet(
             }
         }
 
+        if (shownDetail != null) {
+            detailHost.screenHeight = height
+            detailHost.topInset = topInset
+            CompositionLocalProvider(LocalDetailSheetHost provides detailHost) {
+                when (val shown = shownDetail) {
+                    is MapSelection.Station -> key(shown.stationId) {
+                        stationSheet.Content(
+                            stationId = shown.stationId,
+                            onClose = controller::clearSelection,
+                            onOpenStation = openStation,
+                            // The chosen end set, the other picked on the map, as the web's map does.
+                            onOtw = { end ->
+                                viewModel.otw(shown.stationId, end)
+                                controller.clearSelection()
+                            },
+                            onIsolateLine = { lineKey -> controller.isolateLine(lineKey, fromStationId = shown.stationId) },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+
+                    is MapSelection.Hub -> key(shown.slug) {
+                        hubSheet.Content(
+                            slug = shown.slug,
+                            initialMemberId = shown.memberId,
+                            onClose = controller::clearSelection,
+                            onOpenStation = openStation,
+                            // The chosen end set, the other picked on the map, as a station's sheet does.
+                            onOtw = { stationId, end ->
+                                viewModel.otw(stationId, end)
+                                controller.clearSelection()
+                            },
+                            onIsolateLine = { lineKey -> controller.isolateLine(lineKey) },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+
+                    is MapSelection.Line -> key(shown.line.key) {
+                        val line = shown.line
+                        lineSheet.Content(
+                            operator = line.operator,
+                            lineCode = line.code,
+                            title = line.name,
+                            colorCode = line.color,
+                            onClose = controller::clearSelection,
+                            onBack = if (shown.fromStationId != null) controller::backFromLine else null,
+                            onOpenStation = openStation,
+                            onOpenLine = openLine,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+
+                    else -> Unit
+                }
+            }
+        }
+
         // Full stops short of the status bar, the clock left clear.
-        MapSheet(
+        if (shownDetail == null) MapSheet(
             state = sheetState,
             screenHeight = height,
             height = height - topInset - SHEET_TOP_GAP,
@@ -783,60 +879,9 @@ private fun MapWithSheet(
             shape = RoundedCornerShape(topStart = SHEET_CORNER, topEnd = SHEET_CORNER),
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
         ) {
-            when (val shown = selection) {
-                is MapSelection.Station -> key(shown.stationId) {
-                    stationSheet.Content(
-                        stationId = shown.stationId,
-                        onClose = controller::clearSelection,
-                        onOpenPage = { navigator.goTo(Route.Station(shown.stationId)) },
-                        onOpenStation = openStation,
-                        // The chosen end set, the other picked on the map, as the web's map does.
-                        onOtw = { end ->
-                            viewModel.otw(shown.stationId, end)
-                            controller.clearSelection()
-                        },
-                        onIsolateLine = { lineKey -> controller.isolateLine(lineKey, fromStationId = shown.stationId) },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-
-                is MapSelection.Hub -> key(shown.slug) {
-                    hubSheet.Content(
-                        slug = shown.slug,
-                        initialMemberId = shown.memberId,
-                        onClose = controller::clearSelection,
-                        onOpenPage = { memberId -> navigator.goTo(Route.Hub(shown.slug, memberId = memberId)) },
-                        onOpenStation = openStation,
-                        // The chosen end set, the other picked on the map, as a station's sheet does.
-                        onOtw = { stationId, end ->
-                            viewModel.otw(stationId, end)
-                            controller.clearSelection()
-                        },
-                        onIsolateLine = { lineKey -> controller.isolateLine(lineKey) },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-
-                is MapSelection.Line -> key(shown.line.key) {
-                    val line = shown.line
-                    lineSheet.Content(
-                        operator = line.operator,
-                        lineCode = line.code,
-                        title = line.name,
-                        colorCode = line.color,
-                        onClose = controller::clearSelection,
-                        onBack = if (shown.fromStationId != null) controller::backFromLine else null,
-                        // TransJakarta has no line pages, as on the web.
-                        onOpenPage = if (line.operator != OPERATOR_TJ) {
-                            { navigator.goTo(Route.Line(line.operator, line.code, title = line.name, colorCode = line.color)) }
-                        } else {
-                            null
-                        },
-                        onOpenStation = openStation,
-                        onOpenLine = openLine,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
+            when (selection) {
+                // Floating their headers: drawn above.
+                is MapSelection.Station, is MapSelection.Hub, is MapSelection.Line -> Unit
 
                 MapSelection.Route -> routeSheet.Content(
                     fromId = mapRoute.fromId,

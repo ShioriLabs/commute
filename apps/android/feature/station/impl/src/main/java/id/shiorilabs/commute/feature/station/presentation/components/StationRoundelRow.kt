@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import id.shiorilabs.commute.core.ui.sheet.sheetMorph
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -49,6 +50,8 @@ fun StationRoundelRow(
     shared: Boolean = false,
     popIn: Boolean = false,
     deck: Boolean = true,
+    /** In a map sheet rising into the page: each roundel travels as `morph-CODE` (the web's `morph`). */
+    morph: String? = null,
 ) {
     if (resolved.isEmpty()) {
         return
@@ -63,13 +66,16 @@ fun StationRoundelRow(
             color = line.colorCode,
             operator = line.operator,
             size = size,
-            modifier = extra.then(
-                when {
-                    shared -> Modifier.sharedLineRoundel(stationId, key)
-                    popIn -> Modifier.roundelPopIn(index)
-                    else -> Modifier
-                },
-            ),
+            // The morph first, so a deck's ring travels and fades inside the roundel's layer.
+            modifier = (if (morph != null) Modifier.sheetMorph("$morph-${line.lineCode}") else Modifier)
+                .then(extra)
+                .then(
+                    when {
+                        shared -> Modifier.sharedLineRoundel(stationId, key)
+                        popIn -> Modifier.roundelPopIn(index)
+                        else -> Modifier
+                    },
+                ),
         )
     }
 

@@ -24,8 +24,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import id.shiorilabs.commute.core.ui.sheet.sheetMorph
+import id.shiorilabs.commute.core.ui.sheet.sheetTitleBackdrop
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -33,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -264,37 +266,36 @@ fun PageTitleBlock(
         DisposableEffect(state) { onDispose { state.titleBottom = Float.NEGATIVE_INFINITY } }
     }
 
-    Box(
-        modifier
-            .fillMaxWidth()
-            // linear-gradient(to bottom, white/0 55%, white) over the scrim.
-            .drawWithContent {
-                if (dark) {
-                    drawRect(ground)
-                } else {
-                    drawRect(Color.White)
-                }
-                drawContent()
-            },
-    ) {
+    Box(modifier.fillMaxWidth()) {
+        // The backdrop: linear-gradient(to bottom, white/0 55%, white) over the scrim. In a map
+        // sheet rising into the page, the floating header's stands in for it until full.
         Box(
             Modifier
                 .matchParentSize()
-                .graphicsLayer { alpha = if (dark) DARK_SCRIM_ALPHA else 1f }
-                .lineScrim(scrim),
-        )
-        Box(
-            Modifier
-                .matchParentSize()
+                .sheetTitleBackdrop()
                 .drawBehind {
-                    drawRect(
-                        Brush.verticalGradient(
-                            0.55f to ground.copy(alpha = 0f),
-                            1f to ground,
-                        ),
-                    )
+                    drawRect(if (dark) ground else Color.White)
                 },
-        )
+        ) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .graphicsLayer { alpha = if (dark) DARK_SCRIM_ALPHA else 1f }
+                    .lineScrim(scrim),
+            )
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .drawBehind {
+                        drawRect(
+                            Brush.verticalGradient(
+                                0.55f to ground.copy(alpha = 0f),
+                                1f to ground,
+                            ),
+                        )
+                    },
+            )
+        }
         // max-w-3xl mx-auto pl-8 pr-20 pb-6 flex flex-col gap-2
         Column(
             modifier = Modifier
@@ -310,17 +311,19 @@ fun PageTitleBlock(
                 eyebrow?.invoke()
                 Box(
                     Modifier.onGloballyPositioned { coordinates ->
-                        state?.titleBottom = coordinates.boundsInRoot().bottom
+                        // Unclipped: in a map sheet the title is shifted above the body's clip mid-rise.
+                        state?.titleBottom = coordinates.positionInRoot().y + coordinates.size.height
                     },
                 ) {
                     if (titleSlot != null) {
-                        titleSlot()
+                        // The whole slot is the "name" piece, scaled by height.
+                        Box(Modifier.sheetMorph("name")) { titleSlot() }
                     } else {
                         val long = name.length > LONG_TITLE_CHARS
                         Column(Modifier.semantics(mergeDescendants = true) { heading() }) {
                             Text(
                                 text = name,
-                                modifier = nameModifier,
+                                modifier = nameModifier.sheetMorph("name", if (long) 24.sp else 30.sp),
                                 style = MaterialTheme.typography.headlineMedium.copy(
                                     fontSize = if (long) 24.sp else 30.sp,
                                     lineHeight = if (long) 30.sp else 37.5.sp,
@@ -332,6 +335,7 @@ fun PageTitleBlock(
                                 // text-lg under the heading's leading-tight: 18 over 22.5.
                                 Text(
                                     text = sponsor,
+                                    modifier = Modifier.sheetMorph("sponsor", 18.sp),
                                     style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, lineHeight = 22.5.sp),
                                     fontWeight = FontWeight.SemiBold,
                                     color = ink.copy(alpha = ink.alpha * 0.75f),

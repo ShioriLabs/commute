@@ -13,8 +13,7 @@ interface LineSheet {
     /**
      * Line [lineCode] of [operator]'s content, its name and colour ([title], [colorCode]) standing
      * in while it loads. [onClose] closes the sheet; [onBack], when there is somewhere to go back
-     * to, returns to the station it was opened from; [onOpenPage] opens the full page, null for a
-     * line with none; [onOpenStation] is a stop tapped, by its `OPERATOR-CODE`; [onOpenLine] is
+     * to, returns to the station it was opened from; [onOpenStation] is a stop tapped, by its `OPERATOR-CODE`; [onOpenLine] is
      * another line's badge, by its `OPERATOR:CODE`.
      */
     @Composable
@@ -25,7 +24,6 @@ interface LineSheet {
         colorCode: String,
         onClose: () -> Unit,
         onBack: (() -> Unit)?,
-        onOpenPage: (() -> Unit)?,
         onOpenStation: (stationId: String) -> Unit,
         onOpenLine: (lineKey: String) -> Unit,
         modifier: Modifier,

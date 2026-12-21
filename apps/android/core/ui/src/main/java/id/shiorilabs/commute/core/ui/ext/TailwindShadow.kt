@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
@@ -17,6 +18,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import android.graphics.Paint as NativePaint
 import android.graphics.Path as NativePath
 
@@ -55,33 +57,52 @@ private class ShadowLayer(val y: Dp, val blur: Dp, val spread: Dp, val ink: Floa
  * a translucent fill shows no shadow through it. [alpha] scales the ink, for a shadow that fades.
  */
 private fun Modifier.boxShadow(shape: Shape, layers: List<ShadowLayer>, alpha: Float): Modifier =
-    if (alpha <= 0f) {
-        this
-    } else {
-        drawWithCache {
-            val outline = shape.createOutline(size, layoutDirection, this)
-            val body = outline.toPath(spread = 0f).asAndroidPath()
-            val drawn = layers.map { layer ->
-                val path = outline.toPath(spread = layer.spread.toPx()).apply { translate(Offset(0f, layer.y.toPx())) }
-                val paint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.Black.copy(alpha = (layer.ink * alpha).coerceIn(0f, 1f)).toArgb()
-                    val radius = skiaBlurRadius(layer.blur.toPx())
-                    if (radius > 0f) maskFilter = BlurMaskFilter(radius, BlurMaskFilter.Blur.NORMAL)
-                }
-                path.asAndroidPath() to paint
+    if (alpha <= 0f) this else boxShadow({ shape }, alpha) { layers }
+
+/**
+ * As above with [shape] and [layers] read when drawn, given the size, so a shadow that changes per
+ * frame redraws with it.
+ */
+private fun Modifier.boxShadow(shape: (Size) -> Shape, alpha: Float, layers: () -> List<ShadowLayer>): Modifier =
+    drawWithCache {
+        val outline = shape(size).createOutline(size, layoutDirection, this)
+        val body = outline.toPath(spread = 0f).asAndroidPath()
+        val drawn = layers().map { layer ->
+            val path = outline.toPath(spread = layer.spread.toPx()).apply { translate(Offset(0f, layer.y.toPx())) }
+            val paint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
+                color = Color.Black.copy(alpha = (layer.ink * alpha).coerceIn(0f, 1f)).toArgb()
+                val radius = skiaBlurRadius(layer.blur.toPx())
+                if (radius > 0f) maskFilter = BlurMaskFilter(radius, BlurMaskFilter.Blur.NORMAL)
             }
-            onDrawWithContent {
-                drawIntoCanvas { canvas ->
-                    val native = canvas.nativeCanvas
-                    native.save()
-                    native.clipOutPath(body)
-                    drawn.forEach { (path: NativePath, paint) -> native.drawPath(path, paint) }
-                    native.restore()
-                }
-                drawContent()
+            path.asAndroidPath() to paint
+        }
+        onDrawWithContent {
+            drawIntoCanvas { canvas ->
+                val native = canvas.nativeCanvas
+                native.save()
+                native.clipOutPath(body)
+                drawn.forEach { (path: NativePath, paint) -> native.drawPath(path, paint) }
+                native.restore()
             }
+            drawContent()
         }
     }
+
+/**
+ * Between `shadow-lg` and `shadow-sm` at [t] (0 = lg, 1 = sm), every layer's offset, blur and spread
+ * interpolated as CSS does: a docked pill over the map landing on the page row's button.
+ */
+fun Modifier.shadowLgToSm(shape: (Size) -> Shape, t: () -> Float): Modifier = boxShadow(shape, 1f) {
+    val p = t().coerceIn(0f, 1f)
+    ShadowLg.zip(ShadowSm) { a, b ->
+        ShadowLayer(
+            y = lerp(a.y, b.y, p),
+            blur = lerp(a.blur, b.blur, p),
+            spread = lerp(a.spread, b.spread, p),
+            ink = a.ink + (b.ink - a.ink) * p,
+        )
+    }
+}
 
 /**
  * The outline grown by [spread] on every side (shrunk when negative), its corners with it, never

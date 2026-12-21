@@ -340,6 +340,33 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
 - **Tap feedback:** a ripple and a cloth press, in the Vulkan renderer.
 - **On the S23:** check the feel of all of the above.
 
+- **P7a outcome (done, checked on the S23):** the station, line and hub sheets float their
+  headers over the map and rise into their pages; the dock lands on the page row. Notes:
+  - Contract in `core/ui/.../sheet/DetailSheet.kt`: `DetailSheetHost.Sheet(tints, pageMode,
+    header(close), dock, body)` is called by each sheet (station, hub, line), and the map's
+    `MapDetailHost` implements it. `SheetChrome` (`LocalSheetChrome`) carries the peek→full
+    progress, read in layout/draw phases only. `Modifier.sheetMorph(key)` is the web's
+    `data-morph` FLIP: header and page title pieces pair by key, each measured against its side's
+    root, travel × progress, swap at p > 0.9995. `SheetPageTitle` marks the page side.
+    `DockPill` + `Modifier.dockTarget(piece)` are the web's dock morph (`measureDock`).
+  - Sheets: the station floats `StationFloatingHeader` + `StationDock`; the line floats
+    `LineHeader` (no dock); a plain hub floats `HubFloatingHeader` (no dock); a place hub runs
+    the member's station through `StationBody.Sheet` with the hub's header and title
+    (`StationSheetHeader`) and the station's dock. The interim headers and the open-page
+    buttons are gone (`StationHeader`, `HubHeader`, `HubPlaceHeader`, settling #21 and #37).
+  - Anything driven by the rise reads the progress before any early return: a frame without a
+    landing (a list row rebuilt after scrolling) would otherwise stop it following the sheet.
+    Morph pieces and dock targets unregister only their own entry, for the same rebuilt rows.
+  - The map host draws, bottom to top: scrim (black/35 × p), the sheet (`SheetColour` feather +
+    dock slot centred 16 dp under its top + body lifted 32 dp × p, page title shifted by
+    (p−1) × its height), then the floating header (scrim × (1−p), white band to the sheet top,
+    page backdrop, compact bar × bar-p × p).
+  - Geometry: peek 30 %. Full is the screen top in page mode, else min(90 %, screen − header).
+    Android's `MapSheetState` physics stay (Material flick/commit, critically damped spring),
+    as they were before the PR; the PR's release rules are listed, not grafted on.
+  - Camera: `Viewport.insetTop` (the header) as `map-clamp-transform`'s `insetT`; bottom =
+    peek + 8 dp dock reserve (`surfaceInset`).
+
 ### P8 · Sweep
 
 - The 404 screen, if Android has an equivalent entry point.
@@ -411,6 +438,7 @@ decision here.
     longer be pinned from its own page (search and the map sheet still can).
 21. **Map sheet header is interim.** Until P7 the sheet keeps its own header
     (SM roundels, open-page and close) over the new body.
+    *Settled in P7a:* the floating header replaces it.
 22. **Loading title.** The web shows a skeleton title while loading. Android
     keeps the name it was opened with (search, home, map) and skeletons only
     when it has none, so the shared-element name flight still lands.
@@ -450,6 +478,7 @@ decision here.
 36. **Line and hub loading title** keep the name opened with, as #22.
 37. **Map line and hub sheets** keep interim headers until P7 (the line
     sheet's header now carries the web's pane header content).
+    *Settled in P7a:* both float the web's page-mode headers.
 38. **Place hub per member.** Switching operator rebuilds the page scaffold
     (keyed by member), so the scroll goes back to the top.
 39. **Hub row dividers in dark** use `PageGround`, the web's white, mirrored.
@@ -515,3 +544,52 @@ decision here.
     `shadow-2xl`, because M3's `ModalBottomSheet` applies the caller's
     modifier before its drag offset and hides the inner sheet's
     `shadowElevation`, so a drawn shadow would not follow the sheet.
+57. **Map wash not drawn (P7a).** The web multiplies a line wash over the
+    map (`MapWash`, mix-blend-multiply at 0.15). The map is a Vulkan
+    `SurfaceView`, which Compose cannot blend over; it waits for P7d's
+    surface pass.
+58. **Sheet physics stay Android's (P7a).** The floating sheet keeps
+    `MapSheetState`'s drag and settle (Material's 125 dp/s flick and
+    56 dp commit, a critically damped spring), as before the rework. The
+    web's release rules (200 ms projection, 40 px commit, 18 % dismiss,
+    80 ms lerp) and its 200 ms content hold on open are not grafted on.
+59. **Header top follows Android's pages (P7a).** The floating header and
+    the sheet's page title pad by the status bar plus 2rem, as Android's
+    station page pads its title, not the web's max(2rem, safe-top); the
+    compact bar is the status bar plus 80 dp. At full the sheet then equals
+    the Android page. On the S23 the header sits ~40 dp lower than the web's
+    in a browser tab.
+60. **Status bar icons under the header (P7a).** While a floating header is
+    up, the map's light-on-navy icons give way to the app's dark ones: the
+    header's scrim is pale. Android-only; the web has no say over them.
+61. **Compact bar unblurred (P7a).** White/90 and the hairline, no
+    backdrop blur, as Android's `PageHeaderBar` already draws it.
+62. **Dock taps at full (P7a).** The web turns the dock's pointer events
+    off whenever the sheet's target is full. Compose has no
+    pointer-events-none, so the dock is moved out of the way once its pills
+    have swapped (p > 0.9995) and is tappable while the sheet is still
+    settling up.
+63. **Docked row pushes by layout (P7a).** The web's row takes no space
+    and the content under it is translated by p × 56 (72 over a halte),
+    with a spacer at the foot. Android's row item is that tall instead, so
+    the list lays the rest out under it; same look, the jump bar follows by
+    itself.
+64. **A halte's dock has the pin (P7a).** As the web's: its dock's pin has
+    no twin in the page row (OTW only) and fades as the sheet rises. The
+    Android halte page has no pin.
+65. **Layers and debug buttons under the header (P7a).** The map's
+    Android-only top-right buttons (Experimental streets, debug) are not
+    faded with the close and title while a floating header is up.
+66. **No corner OTW riding up (P7a).** The web's map hands its corner OTW
+    pill to the dock (`otwTriggerOutside`), which then hides its own.
+    Android's corner button is "Cek rute" and hides under a sheet, so the
+    dock draws its own OTW.
+67. **Line back swaps in place (P7a).** The web's back on a line opened from
+    a station runs the line sheet's animated close, then reopens the
+    station's sheet. Android has one sheet host on the map, so back swaps the
+    content in place with the sheet where it was.
+68. **Place hub side switch re-tints at once (P7a).** Switching operator or
+    side rebuilds the station body (keyed by member, as #38), so the header's
+    tint jumps to the new side's lines rather than easing.
+69. **Plain hub camera reserve (P7a).** The camera keeps the 8 dp dock
+    reserve for every hub; on the web only a place hub (which docks) has it.

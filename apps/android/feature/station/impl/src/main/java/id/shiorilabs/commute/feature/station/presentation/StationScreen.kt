@@ -21,14 +21,24 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import id.shiorilabs.commute.feature.station.presentation.components.StationFloatingHeader
+import id.shiorilabs.commute.feature.station.presentation.components.StationDock
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import id.shiorilabs.commute.core.ui.sheet.sheetMorph
+import id.shiorilabs.commute.core.ui.sheet.SheetPageTitle
+import id.shiorilabs.commute.core.ui.sheet.DetailSheetHost
+import androidx.compose.ui.layout.layout
+import id.shiorilabs.commute.core.ui.sheet.LocalSheetChrome
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
@@ -41,8 +51,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import id.shiorilabs.commute.core.constants.OPERATOR_TJ
 import id.shiorilabs.commute.core.constants.deprioritizeLines
 import id.shiorilabs.commute.core.navigation.LocalNavigator
@@ -64,7 +72,6 @@ import id.shiorilabs.commute.core.ui.components.SkeletonBlock
 import id.shiorilabs.commute.core.ui.components.TitleSkeletonShape
 import id.shiorilabs.commute.core.ui.components.rememberPageHeaderState
 import id.shiorilabs.commute.core.ui.ext.RevealInsertedTop
-import id.shiorilabs.commute.core.ui.frost.FrostedTopChromeBackdrop
 import id.shiorilabs.commute.core.ui.network.rememberIsOffline
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 import id.shiorilabs.commute.core.ui.time.rememberTimetableNow
@@ -95,7 +102,6 @@ import id.shiorilabs.commute.feature.station.presentation.components.LineCard
 import id.shiorilabs.commute.feature.station.presentation.components.OpenInMapsButton
 import id.shiorilabs.commute.feature.station.presentation.components.StationActions
 import id.shiorilabs.commute.feature.station.presentation.components.StationExits
-import id.shiorilabs.commute.feature.station.presentation.components.StationHeader
 import id.shiorilabs.commute.feature.station.presentation.components.StationJumpBar
 import id.shiorilabs.commute.feature.station.presentation.components.StationRoundelRow
 import id.shiorilabs.commute.feature.station.presentation.components.TransferRow
@@ -166,8 +172,9 @@ fun StationScreen(
  * body ([StationBodyImpl]).
  *
  * The page wears the web's `PageHeader`: a tinted large title that scrolls away with the content,
- * and a compact bar with the name and X fading in over it. The sheet and the hub keep a header of
- * their own floating over the list ([onOpenPage], [header]).
+ * and a compact bar with the name and X fading in over it. On the phone map ([host]) the header
+ * floats over the map, a hub's in place of the station's ([sheetHeader]), and the sheet rises into
+ * the page.
  */
 @Composable
 internal fun StationContent(
@@ -180,8 +187,6 @@ internal fun StationContent(
     openedFromSearch: Boolean = false,
     onToggleSave: () -> Unit = {},
     onClose: () -> Unit = {},
-    /** In the map's sheet: opens the full page. */
-    onOpenPage: (() -> Unit)? = null,
     onRetry: () -> Unit = {},
     onOpenMaps: (Station) -> Unit = {},
     onOtw: (OtwEnd) -> Unit = {},
@@ -191,10 +196,12 @@ internal fun StationContent(
     onOpenLine: (lineKey: String) -> Unit = {},
     /** A line card's name tapped: its page, or in the map's sheet the line isolated on the map. */
     onOpenLineCard: (lineKey: String) -> Unit = onOpenLine,
-    /** Stands in for the station's own header, as under a hub's title in the map's sheet ([StationBodyImpl]). */
-    header: (@Composable () -> Unit)? = null,
     /** A hub page's own title and bar in place of the station's ([StationBodyImpl]). */
     pageHeader: StationPageHeader? = null,
+    /** The phone map's sheet, which floats the header and rises into the page ([DockedStation]). */
+    host: DetailSheetHost? = null,
+    /** In [host], a hub's header and title in place of the station's ([StationBodyImpl]). */
+    sheetHeader: StationSheetHeader? = null,
 ) {
     val board = state.board
     val station = (board.station as? UIState.Success)?.data
@@ -215,10 +222,116 @@ internal fun StationContent(
         onOpenCrowdLegend = { crowdLegendOpen = true },
     )
 
-    if (header == null && onOpenPage == null) {
-        StationPage(state, now, offline, innerPadding, placeholderTitle, placeholderLineKeys, openedFromSearch, onClose, actions, pageHeader)
+    if (host != null) {
+        DockedStation(host, state, now, offline, actions, sheetHeader)
     } else {
-        FloatingHeaderStation(state, now, offline, innerPadding, placeholderTitle, placeholderLineKeys, onClose, onOpenPage, header, actions)
+        StationPage(state, now, offline, innerPadding, placeholderTitle, placeholderLineKeys, openedFromSearch, onClose, actions, pageHeader)
+    }
+}
+
+/**
+ * The phone map's sheet (the web's `StationSheet` docked): the header floats over the map with the
+ * crowd under the name, OTW, Jadwal and the pin dock above the sheet, and the sheet rises into the
+ * page, its large title first in the list and the actions as the row the dock lands on.
+ */
+@Composable
+private fun DockedStation(
+    host: DetailSheetHost,
+    state: StationUiState,
+    now: LocalDateTime,
+    offline: Boolean,
+    actions: StationListActions,
+    sheetHeader: StationSheetHeader?,
+) {
+    val board = state.board
+    val unservedName = state.unserved?.let { stringResource(it.name) }
+    val shown = when (val station = board.station) {
+        is UIState.Success -> directionalBaseName(station.data.name) to station.data.lineKeys
+        is UIState.Idle, is UIState.Loading, is UIState.Error -> unservedName?.let { it to emptyList() }
+    }
+    val resolved = remember(board.stationId, shown?.second, state.lines) {
+        stationLines(board.stationId, shown?.second.orEmpty(), state.lines)
+    }
+    val ownTints = remember(resolved) { resolved.map { it.second.colorCode } }
+    val tints = sheetHeader?.tints ?: ownTints
+    val loading = shown == null && board.station !is UIState.Error
+    val crowd = state.crowding?.at(now.hour)
+    // The crowd badge as the header's "density" piece, for a hub's header and title to place.
+    val crowdPiece: (@Composable () -> Unit)? = crowd?.let { range ->
+        {
+            Box(Modifier.sheetMorph("density")) {
+                CrowdBadge(range = range, onClick = actions.onOpenCrowdLegend, header = true)
+            }
+        }
+    }
+    val halte = isTransJakarta(board.stationId)
+    val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    host.Sheet(
+        tints = tints,
+        pageMode = true,
+        header = { close ->
+            if (sheetHeader != null) {
+                sheetHeader.header(close, crowdPiece)
+                return@Sheet
+            }
+            StationFloatingHeader(
+                stationId = board.stationId,
+                resolved = resolved,
+                title = shown?.first,
+                isLoading = loading,
+                crowd = crowd,
+                tints = tints,
+                onOpenCrowdLegend = actions.onOpenCrowdLegend,
+                onClose = close,
+            )
+        },
+        dock = {
+            StationDock(
+                stationKey = board.stationId,
+                onOtw = actions.onOtw,
+                onOpenTimetable = if (halte) null else actions.onOpenTimetable,
+                saved = state.saved,
+                onToggleSave = actions.onToggleSave,
+            )
+        },
+    ) {
+        val chrome = LocalSheetChrome.current
+        StationList(
+            state = state,
+            now = now,
+            offline = offline,
+            listState = rememberLazyListState(),
+            contentPadding = PaddingValues(bottom = bottomInset + 32.dp),
+            stickyTop = topInset + PageBarHeight,
+            crowdInHeader = true,
+            actions = actions,
+            modifier = Modifier.fillMaxSize(),
+            docked = true,
+            title = {
+                item(key = "title") {
+                    SheetPageTitle {
+                        if (sheetHeader != null) {
+                            sheetHeader.titleBlock(chrome?.pageHeader, topInset + 32.dp, crowdPiece)
+                            return@SheetPageTitle
+                        }
+                        PageTitleBlock(
+                            tints = tints,
+                            isLoading = loading,
+                            title = shown?.first,
+                            state = chrome?.pageHeader,
+                            skeleton = TitleSkeletonShape(roundels = 2, lines = 1),
+                            topPadding = topInset + 32.dp,
+                            eyebrow = {
+                                StationRoundelRow(board.stationId, resolved, RoundelSize.MD, morph = "roundels")
+                            },
+                            children = crowdPiece?.let { piece -> { piece() } },
+                        )
+                    }
+                }
+            },
+        )
     }
 }
 
@@ -332,97 +445,6 @@ private fun StationPage(
     }
 }
 
-/**
- * The map's sheet and a hub's body: a header floating over the list so it can blur what scrolls by,
- * the list starting under it. Measured together, header first, so the list knows where to start in
- * the very same frame: read back from the header's size afterwards, it started out at the top for
- * one frame, and the line cards flying in set off towards there before turning down to their place.
- */
-@Composable
-private fun FloatingHeaderStation(
-    state: StationUiState,
-    now: LocalDateTime,
-    offline: Boolean,
-    innerPadding: PaddingValues,
-    placeholderTitle: String?,
-    placeholderLineKeys: List<String>,
-    onClose: () -> Unit,
-    onOpenPage: (() -> Unit)?,
-    header: (@Composable () -> Unit)?,
-    actions: StationListActions,
-) {
-    val hazeState = rememberHazeState()
-    val listState = rememberLazyListState()
-    // Off its rest position, the page has something under the header for the frost to blur.
-    val scrolled by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
-    }
-    val unservedName = state.unserved?.let { stringResource(it.name) }
-    val board = state.board
-
-    SubcomposeLayout(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(StationBackground),
-    ) { constraints ->
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val headerPlaceables = subcompose(StationSlot.HEADER) {
-            if (header != null) {
-                header()
-                return@subcompose
-            }
-            StationHeader(
-                stationId = board.stationId,
-                station = board.station,
-                lines = state.lines,
-                onClose = onClose,
-                placeholderTitle = unservedName ?: placeholderTitle,
-                placeholderLineKeys = if (unservedName != null) emptyList() else placeholderLineKeys,
-                topInset = innerPadding.calculateTopPadding(),
-                onOpenPage = onOpenPage,
-            )
-        }.map { it.measure(loose) }
-        val headerHeight = headerPlaceables.maxOfOrNull { it.height } ?: 0
-
-        // Behind the header, which draws no surface of its own, and running a little past it.
-        val backdrop = subcompose(StationSlot.BACKDROP) {
-            FrostedTopChromeBackdrop(
-                hazeState = hazeState,
-                chromeHeight = headerHeight.toDp(),
-                surfaceColor = StationBackground,
-                scrolled = scrolled,
-            )
-        }.map { it.measure(loose) }
-
-        val list = subcompose(StationSlot.LIST) {
-            StationList(
-                state = state,
-                now = now,
-                offline = offline,
-                listState = listState,
-                contentPadding = PaddingValues(
-                    top = headerHeight.toDp() + 16.dp,
-                    bottom = innerPadding.calculateBottomPadding() + 32.dp,
-                ),
-                stickyTop = headerHeight.toDp(),
-                crowdInHeader = false,
-                actions = actions,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .hazeSource(hazeState),
-            )
-        }.map { it.measure(constraints) }
-
-        layout(constraints.maxWidth, constraints.maxHeight) {
-            list.forEach { it.placeRelative(0, 0) }
-            backdrop.forEach { it.placeRelative(0, 0) }
-            headerPlaceables.forEach { it.placeRelative(0, 0) }
-        }
-    }
-}
-
-private enum class StationSlot { HEADER, BACKDROP, LIST }
-
 /** The list items after the departures, in order: the jump bar's sections and what sits among them. */
 private object Keys {
     const val JUMP_BAR = "jump-bar"
@@ -451,6 +473,8 @@ private fun StationList(
     actions: StationListActions,
     modifier: Modifier = Modifier,
     title: (LazyListScope.() -> Unit)? = null,
+    /** In the map's sheet rising into the page: the action row is the dock's landing ([dockedRow]). */
+    docked: Boolean = false,
 ) {
     val board = state.board
     val station = (board.station as? UIState.Success)?.data
@@ -494,7 +518,7 @@ private fun StationList(
             contentPadding = contentPadding,
         ) {
             title?.invoke(this)
-            stationRows(state, now, offline, crowdInHeader, actions, jumpBar, title != null)
+            stationRows(state, now, offline, crowdInHeader, actions, jumpBar, title != null, docked)
         }
 
         if (jumpBar) {
@@ -602,6 +626,7 @@ private fun LazyListScope.stationRows(
     actions: StationListActions,
     jumpBar: Boolean,
     titled: Boolean,
+    docked: Boolean,
 ) {
     val board = state.board
     val station = (board.station as? UIState.Success)?.data
@@ -660,6 +685,7 @@ private fun LazyListScope.stationRows(
         stationLoaded = station != null,
         saved = state.saved,
         actions = actions,
+        docked = docked,
     )
 
     if (station == null) {
@@ -729,6 +755,37 @@ private fun LazyListScope.stationRows(
     reportIssue(station.id)
 }
 
+/** DOCKED_ROW_PX and DOCKED_ROW_GAP_PX: the docked page row, and the gap a halte's list lacks under it. */
+private val DockedRowHeight = 56.dp
+private val DockedRowGap = 16.dp
+
+/**
+ * The page's action row inside the map's sheet (the web's `DockedPageRow`): what the docked pills
+ * land on. It fades in with the rise and moves everything under it down to make room, by the
+ * sheet's progress. Over a timetable the cards keep their own gap under it ([halte] lacks one). Its
+ * buttons take taps only once the sheet has settled at full ([StationActions]'s `interactive`).
+ */
+@Composable
+private fun DockedRow(top: Dp, halte: Boolean, content: @Composable () -> Unit) {
+    val chrome = LocalSheetChrome.current
+    Box(
+        Modifier
+            .padding(start = 16.dp, top = top, end = 16.dp)
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                val p = chrome?.progress?.invoke() ?: 1f
+                val height = if (halte) {
+                    p * (DockedRowHeight + DockedRowGap).toPx()
+                } else {
+                    p * DockedRowHeight.toPx() + DockedRowGap.toPx()
+                }
+                layout(placeable.width, height.roundToInt()) { placeable.place(0, 0) }
+            },
+    ) {
+        content()
+    }
+}
+
 /** "Laporkan masalah" closing the page, lined up with the sections' headings. */
 private fun LazyListScope.reportIssue(stationId: String) {
     item(key = Keys.REPORT) {
@@ -766,6 +823,7 @@ private fun LazyListScope.departures(
     stationLoaded: Boolean,
     saved: Boolean,
     actions: StationListActions,
+    docked: Boolean,
 ) {
     val inset = Modifier.padding(horizontal = 16.dp)
     val halte = isTransJakarta(board.stationId)
@@ -806,8 +864,26 @@ private fun LazyListScope.departures(
     }
 
     // OTW, Jadwal and the pin over a timetable; OTW alone over a halte's frequencies, with no pin.
-    fun actionsRow(bottom: Dp) {
+    // Docked in the map's sheet, only over a loaded board, and as the row the dock lands on.
+    fun actionsRow(bottom: Dp, loaded: Boolean = true) {
+        if (docked && !loaded) return
         val gap = lead()
+        if (docked) {
+            item(key = "actions") {
+                DockedRow(top = gap, halte = halte) {
+                    StationActions(
+                        stationKey = board.stationId,
+                        onOtw = actions.onOtw,
+                        onOpenTimetable = if (halte) null else actions.onOpenTimetable,
+                        saved = if (halte) null else saved,
+                        onToggleSave = actions.onToggleSave,
+                        docked = true,
+                        interactive = LocalSheetChrome.current?.settledFull != false,
+                    )
+                }
+            }
+            return
+        }
         item(key = "actions") {
             StationActions(
                 stationKey = board.stationId,
@@ -834,7 +910,7 @@ private fun LazyListScope.departures(
         // over a failed load, which says nothing yet.
         when (val frequencies = board.frequencies) {
             is UIState.Idle, is UIState.Loading -> {
-                if (stationLoaded) actionsRow(bottom = 16.dp)
+                if (stationLoaded) actionsRow(bottom = 16.dp, loaded = false)
                 skeleton(lead())
             }
 
@@ -860,7 +936,7 @@ private fun LazyListScope.departures(
         is UIState.Idle, is UIState.Loading -> {
             if (stationLoaded) {
                 crowdRow()
-                actionsRow(bottom = 0.dp)
+                actionsRow(bottom = 0.dp, loaded = false)
                 skeleton(16.dp)
             } else {
                 skeleton(lead())

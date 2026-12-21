@@ -69,13 +69,34 @@ fun connectedShape(
     saved: Boolean = false,
     interactionSource: InteractionSource? = null,
 ): RoundedCornerShape {
-    val pressed = interactionSource?.collectIsPressedAsState()?.value ?: false
-    val inner = if (pressed) Pressed else Inner
-    val spec = tween<Dp>(if (pressed) PRESS_MS else SETTLE_MS, easing = IosSpringEasing)
-    val start by animateDpAsState(if (first || saved) Outer else inner, spec, label = "connectedStart")
-    val end by animateDpAsState(if (last || saved) Outer else inner, spec, label = "connectedEnd")
+    val (start, end) = connectedCorners(first, last, saved, interactionSource)
     return RoundedCornerShape(topStart = start, topEnd = end, bottomEnd = end, bottomStart = start)
 }
+
+/** [connectedShape]'s start and end corners, for a button that draws its own. */
+@Composable
+fun connectedCorners(
+    first: Boolean,
+    last: Boolean,
+    saved: Boolean = false,
+    interactionSource: InteractionSource? = null,
+): ConnectedCorners {
+    val inner = connectedInner(interactionSource)
+    val spec = tween<Dp>(if (inner == Pressed) PRESS_MS else SETTLE_MS, easing = IosSpringEasing)
+    val start by animateDpAsState(if (first || saved) Outer else inner, spec, label = "connectedStart")
+    val end by animateDpAsState(if (last || saved) Outer else inner, spec, label = "connectedEnd")
+    return ConnectedCorners(start, end)
+}
+
+/** --cg-in: a button's inner corner, tighter while it is pressed. */
+@Composable
+fun connectedInner(interactionSource: InteractionSource? = null): Dp {
+    val pressed = interactionSource?.collectIsPressedAsState()?.value ?: false
+    return if (pressed) Pressed else Inner
+}
+
+/** A connected button's start and end corners. */
+data class ConnectedCorners(val start: Dp, val end: Dp)
 
 /** The extra room a saved pin keeps from the button before it, animated as the web's margin is. */
 @Composable

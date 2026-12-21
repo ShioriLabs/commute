@@ -108,6 +108,9 @@ class MapController(
      */
     private var restFraction: Double = 0.0
 
+    /** The floating header over the map's top, measured; 0 until a sheet has floated one. */
+    private var headerHeight: Double = 0.0
+
     /** Where to open once the surface is up, asked for before it was. */
     private var startSpot: Pair<Double, Double>? = null
 
@@ -265,8 +268,7 @@ class MapController(
             height = height,
             worldWidth = manifest.worldWidth,
             worldHeight = manifest.worldHeight,
-            insetBottom = height * if (selected.value != null) Viewport.PEEK_FRACTION else restFraction,
-        )
+        ).withInsets(selected.value)
         viewport = view
         fun recentred(t: Transform): Transform =
             if (previous == null) view.clamp(t) else view.centeredOn(t, t.worldX(previous.width / 2), t.worldY(previous.height / 2))
@@ -475,7 +477,7 @@ class MapController(
         val now = SystemClock.uptimeMillis()
         spotlight?.exit(now)
         isolate?.exit(now)
-        viewport?.let { setSheetInset(it.height * restFraction) }
+        applyInsets(null)
         riderAt?.let(::follow)
         invalidate()
     }
@@ -498,7 +500,7 @@ class MapController(
         }
         choices.value = emptyList()
         selected.value = MapSelection.Line(line, fromStationId)
-        viewport?.let { setSheetInset(it.height * Viewport.PEEK_FRACTION) }
+        applyInsets(selected.value)
         invalidate()
         return true
     }
@@ -510,7 +512,7 @@ class MapController(
         spotlight?.exit(now)
         isolate?.exit(now)
         selected.value = MapSelection.Route
-        viewport?.let { setSheetInset(it.height * Viewport.PEEK_FRACTION) }
+        applyInsets(selected.value)
         invalidate()
     }
 
@@ -577,7 +579,7 @@ class MapController(
         }
         val view = viewport
         if (view != null) {
-            setSheetInset(view.height * Viewport.PEEK_FRACTION, settle = false)
+            applyInsets(selection, settle = false)
             val from = rendered ?: return
             fly(from, viewport!!.focus(from, point.centerX, point.centerY), Flight.TO_POINT_MS)
         }
@@ -585,11 +587,50 @@ class MapController(
     }
 
     /**
-     * The sheet now covers [inset] dp of the view's foot. With [settle], a camera out of the new
-     * range glides back into it, as the web re-settles when a sheet goes.
+     * [selection]'s bands on this view, the web's `surfaceInset`: a sheet's peek off the foot, plus
+     * the dock's reserve where actions dock above it, and the floating header off the top (its
+     * fallback height until one has been measured). With nothing selected, the rest fraction alone.
      */
-    private fun setSheetInset(inset: Double, settle: Boolean = true) {
-        val view = viewport?.copy(insetBottom = inset) ?: return
+    private fun Viewport.withInsets(selection: MapSelection?): Viewport = when (selection) {
+        null -> copy(insetBottom = height * restFraction, insetTop = 0.0)
+        // The route's sheet floats no header yet (P7b).
+        MapSelection.Route -> copy(insetBottom = height * Viewport.PEEK_FRACTION, insetTop = 0.0)
+        is MapSelection.Line -> copy(insetBottom = height * Viewport.PEEK_FRACTION, insetTop = floatingHeader())
+        is MapSelection.Station, is MapSelection.Hub -> copy(
+            insetBottom = height * Viewport.PEEK_FRACTION + DOCK_RESERVE_DP,
+            insetTop = floatingHeader(),
+        )
+    }
+
+    private fun floatingHeader(): Double = if (headerHeight > 0) headerHeight else HEADER_FALLBACK_DP
+
+    /**
+     * The floating header over the map's top is now [heightDp] tall: the camera keeps a selection
+     * out from under it.
+     */
+    fun setFloatingHeaderHeight(heightDp: Double) {
+        if (heightDp <= 0 || heightDp == headerHeight) return
+        headerHeight = heightDp
+        val selection = selected.value ?: return
+        if (selection == MapSelection.Route) return
+        // A spotlit station or hub goes back to the middle of what the header leaves, as the web
+        // flies to it again once its header is measured; a line has no point and only settles.
+        if (selection !is MapSelection.Spotlit) {
+            applyInsets(selection)
+            return
+        }
+        applyInsets(selection, settle = false)
+        val from = rendered ?: return
+        val view = viewport ?: return
+        fly(from, view.focus(target ?: from, selection.point.centerX, selection.point.centerY), Flight.TO_POINT_MS)
+    }
+
+    /**
+     * The view's bands are now [selection]'s. With [settle], a camera out of the new range glides
+     * back into it, as the web re-settles when a sheet goes.
+     */
+    private fun applyInsets(selection: MapSelection?, settle: Boolean = true) {
+        val view = viewport?.withInsets(selection) ?: return
         viewport = view
         val current = rendered ?: return
         val clamped = view.clamp(current)
@@ -603,8 +644,7 @@ class MapController(
     fun setRestInset(fraction: Double) {
         if (fraction == restFraction) return
         restFraction = fraction
-        val view = viewport ?: return
-        if (selected.value == null) setSheetInset(view.height * fraction, settle = false)
+        if (selected.value == null) applyInsets(null, settle = false)
     }
 
     /** The stations shown above the sheet, nearest the middle of what shows first. */
@@ -959,6 +999,12 @@ class MapController(
     }
 
     private companion object {
+
+        /** The floating header before its first measurement: a row of roundels and a name, padded. */
+        const val HEADER_FALLBACK_DP = 104.0
+
+        /** What the docked actions take above the peek: their 24 dp half less the 16 dp they sit inside the sheet. */
+        const val DOCK_RESERVE_DP = 8.0
 
         /** The preview's texture, apart from every tile's `row * cols + col`. */
         const val PREVIEW_KEY = -1

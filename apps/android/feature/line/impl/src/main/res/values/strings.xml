@@ -2,8 +2,8 @@
 <resources>
     <!-- Header -->
     <string name="line_close_description">Tutup halaman lin</string>
+    <string name="line_sheet_close_description">Tutup detail lin</string>
     <string name="line_back_description">Kembali</string>
-    <string name="line_open_page_description">Buka halaman lin</string>
 
     <!-- Strip. %1$s is a branch's last station. A rail transfer: %1$s its code, %2$s its name. -->
     <string name="line_branch">arah %1$s</string>

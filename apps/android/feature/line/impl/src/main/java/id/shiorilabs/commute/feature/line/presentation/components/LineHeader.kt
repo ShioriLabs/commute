@@ -18,9 +18,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -31,13 +32,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.shiorilabs.commute.core.constants.OPERATOR_NAMES
 import id.shiorilabs.commute.core.type.UIState
-import id.shiorilabs.commute.core.ui.components.CommuteCloseButton
+import id.shiorilabs.commute.core.ui.color.lineInk
+import id.shiorilabs.commute.core.ui.color.toColor
 import id.shiorilabs.commute.core.ui.components.CommuteIconButton
+import id.shiorilabs.commute.core.ui.components.CompactTitle
 import id.shiorilabs.commute.core.ui.components.LineRoundel
 import id.shiorilabs.commute.core.ui.components.RoundelSize
 import id.shiorilabs.commute.core.ui.components.SkeletonBlock
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
+import id.shiorilabs.commute.core.ui.sheet.LocalSheetChrome
+import id.shiorilabs.commute.core.ui.sheet.sheetHeaderClose
+import id.shiorilabs.commute.core.ui.sheet.sheetHeaderCompact
+import id.shiorilabs.commute.core.ui.sheet.sheetMorph
 import id.shiorilabs.commute.core.ui.theme.Gray600
 import id.shiorilabs.commute.core.ui.theme.Slate700
 import id.shiorilabs.commute.feature.line.R
@@ -45,19 +52,13 @@ import id.shiorilabs.commute.feature.line.domain.LineDetail
 import id.shiorilabs.commute.feature.line.domain.lineSummary
 import id.shiorilabs.commute.feature.line.domain.lineTitle
 
-/** The operator under the name, the web's `text-gray-600`. */
-private val OperatorColor: Color
-    @Composable get() = Gray600
-
-/**
- * The map sheet's header, the web's `LinePaneHeader` (line-sheet.tsx): the line's roundel beside its
- * name with the operator under it, its ends below, and the close button. While the line loads, the
- * name and colour its opener passed ([placeholderTitle], [placeholderColor]) stand in, or a skeleton
- * without them; once it has failed, only the close button is left.
- *
- * [topInset] is the status bar's height, carried inside the header so the frost reaches up behind
- * the clock. [onBack] leads back to the station it was opened from and [onOpenPage], beside close,
- * opens the full page. The standalone page has `PageHeaderScaffold` instead.
+/*
+ * A line's header floating over the phone map (the web's `LinePaneHeader`, `docked`): the line's
+ * roundel beside its name in the line's ink, with the operator under it, its ends below,
+ * and the close. No open-page button: the sheet rising becomes the page in place. Opened from a
+ * station's sheet, a back leads there, sliding 8 dp in as the sheet rises. While the line loads, the
+ * name and colour its opener passed ([placeholderTitle], [placeholderColor]) stand in, or a
+ * skeleton without them.
  */
 @Composable
 fun LineHeader(
@@ -68,85 +69,118 @@ fun LineHeader(
     modifier: Modifier = Modifier,
     placeholderTitle: String? = null,
     placeholderColor: String? = null,
-    topInset: Dp = 0.dp,
     onBack: (() -> Unit)? = null,
-    onOpenPage: (() -> Unit)? = null,
 ) {
     val loaded = (line as? UIState.Success)?.data
     val placeholder = line !is UIState.Error
     val title = (loaded?.name ?: placeholderTitle?.takeIf { placeholder })?.let { lineTitle(operator, it, lineCode) }
     val color = loaded?.colorCode ?: placeholderColor?.takeIf { placeholder }
+    val code = loaded?.lineCode ?: lineCode
     val summary = remember(loaded) { loaded?.let(::lineSummary) }
+    val tints = remember(color) { listOfNotNull(color) }
+    val plain = MaterialTheme.colorScheme.onBackground
+    val ink = remember(tints) { lineInk(tints)?.toColor() } ?: plain
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(top = topInset)
-            // The web's p-8 pb-4, as on the station page.
-            // The web's -ml-2 on a back button.
-            .padding(start = if (onBack != null) 24.dp else 32.dp, top = 32.dp, end = 32.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (onBack != null) {
-                HeaderIconButton(CommuteIcons.Back, stringResource(R.string.line_back_description), onBack)
-            }
+    // flex flex-col gap-3
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.fillMaxWidth()) {
+            // relative flex justify-between gap-3 items-start
             Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.Top,
             ) {
-                if (title != null && color != null) {
-                    LineRoundel(code = lineCode, color = color, operator = operator, size = RoundelSize.MD)
-                } else if (placeholder) {
-                    SkeletonBlock(modifier = Modifier.size(36.dp), shape = CircleShape)
+                if (onBack != null) {
+                    // w-9 h-9 -ml-2, sliding 8 dp in with the rise (floating-header-lead).
+                    CommuteIconButton(
+                        onClick = onBack,
+                        modifier = Modifier
+                            .pullStart(8.dp)
+                            .leadSlide()
+                            .size(36.dp),
+                    ) {
+                        Icon(
+                            imageVector = CommuteIcons.Back,
+                            contentDescription = stringResource(R.string.line_back_description),
+                            modifier = Modifier.size(20.dp),
+                            tint = Slate700,
+                        )
+                    }
                 }
-                Column {
-                    if (title != null) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 28.sp),
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.semantics { heading() },
-                        )
-                        Text(
-                            text = loaded?.operatorName ?: OPERATOR_NAMES[operator] ?: operator,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
-                            fontWeight = FontWeight.SemiBold,
-                            color = OperatorColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    } else if (placeholder) {
-                        Box(Modifier.height(28.dp), contentAlignment = Alignment.CenterStart) {
-                            SkeletonBlock(
-                                modifier = Modifier
-                                    .width(176.dp)
-                                    .height(20.dp),
-                                shape = RoundedCornerShape(6.dp),
-                            )
+                Box(Modifier.weight(1f)) {
+                    if (title == null) {
+                        if (placeholder) SheetTitleSkeletonBeside()
+                    } else {
+                        // flex items-start gap-2: the roundel beside the name, the operator under it.
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                            if (color != null) {
+                                LineRoundel(
+                                    code = code,
+                                    color = color,
+                                    operator = operator,
+                                    size = RoundelSize.MD,
+                                    modifier = Modifier.sheetMorph("roundel"),
+                                )
+                            }
+                            Column {
+                                // floating-name-ink font-bold text-xl truncate, at line-height 1.25.
+                                Text(
+                                    text = title,
+                                    modifier = Modifier
+                                        .sheetMorph("name", 20.sp)
+                                        .semantics { heading() },
+                                    style = MaterialTheme.typography.titleLarge.copy(
+                                        fontSize = 20.sp,
+                                        lineHeight = 25.sp,
+                                    ),
+                                    fontWeight = FontWeight.Bold,
+                                    color = ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = loaded?.operatorName ?: OPERATOR_NAMES[operator] ?: operator,
+                                    modifier = Modifier.sheetMorph("operator"),
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Gray600,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                 }
+                // The X, page-sized so it lands on the page's X at full.
+                CommuteIconButton(
+                    onClick = onClose,
+                    modifier = Modifier
+                        .sheetHeaderClose()
+                        .size(32.dp),
+                ) {
+                    Icon(
+                        imageVector = CommuteIcons.Close,
+                        contentDescription = stringResource(R.string.line_sheet_close_description),
+                        modifier = Modifier.size(24.dp),
+                        tint = Slate700,
+                    )
+                }
             }
-            if (onOpenPage != null) {
-                HeaderIconButton(CommuteIcons.ExternalLink, stringResource(R.string.line_open_page_description), onOpenPage)
-            }
-            CommuteCloseButton(
-                onClick = onClose,
-                contentDescription = stringResource(R.string.line_close_description),
-                tint = MaterialTheme.colorScheme.onBackground,
+            // absolute top-0 right-14, left-12 beside a back, else left-2
+            CompactTitle(
+                tints = tints,
+                title = title,
+                modifier = Modifier
+                    .padding(start = if (onBack != null) 48.dp else 8.dp, end = 56.dp)
+                    .fillMaxWidth()
+                    .sheetHeaderCompact(),
+                extra = color?.let { { LineRoundel(code = code, color = it, operator = operator, size = RoundelSize.SM) } },
             )
         }
         if (summary != null) {
             Text(
                 text = summary,
+                modifier = Modifier.sheetMorph("summary"),
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
                 fontWeight = FontWeight.SemiBold,
                 color = Slate700,
@@ -155,16 +189,42 @@ fun LineHeader(
     }
 }
 
-/** A button the size of close, as the hub's header draws its own. */
+/** A negative start margin (the web's `-ml-2`): the row lays out [amount] tighter. */
+private fun Modifier.pullStart(amount: Dp): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val px = amount.roundToPx()
+    layout(placeable.width - px, placeable.height) { placeable.place(-px, 0) }
+}
+
+/** `.floating-header-back`: slides 8 dp in as the sheet rises, onto the page's text column. */
 @Composable
-private fun HeaderIconButton(icon: ImageVector, description: String, onClick: () -> Unit) {
-    CommuteIconButton(onClick = onClick, modifier = Modifier.size(32.dp)) {
-        Icon(
-            imageVector = icon,
-            contentDescription = description,
-            modifier = Modifier.size(24.dp),
-            tint = MaterialTheme.colorScheme.onBackground,
-        )
+private fun Modifier.leadSlide(): Modifier {
+    val chrome = LocalSheetChrome.current ?: return this
+    return graphicsLayer { translationX = chrome.progress() * 8.dp.toPx() }
+}
+
+/**
+ * The web's `SheetTitleSkeleton beside` with one roundel and a line: a w-9 roundel beside a text-xl
+ * name bar (h-5 w-44) over a text-sm row (h-3 w-28), gap-2.
+ */
+@Composable
+private fun SheetTitleSkeletonBeside() {
+    Row(
+        modifier = Modifier
+            .sheetMorph("skeleton")
+            .clearAndSetSemantics {},
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        SkeletonBlock(Modifier.size(36.dp), CircleShape)
+        Column {
+            Box(Modifier.height(28.dp), contentAlignment = Alignment.CenterStart) {
+                SkeletonBlock(Modifier.width(176.dp).height(20.dp), RoundedCornerShape(6.dp))
+            }
+            Box(Modifier.height(20.dp), contentAlignment = Alignment.CenterStart) {
+                SkeletonBlock(Modifier.width(112.dp).height(12.dp), RoundedCornerShape(4.dp))
+            }
+        }
     }
 }
 

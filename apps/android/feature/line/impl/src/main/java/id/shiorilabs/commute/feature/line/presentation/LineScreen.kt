@@ -14,6 +14,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.ui.unit.Dp
+import id.shiorilabs.commute.core.ui.components.PageHeaderState
+import id.shiorilabs.commute.core.ui.sheet.sheetMorph
+import id.shiorilabs.commute.core.ui.sheet.SheetPageTitle
+import id.shiorilabs.commute.core.ui.sheet.LocalSheetChrome
+import id.shiorilabs.commute.core.ui.sheet.LocalDetailSheetHost
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -21,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.chrisbanes.haze.hazeSource
 import id.shiorilabs.commute.core.constants.OPERATOR_NAMES
 import id.shiorilabs.commute.core.navigation.LocalNavigator
 import id.shiorilabs.commute.core.navigation.Route
@@ -36,7 +45,6 @@ import id.shiorilabs.commute.core.ui.components.PageTitleBlock
 import id.shiorilabs.commute.core.ui.components.RoundelSize
 import id.shiorilabs.commute.core.ui.components.TitleSkeletonShape
 import id.shiorilabs.commute.core.ui.components.rememberPageHeaderState
-import id.shiorilabs.commute.core.ui.frost.FrostedHeaderPage
 import id.shiorilabs.commute.core.ui.network.rememberIsOffline
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 import id.shiorilabs.commute.core.ui.theme.PageGround
@@ -101,8 +109,8 @@ fun LineScreen(
  * The line page itself, for [LineScreen] and, with [sheet], the map's sheet ([LineSheetImpl]).
  *
  * The page wears the web's `PageHeader`: a tinted large title that scrolls away with the strip, and
- * a compact bar with the name and X fading in over it. The sheet keeps a header of its own floating
- * over the list ([onBack], [onOpenPage]).
+ * a compact bar with the name and X fading in over it. On the phone map, the sheet floats its header
+ * over the map and rises into the page ([LineHeader], [onBack]).
  */
 @Composable
 internal fun LineContent(
@@ -117,8 +125,6 @@ internal fun LineContent(
     onClose: () -> Unit = {},
     /** In the map's sheet, opened from a station's: back to it. */
     onBack: (() -> Unit)? = null,
-    /** In the map's sheet: opens the full page. */
-    onOpenPage: (() -> Unit)? = null,
     onRetry: () -> Unit = {},
     onShowBranch: (Int) -> Unit = {},
     onOpenStation: (LineStop) -> Unit = {},
@@ -127,35 +133,55 @@ internal fun LineContent(
     val body: LazyListScope.() -> Unit = {
         lineBody(state, offline, onRetry, onShowBranch, onOpenStation, onOpenLine)
     }
-    if (!sheet) {
+    val host = LocalDetailSheetHost.current
+    if (!sheet || host == null) {
         LinePage(state, operator, lineCode, innerPadding, placeholderTitle, placeholderColor, onClose, body)
         return
     }
-    FrostedHeaderPage(
-        surfaceColor = PageGround,
-        header = {
+    // The phone map's sheet (the web's `LineSheet` floating): the header over the map, rising into
+    // the page with its large title first in the list.
+    val color = ((state.line as? UIState.Success)?.data?.colorCode ?: placeholderColor?.takeIf { state.line !is UIState.Error })
+    val tints = remember(color) { listOfNotNull(color) }
+    val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    host.Sheet(
+        tints = tints,
+        pageMode = true,
+        header = { close ->
             LineHeader(
                 line = state.line,
                 operator = operator,
                 lineCode = lineCode,
-                onClose = onClose,
+                onClose = close,
                 placeholderTitle = placeholderTitle,
                 placeholderColor = placeholderColor,
-                topInset = innerPadding.calculateTopPadding(),
                 onBack = onBack,
-                onOpenPage = onOpenPage,
             )
         },
-    ) { headerHeight, listState, hazeState ->
+        dock = null,
+    ) {
+        val chrome = LocalSheetChrome.current
         LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxSize()
-                .hazeSource(hazeState),
-            contentPadding = PaddingValues(top = headerHeight, bottom = innerPadding.calculateBottomPadding()),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = bottomInset),
             horizontalAlignment = Alignment.CenterHorizontally,
-            content = body,
-        )
+        ) {
+            item(key = "title") {
+                SheetPageTitle {
+                    LineTitleBlock(
+                        state = state,
+                        operator = operator,
+                        lineCode = lineCode,
+                        placeholderTitle = placeholderTitle,
+                        placeholderColor = placeholderColor,
+                        headerState = chrome?.pageHeader,
+                        // The back keeps the bar's row, so the eyebrow starts under it.
+                        topPadding = topInset + 32.dp + if (onBack != null) 48.dp else 0.dp,
+                    )
+                }
+            }
+            body()
+        }
     }
 }
 
@@ -204,37 +230,67 @@ private fun LinePage(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             item(key = "title") {
-                PageTitleBlock(
-                    tints = tints,
-                    // As the web's `isLoading={!detail}`: a line that failed keeps the skeleton.
-                    isLoading = title == null,
-                    title = title,
-                    state = headerState,
-                    skeleton = TitleSkeletonShape(roundels = 1, lines = 2),
-                    topPadding = topInset + 32.dp,
-                    eyebrow = color?.let { { LineRoundel(code = code, color = it, operator = operator, size = RoundelSize.MD) } },
-                    children = {
-                        Text(
-                            text = loaded?.operatorName ?: OPERATOR_NAMES[operator] ?: operator,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
-                            fontWeight = FontWeight.SemiBold,
-                            color = Slate600,
-                        )
-                        if (summary != null) {
-                            Text(
-                                text = summary,
-                                modifier = Modifier.padding(top = 4.dp),
-                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
-                                fontWeight = FontWeight.SemiBold,
-                                color = Slate700,
-                            )
-                        }
-                    },
-                )
+                LineTitleBlock(state, operator, lineCode, placeholderTitle, placeholderColor, headerState, topInset + 32.dp)
             }
             body()
         }
     }
+}
+
+/**
+ * The line's large title (the web's `LinePageTitle`): its MD roundel over its name, tinted in its
+ * colour, its operator and ends under it. In the map's sheet its pieces are the header's twins.
+ */
+@Composable
+private fun LineTitleBlock(
+    state: LineUiState,
+    operator: String,
+    lineCode: String,
+    placeholderTitle: String?,
+    placeholderColor: String?,
+    headerState: PageHeaderState?,
+    topPadding: Dp,
+) {
+    val loaded = (state.line as? UIState.Success)?.data
+    val placeholder = state.line !is UIState.Error
+    val name = loaded?.name ?: placeholderTitle?.takeIf { placeholder }
+    val color = loaded?.colorCode ?: placeholderColor?.takeIf { placeholder }
+    val title = name?.let { lineTitle(loaded?.operator ?: operator, it, loaded?.lineCode ?: lineCode) }
+    val code = loaded?.lineCode ?: lineCode
+    val tints = remember(color) { listOfNotNull(color) }
+    val summary = remember(loaded) { loaded?.let(::lineSummary) }
+    PageTitleBlock(
+        tints = tints,
+        // As the web's `isLoading={!detail}`: a line that failed keeps the skeleton.
+        isLoading = title == null,
+        title = title,
+        state = headerState,
+        skeleton = TitleSkeletonShape(roundels = 1, lines = 2),
+        topPadding = topPadding,
+        eyebrow = color?.let {
+            { LineRoundel(code = code, color = it, operator = operator, size = RoundelSize.MD, modifier = Modifier.sheetMorph("roundel")) }
+        },
+        children = {
+            Text(
+                text = loaded?.operatorName ?: OPERATOR_NAMES[operator] ?: operator,
+                modifier = Modifier.sheetMorph("operator"),
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                fontWeight = FontWeight.SemiBold,
+                color = Slate600,
+            )
+            if (summary != null) {
+                Text(
+                    text = summary,
+                    modifier = Modifier
+                        .padding(top = 4.dp)
+                        .sheetMorph("summary"),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                    fontWeight = FontWeight.SemiBold,
+                    color = Slate700,
+                )
+            }
+        },
+    )
 }
 
 /** Under the title: px-4 py-6 pb-12, the strip or its skeleton, or what went wrong. */

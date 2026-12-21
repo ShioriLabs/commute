@@ -12,9 +12,8 @@ import id.shiorilabs.commute.core.type.OtwEnd
 interface StationSheet {
 
     /**
-     * Station [stationId]'s content. [onClose] closes the sheet; [onOpenPage] opens the full page;
-     * [onOpenStation] is a transfer tapped; [onOtw] is OTW's "Dari Sini" or
-     * "Ke Sini". [onIsolateLine] is a line
+     * Station [stationId]'s content. [onClose] closes the sheet; [onOpenStation] is a transfer
+     * tapped; [onOtw] is OTW's "Dari Sini" or "Ke Sini". [onIsolateLine] is a line
      * card's name tapped, by its `OPERATOR:CODE`: false when the map can't draw that line apart,
      * for the line's page to open instead.
      */
@@ -22,7 +21,6 @@ interface StationSheet {
     fun Content(
         stationId: String,
         onClose: () -> Unit,
-        onOpenPage: () -> Unit,
         onOpenStation: (stationId: String) -> Unit,
         onOtw: (end: OtwEnd) -> Unit,
         onIsolateLine: (lineKey: String) -> Boolean,

@@ -22,6 +22,7 @@ data class Transform(val tx: Double, val ty: Double, val scale: Double) {
 /**
  * The size of the view the map is drawn into, in dp, and of the world it shows. [insetBottom] is
  * how much of the view's foot a sheet covers: the camera may pan the map up out from under it.
+ * [insetTop] is the floating header over its top, the mirror of the sheet (the web's `insetT`).
  */
 data class Viewport(
     val width: Double,
@@ -29,7 +30,17 @@ data class Viewport(
     val worldWidth: Double,
     val worldHeight: Double,
     val insetBottom: Double = 0.0,
+    val insetTop: Double = 0.0,
 ) {
+
+    /** The sheet's band, never more than the view. */
+    private val bandBottom: Double get() = insetBottom.coerceIn(0.0, height)
+
+    /** The header's band, never more than what the sheet leaves. */
+    private val bandTop: Double get() = insetTop.coerceIn(0.0, height - bandBottom)
+
+    /** The strip the header and the sheet leave showing. */
+    private val usableHeight: Double get() = height - bandTop - bandBottom
 
     /** Cover-fit: the map's shorter side fills the view, so no bars show and the longer one pans. */
     val minScale: Double
@@ -45,26 +56,29 @@ data class Viewport(
      * rubber band, as on the web.
      *
      * A sheet's [insetBottom] relaxes only the bound on its side, so the map can be pushed up from
-     * under it; the top edge still comes flush to the view's. Not reflected in [minScale], which
-     * would let the map shrink narrower than the view on a portrait phone.
+     * under it; a floating header's [insetTop] moves the top bound down to it, so a station near
+     * the north edge can be brought out from under the header. Without a header the top edge comes
+     * flush to the view's. Not reflected in [minScale], which would let the map shrink narrower
+     * than the view on a portrait phone.
      */
     fun clamp(t: Transform): Transform {
         val scale = t.scale.coerceIn(minScale, max(minScale, maxScale))
         val scaledW = worldWidth * scale
         val scaledH = worldHeight * scale
-        val usableH = height - insetBottom.coerceIn(0.0, height)
+        val usableH = usableHeight
         val tx = if (scaledW <= width) (width - scaledW) / 2 else min(0.0, max(width - scaledW, t.tx))
-        // Centred in the strip above the sheet, which starts at the top: no leading term.
-        val ty = if (scaledH <= usableH) (usableH - scaledH) / 2 else min(0.0, max(usableH - scaledH, t.ty))
+        // Centred in the strip between header and sheet, which starts at the header's bottom (0
+        // without one); the sheet only ends it early, so it adds no leading term.
+        val ty = if (scaledH <= usableH) bandTop + (usableH - scaledH) / 2 else min(bandTop, max(bandTop + usableH - scaledH, t.ty))
         return Transform(tx, ty, scale)
     }
 
     /**
-     * [t] moved so world point ([x], [y]) sits in the middle of what the sheet leaves showing, at
+     * [t] moved so world point ([x], [y]) sits in the middle of what the header and sheet leave showing, at
      * [t]'s scale: the web's `flyToPoint`.
      */
     fun focus(t: Transform, x: Double, y: Double): Transform =
-        clamp(Transform(width / 2 - x * t.scale, (height - insetBottom.coerceIn(0.0, height)) / 2 - y * t.scale, t.scale))
+        clamp(Transform(width / 2 - x * t.scale, bandTop + usableHeight / 2 - y * t.scale, t.scale))
 
     /** The finest zoom, in dp per world unit; past it the 2x tiles go soft. */
     val maxScale: Double get() = MAX_SCALE
@@ -78,16 +92,16 @@ data class Viewport(
     }
 
     /**
-     * The camera framing the world box ([minX], [minY]) to ([maxX], [maxY]) in what the sheet leaves
+     * The camera framing the world box ([minX], [minY]) to ([maxX], [maxY]) in what the header and sheet leave
      * showing, [padding] dp clear all round, as near as the zoom range allows: the web's fit-bounds
      * flight onto a route.
      */
     fun fit(minX: Double, minY: Double, maxX: Double, maxY: Double, padding: Double): Transform {
-        val usableH = height - insetBottom.coerceIn(0.0, height)
+        val usableH = usableHeight
         val availW = max(1.0, width - padding * 2)
         val availH = max(1.0, usableH - padding * 2)
         val scale = min(availW / max(1.0, maxX - minX), availH / max(1.0, maxY - minY)).coerceIn(minScale, max(minScale, maxScale))
-        return clamp(Transform(width / 2 - (minX + maxX) / 2 * scale, usableH / 2 - (minY + maxY) / 2 * scale, scale))
+        return clamp(Transform(width / 2 - (minX + maxX) / 2 * scale, bandTop + usableH / 2 - (minY + maxY) / 2 * scale, scale))
     }
 
     /** [t] moved so world point ([x], [y]) sits at the view's centre, at [t]'s scale. */

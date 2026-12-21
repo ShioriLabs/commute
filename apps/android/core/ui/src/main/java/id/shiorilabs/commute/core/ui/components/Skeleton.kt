@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import id.shiorilabs.commute.core.ui.sheet.sheetMorph
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -66,7 +67,9 @@ fun SkeletonBlock(
 fun PageTitleSkeleton(shape: TitleSkeletonShape, modifier: Modifier = Modifier) {
     val color = SkeletonColor.copy(alpha = 0.7f)
     Column(
-        modifier = modifier.clearAndSetSemantics {},
+        modifier = modifier
+            .sheetMorph("skeleton")
+            .clearAndSetSemantics {},
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (shape.roundels > 0) {

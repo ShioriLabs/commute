@@ -13,6 +13,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import id.shiorilabs.commute.feature.hub.presentation.components.HubFloatingHeader
+import id.shiorilabs.commute.feature.station.presentation.StationSheetHeader
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.unit.Dp
+import id.shiorilabs.commute.core.ui.components.PageHeaderState
+import id.shiorilabs.commute.core.ui.sheet.sheetMorph
+import id.shiorilabs.commute.core.ui.sheet.SheetPageTitle
+import id.shiorilabs.commute.core.ui.sheet.LocalSheetChrome
+import id.shiorilabs.commute.core.ui.sheet.LocalDetailSheetHost
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -20,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.chrisbanes.haze.hazeSource
 import id.shiorilabs.commute.core.navigation.LocalNavigator
 import id.shiorilabs.commute.core.navigation.Route
 import id.shiorilabs.commute.core.navigation.hubWebLink
@@ -35,7 +47,6 @@ import id.shiorilabs.commute.core.ui.components.ReportIssueLink
 import id.shiorilabs.commute.core.ui.components.RoundelSize
 import id.shiorilabs.commute.core.ui.components.TitleSkeletonShape
 import id.shiorilabs.commute.core.ui.components.rememberPageHeaderState
-import id.shiorilabs.commute.core.ui.frost.FrostedHeaderPage
 import id.shiorilabs.commute.core.ui.network.rememberIsOffline
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 import id.shiorilabs.commute.core.ui.theme.PageGround
@@ -46,12 +57,10 @@ import id.shiorilabs.commute.feature.hub.domain.Hub
 import id.shiorilabs.commute.feature.hub.domain.HubKind
 import id.shiorilabs.commute.feature.hub.domain.HubMember
 import id.shiorilabs.commute.feature.hub.domain.groupByOperator
-import id.shiorilabs.commute.feature.hub.presentation.components.HubHeader
 import id.shiorilabs.commute.feature.hub.presentation.components.HubMemberGroup
 import id.shiorilabs.commute.feature.hub.presentation.components.HubMemberSkeleton
 import id.shiorilabs.commute.feature.hub.presentation.components.HubMemberSummary
 import id.shiorilabs.commute.feature.hub.presentation.components.HubModeGlyphs
-import id.shiorilabs.commute.feature.hub.presentation.components.HubPlaceHeader
 import id.shiorilabs.commute.feature.hub.presentation.components.HubPlaceTitle
 import id.shiorilabs.commute.feature.hub.presentation.components.HubSelection
 import id.shiorilabs.commute.feature.hub.presentation.components.memberLines
@@ -131,8 +140,6 @@ internal fun HubContent(
     onIsolateLine: (lineKey: String) -> Boolean = { false },
     /** A place hub's member picked, for a link to it to follow. */
     onSelectMember: (HubMember) -> Unit = {},
-    /** In the map's sheet: opens the full page. */
-    onOpenPage: (() -> Unit)? = null,
 ) {
     val hub = (state.hub as? UIState.Success)?.data
     if (hub != null && hub.kind.isPlace && hub.members.isNotEmpty() && stationBody != null) {
@@ -144,7 +151,6 @@ internal fun HubContent(
             stationBody = stationBody,
             sheet = sheet,
             onClose = onClose,
-            onOpenPage = onOpenPage,
             onOpenStation = onOpenStationId,
             onOtw = onOtw,
             onIsolateLine = onIsolateLine,
@@ -155,34 +161,73 @@ internal fun HubContent(
     val body: LazyListScope.() -> Unit = {
         hubBody(state, slug, offline, onRetry, onOpenStation)
     }
-    if (!sheet) {
+    val host = LocalDetailSheetHost.current
+    if (!sheet || host == null) {
         HubPage(state, innerPadding, placeholderTitle, onClose, body)
         return
     }
-    FrostedHeaderPage(
-        surfaceColor = PageGround,
-        header = {
-            HubHeader(
-                hub = state.hub,
-                placeholderTitle = placeholderTitle,
-                onClose = onClose,
-                topInset = innerPadding.calculateTopPadding(),
-                onOpenPage = onOpenPage,
-            )
-        },
-    ) { headerHeight, listState, hazeState ->
+    // The phone map's sheet (the web's `HubSheet` floating): a member list has no one station to
+    // act on, so nothing docks.
+    val tints = rememberHubTints(hub, state.lines)
+    val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    host.Sheet(
+        tints = tints,
+        pageMode = true,
+        header = { close -> HubFloatingHeader(hub, null, state.lines, tints, close) },
+        dock = null,
+    ) {
+        val chrome = LocalSheetChrome.current
         LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxSize()
-                .hazeSource(hazeState),
-            contentPadding = PaddingValues(
-                top = headerHeight,
-                bottom = innerPadding.calculateBottomPadding() + 32.dp,
-            ),
-            content = body,
-        )
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = bottomInset + 32.dp),
+        ) {
+            item(key = "title") {
+                SheetPageTitle {
+                    HubTitleBlock(hub, null, tints, chrome?.pageHeader, topInset + 32.dp)
+                }
+            }
+            body()
+        }
     }
+}
+
+/** Every member's lines, the tints of a hub with no side shown. */
+@Composable
+private fun rememberHubTints(hub: Hub?, lines: Map<String, LineInfo>): List<String> = remember(hub, lines) {
+    hub?.members.orEmpty().flatMap { member -> memberLines(member, lines).map { it.colorCode } }
+}
+
+/** A member list's large title: its name over its kind (`data-morph="kind"`). */
+@Composable
+private fun HubTitleBlock(
+    hub: Hub?,
+    title: String?,
+    tints: List<String>,
+    headerState: PageHeaderState?,
+    topPadding: Dp,
+) {
+    val shown = hub?.name ?: title
+    PageTitleBlock(
+        tints = tints,
+        // As the web's `isLoading || !hub`: a hub that failed keeps the skeleton.
+        isLoading = shown == null,
+        title = shown,
+        state = headerState,
+        skeleton = TitleSkeletonShape(lines = 1),
+        topPadding = topPadding,
+        children = hub?.let { loaded ->
+            {
+                Text(
+                    text = stringResource(kindLabel(loaded.kind)),
+                    modifier = Modifier.sheetMorph("kind"),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                    fontWeight = FontWeight.SemiBold,
+                    color = Slate600,
+                )
+            }
+        },
+    )
 }
 
 /**
@@ -199,9 +244,7 @@ private fun HubPage(
 ) {
     val hub = (state.hub as? UIState.Success)?.data
     val title = hub?.name ?: placeholderTitle?.takeIf { state.hub !is UIState.Error }
-    val tints = remember(hub, state.lines) {
-        hub?.members.orEmpty().flatMap { member -> memberLines(member, state.lines).map { it.colorCode } }
-    }
+    val tints = rememberHubTints(hub, state.lines)
     val groups = remember(hub) { hub?.let { groupByOperator(it.members) }.orEmpty() }
     val topInset = innerPadding.calculateTopPadding()
     val headerState = rememberPageHeaderState()
@@ -223,25 +266,7 @@ private fun HubPage(
             contentPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding() + 32.dp),
         ) {
             item(key = "title") {
-                PageTitleBlock(
-                    tints = tints,
-                    // As the web's `isLoading || !hub`: a hub that failed keeps the skeleton.
-                    isLoading = title == null,
-                    title = title,
-                    state = headerState,
-                    skeleton = TitleSkeletonShape(lines = 1),
-                    topPadding = topInset + 32.dp,
-                    children = hub?.let { loaded ->
-                        {
-                            Text(
-                                text = stringResource(kindLabel(loaded.kind)),
-                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
-                                fontWeight = FontWeight.SemiBold,
-                                color = Slate600,
-                            )
-                        }
-                    },
-                )
+                HubTitleBlock(hub, title, tints, headerState, topInset + 32.dp)
             }
             body()
         }
@@ -314,7 +339,7 @@ private fun LazyListScope.hubBody(
 /**
  * A place hub (integrated or directional): its operator tiles, sides and lines as the title, and the
  * selected member's own station page as the body, fresh for each member. The page's title is tinted
- * by the shown side's lines; the map's sheet floats [HubPlaceHeader] instead.
+ * by the shown side's lines; the phone map's sheet floats [HubFloatingHeader] over the map instead.
  */
 @Composable
 private fun HubPlaceContent(
@@ -325,7 +350,6 @@ private fun HubPlaceContent(
     stationBody: StationBody,
     sheet: Boolean,
     onClose: () -> Unit,
-    onOpenPage: (() -> Unit)?,
     onOpenStation: (stationId: String) -> Unit,
     onOtw: (stationId: String, end: OtwEnd) -> Unit,
     onIsolateLine: (lineKey: String) -> Boolean,
@@ -333,24 +357,36 @@ private fun HubPlaceContent(
 ) {
     val selection = rememberHubSelection(hub, initialMemberId, onSelectMember)
     val member = selection.member
+    val host = LocalDetailSheetHost.current
     key(member.id) {
-        if (sheet) {
-            stationBody.Content(
+        if (sheet && host != null) {
+            // The shown side's lines tint the sheet, so switching sides re-tints it.
+            val resolved = memberLines(member, lines)
+            val tints = resolved.map { it.colorCode }
+            stationBody.Sheet(
                 stationId = member.id,
-                header = {
-                    HubPlaceHeader(
-                        selection = selection,
-                        lines = lines,
-                        onClose = onClose,
-                        topInset = innerPadding.calculateTopPadding(),
-                        onOpenPage = onOpenPage,
-                    )
-                },
-                innerPadding = innerPadding,
+                host = host,
+                header = StationSheetHeader(
+                    tints = tints,
+                    header = { close, crowd -> HubFloatingHeader(hub, selection, lines, tints, close, crowd) },
+                    titleBlock = { headerState, topPadding, crowd ->
+                        PageTitleBlock(
+                            tints = tints,
+                            isLoading = false,
+                            title = hub.name,
+                            state = headerState,
+                            topPadding = topPadding,
+                            titleSlot = { HubPlaceTitle(selection) },
+                            children = {
+                                Box(Modifier.sheetMorph("summary")) { HubMemberSummary(selection, lines) }
+                                crowd?.invoke()
+                            },
+                        )
+                    },
+                ),
                 onOpenStation = onOpenStation,
                 onOtw = { end -> onOtw(member.id, end) },
                 onIsolateLine = onIsolateLine,
-                modifier = Modifier.fillMaxSize(),
             )
         } else {
             PlacePage(hub, selection, lines, innerPadding, stationBody, onClose, onOpenStation, onOtw, onIsolateLine)

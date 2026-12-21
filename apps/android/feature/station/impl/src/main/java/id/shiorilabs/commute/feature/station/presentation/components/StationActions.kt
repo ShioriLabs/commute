@@ -29,6 +29,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import id.shiorilabs.commute.core.ui.sheet.dockTarget
+import id.shiorilabs.commute.core.ui.sheet.DockPiece
+import id.shiorilabs.commute.core.ui.components.connectedCorners
+import id.shiorilabs.commute.core.ui.components.ConnectedCorners
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
@@ -95,6 +99,8 @@ fun StationActions(
     onOpenTimetable: (() -> Unit)? = null,
     saved: Boolean? = null,
     onToggleSave: () -> Unit = {},
+    docked: Boolean = false,
+    interactive: Boolean = true,
 ) {
     var open by rememberSaveable(stationKey) { mutableStateOf(false) }
     val reduced = rememberReducedMotion()
@@ -125,21 +131,21 @@ fun StationActions(
             shown = !open,
             modifier = Modifier.slid(rowShift, rowAlpha),
         ) {
-            OtwPill(enabled = !open, onClick = { open = true }, last = onOpenTimetable == null && saved != false)
+            OtwPill(enabled = !open && interactive, onClick = { open = true }, last = onOpenTimetable == null && saved != false, docked = docked)
             if (onOpenTimetable != null) {
-                JadwalPill(enabled = !open, onClick = onOpenTimetable, last = saved != false)
+                JadwalPill(enabled = !open && interactive, onClick = onOpenTimetable, last = saved != false, docked = docked)
             }
             if (saved != null) {
-                PinPill(enabled = !open, saved = saved, onClick = onToggleSave)
+                PinPill(enabled = !open && interactive, saved = saved, onClick = onToggleSave, docked = docked)
             }
         }
         ActionsRow(
             shown = open,
             modifier = Modifier.slid(choicesShift, choicesAlpha),
         ) {
-            ChoicePill(stringResource(R.string.station_otw_from), enabled = open, first = true) { onOtw(OtwEnd.FROM) }
-            ChoicePill(stringResource(R.string.station_otw_to), enabled = open, first = false) { onOtw(OtwEnd.TO) }
-            CancelPill(enabled = open, onClick = { open = false })
+            ChoicePill(stringResource(R.string.station_otw_from), enabled = open && interactive, first = true) { onOtw(OtwEnd.FROM) }
+            ChoicePill(stringResource(R.string.station_otw_to), enabled = open && interactive, first = false) { onOtw(OtwEnd.TO) }
+            CancelPill(enabled = open && interactive, onClick = { open = false })
         }
     }
 }
@@ -156,6 +162,14 @@ private fun ActionsRow(shown: Boolean, modifier: Modifier, content: @Composable 
     )
 }
 
+/** The corners as a shape. */
+private fun ConnectedCorners.shape(): RoundedCornerShape =
+    RoundedCornerShape(topStart = start, topEnd = end, bottomEnd = end, bottomStart = start)
+
+/** In the map sheet's docked page row, what the dock's pill of [piece] lands on at full. */
+private fun Modifier.landing(docked: Boolean, piece: DockPiece, corners: ConnectedCorners): Modifier =
+    if (docked) dockTarget(piece, corners.start, corners.end) else this
+
 /** A row [shift] of its own height plus a gap away (−1 above, 1 below), at [alpha]. */
 private fun Modifier.slid(shift: Float, alpha: Float): Modifier = graphicsLayer {
     translationY = shift * (size.height + RowGap.toPx())
@@ -171,9 +185,10 @@ private fun Modifier.bleed(amount: Dp): Modifier = layout { measurable, constrai
 
 /** bg-brand text-white w-full py-3, shadow-sm. */
 @Composable
-private fun RowScope.OtwPill(enabled: Boolean, onClick: () -> Unit, last: Boolean) {
+private fun RowScope.OtwPill(enabled: Boolean, onClick: () -> Unit, last: Boolean, docked: Boolean) {
     val interaction = remember { MutableInteractionSource() }
-    val shape = connectedShape(first = true, last = last, interactionSource = interaction)
+    val corners = connectedCorners(first = true, last = last, interactionSource = interaction)
+    val shape = corners.shape()
     Pill(
         onClick = onClick,
         enabled = enabled,
@@ -182,6 +197,7 @@ private fun RowScope.OtwPill(enabled: Boolean, onClick: () -> Unit, last: Boolea
         container = MaterialTheme.colorScheme.primary,
         modifier = Modifier
             .weight(1f)
+            .landing(docked, DockPiece.Otw, corners)
             .shadowSm(shape),
         horizontalPadding = 0.dp,
     ) {
@@ -193,9 +209,10 @@ private fun RowScope.OtwPill(enabled: Boolean, onClick: () -> Unit, last: Boolea
 
 /** bg-white text-slate-700 px-5, ringed, shadow-sm. */
 @Composable
-private fun JadwalPill(enabled: Boolean, onClick: () -> Unit, last: Boolean) {
+private fun JadwalPill(enabled: Boolean, onClick: () -> Unit, last: Boolean, docked: Boolean) {
     val interaction = remember { MutableInteractionSource() }
-    val shape = connectedShape(first = false, last = last, interactionSource = interaction)
+    val corners = connectedCorners(first = false, last = last, interactionSource = interaction)
+    val shape = corners.shape()
     Pill(
         onClick = onClick,
         enabled = enabled,
@@ -203,7 +220,9 @@ private fun JadwalPill(enabled: Boolean, onClick: () -> Unit, last: Boolean) {
         interaction = interaction,
         container = Paper,
         ring = true,
-        modifier = Modifier.shadowSm(shape),
+        modifier = Modifier
+            .landing(docked, DockPiece.Jadwal, corners)
+            .shadowSm(shape),
         horizontalPadding = 20.dp,
     ) {
         PillIcon(CommuteIcons.CalendarDots, Slate700, 20.dp)
@@ -213,9 +232,10 @@ private fun JadwalPill(enabled: Boolean, onClick: () -> Unit, last: Boolean) {
 
 /** p-3, brand on white, or white on brand once saved, when it stands apart as a full circle. */
 @Composable
-private fun PinPill(enabled: Boolean, saved: Boolean, onClick: () -> Unit) {
+private fun PinPill(enabled: Boolean, saved: Boolean, onClick: () -> Unit, docked: Boolean) {
     val interaction = remember { MutableInteractionSource() }
-    val shape = connectedShape(first = false, last = true, saved = saved, interactionSource = interaction)
+    val corners = connectedCorners(first = false, last = true, saved = saved, interactionSource = interaction)
+    val shape = corners.shape()
     val brand = MaterialTheme.colorScheme.primary
     Pill(
         onClick = onClick,
@@ -226,6 +246,7 @@ private fun PinPill(enabled: Boolean, saved: Boolean, onClick: () -> Unit) {
         ring = true,
         modifier = Modifier
             .padding(start = connectedApart(saved))
+            .landing(docked, DockPiece.Pin, corners)
             .shadowSm(shape),
         horizontalPadding = 12.dp,
         description = stringResource(if (saved) R.string.station_unsave_description else R.string.station_save_description),
