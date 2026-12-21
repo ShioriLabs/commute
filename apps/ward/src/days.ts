@@ -1,7 +1,7 @@
 /*
  * WIB (UTC+7, no DST) calendar math. Every file name and day boundary in ward
- * is WIB, regardless of the host's zone, so a VPS in another region still cuts
- * days at Jakarta midnight — when TJ's service day actually turns over.
+ * is WIB regardless of the host timezone, so days turn over at Jakarta midnight
+ * with TJ's service day.
  */
 
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000
@@ -68,14 +68,11 @@ export function uploadedDay(fileName: string): string | undefined {
 }
 
 /*
- * Days a checkpoint run still has work for, oldest first (a VPS that missed
- * several nights catches up in order):
- *   - any day strictly before today (WIB) that still has hourly files —
- *     either not archived yet, or archived and uploaded but the delete didn't
- *     finish;
- *   - any archive without an uploaded marker — a dry run, or an upload that
- *     failed after compressing.
- * "Done" is the marker, never the mere existence of an archive.
+ * Days a checkpoint run still needs to process, oldest first:
+ *   - any day before today (WIB) that still has hourly files (unarchived, or
+ *     uploaded before local deletion finished);
+ *   - any archive without an uploaded marker (dry run or failed upload).
+ * Completion is determined by the marker file, not the archive's presence.
  */
 export function pendingDays(hourFileNames: string[], archiveDirNames: string[], nowMs: number): string[] {
   const today = wibDay(nowMs)

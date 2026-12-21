@@ -1,21 +1,16 @@
 /*
  * A binary min-heap, used for Dijkstra's priority queue in `findRoute`.
  *
- * It replaces a linear scan over the `dist` map. That scan was justified by a
- * comment reading "the graph is ~180 nodes" — true when it was written, but the
- * graph is 369 nodes now and would grow again if the dormant TJ feeders are
- * re-enabled. A scan makes each pick O(V) and the search O(V^2); this makes the
- * pick O(log V) and the search O(E log V).
+ * Replaces an O(V) linear scan over `dist` (O(V^2) search); the graph is 369
+ * nodes and would grow again if the dormant TJ feeders are re-enabled. Gives
+ * O(log V) pops and O(E log V) search.
  *
- * Deliberately kept to what Dijkstra needs, which is why there is no
- * decrease-key: the caller pushes the same node again at its improved cost
- * (lazy deletion) and skips any entry already visited when it pops. That trades
- * a slightly larger heap for not having to track positions per node, and the
- * duplicates are bounded by the edge count.
+ * No decrease-key: Dijkstra pushes improved costs as new entries (lazy
+ * deletion) and skips visited nodes on pop. Avoids tracking per-node heap
+ * positions; duplicates are bounded by the edge count.
  *
- * Two parallel arrays rather than an array of `{ item, priority }`: this sits
- * in the hot loop of the router, and not allocating a wrapper object per push
- * is the whole reason to hand-roll a heap instead of sorting.
+ * Two parallel arrays instead of `{ item, priority }` objects avoid a wrapper
+ * allocation per push in the router hot loop.
  */
 export class MinHeap<T> {
   private readonly items: T[] = []

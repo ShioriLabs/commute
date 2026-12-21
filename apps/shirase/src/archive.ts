@@ -91,7 +91,7 @@ export interface RawTile {
 /*
  * The stored bytes of one tile, or null when the archive has no tile there
  * (open sea, outside the extract). Throws RangeError for a z/x/y that is not
- * a tile at all, so the route can answer 404 rather than 204.
+ * a tile at all, so the route can answer 404 instead of 204.
  *
  * Mirrors PMTiles.getZxyAttempt, minus the final decompress.
  */

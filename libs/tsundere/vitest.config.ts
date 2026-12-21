@@ -1,7 +1,6 @@
 import { defineConfig } from 'vitest/config'
 
-// No aliases: this package uses relative imports only, deliberately. See
-// tsconfig.json for why.
+// No aliases: this package uses relative imports only. See tsconfig.json.
 export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],

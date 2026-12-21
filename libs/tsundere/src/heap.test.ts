@@ -2,9 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { MinHeap } from './heap'
 
 /*
- * The heap replaces a linear scan over `dist`, so the property that matters is
- * not "is it a valid heap" but "does it hand back the same node the scan would
- * have picked" — the minimum, every time, including after decrease-key pushes.
+ * Verifies the heap always returns the minimum node (matching the linear scan
+ * it replaces), including after duplicate lower-priority pushes.
  */
 describe('MinHeap', () => {
   it('is empty on construction', () => {
@@ -39,7 +38,7 @@ describe('MinHeap', () => {
 
   /*
    * Dijkstra relaxes an edge by pushing the same node again at a lower cost
-   * rather than repositioning the old entry (lazy deletion). The heap must
+   * instead of repositioning the old entry (lazy deletion). The heap must
    * surface the improved entry first; the stale one is discarded by the
    * caller's visited check.
    */
@@ -65,8 +64,7 @@ describe('MinHeap', () => {
     expect(h.pop()).toBe(5)
   })
 
-  // The scan it replaces was exact, so the heap has to be too — a fuzz check
-  // against a plain sort is the cheapest way to say that convincingly.
+  // Compare against a plain sort to verify exact minimum ordering.
   it('matches a sorted order over many pseudo-random priorities', () => {
     const h = new MinHeap<number>()
     const priorities: number[] = []

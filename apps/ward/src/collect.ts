@@ -8,27 +8,23 @@ import { hourFileName } from './days.ts'
 import { createFrameParser, decodeEvent, toTuples } from './sse.ts'
 
 /*
- * Long-running collector for the relay's TJ feed, hardened during a
- * one-day laptop spike that threw VPN switches, Wi-Fi drops, hibernation and
- * a desktop OOM at it.
+ * Long-running collector for the relay's TJ feed.
  *
  * Output: WARD_DATA_DIR/snap-YYYYMMDD-HH.ndjson.gz (WIB hours), one gzip
- * member per line so an append is crash-safe (a kill loses at most the line
- * being written) and the file stays readable with plain `zcat`. Lines:
+ * member per line so appends are crash-safe (a kill loses at most the in-flight
+ * line) and files stay readable with plain `zcat`. Lines:
  *   {"k":"start","t":ms,"feed":url}                   process started
  *   {"k":"s","t":recvMs,"v":[VehicleTuple, ...]}      one relay snapshot
  *   {"k":"gap","from":ms,"to":ms,"why":"..."}         no snapshot for > gapMs
  *
- * The relay closes every stream after a snapshot or two (over HTTP/1.1 and
- * HTTP/2 alike), so a close after data is the normal cadence: reconnect almost
- * immediately and don't call it an outage. What IS an outage is time without a
- * snapshot, which is what `gap` records measure — independent of how many
- * reconnects it took.
+ * The relay closes every stream after one or two snapshots (HTTP/1.1 and
+ * HTTP/2), so closing after data is normal: reconnect immediately without
+ * logging an outage. `gap` records track elapsed time without a snapshot,
+ * regardless of reconnect count.
  *
- * NOT detected here: the relay sending snapshots whose positions are stale
- * (its proxies drop TJ's messages). That is judged at analysis time from how
- * many vehicles' last_update_at moved; see analyzeObservedHeadways.ts in
- * apps/api.
+ * Stale positions from the relay (proxies dropping TJ messages) are checked
+ * at analysis time by counting vehicles whose last_update_at moved; see
+ * analyzeObservedHeadways.ts in apps/api.
  */
 
 const DEFAULT_TICK_MS = 5_000
@@ -78,7 +74,7 @@ export function startCollector(config: CollectConfig, deps: CollectorDeps = defa
   let snapshots = 0
 
   const kick = (why: string) => {
-    // One log line per outage, not one per 5s tick while it lasts.
+    // Log once per outage instead of on every 5s tick.
     if (!outageWhy) {
       outageWhy = why
       log(`reconnecting: ${why}`)
@@ -115,8 +111,7 @@ export function startCollector(config: CollectConfig, deps: CollectorDeps = defa
 
   const tick = setInterval(() => {
     const t = now()
-    // After a suspend, timers fire late; the tick gap is the tell even while
-    // the dead TCP socket hasn't errored yet.
+    // After a suspend, timers fire late; detect the gap before the dead TCP socket errors.
     if (t - lastTick > SLEEP_JUMP_MS) kick(`clock jump ${Math.round((t - lastTick) / 1000)}s (sleep/suspend?)`)
     else if (t - lastEventAt > config.idleMs) kick(`idle ${Math.round((t - lastEventAt) / 1000)}s`)
     lastTick = t

@@ -58,7 +58,7 @@ export const loadSpec = () => JSON.parse(readFileSync(SPEC_PATH, 'utf-8'))
 
 const ZOOM = 15
 const EXTENT = 4096
-// Clipper works in integers: source units × SCALE (~0.02 m).
+// Clipper works in integers: source units * SCALE (~0.02 m).
 const SCALE = 16
 // Kept around each tile: past the edge so fills and lines meet their
 // neighbours' without a seam, inside the source buffer so nothing is missing.
@@ -71,10 +71,10 @@ const EPSILON = 2
 const GRID = 64
 // How far from a junction its zone can reach: long enough for a shallow
 // fork's branches to separate (60 m cut a 3%-diverging fork short and its
-// stripes came back inside the shared stretch; 120 m cost nothing more).
+// stripes came back inside the shared stretch; 120 m adds negligible cost).
 const ZONE_REACH_M = 120
 
-// ── which spec row a road is (mirrors the style's choice of roads) ──────────
+// Spec row selection (mirrors the style's choice of roads).
 
 /** The spec row a road's tile properties put it in; null when it is not painted. */
 export function rowFor(spec, props) {
@@ -91,7 +91,7 @@ export function rowFor(spec, props) {
   return null
 }
 
-// ── lanes from raw OSM ─────────────────────────────────────────────────────
+// Lanes from raw OSM.
 
 /*
  * The tiles carry no lane data (Protomaps drops `lanes`, `width`), so lane
@@ -434,7 +434,7 @@ export function taperPolygon(line, w0, w1) {
   return Clipper.Orientation(path) ? path : path.reverse()
 }
 
-// ── junctions ──────────────────────────────────────────────────────────────
+// Junctions.
 
 const dist2PointSeg = ([px, py], [ax, ay], [bx, by]) => {
   const dx = bx - ax
@@ -539,7 +539,7 @@ export function findJunctions(roads) {
   return out
 }
 
-// ── lines ──────────────────────────────────────────────────────────────────
+// Lines.
 
 /*
  * A polyline offset sideways by d (positive to the left of travel in tile
@@ -582,7 +582,7 @@ export function offsetPolyline(line, d) {
  */
 export function dashes(line, paint, gap) {
   /*
-   * Each dash is cut by absolute distance, [k·cycle, k·cycle + paint], with
+   * Each dash is cut by absolute distance, [k*cycle, k*cycle + paint], with
    * one forward walk along the line. (A first version stepped by phase with
    * `%`, and a float phase landing a hair under the cycle made near-zero
    * steps: it ran out of memory on the first real tile.)
@@ -623,8 +623,8 @@ export function dashes(line, paint, gap) {
  *
  * Only bends are curved: a vertex turning more than `maxTurnDeg` (a road
  * rounding a street corner, a U-turn slot) stays a corner, and a segment
- * whose two ends both run straight on is kept as it is rather than
- * densified, so straight roads cost nothing.
+ * whose two ends both run straight on is kept as it is instead of being
+ * densified, avoiding extra points on straight roads.
  */
 export function smoothLine(line, step, maxTurnDeg) {
   if (line.length < 3) return line.map(p => [...p])
@@ -677,7 +677,7 @@ export function smoothLine(line, step, maxTurnDeg) {
   return out
 }
 
-// ── Clipper helpers ─────────────────────────────────────────────────────────
+// Clipper helpers.
 
 /*
  * A Clipper path in integer units, with repeated consecutive points dropped.
@@ -724,7 +724,7 @@ const union = paths => run(ClipType.ctUnion, paths, [])
 
 /*
  * Morphological closing: grow by r then shrink by r, rounding inside
- * corners. `keep` leaves the result that much larger (shrinks back by r − keep).
+ * corners. `keep` leaves the result that much larger (shrinks back by r - keep).
  */
 function closePolygons(paths, r, keep = 0) {
   // With r = 0 it is a plain offset by `keep`, which may be negative.
@@ -826,7 +826,7 @@ function polygonsOf(tree) {
   return out
 }
 
-// ── one tile ───────────────────────────────────────────────────────────────
+// One tile.
 
 /*
  * Surfaces and paint for one tile's roads. features: decodeRoads output;
@@ -1623,7 +1623,7 @@ function insetOutline(paths, inset) {
   return shrunk.filter(r => r.length >= 3).map(r => [...r, r[0]])
 }
 
-// ── whole extract ──────────────────────────────────────────────────────────
+// Whole extract.
 
 /** A tile's built geometry as an encoded output tile, or null when empty. */
 export function encodeBuilt({ surfaces, paint, labels = [] }) {

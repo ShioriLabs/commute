@@ -25,8 +25,7 @@ describe('dominates', () => {
   })
 
   it('is false when a journey trades one axis against another', () => {
-    // Fewer boardings but much more walking: a real choice, not a worse route.
-    // Both must survive or the engine has silently picked for the rider.
+    // Fewer boardings vs much more walking is a real tradeoff; keep both.
     const oneSeat = criteria({ boardings: 1, walkDistanceM: 900 })
     const shortWalk = criteria({ boardings: 2, walkDistanceM: 100 })
     expect(dominates(oneSeat, shortWalk)).toBe(false)
@@ -34,9 +33,8 @@ describe('dominates', () => {
   })
 
   /*
-   * The load-bearing one. Without bucketing, two journeys differing by a metre
-   * are mutually non-dominated, nothing is ever discarded, and every bag grows
-   * until the search dies. This is the assertion that proves the collapse.
+   * Without bucketing, two journeys differing by a metre are mutually
+   * non-dominated, nothing is discarded, and bags grow until the search dies.
    */
   it('treats a one-metre difference as equal, not as a distinct journey', () => {
     const a = criteria({ rideDistanceM: 5000 })
@@ -52,25 +50,15 @@ describe('dominates', () => {
   })
 
   /*
-   * A grid has a boundary wherever you put it, and rounding to one meant two
-   * journeys 2m apart separated whenever they straddled it — 5049 and 5051 land
-   * in different buckets. An earlier version of this file recorded that as
-   * inherent to quantising and warned against "fixing" it, on the grounds that
-   * doing so would reintroduce unbounded bags.
+   * Rounding to a fixed grid separates journeys that straddle a boundary (e.g.
+   * 5049 and 5051). Comparing with a relative tolerance ("no worse" means within
+   * one bucket) keeps bags finite without lattice boundaries.
    *
-   * The warning was right about the risk and wrong about the cause. What keeps
-   * bags finite is that near-equal journeys collapse; a GRID is only one way to
-   * get that, and the boundary is not the price of it. Comparing with a
-   * TOLERANCE — no worse means within a bucket — collapses the same family with
-   * no boundary to straddle, because the comparison is relative to the pair
-   * rather than to a fixed lattice.
-   *
-   * It mattered in production. MRTJ-BLM -> KCI-CSK offered two detours via 6V
-   * that lost on boardings (4 vs 3), riding (31.1km vs 23.8km) and waiting
-   * (14min vs 9min), and survived purely because walking was 1120m against
-   * 1190m — a 70m difference, less than a city block, of which 500m is a
-   * modelled concourse allowance nobody surveyed. Across 120 sampled pairs, 10
-   * journeys in 9 pairs were kept alive this way, some by as little as 9m.
+   * In production, MRTJ-BLM -> KCI-CSK offered two detours via 6V that lost on
+   * boardings (4 vs 3), riding (31.1km vs 23.8km), and waiting (14min vs 9min),
+   * surviving only on 1120m vs 1190m of walking (70m apart, including a 500m
+   * modelled concourse allowance). Across 120 sampled pairs, 10 journeys in 9
+   * pairs survived this way, some by as little as 9m.
    */
   it('does not separate values that merely straddle a bucket boundary', () => {
     expect(dominates(criteria({ rideDistanceM: 5049 }), criteria({ rideDistanceM: 5051 }))).toBe(false)
@@ -78,9 +66,7 @@ describe('dominates', () => {
   })
 
   /*
-   * The flip side, and what stops the tolerance swallowing real differences: a
-   * journey must beat another by MORE than a bucket to dominate it, so a
-   * genuine gap still separates.
+   * A journey must still beat another by more than one bucket to dominate it.
    */
   it('still separates journeys more than a bucket apart', () => {
     expect(dominates(criteria({ rideDistanceM: 5000 }), criteria({ rideDistanceM: 5300 }))).toBe(true)
@@ -92,13 +78,13 @@ describe('dominates', () => {
   })
 
   /*
-   * Walking must be charged against the distance axis, not compared beside it.
+   * Walking must be charged against the distance axis instead of compared
+   * separately.
    *
-   * Real case, Tambun -> Cisauk: the Sudirman -> BNI City rail edge is 464m, the
-   * footpath between them 300m. Comparing in-vehicle metres on their own made
-   * "alight, walk, re-board the same line" *better* on that axis, so it could
-   * not be dominated — and the planner offered a rider two journeys that cost
-   * more, changed more, and walked further, for 164 fewer metres aboard.
+   * Real case, Tambun -> Cisauk: the Sudirman -> BNI City rail edge is 464m
+   * and the footpath is 300m. Comparing ride metres alone made "alight, walk,
+   * re-board the same line" look better, keeping two journeys that cost more,
+   * changed more, and walked further to save 164m aboard.
    */
   it('dominates a walking shortcut that saves less riding than it adds walking', () => {
     const direct = criteria({ boardings: 2, rideDistanceM: 55522, walkDistanceM: 0, waitS: 0, fare: 7000 })
@@ -120,11 +106,10 @@ describe('dominates', () => {
   })
 
   /*
-   * Measured transfer distances are gate to gate. They omit platform -> gate at
-   * the start and gate -> platform at the end, which is most of what a rider
-   * actually walks changing trains, so the engine adds an allowance per walk
-   * transfer. It is an estimate, so it stays out of the reported walk figure —
-   * `concourseWalkM` is compared, `walkDistanceM` is displayed.
+   * Measured transfer distances are gate to gate and omit platform -> gate and
+   * gate -> platform walking, so the engine adds a concourse allowance per walk
+   * transfer. `concourseWalkM` is compared in dominance; `walkDistanceM` is
+   * displayed.
    */
   it('counts the in-station allowance against a journey', () => {
     const measuredOnly = criteria({ walkDistanceM: 400, concourseWalkM: 0 })
@@ -149,10 +134,9 @@ describe('dominates', () => {
 
   describe('unknown fares', () => {
     /*
-     * A null fare means "cannot be compared on this axis" — not free, not
-     * infinite. Treating it as 0 would let an unpriceable journey dominate a
-     * priced one it is otherwise equal to; treating it as Infinity would delete
-     * it. Either way a rider loses a real option to a modelling artifact.
+     * A null fare means unknown on this axis (neither 0 nor Infinity). Zero
+     * would let an unpriceable journey dominate a priced one; Infinity would
+     * discard it.
      */
     it('ignores the fare axis when either side is unknown', () => {
       const unpriced = criteria({ fare: null })
@@ -211,9 +195,8 @@ describe('walking preference', () => {
   })
 
   /*
-   * The behaviour that makes this worth having: the same two journeys swap
-   * places purely on the rider's tolerance for walking. Neither dominates the
-   * other, so both are always found — the preference only decides which leads.
+   * Both journeys remain non-dominated so both are found; walking preference
+   * only changes which one ranks first.
    */
   it('flips which journey ranks first as walking gets less welcome', () => {
     const brisk = weightsForWalking('BRISK')
@@ -231,8 +214,7 @@ describe('walking preference', () => {
     }
   })
 
-  // SLOWEST must not be a ban. A route that can only be walked has to survive,
-  // or the rider gets nothing instead of an option they merely dislike.
+  // SLOWEST must stay finite so a walk-only route remains rankable.
   it('leaves SLOWEST finite so a walk-only route is still rankable', () => {
     expect(Number.isFinite(rankScore(longWalk, weightsForWalking('SLOWEST')))).toBe(true)
   })
