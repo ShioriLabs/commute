@@ -1,6 +1,6 @@
 # Sourced by the other scripts. Fetches the two pinned tool binaries into
 # .tools/ (gitignored) on first use and checks them against the release
-# digests, so a re-run never silently picks up a different build.
+# digests, so a re-run never picks up a different build unnoticed.
 #
 #   go-pmtiles        https://github.com/protomaps/go-pmtiles
 #   build_pbf_glyphs  https://github.com/stadiamaps/sdf_font_tools

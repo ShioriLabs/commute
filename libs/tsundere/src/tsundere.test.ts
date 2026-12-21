@@ -22,7 +22,7 @@ describe('loadGraph', () => {
   it('returns an engine over the loaded network', () => {
     const tsun = loadGraph({ edges, transfers })
     expect(tsun).toBeInstanceOf(Tsundere)
-    // A, B, C, P, Q — every node with at least one outgoing arc.
+    // A, B, C, P, Q: every node with at least one outgoing arc.
     expect(tsun.stopCount).toBe(5)
   })
 
@@ -48,10 +48,8 @@ describe('loadGraph', () => {
   })
 
   /*
-   * The load-bearing one. The handle must be a pure convenience over the same
-   * algorithm — if it ever diverges, the golden-route diff that guards the
-   * extraction stops meaning anything, because the API would be exercising a
-   * different code path than the oracle.
+   * The handle must be a thin wrapper over the same algorithm; if it diverges,
+   * the golden-route diff guarding the extraction stops matching the API path.
    */
   it('produces identical output to calling findRoute directly', () => {
     const tsun = loadGraph({ edges, transfers })
@@ -82,8 +80,7 @@ describe('findRoutes', () => {
     expect(tsun.findRoute('KCI-A', 'KCI-NOPE')).toBeNull()
   })
 
-  // Headways belong to the loaded network, so a query does not have to supply
-  // them — but a per-call override still wins.
+  // Headways belong to the loaded network, but a per-call override still wins.
   it('uses headways supplied at load time', () => {
     const tsun = loadGraph({ edges, transfers, headwaysS: new Map([['X', 600]]) })
     expect(tsun.findRoutes('KCI-A', 'KCI-C')[0]!.criteria.waitS).toBe(300)

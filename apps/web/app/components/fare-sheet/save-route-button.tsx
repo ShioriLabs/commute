@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { PushPinIcon } from '@phosphor-icons/react'
+import { IS_LITE } from '~/lib/build-mode'
 import { isRouteSaved, toggleSavedRoute } from 'utils/saved-stations'
 
 interface Props {
@@ -26,7 +27,8 @@ export default function SaveRouteButton({ fromId, toId, className }: Props) {
     setSaved(!!fromId && !!toId && fromId !== toId && isRouteSaved(fromId, toId))
   }, [fromId, toId])
 
-  if (!fromId || !toId || fromId === toId) return null
+  // Lite has no home for a pin to show on.
+  if (IS_LITE || !fromId || !toId || fromId === toId) return null
 
   return (
     <button

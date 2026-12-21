@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import clsx from 'clsx'
 import { NavigationArrowIcon, PushPinIcon, PushPinSlashIcon, XIcon } from '@phosphor-icons/react'
 import { buildFareDestinationPath, buildFareOriginPath } from 'utils/fare-url'
+import { IS_LITE } from '~/lib/build-mode'
 import { readSavedStations, SAVED_ENTRIES_EVENT, toggleSavedStation } from 'utils/saved-stations'
 
 interface Props {
@@ -68,21 +69,25 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
   useEffect(() => {
     setOtwOpenState(false)
   }, [stationId])
+  // Lite has no home for a pin to show on.
+  const canSave = save && !IS_LITE
+
   // Kept live: the phone's dock and its sheet's row are two of these on one station, and a pin in one shows in both.
   useEffect(() => {
+    if (!canSave) return
     const read = () => setSaved(stationId ? readSavedStations().includes(stationId) : false)
     read()
     window.addEventListener(SAVED_ENTRIES_EVENT, read)
     return () => window.removeEventListener(SAVED_ENTRIES_EVENT, read)
-  }, [stationId])
+  }, [canSave, stationId])
 
   const handleSave = useCallback(() => {
-    if (!stationId) return
+    if (!canSave || !stationId) return
     setSaved(toggleSavedStation(stationId).includes(stationId))
-  }, [stationId])
+  }, [canSave, stationId])
 
   const canOtw = !!onSelectDeparture || !!stationId
-  if (!canOtw && !save) return null
+  if (!canOtw && !canSave) return null
 
   // Docked they float over the map, so they cast the map pill's shadow (the slot pads for it).
   const raised = dock ? 'inset-ring-1 inset-ring-black/5 shadow-lg' : 'inset-ring-1 inset-ring-black/10 shadow-sm'
@@ -112,7 +117,7 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
       )
     : null
 
-  const pin = save && stationId
+  const pin = canSave && stationId
     ? (
         <button
           type="button"

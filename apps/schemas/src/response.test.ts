@@ -2,12 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { StandardResponse } from './common'
 
 /*
- * The envelope is a discriminated union, and these are type-level assertions as
- * much as runtime ones. `@ts-expect-error` is doing the real work: if someone
- * relaxes `error?: never` back to `error?: APIError`, the union stops
- * discriminating, those directives become unused, and TYPECHECK fails — which is
- * the point. A green run of this file alone does not prove much; a green
- * `tsc --noEmit` alongside it does.
+ * Type-level and runtime tests for the StandardResponse discriminated union.
+ * The `@ts-expect-error` directives verify that `error?: never` stays enforced;
+ * run `tsc --noEmit` alongside vitest to exercise them.
  */
 
 describe('StandardResponse', () => {
@@ -21,7 +18,7 @@ describe('StandardResponse', () => {
       throw new Error('unreachable')
     }
 
-    // `data` is non-optional here — no `?.` and no `!` needed.
+    // `data` is non-optional after ruling out `error`.
     expect(response.data.name).toBe('Sudirman')
   })
 
@@ -39,8 +36,7 @@ describe('StandardResponse', () => {
   })
 
   it('still supports optional chaining, so existing call sites keep working', () => {
-    // Typed as the union rather than a literal: that is the shape a caller
-    // actually holds — a fetch result, before it knows which arm it got.
+    // Typed as the union (like a fetch result before narrowing).
     const responses: StandardResponse<{ name: string }>[] = [
       { status: 200, data: { name: 'BNI City' } },
       { status: 404, error: { code: 'NOT_FOUND', message: 'Not found' } }

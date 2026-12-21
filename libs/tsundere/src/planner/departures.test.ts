@@ -195,8 +195,8 @@ describe('resolveDepartures', () => {
   })
 
   /*
-   * The arrival is the arrival, not the departure, wherever the feed records
-   * one — 06:09 at FTM, not the 06:10 the train leaves again.
+   * Use the recorded arrival instead of the departure wherever the feed has
+   * one: 06:09 at FTM, not the 06:10 the train leaves again.
    */
   it('reports a real per-stop arrival where the feed has one', () => {
     const [timing] = resolveDepartures(
@@ -206,9 +206,9 @@ describe('resolveDepartures', () => {
   })
 
   /*
-   * KCI drops its arrivals entirely — the column held the terminus time on
-   * every row, so the generator kept none of it. The departure from the
-   * alighting stop is then the honest figure, and no dwell may be invented.
+   * KCI drops arrivals because the source column held the terminus time on
+   * every row. Use the alighting stop departure directly without inventing
+   * dwell.
    */
   it('falls back to the departure when no arrival was recorded', () => {
     const kci: TripPattern = {
@@ -289,9 +289,8 @@ describe('resolveDepartures', () => {
    */
   describe('charging for the change', () => {
     /*
-     * Two lines meeting at one station, so the journey is RIDE then RIDE with
-     * nothing between them — the shape hopsToLegs emits for a cross-platform
-     * change and for a service break alike.
+     * Two lines meeting at one station emit RIDE then RIDE with nothing
+     * between them, matching both a cross-platform change and a service break.
      */
     const connecting: TripPattern = {
       lineCode: 'C',
@@ -312,8 +311,8 @@ describe('resolveDepartures', () => {
     })
 
     /*
-     * Boarding the first vehicle is not a change — the rider is already on the
-     * platform — so the allowance must not be charged before it.
+     * Boarding the first vehicle is not a change (the rider is already on the
+     * platform), so do not charge the allowance before it.
      */
     /*
      * A line behind its own gates (KA Bandara at Manggarai) shares the node but
@@ -339,8 +338,8 @@ describe('resolveDepartures', () => {
     })
 
     /*
-     * The allowance it charged, published, so a client offering a later train
-     * on the first leg applies the engine's rule rather than its own guess.
+     * Published so a client offering a later train on the first leg applies
+     * the engine's rule instead of guessing its own.
      */
     it('publishes the change it charged into each later ride, and none into the first', () => {
       const legs = [ride('M', ['MRTJ-LBB', 'MRTJ-FTM']), ride('C', ['MRTJ-FTM', 'KCI-Y'])]
@@ -594,8 +593,8 @@ describe('resolveDepartures', () => {
 
     /*
      * A full run and a short-turn interleave at the boarding stop, and the
-     * soonest few can all come from one of them — so each is read past the
-     * first and the two are merged, not concatenated.
+     * soonest few can all come from one of them, so read past the first on each
+     * and merge instead of concatenating.
      */
     it('merges the patterns that serve the leg, soonest first', () => {
       const full = every('C', ['KCI-A', 'KCI-B', 'KCI-Z'], [at(7), at(7, 30)])
@@ -764,7 +763,7 @@ describe('resolveDepartures', () => {
   })
 
   /*
-   * The two ways this file could ship a lie, both asserted rather than argued.
+   * Guards against inventing times for untimed or gapped legs.
    */
   describe('refusing to invent a time', () => {
     it('leaves a leg untimed when no single trip covers its whole run', () => {
@@ -790,9 +789,8 @@ describe('resolveDepartures', () => {
     })
 
     /*
-     * The rule that makes a mixed journey honest. Once a leg is untimed the
-     * rider does not know when they reach the next one, so a time there would
-     * be guesswork dressed as a timetable.
+     * Once a leg is untimed, the arrival time at the next leg is unknown, so
+     * do not emit timetable times for subsequent legs.
      */
     it('stops timing every leg after an untimed one', () => {
       const legs = [ride('9C', ['TJ-A', 'MRTJ-LBB']), ride('M', ['MRTJ-LBB', 'MRTJ-FTM'])]
@@ -1069,7 +1067,7 @@ describe('resolveDepartures between floors at Manggarai', () => {
 })
 
 describe('trains that run on under a new number', () => {
-  // RJW → KPB as 6011, then on from KPB as 6012 a minute later; 5038 leaves KPB later.
+  // RJW -> KPB as 6011, then on from KPB as 6012 a minute later; 5038 leaves KPB later.
   const inbound: TripPattern = {
     lineCode: 'C',
     stationIds: ['KCI-KMO', 'KCI-RJW', 'KCI-KPB'],

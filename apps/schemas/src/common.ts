@@ -3,42 +3,28 @@ import type { AmenityType as ConstantAmenityType, Operator as OperatorCodeConst,
 import * as v from 'valibot'
 
 /*
- * Valibot schemas for the Commute API's response shapes — the single definition
- * both apps work from.
+ * Shared Valibot schemas for Commute API response shapes.
  *
- * The API pipes them into the OpenAPI document at /openapi.json; the web app
- * imports the inferred TypeScript types (`import type { Station }`), so Valibot
- * itself stays out of the browser bundle unless a call site opts into `v.parse`.
+ * apps/api feeds them into /openapi.json; apps/web imports the inferred types
+ * (`import type { Station }`) to keep Valibot out of the browser bundle unless
+ * a caller runs `v.parse`.
  *
- * These describe what the API returns; they do not enforce it. No route
- * validates its own response against them. If a schema and a handler disagree,
- * the handler is right and the schema is the bug — schemas.live.test.ts checks
- * exactly that against production.
+ * Routes do not validate their own responses against these schemas. On any
+ * mismatch, treat the handler as canonical and update the schema
+ * (checked against production by schemas.live.test.ts).
  *
- * The enums are derived from @commute/constants, so a new operator or amenity
- * can't silently drift out of the docs.
+ * Enums derive from @commute/constants so new operators, regions, or amenities
+ * stay in sync with OpenAPI docs.
  */
 
-/*
- * Derived from @commute/constants so a new operator, region or amenity can't
- * drift out of the docs. Cast back to the constants' own key unions —
- * Object.keys widens to string[], which would erase the union from every
- * inferred type downstream.
- */
+// Cast back to the constant key unions because Object.keys widens to string[].
 const operatorCodes = Object.keys(OPERATORS).filter(code => code !== 'NUL') as Exclude<OperatorCodeConst, 'NUL'>[]
 const regionCodes = Object.keys(REGIONS).filter(code => code !== 'NUL') as Exclude<RegionCodeConst, 'NUL'>[]
 const amenityTypes = Object.keys(AMENITY_TYPES) as ConstantAmenityType[]
 
 /*
- * `KCI: Commuter Line · MRTJ: MRT Jakarta · …`
- *
- * An enum of opaque codes documents nothing on its own: the reader learns that
- * `MRTJ` is legal and still has to call /operators to find out it means MRT
- * Jakarta. Folding the labels into the description puts them in the document
- * itself, so generated clients and the reference page both get them for free.
- *
- * Generated from the constants rather than typed out, so a new operator or
- * amenity cannot appear in the enum while going unexplained here.
+ * Formats code-to-label pairs from @commute/constants for OpenAPI descriptions
+ * so opaque codes are explained inline without manual duplication.
  */
 const glossary = (labels: Record<string, string>, codes: readonly string[]): string =>
   codes.map(code => `\`${code}\`: ${labels[code] ?? code}`).join(' · ')
@@ -84,9 +70,8 @@ export const AmenitySchema = v.pipe(
 )
 
 /*
- * Mode of transport, named after the GTFS `route_type` it corresponds to:
- * RAIL = 2, SUBWAY = 1, TRAM = 0, BUS = 3, MONORAIL = 12. The name is carried
- * rather than the integer because it survives being read by a human.
+ * Mode of transport named after GTFS `route_type` (RAIL = 2, SUBWAY = 1,
+ * TRAM = 0, BUS = 3, MONORAIL = 12). Uses names instead of integers for readability.
  */
 export const TransitModeSchema = v.pipe(
   v.picklist(['RAIL', 'SUBWAY', 'TRAM', 'BUS', 'MONORAIL']),
@@ -106,16 +91,10 @@ export const OperatorSchema = v.pipe(
 )
 
 /*
- * The operator plus the `agency.txt` fields, as served by /operators.
- *
- * Kept separate from OperatorSchema because most responses embed an operator
- * only to name it — a station does not need to restate the agency's timezone
- * on every row. The full form appears where an operator is the subject.
- *
- * Its `entries` are spread into OperatorWithLines rather than referenced, so
- * these fields appear inline on the one response that carries them instead of
- * as a second component a client has to follow. No `ref` metadata for that
- * reason: nothing emits this schema under its own name.
+ * Operator with GTFS `agency.txt` fields, returned by /operators.
+ * Kept separate from OperatorSchema so embedded references omit agency metadata.
+ * Spread into OperatorWithLines (no `ref` metadata) so fields appear inline
+ * instead of behind a second schema component.
  */
 export const OperatorDetailSchema = v.pipe(
   v.object({
@@ -175,15 +154,10 @@ export const LineSchema = v.pipe(
 )
 
 /*
- * A reference to a line, as `OPERATOR:CODE`.
- *
- * Responses carry keys rather than embedded Line objects: a line's name and
- * colour are the same everywhere it appears, and repeating them across hundreds
- * of stations made the payload mostly duplication. Resolve them against the
- * dictionary from `/operators`, which every client already needs.
- *
- * Qualified by operator because codes are only unique within one — TransJakarta
- * corridors are bare numerals that would otherwise collide.
+ * Line reference formatted as `OPERATOR:CODE`. Resolve name and colour against
+ * `/operators` instead of repeating Line objects across responses. Operator
+ * prefix is required because line codes are only unique per operator (e.g.
+ * TransJakarta corridors are bare numerals).
  */
 export const LineKeySchema = v.pipe(
   v.string(),
@@ -207,13 +181,9 @@ export const ErrorSchema = v.pipe(
 )
 
 /*
- * A successful response. `status` mirrors the HTTP status code and `data` holds
- * the payload.
- *
- * `error` is deliberately absent: a 2xx never carries one, and declaring it
- * optional here made the documented 200 shape show an `error` object beside
- * `data` — describing a response the API cannot produce. Failures are
- * ErrorResponseSchema, attached to the 4xx/5xx statuses instead.
+ * Success envelope (`status` mirrors HTTP status). Omits `error` so OpenAPI
+ * 200 schemas do not advertise an `error` property that 2xx responses never
+ * return; 4xx/5xx responses use ErrorResponseSchema.
  */
 export function Envelope<T extends v.GenericSchema>(data: T) {
   return v.object({
@@ -237,14 +207,10 @@ export type AmenityType = v.InferOutput<typeof AmenityTypeSchema>
 export type Amenity = v.InferOutput<typeof AmenitySchema>
 export type Operator = v.InferOutput<typeof OperatorSchema>
 /*
- * `colorCode` is narrowed to a `#`-prefixed literal in the TYPE only, not the
- * schema. A `v.custom` validator would satisfy TypeScript but drop
- * `"type": "string"` from the generated OpenAPI document — trading the docs'
- * correctness for a compile-time nicety. This keeps both: honest JSON Schema for
- * consumers, strict types for us.
- *
- * `HexColored` applies that narrowing recursively, since `Line` is nested inside
- * Station, Hub, LineDetail and the searchables index.
+ * Narrows `colorCode` to `#${string}` at the type level only. Using `v.custom`
+ * in the schema would drop `"type": "string"` from OpenAPI output. Applied
+ * recursively because `Line` is nested inside Station, Hub, LineDetail, and the
+ * searchables index.
  */
 export type HexColored<T> =
   // Tuples first: the array branch below would widen a fixed-length tuple like
@@ -261,21 +227,11 @@ export type APIError = v.InferOutput<typeof ErrorSchema>
 export type ErrorResponse = v.InferOutput<typeof ErrorResponseSchema>
 
 /*
- * The envelope as a CLIENT sees it, across every status.
+ * Client-side response envelope as a discriminated union: the API returns
+ * either `data` or `error`. `error?: never` (and `data?: never`) prevents
+ * objects carrying both fields from matching.
  *
- * A discriminated union rather than one object with two optional fields: the
- * API sends `data` or `error`, never both and never neither, and the type now
- * says so. `error?: never` on the success arm is what does the discriminating —
- * without it, an object carrying both fields would still satisfy the type.
- *
- * Narrow before reading the payload; TypeScript resolves the other field:
- *
- *   if (response.error) return response.error.message
- *   return response.data
- *
- * Optional chaining (`response.data?.name`) still works on the union, so this
- * is not a breaking change for existing call sites.
- *
+ * Optional chaining (`response.data?.name`) still works without narrowing.
  * Mirrors apps/api/src/models/response.ts.
  */
 export interface SuccessResponse<T = unknown> {

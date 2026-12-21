@@ -119,7 +119,7 @@ export default function StationSheet({ operator, code, onClose, onDismissStart, 
                 variant="dock"
                 stationId={`${operator}-${code}`}
                 onSelectDeparture={handleSelectDeparture}
-                extra={<JadwalLink operator={operator} code={code} docked />}
+                extra={operator === 'TJ' ? undefined : <JadwalLink operator={operator} code={code} docked />}
                 {...(otwTriggerOutside ? { otwOpen: !!otwOpen, onOtwOpenChange, hideTrigger: true } : {})}
               />
             )

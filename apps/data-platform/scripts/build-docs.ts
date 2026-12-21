@@ -1,19 +1,15 @@
 /*
  * Renders the API reference to static HTML at build time.
  *
- * The previous reference was Scalar, which shipped 3.55 MB of JavaScript (1 MB
- * gzipped) from a third-party CDN to display a 45 KB document — roughly 23x the
- * payload of the thing being displayed, all of it parsed and executed before
- * anything appeared. Nothing on the page needs a framework: it is a document.
- *
- * So the spec is read here, at build time, and emitted as HTML. The only
- * runtime script is a filter box and expand/collapse, which is why the page is
- * readable before any JS runs at all.
+ * Previously this used Scalar (3.55 MB JS / 1 MB gzipped from a CDN) to render
+ * a 45 KB spec. The page is a document, so the spec is read at build time and
+ * emitted as HTML; the only runtime JS is filtering and expand/collapse, so the
+ * page works before any JS runs.
  *
  * Source: apps/api/src/app.ts serves /openapi.json, generated from
- * @commute/schemas. Reading it at build time (rather than fetching in the
- * browser) means the docs cannot drift from a spec that deployed, and the page
- * has no runtime dependency on the API being reachable.
+ * @commute/schemas. Reading it at build time instead of fetching in the browser
+ * prevents drift from the deployed spec and removes any runtime dependency on
+ * API reachability.
  */
 
 import { writeFileSync } from 'node:fs'
@@ -22,7 +18,7 @@ import { resolve } from 'node:path'
 const SPEC_URL = process.env.DOCS_SPEC_URL ?? 'https://api.commute.shiorilabs.id/openapi.json'
 const OUT = resolve(import.meta.dirname, '../docs.html')
 
-// ── the slice of OpenAPI this page renders ──────────────────────────────────
+// Slice of OpenAPI rendered by this page.
 
 interface JSONSchema {
   $ref?: string
@@ -38,7 +34,7 @@ interface JSONSchema {
   examples?: unknown[]
   anyOf?: JSONSchema[]
   // Discriminated unions (FareLeg's RIDE/TRANSFER, Transfer's INTERNAL/EXTERNAL)
-  // arrive as oneOf rather than anyOf.
+  // arrive as oneOf instead of anyOf.
   oneOf?: JSONSchema[]
   allOf?: JSONSchema[]
 }
@@ -68,13 +64,12 @@ interface Spec {
 }
 
 /*
- * The document's named schemas, populated once per render.
+ * Named schemas for the document, populated once per render.
  *
- * Responses reference shared shapes as `$ref: '#/components/schemas/Station'`
- * rather than inlining them (see apps/schemas — each registered schema carries
- * `v.metadata({ ref })`). Everything below that walks a schema has to be able
- * to follow those pointers, and a module-level registry is simpler than
- * threading the spec through eight recursive functions.
+ * Responses reference shared shapes via `$ref: '#/components/schemas/Station'`
+ * instead of inlining them (see apps/schemas; each registered schema carries
+ * `v.metadata({ ref })`). A module-level registry avoids threading the spec
+ * through eight recursive schema walkers.
  */
 let components: Record<string, JSONSchema> = {}
 
@@ -82,24 +77,18 @@ let components: Record<string, JSONSchema> = {}
 const refName = (schema: JSONSchema | undefined): string =>
   schema?.$ref?.replace('#/components/schemas/', '') ?? ''
 
-// ── signage ─────────────────────────────────────────────────────────────────
+// Signage colours
 
 /*
- * Left-bar colour per tag, so each section of the reference reads as its own
- * plate — the same device the homepage uses to colour a beat's plate with the
- * line it is showing on the map (see .sign in src/style.css).
+ * Left-bar colour per tag, matching the homepage plate styling (see .sign in
+ * src/style.css).
  *
- * Hardcoded rather than read from theme/line-colors.ts: that module imports the
- * 34 KB NETWORK constant to derive its palette, which is a fine trade on a page
- * that draws the network and a poor one here. These are build-time strings and
- * never reach the browser as data.
+ * Hardcoded instead of importing theme/line-colors.ts, which pulls in the
+ * 34 KB NETWORK constant to derive its palette. These are build-time strings
+ * and never reach the browser as data.
  *
- * One real network colour per tag, and all five distinct. An earlier version
- * gave Tarif and Operator the brand accent on the reasoning that they are
- * platform-level concerns — but with the legend and the per-row dots now
- * showing these side by side, three of five swatches came out the same pink and
- * the whole system read as broken. Distinctness is what makes a legend a
- * legend.
+ * Each tag uses a distinct real network colour so the legend and per-row dots
+ * stay distinguishable side by side.
  */
 const TAG_ACCENT: Record<string, string> = {
   'Stasiun': '#25B8EB', // KCI Commuter Line
@@ -112,7 +101,7 @@ const TAG_ACCENT: Record<string, string> = {
 const tagAccent = (tag: string | undefined): string =>
   (tag && TAG_ACCENT[tag]) || 'var(--color-accent)'
 
-// ── helpers ─────────────────────────────────────────────────────────────────
+// Helpers
 
 const esc = (value: string): string =>
   value.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] ?? c))
@@ -121,34 +110,27 @@ const esc = (value: string): string =>
 const ticks = (value: string): string =>
   esc(value).replace(/`([^`]+)`/g, '<code>$1</code>')
 
-/** Highlights `{param}` segments so a path reads as a template, not a string. */
+/** Highlights `{param}` segments so a path reads as a template. */
 const pathHTML = (path: string): string =>
   esc(path).replace(/\{(\w+)\}/g, '<span class="text-accent">{$1}</span>')
 
 /*
- * The path with its last segment promoted.
- *
- * Seven of the twelve endpoints begin `/stations`, so the shared head is what
- * reads first while the tail is what actually distinguishes the row. Dimming
- * the head and bolding the tail is the difference between a scannable list and
- * a wall of near-identical strings. `{param}` keeps its accent either way,
- * because pathHTML() runs over both halves.
+ * Formats a path with its last segment emphasized. Seven of twelve endpoints
+ * share the `/stations` prefix, so dimming the head highlights the distinct
+ * tail. `{param}` keeps its accent in both halves via pathHTML().
  */
 const pathSplitHTML = (path: string): string => {
   const cut = path.lastIndexOf('/')
   if (cut <= 0) return `<span class="font-semibold text-white">${pathHTML(path)}</span>`
-  // Params in the head are dimmed along with it. At full accent they outshone
-  // the promoted tail and the row lost its focal point, which defeats the
-  // whole split.
+  // Dim params in the head so they do not compete with the emphasized tail.
   const head = pathHTML(path.slice(0, cut)).replace(/text-accent/g, 'text-accent/45')
   return `<span class="text-white/40">${head}</span>`
     + `<span class="font-semibold text-white">${pathHTML(path.slice(cut))}</span>`
 }
 
 /*
- * The licence chip, linked where the identifier is one we know a canonical URL
- * for. Falls back to plain text rather than guessing a URL from the name, so an
- * unrecognised licence degrades to exactly what this used to render.
+ * Links known licence identifiers to their canonical URL; falls back to plain
+ * text for unrecognised identifiers.
  */
 const LICENSE_URL: Record<string, string> = {
   'ODbL-1.0': 'https://opendatacommons.org/licenses/odbl/1-0/',
@@ -168,44 +150,36 @@ const slug = (value: string): string =>
   value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 /*
- * A copy control for the code block it sits in.
+ * Copy control for a code block. Reads text from the sibling `<pre>` at runtime
+ * instead of duplicating JSON into a `data-copy` attribute (saved 1.7 KB
+ * gzipped, ~10% of the page).
  *
- * It carries no payload of its own: the runtime handler reads the text from the
- * sibling `<pre>`. Duplicating each JSON body into a `data-copy` attribute cost
- * 1.7 KB gzipped (10% of the page) to store a string already present a few
- * bytes away.
- *
- * Rendered `hidden`, and revealed by src/docs.ts. A copy button is useless
- * without JavaScript, and a dead control is worse than an absent one; this way
- * the no-JS page simply never shows it.
+ * Rendered `hidden` and revealed by src/docs.ts so the no-JS page does not show
+ * an inert button.
  */
 const copyButton = (label: string): string =>
   `<button type="button" class="copy absolute right-2 top-2 z-10 rounded border border-line/70 bg-plate/90 px-2 py-1 font-mono text-[9.5px] uppercase tracking-wider text-white/40 backdrop-blur-sm transition-colors hover:border-accent/50 hover:text-white/80" `
   + `hidden aria-label="${esc(label)}">Salin</button>`
 
 /*
- * A schema rendered as an indented field list rather than raw JSON Schema.
- * Depth is capped: past three levels the shape stops being scannable and the
- * reader is better served by the example payload below it.
+ * Renders a schema as an indented field list instead of raw JSON Schema.
+ * Depth is capped at 3; deeper shapes are better read in the example payload.
  */
 function schemaHTML(schema: JSONSchema | undefined, depth = 0): string {
   if (!schema || depth > 3) return ''
 
   /*
-   * A reference stops here rather than expanding inline. Its fields live once
-   * in the Skema section, and the type chip above is already a link there —
-   * inlining a 2.8 KB Station under every endpoint that returns one is exactly
-   * the duplication the $refs were introduced to remove.
+   * Stop at references instead of expanding inline; fields appear once under
+   * Skema, linked from the type chip. Inlining a 2.8 KB Station under every
+   * endpoint would recreate the duplication $refs remove.
    */
   if (schema.$ref) return ''
 
-  // `oneOf` too, not just `anyOf`: the discriminated unions in this API
-  // (FareLeg's RIDE/TRANSFER, Transfer's INTERNAL/EXTERNAL) arrive as oneOf,
-  // and without this they rendered nothing at all here.
+  // Handle `oneOf` as well as `anyOf`: discriminated unions (FareLeg's
+  // RIDE/TRANSFER, Transfer's INTERNAL/EXTERNAL) arrive as oneOf.
   const union = schema.anyOf ?? schema.oneOf
   if (union?.length) {
-    // `nullable` is spelled anyOf: [T, null]; collapse it back rather than
-    // rendering a union the reader has to decode.
+    // Collapse `anyOf: [T, null]` (OpenAPI nullable) back to T | null.
     const nonNull = union.filter(s => s.type !== 'null')
     const nullable = union.length !== nonNull.length
     if (nonNull.length === 1) {
@@ -213,10 +187,8 @@ function schemaHTML(schema: JSONSchema | undefined, depth = 0): string {
         + (nullable ? '<span class="ml-1 text-white/30">| null</span>' : '')
     }
     /*
-     * A real union. Render every branch, labelled by its discriminator where
-     * one exists — `type: RIDE` / `type: TRANSFER` is exactly what a reader
-     * needs to tell the branches apart, and "salah satu dari 2 bentuk" (which
-     * is all this used to say) told them a union existed and nothing else.
+     * Render every branch of a multi-member union, labelled by its `const`
+     * discriminator when present (e.g. `type: RIDE` / `type: TRANSFER`).
      */
     const branches = nonNull.map((branch) => {
       const discriminator = Object.entries(branch.properties ?? {})
@@ -244,14 +216,12 @@ function schemaHTML(schema: JSONSchema | undefined, depth = 0): string {
         ? prop.enum.map(v => `<code>${esc(String(v))}</code>`).join(' ')
         : typeLabel(prop)
       const note = prop.description ? `<p class="mt-0.5 w-full max-w-[68ch] text-[12px] leading-snug text-white/45">${ticks(prop.description)}</p>` : ''
-      // Descend into objects, arrays of objects, AND unions — a `oneOf` field
-      // like FareResult.legs used to render its type chip and then nothing.
+      // Descend into objects, arrays of objects, and unions (e.g. FareResult.legs
+      // arrives as a `oneOf` array item).
       const inner = prop.type === 'array' ? prop.items : prop
       /*
-       * Only descend where there is something to show: an object's fields, or a
-       * real union's branches. A nullable SCALAR (`anyOf: [number, null]`) is
-       * already fully described by the type chip beside the name, and recursing
-       * into it printed a second, redundant "number | null" row underneath.
+       * Only recurse into objects or multi-branch object unions. A nullable
+       * scalar (`anyOf: [number, null]`) is already shown by the type chip.
        */
       const branches = (inner?.anyOf ?? inner?.oneOf ?? []).filter(b => b.type !== 'null')
       const isObjectUnion = branches.length > 1 && branches.every(b => b.type === 'object' || b.$ref)
@@ -273,41 +243,32 @@ function schemaHTML(schema: JSONSchema | undefined, depth = 0): string {
 
 function typeLabel(schema: JSONSchema): string {
   /*
-   * A reference renders as the NAME it points at, linked to its entry in the
-   * Skema section — `Station[]` rather than `object[]`. This is the whole point
-   * of registering the schemas: a field's type stops being a shrug and becomes
-   * a thing the reader can go and look at.
+   * Render a `$ref` as its named link to the Skema section (e.g. `Station[]`
+   * instead of `object[]`).
    */
   const ref = refName(schema)
   if (ref) {
     return `<a href="#skema-${slug(ref)}" class="text-white/60 underline decoration-white/20 underline-offset-2 transition-colors hover:text-accent hover:decoration-accent/50">${esc(ref)}</a>`
   }
 
-  // A discriminator carries `const` and no `type`, so it fell through to "any"
-  // — on the very field whose whole purpose is to say which branch you have.
-  // Its literal value IS its type.
+  // Discriminators carry `const` without `type`; use the literal as the label
+  // so they do not fall through to "any".
   if (schema.const !== undefined) return String(schema.const)
   if (schema.enum) return 'enum'
 
   /*
-   * `nullable` is spelled `anyOf: [T, null]` in OpenAPI 3.1, and without this
-   * branch every nullable field rendered its type as "any" — latitude,
-   * longitude, tripNumber and the rest, sixteen of them, all claiming to accept
-   * anything when they are plainly `number` or `string`. schemaHTML() already
-   * collapses this shape one level up; the label had simply never learned to.
-   *
-   * The union is reported honestly when it is a real one (a discriminated
-   * union of object shapes), rather than being flattened to its first member.
+   * OpenAPI 3.1 represents nullable types as `anyOf: [T, null]`. Unwrap single
+   * non-null members so the 16 nullable fields (latitude, longitude, tripNumber,
+   * etc.) do not render as "any". Real multi-member unions report their distinct
+   * member types instead of flattening to the first member.
    */
   const union = schema.anyOf ?? schema.oneOf
   if (union?.length) {
     const nonNull = union.filter(s => s.type !== 'null')
     if (nonNull.length === 1) return typeLabel(nonNull[0]!)
     if (nonNull.length > 1) {
-      // Distinct member types are worth naming ("string | number"); a union of
-      // several object shapes is not — "object | object | object" says less
-      // than "object", and the discriminator is already visible in the field
-      // list that schemaHTML renders below.
+      // Collapse identical labels so object unions render as "object" instead
+      // of "object | object | object"; the discriminator is shown in schemaHTML.
       const labels = [...new Set(nonNull.map(typeLabel))]
       return labels.length === 1 ? labels[0]! : labels.join(' | ')
     }
@@ -320,14 +281,12 @@ function typeLabel(schema: JSONSchema): string {
 }
 
 /*
- * A concrete example built from the schema's own `examples` metadata — the same
- * values the live-parity test checks, so what is shown here is a shape the API
- * really returns rather than an invention.
+ * Builds a sample value from the schema's `examples` metadata (the same values
+ * checked by the live-parity test).
  */
 function exampleValue(schema: JSONSchema | undefined, depth = 0): unknown {
-  // The cap only guards against a self-referential schema; it must not truncate
-  // a real payload. Station.amenities[].type sits at depth 5, so a tighter cap
-  // silently rendered `"type": null` in the example.
+  // Guards against self-referential schemas without truncating real payloads.
+  // Station.amenities[].type sits at depth 5, so a tighter cap produced null.
   if (!schema || depth > 8) return null
   if (schema.examples?.length) return schema.examples[0]
   if (schema.enum?.length) return schema.enum[0]
@@ -357,7 +316,7 @@ function jsonHTML(value: unknown): string {
     .replace(/:\s*null/g, ': <span class="text-white/30">null</span>')
 }
 
-// ── page ────────────────────────────────────────────────────────────────────
+// Page rendering
 
 /** Shared by the endpoint row and the sidebar link that targets it. */
 const anchorOf = (method: string, path: string, index: number): string =>
@@ -381,8 +340,7 @@ function operationHTML(path: string, method: string, op: Operation, anchor: stri
         + `<div class="flex flex-wrap items-baseline gap-x-2.5">`
         + `<code class="text-[13px] font-medium text-white/90">${esc(p.name)}</code>`
         + `<span class="font-mono text-[10px] uppercase tracking-wider text-white/30">${p.schema ? typeLabel(p.schema) : 'string'}</span>`
-        // Quieter than the accent it used to carry: at full strength the
-        // marker outshone the parameter name it was annotating.
+        // Softer accent so the required marker does not overshadow the param name.
         + (p.required ? '<span class="font-mono text-[9.5px] uppercase tracking-wider text-accent/55">wajib</span>' : '')
         + (p.schema?.examples?.[0] !== undefined
           ? `<code class="ml-auto font-mono text-[12px] text-white/35">${esc(String(p.schema.examples[0]))}</code>`
@@ -394,11 +352,9 @@ function operationHTML(path: string, method: string, op: Operation, anchor: stri
   }
 
   /*
-   * Responses become tabs in the right column, the way every good reference does
-   * it — status chips across the top, one payload below. Built on radio inputs
-   * plus `:checked ~` sibling selectors so it costs ZERO JavaScript and still
-   * shows the first payload when scripting is off. `name` is scoped per
-   * endpoint so tab groups never fight each other.
+   * Responses render as tabs using radio inputs and `:checked ~` selectors,
+   * requiring no JS and showing the first payload when scripting is off. `name`
+   * is scoped per endpoint to isolate tab groups.
    */
   const entries = Object.entries(op.responses ?? {})
   const tabs = entries.map((_, i) =>
@@ -415,10 +371,8 @@ function operationHTML(path: string, method: string, op: Operation, anchor: stri
   const tabPanels = entries.map(([code, res], i) => {
     const schema = res.content?.['application/json']?.schema
     /*
-     * A live 200 body if the build could reach the API, otherwise the
-     * schema-synthesised shape. Only 2xx: an error example would need the
-     * request to actually fail, and the error envelope is small enough that
-     * the synthesised version says everything.
+     * Use the live 200 body when the API was reachable at build time; fall back
+     * to the schema-synthesised example for errors or offline builds.
      */
     const live = code.startsWith('2') ? liveExamples.get(`${method} ${path}`) : undefined
     const payload = live ?? (schema ? exampleValue(schema) : undefined)
@@ -435,37 +389,28 @@ function operationHTML(path: string, method: string, op: Operation, anchor: stri
       + `</div>`
   }).join('')
 
-  // The 2xx body schema is the field reference and belongs in the reading
-  // column, beside the parameters, not inside the payload panel.
+  // Keep the 2xx body schema in the reading column beside parameters.
   const okSchema = entries.find(([code]) => code.startsWith('2'))?.[1]
     ?.content?.['application/json']?.schema
 
   /*
-   * The path carries the English vocabulary on its own (`/stations/{operator}`,
-   * `/timetable/grouped`), so indexing method + path + the Indonesian summary
-   * already matches both "timetable" and "jadwal" — no separate English index
-   * is needed now that the summaries themselves are Indonesian.
+   * Indexing method + path + Indonesian summary matches both English route
+   * terms (e.g. "timetable") and Indonesian summaries (e.g. "jadwal").
    */
   const search = [method, path, op.summary ?? ''].join(' ').toLowerCase()
 
   return `<details id="${anchor}" class="group scroll-mt-24" data-endpoint data-search="${esc(search)}">`
     /*
-     * A departure-board line (overlay/departures.ts): colour dot, the varying
-     * thing set largest, a square mono chip, and the secondary text right-
-     * aligned. Every row is the same height on purpose — that uniformity is
-     * what lets the colour dot and the promoted path tail do their work.
+     * Departure-board row (overlay/departures.ts): colour dot, emphasized path
+     * tail, square mono chip, right-aligned summary, fixed height across rows.
      */
     + `<summary class="flex cursor-pointer items-center gap-3 px-4 py-3.5 transition-colors hover:bg-white/[0.025]">`
     + `<span class="h-2.5 w-2.5 shrink-0 rounded-full" style="background: ${tagAccent(op.tags?.[0])}"></span>`
-    // `shrink-0` only from md: — it keeps desktop rows a uniform height by
-    // making the summary absorb the flex pressure, but on a phone there is no
-    // summary to absorb it and an unshrinkable 380px path shoves the method
-    // chip and chevron clean off the viewport.
+    // `shrink-0` only from md: up; below md: there is no summary to absorb flex
+    // pressure, so a 380px path would push the method chip and chevron off-screen.
     + `<code class="min-w-0 truncate font-mono text-[13.5px] tracking-tight sm:text-[14.5px] md:shrink-0 md:overflow-visible">${pathSplitHTML(path)}</code>`
     + `<span class="ml-auto hidden min-w-0 truncate text-right text-[12.5px] text-white/35 md:block">${esc(op.summary ?? '')}</span>`
-    // Demoted, squared, and moved to the end: every endpoint here is GET, so a
-    // loud emerald chip was the highest-contrast element on the row carrying no
-    // information at all. This is the PIDS platform chip instead.
+    // Muted PIDS-style chip because every endpoint here is GET.
     + `<span class="shrink-0 bg-white/[0.07] px-1.5 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-[0.12em] text-white/40">${esc(method)}</span>`
     + `<svg class="chev h-3 w-3 shrink-0 text-white/25 transition-transform duration-200 group-hover:text-white/50" viewBox="0 0 12 12" fill="none" aria-hidden="true">`
     + `<path d="M4.2 2.4 8 6l-3.8 3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`
@@ -515,32 +460,19 @@ function render(spec: Spec): string {
 
   const tagDescription = new Map((spec.tags ?? []).map(t => [t.name, t.description ?? '']))
 
-  // Anchors are slugged from the tag, so they moved with the translation
-  // (#stations -> #stasiun). Acceptable: the page has not shipped yet, so there
-  // are no links in the wild to break. Once it has, renaming a tag is a
-  // breaking change to every deep link into that section.
+  // Anchors are slugged from tag names (e.g. #stasiun). Renaming a tag after
+  // launch breaks deep links into that section.
   /*
-   * The sidebar maps the whole API, not just its five section names — with
-   * twelve endpoints the full tree still fits without scrolling, and it is the
-   * difference between "where is the Tarif section" and "where is the endpoint
-   * I need". Both reference docs the design was drawn from nest this way.
-   *
-   * Endpoint labels are the path TAIL, for the same reason the rows promote it:
-   * seven of twelve paths start `/stations`, so the head is noise in a 13rem
-   * column. `data-spy` pairs a group with its section for the scroll-spy in
-   * src/docs.ts; without JS these are simply anchor links that already work.
+   * Full endpoint tree in the sidebar (12 endpoints fit without scrolling).
+   * `data-spy` pairs each group with its section for scroll-spy in src/docs.ts;
+   * without JS these are standard anchor links.
    */
   const nav = order.map((tag) => {
     const entries = byTag.get(tag)!
     /*
-     * The summary, not the path, is the label.
-     *
-     * Path tails do not survive this API's shape: three of the seven station
-     * routes reduce to `/stations/…`, and `/timetable` vs `/grouped` vs
-     * `/timetable/…` gives no clue which is which. The summaries are already
-     * written to distinguish exactly these ("Jadwal stasiun", "Jadwal stasiun,
-     * dikelompokkan"), so they do the job the path cannot. The full path stays
-     * on the title attribute for anyone who wants it.
+     * Use the summary as the nav label; path tails collide (e.g. several
+     * `/stations/...` routes, or `/timetable` vs `/grouped`). The full path
+     * stays in the title attribute.
      */
     const links = entries.map(e =>
       `<a href="#${e.anchor}" class="block truncate rounded py-[3px] pl-[15px] text-[12px] text-white/35 transition-colors hover:text-white/75" title="${esc(e.path)}">${esc(e.summary || e.path)}</a>`
@@ -558,47 +490,28 @@ function render(spec: Spec): string {
 
   const sections = order.map((tag, i) => {
     const rows = byTag.get(tag)!
-    // `first:` cannot do this — <main>'s first child is the header, not a
-    // section, so the variant never matches and every section including the
-    // first got the full 96px gap.
-    // Only the first section joins the masthead's entrance cascade. `.rise` is a
-    // load-time animation with no trigger, so a section below the fold would play
-    // out while off-screen and be long settled before anyone scrolled to it —
-    // motion nobody sees, on an element that would sit at opacity 0 in the
-    // meantime. The first section is the only one reliably on screen at load.
+    // `first:` does not match because <main>'s first child is <header>.
+    // Only the first section uses `.rise`: it is a load-time animation, so
+    // below-the-fold sections would finish off-screen or stay at opacity 0.
     return `<section id="${slug(tag)}" class="scroll-mt-24 ${i === 0 ? 'rise pt-12' : 'pt-24'}"${i === 0 ? ' style="animation-delay: 520ms"' : ''}>`
-      // The section's colour arrives as a structural left rule rather than the
-      // floating pill this used to carry: it is `.sign`'s own 3px device at
-      // section scale, and it binds the heading to its colour instead of
-      // hovering above it. The eyebrow is a count — actual information, and it
-      // sidesteps the problem that a translated tag name in an eyebrow would
-      // just repeat the heading word for word.
+      // 3px left rule matching `.sign` binds the heading to its tag colour.
       + `<div class="border-l-[3px] pl-4" style="border-color: ${tagAccent(tag)}">`
       + `<h2 class="text-[26px] font-bold tracking-tight text-white sm:text-[30px]">${esc(tag)}</h2>`
       + (tagDescription.get(tag) ? `<p class="mt-2 w-full max-w-[58ch] text-[14px] leading-relaxed text-white/45">${esc(tagDescription.get(tag)!)}</p>` : '')
       + `</div>`
-      // One divided stack per section rather than N floating cards — the
-      // departures board (overlay/departures.ts) uses exactly this:
-      // `divide-y divide-line/50` inside a single plate. The backdrop blur only
-      // does anything now that the dot field runs behind the whole page.
+      // Single divided plate per section, matching overlay/departures.ts.
       + `<div class="mt-6 divide-y divide-line/50 border border-line/50 bg-plate/70 backdrop-blur-[6px]">${rows.map(r => r.html).join('')}</div>`
       + `</section>`
   }).join('')
 
   /*
-   * There is deliberately no colour legend in the masthead.
-   *
-   * One existed while the sidebar was five bare section links, and it did real
-   * work then. Once the sidebar grew to list every endpoint under a coloured,
-   * labelled group, the legend was restating five labels that sit a column to
-   * its left in the same five colours. The sidebar IS the legend.
+   * No colour legend in the masthead: the sidebar already lists every section
+   * with its colour dot and label.
    */
 
   /*
-   * One entry per named schema, so a `Station[]` chip anywhere on the page has
-   * somewhere to point. Only schemas the document actually references are
-   * listed — an orphan in components/schemas would be documenting something no
-   * endpoint returns.
+   * List only schemas actually referenced in the spec, so orphan entries in
+   * components/schemas are omitted.
    */
   const referenced = new Set(
     [...JSON.stringify({ paths: spec.paths, components })
@@ -647,18 +560,11 @@ function render(spec: Spec): string {
     : ''
 
   /*
-   * The code dictionary.
+   * Code dictionary parsed from enum descriptions upstream
+   * (apps/schemas/src/common.ts) to avoid duplicating labels.
    *
-   * Every enum on the page is a set of opaque strings — `MRTJ`, `CGK`,
-   * `ESCALATOR_PAID` — and a reader hitting one mid-schema should not have to
-   * hunt for what it means. The labels are folded into each enum's description
-   * upstream (apps/schemas/src/common.ts), so this parses them back out rather
-   * than keeping a second copy that could disagree with the spec.
-   *
-   * Only enums whose descriptions actually carry `\`CODE\`: Label` pairs appear.
-   * `hub`/`integrated` and `TRUNK`/`RAMP`/… are deliberately absent: their
-   * descriptions already explain each value in prose, and a two-column table
-   * would just restate it.
+   * Only enums containing `\`CODE\`: Label` pairs are included; `hub`/`integrated`
+   * and `TRUNK`/`RAMP`/... are omitted because their prose already defines them.
    */
   const dictionaries: { title: string, entries: [string, string][] }[] = []
   const seenDict = new Set<string>()
@@ -719,17 +625,9 @@ function render(spec: Spec): string {
     : ''
 
   /*
-   * The mobile section bar.
-   *
-   * Below lg: the sidebar is hidden and the page is six screens deep, which
-   * left a reader on a phone with no way to reach a section except scrolling
-   * past everything before it. This is a horizontally-scrolling strip of the
-   * same destinations, pinned under the masthead.
-   *
-   * Plain anchor links carrying `data-spy-chip`: with no JavaScript it is a
-   * working set of jump links, and with JavaScript the existing scroll-spy
-   * highlights the current one and scrolls it into view. No open/close state,
-   * nothing to trap focus in, nothing to get stuck open.
+   * Horizontally scrolling jump bar below lg: where the sidebar is hidden.
+   * Plain anchors carrying `data-spy-chip` work without JS; with JS the
+   * scroll-spy highlights the current section and scrolls it into view.
    */
   const chips = [
     ...order.map(tag => ({ id: slug(tag), label: tag, colour: tagAccent(tag) })),
@@ -738,11 +636,8 @@ function render(spec: Spec): string {
   ]
 
   const sectionBar = chips.length
-    // The entrance goes on the INNER row, not the sticky element. `rise` animates
-    // translateY(12px) → 0, and on a deep link the browser restores scroll before
-    // the animation settles — on the sticky box that reads as a bar sitting 12px
-    // out of place at the top of the viewport. Moving the chips inside it instead
-    // leaves the sticky geometry untouched.
+    // Apply `.rise` to the inner row so its translateY(12px) -> 0 animation does
+    // not shift the sticky container when deep links restore scroll early.
     ? `<div class="no-scrollbar sticky top-0 z-20 -mx-5 overflow-x-auto border-b border-line/50 bg-ink/85 backdrop-blur-md lg:hidden">`
     + `<div class="rise flex w-max items-center gap-1 px-5 py-2.5" style="animation-delay: 460ms">`
     + chips.map(c =>
@@ -901,22 +796,12 @@ function render(spec: Spec): string {
 `
 }
 
-// ── live examples ───────────────────────────────────────────────────────────
+// Live examples
 
 /*
- * Real responses, fetched at build time, instead of values invented from the
- * schema.
- *
- * A synthesised payload is honest about SHAPE and useless about everything
- * else: the fares example read `"legs": ["string"]`, which is not a fare, and
- * `"name": "string"` teaches a reader nothing about what a station looks like.
- * The API is public, GET-only and needs no credentials, so the documentation
- * can simply show what it actually returns — Sudirman with its real amenities,
- * a real Rp14,000 journey.
- *
- * Each endpoint's URL is built from its own parameter examples, which the spec
- * already carries, so nothing is hardcoded here and a new endpoint gets a live
- * example for free as long as its parameters have examples.
+ * Fetch real GET responses at build time using each endpoint's parameter
+ * examples. Public read-only API, no auth needed; new endpoints get live
+ * examples automatically if their parameters define examples.
  */
 
 /** Arrays longer than this are cut; a 102 KB /stations dump helps nobody. */
@@ -937,16 +822,14 @@ function exampleURL(path: string, op: Operation): string {
 }
 
 /*
- * Long arrays keep their first couple of entries and gain a marker saying what
- * was dropped. Truncating rather than sampling keeps the JSON valid and the
- * shape obvious; the marker stops a reader thinking Jakarta has two stations.
+ * Keep the first few array items and append a marker for dropped entries so
+ * responses stay valid JSON and compact.
  */
 function truncate(value: unknown): unknown {
   if (Array.isArray(value)) {
     /*
-     * Cutting one item to add a "… 1 lainnya" marker trades a real entry for a
-     * note about it, which is a bad deal; only truncate when at least two are
-     * hidden.
+     * Only truncate when at least two items would be hidden, avoiding a marker
+     * that replaces a single entry.
      */
     if (value.length <= MAX_ARRAY_ITEMS + 1) return value.map(truncate)
     const kept = value.slice(0, MAX_ARRAY_ITEMS).map(truncate)
@@ -993,13 +876,11 @@ async function collectLiveExamples(spec: Spec, base: string): Promise<void> {
   )
 }
 
-// ── run ─────────────────────────────────────────────────────────────────────
+// Run
 
 /*
- * A failure here fails the build, deliberately: shipping CDP with a stale or
- * missing reference is worse than not shipping. The message names the fix,
- * because the usual cause is running this with no API up rather than anything
- * subtle.
+ * Fail the build if the spec cannot be fetched so stale or missing docs are
+ * never shipped.
  */
 let response: Response
 try {
@@ -1020,10 +901,8 @@ if (!response.ok) {
 const spec = await response.json() as Spec
 
 /*
- * Examples come from the server the spec describes, not from SPEC_URL — those
- * differ when the document is read from a file or a preview host while the API
- * itself lives elsewhere. DOCS_API_BASE overrides for the case where neither
- * is reachable.
+ * Fetch examples from the server declared in the spec (which may differ from
+ * SPEC_URL when reading from a file or preview host). DOCS_API_BASE overrides.
  */
 const apiBase = process.env.DOCS_API_BASE
   ?? spec.servers?.[0]?.url

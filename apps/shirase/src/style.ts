@@ -124,7 +124,7 @@ const NARROW_LAYERS = /^(roads_labels|roads_shields|address_label)/
  * Swap every Noto face for its PT Sans stack, wherever it sits in a text-font
  * value (a plain array, or inside an expression for non-Latin scripts). A Noto
  * face with no PT Sans counterpart (Devanagari and friends) becomes PT Sans
- * Regular rather than a stack shirase would 404 on.
+ * Regular instead of a stack shirase would 404 on.
  */
 export function remapFonts(value: unknown, narrow: boolean): unknown {
   if (typeof value === 'string') {

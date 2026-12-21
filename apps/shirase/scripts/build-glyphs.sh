@@ -15,7 +15,7 @@
 #
 # PT Sans covers Latin, Latin Extended and Cyrillic: every Indonesian name.
 # Labels in other scripts would render as nothing, which is why the style
-# labels with name:id / name:latin rather than raw `name`.
+# labels with name:id / name:latin instead of raw `name`.
 
 source "$(dirname "${BASH_SOURCE[0]}")/tools.sh"
 

@@ -51,8 +51,7 @@ export const LineSegmentSchema = v.pipe(
 export const LineDetailSchema = v.pipe(
   v.object({
     operator: OperatorSchema,
-    // The line itself is spelled out rather than keyed: this response IS the
-    // line, so making the reader resolve a key would be perverse.
+    // Embedded full object because this endpoint describes the line itself.
     line: LineSchema,
     segments: v.pipe(
       v.array(LineSegmentSchema),
@@ -65,9 +64,8 @@ export const LineDetailSchema = v.pipe(
 )
 
 /*
- * The line dictionary. Everything else in the API refers to lines by key
- * (`KCI:C`); this is where those keys resolve to a name and colour, so the full
- * Line objects belong here.
+ * Line dictionary returned by /operators. Other endpoints reference lines by
+ * key (`KCI:C`), which resolve to full Line objects here.
  */
 export const OperatorWithLinesSchema = v.pipe(
   v.object({
@@ -85,9 +83,6 @@ export type LineSegmentKind = LineSegment['kind']
 export type LineDetail = HexColored<v.InferOutput<typeof LineDetailSchema>>
 export type OperatorWithLines = HexColored<v.InferOutput<typeof OperatorWithLinesSchema>>
 
-/*
- * Aliases matching the names the web app has always used for these shapes.
- * Kept so the migration to this package didn't have to rename call sites.
- */
+/* Aliases matching existing names in apps/web. */
 export type LineDetailStation = LineStation
 export type LineDetailSegment = LineSegment

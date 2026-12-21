@@ -14,22 +14,18 @@ import { FareResultSchema } from './fare'
 import { SearchableIndexSchema } from './searchable'
 
 /*
- * Validates these schemas against live production responses.
+ * Validates schemas against live production responses.
  *
- * This is the check that matters. Schemas written by reading a handler describe
- * what someone believed the API returns; only parsing a real response proves it.
- * Three divergences reached the published OpenAPI document before this test
- * existed — `Transfer.notes` documented as non-null when it is null in 13 of 15
- * rows, a flattened Transfer union, and a non-null `FareSegment.fare`.
+ * Caught three prior divergences in the OpenAPI spec: `Transfer.notes` typed as
+ * non-null (null in 13 of 15 rows), a flattened Transfer union, and non-null
+ * `FareSegment.fare`.
  *
- * Network-gated: set LIVE=1 to run. Skipped by default so an offline machine or
- * a CI box without egress doesn't fail the suite.
+ * Set LIVE=1 to run (skipped by default so offline/CI environments pass).
  */
 
 /*
- * Defaults to production. Point BASE at a local worker (`LIVE=1
- * SCHEMAS_BASE=http://localhost:3020`) to validate a reshape before it deploys —
- * production still serves the previous shape until then.
+ * Defaults to production. Override SCHEMAS_BASE (e.g. `LIVE=1
+ * SCHEMAS_BASE=http://localhost:3020`) to check local changes before deploy.
  */
 const BASE = process.env.SCHEMAS_BASE ?? 'https://api.commute.shiorilabs.id'
 const live = process.env.LIVE === '1'
@@ -67,7 +63,7 @@ const CASES: [string, v.GenericSchema][] = [
   ['/lines/LRTJBDB/BK', LineDetailSchema],
   ['/fares/KCI-SUD/MRTJ-LBB', FareResultSchema],
   ['/fares/KCI-BOO/MRTJ-LBB', FareResultSchema],
-  // Interlined trunk — the one route that exercises `serviceLines`.
+  // Interlined trunk: exercises `serviceLines`.
   ['/fares/LRTJBDB-DKA/LRTJBDB-CWG', FareResultSchema],
   ['/_internal/searchables', SearchableIndexSchema]
 ]
@@ -79,9 +75,8 @@ describe.skipIf(!live)('schemas match production', () => {
 })
 
 /*
- * Every station in one pass, rather than the handful the endpoint cases cover.
- * Nullability bugs hide in the long tail — `latitude` is null in only 17 of 393
- * rows, so a single sampled station would never reveal it.
+ * Checks every station row instead of a sample (`latitude` is null in only 17
+ * of 393 rows, so single-station checks miss rare nulls).
  */
 describe.skipIf(!live)('every station parses', () => {
   it('validates all rows from /stations', async () => {

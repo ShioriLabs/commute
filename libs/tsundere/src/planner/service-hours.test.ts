@@ -20,9 +20,9 @@ describe('inWindow', () => {
   })
 
   /*
-   * The case the modular branch exists for. KCI's Bogor line runs 03:50 until
-   * 01:07 the next morning, so a plain `t >= start && t <= end` matches nothing
-   * at all — silently closing a line that runs almost around the clock.
+   * KCI's Bogor line runs 03:50 until 01:07 the next morning, so a plain
+   * `t >= start && t <= end` matches nothing and closes a line that runs
+   * nearly around the clock.
    */
   describe('a window crossing midnight', () => {
     const overnight: ServiceWindow = [at(3, 50), at(1, 7)]
@@ -58,10 +58,10 @@ describe('windowFromDepartures', () => {
    *
    * This fixture is the regression for two rejected approaches at once.
    * MIN/MAX reports 00:00-23:59 because the line has departures at both ends of
-   * the clock. Percentiles report ~00:18-23:43 for the same reason — the window
+   * the clock. Percentiles report ~00:18-23:43 for the same reason: the window
    * wraps midnight, so its two ends sit at opposite ends of a linear sort and
    * trimming tails cuts real service while still spanning the whole day.
-   * Neither filters anything; both would silently disable the feature.
+   * Neither filters anything; both effectively disable the check.
    */
   const lineB = (() => {
     const perHour: Record<number, number> = {
@@ -116,8 +116,8 @@ describe('windowFromDepartures', () => {
   })
 
   /*
-   * TJ's AMARI night corridors run genuinely round the clock. Asserting a
-   * window for them would close a service that never stops.
+   * TJ's AMARI night corridors run round the clock. Asserting a window for them
+   * would close a service that never stops.
    */
   it('returns null when no gap is long enough to be an overnight break', () => {
     const times = []

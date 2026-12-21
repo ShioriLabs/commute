@@ -15,7 +15,7 @@ const SHIRASE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const DATA_DIR = path.join(SHIRASE_DIR, 'data')
 const PMTILES_BIN = path.join(SHIRASE_DIR, '.tools', 'pmtiles-1.31.2', 'pmtiles')
 
-// ── projection ─────────────────────────────────────────────────────────────
+// Projection.
 
 /** Fractional tile position of a lon/lat at a zoom. */
 export function project(lon, lat, zoom) {
@@ -35,7 +35,7 @@ export function tileMetres(zoom, y) {
   return (40075016.686 * Math.cos((lat * Math.PI) / 180)) / 2 ** zoom
 }
 
-// ── reading the extract ─────────────────────────────────────────────────────
+// Reading the extract.
 
 /** A pmtiles Source over a local file. */
 export class FileSource {
@@ -62,7 +62,7 @@ export function newestBasemap() {
   return path.join(DATA_DIR, names.at(-1))
 }
 
-// ── decoding ───────────────────────────────────────────────────────────────
+// Decoding.
 
 function reader(buf) {
   let i = 0
@@ -174,7 +174,7 @@ export function decodeRoads(tile) {
     .map(f => ({ props: f.props, lines: f.rings.filter(l => l.length >= 2) }))
 }
 
-// ── encoding ───────────────────────────────────────────────────────────────
+// Encoding.
 
 const writeVarint = (out, value) => {
   let v = value
@@ -209,7 +209,7 @@ export function ringArea(ring) {
  *   type 2: rings = lines
  *   type 3: rings = polygons, each [outer, ...holes]. The MVT spec wants an
  *           exterior ring with positive area (by ringArea, y down) and holes
- *           negative; rings are rewound here rather than trusted.
+ *           negative; rings are rewound here instead of being trusted.
  */
 function geometry(type, parts) {
   const out = []
@@ -314,7 +314,7 @@ export function encodeTile(layers, extent = 4096) {
   return Buffer.from(tile)
 }
 
-// ── writing PMTiles ─────────────────────────────────────────────────────────
+// Writing PMTiles.
 
 /*
  * Tiles straight to disk as they are built: an MBTiles file written as it

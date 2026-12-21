@@ -6,7 +6,7 @@ import spec from './jp-roads.json'
  * into their own tileset by scripts/build-jp-roads.mjs from the values in
  * jp-roads.json (where the sources in Japan's road markings ordinance live).
  * The surfaces merge at junctions and forks, and the markings stop where
- * roads meet, because that is computed once offline rather than drawn road
+ * roads meet, because that is computed once offline instead of drawn road
  * by road. This file only styles the result.
  *
  * Two layers per level of the network (ground, bridge), each right above that
@@ -65,10 +65,10 @@ const colourOf = (key: string): ExpressionSpecification => {
 }
 
 /*
- * True for a basemap road the bake leaves out on purpose (unnamed roads of
- * `named` rows, and a row's hiddenAccess), so the basemap's arrows and names
- * for it can stop where its surface would have been, instead of floating
- * over empty ground (Grand Indonesia's lobby loops and parking aisles).
+ * True for a basemap road the bake omits (unnamed roads of `named` rows,
+ * and a row's hiddenAccess), so the basemap's arrows and names for it can
+ * stop where its surface would have been, instead of floating over empty
+ * ground (Grand Indonesia's lobby loops and parking aisles).
  */
 export function jpLeftOut(): ExpressionSpecification {
   const rules = spec.rows.flatMap((row): ExpressionSpecification[] => {
@@ -90,7 +90,6 @@ export function jpLayers(level: 'ground' | 'bridge'): LayerSpecification[] {
       'source': ROADS_SOURCE,
       'source-layer': 'surface',
       'minzoom': spec.minzoom,
-      // Pavement is light and dark's (src/roads.ts); jp's streets end at the kerb.
       // Pavement and whole busways are light and dark's (src/roads.ts); jp's
       // streets end at the kerb and its bus lanes stop at junctions.
       'filter': ['all', ['==', ['get', 'l'], l], ['!', ['in', ['get', 'p'], ['literal', ['sidewalk', 'busway', 'median', 'divider']]]]],

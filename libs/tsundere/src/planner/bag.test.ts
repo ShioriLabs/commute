@@ -50,9 +50,9 @@ describe('Bag', () => {
   })
 
   /*
-   * Same criteria but a different boarded line is a different STATE, not a
-   * duplicate — the onward line-change cost differs. Collapsing these is
-   * exactly the bug the old scalar router had.
+   * Same criteria on a different boarded line is a different state because the
+   * onward line-change cost differs. Collapsing these was the bug in the old
+   * scalar router.
    */
   it('keeps equal-cost labels that arrived on different lines', () => {
     const bag = new Bag<string>({ maxSize: 8 })
@@ -70,10 +70,9 @@ describe('Bag', () => {
 
   /*
    * Two lines running the same road carry independently measured distances, so
-   * one is always a few metres better than the other. If that lets it dominate,
-   * the loser's state is gone — and with it any journey that had to stay on the
-   * losing line. TJ 6 beat 6V into Warung Buncit by 360m and deleted the only
-   * line that continues to Pasar Santa.
+   * one is always a few metres better. Letting that dominate drops the loser's
+   * state and any journey that must stay on it. TJ 6 beat 6V into Warung Buncit
+   * by 360m and deleted the only line continuing to Pasar Santa.
    */
   it('does not let a label dominate one that arrived on a different line', () => {
     const bag = new Bag<string>({ maxSize: 8 })
@@ -90,9 +89,8 @@ describe('Bag', () => {
   })
 
   /*
-   * The destination front is not a state — the journey is over, so the line the
-   * rider arrived on decides nothing further and two journeys there are directly
-   * comparable.
+   * At the destination front the journey is over, so the arrival line affects
+   * nothing further and labels are directly comparable across lines.
    */
   describe('comparesAcrossLines', () => {
     it('compares labels from different lines against each other', () => {
@@ -136,8 +134,8 @@ describe('Bag', () => {
       // Two on line A, the second of them the worst in the bag.
       bag.insert(label({ walkDistanceM: 0, waitS: 0 }, 'A', 'a-good'))
       bag.insert(label({ walkDistanceM: 300, waitS: 600 }, 'A', 'a-bad'))
-      // Sole representative of B, and worse still on the weighted sum — the old
-      // rule would have taken it and left B with no state at all.
+      // Sole representative of B, and worse still on the weighted sum; without
+      // the per-line floor, eviction would leave B with no state at all.
       bag.insert(label({ walkDistanceM: 900, waitS: 900 }, 'B', 'b-only'))
 
       expect(bag.size).toBe(2)
@@ -173,8 +171,8 @@ describe('Bag', () => {
     it('reports false when the offered label is the one evicted', () => {
       const bag = new Bag<string>({ maxSize: 1 })
       bag.insert(label({ walkDistanceM: 0, waitS: 0 }, 'A', 'best'))
-      // Non-dominated (more walking, less waiting) but ranks worse, so it loses
-      // its own place — and the caller must not expand on it.
+      // Non-dominated (more walking, less waiting) but ranks worse, so it is
+      // evicted immediately and the caller must not expand it.
       const kept = bag.insert(label({ walkDistanceM: 9000, waitS: 0 }, 'B', 'worst'))
       expect(kept).toBe(false)
       expect(bag.labels()[0]!.trace).toBe('best')
