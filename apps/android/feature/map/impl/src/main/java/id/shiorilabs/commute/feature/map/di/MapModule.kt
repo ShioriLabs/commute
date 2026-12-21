@@ -1,6 +1,8 @@
 package id.shiorilabs.commute.feature.map.di
 
 import dagger.Binds
+import id.shiorilabs.commute.feature.map.presentation.MapCardThumbnail
+import id.shiorilabs.commute.feature.map.presentation.MapCardThumbnailImpl
 import id.shiorilabs.commute.feature.map.presentation.MapHome
 import id.shiorilabs.commute.feature.map.presentation.MapHomeImpl
 import dagger.Module
@@ -26,6 +28,9 @@ abstract class MapModule {
 
     @Binds
     abstract fun bindMapHome(impl: MapHomeImpl): MapHome
+
+    @Binds
+    abstract fun bindMapCardThumbnail(impl: MapCardThumbnailImpl): MapCardThumbnail
 
     @Binds
     @IntoSet

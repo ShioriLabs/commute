@@ -21,7 +21,9 @@ import id.shiorilabs.commute.core.ext.sunda
 import id.shiorilabs.commute.core.navigation.CommuteNavigator
 import id.shiorilabs.commute.core.navigation.NavGraphScope
 import id.shiorilabs.commute.core.ui.morph.LocalNavAnimatedVisibilityScope
+import id.shiorilabs.commute.core.ui.morph.LocalMapCardLink
 import id.shiorilabs.commute.core.ui.morph.LocalNavCardWidths
+import id.shiorilabs.commute.core.ui.morph.MapCardLink
 import id.shiorilabs.commute.core.ui.morph.LocalSharedTransitionScope
 import id.shiorilabs.commute.core.ui.morph.NavCardWidths
 import id.shiorilabs.commute.di.NavGraphEntryPoint
@@ -85,6 +87,7 @@ fun CommuteNavDisplay(
         CompositionLocalProvider(
             LocalSharedTransitionScope provides this,
             LocalNavCardWidths provides remember { NavCardWidths() },
+            LocalMapCardLink provides remember { MapCardLink() },
         ) {
             NavDisplay(
                 backStack = navigator.backStack,

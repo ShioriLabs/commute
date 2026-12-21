@@ -5,7 +5,7 @@ import androidx.navigation3.runtime.NavKey
 import id.shiorilabs.commute.core.navigation.NavGraphContribution
 import id.shiorilabs.commute.core.navigation.NavGraphScope
 import id.shiorilabs.commute.core.navigation.Route
-import id.shiorilabs.commute.core.ui.morph.navCardMorphMetadata
+import id.shiorilabs.commute.core.ui.morph.mapZoomMetadata
 import id.shiorilabs.commute.feature.hub.presentation.HubSheet
 import id.shiorilabs.commute.feature.journey.presentation.MapRouteSheet
 import id.shiorilabs.commute.feature.line.presentation.LineSheet
@@ -14,8 +14,8 @@ import id.shiorilabs.commute.feature.station.presentation.StationSheet
 import javax.inject.Inject
 
 /**
- * Contributes [Route.Map], the FDTJ integration map: it grows out of home's rail card, as the
- * other rail screens do, and opens from a `/map` link. The station, hub, line and journey features'
+ * Contributes [Route.Map], the FDTJ integration map: it zooms out of home's map card and shrinks
+ * back into it, and opens from a `/map` link. The station, hub, line and journey features'
  * sheets are handed in here, so the map never depends on their internals.
  */
 class MapNavContribution @Inject constructor(
@@ -26,7 +26,7 @@ class MapNavContribution @Inject constructor(
 ) : NavGraphContribution {
 
     override fun EntryProviderScope<NavKey>.addEntries(scope: NavGraphScope) {
-        entry<Route.Map>(metadata = navCardMorphMetadata()) { key ->
+        entry<Route.Map>(metadata = mapZoomMetadata()) { key ->
             MapScreen(
                 route = key,
                 innerPadding = scope.screenPadding,

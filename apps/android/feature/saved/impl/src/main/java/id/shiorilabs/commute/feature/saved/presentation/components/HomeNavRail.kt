@@ -10,18 +10,26 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -34,12 +42,14 @@ import id.shiorilabs.commute.core.ui.ext.NAV_STAGGER_STEP_MILLIS
 import id.shiorilabs.commute.core.ui.ext.navEntrance
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.icons.KmtSun
+import id.shiorilabs.commute.core.ui.morph.LocalMapCardLink
 import id.shiorilabs.commute.core.ui.morph.LocalNavAnimatedVisibilityScope
 import id.shiorilabs.commute.core.ui.morph.LocalSharedTransitionScope
 import id.shiorilabs.commute.core.ui.morph.navCardMorphSource
 import id.shiorilabs.commute.core.ui.motion.PageEasing
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 import id.shiorilabs.commute.feature.card.api.CardTap
+import id.shiorilabs.commute.feature.map.presentation.MapCardThumbnail
 import id.shiorilabs.commute.feature.saved.R
 
 /** Where the rail's backdrop turns from transparent to the solid page background. */
@@ -70,6 +80,8 @@ fun HomeNavRail(
     slidesWithPage: Boolean = true,
     /** Where the card button before settings comes from; none without it. */
     cardTap: CardTap? = null,
+    /** The map in the map card, which the map zooms out of; a plain card without it. */
+    mapThumbnail: MapCardThumbnail? = null,
 ) {
 
     val background = MaterialTheme.colorScheme.background
@@ -112,18 +124,45 @@ fun HomeNavRail(
             )
         }
         if (onMapClick != null) Box(Modifier.navEntrance(1).navRailCardTransition(1, enabled = slidesWithPage)) {
+            val mapTitle = stringResource(R.string.saved_nav_map_title)
+            val mapSubtitle = stringResource(R.string.saved_nav_map_subtitle)
+            // The map zooms out of this card and shrinks back into it, drawing the card's face over
+            // itself as it goes: it needs to know where the card is, and how to draw the face.
+            val link = LocalMapCardLink.current
+            val density = LocalDensity.current
+            val cardShape = MaterialTheme.shapes.medium
+            val washed = mapThumbnail != null
+            val face: @Composable () -> Unit = {
+                NavRailCardFace(
+                    title = mapTitle,
+                    subtitle = mapSubtitle,
+                    icon = CommuteIcons.Map,
+                    modifier = Modifier.clip(cardShape),
+                    washed = washed,
+                )
+            }
+            if (link != null) {
+                SideEffect {
+                    link.face = face
+                    link.cardRadius = with(density) { MapCardCorner.toPx() }
+                    link.thumbRadius = with(density) { ThumbnailRadius.toPx() }
+                }
+            }
             NavRailCard(
-                title = stringResource(R.string.saved_nav_map_title),
-                subtitle = stringResource(R.string.saved_nav_map_subtitle),
+                title = mapTitle,
+                subtitle = mapSubtitle,
                 // No label of its own, as on the web: readers hear the card's face.
                 description = spokenFace(R.string.saved_nav_map_title, R.string.saved_nav_map_subtitle),
                 icon = CommuteIcons.Map,
                 onClick = {
                     opened = RailCard.MAP
+                    link?.arm()
                     onMapClick()
                 },
-                modifier = Modifier.navCardMorphSource(Route.Map()),
-                animateFace = !slidesWithPage && opened == RailCard.MAP,
+                modifier = if (link != null) Modifier.onGloballyPositioned { link.card = Rect(it.positionInRoot(), it.size.toSize()) } else Modifier,
+                animateFace = false,
+                thumbnail = mapThumbnail?.let { thumbnail -> { thumbnail.Content(Modifier.fillMaxSize()) } },
+                thumbnailModifier = if (link != null) Modifier.onGloballyPositioned { link.thumb = Rect(it.positionInRoot(), it.size.toSize()) } else Modifier,
             )
         }
         cardTap?.Content { card ->
@@ -219,6 +258,9 @@ private fun Modifier.navRailCardTransition(index: Int, enabled: Boolean): Modifi
         )
     }
 }
+
+/** The map card's corner, the web's `rounded-xl`, which the zoom grows out of. */
+private val MapCardCorner = 12.dp
 
 /** The rail's cards that open a screen out of themselves. */
 private enum class RailCard { SEARCH, MAP, CARD, SETTINGS }

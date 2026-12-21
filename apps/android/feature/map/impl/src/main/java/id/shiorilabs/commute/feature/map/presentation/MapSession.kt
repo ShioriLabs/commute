@@ -17,8 +17,11 @@ class MapSession @Inject constructor() {
     /** Where the camera was when the map last left the screen. */
     var camera: Transform? = null
 
-    /** The map as it looked then. */
-    var snapshot: Bitmap? = null
+    /**
+     * The map as it last looked still, kept in step while it shows: home's card draws it, and the map
+     * zooms out of it and shrinks back into it.
+     */
+    val snapshot = MutableStateFlow<Bitmap?>(null)
 
     /** Where the streets layer's camera was when it last left the screen. */
     var streetsCamera: StreetsCamera? = null

@@ -78,6 +78,7 @@ import id.shiorilabs.commute.core.ui.time.updatedAgoText
 import id.shiorilabs.commute.feature.card.api.CardRail
 import id.shiorilabs.commute.feature.card.api.CardTap
 import id.shiorilabs.commute.feature.journey.presentation.SavedRouteCard
+import id.shiorilabs.commute.feature.map.presentation.MapCardThumbnail
 import id.shiorilabs.commute.feature.map.presentation.MapHome
 import id.shiorilabs.commute.feature.map.presentation.NearStation
 import id.shiorilabs.commute.feature.saved.R
@@ -109,6 +110,8 @@ fun SavedStationsScreen(
     cardTap: CardTap,
     /** Home on the map (Experimental): the feed goes into its sheet. Null for the list home. */
     mapHome: MapHome? = null,
+    /** The map in home's map card. */
+    mapThumbnail: MapCardThumbnail? = null,
     viewModel: SavedStationsViewModel = hiltViewModel(),
     nearbyViewModel: NearbyViewModel = hiltViewModel(),
 ) {
@@ -204,6 +207,7 @@ fun SavedStationsScreen(
         onEditClick = { navigator.goTo(Route.SettingsSavedStations) },
         savedRouteCard = savedRouteCard,
         cardTap = cardTap,
+        mapThumbnail = mapThumbnail,
         nearby = nearby,
         raised = raised,
         onNearbyPermission = nearbyViewModel::onPermissionResult,
@@ -228,6 +232,7 @@ private fun SavedStationsContent(
     onEditClick: () -> Unit = {},
     savedRouteCard: SavedRouteCard = NoSavedRouteCard,
     cardTap: CardTap = NoCardTap,
+    mapThumbnail: MapCardThumbnail? = null,
     /** The running trip's card, `null` while there is none. */
     nearby: NearbyUiState = NearbyUiState.Hidden,
     raised: List<String> = emptyList(),
@@ -314,6 +319,7 @@ private fun SavedStationsContent(
             slidesWithPage = coveredByPage,
             modifier = Modifier.align(Alignment.BottomCenter),
             cardTap = cardTap,
+            mapThumbnail = mapThumbnail,
         )
     }
 }

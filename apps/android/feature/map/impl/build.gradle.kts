@@ -68,6 +68,8 @@ val bundleMapData = tasks.register<BundleMapData>("bundleMapData") {
         webApp.file("app/data/label-points.json"),
         webApp.file("app/data/map-lines.json"),
         webApp.file("app/data/map-corridors.json"),
+        // The rail centrelines the map draws itself with while it loads.
+        webApp.file("app/data/map-skeleton.json"),
     )
 }
 

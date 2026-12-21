@@ -12,6 +12,7 @@ import id.shiorilabs.commute.feature.saved.presentation.SavedStationsScreen
 import androidx.compose.runtime.collectAsState
 import id.shiorilabs.commute.core.datastore.DeveloperPreferencesRepository
 import id.shiorilabs.commute.core.ui.startup.HoldStartupWhile
+import id.shiorilabs.commute.feature.map.presentation.MapCardThumbnail
 import id.shiorilabs.commute.feature.map.presentation.MapHome
 import javax.inject.Inject
 
@@ -23,6 +24,7 @@ class SavedNavContribution @Inject constructor(
     private val savedRouteCard: SavedRouteCard,
     private val cardTap: CardTap,
     private val mapHome: MapHome,
+    private val mapThumbnail: MapCardThumbnail,
     private val developerPreferences: DeveloperPreferencesRepository,
 ) : NavGraphContribution {
 
@@ -38,6 +40,7 @@ class SavedNavContribution @Inject constructor(
                     savedRouteCard = savedRouteCard,
                     cardTap = cardTap,
                     mapHome = mapHome.takeIf { onMap },
+                    mapThumbnail = mapThumbnail,
                 )
             }
         }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,6 +32,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.shiorilabs.commute.core.ui.ext.insetShadow
 import id.shiorilabs.commute.core.ui.ext.shadow2xs
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.icons.KmtSun
@@ -40,6 +42,17 @@ import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 
 private val CardWidth = 168.dp
 private val CardHeight = 128.dp
+
+/** The card's outline, which a thumbnail sits inside: the web's `border-2`. */
+internal val CardBorder = 2.dp
+
+/** The thumbnail's corner: the card's 12 dp less its border. */
+internal val ThumbnailRadius = 10.dp
+
+private val ThumbnailShape = RoundedCornerShape(ThumbnailRadius)
+
+/** The map card's wash over its map: the web's `bg-white/85`. */
+private const val WASH_ALPHA = 0.85f
 
 /** How far the icon's circle hangs past the card's bottom-end corner before being clipped. */
 private val IconOverhang = 20.dp
@@ -73,35 +86,21 @@ fun NavRailCard(
     accent: Boolean = false,
     animateFace: Boolean = true,
     taiwan: Boolean = false,
+    /**
+     * Drawn under the face inside the card's border, muted by a wash that is part of the face: the
+     * map card's map. [thumbnailModifier] goes on its box.
+     */
+    thumbnail: (@Composable () -> Unit)? = null,
+    thumbnailModifier: Modifier = Modifier,
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    // Dressed as an accent card, in the ROC flag's blue instead of the brand's.
-    val filled = accent || taiwan
-    val containerColor = when {
-        taiwan -> TaiwanBlue
-        accent -> colorScheme.primary
-        else -> colorScheme.surfaceContainerLowest
-    }
-    val contentColor = if (filled) Color.White else colorScheme.onSurface
-    val borderColor = when {
-        taiwan -> TaiwanBlue
-        accent -> colorScheme.primary
-        else -> colorScheme.outlineVariant
-    }
-    val iconWashColor = if (filled) {
-        Color.White.copy(alpha = ACCENT_ICON_WASH_ALPHA)
-    } else {
-        colorScheme.secondaryContainer
-    }
-    val iconColor = if (filled) Color.White else colorScheme.onSecondaryContainer
-
+    val colors = railCardColors(accent, taiwan)
     Box(
         modifier = modifier
             .size(width = CardWidth, height = CardHeight)
             .shadow2xs(MaterialTheme.shapes.medium)
             .clip(MaterialTheme.shapes.medium)
-            .background(containerColor)
-            .border(2.dp, borderColor, MaterialTheme.shapes.medium)
+            .background(colors.container)
+            .border(CardBorder, colors.border, MaterialTheme.shapes.medium)
             .clickable(onClick = onClick)
             .clearAndSetSemantics {
                 contentDescription = description
@@ -112,23 +111,75 @@ fun NavRailCard(
                 }
             },
     ) {
+        if (thumbnail != null) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .padding(CardBorder)
+                    .then(thumbnailModifier)
+                    .clip(ThumbnailShape),
+            ) {
+                thumbnail()
+            }
+        }
+        NavRailCardFace(
+            title = title,
+            subtitle = subtitle,
+            icon = icon,
+            accent = accent,
+            taiwan = taiwan,
+            animateFace = animateFace,
+            washed = thumbnail != null,
+        )
+    }
+}
+
+/**
+ * A rail card's face without its plate: the icon in its corner circle and the words, over the wash
+ * that mutes a [washed] card's thumbnail. Fills the card's box. The map draws its card's face on its
+ * own over the zoom out of it, as the web clones it.
+ */
+@Composable
+fun NavRailCardFace(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    accent: Boolean = false,
+    taiwan: Boolean = false,
+    animateFace: Boolean = false,
+    washed: Boolean = false,
+) {
+    val colors = railCardColors(accent, taiwan)
+    Box(modifier.size(width = CardWidth, height = CardHeight)) {
+        if (washed) {
+            // The web's `bg-white/85 shadow-[inset_0_0_10px_6px_white]`, inside the border.
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .padding(CardBorder)
+                    .clip(ThumbnailShape)
+                    .background(Color.White.copy(alpha = WASH_ALPHA))
+                    .insetShadow(radius = ThumbnailRadius, blur = 10.dp, spread = 6.dp, color = Color.White),
+            )
+        }
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .then(if (animateFace) Modifier.navCardFace(NavCardFacePart.ICON) else Modifier)
                 .offset(x = IconOverhang, y = IconOverhang)
-                .background(iconWashColor, CircleShape)
+                .background(colors.iconWash, CircleShape)
                 .padding(16.dp),
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 modifier = Modifier.size(48.dp),
-                tint = iconColor,
+                tint = colors.icon,
             )
         }
         // The card doesn't grow, so its words stop growing where three lines of them still fit:
-        // past that a larger font would cut the last one off. A screen reader reads [description].
+        // past that a larger font would cut the last one off. A screen reader reads the description.
         val density = LocalDensity.current
         val capped = remember(density) { Density(density.density, density.fontScale.coerceAtMost(MAX_FONT_SCALE)) }
         CompositionLocalProvider(LocalDensity provides capped) {
@@ -141,17 +192,41 @@ fun NavRailCard(
                     text = title,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Bold,
-                    color = contentColor,
+                    color = colors.content,
                 )
                 Text(
                     text = subtitle,
                     // Tighter than the body default so a two-line subtitle clears the icon, as on web.
                     style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 20.sp),
-                    color = contentColor,
+                    color = colors.content,
                 )
             }
         }
     }
+}
+
+private class RailCardColors(val container: Color, val content: Color, val border: Color, val iconWash: Color, val icon: Color)
+
+@Composable
+private fun railCardColors(accent: Boolean, taiwan: Boolean): RailCardColors {
+    val colorScheme = MaterialTheme.colorScheme
+    // Dressed as an accent card, in the ROC flag's blue instead of the brand's.
+    val filled = accent || taiwan
+    return RailCardColors(
+        container = when {
+            taiwan -> TaiwanBlue
+            accent -> colorScheme.primary
+            else -> colorScheme.surfaceContainerLowest
+        },
+        content = if (filled) Color.White else colorScheme.onSurface,
+        border = when {
+            taiwan -> TaiwanBlue
+            accent -> colorScheme.primary
+            else -> colorScheme.outlineVariant
+        },
+        iconWash = if (filled) Color.White.copy(alpha = ACCENT_ICON_WASH_ALPHA) else colorScheme.secondaryContainer,
+        icon = if (filled) Color.White else colorScheme.onSecondaryContainer,
+    )
 }
 
 /** The largest font scale at which "Mau ke mana?" keeps to one line of the card. */

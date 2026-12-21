@@ -52,6 +52,8 @@ class MapViewModel @Inject constructor(
     val repository: MapRepository,
     /** Where the map was left: under a station's page, or closed earlier. */
     val session: MapSession,
+    /** The frame the map zooms out of home's card with, and the skeleton it draws itself with. */
+    val standIn: MapStandIn,
     private val developerPreferences: DeveloperPreferencesRepository,
     private val storage: MapStorage,
     private val environment: Environment,
@@ -128,7 +130,7 @@ class MapViewModel @Inject constructor(
             repository = repository,
             density = density,
             initialCamera = session.camera,
-            initialSnapshot = session.snapshot,
+            initialSnapshot = session.snapshot.value,
             hubFor = ::hubFor,
             directionalHubOf = ::directionalHubOf,
             ringColorOf = ::ringColorOf,
@@ -139,7 +141,7 @@ class MapViewModel @Inject constructor(
     override fun onCleared() {
         controller?.second?.let { made ->
             session.camera = made.camera
-            session.snapshot = made.snapshot.value
+            made.snapshot.value?.let { session.snapshot.value = it }
             made.dispose()
         }
         controller = null

@@ -344,8 +344,8 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
   - **P7a · Sheet shell (done):** floating header, page rise, dock morph.
   - **P7b · Fare chip and OTW sheet (done):** the chip, the OTW sheet on the floating host,
     corner lift and knock, the chip's morph into the sheet and back.
-  - **P7c · Home ↔ map transitions:** the card thumbnail, the zoom in from the card, the
-    shrink back into it.
+  - **P7c · Home ↔ map transitions (done):** the card thumbnail, the zoom in from the card,
+    the shrink back into it, and the skeleton draw. Perf on the S23 still to look at (P7e).
   - **P7d · Map surface (Vulkan):** the tap ripple and the cloth press.
   - **P7e · Feel pass:** all of P7 on the S23 next to the web; then P7 is done.
 
@@ -396,6 +396,20 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
     - a drag up from the chip (8 dp) pulls the sheet and settles it as the sheet's own drag.
   - The floating header (every map sheet) now fades and drops in over 300 ms as a sheet opens,
     as the web's `starting:` styles do.
+- **P7c outcome (done, checked on the S23; perf left for P7e):** settles #14. Notes:
+  - `MapCardLink` (core/ui, provided by the nav host) is the web's `cloneCardFace`: home's map
+    card writes its thumbnail and card rects, radii and face (`NavRailCardFace`), and arms it on
+    tap. `mapZoomMetadata()` keeps both screens for each other's animations.
+  - `MapZoomTarget` draws the zoom, the paper fallback, the shrink and the fade off the map
+    entry's enter/exit transition (so predictive back scrubs it); the screen isn't drawn while
+    one runs. `MapZoomState` holds chrome (`chromeEnter`) until the stand-in fades.
+  - `MapStandIn` is the frame: the session's last still snapshot (now a flow, kept in step), or
+    the preview and tiles drawn once at the opening camera. `MapCardThumbnail` (map api) crops it
+    about its centre, which is `cardZoom`.
+  - The skeleton (`map-skeleton.json`, bundled) is ordered by the ported `orderSkeleton` /
+    `orderStations` and drawn by `MapSkeletonCanvas` with the web's draw, settle and fade
+    timings, on the first opening without a frame and on direct openings.
+  - Ported tests: `MapMorphCameraTest`, `MapSkeletonTest`.
 
 ### P8 · Sweep
 
@@ -449,7 +463,7 @@ decision here.
 14. **Map card thumbnail.** The web's map card now shows the map itself under a
     white/85 wash: the overlay's first frame, so the morph zooms into it. It
     is tied to the morph camera (`cardZoom`), so it moves to P7; until then
-    the Android card has no thumbnail.
+    the Android card has no thumbnail. *Settled in P7c.*
 15. **Route card skeleton.** On the web the pair title and its card load as one
     block. Android keeps the title as its own sticky row, so only the card's
     200 dp box is a skeleton.
@@ -641,3 +655,28 @@ decision here.
     chip's every tap opens the OTW sheet full. On Android its "Lihat rute"
     button opens it at the peek (the rest of the card still opens it full), a
     deliberate drift the user asked for.
+75. **The map opens where it was left (P7c, user's call).** The web's card,
+    zoom and first frame always show the Manggarai camera. Android keeps
+    reopening where the map was left, so the card shows the map's last still
+    frame, route and selection dimming included, and the zoom grows out of it.
+    The camera maths is the web's, aimed at that frame.
+76. **One frame, not tiles (P7c).** The web draws the card, the zoom and the
+    shrink from the preview plus live tiles. Android uses one half-resolution
+    frame: the map's last still snapshot, or, before it has one, the preview
+    and tiles drawn once at the opening camera. Leaving mid-fling shrinks the
+    last still frame, not the moving one.
+77. **Hand-over signal (P7c).** The web fades its overlay on the map's first
+    painted frame, or after 4 s. Android keeps its own rule: every tile drawn,
+    or 800 ms after landing.
+78. **Back from a map not opened from home (P7c).** The web changes route at
+    once. Android fades the map out over 200 ms (the shrink's own fallback),
+    so a back gesture to the trip page has something to scrub.
+79. **The wash's muting (P7c).** The web's `backdrop-saturate-50` mutes only
+    what lies under the card. Android mutes the whole zooming frame, fading
+    with the face.
+80. **Status bar during the zoom (P7c).** The map's light status icons
+    switch on as the zoom starts, not when it lands.
+81. **Card face spacing (P7c, from P1).** The web's card pads 16 px inside a
+    2 px border and clips the icon's circle inside the border. Android pads
+    16 dp from the outer edge and clips at the edge. The face drawn over the
+    zoom is the card's own, so the two still match each other.

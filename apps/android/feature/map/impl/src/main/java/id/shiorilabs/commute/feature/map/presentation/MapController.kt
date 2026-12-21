@@ -1012,7 +1012,10 @@ class MapController(
         invalidations.trySend(Unit)
     }
 
-    private companion object {
+    internal companion object {
+
+        /** A stand-in for a quarter-second morph needn't be sharp. */
+        const val SNAPSHOT_DOWNSCALE = 2.0
 
         /** The floating header before its first measurement: a row of roundels and a name, padded. */
         const val HEADER_FALLBACK_DP = 104.0
@@ -1063,8 +1066,6 @@ class MapController(
         /** Long enough for the frame just asked for to be presented. */
         const val SNAPSHOT_DELAY_MS = 100L
 
-        /** A stand-in for a quarter-second morph needn't be sharp. */
-        const val SNAPSHOT_DOWNSCALE = 2.0
     }
 }
 

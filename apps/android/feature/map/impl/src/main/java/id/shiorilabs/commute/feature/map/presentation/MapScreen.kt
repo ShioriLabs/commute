@@ -4,6 +4,10 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.EaseOut
+import android.os.SystemClock
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.combine
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -133,7 +137,6 @@ import id.shiorilabs.commute.core.ui.ext.shadowXl
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.morph.LocalNavAnimatedVisibilityScope
 import id.shiorilabs.commute.core.ui.morph.LocalSharedTransitionScope
-import id.shiorilabs.commute.core.ui.morph.NavCardMorphTarget
 import id.shiorilabs.commute.core.ui.motion.rememberReducedMotion
 import id.shiorilabs.commute.core.ui.theme.DarkStatusBarIcons
 import id.shiorilabs.commute.core.ui.theme.Slate100
@@ -179,8 +182,8 @@ fun MapScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
 
-    // Grows out of home's white rail card, as the other rail screens do.
-    NavCardMorphTarget(destination = Route.Map(), cardTint = null) {
+    // Zooms out of home's map card, and shrinks back into it.
+    MapZoomTarget(route = route, standIn = viewModel.standIn) {
         // The artwork is drawn on white whatever the theme, as on the web.
         Box(Modifier.fillMaxSize().background(Color.White)) {
             when (val current = state) {
@@ -281,9 +284,12 @@ private fun BoxScope.MapChrome(
 @Composable
 private fun Modifier.chromeEnter(index: Int): Modifier {
     val reduced = rememberReducedMotion()
+    val zoom = LocalMapZoom.current
     val progress = remember { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(Unit) {
         if (progress.value < 1f) {
+            // Out of home's card, it waits out the zoom and the hold after it, as on the web.
+            if (zoom != null) snapshotFlow { zoom.holdChrome() }.first { !it }
             delay(index * CHROME_STAGGER_MILLIS)
             progress.animateTo(1f, tween(CHROME_ENTER_MILLIS, easing = FastOutSlowInEasing))
         }
@@ -820,7 +826,7 @@ private fun MapWithSheet(
                     )
                 }
             } else {
-                MapSurface(controller, viewModel)
+                MapSurface(controller, viewModel, data)
                 TapRipples(controller)
                 val lost by controller.isLost.collectAsStateWithLifecycle()
                 if (lost) MapLost(onRetry = controller::retryRenderer)
@@ -1509,20 +1515,24 @@ private fun LineChooser(lines: List<MapLine>, onChoose: (lineKey: String) -> Uni
 }
 
 @Composable
-private fun MapSurface(controller: MapController, viewModel: MapViewModel) {
+private fun MapSurface(controller: MapController, viewModel: MapViewModel, data: MapData) {
     val supported by controller.isSupported.collectAsStateWithLifecycle()
-    val snapshot by controller.snapshot.collectAsStateWithLifecycle()
+    val standIn = viewModel.standIn
+    val frame by standIn.frame.collectAsStateWithLifecycle()
     val showHitboxes by viewModel.showHitboxes.collectAsStateWithLifecycle()
     SideEffect { controller.showHitboxes = showHitboxes }
     val scope = rememberCoroutineScope()
     val description = stringResource(R.string.map_description)
 
     // The controller stays with the view model while the map is on the back stack; what a later
-    // opening of the map starts from is kept as the screen goes, in case it doesn't come back.
+    // opening of the map starts from is kept as the screen goes, in case it doesn't come back. Its
+    // last still frame is kept as it's taken: home's card shows it, and the map shrinks back from it.
+    LaunchedEffect(controller) {
+        controller.snapshot.collect { snapshot -> snapshot?.let { viewModel.session.snapshot.value = it } }
+    }
     DisposableEffect(controller) {
         onDispose {
             viewModel.session.camera = controller.camera
-            viewModel.session.snapshot = controller.snapshot.value
         }
     }
 
@@ -1561,13 +1571,15 @@ private fun MapSurface(controller: MapController, viewModel: MapViewModel) {
     }
 
     // A surface can't be faded or clipped with the window's layers, and the hole the window cuts for
-    // it showed the live map, then black, through the morph's landing crossfade. So the surface is
-    // only there while no shared transition runs (a back gesture, cancelled or not, ends with none
-    // running), and something drawn in the window stands in for it meanwhile: until the open has
-    // landed, through every transition, and until the surface shows every tile: the map's last
-    // snapshot, white before the first one.
+    // it showed the live map through a morph. So the surface is only there while no shared transition
+    // runs (a back gesture, cancelled or not, ends with none running) and the map's zoom out of
+    // home's card or back isn't playing, and something drawn in the window stands in for it
+    // meanwhile: until the open has landed, through every transition, and until the surface shows
+    // every tile. That is the map's frame (MapStandIn), or on a first opening without one, the map
+    // drawing itself on paper, as the web's skeleton does.
     val transition = LocalNavAnimatedVisibilityScope.current?.transition
     val shared = LocalSharedTransitionScope.current
+    val zoom = LocalMapZoom.current
     var landed by remember { mutableStateOf(transition == null) }
     LaunchedEffect(transition?.currentState, transition?.targetState) {
         if (transition?.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible) {
@@ -1575,7 +1587,7 @@ private fun MapSurface(controller: MapController, viewModel: MapViewModel) {
         }
     }
     val transitioning = shared?.isTransitionActive == true
-    val mounted = landed && !transitioning
+    val mounted = landed && !transitioning && zoom?.morphing() != true
     val showing by controller.isShowing.collectAsStateWithLifecycle()
     // Tiles slow to arrive, offline say, don't hold the map back: what's drawn shows after a while.
     var waitedEnough by remember { mutableStateOf(false) }
@@ -1586,12 +1598,67 @@ private fun MapSurface(controller: MapController, viewModel: MapViewModel) {
             waitedEnough = true
         }
     }
-    val standingIn = !mounted || (!showing && !waitedEnough)
+    val ready = mounted && (showing || waitedEnough)
+
+    // The web's draw: held through the zoom, drawn once landed, the rest of it run quickly once the
+    // map is ready, then faded. Only on the opening the zoom says draws it.
+    var skeletonPhase by remember { mutableStateOf(if (zoom?.skeleton == true) SkeletonPhase.WAITING else SkeletonPhase.OFF) }
+    var skeleton by remember { mutableStateOf<PreparedSkeleton?>(null) }
+    val clock = remember { SkeletonClock() }
+    val readyNow by rememberUpdatedState(ready)
+    val composedAt = remember { SystemClock.uptimeMillis() }
+    LaunchedEffect(Unit) {
+        if (skeletonPhase != SkeletonPhase.WAITING) return@LaunchedEffect
+        if (zoom != null) snapshotFlow { zoom.morphing() }.first { !it }
+        // Out of the card, a draw starting long after the tap is worse than none; a direct opening
+        // has nothing better to show, so draws whenever it can.
+        val budget = if (zoom?.fromCard == true) SKELETON_LOAD_BUDGET_MS - (SystemClock.uptimeMillis() - composedAt) else Long.MAX_VALUE
+        val loaded = withTimeoutOrNull(budget.coerceAtLeast(0L)) {
+            combine(standIn.skeleton, snapshotFlow { readyNow }) { doc, isReady -> doc to isReady }
+                .first { (doc, isReady) -> doc != null || isReady }
+                .first
+        }
+        if (loaded == null) {
+            snapshotFlow { readyNow }.first { it }
+            skeletonPhase = SkeletonPhase.LEAVING
+            return@LaunchedEffect
+        }
+        skeleton = loaded
+        clock.startNanos = withFrameNanos { it }
+        skeletonPhase = SkeletonPhase.DRAWING
+        snapshotFlow { readyNow }.first { it }
+        val elapsed = (withFrameNanos { it } - clock.startNanos) / 1e6
+        if (elapsed >= SKELETON_DRAW_MS) {
+            skeletonPhase = SkeletonPhase.LEAVING
+            return@LaunchedEffect
+        }
+        if (elapsed < SKELETON_MIN_DRAW_MS) delay((SKELETON_MIN_DRAW_MS - elapsed).toLong())
+        clock.settleAtMs = (withFrameNanos { it } - clock.startNanos) / 1e6
+        skeletonPhase = SkeletonPhase.SETTLING
+        delay(SKELETON_SETTLE_MS.toLong())
+        skeletonPhase = SkeletonPhase.LEAVING
+    }
+    val drawing = skeletonPhase != SkeletonPhase.OFF
+    val standingIn = when (skeletonPhase) {
+        SkeletonPhase.WAITING, SkeletonPhase.DRAWING, SkeletonPhase.SETTLING -> true
+        SkeletonPhase.LEAVING -> false
+        SkeletonPhase.OFF -> !ready
+    }
+    SideEffect { zoom?.standingIn = standingIn }
     val standInAlpha by animateFloatAsState(
         targetValue = if (standingIn) 1f else 0f,
-        animationSpec = if (standingIn) snap() else tween(STAND_IN_FADE_MILLIS),
+        animationSpec = if (standingIn) snap() else tween(STAND_IN_FADE_MILLIS, easing = EaseOut),
         label = "standIn",
     )
+    val skeletonAlpha by animateFloatAsState(
+        targetValue = if (skeletonPhase == SkeletonPhase.LEAVING) 0f else 1f,
+        animationSpec = tween(SKELETON_FADE_MS, easing = EaseOut),
+        label = "skeleton",
+    )
+    // Gone once the stand-in has faded: a later stand-in is the map's frame.
+    LaunchedEffect(skeletonPhase, standInAlpha) {
+        if (skeletonPhase == SkeletonPhase.LEAVING && standInAlpha == 0f) skeletonPhase = SkeletonPhase.OFF
+    }
 
     Box(Modifier.fillMaxSize().semantics { contentDescription = description }) {
         // A SurfaceView, so the system composites the frames itself. Behind a TextureView they waited
@@ -1611,15 +1678,30 @@ private fun MapSurface(controller: MapController, viewModel: MapViewModel) {
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer { alpha = standInAlpha }
-                    .background(Color.White),
+                    .background(if (drawing) MapPaper else Color.White),
             ) {
-                snapshot?.let {
-                    Image(
-                        bitmap = it.asImageBitmap(),
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.FillBounds,
-                    )
+                val drawn = skeleton
+                if (drawing) {
+                    if (drawn != null) {
+                        MapSkeletonCanvas(
+                            skeleton = drawn,
+                            camera = { widthDp, heightDp ->
+                                standIn.openingCamera(Viewport(widthDp, heightDp, data.manifest.worldWidth, data.manifest.worldHeight), data)
+                            },
+                            clock = clock,
+                            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = skeletonAlpha },
+                        )
+                    }
+                } else {
+                    frame?.let {
+                        val image = remember(it) { it.asImageBitmap() }
+                        Image(
+                            bitmap = image,
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.FillBounds,
+                        )
+                    }
                 }
             }
         }
@@ -1736,8 +1818,11 @@ private val StatusScrim = Brush.verticalGradient(
     },
 )
 
-/** How long the snapshot takes to give way to the live map once the screen has landed. */
-private const val STAND_IN_FADE_MILLIS = 150
+/** How long the stand-in takes to give way to the live map once it's ready: the web's `FADE_MS`. */
+private const val STAND_IN_FADE_MILLIS = 200
+
+/** The map drawing itself: waiting out the zoom, drawing, running the rest quickly, fading. */
+private enum class SkeletonPhase { WAITING, DRAWING, SETTLING, LEAVING, OFF }
 
 /** The longest the stand-in waits for every tile before the live map shows anyway. */
 private const val STAND_IN_MAX_WAIT_MS = 800L

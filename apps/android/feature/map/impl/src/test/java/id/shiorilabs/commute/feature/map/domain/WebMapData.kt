@@ -15,4 +15,5 @@ object WebMapData {
     val points: MapPoints by lazy { json.decodeFromString(MapPoints.serializer(), read("points.json")) }
     val busMap: BusMap by lazy { json.decodeFromString(BusMap.serializer(), read("bus-map.json")) }
     val busMapFeed: BusMapFeed by lazy { json.decodeFromString(BusMapFeed.serializer(), read("bus-map-feed.json")) }
+    val skeleton: MapSkeletonDoc by lazy { json.decodeFromString(MapSkeletonDoc.serializer(), read("map-skeleton.json")) }
 }

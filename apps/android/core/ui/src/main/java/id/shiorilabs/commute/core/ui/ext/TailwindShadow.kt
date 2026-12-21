@@ -183,3 +183,39 @@ fun Modifier.shadow2xl(shape: Shape, alpha: Float = 1f): Modifier = boxShadow(sh
 
 /** `inset-ring-1 inset-ring-black/<alpha>`: a 1 px line just inside the edge. Put it after the fill. */
 fun Modifier.insetRing(shape: Shape, alpha: Float): Modifier = border(1.dp, Color.Black.copy(alpha = alpha), shape)
+
+/**
+ * A CSS `inset` box-shadow with no offset, as `shadow-[inset_0_0_<blur>_<spread>_<color>]`: [color]
+ * soaking in from the edges of a box with corners of [radius]. What lies inside the box shrunk by
+ * [spread] is clear of it until the [blur] softens the edge.
+ */
+fun Modifier.insetShadow(radius: Dp, blur: Dp, spread: Dp, color: Color): Modifier = drawWithCache {
+    val spreadPx = spread.toPx()
+    val blurPx = blur.toPx()
+    val radiusPx = radius.toPx()
+    val box = android.graphics.RectF(0f, 0f, size.width, size.height)
+    // The box's surround, out past where the blur reaches, less its spread-shrunk inside.
+    val reach = blurPx * 2 + spreadPx
+    val ring = android.graphics.Path().apply {
+        fillType = android.graphics.Path.FillType.EVEN_ODD
+        addRect(-reach, -reach, size.width + reach, size.height + reach, android.graphics.Path.Direction.CW)
+        val inner = (radiusPx - spreadPx).coerceAtLeast(0f)
+        addRoundRect(spreadPx, spreadPx, size.width - spreadPx, size.height - spreadPx, inner, inner, android.graphics.Path.Direction.CW)
+    }
+    val clip = android.graphics.Path().apply { addRoundRect(box, radiusPx, radiusPx, android.graphics.Path.Direction.CW) }
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = color.toArgb()
+        val skia = skiaBlurRadius(blurPx)
+        if (skia > 0f) maskFilter = BlurMaskFilter(skia, BlurMaskFilter.Blur.NORMAL)
+    }
+    onDrawWithContent {
+        drawContent()
+        drawIntoCanvas { canvas ->
+            val native = canvas.nativeCanvas
+            native.save()
+            native.clipPath(clip)
+            native.drawPath(ring, paint)
+            native.restore()
+        }
+    }
+}
