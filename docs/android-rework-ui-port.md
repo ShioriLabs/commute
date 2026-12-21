@@ -340,6 +340,15 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
 - **Tap feedback:** a ripple and a cloth press, in the Vulkan renderer.
 - **On the S23:** check the feel of all of the above.
 
+- **Stages:** one commit each, in order, shown on the S23 and approved before the next.
+  - **P7a · Sheet shell (done):** floating header, page rise, dock morph.
+  - **P7b · Fare chip and OTW sheet (done):** the chip, the OTW sheet on the floating host,
+    corner lift and knock, the chip's morph into the sheet and back.
+  - **P7c · Home ↔ map transitions:** the card thumbnail, the zoom in from the card, the
+    shrink back into it.
+  - **P7d · Map surface (Vulkan):** the tap ripple and the cloth press.
+  - **P7e · Feel pass:** all of P7 on the S23 next to the web; then P7 is done.
+
 - **P7a outcome (done, checked on the S23):** the station, line and hub sheets float their
   headers over the map and rise into their pages; the dock lands on the page row. Notes:
   - Contract in `core/ui/.../sheet/DetailSheet.kt`: `DetailSheetHost.Sheet(tints, pageMode,
