@@ -1504,7 +1504,7 @@ export default function MapPage() {
     if (pointStationId(spot.point) !== `${selectedStation.operator}-${selectedStation.code}`) return
     spot.color = hexToRgb01(color)
     markDirty()
-  }, [spotlightStation, selectedStation, markDirty])
+  }, [spotlightStation, selectedStation, resolveLine, markDirty])
 
   /*
    * The colours washing the phone's floating header scrim: every line of the
