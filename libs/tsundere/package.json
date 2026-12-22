@@ -22,7 +22,7 @@
     "lint": "eslint"
   },
   "devDependencies": {
-    "typescript": "^5.9.3",
+    "typescript": "^7.1.2",
     "vitest": "^4.1.9"
   },
   "license": "ISC"

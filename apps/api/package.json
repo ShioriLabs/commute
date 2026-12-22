@@ -34,7 +34,7 @@
     "fill:tj-shape-dist": "tsx ./src/db/scripts/fillShapeDist.ts",
     "generate:tj": "tsx ./src/db/scripts/generateTJSQL.ts",
     "generate:tj-directional-hubs": "tsx ./src/db/scripts/generateDirectionalHubsSQL.ts",
-    "generate:tj-transfers":"tsx ./src/db/scripts/generateTJTransferInternalizeSQL.ts",
+    "generate:tj-transfers": "tsx ./src/db/scripts/generateTJTransferInternalizeSQL.ts",
     "generate:station-scores": "tsx ./src/db/scripts/generateStationScoresSQL.ts",
     "generate:station-exits": "tsx ./src/db/scripts/generateStationExitsSQL.ts",
     "generate:density": "tsx ./src/db/scripts/generateDensity.ts",
@@ -56,8 +56,8 @@
   "license": "MIT",
   "dependencies": {
     "@commute/constants": "workspace:../constants",
-    "@commute/tsundere": "workspace:../../libs/tsundere",
     "@commute/schemas": "workspace:../schemas",
+    "@commute/tsundere": "workspace:../../libs/tsundere",
     "@hono/standard-validator": "^0.3.0",
     "@standard-community/standard-json": "^0.3.5",
     "@standard-community/standard-openapi": "^0.2.9",
@@ -76,6 +76,7 @@
     "@vitest/coverage-v8": "^4.1.10",
     "tsc-alias": "^1.8.9",
     "tsx": "^4.10.0",
+    "typescript": "^7.1.2",
     "vitest": "^4.1.9",
     "wrangler": "^4.69.0"
   }

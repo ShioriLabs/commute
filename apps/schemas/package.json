@@ -16,6 +16,7 @@
     "valibot": "^1.4.2"
   },
   "devDependencies": {
+    "typescript": "^7.1.2",
     "vitest": "^4.1.9"
   }
 }

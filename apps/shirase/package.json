@@ -34,7 +34,7 @@
     "@maplibre/maplibre-gl-style-spec": "^24.10.0",
     "@resvg/resvg-js": "^2.6.2",
     "clipper-lib": "6.4.2",
-    "typescript": "^5.8.0",
+    "typescript": "^7.1.2",
     "vitest": "^4.1.9",
     "wrangler": "^4.110.0"
   }

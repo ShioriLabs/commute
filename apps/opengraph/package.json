@@ -23,5 +23,8 @@
     "hono": "^4.13.13",
     "tsc-alias": "^1.8.16",
     "wrangler": "^4.110.0"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2"
   }
 }

@@ -8,9 +8,18 @@
     "types": ["@cloudflare/workers-types", "@types/node"],
     "noEmit": true,
 
-    // Bare imports ('utils/line') resolve from src. esbuild and tsx read this too.
-    "baseUrl": "src",
-    "paths": {},
+    // Bare imports resolve from src. esbuild and tsx read this too; vitest.config.ts mirrors it.
+    "paths": {
+      "app": ["./src/app.ts"],
+      "db": ["./src/db/index.ts"],
+      "db/*": ["./src/db/*"],
+      "middleware/*": ["./src/middleware/*"],
+      "models/*": ["./src/models/*"],
+      "operators/*": ["./src/operators/*"],
+      "routes/*": ["./src/routes/*"],
+      "schemas/*": ["./src/schemas/*"],
+      "utils/*": ["./src/utils/*"]
+    },
 
     "strict": true,
     "allowUnreachableCode": false,
