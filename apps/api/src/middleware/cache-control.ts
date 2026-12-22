@@ -1,12 +1,8 @@
 import { createMiddleware } from 'hono/factory'
+import { parseDay } from '../utils/service-days'
 
 /*
  * Cache-Control and ETag for the public read API.
- *
- * Every response this worker sends was previously uncacheable by anyone but us:
- * bodies are cached in KV for 20 hours, but the client and Cloudflare's edge
- * were told nothing, so a browser refetched the full body on every mount and a
- * scraper cost us a worker invocation per request.
  *
  * The data barely moves. Operators and lines are constants compiled into the
  * worker; station topology changes when an importer runs; timetables change on
@@ -16,8 +12,8 @@ import { createMiddleware } from 'hono/factory'
  * requests is. See middleware/rate-limit.ts for the abuse backstop that sits
  * beside this, not instead of it.
  *
- * `s-maxage` is set alongside `max-age` so Cloudflare's edge holds the response
- * even where we want a browser to recheck sooner.
+ * `s-maxage` is read by Workers Cache (`[cache]` in wrangler.toml), which answers
+ * hits without running this worker. It keys on path + query and ignores Origin.
  */
 
 /** Seconds. Grouped by how often the underlying data can actually change. */
@@ -83,6 +79,27 @@ function isLocalDev(url: string): boolean {
   return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1'
 }
 
+/** Edge lifetime, in seconds, of an answer about an implied "today". */
+const IMPLICIT_DAY_S_MAXAGE = 300
+
+interface CacheOptions {
+  /** False when the answer depends on the moment asked: browsers only, never the edge. */
+  shared?: boolean
+  /** The body follows `?day=`, which defaults to today, so the edge must not hold it past midnight. */
+  dayScoped?: boolean
+}
+
+/**
+ * `no-store` on anything that set no policy of its own. Workers Cache stores
+ * header-less responses (a 200 for 2 h, a 404 for 3 min), so sharing is opt-in.
+ */
+export function noStoreByDefault() {
+  return createMiddleware(async (c, next) => {
+    await next()
+    if (!c.res.headers.has('Cache-Control')) c.res.headers.set('Cache-Control', 'no-store')
+  })
+}
+
 /**
  * Attaches `Cache-Control` and a weak `ETag`, and answers matching
  * `If-None-Match` with a bodyless 304.
@@ -107,7 +124,7 @@ function isLocalDev(url: string): boolean {
  * API_VERSION still busts that — this only removes the layer the developer
  * cannot see.
  */
-export function cacheControl(maxAge: number) {
+export function cacheControl(maxAge: number, { shared = true, dayScoped = false }: CacheOptions = {}) {
   return createMiddleware(async (c, next) => {
     await next()
 
@@ -120,7 +137,12 @@ export function cacheControl(maxAge: number) {
       return
     }
 
-    c.res.headers.set('Cache-Control', `public, max-age=${maxAge}, s-maxage=${maxAge}`)
+    const sMaxAge = dayScoped && parseDay(c.req.query('day')) === null
+      ? Math.min(maxAge, IMPLICIT_DAY_S_MAXAGE)
+      : maxAge
+    c.res.headers.set('Cache-Control', shared
+      ? `public, max-age=${maxAge}, s-maxage=${sMaxAge}`
+      : `private, max-age=${maxAge}`)
 
     /*
      * Read the body to hash it. Safe because every handler here returns a JSON

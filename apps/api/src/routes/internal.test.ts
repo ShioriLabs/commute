@@ -89,13 +89,8 @@ describe('/_internal/trips', () => {
 })
 
 /*
- * The half that actually spares the origin.
- *
- * The embed is exempt from the limiter by origin, so for the surface this
- * change newly exposes, edge caching is the only thing standing between a
- * findRoutes call and every rider on FDTJ's page. Asserted on `/searchables`
- * because it is the one route here that reaches a 200 without D1, and the
- * middleware is applied to the namespace rather than per route.
+ * `/searchables` is shared at the edge while the rest of `/_internal` is private.
+ * The full policy per route is in middleware/cache-policy.test.ts.
  */
 describe('/_internal cache headers', () => {
   it('carries the fare TTL and an ETag on a 200', async () => {

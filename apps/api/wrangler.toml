@@ -5,6 +5,11 @@ dev.port = 3000
 dev.inspector_port = 9230
 compatibility_date = "2025-10-18"
 
+# Serves repeat reads without running the worker. What may be shared is decided
+# by src/middleware/cache-control.ts; anything unmarked is no-store.
+[cache]
+enabled = true
+
 [observability]
 enabled = true
 head_sampling_rate = 0.4

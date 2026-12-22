@@ -88,7 +88,7 @@ importers:
         specifier: ^4.1.9
         version: 4.1.11(@types/node@20.19.43)(@vitest/coverage-v8@4.1.11)(vite@6.4.4(@types/node@20.19.43)(jiti@2.7.0)(lightningcss@1.32.0)(tsx@4.23.15))
       wrangler:
-        specifier: ^4.43.0
+        specifier: ^4.69.0
         version: 4.149.0(@cloudflare/workers-types@4.20260702.1)(@types/node@20.19.43)
 
   apps/constants: {}

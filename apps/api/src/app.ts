@@ -9,7 +9,7 @@ import fares from './routes/fares'
 import operatorRoutes from './routes/operators'
 import internalRoutes from './routes/internal'
 import uploads from './routes/uploads'
-import { cacheControl, MAX_AGE } from './middleware/cache-control'
+import { cacheControl, MAX_AGE, noStoreByDefault } from './middleware/cache-control'
 import { rateLimit } from './middleware/rate-limit'
 import { requestLog } from './middleware/request-log'
 import { observedFlag } from './middleware/observed-flag'
@@ -37,12 +37,16 @@ export interface Bindings {
 
 const app = new Hono<{ Bindings: Bindings }>()
 
+// Outermost, so errors, 429s and new routes stay out of the edge cache.
+app.use('*', noStoreByDefault())
+
 // Scanner probes (/wp-admin, /.env, ...) get a rickroll before anything costs a read.
 app.use('*', honeypot())
 
 /*
- * First, ahead of everything else, so its timing covers the whole request
- * including a 429 from rateLimit() below. See middleware/request-log.ts.
+ * Ahead of the real work, so its timing covers the whole request including a
+ * 429 from rateLimit() below. Edge cache hits never reach it.
+ * See middleware/request-log.ts.
  */
 app.use('*', requestLog())
 
@@ -82,11 +86,13 @@ app.use('*', cors({
  * subpaths below, and a more specific `app.use` wins by running second.
  */
 app.use('/stations/*', rateLimit('DEFAULT'), cacheControl(MAX_AGE.TOPOLOGY))
-app.use('/stations/:operator/:stationCode/timetable/*', cacheControl(MAX_AGE.TIMETABLE))
+app.use('/stations/:operator/:stationCode/timetable/*', cacheControl(MAX_AGE.TIMETABLE, { dayScoped: true }))
+app.use('/stations/:operator/:stationCode/density', cacheControl(MAX_AGE.TOPOLOGY, { dayScoped: true }))
 app.use('/hubs/*', rateLimit('DEFAULT'), cacheControl(MAX_AGE.TOPOLOGY))
 app.use('/lines/*', rateLimit('DEFAULT'), cacheControl(MAX_AGE.STATIC))
 app.use('/operators', rateLimit('DEFAULT'), cacheControl(MAX_AGE.STATIC))
-app.use('/fares/*', rateLimit('FARE'), cacheControl(MAX_AGE.FARE))
+// Private: the answer depends on when it is asked (`at` defaults to now).
+app.use('/fares/*', rateLimit('FARE'), cacheControl(MAX_AGE.FARE, { shared: false }))
 /*
  * `/_internal` is not public, but it is as reachable as everything else, and
  * `/_internal/trips` runs findRoutes — strictly more work than the findRoute
@@ -96,24 +102,23 @@ app.use('/fares/*', rateLimit('FARE'), cacheControl(MAX_AGE.FARE))
  * The limiter is the weaker half here. Our own front ends are exempt by origin
  * (see EXEMPT_ORIGINS in middleware/rate-limit.ts), and one of them is the
  * TransportForJakarta embed — precisely the surface newly pointed at this
- * endpoint. So the limiter shapes scrapers, and `cacheControl` is what actually
- * spares the origin: 600s at the edge plus a 304 on revalidation.
+ * endpoint. So the limiter shapes scrapers, and KV spares the search.
  *
- * FARE on both counts covers `/_internal/searchables` too. That is fetched once
- * per app boot and served from KV, so 120/min is far above any rider, and 600s
- * is strictly better than the nothing it carried before.
+ * Private by default: a trip carries departure times resolved for the moment it
+ * was asked, so one rider's answer must not be served to the next.
  */
-app.use('/_internal/*', rateLimit('FARE'), cacheControl(MAX_AGE.FARE))
+app.use('/_internal/*', rateLimit('FARE'), cacheControl(MAX_AGE.FARE, { shared: false }))
+app.use('/_internal/searchables', cacheControl(MAX_AGE.FARE))
 /*
  * Headways depend on the hour of day, so the halte page's frequency answer can
  * go stale on an hour boundary rather than on a data change: the FARE lifetime
- * (10 min) instead of /stations' hour. Registered after the broad group so the
+ * (10 min) instead of /stations' hour, and private. Registered after the broad group so the
  * more specific value wins, the same way timetables get theirs above.
  *
  * `observedFlag` refreshes the kill switch for the two surfaces that read
  * headways (the planner behind /_internal/trips and this endpoint).
  */
-app.use('/stations/:operator/:stationCode/headway', observedFlag(), cacheControl(MAX_AGE.FARE))
+app.use('/stations/:operator/:stationCode/headway', observedFlag(), cacheControl(MAX_AGE.FARE, { shared: false }))
 app.use('/_internal/trips/*', observedFlag())
 /*
  * Compiled into the worker like lines.ts, so it changes only on a deploy: a
@@ -158,7 +163,7 @@ app.route('uploads', uploads)
  * notice. The sync routes are not merely undocumented — they are not mounted at
  * all (see above).
  */
-app.get('/openapi.json', openAPIRouteHandler(app, {
+app.get('/openapi.json', cacheControl(MAX_AGE.TOPOLOGY), openAPIRouteHandler(app, {
   documentation: {
     info: {
       /*
