@@ -203,6 +203,19 @@ class TilePlanner<T>(
         }
     }
 
+    /**
+     * Whoever fetched for this planner is gone, as when a closed map's renderer is kept for the
+     * next one: nothing asked for will land, so it is asked for again, and pixels not yet sent up
+     * are dropped. What the renderer holds stays.
+     */
+    fun abandonFetches() {
+        inFlight = 0
+        queue.clear()
+        ready.forEach { (_, pixels) -> discard(pixels) }
+        ready.clear()
+        for (entry in entries.values) entry.pendingTier = null
+    }
+
     /** Every tile with pixels, to release as the map goes to the background. */
     fun releaseAll(): List<TileId> {
         val held = entries.filterValues { it.tier > 0 }.keys.toList()

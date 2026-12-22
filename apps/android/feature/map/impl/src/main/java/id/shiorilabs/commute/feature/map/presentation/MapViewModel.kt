@@ -54,6 +54,8 @@ class MapViewModel @Inject constructor(
     val session: MapSession,
     /** The frame the map zooms out of home's card with, and the skeleton it draws itself with. */
     val standIn: MapStandIn,
+    /** The last closed map's renderer, kept a while for this one to draw on at once. */
+    private val rendererKeep: MapRendererKeep,
     private val developerPreferences: DeveloperPreferencesRepository,
     private val storage: MapStorage,
     private val environment: Environment,
@@ -124,13 +126,14 @@ class MapViewModel @Inject constructor(
      */
     fun controller(data: MapData, density: Float): MapController {
         controller?.let { (held, made) -> if (held === data) return made }
-        controller?.second?.dispose()
+        controller?.second?.dispose(rendererKeep::keep)
         return MapController(
             data = data,
             repository = repository,
             density = density,
             initialCamera = session.camera,
             initialSnapshot = session.snapshot.value,
+            kept = rendererKeep.take(data.manifest),
             hubFor = ::hubFor,
             directionalHubOf = ::directionalHubOf,
             ringColorOf = ::ringColorOf,
@@ -142,7 +145,7 @@ class MapViewModel @Inject constructor(
         controller?.second?.let { made ->
             session.camera = made.camera
             made.snapshot.value?.let { session.snapshot.value = it }
-            made.dispose()
+            made.dispose(rendererKeep::keep)
         }
         controller = null
     }

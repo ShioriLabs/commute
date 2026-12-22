@@ -90,6 +90,7 @@ class MapController(
     private val density: Float,
     initialCamera: Transform?,
     initialSnapshot: Bitmap?,
+    kept: KeptMapRenderer? = null,
     private val hubFor: (hubId: String) -> Pair<String, Rgb?>?,
     private val ringColorOf: suspend (stationId: String) -> Rgb?,
     private val directionalHubOf: (stationId: String) -> String? = { null },
@@ -197,16 +198,22 @@ class MapController(
 
     private val manifest = data.manifest
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val renderer = MapRenderThread(
+    private val onComplete = {
+        showing.value = true
+        recoveryAttempt = 0
+    }
+
+    // A closed map's, kept a while for this one: drawn on at once, its textures as they were.
+    private val renderer = kept?.renderer?.also {
+        it.bind(::onRendererReady, onComplete, ::onTexturesLost, ::onRendererLost)
+    } ?: MapRenderThread(
         onReady = ::onRendererReady,
-        onComplete = {
-            showing.value = true
-            recoveryAttempt = 0
-        },
+        onComplete = onComplete,
         onTexturesLost = ::onTexturesLost,
         onLost = ::onRendererLost,
     )
-    private val planner = TilePlanner<Bitmap>(manifest, discard = Bitmap::recycle)
+    private val planner = kept?.planner?.also { it.abandonFetches() }
+        ?: TilePlanner<Bitmap>(manifest, discard = Bitmap::recycle)
     private val gestures = MapGestures()
     private val invalidations = Channel<Unit>(Channel.CONFLATED)
 
@@ -250,10 +257,10 @@ class MapController(
     }
 
     private var rendererReady = false
-    private var rgb565 = true
-    private var preview: Bitmap? = null
+    private var rgb565 = kept?.rgb565 ?: true
+    private var preview: Bitmap? = kept?.preview
     private var previewLoading = false
-    private var previewUploaded = false
+    private var previewUploaded = kept?.previewUploaded ?: false
 
     /** The surface is up, [widthPx] × [heightPx]. */
     fun onSurface(surface: Surface, widthPx: Int, heightPx: Int) {
@@ -389,10 +396,19 @@ class MapController(
         }, SNAPSHOT_DELAY_MS)
     }
 
-    fun dispose() {
+    /**
+     * Done with: the renderer goes to [keep], for the next map to draw on, if it has drawn and is
+     * still well; otherwise it lets go of the device and every texture.
+     */
+    fun dispose(keep: ((KeptMapRenderer) -> Unit)? = null) {
         scope.cancel()
-        renderer.quit()
-        preview?.recycle()
+        recovery?.cancel()
+        if (keep != null && everReady && !lost.value && supported.value) {
+            keep(KeptMapRenderer(manifest, renderer, planner, preview, previewUploaded, rgb565))
+        } else {
+            renderer.quit()
+            preview?.recycle()
+        }
         preview = null
     }
 

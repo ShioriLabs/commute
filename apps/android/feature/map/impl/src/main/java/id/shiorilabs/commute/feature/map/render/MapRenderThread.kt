@@ -35,14 +35,28 @@ class RenderFrame(
  *
  * [onReady], [onComplete], [onTexturesLost] and [onLost] are called on the main thread.
  * [onComplete] once per [attach]: the first [RenderFrame.complete] frame has been drawn.
- * [onTexturesLost]: the renderer had to be made afresh, its textures gone.
+ * [onTexturesLost]: the renderer had to be made afresh, its textures gone. [bind] hands them to
+ * someone else, as when a closed map's renderer is kept for the next one.
  */
 class MapRenderThread(
-    private val onReady: (rgb565: Boolean) -> Unit,
-    private val onComplete: () -> Unit,
-    private val onTexturesLost: () -> Unit,
-    private val onLost: () -> Unit,
+    private var onReady: (rgb565: Boolean) -> Unit,
+    private var onComplete: () -> Unit,
+    private var onTexturesLost: () -> Unit,
+    private var onLost: () -> Unit,
 ) {
+
+    /** From now on the callbacks are these, those already on their way included. Main thread. */
+    fun bind(
+        onReady: (rgb565: Boolean) -> Unit,
+        onComplete: () -> Unit,
+        onTexturesLost: () -> Unit,
+        onLost: () -> Unit,
+    ) {
+        this.onReady = onReady
+        this.onComplete = onComplete
+        this.onTexturesLost = onTexturesLost
+        this.onLost = onLost
+    }
 
     private sealed interface Command {
         class Upload(val key: Int, val bitmap: Bitmap, val recycle: Boolean) : Command
@@ -71,14 +85,14 @@ class MapRenderThread(
                 // Can't carry over: start afresh, the textures uploaded again.
                 MapNative.destroy(handle)
                 handle = 0L
-                main.post(onTexturesLost)
+                main.post { onTexturesLost() }
             }
             if (handle == 0L) {
                 handle = if (MapNative.isLoaded) MapNative.create(surface) else 0L
                 if (handle != 0L) Log.i(TAG, "Drawing on ${MapNative.deviceName(handle)}")
             }
             if (handle == 0L) {
-                main.post(onLost)
+                main.post { onLost() }
             } else {
                 val rgb565 = MapNative.supportsRgb565(handle)
                 main.post { onReady(rgb565) }
@@ -150,10 +164,10 @@ class MapRenderThread(
             Log.e(TAG, "The GPU stopped drawing the map")
             MapNative.destroy(handle)
             handle = 0L
-            main.post(onLost)
+            main.post { onLost() }
         } else if (frame.complete && !completeShown) {
             completeShown = true
-            main.post(onComplete)
+            main.post { onComplete() }
         }
     }
 

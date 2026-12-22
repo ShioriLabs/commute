@@ -51,6 +51,27 @@ class TilePlannerTest {
     }
 
     @Test
+    fun `a planner handed on keeps what went up and asks again for what was on its way`() {
+        val dropped = mutableListOf<String>()
+        val planner = TilePlanner<String>(manifest, discard = { dropped += it })
+        val view = Transform(tx = -1000.0, ty = -800.0, scale = 0.5)
+        val first = planner.frame(view, 400.0, 800.0, 2.0, nowMs = 0)
+        val (sent, waiting) = first.starts
+        planner.fetched(sent, "sent")
+        planner.frame(view, 400.0, 800.0, 2.0, nowMs = 0)
+        planner.fetched(waiting, "waiting")
+
+        planner.abandonFetches()
+
+        assertEquals(listOf("waiting"), dropped)
+        val next = planner.frame(view, 400.0, 800.0, 2.0, nowMs = 0)
+        assertTrue(next.draws.any { it.tile == sent.tile })
+        assertNull(next.upload)
+        assertEquals(TilePlanner.MAX_CONCURRENT_LOADS, next.starts.size)
+        assertTrue(next.starts.any { it.tile == waiting.tile })
+    }
+
+    @Test
     fun `the first frame asks for the middle of the view first, two at a time, over the preview`() {
         val planner = TilePlanner<String>(manifest)
         val plan = planner.frame(Transform(tx = -1000.0, ty = -800.0, scale = 0.5), 400.0, 800.0, 2.0, nowMs = 0)
