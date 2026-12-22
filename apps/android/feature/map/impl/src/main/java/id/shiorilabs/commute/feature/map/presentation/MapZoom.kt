@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
@@ -166,6 +167,15 @@ internal fun MapZoomTarget(route: Route.Map, standIn: MapStandIn, content: @Comp
         label = "mapZoomFade",
     ) { if (it == EnterExitState.PostExit) 0f else 1f }
 
+    // Out of the card with a frame to zoom, the screen isn't composed until the zoom lands: building
+    // it mid-zoom costs frames, and the zoom's last frame is the stand-in it opens on anyway.
+    var composed by remember { mutableStateOf(!(fromCard && !paper && !opened)) }
+    LaunchedEffect(transition.currentState) {
+        if (transition.currentState == EnterExitState.Visible) composed = true
+    }
+    // Until the screen has composed, the zoom's last frame stays up in its place.
+    var contentUp by remember { mutableStateOf(composed) }
+
     var origin by remember { mutableStateOf(Offset.Zero) }
     var screen by remember { mutableStateOf(IntSize.Zero) }
     Box(
@@ -175,11 +185,14 @@ internal fun MapZoomTarget(route: Route.Map, standIn: MapStandIn, content: @Comp
         },
     ) {
         Box(Modifier.fillMaxSize().drawWithContent { if (!state.morphing()) drawContent() }) {
-            CompositionLocalProvider(LocalMapZoom provides state) {
-                content()
+            if (composed) {
+                CompositionLocalProvider(LocalMapZoom provides state) {
+                    content()
+                }
+                SideEffect { contentUp = true }
             }
         }
-        if (state.morphing()) {
+        if (state.morphing() || !contentUp) {
             val back = closing()
             // Where it's going back to: under a back gesture the map is still on top.
             val at = backStack.indexOf(route)

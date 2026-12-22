@@ -346,7 +346,7 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
     corner lift and knock, the chip's morph into the sheet and back.
   - **P7c · Home ↔ map transitions (done):** the card thumbnail, the zoom in from the card,
     the shrink back into it, and the skeleton draw. Perf on the S23 still to look at (P7e).
-  - **P7d · Map surface (Vulkan) (done, emulator-checked; S23 feel in P7e):** the tap ripple
+  - **P7d · Map surface (Vulkan) (done):** the tap ripple
     and the cloth press.
   - **P7e · Feel pass:** all of P7 on the S23 next to the web; then P7 is done.
 
@@ -411,7 +411,7 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
     `orderStations` and drawn by `MapSkeletonCanvas` with the web's draw, settle and fade
     timings, on the first opening without a frame and on direct openings.
   - Ported tests: `MapMorphCameraTest`, `MapSkeletonTest`.
-- **P7d outcome (done, checked on the Pixel 10 emulator; the S23 feel is P7e's):**
+- **P7d outcome (done, checked on the emulator and the S23):**
   - `MapSurfaceImpulse.kt` is `map-surface-impulse.ts` 1:1 (springs, `pressRadius`,
     `surfaceFrame`, four at most), with `MapSurfaceImpulseTest` ported.
   - The renderer draws the frame into a per-slot offscreen scene only while an impulse is live
@@ -695,3 +695,8 @@ decision here.
     `TapRipples` ring goes. The web keeps its DOM ripple when
     `prefers-reduced-motion` is on, so Android keeps the ring when the
     system's animations are off, and draws the surface impulses otherwise.
+83. **Home never idles (P7e, from P1).** The departure chevrons
+    (`PidsChevrons`) pulse forever, as the web's do, so home draws every
+    frame (120 fps on the S23) while one is on screen. Only the chevrons'
+    layer alpha changes, with no recomposition; stopping the pulse would
+    drift from the web.

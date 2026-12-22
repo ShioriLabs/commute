@@ -1,16 +1,16 @@
 package id.shiorilabs.commute.core.ui.motion
 
 import android.content.ContentResolver
+import android.content.Context
 import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 
 /**
@@ -21,18 +21,28 @@ import androidx.compose.ui.platform.LocalContext
  */
 @Composable
 fun rememberReducedMotion(): Boolean {
-    val resolver = LocalContext.current.contentResolver
-    var reduced by remember { mutableStateOf(animationsOff(resolver)) }
-    DisposableEffect(resolver) {
+    val context = LocalContext.current
+    return remember(context) { ReducedMotion.state(context.applicationContext) }.value
+}
+
+// One reading for the whole process, kept live by one observer: each screen asking for its own
+// read and registration costs a binder round trip per call, on the frame that composes it.
+private object ReducedMotion {
+    private var reduced: MutableState<Boolean>? = null
+
+    fun state(context: Context): State<Boolean> {
+        reduced?.let { return it }
+        val resolver = context.contentResolver
+        val state = mutableStateOf(animationsOff(resolver))
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
-                reduced = animationsOff(resolver)
+                state.value = animationsOff(resolver)
             }
         }
         resolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, observer)
-        onDispose { resolver.unregisterContentObserver(observer) }
+        reduced = state
+        return state
     }
-    return reduced
 }
 
 private fun animationsOff(resolver: ContentResolver): Boolean =
