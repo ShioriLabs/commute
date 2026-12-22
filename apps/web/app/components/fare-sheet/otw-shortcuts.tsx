@@ -1,10 +1,12 @@
 import { useMemo } from 'react'
-import { ArrowRightIcon, ClockCounterClockwiseIcon, MapPinIcon } from '@phosphor-icons/react'
+import { ClockCounterClockwiseIcon, MapPinIcon } from '@phosphor-icons/react'
 import { readRecentRoutes } from 'utils/recents'
 import { isSavedRoute, readSavedEntries } from 'utils/saved-stations'
 import { haptic } from 'utils/haptics'
 import SavedRouteCard from '~/components/saved-route-card'
+import { LINE_COLOR_FALLBACK } from '~/components/transit-geometry'
 import { PickBothHint } from './fare-panel'
+import FoldedPairNames from './folded-pair-names'
 import type { FareQuery } from './use-fare-query'
 
 const SAVED_SHOWN = 3
@@ -73,22 +75,25 @@ export default function OtwShortcuts({ query, onPickOnMap }: {
             <section className="text-halo mt-6">
               <h3 className="px-4 mb-1 text-sm font-bold text-slate-600">Terakhir dicari</h3>
               <ul>
-                {recent.map(route => (
-                  <li key={`${route.from}>${route.to}`}>
-                    <button
-                      type="button"
-                      onClick={() => pick(route.from, route.to)}
-                      className="w-full flex items-center gap-3 px-4 py-3 text-left cursor-pointer"
-                    >
-                      <ClockCounterClockwiseIcon weight="bold" className="w-5 h-5 shrink-0 text-slate-500" />
-                      <span className="min-w-0 flex-1 flex items-center gap-1.5 font-semibold">
-                        <span className="truncate">{byId.get(route.from)!.name}</span>
-                        <ArrowRightIcon weight="bold" className="w-3.5 h-3.5 shrink-0 text-slate-500" />
-                        <span className="truncate">{byId.get(route.to)!.name}</span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
+                {recent.map((route) => {
+                  const from = byId.get(route.from)!
+                  return (
+                    <li key={`${route.from}>${route.to}`}>
+                      <button
+                        type="button"
+                        onClick={() => pick(route.from, route.to)}
+                        className="w-full flex items-start gap-3 px-4 py-2.5 text-left cursor-pointer"
+                      >
+                        <span className="h-lh flex items-center shrink-0 leading-snug">
+                          <ClockCounterClockwiseIcon weight="bold" className="w-5 h-5 text-slate-500" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <FoldedPairNames from={from.name} to={byId.get(route.to)!.name} accent={from.lines[0]?.colorCode ?? LINE_COLOR_FALLBACK} />
+                        </span>
+                      </button>
+                    </li>
+                  )
+                })}
               </ul>
             </section>
           )
