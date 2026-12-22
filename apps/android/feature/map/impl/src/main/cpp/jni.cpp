@@ -9,6 +9,7 @@
 #include "renderer.h"
 
 using commute::map::Draw;
+using commute::map::Impulse;
 using commute::map::Pixels;
 using commute::map::Renderer;
 
@@ -84,11 +85,13 @@ Java_id_shiorilabs_commute_feature_map_render_MapNative_release(JNIEnv *, jclass
 }
 
 // `keys[i]` is drawn over the world rect `rects[4i..4i+3]` (x, y, w, h), in order, under
-// `overlay`, packed as OverlayPack.kt lays it out.
+// `overlay`, packed as OverlayPack.kt lays it out, warped by `impulseCount` impulses packed five
+// floats each (x, y, radius, amount, kind) as MapController.packImpulses lays them out.
 JNIEXPORT jboolean JNICALL
 Java_id_shiorilabs_commute_feature_map_render_MapNative_draw(JNIEnv *env, jclass, jlong handle, jfloat tx, jfloat ty,
                                                             jfloat scale, jintArray keys, jfloatArray rects, jint count,
-                                                            jfloatArray overlay) {
+                                                            jfloatArray overlay, jfloatArray impulses,
+                                                            jint impulseCount, jfloat dpr) {
     std::vector<Draw> draws(static_cast<size_t>(count));
     if (count > 0) {
         jint *keyData = env->GetIntArrayElements(keys, nullptr);
@@ -99,10 +102,21 @@ Java_id_shiorilabs_commute_feature_map_render_MapNative_draw(JNIEnv *env, jclass
         env->ReleaseFloatArrayElements(rects, rectData, JNI_ABORT);
         env->ReleaseIntArrayElements(keys, keyData, JNI_ABORT);
     }
+    std::vector<Impulse> warps(static_cast<size_t>(impulseCount));
+    if (impulseCount > 0 && env->GetArrayLength(impulses) >= impulseCount * 5) {
+        jfloat *data = env->GetFloatArrayElements(impulses, nullptr);
+        for (jint i = 0; i < impulseCount; i++) {
+            const jfloat *at = data + i * 5;
+            warps[i] = Impulse{at[0], at[1], at[2], at[3], at[4] > 0.5f};
+        }
+        env->ReleaseFloatArrayElements(impulses, data, JNI_ABORT);
+    } else {
+        warps.clear();
+    }
     const jsize overlayLength = env->GetArrayLength(overlay);
     jfloat *overlayData = env->GetFloatArrayElements(overlay, nullptr);
     const bool drawn = renderer(handle)->draw(tx, ty, scale, draws.data(), draws.size(), overlayData,
-                                              static_cast<size_t>(overlayLength));
+                                              static_cast<size_t>(overlayLength), warps.data(), warps.size(), dpr);
     env->ReleaseFloatArrayElements(overlay, overlayData, JNI_ABORT);
     return drawn ? JNI_TRUE : JNI_FALSE;
 }

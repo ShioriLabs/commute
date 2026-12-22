@@ -14,7 +14,7 @@ file(MAKE_DIRECTORY "${GENERATED_DIR}")
 
 set(SHADER_HEADERS)
 set(SHADER_INCLUDES "${SHADER_DIR}/shape_sdf.glsl" "${SHADER_DIR}/shape_quad.glsl")
-foreach(SHADER tile.vert tile.frag mask.vert mask.frag pill.vert pill.frag spot.vert spot.frag)
+foreach(SHADER tile.vert tile.frag mask.vert mask.frag pill.vert pill.frag spot.vert spot.frag surface.frag)
     string(REPLACE "." "_" SHADER_NAME "${SHADER}")
     set(SPV "${GENERATED_DIR}/${SHADER}.spv")
     set(HEADER "${GENERATED_DIR}/${SHADER_NAME}.h")

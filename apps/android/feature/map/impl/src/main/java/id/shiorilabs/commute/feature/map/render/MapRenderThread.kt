@@ -15,7 +15,8 @@ import java.util.concurrent.atomic.AtomicReference
 /**
  * One frame to draw: textures [keys] over their world [rects], under the camera, in surface pixels.
  * [complete] when every tile it shows is drawn at last, with no preview left under any. [overlay]
- * is the treatment and the pills over it, from [packOverlay].
+ * is the treatment and the pills over it, from [packOverlay]. [impulses] are the taps warping the
+ * frame, [impulseCount] of them packed as [MapNative.draw] reads them, at [dpr].
  */
 class RenderFrame(
     val tx: Float,
@@ -26,7 +27,12 @@ class RenderFrame(
     val count: Int,
     val overlay: FloatArray,
     val complete: Boolean = false,
+    val impulses: FloatArray = NO_IMPULSES,
+    val impulseCount: Int = 0,
+    val dpr: Float = 1f,
 )
+
+private val NO_IMPULSES = FloatArray(0)
 
 /**
  * The thread the Vulkan renderer lives on. The main thread hands it work and never waits on it, so
@@ -160,7 +166,7 @@ class MapRenderThread(
         drainCommands(upload = handle != 0L)
         val frame = latest.get() ?: return
         if (handle == 0L) return
-        if (!MapNative.draw(handle, frame.tx, frame.ty, frame.scale, frame.keys, frame.rects, frame.count, frame.overlay)) {
+        if (!MapNative.draw(handle, frame.tx, frame.ty, frame.scale, frame.keys, frame.rects, frame.count, frame.overlay, frame.impulses, frame.impulseCount, frame.dpr)) {
             Log.e(TAG, "The GPU stopped drawing the map")
             MapNative.destroy(handle)
             handle = 0L

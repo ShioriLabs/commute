@@ -25,6 +25,13 @@ struct Draw {
     float x, y, w, h;
 };
 
+// A tap warping the frame, as MapSurfaceImpulse.kt hands it on: its centre and press radius in
+// window pixels, y down, its amount (a ripple's progress, a press's depth), and whether it's a press.
+struct Impulse {
+    float x, y, radius, amount;
+    bool press;
+};
+
 // The map's Vulkan renderer: textures by key, and frames of quads under one world → screen
 // transform, set back by a treatment with holes in it, with capsules and a ring drawn over. What
 // to draw is decided in Kotlin. Not thread-safe: every call comes from the render thread.
@@ -60,9 +67,10 @@ public:
     void release(int32_t key);
 
     // Draws `draws` in order over white, `world * scale + (tx, ty)` in window pixels, under the
-    // overlay packed as OverlayPack.kt lays it out. False when the device is lost, after which the
-    // renderer can't draw again.
-    bool draw(float tx, float ty, float scale, const Draw *draws, size_t count, const float *overlay, size_t overlayLength);
+    // overlay packed as OverlayPack.kt lays it out, then warps it by `impulses` at `dpr` window
+    // pixels to the dp. False when the device is lost, after which the renderer can't draw again.
+    bool draw(float tx, float ty, float scale, const Draw *draws, size_t count, const float *overlay, size_t overlayLength,
+              const Impulse *impulses, size_t impulseCount, float dpr);
 
 private:
     static constexpr uint32_t kFramesInFlight = 2;
@@ -96,6 +104,14 @@ private:
         VkDeviceMemory instanceMemory = VK_NULL_HANDLE;
         void *instanceMapped = nullptr;
         VkDeviceSize instanceCapacity = 0;
+
+        // The frame drawn offscreen for the surface pass to warp: only while an impulse is live,
+        // let go the first frame after.
+        VkImage scene = VK_NULL_HANDLE;
+        VkDeviceMemory sceneMemory = VK_NULL_HANDLE;
+        VkImageView sceneView = VK_NULL_HANDLE;
+        VkFramebuffer sceneFramebuffer = VK_NULL_HANDLE;
+        VkDescriptorSet sceneDescriptor = VK_NULL_HANDLE;
     };
 
     Renderer() = default;
@@ -105,6 +121,8 @@ private:
     void destroySwapchain();
     bool createMasks();
     void destroyMasks();
+    bool ensureScene(Frame &frame);
+    void destroyScene(Frame &frame);
     bool createPipelines();
     bool ensureInstances(Frame &frame, VkDeviceSize bytes);
     bool findMemoryType(uint32_t typeBits, VkMemoryPropertyFlags properties, uint32_t *index) const;
@@ -134,13 +152,17 @@ private:
 
     VkRenderPass renderPass_ = VK_NULL_HANDLE;
     VkRenderPass maskPass_ = VK_NULL_HANDLE;
+    // The scene's: as renderPass_ (so its pipelines draw in either), left for the surface pass to read.
+    VkRenderPass scenePass_ = VK_NULL_HANDLE;
     VkDescriptorSetLayout descriptorLayout_ = VK_NULL_HANDLE;
     VkPipelineLayout tileLayout_ = VK_NULL_HANDLE;
     VkPipelineLayout shapeLayout_ = VK_NULL_HANDLE;
+    VkPipelineLayout surfaceLayout_ = VK_NULL_HANDLE;
     VkPipeline tilePipeline_ = VK_NULL_HANDLE;
     VkPipeline maskPipeline_ = VK_NULL_HANDLE;
     VkPipeline pillPipeline_ = VK_NULL_HANDLE;
     VkPipeline spotPipeline_ = VK_NULL_HANDLE;
+    VkPipeline surfacePipeline_ = VK_NULL_HANDLE;
     VkDescriptorPool descriptorPool_ = VK_NULL_HANDLE;
     VkSampler sampler_ = VK_NULL_HANDLE;
     VkSampler maskSampler_ = VK_NULL_HANDLE;

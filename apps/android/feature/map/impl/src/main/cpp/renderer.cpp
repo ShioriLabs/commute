@@ -12,6 +12,7 @@
 #include "pill_vert.h"
 #include "spot_frag.h"
 #include "spot_vert.h"
+#include "surface_frag.h"
 #include "tile_frag.h"
 #include "tile_vert.h"
 
@@ -66,6 +67,16 @@ struct SpotPush {
     float view[4];
 };
 static_assert(sizeof(SpotPush) == 64, "Push constants must stay within the guaranteed 128 bytes");
+
+// The surface pass's: up to four impulses (centre, press radius, amount), their kinds, and the
+// frame's size, pixels to the dp and how many impulses there are.
+constexpr size_t kMaxImpulses = 4;
+struct SurfacePush {
+    float impulses[kMaxImpulses][4];
+    float kinds[4];
+    float view[4];
+};
+static_assert(sizeof(SurfacePush) == 96, "Push constants must stay within the guaranteed 128 bytes");
 
 // The overlay's float layout, mirroring OverlayPack.kt.
 namespace OverlayLayout {
@@ -223,7 +234,8 @@ bool Renderer::init(ANativeWindow *window) {
     maskSamplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     VK_TRY(vkCreateSampler(device_, &maskSamplerInfo, nullptr, &maskSampler_));
 
-    const uint32_t maxSets = kMaxTextures + kFramesInFlight;
+    // Every texture's, and each frame's mask and scene.
+    const uint32_t maxSets = kMaxTextures + 2 * kFramesInFlight;
     VkDescriptorPoolSize poolSize{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, maxSets};
     VkDescriptorPoolCreateInfo descriptorPoolInfo{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
     descriptorPoolInfo.flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
@@ -249,6 +261,7 @@ bool Renderer::init(ANativeWindow *window) {
         setInfo.descriptorSetCount = 1;
         setInfo.pSetLayouts = &descriptorLayout_;
         VK_TRY(vkAllocateDescriptorSets(device_, &setInfo, &frame.maskDescriptor));
+        VK_TRY(vkAllocateDescriptorSets(device_, &setInfo, &frame.sceneDescriptor));
     }
 
     // The mask pass: coverage of every hole, cleared to none each frame and read by the tile pass.
@@ -302,14 +315,16 @@ Renderer::~Renderer() {
         textures_.clear();
         destroySwapchain();
         if (swapchain_) vkDestroySwapchainKHR(device_, swapchain_, nullptr);
-        for (VkPipeline pipeline : {tilePipeline_, maskPipeline_, pillPipeline_, spotPipeline_}) {
+        for (VkPipeline pipeline : {tilePipeline_, maskPipeline_, pillPipeline_, spotPipeline_, surfacePipeline_}) {
             if (pipeline) vkDestroyPipeline(device_, pipeline, nullptr);
         }
         if (tileLayout_) vkDestroyPipelineLayout(device_, tileLayout_, nullptr);
         if (shapeLayout_) vkDestroyPipelineLayout(device_, shapeLayout_, nullptr);
+        if (surfaceLayout_) vkDestroyPipelineLayout(device_, surfaceLayout_, nullptr);
         if (descriptorLayout_) vkDestroyDescriptorSetLayout(device_, descriptorLayout_, nullptr);
         if (renderPass_) vkDestroyRenderPass(device_, renderPass_, nullptr);
         if (maskPass_) vkDestroyRenderPass(device_, maskPass_, nullptr);
+        if (scenePass_) vkDestroyRenderPass(device_, scenePass_, nullptr);
         if (descriptorPool_) vkDestroyDescriptorPool(device_, descriptorPool_, nullptr);
         if (sampler_) vkDestroySampler(device_, sampler_, nullptr);
         if (maskSampler_) vkDestroySampler(device_, maskSampler_, nullptr);
@@ -408,6 +423,28 @@ bool Renderer::createSwapchain() {
         passInfo.dependencyCount = 1;
         passInfo.pDependencies = &dependency;
         VK_TRY(vkCreateRenderPass(device_, &passInfo, nullptr, &renderPass_));
+
+        // The scene's: the same attachment, so compatible with every pipeline made for the
+        // window's pass, but left to be sampled by the surface pass rather than presented.
+        color.finalLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        VkSubpassDependency sceneDependencies[2]{};
+        // Written only once the last surface pass to read this scene has finished reading it.
+        sceneDependencies[0].srcSubpass = VK_SUBPASS_EXTERNAL;
+        sceneDependencies[0].dstSubpass = 0;
+        sceneDependencies[0].srcStageMask = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        sceneDependencies[0].dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+        sceneDependencies[0].srcAccessMask = VK_ACCESS_SHADER_READ_BIT;
+        sceneDependencies[0].dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+        // Read by the surface pass only once it's written.
+        sceneDependencies[1].srcSubpass = 0;
+        sceneDependencies[1].dstSubpass = VK_SUBPASS_EXTERNAL;
+        sceneDependencies[1].srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+        sceneDependencies[1].dstStageMask = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        sceneDependencies[1].srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+        sceneDependencies[1].dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+        passInfo.dependencyCount = 2;
+        passInfo.pDependencies = sceneDependencies;
+        VK_TRY(vkCreateRenderPass(device_, &passInfo, nullptr, &scenePass_));
     }
 
     extent_ = capabilities.currentExtent;
@@ -497,6 +534,7 @@ bool Renderer::createSwapchain() {
 // Everything but the swapchain itself, which createSwapchain hands on as oldSwapchain.
 void Renderer::destroySwapchain() {
     destroyMasks();
+    for (Frame &frame : frames_) destroyScene(frame);
     for (VkFramebuffer framebuffer : framebuffers_) vkDestroyFramebuffer(device_, framebuffer, nullptr);
     for (VkImageView view : imageViews_) vkDestroyImageView(device_, view, nullptr);
     for (VkSemaphore semaphore : renderFinished_) vkDestroySemaphore(device_, semaphore, nullptr);
@@ -554,6 +592,77 @@ bool Renderer::createMasks() {
         vkUpdateDescriptorSets(device_, 1, &write, 0, nullptr);
     }
     return true;
+}
+
+// This frame's scene, the swapchain's size and format, for the surface pass to read 1:1. Made the
+// first frame an impulse is live in; only called once the frame's fence has been waited on.
+bool Renderer::ensureScene(Frame &frame) {
+    if (frame.scene != VK_NULL_HANDLE) return true;
+    VkImageCreateInfo imageInfo{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+    imageInfo.imageType = VK_IMAGE_TYPE_2D;
+    imageInfo.format = swapchainFormat_;
+    imageInfo.extent = {extent_.width, extent_.height, 1};
+    imageInfo.mipLevels = 1;
+    imageInfo.arrayLayers = 1;
+    imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
+    imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
+    imageInfo.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+    imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    bool ok = false;
+    // A single exit, so a failure lets go of what was made.
+    do {
+        if (vkCreateImage(device_, &imageInfo, nullptr, &frame.scene) != VK_SUCCESS) break;
+        VkMemoryRequirements needs;
+        vkGetImageMemoryRequirements(device_, frame.scene, &needs);
+        VkMemoryAllocateInfo alloc{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+        alloc.allocationSize = needs.size;
+        if (!findMemoryType(needs.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, &alloc.memoryTypeIndex)) break;
+        if (vkAllocateMemory(device_, &alloc, nullptr, &frame.sceneMemory) != VK_SUCCESS) break;
+        if (vkBindImageMemory(device_, frame.scene, frame.sceneMemory, 0) != VK_SUCCESS) break;
+
+        VkImageViewCreateInfo viewInfo{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+        viewInfo.image = frame.scene;
+        viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        viewInfo.format = swapchainFormat_;
+        viewInfo.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+        if (vkCreateImageView(device_, &viewInfo, nullptr, &frame.sceneView) != VK_SUCCESS) break;
+
+        VkFramebufferCreateInfo framebufferInfo{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
+        framebufferInfo.renderPass = scenePass_;
+        framebufferInfo.attachmentCount = 1;
+        framebufferInfo.pAttachments = &frame.sceneView;
+        framebufferInfo.width = extent_.width;
+        framebufferInfo.height = extent_.height;
+        framebufferInfo.layers = 1;
+        if (vkCreateFramebuffer(device_, &framebufferInfo, nullptr, &frame.sceneFramebuffer) != VK_SUCCESS) break;
+
+        // Filtered linearly, as the web's scene texture: the warp samples between texels.
+        VkDescriptorImageInfo imageDescriptor{sampler_, frame.sceneView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        VkWriteDescriptorSet write{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+        write.dstSet = frame.sceneDescriptor;
+        write.dstBinding = 0;
+        write.descriptorCount = 1;
+        write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        write.pImageInfo = &imageDescriptor;
+        vkUpdateDescriptorSets(device_, 1, &write, 0, nullptr);
+        ok = true;
+    } while (false);
+    if (!ok) {
+        LOGE("Couldn't make the scene for the surface pass");
+        destroyScene(frame);
+    }
+    return ok;
+}
+
+void Renderer::destroyScene(Frame &frame) {
+    if (frame.sceneFramebuffer) vkDestroyFramebuffer(device_, frame.sceneFramebuffer, nullptr);
+    if (frame.sceneView) vkDestroyImageView(device_, frame.sceneView, nullptr);
+    if (frame.scene) vkDestroyImage(device_, frame.scene, nullptr);
+    if (frame.sceneMemory) vkFreeMemory(device_, frame.sceneMemory, nullptr);
+    frame.sceneFramebuffer = VK_NULL_HANDLE;
+    frame.sceneView = VK_NULL_HANDLE;
+    frame.scene = VK_NULL_HANDLE;
+    frame.sceneMemory = VK_NULL_HANDLE;
 }
 
 void Renderer::destroyMasks() {
@@ -710,6 +819,15 @@ bool Renderer::createPipelines() {
     shapeLayoutInfo.pPushConstantRanges = &shapePush;
     VK_TRY(vkCreatePipelineLayout(device_, &shapeLayoutInfo, nullptr, &shapeLayout_));
 
+    // The surface pass: the scene, and its impulses.
+    VkPushConstantRange surfacePush{VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(SurfacePush)};
+    VkPipelineLayoutCreateInfo surfaceLayoutInfo{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+    surfaceLayoutInfo.setLayoutCount = 1;
+    surfaceLayoutInfo.pSetLayouts = &descriptorLayout_;
+    surfaceLayoutInfo.pushConstantRangeCount = 1;
+    surfaceLayoutInfo.pPushConstantRanges = &surfacePush;
+    VK_TRY(vkCreatePipelineLayout(device_, &surfaceLayoutInfo, nullptr, &surfaceLayout_));
+
     constexpr uint32_t f = sizeof(float);
     PipelineSpec tile{tile_vert, sizeof(tile_vert), tile_frag, sizeof(tile_frag), VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP,
                       {}, 0, opaqueBlend(), tileLayout_, renderPass_};
@@ -724,8 +842,13 @@ bool Renderer::createPipelines() {
     PipelineSpec spot{spot_vert, sizeof(spot_vert), spot_frag, sizeof(spot_frag), VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,
                       {}, 0, premultipliedBlend(), shapeLayout_, renderPass_};
 
+    // The ring's one triangle over the screen serves the surface pass too.
+    PipelineSpec surface{spot_vert, sizeof(spot_vert), surface_frag, sizeof(surface_frag), VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,
+                         {}, 0, opaqueBlend(), surfaceLayout_, renderPass_};
+
     const std::pair<const PipelineSpec *, VkPipeline *> pipelines[] = {
-        {&tile, &tilePipeline_}, {&mask, &maskPipeline_}, {&pill, &pillPipeline_}, {&spot, &spotPipeline_}};
+        {&tile, &tilePipeline_}, {&mask, &maskPipeline_}, {&pill, &pillPipeline_}, {&spot, &spotPipeline_},
+        {&surface, &surfacePipeline_}};
     for (const auto &[spec, out] : pipelines) {
         VkResult result = buildPipeline(device_, *spec, out);
         if (result != VK_SUCCESS) {
@@ -963,7 +1086,7 @@ void Renderer::collectGarbage(bool all) {
 }
 
 bool Renderer::draw(float tx, float ty, float scale, const Draw *draws, size_t count, const float *overlay,
-                    size_t overlayLength) {
+                    size_t overlayLength, const Impulse *impulses, size_t impulseCount, float dpr) {
     using namespace OverlayLayout;
     if (overlayLength < kHeader) return true;  // Not one Kotlin packed: nothing sensible to draw.
     const size_t cutCount = static_cast<size_t>(overlay[kCutCount]);
@@ -981,6 +1104,10 @@ bool Renderer::draw(float tx, float ty, float scale, const Draw *draws, size_t c
     Frame &frame = frames_[frameNumber_ % kFramesInFlight];
     VK_TRY(vkWaitForFences(device_, 1, &frame.inFlight, VK_TRUE, UINT64_MAX));
     collectGarbage(false);
+    // With an impulse live the frame is drawn offscreen and warped onto the window; the first frame
+    // without one lets this slot's scene go, its last reader done now its fence is waited on.
+    const bool warped = impulseCount > 0 && ensureScene(frame);
+    if (!warped && frame.scene != VK_NULL_HANDLE) destroyScene(frame);
 
     uint32_t imageIndex = 0;
     VkResult acquired = vkAcquireNextImageKHR(device_, swapchain_, UINT64_MAX, frame.imageAvailable, VK_NULL_HANDLE, &imageIndex);
@@ -1054,8 +1181,8 @@ bool Renderer::draw(float tx, float ty, float scale, const Draw *draws, size_t c
     VkClearValue clear{};
     clear.color = {{1.0f, 1.0f, 1.0f, 1.0f}};
     VkRenderPassBeginInfo pass{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
-    pass.renderPass = renderPass_;
-    pass.framebuffer = framebuffers_[imageIndex];
+    pass.renderPass = warped ? scenePass_ : renderPass_;
+    pass.framebuffer = warped ? frame.sceneFramebuffer : framebuffers_[imageIndex];
     pass.renderArea.extent = extent_;
     pass.clearValueCount = 1;
     pass.pClearValues = &clear;
@@ -1113,6 +1240,35 @@ bool Renderer::draw(float tx, float ty, float scale, const Draw *draws, size_t c
     }
 
     vkCmdEndRenderPass(commands);
+
+    // The scene onto the window through the impulses' warp.
+    if (warped) {
+        SurfacePush push{};
+        const size_t shown = std::min(impulseCount, kMaxImpulses);
+        for (size_t i = 0; i < shown; i++) {
+            push.impulses[i][0] = impulses[i].x;
+            push.impulses[i][1] = impulses[i].y;
+            push.impulses[i][2] = impulses[i].radius;
+            push.impulses[i][3] = impulses[i].amount;
+            push.kinds[i] = impulses[i].press ? 1.0f : 0.0f;
+        }
+        push.view[0] = w;
+        push.view[1] = h;
+        push.view[2] = dpr;
+        push.view[3] = static_cast<float>(shown);
+        VkRenderPassBeginInfo surfacePass = pass;
+        surfacePass.renderPass = renderPass_;
+        surfacePass.framebuffer = framebuffers_[imageIndex];
+        vkCmdBeginRenderPass(commands, &surfacePass, VK_SUBPASS_CONTENTS_INLINE);
+        vkCmdSetViewport(commands, 0, 1, &viewport);
+        vkCmdSetScissor(commands, 0, 1, &scissor);
+        vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, surfacePipeline_);
+        vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, surfaceLayout_, 0, 1, &frame.sceneDescriptor, 0,
+                                nullptr);
+        vkCmdPushConstants(commands, surfaceLayout_, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(push), &push);
+        vkCmdDraw(commands, 3, 1, 0, 0);
+        vkCmdEndRenderPass(commands);
+    }
     VK_TRY(vkEndCommandBuffer(commands));
 
     VkPipelineStageFlags waitStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;

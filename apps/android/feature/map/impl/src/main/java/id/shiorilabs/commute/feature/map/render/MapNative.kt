@@ -48,7 +48,9 @@ internal object MapNative {
     /**
      * Draws textures [keys] in order over white, each over its world rect in [rects] (x, y, w, h
      * from `4 * i`), with the world at `world * scale + (tx, ty)` in surface pixels, under
-     * [overlay] from [packOverlay]. False once the device is lost.
+     * [overlay] from [packOverlay], warped by the [impulseCount] tap impulses in [impulses]
+     * ([IMPULSE_STRIDE] floats each: x, y and press radius in surface pixels, amount, kind) at
+     * [dpr] surface pixels to the dp. False once the device is lost.
      */
     @JvmStatic
     external fun draw(
@@ -60,5 +62,11 @@ internal object MapNative {
         rects: FloatArray,
         count: Int,
         overlay: FloatArray,
+        impulses: FloatArray,
+        impulseCount: Int,
+        dpr: Float,
     ): Boolean
+
+    /** Floats per impulse in [draw]'s `impulses`. */
+    const val IMPULSE_STRIDE = 5
 }

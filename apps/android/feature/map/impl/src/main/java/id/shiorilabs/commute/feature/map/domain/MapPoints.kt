@@ -82,11 +82,16 @@ sealed interface MapHit {
 
     val point: MapPoint
 
+    /** The shape the tap landed on: [point], or the name standing in for its marker. */
+    val shape: MapPoint
+
     /** A station's marker; a tap on its name resolves to the marker too. */
-    data class Station(override val point: MapPoint) : MapHit
+    data class Station(override val point: MapPoint, override val shape: MapPoint = point) : MapHit
 
     /** A hub's region, outside every member's marker. */
-    data class Hub(override val point: MapPoint) : MapHit
+    data class Hub(override val point: MapPoint) : MapHit {
+        override val shape: MapPoint get() = point
+    }
 }
 
 /**
@@ -128,7 +133,7 @@ fun hitTest(x: Double, y: Double, points: List<MapPoint>, labels: List<MapPoint>
     return when {
         station != null -> MapHit.Station(station)
         hub != null -> MapHit.Hub(hub)
-        label != null -> MapHit.Station(labelAnchor(label, points))
+        label != null -> MapHit.Station(labelAnchor(label, points), shape = label)
         else -> null
     }
 }

@@ -56,8 +56,8 @@ class MapPointsTest {
         val other = dot("KCI-THB", 30.0, 0.0)
         val name = label("KCI-SUD", 0.0, 0.0)
         assertEquals(MapHit.Station(other), hitTest(30.0, 0.0, listOf(marker, other), listOf(name), 0.0))
-        // Where only the name is, the tap opens the station it names, at its marker.
-        assertEquals(MapHit.Station(marker), hitTest(-40.0, 0.0, listOf(marker, other), listOf(name), 0.0))
+        // Where only the name is, the tap opens the station it names, at its marker, the name what was hit.
+        assertEquals(MapHit.Station(marker, shape = name), hitTest(-40.0, 0.0, listOf(marker, other), listOf(name), 0.0))
     }
 
     @Test

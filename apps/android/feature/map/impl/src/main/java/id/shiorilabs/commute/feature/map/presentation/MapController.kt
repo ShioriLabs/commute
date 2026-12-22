@@ -9,6 +9,12 @@ import android.view.PixelCopy
 import android.view.Surface
 import id.shiorilabs.commute.feature.map.data.MapRepository
 import id.shiorilabs.commute.feature.map.domain.Fling
+import id.shiorilabs.commute.feature.map.domain.ImpulseState
+import id.shiorilabs.commute.feature.map.domain.MAX_IMPULSES
+import id.shiorilabs.commute.feature.map.domain.SurfaceImpulse
+import id.shiorilabs.commute.feature.map.domain.pressRadius
+import id.shiorilabs.commute.feature.map.domain.stepImpulses
+import id.shiorilabs.commute.feature.map.domain.surfaceFrame
 import id.shiorilabs.commute.feature.map.domain.Flight
 import id.shiorilabs.commute.feature.map.domain.LineIsolate
 import id.shiorilabs.commute.feature.map.domain.MAX_FRAME_DT_MS
@@ -54,6 +60,7 @@ import id.shiorilabs.commute.feature.map.domain.hitTest
 import id.shiorilabs.commute.feature.map.domain.lerpTransform
 import id.shiorilabs.commute.feature.map.domain.settled
 import id.shiorilabs.commute.feature.map.domain.stationsInView
+import id.shiorilabs.commute.feature.map.render.MapNative
 import id.shiorilabs.commute.feature.map.render.MapRenderThread
 import id.shiorilabs.commute.feature.map.render.RenderFrame
 import kotlinx.coroutines.CoroutineScope
@@ -67,6 +74,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
@@ -153,7 +161,21 @@ class MapController(
     val isChromeVisible: StateFlow<Boolean> get() = chromeVisible
     private val chromeVisible = MutableStateFlow(true)
 
-    /** Where taps landed, for their ripples, in surface pixels; four at most at once. */
+    // The surface's tap feedback, the web's: presses held per pointer, ripples on empty taps, drawn
+    // by the renderer while live. Dp from the view's top left, on the uptime clock.
+    private var impulses: List<ImpulseState> = emptyList()
+    private val pressByPointer = HashMap<Long, Long>()
+    private val pressStarts = HashMap<Long, Pair<Double, Double>>()
+    private val downPointers = HashSet<Long>()
+    private var impulseIds = 0L
+    private var surfaceImpulses: List<SurfaceImpulse> = emptyList()
+    // Whether the pointer just lifted had a press: a tap on a point already answered, no ripple.
+    private var liftedHadPress = false
+
+    /**
+     * Where taps landed, for the ring drawn over the map in place of the surface's ripple, with the
+     * system's animations off, in surface pixels; four at most at once.
+     */
     val ripples: StateFlow<List<TapRipple>> get() = tapRipples
     private val tapRipples = MutableStateFlow<List<TapRipple>>(emptyList())
     private var rippleIds = 0L
@@ -311,13 +333,62 @@ class MapController(
         planner.releaseAll().forEach { renderer.release(it.key(manifest.grid.cols)) }
     }
 
-    fun onPointerDown(id: Long, xPx: Float, yPx: Float, timeMs: Long) = handle(gestures.down(id, dp(xPx), dp(yPx), timeMs))
+    fun onPointerDown(id: Long, xPx: Float, yPx: Float, timeMs: Long) {
+        downPointers += id
+        if (downPointers.size == 1) startPress(id, dp(xPx), dp(yPx)) else releaseAllPresses()
+        handle(gestures.down(id, dp(xPx), dp(yPx), timeMs))
+    }
 
-    fun onPointerMove(id: Long, xPx: Float, yPx: Float, timeMs: Long) = handle(gestures.move(id, dp(xPx), dp(yPx), timeMs))
+    fun onPointerMove(id: Long, xPx: Float, yPx: Float, timeMs: Long) {
+        // The moment the touch becomes a drag, the press lets go.
+        pressStarts[id]?.let { (startX, startY) ->
+            if (hypot(dp(xPx) - startX, dp(yPx) - startY) > MapGestures.TAP_SLOP_DP) releasePress(id)
+        }
+        handle(gestures.move(id, dp(xPx), dp(yPx), timeMs))
+    }
 
-    fun onPointerUp(id: Long, xPx: Float, yPx: Float, timeMs: Long) = handle(gestures.up(id, dp(xPx), dp(yPx), timeMs))
+    fun onPointerUp(id: Long, xPx: Float, yPx: Float, timeMs: Long) {
+        downPointers -= id
+        liftedHadPress = releasePress(id)
+        handle(gestures.up(id, dp(xPx), dp(yPx), timeMs))
+        liftedHadPress = false
+    }
 
-    fun onPointerCancel() = handle(gestures.cancel())
+    fun onPointerCancel() {
+        downPointers.clear()
+        releaseAllPresses()
+        handle(gestures.cancel())
+    }
+
+    /** With the system's animations off, taps answer with the ring over the map instead. */
+    private val surfaceFeedback: Boolean get() = !reducedMotion
+
+    /** Pressed as the finger lands on a point: a hit query alone, the tap's own still runs on lifting. */
+    private fun startPress(pointer: Long, x: Double, y: Double) {
+        if (!surfaceFeedback) return
+        val t = rendered ?: return
+        val hit = hitTest(t.worldX(x), t.worldY(y), data.points, data.labels, TOUCH_HIT_SLOP_DP / t.scale) ?: return
+        val shape = hit.shape
+        val halfExtent = min(hypot(shape.bx - shape.ax, shape.by - shape.ay) / 2 + shape.r, shape.r * 2) * t.scale
+        val id = impulseIds++
+        impulses = impulses + ImpulseState.Press(id, x, y, pressRadius(halfExtent))
+        pressByPointer[pointer] = id
+        pressStarts[pointer] = x to y
+        invalidate()
+    }
+
+    /** Whether [pointer] had a press. */
+    private fun releasePress(pointer: Long): Boolean {
+        pressStarts.remove(pointer)
+        val id = pressByPointer.remove(pointer) ?: return false
+        impulses = impulses.map { if (it is ImpulseState.Press && it.id == id) it.copy(released = true) else it }
+        invalidate()
+        return true
+    }
+
+    private fun releaseAllPresses() {
+        pressByPointer.keys.toList().forEach(::releasePress)
+    }
 
     /** Waits until the map has something to draw. */
     suspend fun awaitInvalidation() {
@@ -362,9 +433,16 @@ class MapController(
         rendered = next
         zoomedIn.value = next.scale > view.minScale * ZOOMED_IN_FACTOR
 
+        // Stepped while live, plus one frame after the last ends so it draws flat.
+        if (impulses.isNotEmpty()) {
+            val nowMs = frameNanos / 1e6
+            impulses = stepImpulses(impulses, nowMs, dtMs)
+            surfaceImpulses = surfaceFrame(impulses, nowMs)
+        }
+
         val moving = flight != null || fling != null || target?.let { !settled(next, it) } == true ||
             spotlight?.isAnimating == true || isolate?.isAnimating == true ||
-            routeRamp.isAnimating || dimRamp.isAnimating
+            routeRamp.isAnimating || dimRamp.isAnimating || impulses.isNotEmpty()
         val readyPixels = if (rendererReady) draw(next, view) else false
         val more = moving || readyPixels
         snapshotGeneration++
@@ -825,6 +903,9 @@ class MapController(
                 count = count,
                 overlay = overlay(nowMs),
                 complete = !plan.needsPreview && plan.draws.isNotEmpty(),
+                impulses = packImpulses(),
+                impulseCount = min(surfaceImpulses.size, MAX_IMPULSES),
+                dpr = density,
             ),
         )
         return plan.hasReadyPixels
@@ -973,7 +1054,30 @@ class MapController(
      */
     private fun ripple(x: Double, y: Double) {
         onTap()
-        tapRipples.value = (tapRipples.value + TapRipple(rippleIds++, (x * density).toFloat(), (y * density).toFloat())).takeLast(MAX_RIPPLES)
+        // A tap on a point already pressed; an empty one ripples, in the surface or the ring without it.
+        if (liftedHadPress) return
+        if (surfaceFeedback) {
+            impulses = impulses + ImpulseState.Ripple(impulseIds++, x, y, start = SystemClock.uptimeMillis().toDouble())
+            invalidate()
+        } else {
+            tapRipples.value = (tapRipples.value + TapRipple(rippleIds++, (x * density).toFloat(), (y * density).toFloat())).takeLast(MAX_RIPPLES)
+        }
+    }
+
+    /** This frame's impulses as [MapNative.draw] reads them: surface pixels, y down. */
+    private fun packImpulses(): FloatArray {
+        if (surfaceImpulses.isEmpty()) return NO_IMPULSES
+        val count = min(surfaceImpulses.size, MAX_IMPULSES)
+        val out = FloatArray(count * MapNative.IMPULSE_STRIDE)
+        surfaceImpulses.takeLast(count).forEachIndexed { i, impulse ->
+            val at = i * MapNative.IMPULSE_STRIDE
+            out[at] = (impulse.x * density).toFloat()
+            out[at + 1] = (impulse.y * density).toFloat()
+            out[at + 2] = (impulse.radius * density).toFloat()
+            out[at + 3] = impulse.amount.toFloat()
+            out[at + 4] = if (impulse.kind == SurfaceImpulse.Kind.PRESS) 1f else 0f
+        }
+        return out
     }
 
     private fun tap(t: Transform, x: Double, y: Double) {
@@ -1035,6 +1139,8 @@ class MapController(
     }
 
     internal companion object {
+        private val NO_IMPULSES = FloatArray(0)
+
 
         /** A stand-in for a quarter-second morph needn't be sharp. */
         const val SNAPSHOT_DOWNSCALE = 2.0

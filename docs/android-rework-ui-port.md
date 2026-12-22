@@ -346,7 +346,8 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
     corner lift and knock, the chip's morph into the sheet and back.
   - **P7c · Home ↔ map transitions (done):** the card thumbnail, the zoom in from the card,
     the shrink back into it, and the skeleton draw. Perf on the S23 still to look at (P7e).
-  - **P7d · Map surface (Vulkan):** the tap ripple and the cloth press.
+  - **P7d · Map surface (Vulkan) (done, emulator-checked; S23 feel in P7e):** the tap ripple
+    and the cloth press.
   - **P7e · Feel pass:** all of P7 on the S23 next to the web; then P7 is done.
 
 - **P7a outcome (done, checked on the S23):** the station, line and hub sheets float their
@@ -410,6 +411,15 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
     `orderStations` and drawn by `MapSkeletonCanvas` with the web's draw, settle and fade
     timings, on the first opening without a frame and on direct openings.
   - Ported tests: `MapMorphCameraTest`, `MapSkeletonTest`.
+- **P7d outcome (done, checked on the Pixel 10 emulator; the S23 feel is P7e's):**
+  - `MapSurfaceImpulse.kt` is `map-surface-impulse.ts` 1:1 (springs, `pressRadius`,
+    `surfaceFrame`, four at most), with `MapSurfaceImpulseTest` ported.
+  - The renderer draws the frame into a per-slot offscreen scene only while an impulse is live
+    and warps it onto the window with `surface.frag`, the web's `SURFACE_FS` with y flipped
+    (centres in y-down pixels, light from (-1, -1)). The scene is let go the first frame after.
+  - `MapController`: a finger landing on a station, a name or a hub presses (sized from the
+    shape hit, `MapHit.shape`); lifting, a drag past 8 dp or a second finger lets go. A tap on
+    empty map ripples. A tap that pressed doesn't ripple.
 
 ### P8 · Sweep
 
@@ -591,7 +601,8 @@ decision here.
 57. **Map wash not drawn (P7a).** The web multiplies a line wash over the
     map (`MapWash`, mix-blend-multiply at 0.15). The map is a Vulkan
     `SurfaceView`, which Compose cannot blend over; it waits for P7d's
-    surface pass.
+    surface pass. *Still open after P7d: the surface pass draws only while a
+    tap is live, so the wash would need it on every frame.*
 58. **Sheet physics stay Android's (P7a).** The floating sheet keeps
     `MapSheetState`'s drag and settle (Material's 125 dp/s flick and
     56 dp commit, a critically damped spring), as before the rework. The
@@ -680,3 +691,7 @@ decision here.
     2 px border and clips the icon's circle inside the border. Android pads
     16 dp from the outer edge and clips at the edge. The face drawn over the
     zoom is the card's own, so the two still match each other.
+82. **The ring stays for reduced motion (P7d).** The plan said the Compose
+    `TapRipples` ring goes. The web keeps its DOM ripple when
+    `prefers-reduced-motion` is on, so Android keeps the ring when the
+    system's animations are off, and draws the surface impulses otherwise.
