@@ -84,7 +84,7 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
     }
   }
   const shownBlocks = showPast ? blocks : blocks.slice(pastHours)
-  const { primary, marks } = destinationMarks(group.rows)
+  const { primary, marks } = destinationMarks(group.rows, group.name)
   const nextInk = getForegroundColor(group.lineColor) === 'LIGHT' ? 'text-white' : 'text-slate-900'
   const panelId = `timetable-panel-${group.key}`
 
