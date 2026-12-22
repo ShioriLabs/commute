@@ -436,7 +436,13 @@ class MapController(
     fun setRoute(legs: List<RouteLeg>, fromId: String?, toId: String?, progress: RideProgress? = null) {
         // A running trip's every move redraws only the rider, not the route under them.
         val ask = Triple(legs, fromId, toId)
-        val model = if (ask == builtFor) route else buildRouteOverlayModel(legs, fromId, toId, data.points, ::lineColor, corridors, linePaths, connectors)
+        val model = when {
+            ask == builtFor -> route
+            // Pins at most: the corridors and line paths, slow to prepare, are only for legs. Every
+            // opening clears a route, and preparing them held up the zoom out of home's card.
+            legs.isEmpty() -> buildRouteOverlayModel(legs, fromId, toId, data.points, ::lineColor)
+            else -> buildRouteOverlayModel(legs, fromId, toId, data.points, ::lineColor, corridors, linePaths, connectors)
+        }
         builtFor = ask
         val now = SystemClock.uptimeMillis()
         route = model
