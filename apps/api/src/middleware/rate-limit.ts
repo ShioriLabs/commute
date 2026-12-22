@@ -9,9 +9,8 @@ import type { Bindings } from 'app'
  * no credentials, so there is no account to meter and no one to bill; the only
  * thing worth stopping is a client hammering the origin hard enough to cost us
  * real money. Everything gentler than that is handled by cache headers
- * (middleware/cache-control.ts), which is the lever that actually reduces load
- * — a well-behaved client revalidating with If-None-Match never reaches here
- * in a state that matters.
+ * (middleware/cache-control.ts), which is the lever that actually reduces load:
+ * an edge cache hit never runs this worker, so it is never counted here.
  *
  * Design notes, and why the obvious choices were not taken:
  *
