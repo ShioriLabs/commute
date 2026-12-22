@@ -6,7 +6,7 @@
 export const TJ_STOP_FOLD: Record<string, string> = {
   H00277P: 'H00278P', // Harmoni Arah Utara -> Harmoni
   H00279P: 'H00280P', // Sawah Besar Arah Utara -> Sawah Besar
-  H00282P: 'H00281P', // Mangga Besar Arah Selatan -> Mangga Besar
+  H00282P: 'H00281P' // Mangga Besar Arah Selatan -> Mangga Besar
 }
 
 /*
@@ -14,6 +14,6 @@ export const TJ_STOP_FOLD: Record<string, string> = {
  * recoloured 7 and 7F brown (#914900); both posters print pink.
  */
 export const TJ_COLOR_OVERRIDES: Record<string, string> = {
-  7: 'E2285A',
-  '7F': 'E2285A',
+  '7': 'E2285A',
+  '7F': 'E2285A'
 }

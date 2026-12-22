@@ -842,9 +842,9 @@ describe('journeyArrivalS', () => {
 
   it('reports the last ride leg\'s arrival when every ride is timed', () => {
     const timings = [
-      { departureS: at(6), arrivalS: at(6, 9), stopsS: [at(6), at(6, 9)], tripId: 'a' },
+      { lineCode: 'M', departureS: at(6), arrivalS: at(6, 9), stopsS: [at(6), at(6, 9)], tripId: 'a' },
       null,
-      { departureS: at(6, 20), arrivalS: at(6, 40), stopsS: [at(6, 20), at(6, 40)], tripId: 'b' }
+      { lineCode: 'C', departureS: at(6, 20), arrivalS: at(6, 40), stopsS: [at(6, 20), at(6, 40)], tripId: 'b' }
     ]
     expect(journeyArrivalS(legs, timings)).toBe(at(6, 40))
   })
@@ -854,7 +854,7 @@ describe('journeyArrivalS', () => {
    * certain than the legs it came from.
    */
   it('reports nothing when any ride leg is untimed', () => {
-    const timings = [{ departureS: at(6), arrivalS: at(6, 9), stopsS: [at(6), at(6, 9)], tripId: 'a' }, null, null]
+    const timings = [{ lineCode: 'M', departureS: at(6), arrivalS: at(6, 9), stopsS: [at(6), at(6, 9)], tripId: 'a' }, null, null]
     expect(journeyArrivalS(legs, timings)).toBeNull()
   })
 })

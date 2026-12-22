@@ -38,7 +38,7 @@ describe('chunkArray', () => {
     const a = { id: 1 }
     const b = { id: 2 }
     const [chunk] = chunkArray([a, b], 2)
-    expect(chunk[0]).toBe(a)
-    expect(chunk[1]).toBe(b)
+    expect(chunk![0]).toBe(a)
+    expect(chunk![1]).toBe(b)
   })
 })

@@ -193,8 +193,8 @@ function collectTermini(): Set<string> {
   const termini = new Set<string>()
   const add = (operator: string, stops: { station: string }[]) => {
     if (stops.length === 0) return
-    termini.add(`${operator}-${stops[0].station}`)
-    termini.add(`${operator}-${stops[stops.length - 1].station}`)
+    termini.add(`${operator}-${stops[0]!.station}`)
+    termini.add(`${operator}-${stops[stops.length - 1]!.station}`)
   }
   for (const line of TOPOLOGY) {
     if (line.operator === 'TJ') continue
@@ -209,7 +209,7 @@ const median = (values: number[]): number => {
   if (values.length === 0) return 0
   const sorted = [...values].sort((a, b) => a - b)
   const mid = Math.floor(sorted.length / 2)
-  return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid]
+  return sorted.length % 2 === 0 ? (sorted[mid - 1]! + sorted[mid]!) / 2 : sorted[mid]!
 }
 
 function main() {

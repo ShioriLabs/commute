@@ -53,11 +53,11 @@ describe('stationScore', () => {
       .sort((a, b) => anchorDemand(b.anchor) - anchorDemand(a.anchor))
 
     for (let i = 1; i < ranked.length; i++) {
-      expect(ranked[i - 1].score).toBeGreaterThanOrEqual(ranked[i].score)
+      expect(ranked[i - 1]!.score).toBeGreaterThanOrEqual(ranked[i]!.score)
     }
     // Tanah Abang carries the largest measured figure on the network.
-    expect(ranked[0].anchor.stationId).toBe('KCI-THB')
-    expect(ranked[0].score).toBe(STATION_SCORE_MAX)
+    expect(ranked[0]!.anchor.stationId).toBe('KCI-THB')
+    expect(ranked[0]!.score).toBe(STATION_SCORE_MAX)
   })
 
   it('ranks a terminus above a quieter through station on another operator', () => {

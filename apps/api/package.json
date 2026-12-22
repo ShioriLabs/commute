@@ -6,6 +6,7 @@
     "dev": "wrangler dev",
     "test": "pnpm --filter @commute/tsundere build && vitest run",
     "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
     "coverage": "vitest run --coverage",
     "lint": "eslint",
     "lint:fix": "eslint --fix",
