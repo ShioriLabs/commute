@@ -106,6 +106,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -1599,6 +1600,16 @@ private fun MapSurface(controller: MapController, viewModel: MapViewModel, data:
         }
     }
     val ready = mounted && (showing || waitedEnough)
+    // The SurfaceView gets its size in the layout of the frame it's added in, after that frame's
+    // pre-draw has passed it by, and only a later frame makes its surface. Over a still stand-in, as
+    // a kept renderer's map is, nothing else asks for one: the map waited out STAND_IN_MAX_WAIT_MS.
+    val hostView = LocalView.current
+    LaunchedEffect(mounted) {
+        if (mounted) {
+            withFrameNanos { }
+            hostView.invalidate()
+        }
+    }
 
     // The web's draw: held through the zoom, drawn once landed, the rest of it run quickly once the
     // map is ready, then faded. Only on the opening the zoom says draws it.
