@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildBuffers } from '../gl/buffers'
 import { cutAtNodes, dashes } from '../layout/sections'
-import { addLink, addStation, drawLine, setBesideAt, setNumber, setOneWay, setSection, setSkips, updateLine, updateStation } from '../model/edit'
+import { addLink, addStation, drawLine, moveNode, setBesideAt, setNumber, setOneWay, setSection, setSkips, updateLine, updateStation } from '../model/edit'
 import { emptyMap } from '../model/types'
 import { createObstacles } from '../layout/obstacles'
 import { mapOf, type Spec } from '../test-map'
@@ -224,4 +224,19 @@ describe('track styles', () => {
     const roomy = stops(8)
     for (const { at } of roomy) expect(Math.floor(at.x / 400)).toBe(Math.floor((at.x + textWidth('6 6A 6B 6V', 'narrow-bold', 34)) / 400))
   })
+})
+
+it('keeps the layout when only a name changes, and nothing else', () => {
+  const { doc, id } = addStation(CROSS, { x: 700, y: 0 })
+  const before = layoutMap(doc)
+  expect(layoutMap(updateStation(doc, id, { name: 'New' }))).toBe(before)
+  for (const change of [{ closed: true }, { planned: true }]) {
+    const changed = layoutMap(updateStation(doc, id, change))
+    expect(changed).not.toBe(before)
+    expect(changed.markers.find(m => m.node === id)).toMatchObject(change)
+  }
+  layoutMap(doc)
+  expect(layoutMap(moveNode(doc, id, { x: 750, y: 0 })).spots.get(id)![0].at.x).toBeCloseTo(750)
+  layoutMap(doc)
+  expect(layoutMap(setSkips(doc, doc.lines[0].id, id, true)).markers.some(m => m.node === id)).toBe(false)
 })

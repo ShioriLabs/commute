@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  addCorner, addLink, addStation, areaOutline, boxBetween, BRT_MARKER, buildScene, closeOutline, drawArea, drawIcon, drawText, edgeOf, findCrossings, fit, GRID, hitTest, iconRect, INK, isRail, isStrip, LINE, LINK_WIDTH,
+  addCorner, addLink, addStation, areaOutline, boxBetween, BRT_MARKER, closeOutline, drawArea, drawIcon, drawText, edgeOf, fit, GRID, hitTest, iconRect, INK, isRail, isStrip, LINE, LINK_WIDTH,
   markerRings, moveCorner, moveDecor, moveNode, openRenderer, placeLabels, RAIL_MARKER, stationsAlong, toWorld, trackEdge, trackFill, wheelFactor, WHITE, zoomAt,
   type Area, type Camera, type DecorRef, type DraftPoint, type Hit, type MapDoc, type Point, type Rect, type Renderer, type Scene, type Shape, type Size
 } from '@commute/bunmo-renderer/editor'
 import { dismissSplash } from '../splash'
 import Hints from './hints'
-import { addDraftPoint, addOutlinePoint, edit, finishDraft, PLACEHOLDER, putBox, putDecor, routeTo, set, shownDoc, useEditor, type EditorState, type Selection } from './store'
+import { addDraftPoint, addOutlinePoint, canDrag, crossingsOf, edit, finishDraft, PLACEHOLDER, putBox, putDecor, routeTo, sceneOf, set, shownDoc, useEditor, type EditorState, type Selection } from './store'
 
 const ACCENT = '#2F7BF6'
 const GLOW = '#A9CBFF'
@@ -135,7 +135,8 @@ function stationSpot(doc: MapDoc, hit: Hit | null, p: Point): { at: Point, taken
 }
 
 type Drag =
-  | { kind: 'pan', from: Point, camera: Camera, moved: boolean, click: boolean }
+  /** `click` is what gets selected if it turns out not to be a drag. */
+  | { kind: 'pan', from: Point, camera: Camera, moved: boolean, click?: { hit: Hit | null } }
   | { kind: 'node', id: string, from: Point, base: MapDoc, at: Point, start: Point, moved: boolean }
   /** An area, text or icon; or, with `corner`, one corner of an area. */
   | { kind: 'decor', ref: DecorRef, corner?: number, from: Point, base: MapDoc, at: Point, start: Point, moved: boolean }
@@ -145,8 +146,8 @@ type Drag =
 export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<CanvasHandle | null> }) {
   const state = useEditor()
   const doc = shownDoc(state)
-  const scene = useMemo(() => buildScene(doc), [doc])
-  const crossings = useMemo(() => findCrossings(doc, scene), [doc, scene])
+  const scene = useMemo(() => sceneOf(doc), [doc])
+  const crossings = useMemo(() => crossingsOf(doc), [doc])
   const canvas = useRef<HTMLCanvasElement>(null)
   const [renderer, setRenderer] = useState<Renderer | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
@@ -318,7 +319,7 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
     const at = local(e)
     const p = toWorld(view, size, at)
     if (e.button !== 0 || space) {
-      drag.current = { kind: 'pan', from: at, camera: view, moved: false, click: false }
+      drag.current = { kind: 'pan', from: at, camera: view, moved: false }
       setPanning(true)
       return
     }
@@ -369,15 +370,18 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
       drag.current = { kind: 'decor', ref: { kind: 'area', id: area.id }, corner, from: p, base: middle ? addCorner(doc, area.id, grabbed.corner, start) : doc, at: start, start, moved: false }
       return
     }
+    if (!canDrag(doc, selection, hit)) {
+      drag.current = { kind: 'pan', from: at, camera: view, moved: false, click: { hit } }
+      return
+    }
     set({ selection: hit })
-    if (hit?.kind === 'text' || hit?.kind === 'icon' || (hit?.kind === 'area' && hit.id === area?.id)) {
-      // An area only moves once selected. They can be huge, and dragging one is usually meant to pan.
+    if (hit?.kind === 'text' || hit?.kind === 'icon' || hit?.kind === 'area') {
       const start = hit.kind === 'area' ? area!.points[0] : (hit.kind === 'text' ? doc.texts : doc.icons).find(i => i.id === hit.id)!
       drag.current = { kind: 'decor', ref: hit, from: p, base: doc, at: start, start, moved: false }
     } else if (hit?.kind === 'node') {
       const start = doc.nodes[hit.id]
       drag.current = { kind: 'node', id: hit.id, from: p, base: doc, at: start, start, moved: false }
-    } else drag.current = { kind: 'pan', from: at, camera: view, moved: false, click: true }
+    }
   }
 
   function move(e: React.PointerEvent) {
@@ -426,6 +430,7 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
       putBox(d.start, snap(p))
       return
     }
+    if (d?.kind === 'pan' && d.click && !d.moved) set({ selection: d.click.hit })
     if ((d?.kind !== 'node' && d?.kind !== 'decor') || !d.moved) return
     if (d.at.x === d.start.x && d.at.y === d.start.y) {
       set({ preview: null })
@@ -446,7 +451,7 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
     set({ preview: null })
   }
 
-  const cursorStyle = panning ? 'grabbing' : space ? 'grab' : tool === 'select' ? (hover?.hit ? 'pointer' : 'default') : 'crosshair'
+  const cursorStyle = panning ? 'grabbing' : space ? 'grab' : tool === 'select' ? (grabbable || canDrag(doc, state.selection, hover?.hit ?? null) ? 'move' : hover?.hit ? 'pointer' : 'default') : 'crosshair'
   return (
     <div className="absolute inset-0">
       <canvas

@@ -77,11 +77,19 @@ export function buildBuffers(shapes: Shape[]): SceneBuffers {
     else out.batches.push({ kind, first, count })
   }
   const capsule = (ax: number, ay: number, bx: number, by: number, outer: number, inner: number, color: number[]) => {
-    out.shapes.quad.set(CORNERS, si * 8)
+    // Runs for every piece of the map on every edit, so nothing here allocates.
+    const { quad, axis, radii } = out.shapes
+    quad.set(CORNERS, si * 8)
     for (let v = 0; v < 4; v++) {
-      out.shapes.axis.set([ax, ay, bx, by], si * 16 + v * 4)
-      out.shapes.radii.set([outer, inner], si * 8 + v * 2)
-      out.shapes.color.set(color, si * 16 + v * 4)
+      const i = si * 16 + v * 4
+      const j = si * 8 + v * 2
+      axis[i] = ax
+      axis[i + 1] = ay
+      axis[i + 2] = bx
+      axis[i + 3] = by
+      radii[j] = outer
+      radii[j + 1] = inner
+      out.shapes.color.set(color, i)
     }
     si++
   }
@@ -173,6 +181,13 @@ export function buildBuffers(shapes: Shape[]): SceneBuffers {
 
 export function quadIndices(count: number): Uint32Array {
   const out = new Uint32Array(count * 6)
-  for (let i = 0; i < count; i++) out.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3], i * 6)
+  for (let i = 0; i < count; i++) {
+    const at = i * 6
+    const v = i * 4
+    out[at] = v
+    out[at + 1] = out[at + 4] = v + 1
+    out[at + 2] = out[at + 3] = v + 2
+    out[at + 5] = v + 3
+  }
   return out
 }

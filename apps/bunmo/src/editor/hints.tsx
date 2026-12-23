@@ -1,6 +1,6 @@
 import { ArrowsOutCardinalIcon, MouseLeftClickIcon, MouseRightClickIcon, MouseScrollIcon, XIcon, type Icon } from '@phosphor-icons/react'
 import type { DraftPoint, Hit, MapDoc } from '@commute/bunmo-renderer/editor'
-import { isSelectedEnd, lineLabel, set, type EditorState, type Selection } from './store'
+import { canDrag, isSelectedEnd, lineLabel, set, type EditorState, type Selection } from './store'
 import { FLOATING } from './ui'
 
 /** What the pointer is over, or would do. */
@@ -78,7 +78,7 @@ function selecting({ selection }: EditorState, doc: MapDoc, pointer: Pointer | n
   else if (hit?.kind === 'node') {
     const { station } = doc.nodes[hit.id]
     if (!chosen) pointed.push([['click'], station ? `Select ${nameOf(doc, hit.id)}` : 'Select Bend'])
-    pointed.push([['drag'], station ? 'Move Station' : 'Move Bend'])
+    pointed.push(canDrag(doc, selection, hit) ? [['drag'], station ? 'Move Station' : 'Move Bend'] : pan)
   } else if (hit?.kind === 'line') {
     pointed.push([['click'], chosen ? 'Select Stretch' : `Select ${doc.lines.find(l => l.id === hit.id)?.name || 'Line'}`], pan)
   } else if (hit?.kind === 'link') {
@@ -88,7 +88,7 @@ function selecting({ selection }: EditorState, doc: MapDoc, pointer: Pointer | n
     pointed.push(...(chosen ? [[['drag'], 'Move Area']] : [[['click'], 'Select Area'], pan]) as Prompt[])
   } else if (hit) {
     if (!chosen) pointed.push([['click'], `Select ${hit.kind === 'text' ? 'Text' : 'Icon'}`])
-    pointed.push([['drag'], `Move ${hit.kind === 'text' ? 'Text' : 'Icon'}`])
+    pointed.push(chosen ? [['drag'], `Move ${hit.kind === 'text' ? 'Text' : 'Icon'}`] : pan)
   } else pointed.push(pan)
 
   if (!selection) return [...pointed, [['scroll'], 'Zoom'], [['L'], 'Draw Line'], [['A'], 'Add Item']]

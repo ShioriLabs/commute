@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { ArrowDownIcon, ArrowUpIcon, CaretRightIcon, GitBranchIcon, TrashIcon, WarningIcon, XIcon } from '@phosphor-icons/react'
 import {
-  BADGES, buildCorridors, clearTrackOrder, dukuhAtas, familyOf, findCrossings, ICON_LABELS, ICON_NAMES, isClosed, isLoop, isRail, isStrip, joins, layoutMap, mainId, numberStations, PALETTE, restackArea, restackLine, segmentKey, setBadgesAt, setBesideAt, setBranch, setNumber, setOneWay, setSection, setSkips, setTrackOrder, SIDE_VECTOR, stretchAround,
+  BADGES, branchHosts, buildCorridors, clearTrackOrder, dukuhAtas, familyOf, ICON_LABELS, ICON_NAMES, isClosed, isLoop, isRail, isStrip, joins, mainId, numberStations, PALETTE, restackArea, restackLine, segmentKey, setBadgesAt, setBesideAt, setBranch, setNumber, setOneWay, setSection, setSkips, setTrackOrder, SIDE_VECTOR, stretchAround,
   unpinLabels, updateArea, updateIcon, updateLine, updateStation, updateText,
   type Area, type AreaKind, type Badges, type Crossing, type LabelSide, type Line, type LineType, type MapDoc, type MapIcon, type MapText, type SectionStyle, type Sheet, type TextStyle
 } from '@commute/bunmo-renderer/editor'
 import logo from '../assets/bunmo.svg'
 import type { CanvasHandle } from './canvas'
 import { MapGlyph } from './icons'
-import { deleteSelection, edit, lineLabel, replaceMap, set, startBranch, useEditor } from './store'
+import { crossingsOf, deleteSelection, edit, lineLabel, replaceMap, set, startBranch, useEditor } from './store'
 import { BUTTON, Check, Choice, Field, Fields, FLOATING, Hint, INPUT, PRIMARY, Roundel, Section, SMALL, TEXTAREA } from './ui'
 
 const RAIL_TYPES: [LineType, string][] = [['rail', 'Rail'], ['local', 'Local'], ['highspeed', 'HSR']]
@@ -157,8 +157,7 @@ function BranchSection({ doc, line }: { doc: MapDoc, line: Line }) {
   const main = mainId(line)
   const branches = doc.lines.filter(l => l.branchOf === line.id)
   // Only lines it would really stay a branch of.
-  const hosts = doc.lines.filter(l => !l.branchOf && l.id !== line.id
-    && (l.id === main || setBranch(doc, line.id, l.id).lines.some(m => m.id === line.id && m.branchOf === l.id)))
+  const hosts = useMemo(() => branchHosts(doc, line), [doc, line])
   return (
     <Section title="Branches">
       {hosts.length > 0 && (
@@ -596,7 +595,7 @@ export default function Panel({ canvas }: { canvas: React.RefObject<CanvasHandle
   const area = selection?.kind === 'area' ? doc.areas.find(a => a.id === selection.id) : undefined
   const text = selection?.kind === 'text' ? doc.texts.find(t => t.id === selection.id) : undefined
   const icon = selection?.kind === 'icon' ? doc.icons.find(i => i.id === selection.id) : undefined
-  const crossings = useMemo(() => findCrossings(doc, layoutMap(doc)), [doc])
+  const crossings = useMemo(() => crossingsOf(doc), [doc])
   const warnings = (of?: string) => <Crossings doc={doc} crossings={of ? crossings.filter(c => c.line === of || c.node === of) : crossings} canvas={canvas} />
   return (
     <aside key={selection ? JSON.stringify([selection.kind, 'id' in selection && selection.id]) : 'map'} aria-label="Details" className={`${FLOATING} absolute right-3 top-3 grid max-h-[calc(100%-1.5rem)] w-84 content-start gap-6 overflow-y-auto p-5`} style={{ scrollbarWidth: 'thin' }}>

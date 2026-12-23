@@ -3,7 +3,10 @@ import { distanceToSegment } from '../layout/path'
 import { buildScene } from '../scene/build-scene'
 import { at, mapOf } from '../test-map'
 import { joins } from './branches'
-import { addStation, deleteLine, deleteNode, drawLine, moveNode, numberStations, restackLine, setBranch, setTrackOrder, updateLine } from './edit'
+import kaohsiung from '../../fixtures/kaohsiung.json'
+import newYork from '../../fixtures/new-york-ace.json'
+import taichung from '../../fixtures/taichung.json'
+import { branchHosts, addStation, deleteLine, deleteNode, drawLine, moveNode, numberStations, restackLine, setBranch, setTrackOrder, updateLine } from './edit'
 import { parseMap } from './file'
 import type { MapDoc, Point } from './types'
 
@@ -100,4 +103,16 @@ describe('branches', () => {
     expect(restackLine(doc, 'b', 1).lines.map(l => l.id)).toEqual(['c', 'n', 'b'])
     expect(parseMap({ ...doc, lines: doc.lines.map(l => ({ ...l, branchOf: 'gone' })) }).lines.some(l => l.branchOf)).toBe(false)
   })
+})
+
+it('offers the lines a line could really be a branch of', () => {
+  let offered = 0
+  for (const map of [kaohsiung, taichung, newYork].map(parseMap)) {
+    for (const line of map.lines) {
+      const hosts = map.lines.filter(l => !l.branchOf && l.id !== line.id && setBranch(map, line.id, l.id).lines.some(m => m.id === line.id && m.branchOf === l.id))
+      expect(branchHosts(map, line).map(l => l.id)).toEqual(hosts.map(l => l.id))
+      offered += hosts.length
+    }
+  }
+  expect(offered).toBeGreaterThan(5)
 })

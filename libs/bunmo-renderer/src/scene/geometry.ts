@@ -41,7 +41,27 @@ export interface MapGeometry {
   links: { id: string, points: Point[], planned: boolean }[]
 }
 
+let last: { doc: MapDoc, geometry: MapGeometry } | null = null
+
+/** Whether two maps only differ in things that don't move any track or marker, such as names. */
+function sameLayout(a: MapDoc, b: MapDoc): boolean {
+  if (a.lines !== b.lines || a.links !== b.links || a.trackOrders !== b.trackOrders) return false
+  if (a.nodes === b.nodes) return true
+  const ids = Object.keys(a.nodes)
+  return ids.length === Object.keys(b.nodes).length && ids.every((id) => {
+    const [m, n] = [a.nodes[id], b.nodes[id]]
+    return m === n || (!!n && m.x === n.x && m.y === n.y && !m.station === !n.station
+      && m.station?.closed === n.station?.closed && m.station?.planned === n.station?.planned)
+  })
+}
+
+/** Remembers the last map, so maps must be replaced, never changed in place. */
 export function layoutMap(doc: MapDoc): MapGeometry {
+  if (!last || !sameLayout(last.doc, doc)) last = { doc, geometry: layOut(doc) }
+  return last.geometry
+}
+
+function layOut(doc: MapDoc): MapGeometry {
   const corridors = buildCorridors(doc)
   const lines = layoutLines(doc, corridors)
   const markers = placeMarkers(doc, new Map(lines.map(l => [l.id, l])))

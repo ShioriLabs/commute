@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import {
-  addArea, addIcon, addText, bendBetween, boxBetween, closeOutline, deleteCorner, deleteDecor, deleteLine, deleteLink, deleteNode, drawLine, emptyMap, isRail, isStrip, joins, newId, PALETTE, parseMap, placeLabels, startsDiagonal, straighten,
-  type AreaKind, type DraftPoint, type IconName, type Line, type LineType, type MapDoc, type NewLine, type Point, type TextStyle
+  addArea, addIcon, addText, bendBetween, boxBetween, buildScene, closeOutline, deleteCorner, deleteDecor, deleteLine, deleteLink, deleteNode, drawLine, emptyMap, findCrossings, isRail, isStrip, joins, newId, PALETTE, parseMap, placeLabels, startsDiagonal, straighten,
+  type AreaKind, type Crossing, type DraftPoint, type Hit, type IconName, type Line, type LineType, type MapDoc, type NewLine, type Point, type Scene, type TextStyle
 } from '@commute/bunmo-renderer/editor'
 import { begin, commit, redo, undo, type History } from './history'
 
@@ -95,6 +95,21 @@ export function shownDoc(s: EditorState): MapDoc {
   return s.preview ?? s.history.present
 }
 
+/** Remembers answers, so the canvas and the panel don't both work them out. */
+function remembered<K extends object, T>(known: WeakMap<K, T>, key: K, work: () => T): T {
+  if (!known.has(key)) known.set(key, work())
+  return known.get(key)!
+}
+
+const scenes = new WeakMap<MapDoc, Scene>()
+const crossed = new WeakMap<Scene['lines'], Crossing[]>()
+export const sceneOf = (doc: MapDoc) => remembered(scenes, doc, () => buildScene(doc))
+/** By where the track lies, which a new name doesn't change. */
+export function crossingsOf(doc: MapDoc) {
+  const scene = sceneOf(doc)
+  return remembered(crossed, scene.lines, () => findCrossings(doc, scene))
+}
+
 export function set(change: Partial<EditorState>) {
   const before = state.history.present
   state = { ...state, ...change }
@@ -113,6 +128,13 @@ export function save() {
   } catch {
     set({ notice: 'Autosave stopped because the browser is out of space, so save the map to a file' })
   }
+}
+
+/** Whether a drag moves this instead of the map: only once it's selected, or is a bend of the selected line. */
+export function canDrag(doc: MapDoc, s: Selection | null, hit: Hit | null): boolean {
+  if (!s || !hit || hit.kind === 'line' || hit.kind === 'link') return false
+  if (s.kind === 'line') return hit.kind === 'node' && !doc.nodes[hit.id].station && !!doc.lines.find(l => l.id === s.id)?.path.includes(hit.id)
+  return s.kind === hit.kind && s.id === hit.id
 }
 
 function stillThere(doc: MapDoc, s: Selection | null): Selection | null {

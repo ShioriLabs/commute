@@ -55,7 +55,7 @@ Press A for the Add menu.
 - **Connection areas:** drag a box with its edges on the stations that connect by walking outside. The border should run through their dots.
 - **Text and icons:** click where they go. They move in half grid steps, and station names keep clear of them.
 
-An area has to be selected before it can be dragged, so panning over a big one doesn't move it.
+Click anything to select it before you drag it. Until then, dragging pans the map, so nothing moves by accident. With a line selected, its bends can be dragged right away.
 
 ### Title and legend
 
@@ -74,7 +74,7 @@ With nothing selected, turn on **Show Title and Legend** in the side panel. The 
 | Ctrl+Z / Ctrl+Shift+Z | Undo / redo |
 | Ctrl+S | Save the map file |
 | Scroll, + / - | Zoom |
-| Space+drag, or drag empty space with Select | Pan |
+| Space+drag, or drag anything that isn't selected with Select | Pan |
 | 0 / G | Fit the map / show or hide the grid |
 
 ## Saving and exporting

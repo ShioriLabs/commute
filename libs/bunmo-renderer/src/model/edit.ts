@@ -392,6 +392,19 @@ export function setBranch(doc: MapDoc, id: string, of: string | null): MapDoc {
   return normalize(next)
 }
 
+/** The lines this one could be a branch of. Tries only the lines involved, because trying `setBranch` on a big map is slow. */
+export function branchHosts(doc: MapDoc, line: Line): Line[] {
+  const own = line.branchOf ? [line] : familyOf(doc, line)
+  return doc.lines.filter((host) => {
+    if (host.branchOf || host.id === line.id) return false
+    const lines = doc.lines
+      .filter(l => own.includes(l) || mainId(l) === host.id)
+      .map(l => own.includes(l) ? { ...l, branchOf: host.id } : { ...l })
+    tieBranches({ ...doc, lines })
+    return lines.some(l => l.id === line.id && l.branchOf === host.id && l.path.length > 1)
+  })
+}
+
 export function updateStation(doc: MapDoc, id: string, change: { name?: string, label?: LabelSide, ref?: string, closed?: boolean, planned?: boolean }): MapDoc {
   const node = doc.nodes[id]
   if (!node?.station) return doc

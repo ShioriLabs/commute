@@ -1,4 +1,4 @@
-import { dist, distanceToSegment } from '../layout/path'
+import { distanceToSegment } from '../layout/path'
 import { mainId } from '../model/branches'
 import { isRail, type MapDoc } from '../model/types'
 import type { MapGeometry, Marker } from './geometry'
@@ -23,9 +23,16 @@ export function findCrossings(doc: MapDoc, { lines, markers }: Pick<MapGeometry,
     const crossed = markers.filter((m) => {
       if (stops.has(m.node) || mainId(m.line) === mainId(line)) return false
       const reach = (isRail(m.line.type) ? RAIL_MARKER.outer : BRT_MARKER.outer) + LINE[line.type].width / 2 - BRUSH
-      return points.some((p, i) => i > 0
-        && dist(m.at, p) < reach + dist(points[i - 1], p)
-        && distanceToSegment(m.at, points[i - 1], p).distance < reach)
+      const { x, y } = m.at
+      for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1]
+        const b = points[i]
+        // Most track is nowhere near, and this is far quicker than measuring.
+        if ((a.x < x - reach && b.x < x - reach) || (a.x > x + reach && b.x > x + reach)) continue
+        if ((a.y < y - reach && b.y < y - reach) || (a.y > y + reach && b.y > y + reach)) continue
+        if (distanceToSegment(m.at, a, b).distance < reach) return true
+      }
+      return false
     })
     return [...Map.groupBy(crossed, m => m.node)].map(([node, markers]) => ({ line: line.id, node, markers }))
   })
