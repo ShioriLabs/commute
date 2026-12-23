@@ -9,6 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "build:glyph-atlas": "tsx scripts/build-glyph-atlas.ts",
+    "build:icons": "tsx scripts/build-icons.ts",
     "test": "vitest run",
     "typecheck": "tsc",
     "lint": "eslint",
@@ -17,6 +18,7 @@
   "license": "MIT",
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
+    "earcut": "3.2.5",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "twgl.js": "^7.0.0"

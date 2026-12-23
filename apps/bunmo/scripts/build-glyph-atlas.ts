@@ -24,8 +24,10 @@ const LATIN = range(0xA1, 0xFF).replace('\u00AD', '') + range(0x100, 0x17F) + '\
 
 const FONTS = [
   { name: 'narrow', file: 'PT_Sans-Narrow-Web-Regular.ttf', charset: ASCII + LATIN },
-  { name: 'narrow-bold', file: 'PT_Sans-Narrow-Web-Bold.ttf', charset: ASCII },
-  { name: 'bold', file: 'PT_Sans-Web-Bold.ttf', charset: ASCII }
+  { name: 'narrow-bold', file: 'PT_Sans-Narrow-Web-Bold.ttf', charset: ASCII + LATIN },
+  { name: 'bold', file: 'PT_Sans-Web-Bold.ttf', charset: ASCII },
+  { name: 'italic', file: 'PT_Sans-Web-Italic.ttf', charset: ASCII + LATIN },
+  { name: 'bold-italic', file: 'PT_Sans-Web-BoldItalic.ttf', charset: ASCII + LATIN }
 ]
 
 interface BMFont {

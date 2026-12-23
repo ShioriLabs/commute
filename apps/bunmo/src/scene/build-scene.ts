@@ -1,124 +1,139 @@
-import { buildCorridors, type Corridors } from '../layout/corridors'
-import { layoutLines, type LineLayout } from '../layout/offsets'
-import { layoutLabel, type Box } from '../layout/labels'
-import { add, dist, dot, roundCorner, sub, unit } from '../layout/path'
-import { bendBetween } from '../model/edit'
-import type { Line, MapDoc, Point } from '../model/types'
-import { BAND, BRT_BADGE, BRT_MARKER, HALO, INK, LINE, LINK_RADIUS, LINK_WIDTH, LOOSE_MARKER, MARKER_TEXT, RAIL_BADGE, RAIL_MARKER, WHITE } from './style'
+import { layoutLabel } from '../layout/labels'
+import { placeBeside } from '../layout/beside'
+import { createObstacles, type Rect } from '../layout/obstacles'
+import { cutAtNodes, dashes } from '../layout/sections'
+import type { LineLayout } from '../layout/offsets'
+import { add, dist, dot, sub, unit } from '../layout/path'
+import { segmentKey, type Line, type MapDoc, type Point, type TextStyle } from '../model/types'
+import { areaOutline, drawArea, drawIcon, drawText, layoutMapText } from './decor'
+import { addTrack, layoutMap, placeBadges, plannedAt, type MapGeometry, type Marker, type PlacedBadge } from './geometry'
+import { ARROW_MARKER, BAND, BESIDE, BRT_BADGE, BRT_MARKER, EXPRESS, HALO, INK, LINE, LINK_WIDTH, LOOSE_MARKER, MARKER_TEXT, PLANNED, RAIL_BADGE, RAIL_MARKER, WHITE } from './style'
 import { CAP_HEIGHT, textWidth, type FontName } from './text'
-
-const SHARED_SPOT_SHIFT = 40
 
 /** Everything the renderer draws, in painting order. */
 export type Shape =
-  | { kind: 'stroke', points: Point[], width: number, color: string }
+  /** Round ends, or square ones when `flat`. */
+  | { kind: 'stroke', points: Point[], width: number, color: string, flat?: boolean }
+  /** A polygon grown by `radius`, which also rounds its corners. */
+  | { kind: 'fill', points: Point[], holes?: Point[][], radius: number, color: string }
   /** A disc, or a ring when `inner` is above zero. */
   | { kind: 'disc', at: Point, radius: number, inner: number, color: string }
-  | { kind: 'text', at: Point, text: string, font: FontName, size: number, color: string, halo: number }
+  /** `at` is the left end of the baseline; `angle` turns the text around it. */
+  | { kind: 'text', at: Point, text: string, font: FontName, size: number, color: string, halo: number, angle?: number }
 
-export interface Marker { node: string, line: Line, at: Point, direction: Point }
-
-export interface Scene {
+export interface Scene extends MapGeometry {
   shapes: Shape[]
-  corridors: Corridors
-  lines: LineLayout[]
-  markers: Marker[]
-  /** Stations no line stops at. */
-  loose: { node: string, at: Point }[]
-  labels: { node: string, box: Box }[]
-  links: { id: string, points: Point[] }[]
+  /** How many of the first shapes lie under the editor's grid. */
+  ground: number
+  labels: { node: string, rect: Rect }[]
+  areas: { id: string, outline: Point[] }[]
+  texts: { id: string, rect: Rect }[]
   bounds: { minX: number, minY: number, maxX: number, maxY: number } | null
 }
 
 export function buildScene(doc: MapDoc): Scene {
-  const corridors = buildCorridors(doc)
-  const lines = layoutLines(doc, corridors)
+  const geometry = layoutMap(doc)
+  const { corridors, lines, markers, byNode, loose, spots, links } = geometry
   const byId = new Map(lines.map(l => [l.id, l]))
   const shapes: Shape[] = []
 
+  const areas = doc.areas.map(area => ({ id: area.id, outline: areaOutline(area) }))
+  for (const over of [false, true]) {
+    doc.areas.forEach((area, i) => {
+      if ((area.kind === 'connection') === over) shapes.push(...drawArea(area, areas[i].outline))
+    })
+  }
+  const ground = shapes.length
+  const underTrack = (style: TextStyle) => style === 'district' || style === 'water'
+  for (const t of doc.texts) if (underTrack(t.style)) shapes.push(...drawText(t))
+
+  const runs = new Map(doc.lines.map(l => [l.id, runsOf(l, byId.get(l.id)!)]))
+  for (const line of doc.lines) {
+    for (const run of runs.get(line.id)!) {
+      if (run.style !== 'planned') continue
+      for (const points of dashes(run.points, PLANNED.on, PLANNED.off)) {
+        shapes.push({ kind: 'stroke', points, width: LINE[line.type].width, color: pale(line.color), flat: true })
+      }
+    }
+  }
+  for (const marker of markers) if (marker.planned) shapes.push(...drawMarker(marker))
   for (const type of ['brt', 'rail'] as const) {
     for (const line of doc.lines) {
       if (line.type !== type) continue
-      const { points } = byId.get(line.id)!
-      // Outline then colour, line by line: a crossing line cuts the ones below.
-      shapes.push({ kind: 'stroke', points, width: LINE[type].outline, color: WHITE })
-      shapes.push({ kind: 'stroke', points, width: LINE[type].width, color: line.color })
-    }
-  }
-
-  const markers = placeMarkers(doc, byId)
-  const byNode = Map.groupBy(markers, m => m.node)
-  const stops = new Map(lines.flatMap(l => l.stops).map(s => [s.node, s.at]))
-  const loose = Object.values(doc.nodes)
-    .filter(n => n.station && !byNode.has(n.id))
-    .map(n => ({ node: n.id, at: stops.get(n.id) ?? { x: n.x, y: n.y } }))
-  const spots = new Map<string, { at: Point }[]>(byNode)
-  for (const l of loose) spots.set(l.node, [l])
-
-  const links: Scene['links'] = []
-  for (const link of doc.links) {
-    const [from, to] = [spots.get(link.a), spots.get(link.b)]
-    if (!from || !to) continue
-    let best = { a: from[0].at, b: to[0].at }
-    for (const m of from) {
-      for (const n of to) if (dist(m.at, n.at) < dist(best.a, best.b)) best = { a: m.at, b: n.at }
-    }
-    const bend = bendBetween(best.a, best.b, false)
-    const points = bend
-      ? [best.a, ...roundCorner(best.a, bend, best.b, Math.min(LINK_RADIUS, Math.min(dist(best.a, bend), dist(bend, best.b)) / Math.tan(Math.PI / 8) / 2)).points, best.b]
-      : [best.a, best.b]
-    links.push({ id: link.id, points })
-    shapes.push({ kind: 'stroke', points, width: LINK_WIDTH, color: INK })
-  }
-  for (const group of byNode.values()) shapes.push(...joinMarkers(group))
-  for (const { at } of loose) shapes.push({ kind: 'disc', at, radius: LOOSE_MARKER.radius, inner: 0, color: LOOSE_MARKER.color })
-  for (const marker of markers) shapes.push(...drawMarker(marker))
-
-  const labels: Scene['labels'] = []
-  const boxes: Box[] = []
-  for (const [node, [{ at }]] of spots) {
-    const station = doc.nodes[node].station!
-    const label = layoutLabel(station, byNode.get(node) ?? [], at)
-    if (!label) continue
-    boxes.push(label.box)
-    labels.push({ node, box: label.box })
-    for (const row of label.rows) {
-      shapes.push({ kind: 'text', at: row.at, text: row.text, font: 'narrow', size: label.size, color: INK, halo: HALO })
-    }
-  }
-  shapes.push(...drawBadges(doc, byId, boxes))
-  return { shapes, corridors, lines, markers, loose, labels, links, bounds: boundsOf(shapes) }
-}
-
-/**
- * One marker per stopping line. BRT lines meeting at one spot share a dot; a
- * rail line shifts along its track instead, so its number still shows.
- */
-function placeMarkers(doc: MapDoc, byId: Map<string, LineLayout>): Marker[] {
-  const markers: Marker[] = []
-  // Rail over BRT, later lines over earlier.
-  const lines = [...doc.lines].sort((a, b) => Number(a.type === 'rail') - Number(b.type === 'rail'))
-  for (const line of lines) {
-    const done = new Set<string>()
-    for (const stop of byId.get(line.id)!.stops) {
-      if (done.has(stop.node) || !doc.nodes[stop.node].station || line.skips.includes(stop.node)) continue
-      done.add(stop.node)
-      const here = markers.filter(m => m.node === stop.node)
-      const clear = (p: Point) => here.every(m => dist(m.at, p) > (m.line.type === 'rail' ? 34 : 8))
-      let { at } = stop
-      if (!clear(at)) {
-        const under = here.find(m => dist(m.at, at) < 8)
-        if (under?.line.type === 'brt') markers.splice(markers.indexOf(under), 1)
-        else if (line.type === 'rail') {
-          // Backwards at the end of the line, where there is no track ahead.
-          const last = line.path[line.path.length - 1] === stop.node
-          at = [1, -1, 2, -2].map(k => add(stop.at, stop.direction, k * SHARED_SPOT_SHIFT * (last ? -1 : 1))).find(clear) ?? at
+      for (const { points, style, express } of runs.get(line.id)!) {
+        if (style === 'planned') continue
+        // Outline then colour, line by line: a crossing line cuts the ones below.
+        shapes.push({ kind: 'stroke', points, width: LINE[type].outline, color: WHITE })
+        shapes.push({ kind: 'stroke', points, width: LINE[type].width, color: line.color })
+        for (const stretch of express) {
+          for (const dash of dashes(stretch, EXPRESS.on, EXPRESS.off)) shapes.push({ kind: 'stroke', points: dash, width: EXPRESS.width, color: WHITE, flat: true })
         }
       }
-      markers.push({ node: stop.node, line, at, direction: stop.direction })
     }
   }
-  return markers
+
+  for (const { points } of links) shapes.push({ kind: 'stroke', points, width: LINK_WIDTH, color: INK })
+  for (const group of byNode.values()) shapes.push(...joinMarkers(group.filter(m => !m.planned)))
+  for (const { at } of loose) shapes.push({ kind: 'disc', at, radius: LOOSE_MARKER.radius, inner: 0, color: LOOSE_MARKER.color })
+  for (const marker of markers) if (!marker.planned) shapes.push(...drawMarker(marker))
+
+  const labels: Scene['labels'] = []
+  const names = createObstacles()
+  for (const [node, [{ at }]] of spots) {
+    const station = doc.nodes[node].station!
+    const color = byNode.get(node)?.every(m => m.planned) ? PLANNED.text : INK
+    const label = layoutLabel(station, byNode.get(node) ?? [], at)
+    if (!label) continue
+    names.rect(label.rect)
+    labels.push({ node, rect: label.rect })
+    for (const row of label.rows) {
+      shapes.push({ kind: 'text', at: row.at, text: row.text, font: 'narrow', size: label.size, color, halo: HALO, ...label.angle && { angle: label.angle } })
+    }
+  }
+  const badges = placeBadges(doc, geometry, names)
+  for (const badge of badges) shapes.push(...drawBadge(badge))
+
+  if (doc.lines.some(l => l.beside)) {
+    const obstacles = createObstacles()
+    addTrack(obstacles, geometry, doc)
+    for (const { rect } of labels) obstacles.rect({ ...rect, width: rect.width + 12, height: rect.height + 12 })
+    for (const { at, w, h } of badges) obstacles.rect({ at, along: { x: 1, y: 0 }, width: w + 12, height: h + 12 })
+    for (const { at, angle, text, line } of placeBeside(doc, corridors, obstacles)) {
+      shapes.push({ kind: 'text', at, text, font: 'narrow-bold', size: BESIDE.size, color: line.color, halo: HALO, angle })
+    }
+  }
+  for (const t of doc.texts) if (!underTrack(t.style)) shapes.push(...drawText(t))
+  for (const icon of doc.icons) shapes.push(...drawIcon(icon))
+  const texts = doc.texts.map(t => ({ id: t.id, rect: layoutMapText(t).rect }))
+  return { ...geometry, shapes, ground, labels, areas, texts, bounds: boundsOf(shapes) }
+}
+
+interface Run { style: 'planned' | 'solid', points: Point[], express: Point[][] }
+
+/** A line as stretches drawn in one go, with the express parts of each. */
+function runsOf(line: Line, layout: LineLayout): Run[] {
+  if (!Object.keys(line.sections).length) return [{ style: 'solid', points: layout.points, express: [] }]
+  const styles = line.path.slice(1).map((id, i) => line.sections[segmentKey(line.path[i], id)])
+  const pieces = cutAtNodes(line, layout)
+  const join = (group: Point[][]) => group.flatMap((p, i) => i ? p.slice(1) : p)
+  /** Neighbouring pieces that share a kind. */
+  const grouped = <T>(kind: (i: number) => T) => pieces.reduce<{ kind: T, from: number, to: number }[]>((all, _, i) => {
+    const last = all[all.length - 1]
+    if (last && last.kind === kind(i)) last.to = i + 1
+    else all.push({ kind: kind(i), from: i, to: i + 1 })
+    return all
+  }, [])
+  const express = grouped(i => styles[i] === 'express').filter(g => g.kind)
+  return grouped(i => styles[i] === 'planned').map(({ kind, from, to }) => ({
+    style: kind ? 'planned' : 'solid',
+    points: join(pieces.slice(from, to)),
+    express: kind ? [] : express.filter(g => g.from >= from && g.to <= to).map(g => join(pieces.slice(g.from, g.to)))
+  }))
+}
+
+/** The colour as it looks when faded on white. */
+function pale(color: string): string {
+  return '#' + [1, 3, 5].map(i => Math.round(255 - (255 - parseInt(color.slice(i, i + 2), 16)) * PLANNED.tint).toString(16).padStart(2, '0')).join('')
 }
 
 /** Black bar where rail and BRT share a station, grey band between rail markers. */
@@ -147,91 +162,68 @@ function centred(text: string, at: Point, font: FontName, size: number, color: s
   return { kind: 'text', at: { x: at.x - textWidth(text, font, size) / 2, y: at.y }, text, font, size, color, halo: 0 }
 }
 
-function drawMarker({ line, node, at }: Marker): Shape[] {
+/** A triangle pointing the way the line stops. */
+function arrowMarker(at: Point, forward: Point, color: string): Shape[] {
+  const { width, length, ring } = ARROW_MARKER
+  const [w, l] = [width / 2 - ring, length / 2 - ring]
+  const side = { x: -forward.y, y: forward.x }
+  const corners = [add(add(at, forward, -l), side, w), add(at, forward, l), add(add(at, forward, -l), side, -w)]
+  // The same triangle, moved in by the rounding of the white part.
+  const slope = Math.hypot(w, 2 * l)
+  const inscribed = 2 * w * l * 2 / (2 * slope + 2 * w)
+  const centre = add(at, forward, -l + inscribed)
+  const round = 1.2
+  return [
+    { kind: 'fill', points: corners, radius: ring, color },
+    { kind: 'fill', points: corners.map(c => add(centre, sub(c, centre), 1 - round / inscribed)), radius: round, color: WHITE }
+  ]
+}
+
+function drawMarker({ line, node, at, direction, planned }: Marker): Shape[] {
+  const ink = planned ? PLANNED.text : INK
   if (line.type === 'brt') {
+    const ring = planned ? PLANNED.ring : INK
+    const way = line.oneWay[node]
+    if (way) return arrowMarker(at, way === 'forward' ? direction : { x: -direction.x, y: -direction.y }, ring)
     return [
-      { kind: 'disc', at, radius: BRT_MARKER.outer, inner: 0, color: INK },
+      { kind: 'disc', at, radius: BRT_MARKER.outer, inner: 0, color: ring },
       { kind: 'disc', at, radius: BRT_MARKER.inner, inner: 0, color: WHITE }
     ]
   }
   const shapes: Shape[] = [
-    { kind: 'disc', at, radius: RAIL_MARKER.outer, inner: 0, color: line.color },
+    { kind: 'disc', at, radius: RAIL_MARKER.outer, inner: 0, color: planned ? pale(line.color) : line.color },
     { kind: 'disc', at, radius: RAIL_MARKER.inner, inner: 0, color: WHITE }
   ]
   const number = line.numbers[node]
+  const fit = (text: string) => Math.min(MARKER_TEXT.number, MARKER_TEXT.number * MARKER_TEXT.widest / textWidth(text, 'narrow-bold', MARKER_TEXT.number))
   if (number) {
-    if (line.code) shapes.push(centred(line.code, { x: at.x, y: at.y - MARKER_TEXT.codeUp }, 'narrow-bold', MARKER_TEXT.code, INK))
-    shapes.push(centred(number, { x: at.x, y: at.y + (line.code ? MARKER_TEXT.numberDown : MARKER_TEXT.number * CAP_HEIGHT / 2) }, 'narrow-bold', MARKER_TEXT.number, INK))
+    if (line.code) shapes.push(centred(line.code, { x: at.x, y: at.y - MARKER_TEXT.codeUp }, 'narrow-bold', MARKER_TEXT.code, ink))
+    shapes.push(centred(number, { x: at.x, y: at.y + (line.code ? MARKER_TEXT.numberDown : fit(number) * CAP_HEIGHT / 2) }, 'narrow-bold', fit(number), ink))
   } else if (line.code) {
-    shapes.push(centred(line.code, { x: at.x, y: at.y + MARKER_TEXT.number * CAP_HEIGHT / 2 }, 'narrow-bold', MARKER_TEXT.number, INK))
+    shapes.push(centred(line.code, { x: at.x, y: at.y + fit(line.code) * CAP_HEIGHT / 2 }, 'narrow-bold', fit(line.code), ink))
   }
   return shapes
 }
 
-/** Line badges past each terminus, side by side where several lines end together. */
-function drawBadges(doc: MapDoc, byId: Map<string, LineLayout>, taken: Box[]): Shape[] {
-  const ends = new Map<string, { line: Line, at: Point, out: Point }[]>()
-  for (const line of doc.lines) {
-    const { stops } = byId.get(line.id)!
-    if (line.badges === 'none' || !line.code || line.path[0] === line.path[line.path.length - 1]) continue
-    const [first, last] = [stops[0], stops[stops.length - 1]]
-    for (const [stop, sign, end] of [[first, -1, 'start'], [last, 1, 'end']] as const) {
-      if (line.badges !== 'both' && line.badges !== end) continue
-      const out = { x: stop.direction.x * sign, y: stop.direction.y * sign }
-      const key = `${stop.node}:${out.x.toFixed(2)},${out.y.toFixed(2)}`
-      if (!ends.has(key)) ends.set(key, [])
-      ends.get(key)!.push({ line, at: stop.at, out })
-    }
+function drawBadge({ line, node, at: c, w, h }: PlacedBadge): Shape[] {
+  const planned = plannedAt(line, node)
+  const color = planned ? pale(line.color) : line.color
+  if (line.type === 'rail') {
+    const short = line.code.length < 2
+    let text = short ? RAIL_BADGE.text : RAIL_BADGE.narrowText
+    const font = short ? 'bold' : 'narrow-bold'
+    text = Math.min(text, text * 58 / textWidth(line.code, font, text))
+    return [
+      { kind: 'disc', at: c, radius: RAIL_BADGE.radius, inner: 0, color: WHITE },
+      { kind: 'disc', at: c, radius: RAIL_BADGE.radius, inner: RAIL_BADGE.radius - RAIL_BADGE.ring, color },
+      centred(line.code, { x: c.x, y: c.y + text * CAP_HEIGHT / 2 }, font, text, planned ? PLANNED.text : INK)
+    ]
   }
-  const shapes: Shape[] = []
-  for (const group of ends.values()) {
-    const { out } = group[0]
-    const sideways = Math.abs(out.x) > 0.5 ? { x: 0, y: 1 } : { x: 1, y: 0 }
-    group.sort((a, b) => dot(a.at, sideways) - dot(b.at, sideways))
-    const size = (l: Line) => l.type === 'rail'
-      ? { w: RAIL_BADGE.radius * 2, h: RAIL_BADGE.radius * 2 }
-      : { w: Math.max(BRT_BADGE.width, textWidth(l.code, 'bold', BRT_BADGE.text) + 40), h: BRT_BADGE.height }
-    const extent = (l: Line) => sideways.x ? size(l).w : size(l).h
-    const gap = 8
-    const total = group.reduce((s, g) => s + extent(g.line) + gap, -gap)
-    const middle = group.reduce((p, g) => add(p, g.at, 1 / group.length), { x: 0, y: 0 })
-    let along = -total / 2
-    const placed = group.map(({ line }) => {
-      const { w, h } = size(line)
-      const reach = RAIL_MARKER.outer + RAIL_BADGE.gap + (Math.abs(out.x) * w + Math.abs(out.y) * h) / 2
-      const at = add(add(middle, out, reach), sideways, along + extent(line) / 2)
-      along += extent(line) + gap
-      return { line, at, w, h }
-    })
-    // Slide the whole group outward until it clears every label.
-    let push = 0
-    const hits = () => placed.some(({ at, w, h }) => taken.some(b =>
-      at.x + out.x * push - w / 2 < b.maxX + 6 && at.x + out.x * push + w / 2 > b.minX - 6
-      && at.y + out.y * push - h / 2 < b.maxY + 6 && at.y + out.y * push + h / 2 > b.minY - 6))
-    while (hits() && push < 800) push += 10
-    for (const { line, at, w, h } of placed) {
-      const c = add(at, out, push)
-      taken.push({ minX: c.x - w / 2, maxX: c.x + w / 2, minY: c.y - h / 2, maxY: c.y + h / 2 })
-      if (line.type === 'rail') {
-        const short = line.code.length < 2
-        let text = short ? RAIL_BADGE.text : RAIL_BADGE.narrowText
-        const font = short ? 'bold' : 'narrow-bold'
-        text = Math.min(text, text * 58 / textWidth(line.code, font, text))
-        shapes.push(
-          { kind: 'disc', at: c, radius: RAIL_BADGE.radius, inner: 0, color: WHITE },
-          { kind: 'disc', at: c, radius: RAIL_BADGE.radius, inner: RAIL_BADGE.radius - RAIL_BADGE.ring, color: line.color },
-          centred(line.code, { x: c.x, y: c.y + text * CAP_HEIGHT / 2 }, font, text, INK)
-        )
-      } else {
-        const half = (w - h) / 2
-        shapes.push(
-          { kind: 'stroke', points: [{ x: c.x - half, y: c.y }, { x: c.x + half, y: c.y }], width: h, color: line.color },
-          centred(line.code, { x: c.x, y: c.y + BRT_BADGE.text * CAP_HEIGHT / 2 }, 'bold', BRT_BADGE.text, textOn(line.color))
-        )
-      }
-    }
-  }
-  return shapes
+  const half = (w - h) / 2
+  return [
+    { kind: 'stroke', points: [{ x: c.x - half, y: c.y }, { x: c.x + half, y: c.y }], width: h, color },
+    centred(line.code, { x: c.x, y: c.y + BRT_BADGE.text * CAP_HEIGHT / 2 }, 'bold', BRT_BADGE.text, planned ? '#9A9A9A' : textOn(line.color))
+  ]
 }
 
 /** Same luma cut-off as getForegroundColor in apps/web. */
@@ -250,10 +242,13 @@ function boundsOf(shapes: Shape[]): Scene['bounds'] {
   }
   for (const s of shapes) {
     if (s.kind === 'stroke') for (const p of s.points) cover(p, s.width / 2)
+    else if (s.kind === 'fill') for (const p of s.points) cover(p, s.radius)
     else if (s.kind === 'disc') cover(s.at, s.radius)
     else {
-      cover(s.at, s.halo, s.size)
-      cover({ x: s.at.x + textWidth(s.text, s.font, s.size), y: s.at.y }, s.halo, s.size)
+      cover(s.at, s.angle ? s.size : s.halo, s.size)
+      const width = textWidth(s.text, s.font, s.size)
+      const angle = s.angle ?? 0
+      cover({ x: s.at.x + width * Math.cos(angle), y: s.at.y + width * Math.sin(angle) }, s.angle ? s.size : s.halo, s.size)
     }
   }
   return minX === Infinity ? null : { minX, minY, maxX, maxY }

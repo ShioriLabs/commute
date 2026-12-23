@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { at, mapOf } from '../test-map'
-import { addLink, addStation, deleteLine, deleteNode, drawLine, isOctilinear, moveNode, numberStations, setTrackOrder, stationsAlong } from './edit'
+import { addLink, addStation, deleteLine, deleteNode, drawLine, isOctilinear, moveNode, numberStations, setOneWay, setSection, setTrackOrder, stationsAlong, stretchAround, updateLine } from './edit'
 import { parseMap } from './file'
 import { begin, commit, redo, undo } from './history'
-import { emptyMap, type MapDoc } from './types'
+import { emptyMap, segmentKey, type MapDoc } from './types'
 
 function expectSound(doc: MapDoc) {
   for (const l of doc.lines) {
@@ -75,17 +75,6 @@ describe('stations before lines', () => {
     const doc = drawLine(loose, line, [{ x: 0, y: 0 }, { x: 500, y: 0 }])
     expect(Object.keys(deleteLine(doc, 'a').nodes)).toHaveLength(4)
   })
-
-  it('moves labels off the track, but only as a station is connected', () => {
-    const across = drawLine(loose, line, [{ x: 0, y: 0 }, { x: 500, y: 0 }])
-    expect(across.nodes[at(across, 5, 0)].station!.label).toBe('n')
-    const down = drawLine(loose, line, [{ x: 500, y: 0 }, { x: 500, y: 500 }])
-    expect(down.nodes[at(down, 10, 0)].station!.label).toBe('e')
-    const slope = drawLine(emptyMap(), line, [{ x: 0, y: 500 }, { x: 250, y: 250, station: true }, { x: 500, y: 0 }])
-    expect(slope.nodes[at(slope, 5, 5)].station!.label).toBe('se')
-    const again = drawLine(across, { ...line, id: 'b' }, [{ x: 250, y: -500 }, { x: 250, y: 500 }])
-    expect(again.nodes[at(again, 5, 0)].station!.label).toBe('n')
-  })
 })
 
 describe('moving', () => {
@@ -110,6 +99,59 @@ it('keeps a hand-set track order when a station splits the track', () => {
   const { doc: split, id } = addStation(ordered, { x: 500, y: 0 })
   expect(Object.keys(split.trackOrders)).toHaveLength(2)
   expect(Object.keys(deleteNode(split, id).trackOrders)).toHaveLength(1)
+})
+
+describe('track styles', () => {
+  const styles = (doc: MapDoc, id = 'a') => {
+    const l = doc.lines.find(m => m.id === id)!
+    return l.path.slice(1).map((n, i) => l.sections[segmentKey(l.path[i], n)] ?? 'normal')
+  }
+  const base = mapOf(['a', 'brt', [[0, 0], [20, 0], [30, 10]]])
+  const one = addStation(base, { x: 250, y: 0 })
+  const two = addStation(one.doc, { x: 750, y: 0 })
+  const express = setSection(two.doc, 'a', [one.id, two.id], 'express')
+
+  it('covers the stretch between stops, bends included', () => {
+    expect(styles(express)).toEqual(['normal', 'express', 'normal', 'normal'])
+    expect(stretchAround(express, express.lines[0], [at(express, 20, 0), at(express, 30, 10)])).toEqual([two.id, at(express, 20, 0), at(express, 30, 10)])
+    expectSound(express)
+  })
+
+  it('survives being split and joined again', () => {
+    const split = addStation(express, { x: 500, y: 0 })
+    expect(styles(split.doc)).toEqual(['normal', 'express', 'express', 'normal', 'normal'])
+    expect(styles(deleteNode(split.doc, split.id))).toEqual(styles(express))
+  })
+
+  it('keeps a joint where the style changes, until it stops changing', () => {
+    const joint = deleteNode(express, one.id)
+    expect(styles(joint)).toEqual(styles(express))
+    expect(joint.nodes[one.id].station).toBeUndefined()
+    expect(styles(setSection(joint, 'a', joint.lines[0].path, null))).toEqual(['normal', 'normal', 'normal'])
+  })
+
+  it('follows dragged stations through new bends', () => {
+    const moved = moveNode(express, two.id, { x: 700, y: 200 })
+    expectSound(moved)
+    const path = moved.lines[0].path
+    const between = styles(moved).slice(path.indexOf(one.id), path.indexOf(two.id))
+    expect(between.length).toBeGreaterThan(1)
+    expect(new Set(between)).toEqual(new Set(['express']))
+  })
+
+  it('only changes its own line, and drops express when a line becomes rail', () => {
+    const shared = drawLine(express, { id: 'b', code: 'B', name: 'B', color: '#EE2733', type: 'brt', badges: 'both' }, [{ x: 0, y: 0 }, { x: 1000, y: 0 }])
+    expect(new Set(styles(shared, 'b'))).toEqual(new Set(['normal']))
+    expect(styles(shared)).toEqual(styles(express))
+    expect(updateLine(setOneWay(express, 'a', one.id, 'back'), 'a', { type: 'rail' }).lines[0]).toMatchObject({ sections: {}, oneWay: {} })
+  })
+})
+
+it('opens version 1 files without adding anything to the picture', () => {
+  const now = mapOf(['a', 'brt', [[0, 0], [20, 0]]])
+  const { id, code, name, color, type, path, numbers, skips, badges } = now.lines[0]
+  const doc = parseMap({ ...now, version: 1, lines: [{ id, code, name, color, type, path, numbers, skips, badges }] })
+  expect(doc).toMatchObject({ version: 2, lines: [{ sections: {}, oneWay: {}, beside: false, besideText: '' }] })
 })
 
 it('rejects files that are not maps', () => {

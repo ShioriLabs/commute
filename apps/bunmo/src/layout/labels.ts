@@ -1,11 +1,22 @@
 import type { LabelSide, Point, Station } from '../model/types'
-import type { Marker } from '../scene/build-scene'
+import type { Marker } from '../scene/geometry'
 import { BRT_MARKER, LABEL, LOOSE_MARKER, RAIL_MARKER } from '../scene/style'
 import { CAP_HEIGHT, textWidth } from '../scene/text'
+import type { Rect } from './obstacles'
+import { add, right } from './path'
 
-export interface Box { minX: number, minY: number, maxX: number, maxY: number }
+export interface LabelLayout {
+  size: number
+  /** 0 for upright labels. */
+  angle: number
+  rows: { text: string, at: Point }[]
+  rect: Rect
+}
 
-export const SIDE_VECTOR: Record<LabelSide, Point> = {
+const LEVEL: Point = { x: 1, y: 0 }
+const RISING: Point = { x: Math.SQRT1_2, y: -Math.SQRT1_2 }
+
+export const SIDE_VECTOR: Record<Exclude<LabelSide, 'slant-n' | 'slant-s'>, Point> = {
   n: { x: 0, y: -1 },
   ne: { x: 1, y: -1 },
   e: { x: 1, y: 0 },
@@ -32,17 +43,16 @@ export function labelRows(station: Station, markers: Marker[]): string[] {
 }
 
 /** `at` is where the station sits when no line stops there. */
-export function layoutLabel(station: Station, markers: Marker[], at: Point) {
+export function layoutLabel(station: Station, markers: Marker[], at: Point): LabelLayout | null {
   const rows = labelRows(station, markers)
   if (!rows.length) return null
   const style = LABEL[markers.some(m => m.line.type === 'rail') ? 'rail' : 'brt']
-  const side = SIDE_VECTOR[station.label]
   const widths = rows.map(r => textWidth(r, 'narrow', style.size))
   const width = Math.max(...widths)
   const cap = style.size * CAP_HEIGHT
   const height = cap + (rows.length - 1) * style.leading
 
-  const hull: Box = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity }
+  const hull = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity }
   const discs = markers.map(m => ({ at: m.at, r: m.line.type === 'rail' ? RAIL_MARKER.outer : BRT_MARKER.outer }))
   if (!discs.length) discs.push({ at, r: LOOSE_MARKER.radius })
   for (const { at: c, r } of discs) {
@@ -51,6 +61,25 @@ export function layoutLabel(station: Station, markers: Marker[], at: Point) {
     hull.minY = Math.min(hull.minY, c.y - r)
     hull.maxY = Math.max(hull.maxY, c.y + r)
   }
+  if (station.label === 'slant-n' || station.label === 'slant-s') {
+    // Measured on the sheet: the text's near corner sits just past the marker.
+    const above = station.label === 'slant-n'
+    const middle = (hull.minX + hull.maxX) / 2
+    const corner = above ? { x: middle + 4, y: hull.minY - 12 } : { x: middle + 12, y: hull.maxY + 12 }
+    const down = right(RISING)
+    // Top left of the block, in its own turned frame.
+    const start = above ? add(corner, down, -height) : add(corner, RISING, -width)
+    return {
+      size: style.size,
+      angle: -Math.PI / 4,
+      rows: rows.map((text, i) => ({
+        text,
+        at: add(add(start, RISING, above ? 0 : width - widths[i]), down, cap + i * style.leading)
+      })),
+      rect: { at: add(add(start, RISING, width / 2), down, height / 2), along: RISING, width, height }
+    }
+  }
+  const side = SIDE_VECTOR[station.label]
   const diagonal = side.x !== 0 && side.y !== 0
   // On a diagonal the label tucks in towards the marker's corner.
   const gapX = diagonal ? 0 : style.gap
@@ -63,6 +92,7 @@ export function layoutLabel(station: Station, markers: Marker[], at: Point) {
     : side.y < 0 ? hull.minY - gapY - height : (hull.minY + hull.maxY - height) / 2
   return {
     size: style.size,
+    angle: 0,
     rows: rows.map((text, i) => ({
       text,
       at: {
@@ -70,6 +100,6 @@ export function layoutLabel(station: Station, markers: Marker[], at: Point) {
         y: top + cap + i * style.leading
       }
     })),
-    box: { minX: left, minY: top, maxX: left + width, maxY: top + height } satisfies Box
+    rect: { at: { x: left + width / 2, y: top + height / 2 }, along: LEVEL, width, height }
   }
 }

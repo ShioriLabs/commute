@@ -1,6 +1,6 @@
 import atlas from '../assets/glyph-atlas.json' with { type: 'json' }
 
-export type FontName = 'narrow' | 'narrow-bold' | 'bold'
+export type FontName = 'narrow' | 'narrow-bold' | 'bold' | 'italic' | 'bold-italic'
 /** x, y, w, h, xoffset, yoffset, advance, in atlas pixels. */
 type Glyph = [number, number, number, number, number, number, number]
 interface Font {
@@ -50,6 +50,15 @@ export function layoutText(text: string, fontName: FontName, size: number): { wi
   return { width: pen * k, glyphs }
 }
 
+const widths = new Map<string, number>()
+
 export function textWidth(text: string, font: FontName, size: number): number {
-  return layoutText(text, font, size).width
+  const key = `${font}:${text}`
+  let width = widths.get(key)
+  if (width === undefined) {
+    if (widths.size > 5000) widths.clear()
+    width = layoutText(text, font, 1).width
+    widths.set(key, width)
+  }
+  return width * size
 }

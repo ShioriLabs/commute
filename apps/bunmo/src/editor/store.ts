@@ -1,16 +1,25 @@
 import { useSyncExternalStore } from 'react'
 import { deleteLine, deleteLink, deleteNode, drawLine, startsDiagonal, bendBetween, type DraftPoint } from '../model/edit'
+import { placeLabels } from '../layout/place-labels'
 import { parseMap } from '../model/file'
 import { begin, commit, redo, undo, type History } from '../model/history'
-import { emptyMap, newId, type Line, type LineType, type MapDoc } from '../model/types'
+import { addArea, addIcon, addText, boxBetween, closeOutline, deleteCorner, deleteDecor, straighten } from '../model/decor'
+import { emptyMap, newId, type AreaKind, type IconName, type LineType, type MapDoc, type NewLine, type Point, type TextStyle } from '../model/types'
 import { PALETTE } from '../scene/style'
 
-export type Tool = 'select' | 'line' | 'station' | 'link'
+export type Tool = 'select' | 'line' | 'station' | 'link' | 'add'
+/** What the Add tool puts on the map. */
+export type Adding =
+  | { kind: 'area', area: AreaKind }
+  | { kind: 'text', style: TextStyle }
+  | { kind: 'icon', icon: IconName }
 export type Selection =
   | { kind: 'node', id: string }
   | { kind: 'link', id: string }
   /** `segment` is the stretch that was clicked, for its side-by-side order. */
   | { kind: 'line', id: string, segment?: [string, string] }
+  | { kind: 'area', id: string, corner?: number }
+  | { kind: 'text' | 'icon', id: string }
 
 export interface EditorState {
   history: History<MapDoc>
@@ -18,7 +27,13 @@ export interface EditorState {
   preview: MapDoc | null
   tool: Tool
   selection: Selection | null
-  draft: { line: Omit<Line, 'path' | 'numbers' | 'skips'>, points: DraftPoint[] } | null
+  draft: { line: NewLine, points: DraftPoint[] } | null
+  adding: Adding | null
+  /** Corners of the area being drawn. */
+  outline: DraftPoint[] | null
+  addMenu: boolean
+  /** Text just added, whose placeholder is there to be typed over. */
+  freshText: string | null
   /** Bend the other way in the next drawn segment. */
   flipped: boolean
   linkFrom: string | null
@@ -48,6 +63,10 @@ let state: EditorState = {
   tool: restored.doc.lines.length ? 'select' : 'line',
   selection: null,
   draft: null,
+  adding: null,
+  outline: null,
+  addMenu: false,
+  freshText: null,
   flipped: false,
   linkFrom: null,
   newType: 'rail',
@@ -99,7 +118,10 @@ function stillThere(doc: MapDoc, s: Selection | null): Selection | null {
   if (!s) return null
   if (s.kind === 'node') return doc.nodes[s.id] ? s : null
   if (s.kind === 'link') return doc.links.some(l => l.id === s.id) ? s : null
-  return doc.lines.some(l => l.id === s.id) ? s : null
+  if (s.kind === 'line') return doc.lines.some(l => l.id === s.id) ? s : null
+  if (s.kind !== 'area') return (s.kind === 'text' ? doc.texts : doc.icons).some(i => i.id === s.id) ? s : null
+  const area = doc.areas.find(a => a.id === s.id)
+  return !area ? null : s.corner !== undefined && s.corner >= area.points.length ? { kind: 'area', id: s.id } : s
 }
 
 let lastTag = ''
@@ -108,8 +130,9 @@ let lastTime = 0
 /** Edits sharing a `tag` in quick succession, like typing a name, undo as one. */
 export function edit(change: (doc: MapDoc) => MapDoc, tag = '') {
   const { history } = state
-  const next = change(history.present)
-  if (next === history.present) return
+  const changed = change(history.present)
+  if (changed === history.present) return
+  const next = placeLabels(changed)
   const now = Date.now()
   const merge = tag !== '' && tag === lastTag && now - lastTime < 1500 && history.past.length > 0
   lastTag = tag
@@ -118,12 +141,12 @@ export function edit(change: (doc: MapDoc) => MapDoc, tag = '') {
 }
 
 export function replaceMap(doc: MapDoc) {
-  set({ history: commit(state.history, doc), preview: null, draft: null, linkFrom: null, selection: null, tool: doc.lines.length ? 'select' : 'line', notice: null })
+  set({ history: commit(state.history, doc), preview: null, draft: null, adding: null, outline: null, linkFrom: null, selection: null, tool: doc.lines.length ? 'select' : 'line', notice: null })
 }
 
 export function stepHistory(way: 'undo' | 'redo') {
   // Mid-line, undo takes back the last click, not the edit before the line.
-  if (state.draft) {
+  if (state.draft || state.outline) {
     if (way === 'undo') dropDraftPoint()
     return
   }
@@ -133,7 +156,58 @@ export function stepHistory(way: 'undo' | 'redo') {
 
 export function pickTool(tool: Tool) {
   finishDraft()
-  set({ tool, linkFrom: null, flipped: false })
+  set({ tool, linkFrom: null, flipped: false, adding: null, addMenu: false })
+}
+
+export function startAdding(adding: Adding) {
+  pickTool('add')
+  set({ adding, selection: null })
+}
+
+export function addOutlinePoint(p: Point) {
+  const { outline, adding, flipped } = state
+  if (!outline) {
+    set({ outline: [p] })
+    return
+  }
+  const last = outline[outline.length - 1]
+  const closes = outline[0].x === p.x && outline[0].y === p.y && adding?.kind === 'area' && adding.area !== 'river'
+  if (closes || (last.x === p.x && last.y === p.y)) finishDraft()
+  else set({ outline: [...outline, ...routeTo(outline, p, flipped)], flipped: false })
+}
+
+function finishOutline(points: DraftPoint[]) {
+  const { adding } = state
+  set({ outline: null, flipped: false })
+  if (adding?.kind !== 'area') return
+  const river = adding.area === 'river'
+  const corners = river ? straighten(points, false) : closeOutline(points)
+  if (corners.length >= (river ? 2 : 3)) putArea(adding.area, corners)
+}
+
+function putArea(kind: AreaKind, points: Point[]) {
+  const added = addArea(state.history.present, { kind, points })
+  edit(() => added.doc)
+  set({ tool: 'select', adding: null, selection: { kind: 'area', id: added.id } })
+}
+
+export function putBox(a: Point, b: Point) {
+  if (a.x !== b.x && a.y !== b.y) putArea('connection', boxBetween(a, b))
+}
+
+export const PLACEHOLDER: Record<TextStyle, string> = { district: 'District', water: 'Water', place: 'Place', note: 'Planned' }
+
+export function putDecor(at: Point) {
+  const { adding, history: { present } } = state
+  if (adding?.kind === 'text') {
+    const added = addText(present, at, adding.style, PLACEHOLDER[adding.style])
+    edit(() => added.doc)
+    set({ tool: 'select', adding: null, selection: { kind: 'text', id: added.id }, freshText: added.id })
+  } else if (adding?.kind === 'icon') {
+    const added = addIcon(present, at, adding.icon)
+    edit(() => added.doc)
+    set({ tool: 'select', adding: null, selection: { kind: 'icon', id: added.id } })
+  }
 }
 
 /** The points a click at `to` would add, bend included. */
@@ -145,7 +219,7 @@ export function routeTo(points: DraftPoint[], to: DraftPoint, flipped: boolean):
   return bend ? [{ ...bend, auto: true }, to] : [to]
 }
 
-function nextLine(doc: MapDoc, type: LineType): Omit<Line, 'path' | 'numbers' | 'skips'> {
+function nextLine(doc: MapDoc, type: LineType): NewLine {
   const used = new Set(doc.lines.map(l => l.code))
   const codes = type === 'rail' ? [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'] : Array.from({ length: 99 }, (_, i) => String(i + 1))
   const code = codes.find(c => !used.has(c)) ?? ''
@@ -184,15 +258,16 @@ export function addDraftPoint(p: DraftPoint) {
 }
 
 export function dropDraftPoint() {
-  const { draft } = state
-  if (!draft) return
-  const points = draft.points.slice(0, -1)
+  const { draft, outline } = state
+  const points = (draft?.points ?? outline ?? []).slice(0, -1)
   while (points.at(-1)?.auto) points.pop()
-  set({ draft: points.length ? { ...draft, points } : null })
+  if (outline) set({ outline: points.length ? points : null })
+  else if (draft) set({ draft: points.length ? { ...draft, points } : null })
 }
 
 export function finishDraft() {
-  const { draft } = state
+  const { draft, outline } = state
+  if (outline) finishOutline(outline)
   if (!draft) return
   set({ draft: null, flipped: false })
   if (draft.points.length < 2) return
@@ -203,8 +278,13 @@ export function finishDraft() {
 export function deleteSelection() {
   const { selection } = state
   if (!selection) return
-  edit(doc => selection.kind === 'line'
-    ? deleteLine(doc, selection.id)
-    : selection.kind === 'link' ? deleteLink(doc, selection.id) : deleteNode(doc, selection.id))
-  set({ selection: null })
+  const { id } = selection
+  const corner = selection.kind === 'area' ? selection.corner : undefined
+  edit((doc) => {
+    if (selection.kind === 'line') return deleteLine(doc, id)
+    if (selection.kind === 'link') return deleteLink(doc, id)
+    if (selection.kind === 'node') return deleteNode(doc, id)
+    return corner === undefined ? deleteDecor(doc, { kind: selection.kind, id }) : deleteCorner(doc, id, corner)
+  })
+  set({ selection: corner === undefined ? null : stillThere(state.history.present, { kind: 'area', id }) })
 }

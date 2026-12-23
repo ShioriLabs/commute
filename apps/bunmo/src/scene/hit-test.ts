@@ -1,12 +1,16 @@
 import type { MapDoc, Point } from '../model/types'
-import { distanceToSegment } from '../layout/path'
+import { cross, distanceToSegment, dot, sub } from '../layout/path'
+import type { Rect } from '../layout/obstacles'
+import type { DecorRef } from '../model/decor'
 import type { Scene } from './build-scene'
+import { iconRect } from './decor'
 import { BRT_MARKER, LINE, LINK_WIDTH, LOOSE_MARKER, RAIL_MARKER } from './style'
 
 export type Hit =
   | { kind: 'node', id: string }
   | { kind: 'line', id: string, segment: [string, string] }
   | { kind: 'link', id: string }
+  | DecorRef
 
 function near(p: Point, points: Point[]): number {
   let best = Infinity
@@ -14,8 +18,21 @@ function near(p: Point, points: Point[]): number {
   return best
 }
 
-/** What is under a point, topmost first. `slack` is extra reach in world units. */
-export function hitTest(doc: MapDoc, scene: Scene, p: Point, slack: number): Hit | null {
+function contains(ring: Point[], p: Point): boolean {
+  let odd = false
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length]
+    if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) odd = !odd
+  })
+  return odd
+}
+
+/** What is under a point, topmost first. `slack` is extra reach in world units. Without `names`, clicks go through those, texts and icons. */
+export function hitTest(doc: MapDoc, scene: Scene, p: Point, slack: number, names = true): Hit | null {
+  const within = (rect: Rect, extra = 0) => {
+    const from = sub(p, rect.at)
+    return Math.abs(dot(from, rect.along)) <= rect.width / 2 + extra && Math.abs(cross(rect.along, from)) <= rect.height / 2 + extra
+  }
   for (const m of scene.markers.toReversed()) {
     const r = m.line.type === 'rail' ? RAIL_MARKER.outer : BRT_MARKER.outer
     if (Math.hypot(m.at.x - p.x, m.at.y - p.y) <= r + slack) return { kind: 'node', id: m.node }
@@ -23,8 +40,14 @@ export function hitTest(doc: MapDoc, scene: Scene, p: Point, slack: number): Hit
   for (const { node, at } of scene.loose) {
     if (Math.hypot(at.x - p.x, at.y - p.y) <= LOOSE_MARKER.radius + slack) return { kind: 'node', id: node }
   }
-  for (const { node, box } of scene.labels) {
-    if (p.x >= box.minX && p.x <= box.maxX && p.y >= box.minY && p.y <= box.maxY) return { kind: 'node', id: node }
+  for (const { node, rect } of names ? scene.labels : []) {
+    if (within(rect)) return { kind: 'node', id: node }
+  }
+  if (names) {
+    const icon = doc.icons.findLast(i => within(iconRect(i)))
+    if (icon) return { kind: 'icon', id: icon.id }
+    const text = scene.texts.findLast(t => within(t.rect))
+    if (text) return { kind: 'text', id: text.id }
   }
   // Plain bends, including the ends of lines without a station.
   for (const line of scene.lines) {
@@ -43,7 +66,14 @@ export function hitTest(doc: MapDoc, scene: Scene, p: Point, slack: number): Hit
       best = { id: line.id, distance }
     }
   }
-  if (!best) return null
+  if (!best) {
+    const layers = [...doc.areas.filter(a => a.kind !== 'connection'), ...doc.areas.filter(a => a.kind === 'connection')]
+    const area = layers.findLast((a) => {
+      const { outline } = scene.areas.find(s => s.id === a.id)!
+      return a.kind === 'river' ? near(p, outline) <= a.width / 2 + slack : contains(outline, p)
+    })
+    return area ? { kind: 'area', id: area.id } : null
+  }
   return { kind: 'line', id: best.id, segment: nearestSegment(doc, best.id, p) }
 }
 

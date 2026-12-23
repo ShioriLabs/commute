@@ -1,4 +1,5 @@
-import { addLink, addStation, drawLine, numberStations, setNumber, updateStation } from '../model/edit'
+import { addArea, addIcon, addText, boxBetween, updateText } from '../model/decor'
+import { addLink, addStation, drawLine, numberStations, setNumber, setOneWay, setSection, updateLine, updateStation } from '../model/edit'
 import { type Badges, emptyMap, GRID, type LabelSide, type LineType, type MapDoc } from '../model/types'
 
 type At = [number, number]
@@ -21,6 +22,8 @@ export function dukuhAtas(): MapDoc {
   line('k6', '6', 'Koridor 6', 'brt', '#3DB851', [[11, 15], [20, 15], [20, 27]], 'end')
   line('k1', '1', 'Koridor 1', 'brt', '#D8232F', [[5, -2], [5, 18], [0, 23], [0, 27]], 'end')
   line('k6b', '6B', 'Koridor 6B', 'brt', '#3DB851', [[5, -2], [5, 18], [0, 23], [0, 27]], 'end')
+  line('k13e', '13E', 'Koridor 13E', 'brt', '#6E3083', [[28, 4], [20, 4], [20, 27]], 'start')
+  line('s', 'S', 'LRT Jakarta', 'rail', '#F25929', [[11, 17], [32, 17], [35, 14]])
   line('m', 'M', 'North-South line', 'rail', '#CB1C52', [[2, -2], [2, 16], [-3, 21], [-3, 27]], 'end')
   line('a', 'A', 'Airport line', 'rail', '#272C62', [[-4, 6], [30, 6], [38, 14]], 'start')
   line('c', 'C', 'Cikarang line', 'rail', '#50C5F0', [[38, 14], [30, 6], [-4, 6]], 'end')
@@ -43,9 +46,28 @@ export function dukuhAtas(): MapDoc {
   station([20, 20], 'Setiabudi\nIntegritas', 'w', { k6: '17' })
   station([24, 25], 'Rasuna Said', 'e', { bk: '03', cb: '03' })
   station([38, 14], 'Manggarai', 's', { b: '09', c: '13', a: '01' })
+  station([25, 4], 'Flyover Kuningan', 'n', { k13e: '18' })
+  station([15, 17], 'Fase 1C', 's', { s: '08' })
+  doc = setOneWay(doc, 'k13e', ids['Flyover Kuningan'], 'back')
+  doc = setSection(doc, 's', doc.lines.find(l => l.id === 's')!.path, 'planned')
+  doc = setSection(doc, 'k13e', [ids['Setiabudi\nIntegritas'], at(doc, 20, 27)], 'express')
+  doc = updateLine(doc, 'k6b', { besideText: '6B 6V' })
   doc = addLink(doc, at(doc, 2, 3), at(doc, 5, 3))
   doc = addLink(doc, at(doc, 5, 17), at(doc, 11, 15))
   doc = addLink(doc, ids['Setiabudi'], ids['Setiabudi\nIntegritas'])
+
+  const grid = ([x, y]: At) => ({ x: x * GRID, y: y * GRID })
+  doc = addArea(doc, { kind: 'land', points: ([[28, 15], [33, 20], [44, 20], [44, 30], [28, 30]] as At[]).map(grid) }).doc
+  doc = addArea(doc, { kind: 'park', points: ([[8, -4], [16, -4], [16, 1], [13, 4], [8, 4]] as At[]).map(grid) }).doc
+  doc = addArea(doc, { kind: 'river', points: ([[44, 8], [40, 12], [40, 16], [30, 26], [30, 30]] as At[]).map(grid) }).doc
+  doc = addArea(doc, { kind: 'connection', points: boxBetween(grid([0, 5]), grid([11, 17])) }).doc
+  doc = addText(doc, grid([19, 1]), 'district', 'Jakarta\nPusat').doc
+  doc = addText(doc, grid([12, 1.5]), 'place', 'Taman Menteng').doc
+  doc = addText(doc, grid([29, 18.2]), 'note', 'LRT Jakarta Fase 1C\n(Planned)').doc
+  const river = addText(doc, grid([36.5, 20.7]), 'water', 'Ciliwung')
+  doc = updateText(river.doc, river.id, { turn: 45 })
+  doc = addIcon(doc, grid([12, 0]), 'park').doc
+  doc = addIcon(doc, grid([40, 14]), 'train').doc
   return doc
 }
 

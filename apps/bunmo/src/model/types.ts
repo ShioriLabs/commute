@@ -2,12 +2,15 @@ export const GRID = 50
 
 export type LineType = 'rail' | 'brt'
 
-export const LABEL_SIDES = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'] as const
+/** The slanted ones rise at 45 degrees, from above the station or up to below it. */
+export const LABEL_SIDES = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw', 'slant-n', 'slant-s'] as const
 export type LabelSide = typeof LABEL_SIDES[number]
 
 export interface Station {
   name: string
   label: LabelSide
+  /** Chosen by hand, so it stays put. Others move to wherever is clearest. */
+  pinned: boolean
 }
 
 /** A grid point lines run through: a plain bend, or a station. */
@@ -20,6 +23,10 @@ export interface MapNode {
 
 export const BADGES = ['both', 'start', 'end', 'none'] as const
 export type Badges = typeof BADGES[number]
+
+/** How a stretch of track is drawn when it isn't ordinary. */
+export const SECTION_STYLES = ['express', 'planned'] as const
+export type SectionStyle = typeof SECTION_STYLES[number]
 
 export interface Line {
   id: string
@@ -35,7 +42,17 @@ export interface Line {
   skips: string[]
   /** Which termini carry the line's badge. */
   badges: Badges
+  /** By segment key; ordinary track is left out. */
+  sections: Record<string, SectionStyle>
+  /** Stations served one way only, by node id: along `path`, or against it. */
+  oneWay: Record<string, 'forward' | 'back'>
+  /** Whether the line's code is repeated beside its track. */
+  beside: boolean
+  /** What to write there instead of the code, such as "9 9A 9C". */
+  besideText: string
 }
+
+export type NewLine = Pick<Line, 'id' | 'code' | 'name' | 'color' | 'type' | 'badges'>
 
 /** An interchange bar between two separate stations. */
 export interface Link {
@@ -51,8 +68,47 @@ export interface TrackOrder {
   anchor: string
 }
 
+/** `connection` marks a change made outside the stations, as a hatched box. */
+export const AREA_KINDS = ['water', 'park', 'land', 'river', 'connection'] as const
+export type AreaKind = typeof AREA_KINDS[number]
+
+/** A shape under the track. */
+export interface Area {
+  id: string
+  kind: AreaKind
+  /** Corners in order; a river's run along its middle. */
+  points: Point[]
+  /** Rivers only. */
+  width: number
+}
+
+export const TEXT_STYLES = ['district', 'water', 'place', 'note'] as const
+export type TextStyle = typeof TEXT_STYLES[number]
+
+export interface MapText {
+  id: string
+  /** Its centre. */
+  x: number
+  y: number
+  text: string
+  style: TextStyle
+  /** Degrees it rises towards the right. */
+  turn: 0 | 45 | 90
+}
+
+export const ICON_NAMES = ['bus', 'train', 'airport', 'ferry', 'stadium', 'park', 'museum', 'monument', 'hospital', 'university', 'shopping', 'zoo'] as const
+export type IconName = typeof ICON_NAMES[number]
+
+export interface MapIcon {
+  id: string
+  /** Its centre. */
+  x: number
+  y: number
+  icon: IconName
+}
+
 export interface MapDoc {
-  version: 1
+  version: 2
   name: string
   nodes: Record<string, MapNode>
   /** Bottom to top: later lines are drawn over earlier ones of the same type. */
@@ -60,12 +116,16 @@ export interface MapDoc {
   links: Link[]
   /** Keyed by segment (see segmentKey). */
   trackOrders: Record<string, TrackOrder>
+  /** Bottom to top. */
+  areas: Area[]
+  texts: MapText[]
+  icons: MapIcon[]
 }
 
 export interface Point { x: number, y: number }
 
 export function emptyMap(): MapDoc {
-  return { version: 1, name: 'Untitled map', nodes: {}, lines: [], links: [], trackOrders: {} }
+  return { version: 2, name: 'Untitled map', nodes: {}, lines: [], links: [], trackOrders: {}, areas: [], texts: [], icons: [] }
 }
 
 export function segmentKey(a: string, b: string): string {

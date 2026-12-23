@@ -1,4 +1,4 @@
-import { isLoop, LABEL_SIDES, newId, segmentKey, type LabelSide, type Line, type Link, type MapDoc, type Point, type Station, type TrackOrder } from './types'
+import { isLoop, newId, segmentKey, type LabelSide, type Line, type Link, type MapDoc, type NewLine, type Point, type SectionStyle, type Station, type TrackOrder } from './types'
 
 const EPS = 1e-6
 
@@ -41,6 +41,30 @@ function writeOrder(doc: MapDoc, from: string, to: string, value: TrackOrder) {
   doc.trackOrders[segmentKey(from, to)] = from < to ? value : { ...value, order: value.order.toReversed() }
 }
 
+/** Gives new track what is known about the track it replaces: its order and the line's own style. */
+function carry(doc: MapDoc, line: Line, from: [string, string], to: [string, string]) {
+  if (to[0] === to[1]) return
+  const order = readOrder(doc, ...from)
+  if (order && !readOrder(doc, ...to)) writeOrder(doc, ...to, order)
+  const style = line.sections[segmentKey(...from)]
+  if (style) line.sections[segmentKey(...to)] ??= style
+}
+
+/** A line's path without some of its nodes. */
+function pathWithout(doc: MapDoc, line: Line, gone: Set<string>): string[] {
+  const path: string[] = []
+  let skipped: [string, string][] = []
+  line.path.forEach((id, i) => {
+    if (i > 0) skipped.push([line.path[i - 1], id])
+    if (gone.has(id)) return
+    const last = path[path.length - 1]
+    if (last !== undefined && skipped.length > 1) for (const from of skipped) carry(doc, line, from, [last, id])
+    skipped = []
+    path.push(id)
+  })
+  return path
+}
+
 function nodeAt(doc: MapDoc, p: Point): string {
   for (const node of Object.values(doc.nodes)) if (same(node, p)) return node.id
   const id = newId('n')
@@ -66,9 +90,14 @@ function normalize(doc: MapDoc): MapDoc {
   if (renamed.size) {
     const to = (id: string) => renamed.get(id) ?? id
     for (const line of doc.lines) {
+      for (let i = 1; i < line.path.length; i++) {
+        const pair: [string, string] = [line.path[i - 1], line.path[i]]
+        carry(doc, line, pair, [to(pair[0]), to(pair[1])])
+      }
       line.path = line.path.map(to)
       line.numbers = Object.fromEntries(Object.entries(line.numbers).map(([id, n]) => [to(id), n]))
       line.skips = line.skips.map(to)
+      line.oneWay = Object.fromEntries(Object.entries(line.oneWay).map(([id, way]) => [to(id), way]))
     }
     for (const link of doc.links) {
       link.a = to(link.a)
@@ -94,6 +123,8 @@ function normalize(doc: MapDoc): MapDoc {
           bends.set(key, bend)
         }
         path.push(bend)
+        carry(doc, line, [a, b], [a, bend])
+        carry(doc, line, [a, b], [bend, b])
       }
       path.push(b)
     }
@@ -118,6 +149,9 @@ function normalize(doc: MapDoc): MapDoc {
     const stationHere = (id: string) => !!doc.nodes[id]?.station && line.path.includes(id)
     line.numbers = Object.fromEntries(Object.entries(line.numbers).filter(([id, n]) => stationHere(id) && n !== ''))
     line.skips = [...new Set(line.skips.filter(stationHere))]
+    line.oneWay = Object.fromEntries(Object.entries(line.oneWay).filter(([id]) => stationHere(id)))
+    const own = new Set(line.path.slice(1).map((id, i) => segmentKey(line.path[i], id)))
+    line.sections = Object.fromEntries(Object.entries(line.sections).filter(([key]) => own.has(key)))
     for (let i = 1; i < line.path.length; i++) segments.add(segmentKey(line.path[i - 1], line.path[i]))
   }
   for (const key of Object.keys(doc.trackOrders)) if (!segments.has(key)) delete doc.trackOrders[key]
@@ -148,11 +182,10 @@ function weld(doc: MapDoc) {
           .sort((m, n) => Math.hypot(m.x - a.x, m.y - a.y) - Math.hypot(n.x - a.x, n.y - a.y))
           .map(n => n.id)
         splits.set(key, inside)
-        const saved = readOrder(doc, a.id, b.id)
-        if (saved && inside.length) {
-          const all = [a.id, ...inside, b.id]
-          for (let j = 1; j < all.length; j++) writeOrder(doc, all[j - 1], all[j], saved)
-        }
+      }
+      if (inside.length) {
+        const all = [from, ...(from < to ? inside : inside.toReversed()), to]
+        for (let j = 1; j < all.length; j++) carry(doc, line, [from, to], [all[j - 1], all[j]])
       }
       path.push(...(from < to ? inside : inside.toReversed()), to)
     }
@@ -164,30 +197,18 @@ function weld(doc: MapDoc) {
 function prune(doc: MapDoc) {
   const keep = new Set<string>()
   const around = new Map<string, [string, string]>()
-  for (const { path } of doc.lines) {
+  for (const { path, sections } of doc.lines) {
     keep.add(path[0])
     keep.add(path[path.length - 1])
     for (let i = 1; i < path.length - 1; i++) {
       const [a, n, b] = [doc.nodes[path[i - 1]], doc.nodes[path[i]], doc.nodes[path[i + 1]]]
-      if (n.station || a === b || !between(n, a, b)) keep.add(n.id)
+      const changes = sections[segmentKey(a.id, n.id)] !== sections[segmentKey(n.id, b.id)]
+      if (n.station || changes || a === b || !between(n, a, b)) keep.add(n.id)
       else around.set(n.id, [a.id, b.id])
     }
   }
-  const dropped = [...around.keys()].filter(id => !keep.has(id))
-  if (!dropped.length) return
-  const gone = new Set(dropped)
-  for (const line of doc.lines) {
-    const path = [line.path[0]]
-    let saved: TrackOrder | undefined
-    for (let i = 1; i < line.path.length; i++) {
-      saved ??= readOrder(doc, line.path[i - 1], line.path[i])
-      if (gone.has(line.path[i])) continue
-      if (saved) writeOrder(doc, path[path.length - 1], line.path[i], saved)
-      saved = undefined
-      path.push(line.path[i])
-    }
-    line.path = path
-  }
+  const gone = new Set([...around.keys()].filter(id => !keep.has(id)))
+  if (gone.size) for (const line of doc.lines) line.path = pathWithout(doc, line, gone)
 }
 
 export function normalized(doc: MapDoc): MapDoc {
@@ -207,50 +228,8 @@ export function stationsAlong(doc: MapDoc, points: Point[]): string[] {
     .map(n => n.id)
 }
 
-const onLines = (doc: MapDoc) => new Set(doc.lines.flatMap(l => l.path))
-
-/** Moves the labels of stations that just got their first track off that track. */
-function clearLabels(before: MapDoc, doc: MapDoc): MapDoc {
-  const had = onLines(before)
-  for (const id of onLines(doc)) {
-    const { station } = doc.nodes[id]
-    if (!station || (before.nodes[id]?.station && had.has(id))) continue
-    const tracks = trackSides(doc, id)
-    const cost = (side: LabelSide) => {
-      const corner = side.length === 2
-      return tracks.reduce((sum, t) => {
-        const apart = Math.abs(LABEL_SIDES.indexOf(side) - t)
-        const steps = Math.min(apart, 8 - apart)
-        return sum + (steps === 0 ? 4 : steps === 1 ? (corner ? 1 : 2) : 0)
-      }, 0)
-    }
-    if (cost(station.label) === 0) continue
-    const sides: LabelSide[] = ['e', 'n', 's', 'w', 'ne', 'se', 'sw', 'nw']
-    station.label = sides.reduce((best, side) => cost(side) < cost(best) ? side : best)
-  }
-  return doc
-}
-
-/** Which of the eight sides have track, as LABEL_SIDES indexes. Past a terminus counts, for its badge. */
-function trackSides(doc: MapDoc, id: string): number[] {
-  const at = doc.nodes[id]
-  const sides = new Set<number>()
-  for (const { path } of doc.lines) {
-    path.forEach((n, i) => {
-      if (n !== id) return
-      const around = [path[i - 1], path[i + 1]].filter(Boolean).map((o) => {
-        const { x, y } = doc.nodes[o]
-        return (Math.round(Math.atan2(x - at.x, at.y - y) / (Math.PI / 4)) + 8) % 8
-      })
-      for (const side of around) sides.add(side)
-      if (around.length === 1 && !isLoop(path)) sides.add((around[0] + 4) % 8)
-    })
-  }
-  return [...sides]
-}
-
 /** Draws a new line, or extends one from whichever end the draft starts at. */
-export function drawLine(doc: MapDoc, line: Omit<Line, 'path' | 'numbers' | 'skips'>, points: DraftPoint[]): MapDoc {
+export function drawLine(doc: MapDoc, line: NewLine, points: DraftPoint[]): MapDoc {
   const next = clone(doc)
   const path = points.map((p) => {
     const id = nodeAt(next, p)
@@ -258,10 +237,12 @@ export function drawLine(doc: MapDoc, line: Omit<Line, 'path' | 'numbers' | 'ski
     return id
   }).filter((id, i, all) => i === 0 || id !== all[i - 1])
   const existing = next.lines.find(l => l.id === line.id)
-  if (!existing) next.lines.push({ ...line, path, numbers: {}, skips: [] })
-  else if (existing.path[existing.path.length - 1] === path[0]) existing.path.push(...path.slice(1))
+  if (!existing) {
+    const { id, code, name, color, type, badges } = line
+    next.lines.push({ id, code, name, color, type, badges, path, numbers: {}, skips: [], sections: {}, oneWay: {}, beside: type === 'brt', besideText: '' })
+  } else if (existing.path[existing.path.length - 1] === path[0]) existing.path.push(...path.slice(1))
   else if (existing.path[0] === path[0]) existing.path.unshift(...path.slice(1).reverse())
-  return clearLabels(doc, normalize(next))
+  return normalize(next)
 }
 
 function newStation(doc: MapDoc): Station {
@@ -269,7 +250,7 @@ function newStation(doc: MapDoc): Station {
   let i = names.size
   if (i < 1) i = 1
   while (names.has(`Station ${i}`)) i++
-  return { name: `Station ${i}`, label: 'e' }
+  return { name: `Station ${i}`, label: 'e', pinned: false }
 }
 
 /** On a line it joins that line; anywhere else it waits for one. */
@@ -277,7 +258,7 @@ export function addStation(doc: MapDoc, p: Point): { doc: MapDoc, id: string } {
   const next = clone(doc)
   const id = nodeAt(next, p)
   next.nodes[id].station ??= newStation(next)
-  return { doc: clearLabels(doc, normalize(next)), id }
+  return { doc: normalize(next), id }
 }
 
 /** Moves a node, sliding neighbouring bends so the lines keep their angles where they can. */
@@ -301,12 +282,12 @@ export function moveNode(doc: MapDoc, id: string, to: Point): MapDoc {
         const slid = meet(next.nodes[beyond], next.nodes[bend], from, to)
         if (slid) Object.assign(next.nodes[bend], slid)
         else {
-          for (const l of next.lines) l.path = l.path.filter(m => m !== bend)
+          for (const l of next.lines) l.path = pathWithout(next, l, new Set([bend]))
         }
       }
     })
   }
-  return clearLabels(doc, normalize(next))
+  return normalize(next)
 }
 
 /** Where beyond→bend, extended, meets the old bend→node direction drawn through the node's new place. */
@@ -330,8 +311,11 @@ export function deleteNode(doc: MapDoc, id: string): MapDoc {
   for (const line of next.lines) {
     const ends = line.path[0] === id || line.path[line.path.length - 1] === id
     if (wasStation && !ends) continue
-    if (isLoop(line.path) && line.path[0] === id) line.path = [...line.path.slice(1, -1), line.path[1]]
-    else line.path = line.path.filter(n => n !== id)
+    if (isLoop(line.path) && line.path[0] === id) {
+      const [last, first] = [line.path[line.path.length - 2], line.path[1]]
+      carry(next, line, [last, id], [last, first])
+      line.path = [...line.path.slice(1, -1), first]
+    } else line.path = pathWithout(next, line, new Set([id]))
   }
   next.lines = next.lines.filter(l => l.path.length > 1)
   return normalize(next)
@@ -343,8 +327,27 @@ export function deleteLine(doc: MapDoc, id: string): MapDoc {
   return normalize(next)
 }
 
-export function updateLine(doc: MapDoc, id: string, change: Partial<Pick<Line, 'code' | 'name' | 'color' | 'type' | 'badges'>>): MapDoc {
-  return { ...doc, lines: doc.lines.map(l => l.id === id ? { ...l, ...change } : l) }
+export function updateLine(doc: MapDoc, id: string, change: Partial<Pick<Line, 'code' | 'name' | 'color' | 'type' | 'badges' | 'beside' | 'besideText'>>): MapDoc {
+  return {
+    ...doc,
+    lines: doc.lines.map((l) => {
+      if (l.id !== id) return l
+      const next = { ...l, ...change }
+      // Express track and one-way stops are only drawn for BRT.
+      if (next.type === 'rail' && l.type === 'brt') {
+        next.sections = Object.fromEntries(Object.entries(l.sections).filter(([, style]) => style !== 'express'))
+        next.oneWay = {}
+      }
+      return next
+    })
+  }
+}
+
+/** Drops the hand-set order along `nodes`, so the lines sort themselves again. */
+export function clearTrackOrder(doc: MapDoc, nodes: string[]): MapDoc {
+  const trackOrders = { ...doc.trackOrders }
+  for (let i = 1; i < nodes.length; i++) delete trackOrders[segmentKey(nodes[i - 1], nodes[i])]
+  return { ...doc, trackOrders }
 }
 
 /** `by` is +1 to draw above the next line, -1 to draw below the previous. */
@@ -359,7 +362,18 @@ export function restackLine(doc: MapDoc, id: string, by: 1 | -1): MapDoc {
 export function updateStation(doc: MapDoc, id: string, change: { name?: string, label?: LabelSide }): MapDoc {
   const node = doc.nodes[id]
   if (!node?.station) return doc
-  return { ...doc, nodes: { ...doc.nodes, [id]: { ...node, station: { ...node.station, ...change } } } }
+  const station = { ...node.station, ...change, pinned: node.station.pinned || change.label !== undefined }
+  return { ...doc, nodes: { ...doc.nodes, [id]: { ...node, station } } }
+}
+
+/** Lets labels find their own side again. */
+export function unpinLabels(doc: MapDoc, ids = Object.keys(doc.nodes)): MapDoc {
+  const nodes = { ...doc.nodes }
+  for (const id of ids) {
+    const { station } = nodes[id]
+    if (station?.pinned) nodes[id] = { ...nodes[id], station: { ...station, pinned: false } }
+  }
+  return { ...doc, nodes }
 }
 
 export function setNumber(doc: MapDoc, lineId: string, node: string, value: string): MapDoc {
@@ -372,6 +386,45 @@ export function setSkips(doc: MapDoc, lineId: string, node: string, skip: boolea
     lines: doc.lines.map(l => l.id === lineId
       ? { ...l, skips: skip ? [...l.skips.filter(n => n !== node), node] : l.skips.filter(n => n !== node) }
       : l)
+  }
+}
+
+/** The part of a line between the stops around a segment, as node ids along its path. */
+export function stretchAround(doc: MapDoc, line: Line, segment: [string, string]): string[] {
+  const { path } = line
+  const at = path.findIndex((id, i) => i > 0 && segmentKey(path[i - 1], id) === segmentKey(...segment))
+  if (at < 0) return []
+  const stops = (id: string) => !!doc.nodes[id].station && !line.skips.includes(id)
+  const [first, last] = [0, path.length - 1]
+  let [from, to] = [at - 1, at]
+  while (from > first && !stops(path[from])) from--
+  while (to < last && !stops(path[to])) to++
+  return path.slice(from, to + 1)
+}
+
+/** `nodes` follow the line's path; null makes the track ordinary again. */
+export function setSection(doc: MapDoc, lineId: string, nodes: string[], style: SectionStyle | null): MapDoc {
+  const next = clone(doc)
+  const line = next.lines.find(l => l.id === lineId)
+  if (!line) return doc
+  for (let i = 1; i < nodes.length; i++) {
+    const key = segmentKey(nodes[i - 1], nodes[i])
+    if (style) line.sections[key] = style
+    else delete line.sections[key]
+  }
+  return normalize(next)
+}
+
+export function setOneWay(doc: MapDoc, lineId: string, node: string, way: 'forward' | 'back' | null): MapDoc {
+  return {
+    ...doc,
+    lines: doc.lines.map((l) => {
+      if (l.id !== lineId) return l
+      const oneWay = { ...l.oneWay }
+      if (way) oneWay[node] = way
+      else delete oneWay[node]
+      return { ...l, oneWay }
+    })
   }
 }
 

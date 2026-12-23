@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import atlasUrl from '../assets/glyph-atlas.png'
+import type { Rect } from '../layout/obstacles'
 import { fit, toWorld, zoomAt, type Camera, type Size } from '../gl/camera'
 import { createRenderer, type Renderer } from '../gl/renderer'
+import { placeLabels } from '../layout/place-labels'
+import { addCorner, boxBetween, closeOutline, moveCorner, moveDecor, type DecorRef } from '../model/decor'
 import { addLink, addStation, moveNode, stationsAlong, type DraftPoint } from '../model/edit'
-import { GRID, type MapDoc, type Point } from '../model/types'
+import { GRID, type Area, type MapDoc, type Point } from '../model/types'
 import { buildScene, type Scene, type Shape } from '../scene/build-scene'
+import { areaOutline, drawArea, drawIcon, drawText, iconRect } from '../scene/decor'
 import { hitTest, type Hit } from '../scene/hit-test'
 import { BRT_MARKER, INK, LINE, LINK_WIDTH, LOOSE_MARKER, RAIL_MARKER, WHITE } from '../scene/style'
-import { addDraftPoint, edit, finishDraft, routeTo, set, shownDoc, useEditor, type EditorState } from './store'
+import { addDraftPoint, addOutlinePoint, edit, finishDraft, PLACEHOLDER, putBox, putDecor, routeTo, set, shownDoc, useEditor, type EditorState } from './store'
 
 const ACCENT = '#2F7BF6'
 const GLOW = '#A9CBFF'
@@ -20,7 +24,26 @@ export interface CanvasHandle {
   zoom(factor: number): void
 }
 
-const snap = (p: Point): Point => ({ x: Math.round(p.x / GRID) * GRID, y: Math.round(p.y / GRID) * GRID })
+const snap = (p: Point, step = GRID): Point => ({ x: Math.round(p.x / step) * step, y: Math.round(p.y / step) * step })
+/** Text and icons sit beside stations, so they need finer steps. */
+const FINE = GRID / 2
+
+/** Corners to drag, and the middles of sides, which become corners. */
+function areaHandles({ kind, points }: Area): { at: Point, corner: number, middle: boolean }[] {
+  const corners = points.map((at, corner) => ({ at, corner, middle: false }))
+  if (kind === 'connection') return corners
+  const sides = kind === 'river' ? points.slice(1) : points
+  return [...corners, ...sides.map((_, i) => {
+    const [a, b] = [points[i], points[(i + 1) % points.length]]
+    return { at: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, corner: i, middle: true }
+  })]
+}
+
+function frame({ at, along, width, height }: Rect, color: string): Shape {
+  const [w, h] = [width / 2 + 8, height / 2 + 8]
+  const points = [[-w, -h], [w, -h], [w, h], [-w, h], [-w, -h]].map(([x, y]) => ({ x: at.x + along.x * x - along.y * y, y: at.y + along.y * x + along.x * y }))
+  return { kind: 'stroke', points, width: 4, color }
+}
 
 function markerRings(scene: Scene, node: string, color: string): Shape[] {
   const ring = (at: Point, r: number): Shape => ({ kind: 'disc', at, radius: r + 9, inner: r + 4, color })
@@ -56,6 +79,23 @@ function selectionShapes(doc: MapDoc, scene: Scene, state: EditorState): { under
   } else if (selection?.kind === 'link') {
     const link = scene.links.find(l => l.id === selection.id)
     if (link) under.push({ kind: 'stroke', points: link.points, width: LINK_WIDTH + 14, color: GLOW })
+  } else if (selection?.kind === 'area') {
+    const area = doc.areas.find(a => a.id === selection.id)
+    if (area) {
+      const points = area.kind === 'river' ? area.points : [...area.points, area.points[0]]
+      over.push({ kind: 'stroke', points, width: 3, color: ACCENT })
+      for (const { at, corner, middle } of areaHandles(area)) {
+        if (middle) over.push({ kind: 'disc', at, radius: 6, inner: 0, color: ACCENT })
+        else if (corner === selection.corner) over.push({ kind: 'disc', at, radius: 13, inner: 0, color: ACCENT })
+        else over.push(...handle(at, ACCENT))
+      }
+    }
+  } else if (selection?.kind === 'text') {
+    const text = scene.texts.find(t => t.id === selection.id)
+    if (text) over.push(frame(text.rect, ACCENT))
+  } else if (selection?.kind === 'icon') {
+    const icon = doc.icons.find(i => i.id === selection.id)
+    if (icon) over.push(frame(iconRect(icon), ACCENT))
   }
   if (state.linkFrom) over.push(...markerRings(scene, state.linkFrom, ACCENT))
   return { under, over }
@@ -87,6 +127,10 @@ function stationSpot(doc: MapDoc, hit: Hit | null, p: Point): { at: Point, taken
 type Drag =
   | { kind: 'pan', from: Point, camera: Camera, moved: boolean, click: boolean }
   | { kind: 'node', id: string, from: Point, base: MapDoc, at: Point, start: Point, moved: boolean }
+  /** An area, text or icon; or, with `corner`, one corner of an area. */
+  | { kind: 'decor', ref: DecorRef, corner?: number, from: Point, base: MapDoc, at: Point, start: Point, moved: boolean }
+  | { kind: 'box', start: Point }
+  | { kind: 'put' }
 
 export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<CanvasHandle | null> }) {
   const state = useEditor()
@@ -102,6 +146,7 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
   const [shift, setShift] = useState(false)
   const drag = useRef<Drag | null>(null)
   const [panning, setPanning] = useState(false)
+  const [boxFrom, setBoxFrom] = useState<Point | null>(null)
 
   useEffect(() => {
     const el = canvas.current!
@@ -145,15 +190,17 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
     [camera, scene, size]
   )
   const slack = 6 / view.zoom
+  const { tool, draft, flipped, adding, outline } = state
+  // Names cover free grid points, which these tools need to reach.
+  const names = tool === 'select' || tool === 'link'
 
   const hover = useMemo(() => {
     if (!cursor || panning || space) return null
     const p = toWorld(view, size, cursor)
-    const hit = hitTest(doc, scene, p, slack)
+    const hit = hitTest(doc, scene, p, slack, names)
     return { p, hit, spot: target(doc, hit, p, shift) }
-  }, [cursor, panning, space, shift, view, size, doc, scene, slack])
+  }, [cursor, panning, space, shift, view, size, doc, scene, slack, names])
 
-  const { tool, draft, flipped } = state
   const overlay = useMemo(() => {
     const { under, over } = selectionShapes(doc, scene, state)
     if (tool === 'line') {
@@ -171,11 +218,35 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
       over.push(...(taken ? markerRings(scene, taken, ACCENT) : stationDot(at, ACCENT)))
     } else if (tool === 'link' && hover?.hit?.kind === 'node') {
       over.push(...markerRings(scene, hover.hit.id, ACCENT))
+    } else if (adding?.kind === 'area' && adding.area === 'connection') {
+      const to = hover && snap(hover.p)
+      if (boxFrom && to && boxFrom.x !== to.x && boxFrom.y !== to.y) {
+        const area: Area = { id: '', kind: 'connection', points: boxBetween(boxFrom, to), width: 0 }
+        over.push(...drawArea(area, areaOutline(area)))
+      } else if (to) over.push(...handle(to, ACCENT))
+    } else if (adding?.kind === 'area') {
+      const to = hover && snap(hover.p)
+      const points = outline ? [...outline, ...(to ? routeTo(outline, to, flipped) : [])] : []
+      if (points.length > 2 && adding.area !== 'river') {
+        const closed = closeOutline(points)
+        over.push({ kind: 'stroke', points: [...closed, closed[0]], width: 2, color: GLOW })
+      }
+      if (points.length > 1) over.push({ kind: 'stroke', points, width: 4, color: ACCENT })
+      for (const p of outline ?? []) over.push(...handle(p, ACCENT))
+      if (to) over.push(...handle(to, ACCENT))
+    } else if (adding && hover) {
+      const to = snap(hover.p, FINE)
+      over.push(...adding.kind === 'icon'
+        ? drawIcon({ id: '', ...to, icon: adding.icon })
+        : drawText({ id: '', ...to, text: PLACEHOLDER[adding.style], style: adding.style, turn: 0 }))
     }
     return { under, over }
-  }, [doc, scene, state, tool, draft, flipped, hover])
+  }, [doc, scene, state, tool, draft, flipped, hover, adding, outline, boxFrom])
 
-  useEffect(() => renderer?.setLayer('map', scene.shapes), [renderer, scene])
+  useEffect(() => {
+    renderer?.setLayer('ground', scene.shapes.slice(0, scene.ground))
+    renderer?.setLayer('map', scene.shapes.slice(scene.ground))
+  }, [renderer, scene])
   useEffect(() => {
     renderer?.setLayer('under', overlay.under)
     renderer?.setLayer('over', overlay.over)
@@ -236,6 +307,7 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
 
   function down(e: React.PointerEvent<HTMLCanvasElement>) {
     if (drag.current) return
+    if (state.addMenu) set({ addMenu: false })
     ;(document.activeElement as HTMLElement | null)?.blur()
     e.currentTarget.setPointerCapture(e.pointerId)
     // From the first touch the view is yours: no more fitting to the map.
@@ -247,7 +319,7 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
       setPanning(true)
       return
     }
-    const hit = hitTest(doc, scene, p, slack)
+    const hit = hitTest(doc, scene, p, slack, names)
     if (tool === 'line') {
       addDraftPoint(target(doc, hit, p, e.shiftKey))
       return
@@ -276,8 +348,30 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
       }
       return
     }
+    if (tool === 'add') {
+      if (adding?.kind !== 'area') drag.current = { kind: 'put' }
+      else if (adding.area === 'connection') {
+        drag.current = { kind: 'box', start: snap(p) }
+        setBoxFrom(snap(p))
+      } else addOutlinePoint(snap(p))
+      return
+    }
+    const { selection } = state
+    const area = selection?.kind === 'area' ? doc.areas.find(a => a.id === selection.id) : undefined
+    const grabbed = area && areaHandles(area).find(h => Math.hypot(h.at.x - p.x, h.at.y - p.y) <= 10 + slack)
+    if (area && grabbed) {
+      const { at: start, middle } = grabbed
+      const corner = middle ? grabbed.corner + 1 : grabbed.corner
+      set({ selection: { kind: 'area', id: area.id, ...!middle && { corner } } })
+      drag.current = { kind: 'decor', ref: { kind: 'area', id: area.id }, corner, from: p, base: middle ? addCorner(doc, area.id, grabbed.corner, start) : doc, at: start, start, moved: false }
+      return
+    }
     set({ selection: hit })
-    if (hit?.kind === 'node') {
+    if (hit?.kind === 'text' || hit?.kind === 'icon' || (hit?.kind === 'area' && hit.id === area?.id)) {
+      // An area only moves once selected. They can be huge, and dragging one is usually meant to pan.
+      const start = hit.kind === 'area' ? area!.points[0] : (hit.kind === 'text' ? doc.texts : doc.icons).find(i => i.id === hit.id)!
+      drag.current = { kind: 'decor', ref: hit, from: p, base: doc, at: start, start, moved: false }
+    } else if (hit?.kind === 'node') {
       const start = doc.nodes[hit.id]
       drag.current = { kind: 'node', id: hit.id, from: p, base: doc, at: start, start, moved: false }
     } else drag.current = { kind: 'pan', from: at, camera: view, moved: false, click: true }
@@ -288,7 +382,7 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
     setCursor(at)
     setShift(e.shiftKey)
     const d = drag.current
-    if (!d) return
+    if (!d || d.kind === 'box' || d.kind === 'put') return
     if (d.kind === 'pan') {
       if (!d.moved && Math.hypot(at.x - d.from.x, at.y - d.from.y) < DRAG_PX) return
       d.moved = true
@@ -299,24 +393,44 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
     const p = toWorld(view, size, at)
     if (!d.moved && Math.hypot(p.x - d.from.x, p.y - d.from.y) * view.zoom < DRAG_PX) return
     d.moved = true
-    const to = snap({ x: d.start.x + p.x - d.from.x, y: d.start.y + p.y - d.from.y })
+    const fine = d.kind === 'decor' && d.ref.kind !== 'area'
+    const to = snap({ x: d.start.x + p.x - d.from.x, y: d.start.y + p.y - d.from.y }, fine ? FINE : GRID)
     if (to.x === d.at.x && to.y === d.at.y) return
     d.at = to
     // Always from where the drag began, so bends don't pile up along the way.
-    set({ preview: moveNode(d.base, d.id, to) })
+    set({ preview: placeLabels(dropped(d)) })
   }
 
-  function up() {
+  /** The map with the dragged thing where it is now. */
+  function dropped(d: Extract<Drag, { kind: 'node' | 'decor' }>): MapDoc {
+    if (d.kind === 'node') return moveNode(d.base, d.id, d.at)
+    if (d.corner !== undefined) return moveCorner(d.base, d.ref.id, d.corner, d.at)
+    return moveDecor(d.base, d.ref, { x: d.at.x - d.start.x, y: d.at.y - d.start.y })
+  }
+
+  function up(e: React.PointerEvent) {
     const d = drag.current
     drag.current = null
     setPanning(false)
-    if (d?.kind !== 'node' || !d.moved) return
+    const p = toWorld(view, size, local(e))
+    if (d?.kind === 'put') {
+      // On release, or the press would take the focus back from the text field.
+      putDecor(snap(p, FINE))
+      return
+    }
+    if (d?.kind === 'box') {
+      setBoxFrom(null)
+      putBox(d.start, snap(p))
+      return
+    }
+    if ((d?.kind !== 'node' && d?.kind !== 'decor') || !d.moved) return
     if (d.at.x === d.start.x && d.at.y === d.start.y) {
       set({ preview: null })
       return
     }
-    const next = moveNode(d.base, d.id, d.at)
+    const next = dropped(d)
     edit(() => next)
+    if (d.kind === 'decor') return
     // Dropped on another node, the two become one and may keep the other's id.
     const landed = Object.values(next.nodes).find(n => n.x === d.at.x && n.y === d.at.y)
     if (landed) set({ selection: { kind: 'node', id: landed.id } })
@@ -324,6 +438,7 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
 
   function cancel() {
     drag.current = null
+    setBoxFrom(null)
     setPanning(false)
     set({ preview: null })
   }
@@ -341,7 +456,7 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
         onPointerUp={up}
         onPointerCancel={cancel}
         onPointerLeave={() => setCursor(null)}
-        onDoubleClick={() => tool === 'line' && finishDraft()}
+        onDoubleClick={() => finishDraft()}
         onContextMenu={e => e.preventDefault()}
       />
       {failed && <p role="alert" className="absolute inset-0 grid place-items-center bg-white p-8 text-center text-slate-700">{failed}</p>}

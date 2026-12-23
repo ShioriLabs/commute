@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { buildBuffers } from '../gl/buffers'
-import { addLink, addStation, setNumber, setSkips } from '../model/edit'
+import { cutAtNodes, dashes } from '../layout/sections'
+import { addLink, addStation, drawLine, setNumber, setOneWay, setSection, setSkips } from '../model/edit'
 import { emptyMap } from '../model/types'
-import { mapOf } from '../test-map'
+import { createObstacles } from '../layout/obstacles'
+import { mapOf, type Spec } from '../test-map'
 import { buildScene } from './build-scene'
+import { layoutMap, placeBadges } from './geometry'
 import { hitTest } from './hit-test'
 import { INK, LINE } from './style'
 import { layoutText, textWidth } from './text'
@@ -25,6 +28,20 @@ describe('drawing order', () => {
 })
 
 describe('markers', () => {
+  it('keeps a working station on the crossing and moves the planned one aside', () => {
+    const { doc, id } = addStation(CROSS, { x: 250, y: 0 })
+    const planned = setSection(doc, 'B', doc.lines.find(l => l.id === 'B')!.path, 'planned')
+    const at = Object.fromEntries(buildScene(planned).markers.filter(m => m.node === id).map(m => [m.line.id, m.at]))
+    expect(at.A).toEqual({ x: 250, y: 0 })
+    expect([at.B.x, Math.abs(at.B.y)]).toEqual([250, 40])
+  })
+
+  it('shrinks long numbers to stay inside the ring', () => {
+    const { doc, id } = addStation(CROSS, { x: 500, y: 0 })
+    const text = buildScene(setNumber(doc, 'A', id, '3300')).shapes.find(s => s.kind === 'text' && s.text === '3300')
+    expect(text?.kind === 'text' && textWidth(text.text, text.font, text.size)).toBeCloseTo(28)
+  })
+
   it('shows both numbers where two rail lines cross at a station', () => {
     const { doc, id } = addStation(CROSS, { x: 250, y: 0 })
     const numbered = setNumber(setNumber(doc, 'A', id, '01'), 'B', id, '07')
@@ -81,4 +98,71 @@ it('draws an empty map without complaint', () => {
   const scene = buildScene(mapOf())
   expect(scene.shapes).toEqual([])
   expect(scene.bounds).toBeNull()
+})
+
+describe('track styles', () => {
+  const doc = mapOf(['A', 'rail', [[0, 0], [20, 0]]], ['1', 'brt', [[0, 5], [10, 5], [20, 15]]])
+
+  it('cuts a line at its nodes without losing any of it', () => {
+    const length = (p: { x: number, y: number }[]) => p.slice(1).reduce((s, q, i) => s + Math.hypot(q.x - p[i].x, q.y - p[i].y), 0)
+    const loop = mapOf(['L', 'brt', [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]], ['M', 'brt', [[-5, 0], [15, 0]]])
+    for (const d of [doc, loop, addStation(loop, { x: 250, y: 0 }).doc]) {
+      for (const layout of buildScene(d).lines) {
+        const line = d.lines.find(l => l.id === layout.id)!
+        const pieces = cutAtNodes(line, layout)
+        expect(pieces).toHaveLength(line.path.length - 1)
+        expect(pieces.reduce((s, p) => s + length(p), 0)).toBeCloseTo(length(layout.points), 3)
+        for (const p of pieces) expect(length(p)).toBeGreaterThan(100)
+        for (let i = 1; i < pieces.length; i++) expect(Math.hypot(pieces[i][0].x - pieces[i - 1].at(-1)!.x, pieces[i][0].y - pieces[i - 1].at(-1)!.y)).toBeLessThan(0.01)
+      }
+    }
+  })
+
+  it('starts and ends dashes on the line, evenly spaced', () => {
+    const cut = dashes([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 230 }], 40, 10)
+    expect(cut[0][0]).toEqual({ x: 0, y: 0 })
+    expect(cut.at(-1)!.at(-1)!.y).toBeCloseTo(230)
+    expect(cut.length).toBe(7)
+  })
+
+  it('draws planned track first, pale and without an outline', () => {
+    const planned = setSection(doc, 'A', doc.lines[0].path, 'planned')
+    const strokes = buildScene(planned).shapes.filter(s => s.kind === 'stroke')
+    const pale = strokes.findIndex(s => !s.flat)
+    expect(pale).toBeGreaterThan(10)
+    expect(strokes.slice(0, pale).every(s => s.color === '#fcd8da')).toBe(true)
+    expect(strokes.some(s => s.width === LINE.rail.outline)).toBe(false)
+  })
+
+  it('points a one-way stop along the line, also after extending its start', () => {
+    const { doc: with1, id } = addStation(doc, { x: 250, y: 250 })
+    const one = setOneWay(with1, '1', id, 'forward')
+    const longer = drawLine(one, one.lines[1], [{ x: 0, y: 250 }, { x: -500, y: 250 }])
+    for (const d of [one, longer]) {
+      const [arrow] = buildScene(d).shapes.filter(s => s.kind === 'fill')
+      expect(arrow.points[1].x).toBeGreaterThan(255)
+    }
+    const [back] = buildScene(setOneWay(one, '1', id, 'back')).shapes.filter(s => s.kind === 'fill')
+    expect(back.points[1].x).toBeLessThan(245)
+  })
+
+  it('turns a line badge away from track past the end, and only then', () => {
+    const badge = (...others: Spec[]) => {
+      const doc = mapOf(['T', 'brt', [[0, 20], [0, 10]]], ...others)
+      return placeBadges(doc, layoutMap(doc), createObstacles()).find(b => b.line.id === 'T' && b.at.y < 600)!.at
+    }
+    const free = badge()
+    expect(free.x).toBeCloseTo(0)
+    expect(badge(['far', 'brt', [[8, 0], [8, 20]]])).toEqual(free)
+    const turned = badge(['on', 'brt', [[0, 10], [0, -30]]])
+    expect(Math.abs(turned.x)).toBeGreaterThan(40)
+  })
+
+  it('writes the code beside the track, upright and clear of other lines', () => {
+    const beside = buildScene(mapOf(['4D', 'brt', [[0, 20], [0, 0]]], ['X', 'rail', [[1, 0], [1, 20]]])).shapes
+      .filter(s => s.kind === 'text' && s.angle !== undefined)
+    expect(beside).toHaveLength(1)
+    expect(beside[0]).toMatchObject({ text: '4D', angle: -Math.PI / 2 })
+    expect((beside[0] as { at: { x: number } }).at.x).toBeLessThan(-10)
+  })
 })

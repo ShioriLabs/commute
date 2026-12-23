@@ -1,4 +1,5 @@
 import { segmentKey, type Line, type MapDoc } from '../model/types'
+import { untangle, type Passes } from './untangle'
 
 /** A run of track used by the same set of lines, with one direction. */
 export interface Corridor {
@@ -35,7 +36,7 @@ export function buildCorridors(doc: MapDoc): Corridors {
   const setKey = (key: string) => linesBySegment.get(key)!.map(l => l.id).join(',')
 
   // How many lines go straight from one segment into another at a node.
-  const passes = new Map<string, Map<string, Set<string>>>()
+  const passes: Passes = new Map()
   const addPass = (node: string, a: string, b: string, line: string) => {
     if (a === b) return
     const at = `${node}#${a}`
@@ -113,9 +114,10 @@ export function buildCorridors(doc: MapDoc): Corridors {
 
   const list: Corridor[] = []
   const bySegment: Corridors['bySegment'] = new Map()
-  chains.forEach(({ nodes, keys }, id) => {
+  const strands = chains.map(({ nodes, keys }) => ({ nodes, keys, ...arrange(doc, keys, nodes, linesBySegment.get(keys[0])!) }))
+  untangle(doc, strands, passes)
+  strands.forEach(({ nodes, keys, order, anchor }, id) => {
     const lines = linesBySegment.get(keys[0])!
-    const { order, anchor } = arrange(doc, keys, nodes, lines)
     const corridor: Corridor = { id, nodes, order, anchor, offsets: {} }
     const halfPitch = (lineId: string) => HALF_PITCH[lines.find(l => l.id === lineId)!.type]
     const at = order.indexOf(anchor)
@@ -179,7 +181,7 @@ function orientTogether(doc: MapDoc, chains: { nodes: string[], keys: string[] }
   })
 }
 
-function arrange(doc: MapDoc, keys: string[], nodes: string[], lines: Line[]): { order: string[], anchor: string } {
+function arrange(doc: MapDoc, keys: string[], nodes: string[], lines: Line[]): { order: string[], anchor: string, fixed: boolean } {
   const ids = lines.map(l => l.id)
   for (let i = 0; i < keys.length; i++) {
     const saved = doc.trackOrders[keys[i]]
@@ -188,7 +190,7 @@ function arrange(doc: MapDoc, keys: string[], nodes: string[], lines: Line[]): {
     const order = saved.order.filter(id => ids.includes(id))
     if (!keys[i].startsWith(`${nodes[i]}|`)) order.reverse()
     order.push(...ids.filter(id => !order.includes(id)))
-    return { order, anchor: ids.includes(saved.anchor) ? saved.anchor : order[0] }
+    return { order, anchor: ids.includes(saved.anchor) ? saved.anchor : order[0], fixed: true }
   }
-  return { order: ids, anchor: ids[0] }
+  return { order: ids, anchor: ids[0], fixed: false }
 }

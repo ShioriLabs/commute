@@ -1,4 +1,4 @@
-import { BADGES, LABEL_SIDES, type Line, type Link, type MapDoc, type MapNode, type TrackOrder } from './types'
+import { AREA_KINDS, BADGES, ICON_NAMES, LABEL_SIDES, SECTION_STYLES, TEXT_STYLES, type Area, type Line, type Link, type MapDoc, type MapIcon, type MapNode, type MapText, type Point, type TrackOrder } from './types'
 
 type Raw = Record<string, unknown>
 
@@ -14,10 +14,22 @@ function str(v: unknown, what: string): string {
   return typeof v === 'string' ? v : fail(what)
 }
 
+function point(v: unknown, what: string): Point {
+  if (!isObject(v) || !Number.isFinite(v.x) || !Number.isFinite(v.y)) fail(what)
+  return { x: v.x as number, y: v.y as number }
+}
+
+/** A list older files may lack. */
+function list<T>(raw: unknown, what: string, parse: (item: Raw, name: string) => T): T[] {
+  if (raw === undefined) return []
+  if (!Array.isArray(raw)) fail(what)
+  return raw.map((v: unknown, i) => isObject(v) ? parse(v, `${what} ${i + 1}`) : fail(`${what} ${i + 1}`))
+}
+
 /** Validates an opened file. Rebuilds every object, so unknown keys don't survive. */
 export function parseMap(raw: unknown): MapDoc {
   if (!isObject(raw)) fail('not a map file')
-  if (raw.version !== 1) fail(`version ${String(raw.version)} isn't supported`)
+  if (raw.version !== 1 && raw.version !== 2) fail(`version ${String(raw.version)} isn't supported`)
   if (!isObject(raw.nodes) || !Array.isArray(raw.lines) || !Array.isArray(raw.links)) fail('missing parts')
 
   const nodes: Record<string, MapNode> = {}
@@ -27,7 +39,9 @@ export function parseMap(raw: unknown): MapDoc {
     if (isObject(n.station)) {
       node.station = {
         name: str(n.station.name, `station ${id}`),
-        label: LABEL_SIDES.find(s => s === (n.station as Raw).label) ?? 'e'
+        label: LABEL_SIDES.find(s => s === (n.station as Raw).label) ?? 'e',
+        // Older files didn't say. Leave their labels where they were.
+        pinned: n.station.pinned !== false
       }
     }
     nodes[id] = node
@@ -49,7 +63,18 @@ export function parseMap(raw: unknown): MapDoc {
         ? Object.fromEntries(Object.entries(l.numbers).filter((e): e is [string, string] => known(e[0]) && typeof e[1] === 'string'))
         : {},
       skips: Array.isArray(l.skips) ? l.skips.filter(known) : [],
-      badges: BADGES.find(b => b === l.badges) ?? 'both'
+      badges: BADGES.find(b => b === l.badges) ?? 'both',
+      sections: isObject(l.sections)
+        ? Object.fromEntries(Object.entries(l.sections).flatMap(([key, v]) => {
+            const style = SECTION_STYLES.find(s => s === v)
+            return style ? [[key, style]] : []
+          }))
+        : {},
+      oneWay: isObject(l.oneWay)
+        ? Object.fromEntries(Object.entries(l.oneWay).filter((e): e is [string, 'forward' | 'back'] => known(e[0]) && (e[1] === 'forward' || e[1] === 'back')))
+        : {},
+      beside: l.beside === true,
+      besideText: typeof l.besideText === 'string' ? l.besideText : ''
     }
   })
   if (new Set(lines.map(l => l.id)).size !== lines.length) fail('two lines share an id')
@@ -67,5 +92,27 @@ export function parseMap(raw: unknown): MapDoc {
       }
     }
   }
-  return { version: 1, name: typeof raw.name === 'string' ? raw.name : 'Untitled map', nodes, lines, links, trackOrders }
+  const areas = list(raw.areas, 'area', (a, name): Area => {
+    const kind = AREA_KINDS.find(k => k === a.kind) ?? fail(name)
+    if (!Array.isArray(a.points) || a.points.length < (kind === 'river' ? 2 : 3)) fail(name)
+    return {
+      id: str(a.id, name),
+      kind,
+      points: a.points.map(p => point(p, name)),
+      width: Number.isFinite(a.width) ? Math.max(1, a.width as number) : 40
+    }
+  })
+  const texts = list(raw.texts, 'text', (t, name): MapText => ({
+    id: str(t.id, name),
+    ...point(t, name),
+    text: str(t.text, name),
+    style: TEXT_STYLES.find(s => s === t.style) ?? 'place',
+    turn: t.turn === 45 || t.turn === 90 ? t.turn : 0
+  }))
+  const icons = list(raw.icons, 'icon', (c, name): MapIcon => ({
+    id: str(c.id, name),
+    ...point(c, name),
+    icon: ICON_NAMES.find(n => n === c.icon) ?? fail(name)
+  }))
+  return { version: 2, name: typeof raw.name === 'string' ? raw.name : 'Untitled map', nodes, lines, links, trackOrders, areas, texts, icons }
 }

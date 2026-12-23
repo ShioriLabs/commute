@@ -7,7 +7,7 @@ import { matrix, type Camera, type Size } from './camera'
 import { GRID_FS, GRID_VS, SHAPE_FS, SHAPE_VS } from './shape-layer'
 import { TEXT_FS, TEXT_VS } from './text-layer'
 
-export type LayerName = 'under' | 'map' | 'over'
+export type LayerName = 'ground' | 'under' | 'map' | 'over'
 
 export interface Renderer {
   setLayer(name: LayerName, shapes: Shape[]): void
@@ -120,6 +120,8 @@ export function createRenderer(canvas: HTMLCanvasElement, atlas: TexImageSource)
     gl!.clearColor(1, 1, 1, 1)
     gl!.clear(gl!.COLOR_BUFFER_BIT)
     const m = matrix(camera, size)
+    const soft = 0.6 / (camera.zoom * ratio)
+    drawLayer('ground', m, soft)
     if (grid) {
       let step = GRID
       while (step * camera.zoom < 14) step *= 2
@@ -128,7 +130,6 @@ export function createRenderer(canvas: HTMLCanvasElement, atlas: TexImageSource)
       twgl.setUniforms(gridProgram, { u_inverse: inverse(m), u_step: step, u_pixel: 1 / (camera.zoom * ratio) })
       gl!.drawElements(gl!.TRIANGLES, 6, gl!.UNSIGNED_SHORT, 0)
     }
-    const soft = 0.6 / (camera.zoom * ratio)
     drawLayer('under', m, soft)
     drawLayer('map', m, soft)
     drawLayer('over', m, soft)
@@ -144,6 +145,7 @@ export function createRenderer(canvas: HTMLCanvasElement, atlas: TexImageSource)
     const m = matrix(camera, { width, height })
     m[4] = -m[4]
     m[7] = -m[7]
+    drawLayer('ground', m, 0.6 / camera.zoom)
     drawLayer('map', m, 0.6 / camera.zoom)
     const pixels = new Uint8ClampedArray(width * height * 4)
     gl!.readPixels(0, 0, width, height, gl!.RGBA, gl!.UNSIGNED_BYTE, new Uint8Array(pixels.buffer))

@@ -11,7 +11,11 @@ only (`pnpm dev`, port 5175); not deployed.
 - Two ways to draw: click stations as you go (Shift+click for a bend), or place
   stations first and draw through them. A station with no line is a grey dot, also
   in exports.
-- Stations, numbers, eight label positions, line badges, interchange bars.
+- Stations, numbers, automatic labels (eight sides and two slants, until pinned), line badges, interchange bars.
+- Express and planned track per stretch, one-way stops, and line codes repeated
+  beside the track.
+- Water, parks, land, rivers, hatched connection areas, four text styles and twelve
+  landmark icons.
 - Undo/redo, autosave in the browser, save and open as JSON.
 - PNG export at 1x, 2x and 4x.
 
@@ -56,8 +60,15 @@ edition before relying on them.
 | Station number | roundel: line letter over digits ("B" / "20"), see `LineRoundel` |
 | Corridor badge | "1-8" prefix before TJ halte names |
 | Labels | PT Sans Narrow / Narrow Bold, white text halo ~9; flush-left, centred or right-aligned; wrapped lines set tight (negative gap) |
-| Express sections | white runs (11-15 wide) over the corridor fill |
-| Planned lines | dashed |
+| Express sections | white dashes 4 wide along the middle, 11.5 on and 11.5 off |
+| Planned lines | no outline, 40 on and 10 off, the colour at 18% on white; markers in the same tint with grey text |
+| One-way stop | rounded triangle 25 x 28 with a 4 wide ring, pointing the way it stops |
+| Line codes beside track | Narrow Bold 34, in the line's colour, turned with the track |
+| Areas | water `#C2C6D5`, park `#F2FAE8`, land `#F6F7F5` |
+| Connection area | border 19 wide: two 5 wide `#B3B4B3` lines with white between; `#E2E3E2` stripes at 45 degrees, 13.5 wide every 23; corner radius ~45 |
+| District names | PT Sans Italic 74, leading 75, `#9C9EA0`, no halo |
+| Notes and water names | PT Sans Bold Italic, `#B3B4B3` at 30 and `#3A77C4` at 60 |
+| Landmark icon | 62 square, radius 7, `#051C2C` with a white drawing |
 | Angles | 45 / 90 degree geometry |
 
 ## What we can reuse
@@ -71,9 +82,7 @@ edition before relying on them.
 
 ## Not built yet
 
-- Automatic label placement
-- Planned (dashed) and express sections, one-way stops
-- Hatched transfer areas, water, parks, landmarks
+- Title bar and legend
 - SVG and PDF export. `scene/` already outputs plain shapes, so SVG means writing
   those out.
 - Cities: Skylines import. It needs a game mod; check what existing mods export

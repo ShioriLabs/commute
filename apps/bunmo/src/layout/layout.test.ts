@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { setTrackOrder } from '../model/edit'
+import { clearTrackOrder, setTrackOrder } from '../model/edit'
 import type { MapDoc, Point } from '../model/types'
 import { mapOf, type Spec } from '../test-map'
 import { buildCorridors } from './corridors'
@@ -77,6 +77,60 @@ describe('lines sharing track', () => {
     expect(swapped.b.points[0].y).toBeCloseTo(-before.b.points[0].y)
     const reversedNodes = draw(setTrackOrder(doc, c.nodes.toReversed(), { order: c.order, anchor: 'a' }))
     expect(reversedNodes.b.points[0].y).toBeCloseTo(swapped.b.points[0].y)
+  })
+})
+
+describe('untangling', () => {
+  /** How often two lines swap sides or cross, counted on the drawn lines. */
+  const crossings = (doc: MapDoc, a: string, b: string) => {
+    const lines = draw(doc)
+    const [p, q] = [lines[a].points, lines[b].points]
+    let count = 0
+    for (let i = 1; i < p.length; i++) {
+      for (let j = 1; j < q.length; j++) {
+        const [d, e, f] = [sub(p[i], p[i - 1]), sub(q[j], q[j - 1]), sub(q[j - 1], p[i - 1])]
+        const det = cross(d, e)
+        if (Math.abs(det) < 1e-9) continue
+        const [t, u] = [cross(f, e) / det, cross(f, d) / det]
+        if (t >= 0 && t < 1 && u >= 0 && u < 1) count++
+      }
+    }
+    return count
+  }
+  const trunk: Spec[] = [
+    ['west', 'brt', [[-10, 0], [0, 0], [0, 20], [-10, 20]]],
+    ['through', 'brt', [[0, -10], [0, 30]]],
+    ['east', 'brt', [[10, 4], [0, 4], [0, 16], [10, 16]]]
+  ]
+  const orders = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]
+
+  it('puts each line on the side it comes from, whatever was drawn first', () => {
+    for (const o of orders) {
+      const doc = mapOf(...o.map(i => trunk[i]))
+      for (const [a, b] of [['west', 'through'], ['through', 'east'], ['west', 'east']]) expect(crossings(doc, a, b), `${o} ${a} ${b}`).toBe(0)
+    }
+  })
+
+  it('crosses once, not twice, when a line changes sides', () => {
+    const swap: Spec[] = [
+      ['a', 'brt', [[-10, 0], [0, 0], [0, 20], [10, 20]]],
+      ['b', 'brt', [[0, -10], [0, 30]]],
+      ['c', 'brt', [[10, 8], [0, 8], [0, 12], [10, 12]]]
+    ]
+    for (const o of orders) {
+      const doc = mapOf(...o.map(i => swap[i]))
+      expect(crossings(doc, 'a', 'b'), `${o}`).toBe(1)
+      expect(crossings(doc, 'b', 'c'), `${o}`).toBe(0)
+    }
+  })
+
+  it('leaves a hand-set order alone until told otherwise', () => {
+    const doc = mapOf(...trunk)
+    const c = buildCorridors(doc).list.find(l => l.order.length === 3)!
+    const set = setTrackOrder(doc, c.nodes, { order: c.order.toReversed(), anchor: 'through' })
+    const find = (d: MapDoc) => buildCorridors(d).list.find(l => l.order.length === 3)!
+    expect(find(set).order).toEqual(c.order.toReversed())
+    expect(find(clearTrackOrder(set, c.nodes)).order).toEqual(c.order)
   })
 })
 

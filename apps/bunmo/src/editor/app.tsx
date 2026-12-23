@@ -7,7 +7,17 @@ import Toolbar, { saveFile } from './toolbar'
 
 const TOOL_KEYS: Record<string, Tool> = { v: 'select', l: 'line', s: 'station', k: 'link' }
 
-function hintFor({ tool, draft, linkFrom, selection }: ReturnType<typeof useEditor>): string {
+function addingHint({ adding, outline }: ReturnType<typeof useEditor>): string {
+  if (adding?.kind === 'icon') return 'Click where the icon goes.'
+  if (adding?.kind === 'text') return 'Click where the text goes, then type it in the panel.'
+  if (adding?.area === 'connection') return 'Drag a box around the stations that connect.'
+  if (!outline) return adding?.area === 'river' ? 'Click where the river starts.' : 'Click the first corner.'
+  return `Click ${adding?.area === 'river' ? 'along the river' : 'the next corner'}. F flips the bend, Backspace steps back, Enter or Esc finishes.`
+}
+
+function hintFor(state: ReturnType<typeof useEditor>): string {
+  const { tool, draft, linkFrom, selection } = state
+  if (tool === 'add') return addingHint(state)
   if (tool === 'line') {
     if (draft) return 'Click to add stations, or Shift+click for a bend. Stations on the way join the line. F flips the corner, Backspace steps back, Enter or Esc finishes.'
     return selection?.kind === 'line'
@@ -16,6 +26,7 @@ function hintFor({ tool, draft, linkFrom, selection }: ReturnType<typeof useEdit
   }
   if (tool === 'station') return 'Click a line or the empty grid to add a station.'
   if (tool === 'link') return linkFrom ? 'Now click the station to link it to.' : 'Click two stations to join them.'
+  if (selection?.kind === 'area') return 'Drag the area to move it, or a corner to reshape it. Delete removes the chosen corner, or the whole area.'
   return 'Drag stations and bends to move them. Drag empty space to pan, scroll to zoom.'
 }
 
@@ -44,10 +55,12 @@ export default function App() {
         return
       }
       if (mod || e.altKey) return
-      const { draft, flipped, grid } = getState()
+      const { flipped, grid, addMenu, ...now } = getState()
+      const draft = now.draft ?? now.outline
       if (k === 'escape') {
-        if (draft) finishDraft()
-        else set({ selection: null, linkFrom: null, tool: 'select' })
+        if (addMenu) set({ addMenu: false })
+        else if (draft) finishDraft()
+        else set({ selection: null, linkFrom: null, adding: null, tool: 'select' })
       } else if (k === 'enter' && draft) {
         e.preventDefault()
         finishDraft()
@@ -56,6 +69,7 @@ export default function App() {
         if (draft) dropDraftPoint()
         else deleteSelection()
       } else if (k === 'f' && draft) set({ flipped: !flipped })
+      else if (k === 'a') set({ addMenu: !addMenu })
       else if (k === 'g') set({ grid: !grid })
       else if (k === '0') canvas.current?.fit()
       else if (k === '+' || k === '=') canvas.current?.zoom(1.3)

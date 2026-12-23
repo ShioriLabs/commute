@@ -1,4 +1,5 @@
-import type { LineType } from '../model/types'
+import type { AreaKind, LineType, TextStyle } from '../model/types'
+import type { FontName } from './text'
 
 /** Measurements in world units, 1:1 with the FDTJ sheet's points (docs/fdtj-map-maker.md). */
 export const INK = '#1B1B1B'
@@ -9,9 +10,18 @@ export const LINE: Record<LineType, { width: number, outline: number }> = {
   brt: { width: 15, outline: 20 }
 }
 
+/** Dash and gap lengths. */
+export const PLANNED = { on: 40, off: 10, tint: 0.18, text: '#C4C4C4', ring: '#D5D5D5' }
+export const EXPRESS = { on: 11.5, off: 11.5, width: 4 }
+
+/** Line codes along the track; `every` is how far apart they repeat, `clear` the room kept at each end. */
+export const BESIDE = { size: 34, leading: 30, gap: 5, every: 1100, clear: 28 }
+
 export const RAIL_MARKER = { outer: 22, inner: 18 }
 export const BRT_MARKER = { outer: 13.4, inner: 8.9 }
 
+/** One-way stop, from flat back to tip. */
+export const ARROW_MARKER = { width: 25, length: 28, ring: 4 }
 /** A station no line stops at yet. */
 export const LOOSE_MARKER = { radius: 12, color: '#8A9094' }
 
@@ -20,13 +30,33 @@ export const LINK_RADIUS = 45
 /** Grey band behind rail markers that belong to one station. */
 export const BAND = { width: 38, color: '#8A9094' }
 
-export const MARKER_TEXT = { code: 12.5, number: 18.5, codeUp: 3.8, numberDown: 11.8 }
+export const MARKER_TEXT = { code: 12.5, number: 18.5, widest: 28, codeUp: 3.8, numberDown: 11.8 }
 
 export const LABEL: Record<LineType, { size: number, leading: number, gap: number }> = {
   rail: { size: 50, leading: 46, gap: 9 },
   brt: { size: 39, leading: 36, gap: 10 }
 }
 export const HALO = 4.5
+
+export const AREA_COLOR: Record<Exclude<AreaKind, 'connection'>, string> = {
+  water: '#C2C6D5',
+  river: '#C2C6D5',
+  park: '#F2FAE8',
+  land: '#F6F7F5'
+}
+export const AREA_RADIUS = 60
+/** Double border over diagonal stripes; `every` is measured across them. */
+export const CONNECTION = { border: 19, line: 5, color: '#B3B4B3', stripe: '#E2E3E2', width: 13.5, every: 23, radius: 45 }
+
+export const TEXT: Record<TextStyle, { font: FontName, size: number, leading: number, color: string, halo: number }> = {
+  district: { font: 'italic', size: 74, leading: 75, color: '#9C9EA0', halo: 0 },
+  water: { font: 'bold-italic', size: 60, leading: 62, color: '#3A77C4', halo: HALO },
+  place: { font: 'narrow-bold', size: 40, leading: 38, color: INK, halo: HALO },
+  note: { font: 'bold-italic', size: 30, leading: 32, color: '#B3B4B3', halo: HALO }
+}
+
+/** Landmark icons: a rounded square, with the drawing `glyph` across. */
+export const ICON = { size: 62, radius: 7, glyph: 50, color: '#051C2C' }
 
 export const RAIL_BADGE = { radius: 46, ring: 12.5, text: 62, narrowText: 56, gap: 14 }
 export const BRT_BADGE = { width: 85, height: 42, text: 32, gap: 10 }
