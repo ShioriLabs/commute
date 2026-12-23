@@ -24,6 +24,8 @@ pnpm --filter @commute/bunmo dev   # http://localhost:5175
 
 On an empty map, **Open the example** loads the area around Dukuh Atas. It needs a desktop browser with WebGL2.
 
+For something bigger, open the Taichung or Kaohsiung map in [fixtures/](fixtures/README.md).
+
 ## Draw a map
 
 Draw in whichever order suits the network:
@@ -120,4 +122,5 @@ pnpm --filter @commute/bunmo lint
 
 - Fonts: PT Sans and PT Sans Narrow, © ParaType, [SIL Open Font License 1.1](scripts/fonts/OFL-PTSans.txt).
 - Map icons: [Phosphor](https://phosphoricons.com), MIT.
+- Fixture maps: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL), and Wikipedia. Details are in [fixtures/](fixtures/README.md).
 - Visual style: after FDTJ's Jakarta integration map.
