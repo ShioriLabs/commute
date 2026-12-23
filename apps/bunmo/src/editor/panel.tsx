@@ -1,13 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { ArrowDownIcon, ArrowUpIcon, TrashIcon } from '@phosphor-icons/react'
-import { dukuhAtas } from '../examples/dukuh-atas'
-import { buildCorridors } from '../layout/corridors'
-import { SIDE_VECTOR } from '../layout/labels'
-import { clearTrackOrder, numberStations, restackLine, setNumber, setOneWay, setSection, setSkips, setTrackOrder, stretchAround, unpinLabels, updateLine, updateStation } from '../model/edit'
-import { restackArea, updateArea, updateIcon, updateText } from '../model/decor'
-import { BADGES, ICON_NAMES, isLoop, segmentKey, type Area, type AreaKind, type Badges, type LabelSide, type Line, type LineType, type MapDoc, type MapIcon, type MapText, type SectionStyle, type Sheet, type TextStyle } from '../model/types'
-import { textOn } from '../scene/markers'
-import { ICON_LABELS, PALETTE } from '../scene/style'
+import {
+  BADGES, buildCorridors, clearTrackOrder, dukuhAtas, ICON_LABELS, ICON_NAMES, isLoop, numberStations, PALETTE, restackArea, restackLine, segmentKey, setNumber, setOneWay, setSection, setSkips, setTrackOrder, SIDE_VECTOR, stretchAround, textOn,
+  unpinLabels, updateArea, updateIcon, updateLine, updateStation, updateText,
+  type Area, type AreaKind, type Badges, type LabelSide, type Line, type LineType, type MapDoc, type MapIcon, type MapText, type SectionStyle, type Sheet, type TextStyle
+} from '@commute/bunmo-renderer/editor'
 import { MapGlyph } from './icons'
 import { deleteSelection, edit, replaceMap, set, useEditor } from './store'
 
@@ -229,6 +226,14 @@ function StationPanel({ doc, id }: { doc: MapDoc, id: string }) {
             rows={2}
             value={station.name}
             onChange={e => edit(d => updateStation(d, id, { name: e.target.value }), `station:${id}`)}
+          />
+        </Field>
+        <Field label="ID in your app">
+          <input
+            className={FIELD}
+            value={station.ref ?? ''}
+            placeholder="Optional"
+            onChange={e => edit(d => updateStation(d, id, { ref: e.target.value.trim() }), `ref:${id}`)}
           />
         </Field>
         <div className="grid gap-1 text-sm">

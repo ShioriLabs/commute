@@ -3,11 +3,9 @@ import {
   ArrowUUpLeftIcon, ArrowUUpRightIcon, CornersOutIcon, CursorIcon, DotsNineIcon, FilePlusIcon,
   FloppyDiskIcon, FolderOpenIcon, ImageIcon, LinkSimpleIcon, MapPinPlusIcon, MinusIcon, PathIcon, PlusIcon, ShapesIcon, type Icon
 } from '@phosphor-icons/react'
-import { exportPng, exportSize, fitsCanvas } from '../export/png'
-import { parseMap } from '../model/file'
-import { emptyMap, ICON_NAMES, type MapDoc } from '../model/types'
+import { emptyMap, ICON_LABELS, ICON_NAMES, parseMap, type MapDoc } from '@commute/bunmo-renderer/editor'
+import { exportPng, exportSize, exportVector, fitsCanvas } from '@commute/bunmo-renderer/export'
 import type { CanvasHandle } from './canvas'
-import { ICON_LABELS } from '../scene/style'
 import { MapGlyph } from './icons'
 import { pickTool, replaceMap, set, startAdding, stepHistory, useEditor, type Adding, type Tool } from './store'
 
@@ -127,7 +125,6 @@ function ExportMenu({ canvas }: { canvas: React.RefObject<CanvasHandle | null> }
         if (!renderer) return
         download(await exportPng(renderer, scene, kind), `${fileName(name)}@${kind}x.png`)
       } else {
-        const { exportVector } = await import('../export/vector')
         download(await exportVector(kind, scene, (sheet.shown && sheet.title.trim()) || name), `${fileName(name)}.${kind}`)
       }
       setOpen(false)

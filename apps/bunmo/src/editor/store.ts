@@ -1,11 +1,9 @@
 import { useSyncExternalStore } from 'react'
-import { deleteLine, deleteLink, deleteNode, drawLine, startsDiagonal, bendBetween, type DraftPoint } from '../model/edit'
-import { placeLabels } from '../layout/place-labels'
-import { parseMap } from '../model/file'
-import { begin, commit, redo, undo, type History } from '../model/history'
-import { addArea, addIcon, addText, boxBetween, closeOutline, deleteCorner, deleteDecor, straighten } from '../model/decor'
-import { emptyMap, newId, type AreaKind, type IconName, type LineType, type MapDoc, type NewLine, type Point, type TextStyle } from '../model/types'
-import { PALETTE } from '../scene/style'
+import {
+  addArea, addIcon, addText, bendBetween, boxBetween, closeOutline, deleteCorner, deleteDecor, deleteLine, deleteLink, deleteNode, drawLine, emptyMap, newId, PALETTE, parseMap, placeLabels, startsDiagonal, straighten,
+  type AreaKind, type DraftPoint, type IconName, type LineType, type MapDoc, type NewLine, type Point, type TextStyle
+} from '@commute/bunmo-renderer/editor'
+import { begin, commit, redo, undo, type History } from './history'
 
 export type Tool = 'select' | 'line' | 'station' | 'link' | 'add'
 /** What the Add tool puts on the map. */

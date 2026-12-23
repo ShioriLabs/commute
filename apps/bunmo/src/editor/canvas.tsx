@@ -1,16 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import atlasUrl from '../assets/glyph-atlas.png'
-import type { Rect } from '../layout/obstacles'
-import { fit, toWorld, zoomAt, type Camera, type Size } from '../gl/camera'
-import { createRenderer, type Renderer } from '../gl/renderer'
-import { placeLabels } from '../layout/place-labels'
-import { addCorner, boxBetween, closeOutline, moveCorner, moveDecor, type DecorRef } from '../model/decor'
-import { addLink, addStation, moveNode, stationsAlong, type DraftPoint } from '../model/edit'
-import { GRID, type Area, type MapDoc, type Point } from '../model/types'
-import { buildScene, type Scene, type Shape } from '../scene/build-scene'
-import { areaOutline, drawArea, drawIcon, drawText, iconRect } from '../scene/decor'
-import { hitTest, type Hit } from '../scene/hit-test'
-import { BRT_MARKER, INK, LINE, LINK_WIDTH, LOOSE_MARKER, RAIL_MARKER, WHITE } from '../scene/style'
+import {
+  addCorner, addLink, addStation, areaOutline, boxBetween, BRT_MARKER, buildScene, closeOutline, drawArea, drawIcon, drawText, fit, GRID, hitTest, iconRect, INK, LINE, LINK_WIDTH,
+  markerRings, moveCorner, moveDecor, moveNode, openRenderer, placeLabels, stationsAlong, toWorld, wheelFactor, WHITE, zoomAt,
+  type Area, type Camera, type DecorRef, type DraftPoint, type Hit, type MapDoc, type Point, type Rect, type Renderer, type Scene, type Shape, type Size
+} from '@commute/bunmo-renderer/editor'
 import { addDraftPoint, addOutlinePoint, edit, finishDraft, PLACEHOLDER, putBox, putDecor, routeTo, set, shownDoc, useEditor, type EditorState } from './store'
 
 const ACCENT = '#2F7BF6'
@@ -43,14 +36,6 @@ function frame({ at, along, width, height }: Rect, color: string): Shape {
   const [w, h] = [width / 2 + 8, height / 2 + 8]
   const points = [[-w, -h], [w, -h], [w, h], [-w, h], [-w, -h]].map(([x, y]) => ({ x: at.x + along.x * x - along.y * y, y: at.y + along.y * x + along.x * y }))
   return { kind: 'stroke', points, width: 4, color }
-}
-
-function markerRings(scene: Scene, node: string, color: string): Shape[] {
-  const ring = (at: Point, r: number): Shape => ({ kind: 'disc', at, radius: r + 9, inner: r + 4, color })
-  return [
-    ...scene.markers.filter(m => m.node === node).map(m => ring(m.at, m.line.type === 'rail' ? RAIL_MARKER.outer : BRT_MARKER.outer)),
-    ...scene.loose.filter(l => l.node === node).map(l => ring(l.at, LOOSE_MARKER.radius))
-  ]
 }
 
 function stationDot(at: Point, color: string): Shape[] {
@@ -149,32 +134,7 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
   const [boxFrom, setBoxFrom] = useState<Point | null>(null)
 
   useEffect(() => {
-    const el = canvas.current!
-    let current: Renderer | null = null
-    let gone = false
-    const image = new Image()
-    image.src = atlasUrl
-    const start = () => {
-      if (gone) return
-      current = createRenderer(el, image)
-      if (!current) setFailed('This browser can’t draw the map: it has no WebGL2, or it is turned off.')
-      setRenderer(current)
-    }
-    const lost = (e: Event) => {
-      // Without this the browser never gives the context back.
-      e.preventDefault()
-      current = null
-      setRenderer(null)
-    }
-    el.addEventListener('webglcontextlost', lost)
-    el.addEventListener('webglcontextrestored', start)
-    image.decode().then(start, () => !gone && setFailed('The map’s letters could not be loaded. Reload the page.'))
-    return () => {
-      gone = true
-      el.removeEventListener('webglcontextlost', lost)
-      el.removeEventListener('webglcontextrestored', start)
-      current?.dispose()
-    }
+    return openRenderer(canvas.current!, setRenderer, setFailed)
   }, [])
 
   useEffect(() => {
@@ -271,8 +231,7 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
     const wheel = (e: WheelEvent) => {
       e.preventDefault()
       const box = el.getBoundingClientRect()
-      const lines = e.deltaMode === 1 ? 16 : 1
-      setCamera(c => zoomAt(c ?? view, size, { x: e.clientX - box.left, y: e.clientY - box.top }, Math.exp(-e.deltaY * lines * (e.ctrlKey ? 0.01 : 0.0015))))
+      setCamera(c => zoomAt(c ?? view, size, { x: e.clientX - box.left, y: e.clientY - box.top }, wheelFactor(e)))
     }
     // React's own wheel listener is passive and can't stop the page zooming.
     el.addEventListener('wheel', wheel, { passive: false })

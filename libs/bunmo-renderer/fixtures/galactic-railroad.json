@@ -1,0 +1,445 @@
+{
+  "version": 2,
+  "name": "Night on the Galactic Railroad",
+  "nodes": {
+    "nmxznz7681": {
+      "id": "nmxznz7681",
+      "x": 0,
+      "y": 100,
+      "station": {
+        "name": "Galaxy Station",
+        "label": "e",
+        "pinned": true,
+        "ref": "GR-GALAXY"
+      }
+    },
+    "nmxznz7682": {
+      "id": "nmxznz7682",
+      "x": 0,
+      "y": 700
+    },
+    "nmxznz7683": {
+      "id": "nmxznz7683",
+      "x": 200,
+      "y": 900
+    },
+    "nmxznz7684": {
+      "id": "nmxznz7684",
+      "x": 200,
+      "y": 1700
+    },
+    "nmxznz7685": {
+      "id": "nmxznz7685",
+      "x": 0,
+      "y": 1900
+    },
+    "nmxznz7686": {
+      "id": "nmxznz7686",
+      "x": 0,
+      "y": 2900
+    },
+    "nmxznz769d": {
+      "id": "nmxznz769d",
+      "x": 0,
+      "y": 600,
+      "station": {
+        "name": "Swan Station",
+        "label": "e",
+        "pinned": true,
+        "ref": "GR-SWAN"
+      }
+    },
+    "nmxznz769e": {
+      "id": "nmxznz769e",
+      "x": 200,
+      "y": 1100,
+      "station": {
+        "name": "Eagle Station",
+        "label": "e",
+        "pinned": true,
+        "ref": "GR-EAGLE"
+      }
+    },
+    "nmxznz769f": {
+      "id": "nmxznz769f",
+      "x": 200,
+      "y": 1400,
+      "station": {
+        "name": "The Small Station",
+        "label": "e",
+        "pinned": true,
+        "ref": "GR-SMALL"
+      }
+    },
+    "nmxznz76ag": {
+      "id": "nmxznz76ag",
+      "x": 0,
+      "y": 2500,
+      "station": {
+        "name": "Southern Cross",
+        "label": "e",
+        "pinned": true,
+        "ref": "GR-CROSS"
+      }
+    }
+  },
+  "lines": [
+    {
+      "id": "galactic",
+      "code": "G",
+      "name": "Galactic Railroad",
+      "color": "#2A4FA5",
+      "type": "rail",
+      "path": [
+        "nmxznz7681",
+        "nmxznz769d",
+        "nmxznz7682",
+        "nmxznz7683",
+        "nmxznz769e",
+        "nmxznz769f",
+        "nmxznz7684",
+        "nmxznz7685",
+        "nmxznz76ag",
+        "nmxznz7686"
+      ],
+      "numbers": {
+        "nmxznz7681": "01",
+        "nmxznz769d": "02",
+        "nmxznz769e": "03",
+        "nmxznz769f": "04",
+        "nmxznz76ag": "05"
+      },
+      "skips": [],
+      "badges": "start",
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": ""
+    }
+  ],
+  "links": [],
+  "trackOrders": {},
+  "areas": [
+    {
+      "id": "amxznz7697",
+      "kind": "water",
+      "points": [
+        {
+          "x": -700,
+          "y": -100
+        },
+        {
+          "x": -300,
+          "y": -100
+        },
+        {
+          "x": -300,
+          "y": 650
+        },
+        {
+          "x": -100,
+          "y": 850
+        },
+        {
+          "x": -100,
+          "y": 1750
+        },
+        {
+          "x": -300,
+          "y": 1950
+        },
+        {
+          "x": -300,
+          "y": 3100
+        },
+        {
+          "x": -700,
+          "y": 3100
+        },
+        {
+          "x": -700,
+          "y": 1950
+        },
+        {
+          "x": -500,
+          "y": 1750
+        },
+        {
+          "x": -500,
+          "y": 850
+        },
+        {
+          "x": -700,
+          "y": 650
+        }
+      ],
+      "width": 40
+    },
+    {
+      "id": "amxznz7698",
+      "kind": "land",
+      "points": [
+        {
+          "x": -600,
+          "y": 150
+        },
+        {
+          "x": -400,
+          "y": 150
+        },
+        {
+          "x": -400,
+          "y": 400
+        },
+        {
+          "x": -600,
+          "y": 400
+        }
+      ],
+      "width": 40
+    },
+    {
+      "id": "amxznz7699",
+      "kind": "land",
+      "points": [
+        {
+          "x": -650,
+          "y": 2650
+        },
+        {
+          "x": -350,
+          "y": 2650
+        },
+        {
+          "x": -350,
+          "y": 2900
+        },
+        {
+          "x": -650,
+          "y": 2900
+        }
+      ],
+      "width": 40
+    },
+    {
+      "id": "amxznz769a",
+      "kind": "park",
+      "points": [
+        {
+          "x": -250,
+          "y": 450
+        },
+        {
+          "x": -50,
+          "y": 450
+        },
+        {
+          "x": -50,
+          "y": 650
+        },
+        {
+          "x": -250,
+          "y": 650
+        }
+      ],
+      "width": 40
+    },
+    {
+      "id": "amxznz769b",
+      "kind": "park",
+      "points": [
+        {
+          "x": 350,
+          "y": 1500
+        },
+        {
+          "x": 900,
+          "y": 1500
+        },
+        {
+          "x": 900,
+          "y": 1800
+        },
+        {
+          "x": 350,
+          "y": 1800
+        }
+      ],
+      "width": 40
+    },
+    {
+      "id": "amxznz769c",
+      "kind": "park",
+      "points": [
+        {
+          "x": -250,
+          "y": 2000
+        },
+        {
+          "x": -50,
+          "y": 2000
+        },
+        {
+          "x": -50,
+          "y": 2250
+        },
+        {
+          "x": -250,
+          "y": 2250
+        }
+      ],
+      "width": 40
+    }
+  ],
+  "texts": [
+    {
+      "id": "tmxznz76ah",
+      "x": 325,
+      "y": 650,
+      "text": "Arrives 11:00, stops for 20 minutes",
+      "style": "note",
+      "turn": 0
+    },
+    {
+      "id": "tmxznz76ai",
+      "x": 325,
+      "y": 1450,
+      "text": "Arrives 2:00",
+      "style": "note",
+      "turn": 0
+    },
+    {
+      "id": "tmxznz76aj",
+      "x": 175,
+      "y": 2550,
+      "text": "Arrives around 3:00",
+      "style": "note",
+      "turn": 0
+    },
+    {
+      "id": "tmxznz76al",
+      "x": -500,
+      "y": 325,
+      "text": "Northern\nCross",
+      "style": "place",
+      "turn": 0
+    },
+    {
+      "id": "tmxznz76an",
+      "x": -150,
+      "y": 575,
+      "text": "Pliocene\nCoast",
+      "style": "place",
+      "turn": 0
+    },
+    {
+      "id": "tmxznz76ap",
+      "x": -300,
+      "y": 1025,
+      "text": "Albireo\nObservatory",
+      "style": "place",
+      "turn": 0
+    },
+    {
+      "id": "tmxznz76aq",
+      "x": 625,
+      "y": 1650,
+      "text": "Colorado\nPlateau",
+      "style": "district",
+      "turn": 0
+    },
+    {
+      "id": "tmxznz76as",
+      "x": -150,
+      "y": 2175,
+      "text": "Palace of\nthe Twin\nStars",
+      "style": "place",
+      "turn": 0
+    },
+    {
+      "id": "tmxznz76at",
+      "x": -900,
+      "y": 2200,
+      "text": "Scorpion’s Fire",
+      "style": "place",
+      "turn": 0
+    },
+    {
+      "id": "tmxznz76au",
+      "x": 250,
+      "y": 2325,
+      "text": "Centaurus Village",
+      "style": "place",
+      "turn": 0
+    },
+    {
+      "id": "tmxznz76aw",
+      "x": -500,
+      "y": 2475,
+      "text": "Southern\nCross",
+      "style": "place",
+      "turn": 0
+    },
+    {
+      "id": "tmxznz76ax",
+      "x": -500,
+      "y": 2775,
+      "text": "Coalsack",
+      "style": "district",
+      "turn": 0
+    },
+    {
+      "id": "tmxznz76ay",
+      "x": -300,
+      "y": 1400,
+      "text": "Milky Way",
+      "style": "water",
+      "turn": 90
+    },
+    {
+      "id": "tmxznz76az",
+      "x": 200,
+      "y": 2850,
+      "text": "The train goes on",
+      "style": "note",
+      "turn": 0
+    }
+  ],
+  "icons": [
+    {
+      "id": "imxznz76ak",
+      "x": -500,
+      "y": 250,
+      "icon": "monument"
+    },
+    {
+      "id": "imxznz76am",
+      "x": -150,
+      "y": 500,
+      "icon": "museum"
+    },
+    {
+      "id": "imxznz76ao",
+      "x": -300,
+      "y": 950,
+      "icon": "monument"
+    },
+    {
+      "id": "imxznz76ar",
+      "x": -150,
+      "y": 2075,
+      "icon": "monument"
+    },
+    {
+      "id": "imxznz76av",
+      "x": -500,
+      "y": 2400,
+      "icon": "monument"
+    }
+  ],
+  "sheet": {
+    "shown": true,
+    "title": "Night on the Galactic Railroad",
+    "subtitle": "After the novel by Kenji Miyazawa"
+  }
+}

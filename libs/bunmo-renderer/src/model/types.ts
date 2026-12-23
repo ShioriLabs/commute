@@ -11,6 +11,8 @@ export interface Station {
   label: LabelSide
   /** Chosen by hand, so it stays put. Others move to wherever is clearest. */
   pinned: boolean
+  /** This station's ID in the app that shows the map. */
+  ref?: string
 }
 
 /** A grid point lines run through: a plain bend, or a station. */

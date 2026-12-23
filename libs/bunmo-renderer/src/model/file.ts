@@ -41,7 +41,8 @@ export function parseMap(raw: unknown): MapDoc {
         name: str(n.station.name, `station ${id}`),
         label: LABEL_SIDES.find(s => s === (n.station as Raw).label) ?? 'e',
         // Older files didn't say. Leave their labels where they were.
-        pinned: n.station.pinned !== false
+        pinned: n.station.pinned !== false,
+        ...typeof n.station.ref === 'string' && n.station.ref && { ref: n.station.ref }
       }
     }
     nodes[id] = node

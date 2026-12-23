@@ -1,6 +1,4 @@
-import iconPolygons from '../assets/icons.json' with { type: 'json' }
-import type { IconName } from '../model/types'
-import { ICON } from '../scene/style'
+import { ICON, iconPolygons, type IconName } from '@commute/bunmo-renderer/editor'
 
 const POLYGONS = iconPolygons as unknown as Record<IconName, [number, number][][][]>
 

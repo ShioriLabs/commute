@@ -17,6 +17,12 @@ export function zoomAt(c: Camera, size: Size, screen: Point, factor: number): Ca
   return { x: p.x - (screen.x - size.width / 2) / zoom, y: p.y - (screen.y - size.height / 2) / zoom, zoom }
 }
 
+/** How much a turn of the wheel zooms. A trackpad pinch arrives as a wheel with ctrlKey. */
+export function wheelFactor(e: WheelEvent): number {
+  const lines = e.deltaMode === 1 ? 16 : 1
+  return Math.exp(-e.deltaY * lines * (e.ctrlKey ? 0.01 : 0.0015))
+}
+
 export function fit(bounds: { minX: number, minY: number, maxX: number, maxY: number }, size: Size, margin = 60): Camera {
   const zoom = Math.min(
     (size.width - margin * 2) / (bounds.maxX - bounds.minX),

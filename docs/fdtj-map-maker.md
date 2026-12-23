@@ -1,7 +1,8 @@
 # FDTJ-style map maker (preliminary)
 
 **Status:** v1 built 2026-12-23 in `apps/bunmo` (`@commute/bunmo`). Runs locally
-only (`pnpm dev`, port 5175); not deployed.
+only (`pnpm dev`, port 5175); not deployed. The renderer is its own library,
+`libs/bunmo-renderer`, so another app can show a map from its JSON file.
 
 ## What v1 does
 
@@ -94,6 +95,15 @@ Found while drawing Taichung and Kaohsiung:
   small parks are easy to miss when zoomed out.
 - Badges anywhere on a line. They only go at the ends, so loops never get one.
 - A plain bus type, or a way to rename "BRT" in the legend.
+
+Before Commute's `/map` can use the renderer:
+
+- A Jakarta map drawn in bunmo, and FDTJ's okay to show it.
+- Station IDs filled in, matching Commute's.
+- A fallback for phones without WebGL2.
+- A letter image smaller than 3.1 MB, and the layout worked out ahead of time if
+  phones turn out slow.
+- Fading other lines, and drawing a trip on the map.
 
 ## Answered questions
 

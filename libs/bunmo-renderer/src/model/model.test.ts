@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { at, mapOf } from '../test-map'
-import { addLink, addStation, deleteLine, deleteNode, drawLine, isOctilinear, moveNode, numberStations, setOneWay, setSection, setTrackOrder, stationsAlong, stretchAround, updateLine } from './edit'
+import { addLink, addStation, deleteLine, deleteNode, drawLine, isOctilinear, moveNode, numberStations, setOneWay, setSection, setTrackOrder, stationsAlong, stretchAround, updateLine, updateStation } from './edit'
 import { parseMap } from './file'
-import { begin, commit, redo, undo } from './history'
 import { emptyMap, segmentKey, type MapDoc } from './types'
 
 function expectSound(doc: MapDoc) {
@@ -161,10 +160,31 @@ it('rejects files that are not maps', () => {
   }
 })
 
-it('undoes and redoes', () => {
-  let h = commit(commit(begin(1), 2), 3)
-  h = undo(undo(h))
-  expect(h.present).toBe(1)
-  expect(redo(h).present).toBe(2)
-  expect(commit(redo(h), 9).future).toEqual([])
+describe('IDs in the app', () => {
+  const base = mapOf(['a', 'rail', [[0, 0], [20, 0]]])
+  const one = addStation(base, { x: 200, y: 0 })
+  const two = addStation(one.doc, { x: 600, y: 0 })
+  const refs = (doc: MapDoc) => Object.values(doc.nodes).flatMap(n => n.station?.ref ?? [])
+
+  it('survive a move, a split and a saved file', () => {
+    let doc = updateStation(two.doc, one.id, { ref: 'GR-SWAN' })
+    doc = moveNode(doc, one.id, { x: 200, y: 100 })
+    doc = addStation(doc, { x: 400, y: 0 }).doc
+    expect(doc.nodes[one.id].station!.ref).toBe('GR-SWAN')
+    expectSound(doc)
+  })
+
+  it('are dropped when emptied', () => {
+    const doc = updateStation(updateStation(two.doc, one.id, { ref: 'x' }), one.id, { ref: '' })
+    expect(doc).toEqual(two.doc)
+    expect(doc.nodes[one.id].station).not.toHaveProperty('ref')
+  })
+
+  it('outlive a merge, whichever station had one', () => {
+    for (const id of [one.id, two.id]) {
+      expect(refs(moveNode(updateStation(two.doc, id, { ref: 'x' }), one.id, { x: 600, y: 0 }))).toEqual(['x'])
+    }
+    const both = updateStation(updateStation(two.doc, one.id, { ref: 'x' }), two.id, { ref: 'y' })
+    expect(refs(moveNode(both, one.id, { x: 600, y: 0 }))).toHaveLength(1)
+  })
 })

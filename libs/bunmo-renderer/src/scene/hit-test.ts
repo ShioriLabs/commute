@@ -33,10 +33,13 @@ export function hitTest(doc: MapDoc, scene: Scene, p: Point, slack: number, name
     const from = sub(p, rect.at)
     return Math.abs(dot(from, rect.along)) <= rect.width / 2 + extra && Math.abs(cross(rect.along, from)) <= rect.height / 2 + extra
   }
+  let marker: { node: string, distance: number } | null = null
   for (const m of scene.markers.toReversed()) {
     const r = m.line.type === 'rail' ? RAIL_MARKER.outer : BRT_MARKER.outer
-    if (Math.hypot(m.at.x - p.x, m.at.y - p.y) <= r + slack) return { kind: 'node', id: m.node }
+    const distance = Math.max(0, Math.hypot(m.at.x - p.x, m.at.y - p.y) - r)
+    if (distance <= slack && (!marker || distance < marker.distance)) marker = { node: m.node, distance }
   }
+  if (marker) return { kind: 'node', id: marker.node }
   for (const { node, at } of scene.loose) {
     if (Math.hypot(at.x - p.x, at.y - p.y) <= LOOSE_MARKER.radius + slack) return { kind: 'node', id: node }
   }

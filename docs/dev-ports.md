@@ -12,6 +12,8 @@ Every app has a fixed local port. The Vite apps use `strictPort`, so if the port
 | `apps/data-platform` | `pnpm dev` (Vite) | 5174 | none |
 | `apps/bunmo` | `pnpm dev` (Vite) | 5175 | none |
 
+bunmo's port also serves `/viewer.html`, its renderer without the editor.
+
 Rules for these ports:
 
 - Wrangler workers get 300x for HTTP and 923x for the debugger, numbered in the order of the table. A new worker takes the next free pair.

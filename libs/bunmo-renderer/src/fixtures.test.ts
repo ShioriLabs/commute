@@ -4,7 +4,7 @@ import { placeLabels } from './layout/place-labels'
 import { parseMap } from './model/file'
 import { buildScene } from './scene/build-scene'
 
-describe.each(['taichung', 'kaohsiung'])('%s', (name) => {
+describe.each(['taichung', 'kaohsiung', 'galactic-railroad'])('%s', (name) => {
   const raw: unknown = JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'))
   const doc = parseMap(raw)
 

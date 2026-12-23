@@ -103,7 +103,11 @@ function normalize(doc: MapDoc): MapDoc {
       link.a = to(link.a)
       link.b = to(link.b)
     }
-    for (const id of renamed.keys()) delete doc.nodes[id]
+    for (const [id, kept] of renamed) {
+      const [from, into] = [doc.nodes[id].station, doc.nodes[kept].station]
+      if (from?.ref && into) into.ref ??= from.ref
+      delete doc.nodes[id]
+    }
   }
 
   const tidy = (path: string[]) => path.filter((id, i) => i === 0 || id !== path[i - 1])
@@ -359,10 +363,11 @@ export function restackLine(doc: MapDoc, id: string, by: 1 | -1): MapDoc {
   return { ...doc, lines }
 }
 
-export function updateStation(doc: MapDoc, id: string, change: { name?: string, label?: LabelSide }): MapDoc {
+export function updateStation(doc: MapDoc, id: string, change: { name?: string, label?: LabelSide, ref?: string }): MapDoc {
   const node = doc.nodes[id]
   if (!node?.station) return doc
   const station = { ...node.station, ...change, pinned: node.station.pinned || change.label !== undefined }
+  if (!station.ref) delete station.ref
   return { ...doc, nodes: { ...doc.nodes, [id]: { ...node, station } } }
 }
 
