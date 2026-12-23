@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  addCorner, addLink, addStation, areaOutline, boxBetween, BRT_MARKER, buildScene, closeOutline, drawArea, drawIcon, drawText, findCrossings, fit, GRID, hitTest, iconRect, INK, isRail, isStrip, LINE, LINK_WIDTH,
-  markerRings, moveCorner, moveDecor, moveNode, openRenderer, placeLabels, RAIL_MARKER, stationsAlong, toWorld, wheelFactor, WHITE, zoomAt,
+  addCorner, addLink, addStation, areaOutline, boxBetween, BRT_MARKER, buildScene, closeOutline, drawArea, drawIcon, drawText, edgeOf, findCrossings, fit, GRID, hitTest, iconRect, INK, isRail, isStrip, LINE, LINK_WIDTH,
+  markerRings, moveCorner, moveDecor, moveNode, openRenderer, placeLabels, RAIL_MARKER, stationsAlong, toWorld, trackEdge, trackFill, wheelFactor, WHITE, zoomAt,
   type Area, type Camera, type DecorRef, type DraftPoint, type Hit, type MapDoc, type Point, type Rect, type Renderer, type Scene, type Shape, type Size
 } from '@commute/bunmo-renderer/editor'
 import { dismissSplash } from '../splash'
@@ -204,10 +204,10 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
       const points = draft ? [...draft.points, ...(hover ? routeTo(draft.points, hover.spot, flipped) : [])] : []
       if (points.length > 1) {
         over.push({ kind: 'stroke', points, width: style.outline, color: WHITE })
-        over.push({ kind: 'stroke', points, width: style.width, color: draft!.line.color })
+        over.push(...trackEdge(draft!.line, points), ...trackFill(draft!.line, points))
       }
       if (points.length > 1) for (const id of stationsAlong(doc, points)) over.push(...stationDot(doc.nodes[id], INK))
-      for (const p of draft?.points ?? []) over.push(...(p.station ? stationDot(p, INK) : handle(p, draft!.line.color)))
+      for (const p of draft?.points ?? []) over.push(...(p.station ? stationDot(p, INK) : handle(p, edgeOf(draft!.line.color) ?? draft!.line.color)))
       if (hover) over.push(...(hover.spot.station ? stationDot : handle)(hover.spot, ACCENT))
     } else if (tool === 'station' && hover) {
       const { at, taken } = stationSpot(doc, hover.hit, hover.p)

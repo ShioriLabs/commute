@@ -39,7 +39,9 @@ Select a station to set its name, label position and numbers, or to make a line 
 
 Click a stretch of a line to make it express or planned, or change the whole line at once. BRT and bus lines can also repeat their code beside the track, with your own text if one line carries several routes ("9 9A 9C"), and stop in one direction only.
 
-For a line with more than one end, like Bogor and Nambo, select it and pick **Draw Branch**. Start where the branch leaves the line. It shares the line's code, colour and type, and the two count as one line in the legend. To turn a line you already drew into a branch, put one of its ends on the other line and choose that line under Branch of.
+For a line with more than one end, like Bogor and Nambo, select it and pick **Draw Branch**. Start where the branch leaves the line. It shares the line's code, colour and type, and the two count as one line in the legend. Branches curve into their line on their own. To choose which way a right-angle one turns, start it with a diagonal step. To turn a line you already drew into a branch, put one of its ends on the other line and choose that line under Branch of.
+
+Very pale lines, like yellow or white, get a thin darker edge so they show up on the white map. The line keeps its own colour, and there's nothing to turn on.
 
 When a line runs over the dot of a station it doesn't stop at, the dot gets an amber ring and the side panel lists it. The rings aren't in exports.
 

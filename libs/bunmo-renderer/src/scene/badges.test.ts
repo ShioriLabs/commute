@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { addLink, addStation, drawLine, updateStation } from '../model/edit'
 import { emptyMap, type LabelSide, type LineType, type MapDoc } from '../model/types'
 import { at } from '../test-map'
+import { createObstacles } from '../layout/obstacles'
 import { buildScene } from './build-scene'
+import { layoutMap, placeBadges } from './geometry'
 
 /** Lines ending together at a station named "Terminus", coming in from the left. */
 function terminus(type: LineType, codes: string[], label: LabelSide): MapDoc {
@@ -21,6 +23,21 @@ function look(doc: MapDoc, codes: string[]) {
 }
 
 describe('badges', () => {
+  it('gives a loop one badge, outside it at the first station', () => {
+    const corners = [[0, 0], [1000, 0], [1000, 1000], [0, 1000], [0, 0]].map(([x, y]) => ({ x, y }))
+    const draw = (points: typeof corners, badges: 'both' | 'none') => {
+      const doc = addStation(drawLine(emptyMap(), { id: 'l', code: '7', name: '', color: '#EE2733', type: 'brt', badges }, points), { x: 500, y: 0 }).doc
+      return placeBadges(doc, layoutMap(doc), createObstacles())
+    }
+    for (const points of [corners, corners.toReversed()]) {
+      const all = draw(points, 'both')
+      expect(all).toHaveLength(1)
+      expect(all[0].at.x).toBeCloseTo(500)
+      expect(all[0].at.y).toBeLessThan(0)
+    }
+    expect(draw(corners, 'none')).toEqual([])
+  })
+
   it('puts a rail badge after the name', () => {
     const { spots: [badge], right, rect } = look(terminus('rail', ['A'], 'e'), ['A'])
     expect(badge.x).toBeGreaterThan(right)

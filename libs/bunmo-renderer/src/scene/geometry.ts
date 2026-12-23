@@ -2,8 +2,8 @@ import { buildCorridors, type Corridors } from '../layout/corridors'
 import { createObstacles, type Obstacles } from '../layout/obstacles'
 import { layoutLines, type LineLayout } from '../layout/offsets'
 import { SIDE_VECTOR, type LabelLayout } from '../layout/labels'
-import { add, dist, dot, roundCorner } from '../layout/path'
-import { joins } from '../model/branches'
+import { add, cross, dist, dot, right, roundCorner } from '../layout/path'
+import { isClosed, joins } from '../model/branches'
 import { bendBetween } from '../model/edit'
 import { isRail, segmentKey, type LabelSide, type Line, type MapDoc, type Point } from '../model/types'
 import { ARROW_MARKER, BRT_BADGE, BRT_MARKER, LINE, LINK_RADIUS, LINK_WIDTH, LOOSE_MARKER, RAIL_BADGE, RAIL_MARKER } from './style'
@@ -12,7 +12,16 @@ import { textWidth } from './text'
 
 const SHARED_SPOT_SHIFT = 40
 
-export interface Marker { node: string, line: Line, at: Point, direction: Point, planned: boolean, closed: boolean }
+export interface Marker {
+  node: string
+  line: Line
+  at: Point
+  direction: Point
+  planned: boolean
+  closed: boolean
+  /** Other lines that stop at this same dot. */
+  shared: Line[]
+}
 
 /** Where everything sits, before labels: what labels have to keep clear of. */
 export interface MapGeometry {
@@ -26,7 +35,8 @@ export interface MapGeometry {
   spots: Map<string, { at: Point, line?: Line }[]>
   /** Where lines go past stations they don't stop at. */
   passing: Map<string, Point[]>
-  links: { id: string, points: Point[] }[]
+  /** `planned` when nothing serves one of its ends yet. */
+  links: { id: string, points: Point[], planned: boolean }[]
 }
 
 export function layoutMap(doc: MapDoc): MapGeometry {
@@ -50,6 +60,7 @@ export function layoutMap(doc: MapDoc): MapGeometry {
   })
 
   const links: MapGeometry['links'] = []
+  const unopened = (node: string) => !!byNode.get(node)?.every(m => m.planned)
   for (const link of doc.links) {
     const [from, to] = [spots.get(link.a), spots.get(link.b)]
     if (!from || !to) continue
@@ -61,7 +72,7 @@ export function layoutMap(doc: MapDoc): MapGeometry {
     const points = bend
       ? [best.a, ...roundCorner(best.a, bend, best.b, Math.min(LINK_RADIUS, Math.min(dist(best.a, bend), dist(bend, best.b)) / Math.tan(Math.PI / 8) / 2)).points, best.b]
       : [best.a, best.b]
-    links.push({ id: link.id, points })
+    links.push({ id: link.id, points, planned: unopened(link.a) || unopened(link.b) })
   }
   return { corridors, lines, markers, byNode, loose, spots, passing, links }
 }
@@ -107,17 +118,20 @@ function placeMarkers(doc: MapDoc, byId: Map<string, LineLayout>): Marker[] {
       const here = markers.filter(m => m.node === stop.node)
       const clear = (p: Point) => here.every(m => dist(m.at, p) > (isRail(m.line.type) ? 34 : 8))
       let { at } = stop
+      let shared: Line[] = []
       if (!clear(at)) {
         const under = here.find(m => dist(m.at, at) < 8)
         if (planned && !isRail(line.type) && under && !under.planned) continue
-        if (under && !isRail(under.line.type) && !line.oneWay[stop.node] && !under.line.oneWay[stop.node]) markers.splice(markers.indexOf(under), 1)
-        else if (isRail(line.type)) {
+        if (under && !isRail(under.line.type) && !line.oneWay[stop.node] && !under.line.oneWay[stop.node]) {
+          markers.splice(markers.indexOf(under), 1)
+          shared = [...under.shared, under.line]
+        } else if (isRail(line.type)) {
           // Backwards at the end of the line, where there is no track ahead.
           const last = line.path[line.path.length - 1] === stop.node
           at = [1, -1, 2, -2].map(k => add(stop.at, stop.direction, k * SHARED_SPOT_SHIFT * (last ? -1 : 1))).find(clear) ?? at
         }
       }
-      markers.push({ node: stop.node, line, at, direction: stop.direction, planned, closed: !planned && !!doc.nodes[stop.node].station!.closed })
+      markers.push({ node: stop.node, line, at, direction: stop.direction, planned, closed: !planned && !!doc.nodes[stop.node].station!.closed, shared })
     }
   }
   return markers
@@ -129,10 +143,17 @@ const BADGE_REACH = 250
 const BADGES_ACROSS = 4
 const LEVEL = { x: 1, y: 0 }
 
+/** Away from the inside of a loop. */
+function outwards(points: Point[], { direction }: { direction: Point }): Point {
+  const area = points.reduce((sum, p, i) => i ? sum + cross(points[i - 1], p) : 0, 0)
+  const { x, y } = right(direction)
+  return area > 0 ? { x: -x, y: -y } : { x, y }
+}
+
 export interface PlacedBadge { line: Line, node: string, at: Point, w: number, h: number }
 
 /**
- * Line badges at each terminus: beside the station's name where that's clear, or else past the end of the track.
+ * Line badges at each terminus, or at a loop's first station: beside the station's name where that's clear, or else past the end of the track.
  * Without `labels` they all go past the end.
  */
 export function placeBadges(doc: MapDoc, geometry: MapGeometry, names: Obstacles, labels = new Map<string, LabelLayout>()): PlacedBadge[] {
@@ -141,8 +162,13 @@ export function placeBadges(doc: MapDoc, geometry: MapGeometry, names: Obstacles
   const ends = new Map<string, { line: Line, node: string, at: Point, out: Point }[]>()
   for (const line of doc.lines) {
     const { stops } = byId.get(line.id)!
-    if (line.badges === 'none' || !line.code || line.path[0] === line.path[line.path.length - 1]) continue
+    if (line.badges === 'none' || !line.code) continue
     const [first, last] = [stops[0], stops[stops.length - 1]]
+    if (isClosed(line)) {
+      const start = stops.find(s => doc.nodes[s.node].station && !line.skips.includes(s.node))
+      if (start) ends.set(`${line.id}:loop`, [{ line, node: start.node, at: start.at, out: outwards(byId.get(line.id)!.points, start) }])
+      continue
+    }
     for (const [stop, sign, end] of [[first, -1, 'start'], [last, 1, 'end']] as const) {
       if (joins(doc, line, stop.node)) continue
       if (line.badges !== 'both' && line.badges !== end) continue

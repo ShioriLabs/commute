@@ -3,8 +3,8 @@ import { ICON_NAMES, isRail, type Line, type MapDoc, type Point } from '../model
 import type { Bounds, Shape } from './build-scene'
 import { drawArea, drawIcon, roundOutline } from './decor'
 import { plannedAt, type MapGeometry } from './geometry'
-import { arrowMarker, closedMarker, drawBadge, drawMarker, pale, trackCore } from './markers'
-import { BAND, BRT_BADGE, EXPRESS, ICON_LABELS, INK, LINE, LINK_WIDTH, LOOSE_MARKER, PLANNED, RAIL_BADGE, SHEET, WHITE } from './style'
+import { arrowMarker, closedMarker, drawBadge, drawMarker, expressDashes, pale, trackEdge, trackFill } from './markers'
+import { BAND, BRT_BADGE, ICON_LABELS, INK, LINE, LINK_WIDTH, LOOSE_MARKER, PLANNED, RAIL_BADGE, SHEET, WHITE } from './style'
 import { CAP_HEIGHT, textWidth } from './text'
 
 /** One row: a sample drawn around the origin, and what it means. */
@@ -44,7 +44,9 @@ function lineEntries(lines: Line[]): Entry[] {
       const bare = across(line.type === 'highspeed' ? 46 : 35)
       const badge: Shape[] = line.code
         ? drawBadge({ line, node: planned ? line.path[0] : '', at: ORIGIN, w, h })
-        : [{ kind: 'stroke', points: bare, width: LINE[line.type].width, color: planned ? pale(line.color) : line.color }, ...planned ? [] : trackCore(line.type, bare)]
+        : planned
+          ? [{ kind: 'stroke', points: bare, width: LINE[line.type].width, color: pale(line.color) }]
+          : [...trackEdge(line, bare), ...trackFill(line, bare)]
       return { sample: badge.map(s => placed(s, ORIGIN, scale)), text: line.name.trim() || line.code }
     })
 }
@@ -83,10 +85,7 @@ function symbolEntries(doc: MapDoc, { markers, loose }: MapGeometry, shapes: Sha
   const express = sections('express')
   if (express) {
     entries.push({
-      sample: [
-        { kind: 'stroke', points: across(46), width: LINE[express.type].width, color: express.color },
-        ...dashes(across(46), EXPRESS.on, EXPRESS.off).map((points): Shape => ({ kind: 'stroke', points, width: EXPRESS.width, color: WHITE, flat: true }))
-      ],
+      sample: [...trackEdge(express, across(46)), ...trackFill(express, across(46)), ...expressDashes(express, across(46))],
       text: 'Express section'
     })
   }

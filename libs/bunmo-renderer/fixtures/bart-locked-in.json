@@ -1,0 +1,1429 @@
+{
+ "version": 0,
+ "name": "BART If They Locked In",
+ "nodes": {
+  "nmy01uzu71": {
+   "id": "nmy01uzu71",
+   "x": 1450,
+   "y": -2300,
+   "station": {
+    "name": "Richmond",
+    "label": "w",
+    "pinned": false,
+    "ref": "RICH"
+   }
+  },
+  "nmy01uzu72": {
+   "id": "nmy01uzu72",
+   "x": 2000,
+   "y": -1750
+  },
+  "nmy01uzu74": {
+   "id": "nmy01uzu74",
+   "x": 2000,
+   "y": -400
+  },
+  "nmy01uzu75": {
+   "id": "nmy01uzu75",
+   "x": 1800,
+   "y": -200
+  },
+  "nmy01uzu76": {
+   "id": "nmy01uzu76",
+   "x": 750,
+   "y": -200
+  },
+  "nmy01uzu77": {
+   "id": "nmy01uzu77",
+   "x": 0,
+   "y": 550
+  },
+  "nmy01uzu79": {
+   "id": "nmy01uzu79",
+   "x": 0,
+   "y": 2100
+  },
+  "nmy01uzu7a": {
+   "id": "nmy01uzu7a",
+   "x": 200,
+   "y": 2300
+  },
+  "nmy01uzu7c": {
+   "id": "nmy01uzu7c",
+   "x": 200,
+   "y": 2600
+  },
+  "nmy01uzu7d": {
+   "id": "nmy01uzu7d",
+   "x": 0,
+   "y": 2800
+  },
+  "nmy01uzu7e": {
+   "id": "nmy01uzu7e",
+   "x": 0,
+   "y": 3900
+  },
+  "nmy01uzu7f": {
+   "id": "nmy01uzu7f",
+   "x": 700,
+   "y": 4600
+  },
+  "nmy01uzu7g": {
+   "id": "nmy01uzu7g",
+   "x": 3700,
+   "y": 4600,
+   "station": {
+    "name": "Downtown San José",
+    "label": "s",
+    "pinned": true
+   }
+  },
+  "nmy01uzu8i": {
+   "id": "nmy01uzu8i",
+   "x": 2000,
+   "y": 250
+  },
+  "nmy01uzu8k": {
+   "id": "nmy01uzu8k",
+   "x": 4250,
+   "y": 2500
+  },
+  "nmy01uzu8l": {
+   "id": "nmy01uzu8l",
+   "x": 4250,
+   "y": 4200
+  },
+  "nmy01uzu8m": {
+   "id": "nmy01uzu8m",
+   "x": 3850,
+   "y": 4600
+  },
+  "nmy01uzu8n": {
+   "id": "nmy01uzu8n",
+   "x": 3200,
+   "y": 4600,
+   "station": {
+    "name": "Diridon",
+    "label": "s",
+    "pinned": false
+   }
+  },
+  "nmy01uzu8o": {
+   "id": "nmy01uzu8o",
+   "x": 5150,
+   "y": -2550,
+   "station": {
+    "name": "Antioch",
+    "label": "e",
+    "pinned": false,
+    "ref": "ANTC"
+   }
+  },
+  "nmy01uzu8p": {
+   "id": "nmy01uzu8p",
+   "x": 3850,
+   "y": -2550
+  },
+  "nmy01uzu8q": {
+   "id": "nmy01uzu8q",
+   "x": 3700,
+   "y": -2400
+  },
+  "nmy01uzu8r": {
+   "id": "nmy01uzu8r",
+   "x": 3700,
+   "y": -1550
+  },
+  "nmy01uzu8s": {
+   "id": "nmy01uzu8s",
+   "x": 3550,
+   "y": -1400
+  },
+  "nmy01uzu8t": {
+   "id": "nmy01uzu8t",
+   "x": 2350,
+   "y": -1400
+  },
+  "nmy01uzu8u": {
+   "id": "nmy01uzu8u",
+   "x": 2000,
+   "y": -1050
+  },
+  "nmy01uzu9w": {
+   "id": "nmy01uzu9w",
+   "x": 200,
+   "y": 2450,
+   "station": {
+    "name": "San Francisco\nInternational Airport",
+    "label": "e",
+    "pinned": true,
+    "ref": "SFIA"
+   }
+  },
+  "nmy01uzu9y": {
+   "id": "nmy01uzu9y",
+   "x": 2000,
+   "y": 0
+  },
+  "nmy01uzu9z": {
+   "id": "nmy01uzu9z",
+   "x": 0,
+   "y": 1500,
+   "station": {
+    "name": "Daly City",
+    "label": "w",
+    "pinned": false,
+    "ref": "DALY"
+   }
+  },
+  "nmy01uzu910": {
+   "id": "nmy01uzu910",
+   "x": 4650,
+   "y": 1350,
+   "station": {
+    "name": "Dublin / Pleasanton",
+    "label": "e",
+    "pinned": false,
+    "ref": "DUBL"
+   }
+  },
+  "nmy01uzu911": {
+   "id": "nmy01uzu911",
+   "x": 3100,
+   "y": 1350
+  },
+  "nmy01uzua12": {
+   "id": "nmy01uzua12",
+   "x": 2500,
+   "y": 750,
+   "station": {
+    "name": "Coliseum",
+    "label": "ne",
+    "pinned": false,
+    "ref": "COLS"
+   }
+  },
+  "nmy01uzua13": {
+   "id": "nmy01uzua13",
+   "x": 2150,
+   "y": 1100,
+   "station": {
+    "name": "Oakland\nInternational Airport",
+    "label": "w",
+    "pinned": false,
+    "ref": "OAKL"
+   }
+  },
+  "nmy01uzuc14": {
+   "id": "nmy01uzuc14",
+   "x": 0,
+   "y": 2950,
+   "station": {
+    "name": "Millbrae",
+    "label": "e",
+    "pinned": true,
+    "ref": "MLBR"
+   }
+  },
+  "nmy01uzud15": {
+   "id": "nmy01uzud15",
+   "x": 0,
+   "y": 2050,
+   "station": {
+    "name": "San Bruno",
+    "label": "w",
+    "pinned": true,
+    "ref": "SBRN"
+   }
+  },
+  "nmy01uzue16": {
+   "id": "nmy01uzue16",
+   "x": 0,
+   "y": 1850,
+   "station": {
+    "name": "South San Francisco",
+    "label": "w",
+    "pinned": true,
+    "ref": "SSAN"
+   }
+  },
+  "nmy01uzue17": {
+   "id": "nmy01uzue17",
+   "x": 0,
+   "y": 1700,
+   "station": {
+    "name": "Colma",
+    "label": "w",
+    "pinned": true,
+    "ref": "COLM"
+   }
+  },
+  "nmy01uzuf18": {
+   "id": "nmy01uzuf18",
+   "x": 0,
+   "y": 1300,
+   "station": {
+    "name": "Balboa Park",
+    "label": "w",
+    "pinned": true,
+    "ref": "BALB"
+   }
+  },
+  "nmy01uzuf19": {
+   "id": "nmy01uzuf19",
+   "x": 0,
+   "y": 1100,
+   "station": {
+    "name": "Glen Park",
+    "label": "w",
+    "pinned": true,
+    "ref": "GLEN"
+   }
+  },
+  "nmy01uzug1a": {
+   "id": "nmy01uzug1a",
+   "x": 0,
+   "y": 900,
+   "station": {
+    "name": "24th Street / Mission",
+    "label": "w",
+    "pinned": true,
+    "ref": "24TH"
+   }
+  },
+  "nmy01uzug1b": {
+   "id": "nmy01uzug1b",
+   "x": 0,
+   "y": 700,
+   "station": {
+    "name": "16th Street / Mission",
+    "label": "w",
+    "pinned": true,
+    "ref": "16TH"
+   }
+  },
+  "nmy01uzuh1c": {
+   "id": "nmy01uzuh1c",
+   "x": 150,
+   "y": 400,
+   "station": {
+    "name": "Civic Center / UN Plaza",
+    "label": "nw",
+    "pinned": true,
+    "ref": "CIVC"
+   }
+  },
+  "nmy01uzuh1d": {
+   "id": "nmy01uzuh1d",
+   "x": 300,
+   "y": 250,
+   "station": {
+    "name": "Powell Street",
+    "label": "nw",
+    "pinned": true,
+    "ref": "POWL"
+   }
+  },
+  "nmy01uzuh1e": {
+   "id": "nmy01uzuh1e",
+   "x": 450,
+   "y": 100,
+   "station": {
+    "name": "Montgomery Street",
+    "label": "nw",
+    "pinned": true,
+    "ref": "MONT"
+   }
+  },
+  "nmy01uzui1f": {
+   "id": "nmy01uzui1f",
+   "x": 600,
+   "y": -50,
+   "station": {
+    "name": "Embarcadero",
+    "label": "nw",
+    "pinned": true,
+    "ref": "EMBR"
+   }
+  },
+  "nmy01uzui1g": {
+   "id": "nmy01uzui1g",
+   "x": 1550,
+   "y": -200,
+   "station": {
+    "name": "West Oakland",
+    "label": "n",
+    "pinned": false,
+    "ref": "WOAK"
+   }
+  },
+  "nmy01uzuj1h": {
+   "id": "nmy01uzuj1h",
+   "x": 2000,
+   "y": -550,
+   "station": {
+    "name": "12th Street /\nOakland City Center",
+    "label": "e",
+    "pinned": true,
+    "ref": "12TH"
+   }
+  },
+  "nmy01uzuj1i": {
+   "id": "nmy01uzuj1i",
+   "x": 2000,
+   "y": -750,
+   "station": {
+    "name": "19th Street Oakland",
+    "label": "e",
+    "pinned": true,
+    "ref": "19TH"
+   }
+  },
+  "nmy01uzuk1j": {
+   "id": "nmy01uzuk1j",
+   "x": 2000,
+   "y": -950,
+   "station": {
+    "name": "MacArthur",
+    "label": "e",
+    "pinned": true,
+    "ref": "MCAR"
+   }
+  },
+  "nmy01uzuk1k": {
+   "id": "nmy01uzuk1k",
+   "x": 2000,
+   "y": -1250,
+   "station": {
+    "name": "Ashby",
+    "label": "w",
+    "pinned": true,
+    "ref": "ASHB"
+   }
+  },
+  "nmy01uzul1l": {
+   "id": "nmy01uzul1l",
+   "x": 2000,
+   "y": -1450,
+   "station": {
+    "name": "Downtown Berkeley",
+    "label": "w",
+    "pinned": true,
+    "ref": "DBRK"
+   }
+  },
+  "nmy01uzul1m": {
+   "id": "nmy01uzul1m",
+   "x": 2000,
+   "y": -1650,
+   "station": {
+    "name": "North Berkeley",
+    "label": "w",
+    "pinned": true,
+    "ref": "NBRK"
+   }
+  },
+  "nmy01uzul1n": {
+   "id": "nmy01uzul1n",
+   "x": 1850,
+   "y": -1900,
+   "station": {
+    "name": "El Cerrito Plaza",
+    "label": "ne",
+    "pinned": false,
+    "ref": "PLZA"
+   }
+  },
+  "nmy01uzum1o": {
+   "id": "nmy01uzum1o",
+   "x": 1650,
+   "y": -2100,
+   "station": {
+    "name": "El Cerrito Del Norte",
+    "label": "ne",
+    "pinned": false,
+    "ref": "DELN"
+   }
+  },
+  "nmy01uzun1p": {
+   "id": "nmy01uzun1p",
+   "x": 2250,
+   "y": -1300,
+   "station": {
+    "name": "Rockridge",
+    "label": "se",
+    "pinned": false,
+    "ref": "ROCK"
+   }
+  },
+  "nmy01uzuo1q": {
+   "id": "nmy01uzuo1q",
+   "x": 2650,
+   "y": -1400,
+   "station": {
+    "name": "Orinda",
+    "label": "se",
+    "pinned": false,
+    "ref": "ORIN"
+   }
+  },
+  "nmy01uzuo1r": {
+   "id": "nmy01uzuo1r",
+   "x": 3000,
+   "y": -1400,
+   "station": {
+    "name": "Lafayette",
+    "label": "se",
+    "pinned": false,
+    "ref": "LAFY"
+   }
+  },
+  "nmy01uzup1s": {
+   "id": "nmy01uzup1s",
+   "x": 3350,
+   "y": -1400,
+   "station": {
+    "name": "Walnut Creek",
+    "label": "se",
+    "pinned": false,
+    "ref": "WCRK"
+   }
+  },
+  "nmy01uzup1t": {
+   "id": "nmy01uzup1t",
+   "x": 3700,
+   "y": -1750,
+   "station": {
+    "name": "Pleasant Hill /\nContra Costa Centre",
+    "label": "e",
+    "pinned": false,
+    "ref": "PHIL"
+   }
+  },
+  "nmy01uzur1u": {
+   "id": "nmy01uzur1u",
+   "x": 3700,
+   "y": -2000,
+   "station": {
+    "name": "Concord",
+    "label": "e",
+    "pinned": false,
+    "ref": "CONC"
+   }
+  },
+  "nmy01uzur1v": {
+   "id": "nmy01uzur1v",
+   "x": 3700,
+   "y": -2250,
+   "station": {
+    "name": "North Concord / Martinez",
+    "label": "e",
+    "pinned": false,
+    "ref": "NCON"
+   }
+  },
+  "nmy01uzur1w": {
+   "id": "nmy01uzur1w",
+   "x": 4050,
+   "y": -2550,
+   "station": {
+    "name": "Pittsburg / Bay Point",
+    "label": "n",
+    "pinned": false,
+    "ref": "PITT"
+   }
+  },
+  "nmy01uzus1x": {
+   "id": "nmy01uzus1x",
+   "x": 4600,
+   "y": -2550,
+   "station": {
+    "name": "Pittsburg Center",
+    "label": "n",
+    "pinned": false,
+    "ref": "PCTR"
+   }
+  },
+  "nmy01uzut1y": {
+   "id": "nmy01uzut1y",
+   "x": 2000,
+   "y": 150,
+   "station": {
+    "name": "Lake Merritt",
+    "label": "e",
+    "pinned": true,
+    "ref": "LAKE"
+   }
+  },
+  "nmy01uzut1z": {
+   "id": "nmy01uzut1z",
+   "x": 2250,
+   "y": 500,
+   "station": {
+    "name": "Fruitvale",
+    "label": "ne",
+    "pinned": false,
+    "ref": "FTVL"
+   }
+  },
+  "nmy01uzuu20": {
+   "id": "nmy01uzuu20",
+   "x": 2750,
+   "y": 1000,
+   "station": {
+    "name": "San Leandro",
+    "label": "ne",
+    "pinned": false,
+    "ref": "SANL"
+   }
+  },
+  "nmy01uzuu21": {
+   "id": "nmy01uzuu21",
+   "x": 3000,
+   "y": 1250,
+   "station": {
+    "name": "Bay Fair",
+    "label": "ne",
+    "pinned": false,
+    "ref": "BAYF"
+   }
+  },
+  "nmy01uzuv22": {
+   "id": "nmy01uzuv22",
+   "x": 3500,
+   "y": 1350,
+   "station": {
+    "name": "Castro Valley",
+    "label": "ne",
+    "pinned": false,
+    "ref": "CAST"
+   }
+  },
+  "nmy01uzuw23": {
+   "id": "nmy01uzuw23",
+   "x": 4050,
+   "y": 1350,
+   "station": {
+    "name": "West Dublin / Pleasanton",
+    "label": "ne",
+    "pinned": false,
+    "ref": "WDUB"
+   }
+  },
+  "nmy01uzux24": {
+   "id": "nmy01uzux24",
+   "x": 3300,
+   "y": 1550,
+   "station": {
+    "name": "Hayward",
+    "label": "ne",
+    "pinned": false,
+    "ref": "HAYW"
+   }
+  },
+  "nmy01uzux25": {
+   "id": "nmy01uzux25",
+   "x": 3500,
+   "y": 1750,
+   "station": {
+    "name": "South Hayward",
+    "label": "ne",
+    "pinned": false,
+    "ref": "SHAY"
+   }
+  },
+  "nmy01uzuy26": {
+   "id": "nmy01uzuy26",
+   "x": 3700,
+   "y": 1950,
+   "station": {
+    "name": "Union City",
+    "label": "ne",
+    "pinned": false,
+    "ref": "UCTY"
+   }
+  },
+  "nmy01uzuy27": {
+   "id": "nmy01uzuy27",
+   "x": 3900,
+   "y": 2150,
+   "station": {
+    "name": "Fremont",
+    "label": "ne",
+    "pinned": false,
+    "ref": "FRMT"
+   }
+  },
+  "nmy01uzuz28": {
+   "id": "nmy01uzuz28",
+   "x": 4100,
+   "y": 2350,
+   "station": {
+    "name": "Warm Springs / South Fremont",
+    "label": "ne",
+    "pinned": false,
+    "ref": "WARM"
+   }
+  },
+  "nmy01uzuz29": {
+   "id": "nmy01uzuz29",
+   "x": 4250,
+   "y": 2750,
+   "station": {
+    "name": "Milpitas",
+    "label": "e",
+    "pinned": false,
+    "ref": "MLPT"
+   }
+  },
+  "nmy01uzv02a": {
+   "id": "nmy01uzv02a",
+   "x": 4250,
+   "y": 3050,
+   "station": {
+    "name": "Berryessa / North San Jose",
+    "label": "e",
+    "pinned": false,
+    "ref": "BERY"
+   }
+  },
+  "nmy01uzv02b": {
+   "id": "nmy01uzv02b",
+   "x": 4250,
+   "y": 3600,
+   "station": {
+    "name": "28th Street /\nLittle Portugal",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy01uzv22c": {
+   "id": "nmy01uzv22c",
+   "x": 0,
+   "y": 3150,
+   "station": {
+    "name": "Burlingame",
+    "label": "e",
+    "pinned": true
+   }
+  },
+  "nmy01uzv32d": {
+   "id": "nmy01uzv32d",
+   "x": 0,
+   "y": 3350,
+   "station": {
+    "name": "San Mateo",
+    "label": "e",
+    "pinned": true
+   }
+  },
+  "nmy01uzv32e": {
+   "id": "nmy01uzv32e",
+   "x": 0,
+   "y": 3550,
+   "station": {
+    "name": "Hillsdale",
+    "label": "e",
+    "pinned": true
+   }
+  },
+  "nmy01uzv42f": {
+   "id": "nmy01uzv42f",
+   "x": 0,
+   "y": 3750,
+   "station": {
+    "name": "Belmont",
+    "label": "e",
+    "pinned": true
+   }
+  },
+  "nmy01uzv52g": {
+   "id": "nmy01uzv52g",
+   "x": 150,
+   "y": 4050,
+   "station": {
+    "name": "San Carlos",
+    "label": "ne",
+    "pinned": false
+   }
+  },
+  "nmy01uzv52h": {
+   "id": "nmy01uzv52h",
+   "x": 350,
+   "y": 4250,
+   "station": {
+    "name": "Redwood City",
+    "label": "ne",
+    "pinned": false
+   }
+  },
+  "nmy01uzv62i": {
+   "id": "nmy01uzv62i",
+   "x": 550,
+   "y": 4450,
+   "station": {
+    "name": "Menlo Park",
+    "label": "ne",
+    "pinned": false
+   }
+  },
+  "nmy01uzv72j": {
+   "id": "nmy01uzv72j",
+   "x": 900,
+   "y": 4600,
+   "station": {
+    "name": "Palo Alto",
+    "label": "ne",
+    "pinned": false
+   }
+  },
+  "nmy01uzv72k": {
+   "id": "nmy01uzv72k",
+   "x": 1300,
+   "y": 4600,
+   "station": {
+    "name": "California Avenue",
+    "label": "ne",
+    "pinned": false
+   }
+  },
+  "nmy01uzv82l": {
+   "id": "nmy01uzv82l",
+   "x": 1700,
+   "y": 4600,
+   "station": {
+    "name": "Mountain View",
+    "label": "ne",
+    "pinned": false
+   }
+  },
+  "nmy01uzv82m": {
+   "id": "nmy01uzv82m",
+   "x": 2050,
+   "y": 4600,
+   "station": {
+    "name": "Sunnyvale",
+    "label": "ne",
+    "pinned": false
+   }
+  },
+  "nmy01uzv92n": {
+   "id": "nmy01uzv92n",
+   "x": 2400,
+   "y": 4600,
+   "station": {
+    "name": "Lawrence",
+    "label": "ne",
+    "pinned": false
+   }
+  },
+  "nmy01uzva2o": {
+   "id": "nmy01uzva2o",
+   "x": 2750,
+   "y": 4600,
+   "station": {
+    "name": "Santa Clara",
+    "label": "ne",
+    "pinned": true
+   }
+  }
+ },
+ "lines": [
+  {
+   "id": "R",
+   "code": "R",
+   "name": "Richmond to San José via SFO",
+   "color": "#FF0000",
+   "type": "rail",
+   "path": [
+    "nmy01uzu71",
+    "nmy01uzum1o",
+    "nmy01uzul1n",
+    "nmy01uzu72",
+    "nmy01uzul1m",
+    "nmy01uzul1l",
+    "nmy01uzuk1k",
+    "nmy01uzu8u",
+    "nmy01uzuk1j",
+    "nmy01uzuj1i",
+    "nmy01uzuj1h",
+    "nmy01uzu74",
+    "nmy01uzu75",
+    "nmy01uzui1g",
+    "nmy01uzu76",
+    "nmy01uzui1f",
+    "nmy01uzuh1e",
+    "nmy01uzuh1d",
+    "nmy01uzuh1c",
+    "nmy01uzu77",
+    "nmy01uzug1b",
+    "nmy01uzug1a",
+    "nmy01uzuf19",
+    "nmy01uzuf18",
+    "nmy01uzu9z",
+    "nmy01uzue17",
+    "nmy01uzue16",
+    "nmy01uzud15",
+    "nmy01uzu79",
+    "nmy01uzu7a",
+    "nmy01uzu9w",
+    "nmy01uzu7c",
+    "nmy01uzu7d",
+    "nmy01uzuc14",
+    "nmy01uzv22c",
+    "nmy01uzv32d",
+    "nmy01uzv32e",
+    "nmy01uzv42f",
+    "nmy01uzu7e",
+    "nmy01uzv52g",
+    "nmy01uzv52h",
+    "nmy01uzv62i",
+    "nmy01uzu7f",
+    "nmy01uzv72j",
+    "nmy01uzv72k",
+    "nmy01uzv82l",
+    "nmy01uzv82m",
+    "nmy01uzv92n",
+    "nmy01uzva2o",
+    "nmy01uzu8n",
+    "nmy01uzu7g"
+   ],
+   "numbers": {},
+   "skips": [],
+   "badges": "both",
+   "sections": {},
+   "oneWay": {},
+   "beside": false,
+   "besideText": ""
+  },
+  {
+   "id": "O",
+   "code": "O",
+   "name": "Richmond to San José via Fremont",
+   "color": "#FF9933",
+   "type": "rail",
+   "path": [
+    "nmy01uzu71",
+    "nmy01uzum1o",
+    "nmy01uzul1n",
+    "nmy01uzu72",
+    "nmy01uzul1m",
+    "nmy01uzul1l",
+    "nmy01uzuk1k",
+    "nmy01uzu8u",
+    "nmy01uzuk1j",
+    "nmy01uzuj1i",
+    "nmy01uzuj1h",
+    "nmy01uzu74",
+    "nmy01uzu9y",
+    "nmy01uzut1y",
+    "nmy01uzu8i",
+    "nmy01uzut1z",
+    "nmy01uzua12",
+    "nmy01uzuu20",
+    "nmy01uzuu21",
+    "nmy01uzu911",
+    "nmy01uzux24",
+    "nmy01uzux25",
+    "nmy01uzuy26",
+    "nmy01uzuy27",
+    "nmy01uzuz28",
+    "nmy01uzu8k",
+    "nmy01uzuz29",
+    "nmy01uzv02a",
+    "nmy01uzv02b",
+    "nmy01uzu8l",
+    "nmy01uzu8m",
+    "nmy01uzu7g",
+    "nmy01uzu8n"
+   ],
+   "numbers": {},
+   "skips": [],
+   "badges": "both",
+   "sections": {},
+   "oneWay": {},
+   "beside": false,
+   "besideText": ""
+  },
+  {
+   "id": "Y",
+   "code": "Y",
+   "name": "Antioch to SFO",
+   "color": "#FFFF33",
+   "type": "rail",
+   "path": [
+    "nmy01uzu8o",
+    "nmy01uzus1x",
+    "nmy01uzur1w",
+    "nmy01uzu8p",
+    "nmy01uzu8q",
+    "nmy01uzur1v",
+    "nmy01uzur1u",
+    "nmy01uzup1t",
+    "nmy01uzu8r",
+    "nmy01uzu8s",
+    "nmy01uzup1s",
+    "nmy01uzuo1r",
+    "nmy01uzuo1q",
+    "nmy01uzu8t",
+    "nmy01uzun1p",
+    "nmy01uzu8u",
+    "nmy01uzuk1j",
+    "nmy01uzuj1i",
+    "nmy01uzuj1h",
+    "nmy01uzu74",
+    "nmy01uzu75",
+    "nmy01uzui1g",
+    "nmy01uzu76",
+    "nmy01uzui1f",
+    "nmy01uzuh1e",
+    "nmy01uzuh1d",
+    "nmy01uzuh1c",
+    "nmy01uzu77",
+    "nmy01uzug1b",
+    "nmy01uzug1a",
+    "nmy01uzuf19",
+    "nmy01uzuf18",
+    "nmy01uzu9z",
+    "nmy01uzue17",
+    "nmy01uzue16",
+    "nmy01uzud15",
+    "nmy01uzu79",
+    "nmy01uzu7a",
+    "nmy01uzu9w"
+   ],
+   "numbers": {},
+   "skips": [],
+   "badges": "both",
+   "sections": {},
+   "oneWay": {},
+   "beside": false,
+   "besideText": ""
+  },
+  {
+   "id": "G",
+   "code": "G",
+   "name": "San José to Daly City",
+   "color": "#339933",
+   "type": "rail",
+   "path": [
+    "nmy01uzu8n",
+    "nmy01uzu7g",
+    "nmy01uzu8m",
+    "nmy01uzu8l",
+    "nmy01uzv02b",
+    "nmy01uzv02a",
+    "nmy01uzuz29",
+    "nmy01uzu8k",
+    "nmy01uzuz28",
+    "nmy01uzuy27",
+    "nmy01uzuy26",
+    "nmy01uzux25",
+    "nmy01uzux24",
+    "nmy01uzu911",
+    "nmy01uzuu21",
+    "nmy01uzuu20",
+    "nmy01uzua12",
+    "nmy01uzut1z",
+    "nmy01uzu8i",
+    "nmy01uzut1y",
+    "nmy01uzu9y",
+    "nmy01uzu75",
+    "nmy01uzui1g",
+    "nmy01uzu76",
+    "nmy01uzui1f",
+    "nmy01uzuh1e",
+    "nmy01uzuh1d",
+    "nmy01uzuh1c",
+    "nmy01uzu77",
+    "nmy01uzug1b",
+    "nmy01uzug1a",
+    "nmy01uzuf19",
+    "nmy01uzuf18",
+    "nmy01uzu9z"
+   ],
+   "numbers": {},
+   "skips": [],
+   "badges": "both",
+   "sections": {},
+   "oneWay": {},
+   "beside": false,
+   "besideText": ""
+  },
+  {
+   "id": "B",
+   "code": "B",
+   "name": "Dublin / Pleasanton to Daly City",
+   "color": "#0099CC",
+   "type": "rail",
+   "path": [
+    "nmy01uzu910",
+    "nmy01uzuw23",
+    "nmy01uzuv22",
+    "nmy01uzu911",
+    "nmy01uzuu21",
+    "nmy01uzuu20",
+    "nmy01uzua12",
+    "nmy01uzut1z",
+    "nmy01uzu8i",
+    "nmy01uzut1y",
+    "nmy01uzu9y",
+    "nmy01uzu75",
+    "nmy01uzui1g",
+    "nmy01uzu76",
+    "nmy01uzui1f",
+    "nmy01uzuh1e",
+    "nmy01uzuh1d",
+    "nmy01uzuh1c",
+    "nmy01uzu77",
+    "nmy01uzug1b",
+    "nmy01uzug1a",
+    "nmy01uzuf19",
+    "nmy01uzuf18",
+    "nmy01uzu9z"
+   ],
+   "numbers": {},
+   "skips": [],
+   "badges": "both",
+   "sections": {},
+   "oneWay": {},
+   "beside": false,
+   "besideText": ""
+  },
+  {
+   "id": "OAK",
+   "code": "",
+   "name": "Oakland Airport shuttle",
+   "color": "#B0BEC7",
+   "type": "local",
+   "path": [
+    "nmy01uzua12",
+    "nmy01uzua13"
+   ],
+   "numbers": {},
+   "skips": [],
+   "badges": "none",
+   "sections": {},
+   "oneWay": {},
+   "beside": false,
+   "besideText": ""
+  }
+ ],
+ "links": [],
+ "trackOrders": {
+  "nmy01uzu72|nmy01uzul1m": {
+   "order": [
+    "Y",
+    "O",
+    "R"
+   ],
+   "anchor": "O"
+  },
+  "nmy01uzul1l|nmy01uzul1m": {
+   "order": [
+    "R",
+    "O",
+    "Y"
+   ],
+   "anchor": "O"
+  },
+  "nmy01uzuk1k|nmy01uzul1l": {
+   "order": [
+    "R",
+    "O",
+    "Y"
+   ],
+   "anchor": "O"
+  },
+  "nmy01uzu8u|nmy01uzuk1k": {
+   "order": [
+    "R",
+    "O",
+    "Y"
+   ],
+   "anchor": "O"
+  },
+  "nmy01uzu8u|nmy01uzuk1j": {
+   "order": [
+    "Y",
+    "O",
+    "R"
+   ],
+   "anchor": "O"
+  },
+  "nmy01uzuj1i|nmy01uzuk1j": {
+   "order": [
+    "R",
+    "O",
+    "Y"
+   ],
+   "anchor": "O"
+  },
+  "nmy01uzuj1h|nmy01uzuj1i": {
+   "order": [
+    "R",
+    "O",
+    "Y"
+   ],
+   "anchor": "O"
+  },
+  "nmy01uzu74|nmy01uzuj1h": {
+   "order": [
+    "R",
+    "O",
+    "Y"
+   ],
+   "anchor": "O"
+  },
+  "nmy01uzu9y|nmy01uzut1y": {
+   "order": [
+    "B",
+    "O",
+    "G"
+   ],
+   "anchor": "O"
+  },
+  "nmy01uzu8i|nmy01uzut1y": {
+   "order": [
+    "G",
+    "O",
+    "B"
+   ],
+   "anchor": "O"
+  }
+ },
+ "areas": [
+  {
+   "id": "amy01uzva2p",
+   "kind": "water",
+   "points": [
+    {
+     "x": -1400,
+     "y": -1200
+    },
+    {
+     "x": -700,
+     "y": -1200
+    },
+    {
+     "x": -400,
+     "y": -900
+    },
+    {
+     "x": 200,
+     "y": -900
+    },
+    {
+     "x": 400,
+     "y": -1100
+    },
+    {
+     "x": 400,
+     "y": -2900
+    },
+    {
+     "x": 900,
+     "y": -2900
+    },
+    {
+     "x": 900,
+     "y": -2550
+    },
+    {
+     "x": 1550,
+     "y": -1900
+    },
+    {
+     "x": 1550,
+     "y": -600
+    },
+    {
+     "x": 1350,
+     "y": -400
+    },
+    {
+     "x": 1350,
+     "y": 0
+    },
+    {
+     "x": 1750,
+     "y": 400
+    },
+    {
+     "x": 1750,
+     "y": 1000
+    },
+    {
+     "x": 2050,
+     "y": 1300
+    },
+    {
+     "x": 2550,
+     "y": 1300
+    },
+    {
+     "x": 3600,
+     "y": 2350
+    },
+    {
+     "x": 3600,
+     "y": 3200
+    },
+    {
+     "x": 2800,
+     "y": 4000
+    },
+    {
+     "x": 1500,
+     "y": 4000
+    },
+    {
+     "x": 1000,
+     "y": 3500
+    },
+    {
+     "x": 1000,
+     "y": 2100
+    },
+    {
+     "x": 400,
+     "y": 1500
+    },
+    {
+     "x": 400,
+     "y": 800
+    },
+    {
+     "x": 900,
+     "y": 300
+    },
+    {
+     "x": 900,
+     "y": -400
+    },
+    {
+     "x": 700,
+     "y": -600
+    },
+    {
+     "x": -700,
+     "y": -600
+    },
+    {
+     "x": -800,
+     "y": -500
+    },
+    {
+     "x": -800,
+     "y": 4800
+    },
+    {
+     "x": -1400,
+     "y": 4800
+    }
+   ],
+   "width": 40
+  }
+ ],
+ "texts": [
+  {
+   "id": "tmy01uzva2q",
+   "x": -1100,
+   "y": 2100,
+   "text": "Pacific Ocean",
+   "style": "water",
+   "turn": 90
+  },
+  {
+   "id": "tmy01uzva2r",
+   "x": 2300,
+   "y": 2700,
+   "text": "San Francisco Bay",
+   "style": "water",
+   "turn": 0
+  },
+  {
+   "id": "tmy01uzva2s",
+   "x": 650,
+   "y": -2000,
+   "text": "San Pablo Bay",
+   "style": "water",
+   "turn": 90
+  },
+  {
+   "id": "tmy01uzva2t",
+   "x": -400,
+   "y": -250,
+   "text": "San Francisco",
+   "style": "district",
+   "turn": 0
+  },
+  {
+   "id": "tmy01uzva2u",
+   "x": 2500,
+   "y": -450,
+   "text": "Oakland",
+   "style": "district",
+   "turn": 0
+  },
+  {
+   "id": "tmy01uzva2v",
+   "x": 2700,
+   "y": -1800,
+   "text": "East Bay",
+   "style": "district",
+   "turn": 0
+  },
+  {
+   "id": "tmy01uzva2w",
+   "x": -200,
+   "y": -1500,
+   "text": "Marin",
+   "style": "district",
+   "turn": 0
+  },
+  {
+   "id": "tmy01uzva2x",
+   "x": -400,
+   "y": 4400,
+   "text": "Peninsula",
+   "style": "district",
+   "turn": 0
+  },
+  {
+   "id": "tmy01uzva2y",
+   "x": 4700,
+   "y": 4200,
+   "text": "South Bay",
+   "style": "district",
+   "turn": 0
+  },
+  {
+   "id": "tmy01uzva2z",
+   "x": 4650,
+   "y": 1800,
+   "text": "Tri-Valley",
+   "style": "district",
+   "turn": 0
+  }
+ ],
+ "icons": [
+  {
+   "id": "imy01uzva30",
+   "x": 350,
+   "y": 2350,
+   "icon": "airport"
+  },
+  {
+   "id": "imy01uzva31",
+   "x": 2300,
+   "y": 1100,
+   "icon": "airport"
+  }
+ ],
+ "sheet": {
+  "shown": true,
+  "title": "BART If They Locked In",
+  "subtitle": "Red, Orange and Green all the way to San José"
+ }
+}

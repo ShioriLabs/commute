@@ -27,15 +27,20 @@ export const SIDE_VECTOR: Record<Exclude<LabelSide, 'slant-n' | 'slant-s'>, Poin
   nw: { x: -1, y: -1 }
 }
 
+const inOrder = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true })
+
 /**
  * Rows of a station's label. BRT stops lead with their corridor numbers
- * ("1-10 Tosari"); two or more take a row of their own above the name.
+ * ("1-10 Tosari"); two or more take a row of their own above the name, in order of line code.
  */
 export function labelRows(station: Station, markers: Marker[]): string[] {
   const rows = station.name.split('\n').map(r => r.trim()).filter(Boolean)
   const numbers = markers
-    .filter(m => !isRail(m.line.type) && m.line.numbers[m.node])
-    .map(m => `${m.line.code}-${m.line.numbers[m.node]}`)
+    .flatMap(m => [m.line, ...m.shared].map(line => ({ line, number: line.numbers[m.node] })))
+    .filter(({ line, number }) => !isRail(line.type) && number)
+    .map(({ line, number }) => ({ code: line.code, number }))
+    .sort((a, b) => inOrder(a.code, b.code) || inOrder(a.number, b.number))
+    .map(({ code, number }) => `${code}-${number}`)
   const unique = [...new Set(numbers)]
   if (unique.length === 1 && rows.length) return [`${unique[0]} ${rows[0]}`, ...rows.slice(1)]
   if (unique.length) return [unique.join(' '), ...rows]

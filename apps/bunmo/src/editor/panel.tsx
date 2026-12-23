@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { ArrowDownIcon, ArrowUpIcon, CaretRightIcon, GitBranchIcon, TrashIcon, WarningIcon, XIcon } from '@phosphor-icons/react'
 import {
-  BADGES, buildCorridors, clearTrackOrder, dukuhAtas, familyOf, findCrossings, ICON_LABELS, ICON_NAMES, isLoop, isRail, isStrip, joins, layoutMap, mainId, numberStations, PALETTE, restackArea, restackLine, segmentKey, setBranch, setNumber, setOneWay, setSection, setSkips, setTrackOrder, SIDE_VECTOR, stretchAround,
+  BADGES, buildCorridors, clearTrackOrder, dukuhAtas, familyOf, findCrossings, ICON_LABELS, ICON_NAMES, isClosed, isLoop, isRail, isStrip, joins, layoutMap, mainId, numberStations, PALETTE, restackArea, restackLine, segmentKey, setBranch, setNumber, setOneWay, setSection, setSkips, setTrackOrder, SIDE_VECTOR, stretchAround,
   unpinLabels, updateArea, updateIcon, updateLine, updateStation, updateText,
   type Area, type AreaKind, type Badges, type Crossing, type LabelSide, type Line, type LineType, type MapDoc, type MapIcon, type MapText, type SectionStyle, type Sheet, type TextStyle
 } from '@commute/bunmo-renderer/editor'
@@ -82,6 +82,7 @@ const BADGE_LABELS: Record<Badges, string> = { both: 'Both ends', start: 'First 
 function LinePanel({ doc, line, segment, warnings }: { doc: MapDoc, line: Line, segment?: [string, string], warnings: React.ReactNode }) {
   const change = (c: Parameters<typeof updateLine>[2], tag = '') => edit(d => updateLine(d, line.id, c), tag && `${tag}:${line.id}`)
   const index = doc.lines.indexOf(line)
+  const loop = isClosed(line)
   const canRestack = (by: 1 | -1) => (by > 0 ? doc.lines.slice(index + 1) : doc.lines.slice(0, index)).some(l => !l.branchOf)
   return (
     <>
@@ -96,8 +97,8 @@ function LinePanel({ doc, line, segment, warnings }: { doc: MapDoc, line: Line, 
             <input className={INPUT} value={line.name} onChange={e => change({ name: e.target.value }, 'name')} />
           </Field>
           <Field label="Badge at">
-            <select className={`${INPUT} -mx-1`} value={line.badges} onChange={e => change({ badges: e.target.value as Badges })}>
-              {BADGES.map(b => <option key={b} value={b}>{BADGE_LABELS[b]}</option>)}
+            <select className={`${INPUT} -mx-1`} value={loop && line.badges !== 'none' ? 'both' : line.badges} onChange={e => change({ badges: e.target.value as Badges })}>
+              {(loop ? ['both', 'none'] as const : BADGES).map(b => <option key={b} value={b}>{loop && b === 'both' ? 'First station' : BADGE_LABELS[b]}</option>)}
             </select>
           </Field>
         </Fields>

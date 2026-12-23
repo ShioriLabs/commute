@@ -1,3 +1,4 @@
+import { besideIn, joins as hostAt } from '../model/branches'
 import { isRail, segmentKey, type MapDoc, type Point } from '../model/types'
 import { closeGaps, MOST_MISSING, type Join } from './close-gaps'
 import type { Corridor, Corridors } from './corridors'
@@ -180,9 +181,13 @@ function isStraight(a: Point, b: Point, c: Point): boolean {
   return Math.abs(cross(d1, d2)) < EPS && dot(d1, d2) > 0
 }
 
-/** Where a line runs straight from one piece into another, those on the longest straight track first. */
+/** Where a line, or its branch from its end on, runs straight from one piece into another, those on the longest straight track first. */
 function straightJoins(doc: MapDoc, bySegment: Corridors['bySegment'], pieceOf: Map<string, number>): Join[] {
   const joins: (Join & { length: number, rail: boolean })[] = []
+  const track = (from: string, to: string) => {
+    const { corridor, index, forward } = bySegment.get(segmentKey(from, to))!
+    return { piece: pieceOf.get(`${corridor.id} ${index}`)!, along: forward === (from < to) }
+  }
   for (const { id: line, path, type } of doc.lines) {
     const at = (i: number) => doc.nodes[path[i]]
     const closed = path.length > 2 && path[0] === path[path.length - 1]
@@ -194,10 +199,6 @@ function straightJoins(doc: MapDoc, bySegment: Corridors['bySegment'], pieceOf: 
       run = []
       length = 0
     }
-    const track = (i: number) => {
-      const { corridor, index, forward } = bySegment.get(segmentKey(path[i - 1], path[i]))!
-      return { piece: pieceOf.get(`${corridor.id} ${index}`)!, along: forward === (path[i - 1] < path[i]) }
-    }
     const last = path.length - (closed ? 0 : 1)
     for (let i = 1; i <= last; i++) {
       const next = i === path.length - 1 ? 1 : i + 1
@@ -207,12 +208,25 @@ function straightJoins(doc: MapDoc, bySegment: Corridors['bySegment'], pieceOf: 
         finish()
         continue
       }
-      const [a, b] = [track(i), track(next)]
+      const [a, b] = [track(path[i - 1], path[i]), track(path[next - 1], path[next])]
       if (a.piece !== b.piece && a.along === b.along) {
         run.push({ a: { piece: a.piece, line }, b: { piece: b.piece, line }, length: 0, rail: isRail(type) })
       }
     }
     finish()
+  }
+  for (const branch of doc.lines) {
+    for (const [node, to] of [branch.path, branch.path.toReversed()]) {
+      const host = hostAt(doc, branch, node)
+      if (!host) continue
+      // At a bend, the branch can carry on from either side of it.
+      for (const from of besideIn(host.path, node)) {
+        const [p, q, s] = [doc.nodes[from], doc.nodes[node], doc.nodes[to]]
+        const [a, b] = [track(from, node), track(node, to)]
+        if (!isStraight(p, q, s) || a.piece === b.piece || a.along !== b.along) continue
+        joins.push({ a: { piece: a.piece, line: host.id }, b: { piece: b.piece, line: branch.id }, length: dist(p, q) + dist(q, s), rail: isRail(branch.type) })
+      }
+    }
   }
   return joins.sort((a, b) => Number(b.rail) - Number(a.rail) || b.length - a.length)
 }

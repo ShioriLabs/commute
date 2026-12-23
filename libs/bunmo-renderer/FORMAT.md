@@ -129,7 +129,7 @@ Use `closed` when passengers would expect a stop, but there isn't one. For a lin
 | `type` | string | `"rail"` | What runs on it. The values are listed below. |
 | `numbers` | object | `{}` | Each key is a node ID. Each value is the number this line gives that station. It's a string, so `"01"` keeps its zero. |
 | `skips` | list of node IDs | `[]` | Stations the line runs through without stopping. |
-| `badges` | string | `"both"` | Which ends of the line show its code: `both`, `start`, `end` or `none`. The start is the first node in `path`. |
+| `badges` | string | `"both"` | Which ends of the line show its code: `both`, `start`, `end` or `none`. The start is the first node in `path`. A loop has no ends, so anything but `none` shows it once, at the first station in `path` where the line stops. |
 | `sections` | object | `{}` | Track that is `express`, or only `planned`. Each key is a segment key. |
 | `oneWay` | object | `{}` | Stations where the line stops in only one direction. Each key is a node ID. The value is `forward` for the direction of `path`, or `back` for the opposite one. |
 | `beside` | boolean | `false` | Whether to repeat the line's code beside the track. |
@@ -299,7 +299,7 @@ Two engines can draw the same file a little differently, as long as both maps te
 - Later lines in `lines` go above earlier ones. The exception is `brt` lines, which can go below all trains. Where two lines cross, the upper one is unbroken.
 - A line has a marker at every station where it stops. It has none where it runs through, so passengers can tell the difference.
 - A branch visibly joins its line, and the two share one marker there.
-- `planned` track looks different from track in service, and so do stations that only have planned track.
+- `planned` track looks different from track in service, and so do stations that only have planned track, and links to them.
 - `express` track looks different from ordinary track.
 - The four line types look different from each other.
 - One-way stops on `brt` lines show their direction. On trains, this is optional.
@@ -318,15 +318,17 @@ Two engines can draw the same file a little differently, as long as both maps te
 - Every color except the lines' own
 - The design of the sheet
 
+A line can have any color, even white. Make sure that people can still see it on your background.
+
 ### Drawing order
 
 This is the order bunmo draws in, from bottom to top:
 
 1. Areas, with the `connection` ones last
 2. Texts in the `district` and `water` styles
-3. Planned track, then planned stations
+3. Planned track, then links to stations that only have planned track, then those stations
 4. `brt` lines, then all trains
-5. Links
+5. All other links
 6. Stations
 7. Station names, badges, and codes beside the track
 8. Texts in the `place` and `note` styles
@@ -355,11 +357,13 @@ If you want your engine to look like bunmo, these are the values to use. They're
 - **Everything else on trains** is the same as `rail`, such as names and spacing.
 - **Mixed types:** a train and a `brt` line next to each other are 31.25 apart.
 - **Bends:** neighboring lines curve around the same center, so the space between them stays even. The radius shrinks where the track is too short for it.
+- **Branches:** where a branch leaves its line without a station, it curves away with the usual radius, but never past the nearest station. At a right angle, a branch that comes back to its line curves outwards at both ends. Any other branch curves towards the side of the line with more stations, and stays square if both sides have the same number. A single straight piece between two tracks can use twice the radius.
 - **Links:** 27 wide, in `#1B1B1B`.
 - **Planned track:** dashes of 40 with gaps of 10, in the line's color at 18% on white.
+- **Pale lines:** a line whose contrast against white is below 1.45:1 gets an edge in a darker shade of its color, at 3:1. The edge is inside the line's normal width, and takes 10% of it on each side. Markers and badges get one too. That shade is also used for the dashes on express and high-speed track, for planned track and for codes beside the track. On high-speed track, the dashes are only 6 wide.
 - **Express track:** a dashed white line down the middle of the track, 4 wide, with dashes and gaps of 11.5.
 - **Station numbers on `rail` lines:** the marker shows the line's code, with the station's number under it.
-- **Station numbers on `brt` lines:** the marker is an empty ring, and the code and number go before the name, as in "1-10 Tosari".
+- **Station numbers on `brt` lines:** the marker is an empty ring, and the code and number go before the name, as in "1-10 Tosari". Where several lines have a number, they're sorted by code on a row of their own, as in "12-11 14-6".
 - **One-way stops:** a triangle that points in the direction where the line stops.
 - **Fonts:** PT Sans, with PT Sans Narrow for station names.
 - **Closed stations:** a grey ring in `#888A8A`, 41.2 across, around a cross in `#E51F30`. On `brt` lines it's 80% of that size.

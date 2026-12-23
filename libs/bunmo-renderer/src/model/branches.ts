@@ -11,6 +11,10 @@ const isEnd = ({ path }: Line, node: string) => path[0] === node || path[path.le
 /** Whether a line has no ends. A branch always has two: it leaves its line at one, even if it comes back to the same spot. */
 export const isClosed = (line: Line) => !line.branchOf && isLoop(line.path)
 
+/** The nodes right before and after `node` on a path. */
+export const besideIn = (path: string[], node: string) =>
+  path.flatMap((id, i) => id === node ? [path[i - 1], path[i + 1]] : []).filter(id => id !== undefined)
+
 /** Where a branch leaves its line, the part of the line that runs on there. */
 export function joins(doc: MapDoc, line: Line, node: string): Line | null {
   if (!line.branchOf || !isEnd(line, node)) return null

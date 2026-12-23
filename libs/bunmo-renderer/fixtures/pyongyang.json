@@ -1,0 +1,557 @@
+{
+  "version": 0,
+  "name": "Pyongyang Metro",
+  "nodes": {
+    "nmy04bugy1": {
+      "id": "nmy04bugy1",
+      "x": -200,
+      "y": -1000,
+      "station": {
+        "name": "Sopo",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmy04bugy2": {
+      "id": "nmy04bugy2",
+      "x": -200,
+      "y": -800
+    },
+    "nmy04bugy3": {
+      "id": "nmy04bugy3",
+      "x": 0,
+      "y": -600
+    },
+    "nmy04bugy4": {
+      "id": "nmy04bugy4",
+      "x": 0,
+      "y": 950
+    },
+    "nmy04bugy5": {
+      "id": "nmy04bugy5",
+      "x": -200,
+      "y": 1150
+    },
+    "nmy04bugy6": {
+      "id": "nmy04bugy6",
+      "x": -1650,
+      "y": 1150,
+      "station": {
+        "name": "Mangyongdae",
+        "label": "s",
+        "pinned": true
+      }
+    },
+    "nmy04bugy7": {
+      "id": "nmy04bugy7",
+      "x": -2250,
+      "y": 550,
+      "station": {
+        "name": "Chilgol",
+        "label": "s",
+        "pinned": true
+      }
+    },
+    "nmy04bugy8": {
+      "id": "nmy04bugy8",
+      "x": -1150,
+      "y": 550
+    },
+    "nmy04bugy9": {
+      "id": "nmy04bugy9",
+      "x": -1000,
+      "y": 700
+    },
+    "nmy04bugya": {
+      "id": "nmy04bugya",
+      "x": -700,
+      "y": 700
+    },
+    "nmy04bugyb": {
+      "id": "nmy04bugyb",
+      "x": -150,
+      "y": 150
+    },
+    "nmy04bugyc": {
+      "id": "nmy04bugyc",
+      "x": 300,
+      "y": 150
+    },
+    "nmy04bugyd": {
+      "id": "nmy04bugyd",
+      "x": 600,
+      "y": -150
+    },
+    "nmy04bugye": {
+      "id": "nmy04bugye",
+      "x": 1450,
+      "y": -150,
+      "station": {
+        "name": "Ragwon\nParadise",
+        "label": "s",
+        "pinned": true
+      }
+    },
+    "nmy04bugzf": {
+      "id": "nmy04bugzf",
+      "x": 0,
+      "y": -550,
+      "station": {
+        "name": "Ryonmot",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmy04bugzg": {
+      "id": "nmy04bugzg",
+      "x": 0,
+      "y": -300,
+      "station": {
+        "name": "Pulgunbyol\nRed Star",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmy04bugzh": {
+      "id": "nmy04bugzh",
+      "x": 0,
+      "y": 0,
+      "station": {
+        "name": "Jonu\nComrade",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmy04buh0i": {
+      "id": "nmy04buh0i",
+      "x": 0,
+      "y": 350,
+      "station": {
+        "name": "Kaeson\nTriumphal Return",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmy04buh0j": {
+      "id": "nmy04buh0j",
+      "x": 0,
+      "y": 600,
+      "station": {
+        "name": "Moranbong\nMoran Hill",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmy04buh0k": {
+      "id": "nmy04buh0k",
+      "x": 0,
+      "y": 850,
+      "station": {
+        "name": "Sungni\nVictory",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmy04buh0l": {
+      "id": "nmy04buh0l",
+      "x": -300,
+      "y": 1150,
+      "station": {
+        "name": "Ponghwa\nBeacon",
+        "label": "s",
+        "pinned": true
+      }
+    },
+    "nmy04buh1m": {
+      "id": "nmy04buh1m",
+      "x": -600,
+      "y": 1150,
+      "station": {
+        "name": "Yonggwang\nGlory",
+        "label": "s",
+        "pinned": true
+      }
+    },
+    "nmy04buh1n": {
+      "id": "nmy04buh1n",
+      "x": -900,
+      "y": 1150,
+      "station": {
+        "name": "Puhung\nRevival",
+        "label": "s",
+        "pinned": true
+      }
+    },
+    "nmy04buh1o": {
+      "id": "nmy04buh1o",
+      "x": -1300,
+      "y": 1150,
+      "station": {
+        "name": "Chongchun",
+        "label": "s",
+        "pinned": true
+      }
+    },
+    "nmy04buh2p": {
+      "id": "nmy04buh2p",
+      "x": -1950,
+      "y": 550,
+      "station": {
+        "name": "Yongung",
+        "label": "s",
+        "pinned": true
+      }
+    },
+    "nmy04buh2q": {
+      "id": "nmy04buh2q",
+      "x": -1600,
+      "y": 550,
+      "station": {
+        "name": "Kwangbok\nLiberation",
+        "label": "s",
+        "pinned": true
+      }
+    },
+    "nmy04buh3r": {
+      "id": "nmy04buh3r",
+      "x": -1200,
+      "y": 550,
+      "station": {
+        "name": "Konguk\nState Building",
+        "label": "n",
+        "pinned": true
+      }
+    },
+    "nmy04buh3s": {
+      "id": "nmy04buh3s",
+      "x": -850,
+      "y": 700,
+      "station": {
+        "name": "Hwanggumbol\nGolden Field",
+        "label": "s",
+        "pinned": true
+      }
+    },
+    "nmy04buh3t": {
+      "id": "nmy04buh3t",
+      "x": -550,
+      "y": 550,
+      "station": {
+        "name": "Konsol\nConstruction",
+        "label": "se",
+        "pinned": true
+      }
+    },
+    "nmy04buh4u": {
+      "id": "nmy04buh4u",
+      "x": -350,
+      "y": 350,
+      "station": {
+        "name": "Hyoksin\nInnovation",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmy04buh4v": {
+      "id": "nmy04buh4v",
+      "x": 150,
+      "y": 150,
+      "station": {
+        "name": "Jonsung\nWar Victory",
+        "label": "s",
+        "pinned": true
+      }
+    },
+    "nmy04buh4w": {
+      "id": "nmy04buh4w",
+      "x": 650,
+      "y": -150,
+      "station": {
+        "name": "Samhung",
+        "label": "n",
+        "pinned": true
+      }
+    },
+    "nmy04buh4x": {
+      "id": "nmy04buh4x",
+      "x": 1050,
+      "y": -150,
+      "station": {
+        "name": "Kwangmyong",
+        "label": "s",
+        "pinned": true,
+        "closed": true
+      }
+    }
+  },
+  "lines": [
+    {
+      "id": "1",
+      "code": "1",
+      "name": "Chollima Line",
+      "color": "#D8232A",
+      "type": "rail",
+      "path": [
+        "nmy04bugy1",
+        "nmy04bugy2",
+        "nmy04bugy3",
+        "nmy04bugzf",
+        "nmy04bugzg",
+        "nmy04bugzh",
+        "nmy04buh0i",
+        "nmy04buh0j",
+        "nmy04buh0k",
+        "nmy04bugy4",
+        "nmy04bugy5",
+        "nmy04buh0l",
+        "nmy04buh1m",
+        "nmy04buh1n",
+        "nmy04buh1o",
+        "nmy04bugy6"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "both",
+      "sections": {
+        "nmy04bugy1|nmy04bugy2": "planned",
+        "nmy04bugy2|nmy04bugy3": "planned",
+        "nmy04bugy3|nmy04bugzf": "planned",
+        "nmy04bugzf|nmy04bugzg": "planned",
+        "nmy04buh1n|nmy04buh1o": "planned",
+        "nmy04bugy6|nmy04buh1o": "planned"
+      },
+      "oneWay": {},
+      "beside": false,
+      "besideText": ""
+    },
+    {
+      "id": "2",
+      "code": "2",
+      "name": "Hyoksin Line",
+      "color": "#00853E",
+      "type": "rail",
+      "path": [
+        "nmy04bugy7",
+        "nmy04buh2p",
+        "nmy04buh2q",
+        "nmy04buh3r",
+        "nmy04bugy8",
+        "nmy04bugy9",
+        "nmy04buh3s",
+        "nmy04bugya",
+        "nmy04buh3t",
+        "nmy04buh4u",
+        "nmy04bugyb",
+        "nmy04buh4v",
+        "nmy04bugyc",
+        "nmy04bugyd",
+        "nmy04buh4w",
+        "nmy04buh4x",
+        "nmy04bugye"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "both",
+      "sections": {
+        "nmy04bugy7|nmy04buh2p": "planned",
+        "nmy04buh2p|nmy04buh2q": "planned"
+      },
+      "oneWay": {},
+      "beside": false,
+      "besideText": ""
+    }
+  ],
+  "links": [
+    {
+      "id": "kmy04buh5y",
+      "a": "nmy04bugzh",
+      "b": "nmy04buh4v"
+    }
+  ],
+  "trackOrders": {},
+  "areas": [
+    {
+      "id": "amy04buh6z",
+      "kind": "river",
+      "points": [
+        {
+          "x": -1400,
+          "y": -1000
+        },
+        {
+          "x": -1400,
+          "y": 800
+        },
+        {
+          "x": -1100,
+          "y": 1100
+        },
+        {
+          "x": -1100,
+          "y": 1550
+        }
+      ],
+      "width": 80
+    },
+    {
+      "id": "amy04buh711",
+      "kind": "river",
+      "points": [
+        {
+          "x": -2450,
+          "y": 1550
+        },
+        {
+          "x": 50,
+          "y": 1550
+        },
+        {
+          "x": 450,
+          "y": 1150
+        },
+        {
+          "x": 450,
+          "y": 750
+        },
+        {
+          "x": 900,
+          "y": 300
+        },
+        {
+          "x": 1100,
+          "y": 300
+        },
+        {
+          "x": 1500,
+          "y": 700
+        },
+        {
+          "x": 2000,
+          "y": 700
+        }
+      ],
+      "width": 160
+    }
+  ],
+  "texts": [
+    {
+      "id": "tmy04buh710",
+      "x": -1400,
+      "y": -300,
+      "text": "Pothong River",
+      "style": "water",
+      "turn": 90
+    },
+    {
+      "id": "tmy04buh712",
+      "x": -1900,
+      "y": 1550,
+      "text": "Taedong River",
+      "style": "water",
+      "turn": 0
+    },
+    {
+      "id": "tmy04buh714",
+      "x": -250,
+      "y": 505,
+      "text": "Arch of Triumph",
+      "style": "place",
+      "turn": 0
+    },
+    {
+      "id": "tmy04buh716",
+      "x": -850,
+      "y": 484.99999999999994,
+      "text": "Ryugyong Hotel",
+      "style": "place",
+      "turn": 0
+    },
+    {
+      "id": "tmy04buh718",
+      "x": 700,
+      "y": 1085,
+      "text": "Juche Tower",
+      "style": "place",
+      "turn": 0
+    },
+    {
+      "id": "tmy04buh71a",
+      "x": 1050,
+      "y": -290,
+      "text": "Kumsusan Palace of the Sun",
+      "style": "place",
+      "turn": 0
+    },
+    {
+      "id": "tmy04buh71b",
+      "x": 229.99999999999997,
+      "y": 1000,
+      "text": "Kim Il Sung\nSquare",
+      "style": "place",
+      "turn": 0
+    },
+    {
+      "id": "tmy04buh71c",
+      "x": 1050,
+      "y": 20,
+      "text": "Closed since 1995",
+      "style": "note",
+      "turn": 0
+    },
+    {
+      "id": "tmy04buh71d",
+      "x": -1950,
+      "y": 730,
+      "text": "Never opened",
+      "style": "note",
+      "turn": 0
+    },
+    {
+      "id": "tmy04buh71e",
+      "x": -1475,
+      "y": 1330,
+      "text": "Never opened",
+      "style": "note",
+      "turn": 0
+    },
+    {
+      "id": "tmy04buh71f",
+      "x": 120,
+      "y": -775,
+      "text": "Never opened",
+      "style": "note",
+      "turn": 0
+    }
+  ],
+  "icons": [
+    {
+      "id": "imy04buh713",
+      "x": -250,
+      "y": 420,
+      "icon": "monument"
+    },
+    {
+      "id": "imy04buh715",
+      "x": -850,
+      "y": 400,
+      "icon": "monument"
+    },
+    {
+      "id": "imy04buh717",
+      "x": 700,
+      "y": 1000,
+      "icon": "monument"
+    },
+    {
+      "id": "imy04buh719",
+      "x": 1050,
+      "y": -375,
+      "icon": "monument"
+    }
+  ],
+  "sheet": {
+    "shown": true,
+    "title": "Pyongyang Metro",
+    "subtitle": "Both lines, the station trains no longer stop at, and the ones that never opened"
+  }
+}

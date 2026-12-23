@@ -8,9 +8,10 @@ import { familyOf } from '../model/branches'
 import { isRail, segmentKey, type Line, type MapDoc, type Point, type TextStyle } from '../model/types'
 import { areaOutline, drawArea, drawIcon, drawText, layoutMapText } from './decor'
 import { addTrack, layoutMap, placeBadges, type MapGeometry, type Marker } from './geometry'
-import { closedMarker, drawBadge, drawMarker, pale, trackCore } from './markers'
+import { closedMarker, drawBadge, drawMarker, expressDashes, pale, trackEdge, trackFill } from './markers'
+import { edgeOf } from './pale'
 import { drawSheet } from './sheet'
-import { BAND, BESIDE, EXPRESS, HALO, INK, LINE, LINK_WIDTH, LOOSE_MARKER, PLANNED, WHITE } from './style'
+import { BAND, BESIDE, HALO, INK, LINE, LINK_WIDTH, LOOSE_MARKER, PLANNED, WHITE } from './style'
 import { textWidth, type FontName } from './text'
 
 /** Everything the renderer draws, in painting order. */
@@ -67,6 +68,7 @@ export function buildScene(doc: MapDoc): Scene {
       }
     }
   }
+  for (const { points, planned } of links) if (planned) shapes.push({ kind: 'stroke', points, width: LINK_WIDTH, color: PLANNED.ring })
   for (const marker of markers) if (marker.planned) shapes.push(...drawMarker(marker))
   for (const rail of [false, true]) {
     for (const main of doc.lines) {
@@ -75,20 +77,25 @@ export function buildScene(doc: MapDoc): Scene {
       const family = familyOf(doc, main)
       const solid = family.flatMap(l => runs.get(l.id)!).filter(r => r.style !== 'planned')
       const outline = (points: Point[]) => shapes.push({ kind: 'stroke', points, width: LINE[type].outline, color: WHITE })
+      const edge = (points: Point[]) => shapes.push(...trackEdge(main, points))
       // Branches go on in one coat, or their outline would cut the line they leave.
-      if (family.length > 1) for (const { points } of solid) outline(points)
+      if (family.length > 1) {
+        for (const { points } of solid) outline(points)
+        for (const { points } of solid) edge(points)
+      }
       for (const { points, express } of solid) {
         // Outline then colour, line by line: a crossing line cuts the ones below.
-        if (family.length === 1) outline(points)
-        shapes.push({ kind: 'stroke', points, width: LINE[type].width, color: main.color }, ...trackCore(type, points))
-        for (const stretch of express) {
-          for (const dash of dashes(stretch, EXPRESS.on, EXPRESS.off)) shapes.push({ kind: 'stroke', points: dash, width: EXPRESS.width, color: WHITE, flat: true })
+        if (family.length === 1) {
+          outline(points)
+          edge(points)
         }
+        shapes.push(...trackFill(main, points))
+        for (const stretch of express) shapes.push(...expressDashes(main, stretch))
       }
     }
   }
 
-  for (const { points } of links) shapes.push({ kind: 'stroke', points, width: LINK_WIDTH, color: INK })
+  for (const { points, planned } of links) if (!planned) shapes.push({ kind: 'stroke', points, width: LINK_WIDTH, color: INK })
   for (const group of byNode.values()) shapes.push(...joinMarkers(group.filter(m => !m.planned)))
   for (const { node, at } of loose) {
     if (doc.nodes[node].station!.closed) shapes.push(...closedMarker(at, 'rail'))
@@ -120,7 +127,7 @@ export function buildScene(doc: MapDoc): Scene {
     for (const { rect } of labels) obstacles.rect({ ...rect, width: rect.width + 12, height: rect.height + 12 })
     for (const { at, w, h } of badges) obstacles.rect({ at, along: { x: 1, y: 0 }, width: w + 12, height: h + 12 })
     for (const { at, angle, text, line } of placeBeside(doc, corridors, obstacles)) {
-      shapes.push({ kind: 'text', at, text, font: 'narrow-bold', size: BESIDE.size, color: line.color, halo: HALO, angle })
+      shapes.push({ kind: 'text', at, text, font: 'narrow-bold', size: BESIDE.size, color: edgeOf(line.color) ?? line.color, halo: HALO, angle })
     }
   }
   for (const t of doc.texts) if (!underTrack(t.style)) shapes.push(...drawText(t))

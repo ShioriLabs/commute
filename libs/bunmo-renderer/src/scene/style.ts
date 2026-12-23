@@ -13,6 +13,9 @@ export const LINE: Record<LineType, { width: number, outline: number }> = {
   bus: { width: 15, outline: 20 }
 }
 
+/** For lines paler than `below` against white: a darker edge inside the track, as a share of its width, and inside rings. `dash` keeps high-speed dashes from hiding the colour. */
+export const EDGE = { below: 1.45, contrast: 3, track: 0.1, ring: 2, badge: 2.5, dash: 6 }
+
 /** Dash and gap lengths. */
 export const PLANNED = { on: 40, off: 10, tint: 0.18, text: '#C4C4C4', ring: '#D5D5D5' }
 export const EXPRESS = { on: 11.5, off: 11.5, width: 4 }

@@ -97,7 +97,7 @@ edition before relying on them.
 
 Found while drawing Taichung, Kaohsiung and New York:
 
-- Badges anywhere on a line. They only go at the ends, so loops never get one.
+- Badges anywhere on a line. They only go at the ends, or at a loop's first station.
 - One-way stops on rail. Only BRT and buses have them, so New York's Aqueduct Racetrack needed
   a note.
 - Keeping one line on the grid along a whole trunk automatically. Each stretch picks

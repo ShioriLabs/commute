@@ -6,9 +6,10 @@ import { emptyMap } from '../model/types'
 import { createObstacles } from '../layout/obstacles'
 import { mapOf, type Spec } from '../test-map'
 import { buildScene } from './build-scene'
+import { labelRows } from '../layout/labels'
 import { layoutMap, placeBadges } from './geometry'
 import { hitTest } from './hit-test'
-import { INK, LINE } from './style'
+import { INK, LINE, LINK_WIDTH, PLANNED } from './style'
 import { layoutText, textWidth } from './text'
 
 const CROSS = mapOf(['A', 'rail', [[0, 0], [20, 0]]], ['1', 'brt', [[10, -10], [10, 10]]], ['B', 'rail', [[5, -10], [5, 10]]])
@@ -132,6 +133,33 @@ describe('track styles', () => {
     expect(pale).toBeGreaterThan(10)
     expect(strokes.slice(0, pale).every(s => s.color === '#fcd8da')).toBe(true)
     expect(strokes.some(s => s.width === LINE.rail.outline)).toBe(false)
+  })
+
+  it('draws an interchange with an unopened station pale and under its marker', () => {
+    const map = mapOf(['A', 'rail', [[0, 0], [20, 0]]], ['B', 'rail', [[0, 5], [20, 5]]])
+    const [a, b] = [{ x: 500, y: 0 }, { x: 500, y: 250 }]
+    const one = addStation(map, a)
+    const two = addStation(one.doc, b)
+    const open = addLink(two.doc, one.id, two.id)
+    const future = setSection(open, 'B', open.lines.find(l => l.id === 'B')!.path, 'planned')
+    const bar = (doc: typeof open) => {
+      const { shapes } = buildScene(doc)
+      const at = shapes.findIndex(s => s.kind === 'stroke' && s.width === LINK_WIDTH)
+      const shape = shapes[at]
+      const marker = shapes.findIndex(s => s.kind === 'disc' && s.at.y === b.y)
+      return { color: shape.color, under: at < marker }
+    }
+    expect(bar(open)).toEqual({ color: INK, under: true })
+    expect(bar(future)).toEqual({ color: PLANNED.ring, under: true })
+  })
+
+  it('prints the numbers of every line sharing a dot', () => {
+    const map = mapOf(['5', 'brt', [[0, 0], [10, 0]]], ['7', 'brt', [[10, 0], [20, 0]]], ['9', 'brt', [[10, 0], [10, 10]]])
+    const { doc, id } = addStation(map, { x: 500, y: 0 })
+    const numbered = [['5', '18'], ['7', '14'], ['9', '1']].reduce((d, [line, value]) => setNumber(d, line, id, value), doc)
+    const markers = layoutMap(numbered).byNode.get(id)!
+    expect(markers).toHaveLength(1)
+    expect(labelRows({ ...numbered.nodes[id].station!, name: 'Kampung Melayu' }, markers)).toEqual(['5-18 7-14 9-1', 'Kampung Melayu'])
   })
 
   it('points a one-way stop along the line, also after extending its start', () => {

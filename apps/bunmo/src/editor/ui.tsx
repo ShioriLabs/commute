@@ -1,4 +1,4 @@
-import { isRail, textOn, type Line } from '@commute/bunmo-renderer/editor'
+import { edgeOf, isRail, textOn, type Line } from '@commute/bunmo-renderer/editor'
 
 export const BUTTON = 'flex items-center justify-center gap-1.5 rounded-xl border-2 border-stone-200/60 bg-white px-3 py-2 text-sm font-bold text-slate-800 transition-transform duration-150 ease-ios-spring hover:bg-stone-50 enabled:active:scale-[0.97] disabled:opacity-40'
 export const PRIMARY = 'flex items-center justify-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-slate-900 transition-transform duration-150 ease-ios-spring active:scale-[0.97]'
@@ -72,13 +72,14 @@ export function Roundel({ line, large = false }: { line: Pick<Line, 'code' | 'co
   const { code, color, type } = line
   const filled = !isRail(type)
   const wide = code.length > 2
+  const edge = edgeOf(color)
   const face = code.length > 1 ? 'font-roundel-narrow' : 'font-roundel'
   const size = large ? `h-9 min-w-9 ${wide ? 'text-sm' : 'text-lg'}` : `h-6 min-w-6 ${wide ? 'text-[10px]' : 'text-[13px]'}`
   return (
     <span
       aria-hidden
       className={`grid shrink-0 place-items-center rounded-full leading-none font-bold ${face} ${size} ${filled ? (wide ? 'px-1.5' : '') : `bg-white text-slate-900 ${large ? 'border-[5px]' : 'border-[3.5px]'}`}`}
-      style={filled ? { background: color, color: textOn(color) } : { borderColor: color }}
+      style={{ ...filled ? { background: color, color: textOn(color) } : { borderColor: color }, ...edge && { boxShadow: `0 0 0 1px ${edge}${filled ? '' : `, inset 0 0 0 1px ${edge}`}` } }}
     >
       {code}
     </span>

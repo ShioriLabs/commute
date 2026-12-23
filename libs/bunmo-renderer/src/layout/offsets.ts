@@ -1,5 +1,5 @@
-import { segmentKey, type LineType, type MapDoc, type Point } from '../model/types'
-import { isClosed, joins } from '../model/branches'
+import { segmentKey, type Line, type LineType, type MapDoc, type Point } from '../model/types'
+import { besideIn, isClosed, joins } from '../model/branches'
 import type { Corridors } from './corridors'
 import { add, cross, dist, distanceToSegment, dot, right, roundCorner, sub, unit } from './path'
 import { unfold, type Vertex } from './unfold'
@@ -15,6 +15,9 @@ const RADIUS: Record<LineType, number> = { rail: 110, local: 110, highspeed: 110
 const EASE_RADIUS = 45
 const SMALLEST_RADIUS = 14
 const MOST_SLIDE = 150
+/** Kept clear around a station when a branch curves away near it. */
+const DOT = 16
+const SHORTEST_CURVE = 8
 /** Lines that move sideways through a corner by amounts further apart than this don't curve as one. */
 const SQUEEZE = 60
 // Tangent of half a 45 degree turn: keeps neighbours evenly spaced through an ease.
@@ -211,30 +214,116 @@ function level(points: Point[], p: Point, along: Point) {
 function attachBranches(doc: MapDoc, layouts: LineLayout[]) {
   const byId = new Map(layouts.map(l => [l.id, l]))
   for (const line of doc.lines) {
-    for (const end of [0, line.path.length - 1]) {
-      const node = line.path[end]
-      const host = joins(doc, line, node)
-      if (!host) continue
-      const own = byId.get(line.id)!
+    if (!line.branchOf) continue
+    const own = byId.get(line.id)!
+    const met = [0, line.path.length - 1].flatMap((end) => {
+      const host = joins(doc, line, line.path[end])
+      if (!host) return []
       const points = end ? own.points.toReversed() : own.points
-      const met = meet(points[0], points[1], byId.get(host.id)!.points)
-      if (!met) continue
-      const { at, along } = met
-      const away = sub(points[1], at)
-      const heading = unit(away)
-      // Without a dot to hide it, the split needs a curve.
-      const forward = dot(heading, along) < 0 ? { x: -along.x, y: -along.y } : along
-      const start = [at]
-      if (!doc.nodes[node].station && dot(heading, forward) > 0.1 && Math.abs(cross(heading, forward)) > 1e-6) {
-        const tan = Math.tan(Math.acos(Math.min(1, dot(heading, forward))) / 2)
-        const radius = Math.min(RADIUS[line.type], Math.hypot(away.x, away.y) / 2 / tan)
-        start.splice(0, 1, ...roundCorner(add(at, forward, -radius), at, points[1], radius).points)
-      }
-      const joined = [...start, ...points.slice(1)]
-      own.points = end ? joined.reverse() : joined
+      const track = byId.get(host.id)!.points
+      const found = meet(points[0], points[1], track)
+      if (found) return [{ ...found, end, host }]
+      const bent = leaveBend(doc, line, host, end, points, track)
+      if (bent) own.points = end ? bent.reverse() : bent
+      return []
+    })
+    for (const { at, end } of met) {
+      own.points[end ? own.points.length - 1 : 0] = at
       own.stops[end].at = at
     }
+    // One straight piece from track to track, which becomes a single sweep.
+    const link = own.points.length === 2 && met.length === 2
+    met.forEach(({ at, along, end, host }, i) => {
+      // Without a dot to hide it, the split needs a curve.
+      if (doc.nodes[line.path[end]].station) return
+      const points = end ? own.points.toReversed() : own.points
+      const heading = unit(sub(points[1], at))
+      const lean = dot(heading, along)
+      const side = Math.abs(lean) > 0.1 ? -Math.sign(lean) : trunkSide(line, host, end, doc)
+      if (!side || Math.abs(cross(heading, along)) < 1e-6) return
+      const back = { x: along.x * side, y: along.y * side }
+      const tan = Math.tan(Math.acos(Math.max(-1, Math.min(1, -dot(heading, back)))) / 2)
+      const reach = Math.min(
+        room(byId.get(host.id)!, at, back, doc),
+        room(own, at, heading, doc) / (link && !i ? 2 : 1),
+        RADIUS[line.type] * (link ? 2 : 1) * tan
+      )
+      if (reach < SHORTEST_CURVE) return
+      const joined = [...roundCorner(add(at, back, reach), at, points[1], reach / tan).points, ...points.slice(1)]
+      own.points = end ? joined.reverse() : joined
+    })
   }
+}
+
+/**
+ * A bend cuts its corner, so a branch from there has to start back where its
+ * line still runs straight: on the side it carries on from, or else curving
+ * out of the other one.
+ */
+function leaveBend(doc: MapDoc, line: Line, host: Line, end: number, points: Point[], track: Point[]): Point[] | null {
+  const node = line.path[end]
+  const [p, next] = points
+  const heading = unit(sub(next, p))
+  const sides = besideIn(host.path, node).flatMap((id) => {
+    const away = unit(sub(doc.nodes[id], doc.nodes[node]))
+    const from = straightEnd(track, doc.nodes[node], away)
+    return from ? [{ away, from, turn: cross(heading, away), lean: dot(heading, away) }] : []
+  })
+  if (sides.length !== 2 || Math.abs(cross(sides[0].away, sides[1].away)) < 1e-6) return null
+  const ahead = sides.find(s => Math.abs(s.turn) < 1e-6 && s.lean < 0 && Math.abs(cross(sub(s.from, p), heading)) < 1)
+  if (ahead) return dot(sub(p, ahead.from), heading) > 0 ? [ahead.from, ...points.slice(1)] : null
+  if (doc.nodes[node].station) return null
+  const [side] = sides.filter(s => Math.abs(s.turn) > 1e-6).sort((a, b) => a.lean - b.lean)
+  if (!side) return null
+  const { away, from, turn } = side
+  const corner = add(p, heading, cross(sub(from, p), away) / turn)
+  const [behind, before] = [dot(sub(from, corner), away), dot(sub(next, corner), heading)]
+  if (behind < 0 || before < SHORTEST_CURVE || dist(corner, p) > MOST_SLIDE) return null
+  const tan = Math.tan(Math.acos(Math.max(-1, Math.min(1, -side.lean))) / 2)
+  const curve = roundCorner(from, corner, next, Math.min(RADIUS[line.type], Math.min(behind, before) / tan))
+  return [from, ...curve.points, ...points.slice(1)]
+}
+
+/** Where a line's straight track towards a bend at `node` ends, coming from the side `away` points to. */
+function straightEnd(track: Point[], node: Point, away: Point): Point | null {
+  let best: { at: Point, along: number } | null = null
+  for (let i = 1; i < track.length; i++) {
+    const [a, b] = [track[i - 1], track[i]]
+    if (dist(a, b) < 1 || Math.abs(cross(unit(sub(b, a)), away)) > 1e-3 || Math.abs(cross(sub(a, node), away)) > MOST_SLIDE) continue
+    for (const at of [a, b]) {
+      const along = dot(sub(at, node), away)
+      if (Math.abs(along) < Math.abs(best?.along ?? Infinity)) best = { at, along }
+    }
+  }
+  return best?.at ?? null
+}
+
+/** Which way along its line a branch at a right angle turns: 1 onwards, -1 back, 0 for either. */
+function trunkSide(line: Line, host: Line, end: number, doc: MapDoc): -1 | 0 | 1 {
+  const here = host.path.indexOf(line.path[end])
+  const there = host.path.indexOf(line.path[end ? 0 : line.path.length - 1])
+  // A branch that comes back left from further out, on both sides.
+  if (there >= 0) return Math.sign(here - there) as -1 | 0 | 1
+  if (isClosed(host)) return 0
+  const stations = (path: string[]) => path.filter(id => doc.nodes[id].station).length
+  return Math.sign(stations(host.path.slice(here + 1)) - stations(host.path.slice(0, here))) as -1 | 0 | 1
+}
+
+/** How far a line runs straight from `at`, up to its next station. */
+function room({ points, stops }: LineLayout, at: Point, way: Point, doc: MapDoc): number {
+  const ahead = (p: Point) => Math.abs(cross(sub(p, at), way)) < 1 ? dot(sub(p, at), way) : -1
+  let far = 0
+  for (let grew = true; grew;) {
+    grew = false
+    for (let i = 1; i < points.length; i++) {
+      const [a, b] = [ahead(points[i - 1]), ahead(points[i])]
+      if (Math.min(a, b) > far + 1 || Math.max(a, b) <= far + 1e-6) continue
+      if (Math.min(a, b) < 0 && distanceToSegment(at, points[i - 1], points[i]).distance > 1) continue
+      far = Math.max(a, b)
+      grew = true
+    }
+  }
+  return stops.reduce((least, s) => doc.nodes[s.node].station && ahead(s.at) > 1 ? Math.min(least, ahead(s.at) - DOT) : least, far)
 }
 
 /** Where the line through `a` and `b` crosses `track`, near `a` and before `b`. */

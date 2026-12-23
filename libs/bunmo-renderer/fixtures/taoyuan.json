@@ -1,0 +1,1548 @@
+{
+  "version": 0,
+  "name": "Taoyuan Metro",
+  "nodes": {
+    "nmy04mmhe1": {
+      "id": "nmy04mmhe1",
+      "x": 3600,
+      "y": 400,
+      "station": {
+        "name": "Taipei Main Station",
+        "label": "n",
+        "pinned": true,
+        "ref": "A1"
+      }
+    },
+    "nmy04mmhe2": {
+      "id": "nmy04mmhe2",
+      "x": 2000,
+      "y": 400
+    },
+    "nmy04mmhe3": {
+      "id": "nmy04mmhe3",
+      "x": 1600,
+      "y": 0
+    },
+    "nmy04mmhe4": {
+      "id": "nmy04mmhe4",
+      "x": -1000,
+      "y": 0
+    },
+    "nmy04mmhe5": {
+      "id": "nmy04mmhe5",
+      "x": -1200,
+      "y": 200
+    },
+    "nmy04mmhe6": {
+      "id": "nmy04mmhe6",
+      "x": -1200,
+      "y": 2500,
+      "station": {
+        "name": "Zhongli",
+        "label": "w",
+        "pinned": true,
+        "ref": "A23"
+      }
+    },
+    "nmy04mmhe7": {
+      "id": "nmy04mmhe7",
+      "x": -1200,
+      "y": 2100,
+      "station": {
+        "name": "Huanbei",
+        "label": "w",
+        "pinned": true,
+        "ref": "A21"
+      }
+    },
+    "nmy04mmhf8": {
+      "id": "nmy04mmhf8",
+      "x": 100,
+      "y": 100,
+      "station": {
+        "name": "",
+        "label": "e",
+        "pinned": true,
+        "ref": "G15b"
+      }
+    },
+    "nmy04mmhf9": {
+      "id": "nmy04mmhf9",
+      "x": 100,
+      "y": 2500
+    },
+    "nmy04mmhfa": {
+      "id": "nmy04mmhfa",
+      "x": -450,
+      "y": 3050
+    },
+    "nmy04mmhfb": {
+      "id": "nmy04mmhfb",
+      "x": -550,
+      "y": 3050
+    },
+    "nmy04mmhfc": {
+      "id": "nmy04mmhfc",
+      "x": -1100,
+      "y": 2500,
+      "station": {
+        "name": "",
+        "label": "e",
+        "pinned": true,
+        "ref": "G25"
+      }
+    },
+    "nmy04mmhfd": {
+      "id": "nmy04mmhfd",
+      "x": 100,
+      "y": 500,
+      "station": {
+        "name": "Shuiwei",
+        "label": "e",
+        "pinned": true,
+        "ref": "G15"
+      }
+    },
+    "nmy04mmhfe": {
+      "id": "nmy04mmhfe",
+      "x": -250,
+      "y": 500
+    },
+    "nmy04mmhff": {
+      "id": "nmy04mmhff",
+      "x": -650,
+      "y": 900
+    },
+    "nmy04mmhfg": {
+      "id": "nmy04mmhfg",
+      "x": -1100,
+      "y": 900,
+      "station": {
+        "name": "",
+        "label": "n",
+        "pinned": true,
+        "ref": "G19"
+      }
+    },
+    "nmy04mmhfh": {
+      "id": "nmy04mmhfh",
+      "x": 3850,
+      "y": 600
+    },
+    "nmy04mmhfi": {
+      "id": "nmy04mmhfi",
+      "x": 3450,
+      "y": 600
+    },
+    "nmy04mmhfj": {
+      "id": "nmy04mmhfj",
+      "x": 2650,
+      "y": 1400
+    },
+    "nmy04mmhfk": {
+      "id": "nmy04mmhfk",
+      "x": -1050,
+      "y": 1400
+    },
+    "nmy04mmhfl": {
+      "id": "nmy04mmhfl",
+      "x": -1450,
+      "y": 1800
+    },
+    "nmy04mmhgm": {
+      "id": "nmy04mmhgm",
+      "x": 2100,
+      "y": 1950
+    },
+    "nmy04mmhgn": {
+      "id": "nmy04mmhgn",
+      "x": -300,
+      "y": 1950
+    },
+    "nmy04mmhgo": {
+      "id": "nmy04mmhgo",
+      "x": -1350,
+      "y": 3000
+    },
+    "nmy04mmhhp": {
+      "id": "nmy04mmhhp",
+      "x": 3200,
+      "y": 400,
+      "station": {
+        "name": "Sanchong",
+        "label": "n",
+        "pinned": true,
+        "ref": "A2"
+      }
+    },
+    "nmy04mmhhq": {
+      "id": "nmy04mmhhq",
+      "x": 2850,
+      "y": 400,
+      "station": {
+        "name": "New Taipei\nIndustrial Park",
+        "label": "n",
+        "pinned": true,
+        "ref": "A3"
+      }
+    },
+    "nmy04mmhir": {
+      "id": "nmy04mmhir",
+      "x": 2500,
+      "y": 400,
+      "station": {
+        "name": "Xinzhuang\nFuduxin",
+        "label": "n",
+        "pinned": true,
+        "ref": "A4"
+      }
+    },
+    "nmy04mmhjs": {
+      "id": "nmy04mmhjs",
+      "x": 2200,
+      "y": 400,
+      "station": {
+        "name": "Taishan",
+        "label": "n",
+        "pinned": true,
+        "ref": "A5"
+      }
+    },
+    "nmy04mmhjt": {
+      "id": "nmy04mmhjt",
+      "x": 1800,
+      "y": 200,
+      "station": {
+        "name": "Taishan\nGuihe",
+        "label": "sw",
+        "pinned": true,
+        "ref": "A6"
+      }
+    },
+    "nmy04mmhku": {
+      "id": "nmy04mmhku",
+      "x": 1450,
+      "y": 0,
+      "station": {
+        "name": "National Taiwan\nSport University",
+        "label": "n",
+        "pinned": true,
+        "ref": "A7"
+      }
+    },
+    "nmy04mmhkv": {
+      "id": "nmy04mmhkv",
+      "x": 1050,
+      "y": 0,
+      "station": {
+        "name": "Chang Gung\nMemorial Hospital",
+        "label": "n",
+        "pinned": true,
+        "ref": "A8"
+      }
+    },
+    "nmy04mmhmw": {
+      "id": "nmy04mmhmw",
+      "x": 700,
+      "y": 0,
+      "station": {
+        "name": "Linkou",
+        "label": "n",
+        "pinned": true,
+        "ref": "A9"
+      }
+    },
+    "nmy04mmhox": {
+      "id": "nmy04mmhox",
+      "x": 400,
+      "y": 0,
+      "station": {
+        "name": "Shanbi",
+        "label": "n",
+        "pinned": true,
+        "ref": "A10"
+      }
+    },
+    "nmy04mmhpy": {
+      "id": "nmy04mmhpy",
+      "x": 100,
+      "y": 0,
+      "station": {
+        "name": "Kengkou",
+        "label": "n",
+        "pinned": true,
+        "ref": "A11"
+      }
+    },
+    "nmy04mmhpz": {
+      "id": "nmy04mmhpz",
+      "x": -400,
+      "y": 0,
+      "station": {
+        "name": "Airport\nTerminal 1",
+        "label": "n",
+        "pinned": true,
+        "ref": "A12"
+      }
+    },
+    "nmy04mmhp10": {
+      "id": "nmy04mmhp10",
+      "x": -750,
+      "y": 0,
+      "station": {
+        "name": "Airport\nTerminal 2",
+        "label": "n",
+        "pinned": true,
+        "ref": "A13"
+      }
+    },
+    "nmy04mmhq11": {
+      "id": "nmy04mmhq11",
+      "x": -1200,
+      "y": 300,
+      "station": {
+        "name": "Airport Terminal 3",
+        "label": "w",
+        "pinned": true,
+        "ref": "A14",
+        "closed": true
+      }
+    },
+    "nmy04mmhq12": {
+      "id": "nmy04mmhq12",
+      "x": -1200,
+      "y": 500,
+      "station": {
+        "name": "Airport Hotel",
+        "label": "w",
+        "pinned": true,
+        "ref": "A14a"
+      }
+    },
+    "nmy04mmhr13": {
+      "id": "nmy04mmhr13",
+      "x": -1200,
+      "y": 700,
+      "station": {
+        "name": "Dayuan",
+        "label": "w",
+        "pinned": true,
+        "ref": "A15"
+      }
+    },
+    "nmy04mmhr14": {
+      "id": "nmy04mmhr14",
+      "x": -1200,
+      "y": 900,
+      "station": {
+        "name": "Hengshan",
+        "label": "w",
+        "pinned": true,
+        "ref": "A16"
+      }
+    },
+    "nmy04mmhr15": {
+      "id": "nmy04mmhr15",
+      "x": -1200,
+      "y": 1150,
+      "station": {
+        "name": "Linghang",
+        "label": "w",
+        "pinned": true,
+        "ref": "A17"
+      }
+    },
+    "nmy04mmhs16": {
+      "id": "nmy04mmhs16",
+      "x": -1200,
+      "y": 1400,
+      "station": {
+        "name": "Taoyuan HSR",
+        "label": "w",
+        "pinned": true,
+        "ref": "A18"
+      }
+    },
+    "nmy04mmhs17": {
+      "id": "nmy04mmhs17",
+      "x": -1200,
+      "y": 1650,
+      "station": {
+        "name": "Taoyuan\nSports Park",
+        "label": "e",
+        "pinned": true,
+        "ref": "A19"
+      }
+    },
+    "nmy04mmht18": {
+      "id": "nmy04mmht18",
+      "x": -1200,
+      "y": 1900,
+      "station": {
+        "name": "Xingnan",
+        "label": "w",
+        "pinned": true,
+        "ref": "A20"
+      }
+    },
+    "nmy04mmhu19": {
+      "id": "nmy04mmhu19",
+      "x": -1200,
+      "y": 2300,
+      "station": {
+        "name": "Laojie River",
+        "label": "w",
+        "pinned": true,
+        "ref": "A22"
+      }
+    },
+    "nmy04mmhx1a": {
+      "id": "nmy04mmhx1a",
+      "x": 100,
+      "y": 300,
+      "station": {
+        "name": "Guolin",
+        "label": "e",
+        "pinned": true,
+        "ref": "G15a"
+      }
+    },
+    "nmy04mmhz1b": {
+      "id": "nmy04mmhz1b",
+      "x": 100,
+      "y": 700,
+      "station": {
+        "name": "Luzhu Zhongzheng North",
+        "label": "e",
+        "pinned": true,
+        "ref": "G14"
+      }
+    },
+    "nmy04mmi01c": {
+      "id": "nmy04mmi01c",
+      "x": 100,
+      "y": 850,
+      "station": {
+        "name": "Nanzhu Zhongzheng North",
+        "label": "e",
+        "pinned": true,
+        "ref": "G13"
+      }
+    },
+    "nmy04mmi11d": {
+      "id": "nmy04mmi11d",
+      "x": 100,
+      "y": 1000,
+      "station": {
+        "name": "Luxingpi",
+        "label": "e",
+        "pinned": true,
+        "ref": "G12"
+      }
+    },
+    "nmy04mmi21e": {
+      "id": "nmy04mmi21e",
+      "x": 100,
+      "y": 1150,
+      "station": {
+        "name": "Arts and Cultural Business District",
+        "label": "e",
+        "pinned": true,
+        "ref": "G11"
+      }
+    },
+    "nmy04mmi31f": {
+      "id": "nmy04mmi31f",
+      "x": 100,
+      "y": 1300,
+      "station": {
+        "name": "Zhongzheng Daxing",
+        "label": "e",
+        "pinned": true,
+        "ref": "G10"
+      }
+    },
+    "nmy04mmi71g": {
+      "id": "nmy04mmi71g",
+      "x": 100,
+      "y": 1500,
+      "station": {
+        "name": "Zhongzheng Lixing",
+        "label": "e",
+        "pinned": true,
+        "ref": "G09"
+      }
+    },
+    "nmy04mmi71h": {
+      "id": "nmy04mmi71h",
+      "x": 100,
+      "y": 1650,
+      "station": {
+        "name": "Jingfu Temple",
+        "label": "e",
+        "pinned": true,
+        "ref": "G08"
+      }
+    },
+    "nmy04mmi81i": {
+      "id": "nmy04mmi81i",
+      "x": 100,
+      "y": 1800,
+      "station": {
+        "name": "Taoyuan",
+        "label": "w",
+        "pinned": true,
+        "ref": "G07"
+      }
+    },
+    "nmy04mmi81j": {
+      "id": "nmy04mmi81j",
+      "x": 100,
+      "y": 2100,
+      "station": {
+        "name": "Yangming Sports Park",
+        "label": "e",
+        "pinned": true,
+        "ref": "G06"
+      }
+    },
+    "nmy04mmi91k": {
+      "id": "nmy04mmi91k",
+      "x": 100,
+      "y": 2250,
+      "station": {
+        "name": "Xiaodanan",
+        "label": "e",
+        "pinned": true,
+        "ref": "G05"
+      }
+    },
+    "nmy04mmi91l": {
+      "id": "nmy04mmi91l",
+      "x": 100,
+      "y": 2400,
+      "station": {
+        "name": "Danan",
+        "label": "e",
+        "pinned": true,
+        "ref": "G04"
+      }
+    },
+    "nmy04mmi91m": {
+      "id": "nmy04mmi91m",
+      "x": 0,
+      "y": 2600,
+      "station": {
+        "name": "Chocolate",
+        "label": "e",
+        "pinned": true,
+        "ref": "G03"
+      }
+    },
+    "nmy04mmia1n": {
+      "id": "nmy04mmia1n",
+      "x": -100,
+      "y": 2700,
+      "station": {
+        "name": "Rende Park",
+        "label": "e",
+        "pinned": true,
+        "ref": "G02"
+      }
+    },
+    "nmy04mmia1o": {
+      "id": "nmy04mmia1o",
+      "x": -250,
+      "y": 2850,
+      "station": {
+        "name": "Jiande Xingfeng",
+        "label": "e",
+        "pinned": true,
+        "ref": "G01"
+      }
+    },
+    "nmy04mmib1p": {
+      "id": "nmy04mmib1p",
+      "x": -350,
+      "y": 2950,
+      "station": {
+        "name": "",
+        "label": "e",
+        "pinned": true,
+        "ref": "G30"
+      }
+    },
+    "nmy04mmib1q": {
+      "id": "nmy04mmib1q",
+      "x": -500,
+      "y": 3050,
+      "station": {
+        "name": "",
+        "label": "e",
+        "pinned": true,
+        "ref": "G29"
+      }
+    },
+    "nmy04mmic1r": {
+      "id": "nmy04mmic1r",
+      "x": -650,
+      "y": 2950,
+      "station": {
+        "name": "",
+        "label": "e",
+        "pinned": true,
+        "ref": "G28"
+      }
+    },
+    "nmy04mmic1s": {
+      "id": "nmy04mmic1s",
+      "x": -750,
+      "y": 2850,
+      "station": {
+        "name": "",
+        "label": "e",
+        "pinned": true,
+        "ref": "G27"
+      }
+    },
+    "nmy04mmid1t": {
+      "id": "nmy04mmid1t",
+      "x": -900,
+      "y": 2700,
+      "station": {
+        "name": "",
+        "label": "e",
+        "pinned": true,
+        "ref": "G26"
+      }
+    },
+    "nmy04mmie1u": {
+      "id": "nmy04mmie1u",
+      "x": -150,
+      "y": 500,
+      "station": {
+        "name": "",
+        "label": "n",
+        "pinned": true,
+        "ref": "G16"
+      }
+    },
+    "nmy04mmif1v": {
+      "id": "nmy04mmif1v",
+      "x": -450,
+      "y": 700,
+      "station": {
+        "name": "",
+        "label": "n",
+        "pinned": true,
+        "ref": "G17"
+      }
+    },
+    "nmy04mmig1w": {
+      "id": "nmy04mmig1w",
+      "x": -750,
+      "y": 900,
+      "station": {
+        "name": "",
+        "label": "n",
+        "pinned": true,
+        "ref": "G18"
+      }
+    },
+    "nmy04mmih1x": {
+      "id": "nmy04mmih1x",
+      "x": 3600,
+      "y": 600,
+      "station": {
+        "name": "",
+        "label": "s",
+        "pinned": true
+      }
+    },
+    "nmy04mmii1y": {
+      "id": "nmy04mmii1y",
+      "x": 3250,
+      "y": 800,
+      "station": {
+        "name": "Wanhua",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmy04mmii1z": {
+      "id": "nmy04mmii1z",
+      "x": 2950,
+      "y": 1100,
+      "station": {
+        "name": "Banqiao",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmy04mmij20": {
+      "id": "nmy04mmij20",
+      "x": 2550,
+      "y": 1500,
+      "station": {
+        "name": "Fuzhou",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmy04mmij21": {
+      "id": "nmy04mmij21",
+      "x": 2400,
+      "y": 1650,
+      "station": {
+        "name": "Shulin",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmy04mmik22": {
+      "id": "nmy04mmik22",
+      "x": 2250,
+      "y": 1800,
+      "station": {
+        "name": "South Shulin",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmy04mmil23": {
+      "id": "nmy04mmil23",
+      "x": 1850,
+      "y": 1950,
+      "station": {
+        "name": "Shanjia",
+        "label": "s",
+        "pinned": true
+      }
+    },
+    "nmy04mmim24": {
+      "id": "nmy04mmim24",
+      "x": 1400,
+      "y": 1950,
+      "station": {
+        "name": "Yingge",
+        "label": "s",
+        "pinned": true
+      }
+    },
+    "nmy04mmin25": {
+      "id": "nmy04mmin25",
+      "x": 1000,
+      "y": 1950,
+      "station": {
+        "name": "Fengming",
+        "label": "s",
+        "pinned": true
+      }
+    },
+    "nmy04mmin26": {
+      "id": "nmy04mmin26",
+      "x": 250,
+      "y": 1950,
+      "station": {
+        "name": "Taoyuan",
+        "label": "s",
+        "pinned": true
+      }
+    },
+    "nmy04mmio27": {
+      "id": "nmy04mmio27",
+      "x": -450,
+      "y": 2100,
+      "station": {
+        "name": "Neili",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmy04mmio28": {
+      "id": "nmy04mmio28",
+      "x": -850,
+      "y": 2500,
+      "station": {
+        "name": "Zhongli",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmy04mmip29": {
+      "id": "nmy04mmip29",
+      "x": -1000,
+      "y": 1400,
+      "station": {
+        "name": "",
+        "label": "n",
+        "pinned": true
+      }
+    }
+  },
+  "lines": [
+    {
+      "id": "A",
+      "code": "A",
+      "name": "Airport MRT Commuter",
+      "color": "#0057B8",
+      "type": "rail",
+      "path": [
+        "nmy04mmhe1",
+        "nmy04mmhhp",
+        "nmy04mmhhq",
+        "nmy04mmhir",
+        "nmy04mmhjs",
+        "nmy04mmhe2",
+        "nmy04mmhjt",
+        "nmy04mmhe3",
+        "nmy04mmhku",
+        "nmy04mmhkv",
+        "nmy04mmhmw",
+        "nmy04mmhox",
+        "nmy04mmhpy",
+        "nmy04mmhpz",
+        "nmy04mmhp10",
+        "nmy04mmhe4",
+        "nmy04mmhe5",
+        "nmy04mmhq11",
+        "nmy04mmhq12",
+        "nmy04mmhr13",
+        "nmy04mmhr14",
+        "nmy04mmhr15",
+        "nmy04mmhs16",
+        "nmy04mmhs17",
+        "nmy04mmht18",
+        "nmy04mmhe7",
+        "nmy04mmhu19",
+        "nmy04mmhe6"
+      ],
+      "numbers": {
+        "nmy04mmhe1": "1",
+        "nmy04mmhhp": "2",
+        "nmy04mmhhq": "3",
+        "nmy04mmhir": "4",
+        "nmy04mmhjs": "5",
+        "nmy04mmhjt": "6",
+        "nmy04mmhku": "7",
+        "nmy04mmhkv": "8",
+        "nmy04mmhmw": "9",
+        "nmy04mmhox": "10",
+        "nmy04mmhpy": "11",
+        "nmy04mmhpz": "12",
+        "nmy04mmhp10": "13",
+        "nmy04mmhq11": "14",
+        "nmy04mmhq12": "14a",
+        "nmy04mmhr13": "15",
+        "nmy04mmhr14": "16",
+        "nmy04mmhr15": "17",
+        "nmy04mmhs16": "18",
+        "nmy04mmhs17": "19",
+        "nmy04mmht18": "20",
+        "nmy04mmhe7": "21",
+        "nmy04mmhu19": "22",
+        "nmy04mmhe6": "23"
+      },
+      "skips": [],
+      "badges": "both",
+      "sections": {
+        "nmy04mmhe6|nmy04mmhu19": "planned"
+      },
+      "oneWay": {},
+      "beside": false,
+      "besideText": ""
+    },
+    {
+      "id": "X",
+      "code": "A",
+      "name": "Airport MRT Express",
+      "color": "#8246AF",
+      "type": "rail",
+      "path": [
+        "nmy04mmhe1",
+        "nmy04mmhhp",
+        "nmy04mmhhq",
+        "nmy04mmhir",
+        "nmy04mmhjs",
+        "nmy04mmhe2",
+        "nmy04mmhjt",
+        "nmy04mmhe3",
+        "nmy04mmhku",
+        "nmy04mmhkv",
+        "nmy04mmhmw",
+        "nmy04mmhox",
+        "nmy04mmhpy",
+        "nmy04mmhpz",
+        "nmy04mmhp10",
+        "nmy04mmhe4",
+        "nmy04mmhe5",
+        "nmy04mmhq11",
+        "nmy04mmhq12",
+        "nmy04mmhr13",
+        "nmy04mmhr14",
+        "nmy04mmhr15",
+        "nmy04mmhs16",
+        "nmy04mmhs17",
+        "nmy04mmht18",
+        "nmy04mmhe7"
+      ],
+      "numbers": {
+        "nmy04mmhe1": "1",
+        "nmy04mmhhq": "3",
+        "nmy04mmhkv": "8",
+        "nmy04mmhpz": "12",
+        "nmy04mmhp10": "13",
+        "nmy04mmhs16": "18",
+        "nmy04mmhe7": "21"
+      },
+      "skips": [
+        "nmy04mmhhp",
+        "nmy04mmhir",
+        "nmy04mmhjs",
+        "nmy04mmhjt",
+        "nmy04mmhku",
+        "nmy04mmhmw",
+        "nmy04mmhox",
+        "nmy04mmhpy",
+        "nmy04mmhq11",
+        "nmy04mmhq12",
+        "nmy04mmhr13",
+        "nmy04mmhr14",
+        "nmy04mmhr15",
+        "nmy04mmhs17",
+        "nmy04mmht18"
+      ],
+      "badges": "both",
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": ""
+    },
+    {
+      "id": "G",
+      "code": "G",
+      "name": "Green line",
+      "color": "#62A033",
+      "type": "rail",
+      "path": [
+        "nmy04mmhf8",
+        "nmy04mmhx1a",
+        "nmy04mmhfd",
+        "nmy04mmhz1b",
+        "nmy04mmi01c",
+        "nmy04mmi11d",
+        "nmy04mmi21e",
+        "nmy04mmi31f",
+        "nmy04mmi71g",
+        "nmy04mmi71h",
+        "nmy04mmi81i",
+        "nmy04mmi81j",
+        "nmy04mmi91k",
+        "nmy04mmi91l",
+        "nmy04mmhf9",
+        "nmy04mmi91m",
+        "nmy04mmia1n",
+        "nmy04mmia1o",
+        "nmy04mmib1p",
+        "nmy04mmhfa",
+        "nmy04mmib1q",
+        "nmy04mmhfb",
+        "nmy04mmic1r",
+        "nmy04mmic1s",
+        "nmy04mmid1t",
+        "nmy04mmhfc"
+      ],
+      "numbers": {
+        "nmy04mmhf8": "15b",
+        "nmy04mmhx1a": "15a",
+        "nmy04mmhfd": "15",
+        "nmy04mmhz1b": "14",
+        "nmy04mmi01c": "13",
+        "nmy04mmi11d": "12",
+        "nmy04mmi21e": "11",
+        "nmy04mmi31f": "10",
+        "nmy04mmi71g": "09",
+        "nmy04mmi71h": "08",
+        "nmy04mmi81i": "07",
+        "nmy04mmi81j": "06",
+        "nmy04mmi91k": "05",
+        "nmy04mmi91l": "04",
+        "nmy04mmi91m": "03",
+        "nmy04mmia1n": "02",
+        "nmy04mmia1o": "01",
+        "nmy04mmib1p": "30",
+        "nmy04mmib1q": "29",
+        "nmy04mmic1r": "28",
+        "nmy04mmic1s": "27",
+        "nmy04mmid1t": "26",
+        "nmy04mmhfc": "25"
+      },
+      "skips": [],
+      "badges": "both",
+      "sections": {
+        "nmy04mmhf8|nmy04mmhx1a": "planned",
+        "nmy04mmhfd|nmy04mmhx1a": "planned",
+        "nmy04mmhfd|nmy04mmhz1b": "planned",
+        "nmy04mmhz1b|nmy04mmi01c": "planned",
+        "nmy04mmi01c|nmy04mmi11d": "planned",
+        "nmy04mmi11d|nmy04mmi21e": "planned",
+        "nmy04mmi21e|nmy04mmi31f": "planned",
+        "nmy04mmi31f|nmy04mmi71g": "planned",
+        "nmy04mmi71g|nmy04mmi71h": "planned",
+        "nmy04mmi71h|nmy04mmi81i": "planned",
+        "nmy04mmi81i|nmy04mmi81j": "planned",
+        "nmy04mmi81j|nmy04mmi91k": "planned",
+        "nmy04mmi91k|nmy04mmi91l": "planned",
+        "nmy04mmhf9|nmy04mmi91l": "planned",
+        "nmy04mmhf9|nmy04mmi91m": "planned",
+        "nmy04mmi91m|nmy04mmia1n": "planned",
+        "nmy04mmia1n|nmy04mmia1o": "planned",
+        "nmy04mmia1o|nmy04mmib1p": "planned",
+        "nmy04mmhfa|nmy04mmib1p": "planned",
+        "nmy04mmhfa|nmy04mmib1q": "planned",
+        "nmy04mmhfb|nmy04mmib1q": "planned",
+        "nmy04mmhfb|nmy04mmic1r": "planned",
+        "nmy04mmic1r|nmy04mmic1s": "planned",
+        "nmy04mmic1s|nmy04mmid1t": "planned",
+        "nmy04mmhfc|nmy04mmid1t": "planned"
+      },
+      "oneWay": {},
+      "beside": false,
+      "besideText": ""
+    },
+    {
+      "id": "GA",
+      "code": "G",
+      "name": "Aerotropolis branch",
+      "color": "#62A033",
+      "type": "rail",
+      "path": [
+        "nmy04mmhfd",
+        "nmy04mmie1u",
+        "nmy04mmhfe",
+        "nmy04mmif1v",
+        "nmy04mmhff",
+        "nmy04mmig1w",
+        "nmy04mmhfg"
+      ],
+      "numbers": {
+        "nmy04mmhfd": "15",
+        "nmy04mmie1u": "16",
+        "nmy04mmif1v": "17",
+        "nmy04mmig1w": "18",
+        "nmy04mmhfg": "19"
+      },
+      "skips": [],
+      "badges": "none",
+      "sections": {
+        "nmy04mmhfd|nmy04mmie1u": "planned",
+        "nmy04mmhfe|nmy04mmie1u": "planned",
+        "nmy04mmhfe|nmy04mmif1v": "planned",
+        "nmy04mmhff|nmy04mmif1v": "planned",
+        "nmy04mmhff|nmy04mmig1w": "planned",
+        "nmy04mmhfg|nmy04mmig1w": "planned"
+      },
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "branchOf": "G"
+    },
+    {
+      "id": "H",
+      "code": "",
+      "name": "High Speed Rail",
+      "color": "#CA4F0F",
+      "type": "highspeed",
+      "path": [
+        "nmy04mmhfh",
+        "nmy04mmih1x",
+        "nmy04mmhfi",
+        "nmy04mmii1y",
+        "nmy04mmii1z",
+        "nmy04mmhfj",
+        "nmy04mmip29",
+        "nmy04mmhfk",
+        "nmy04mmhfl"
+      ],
+      "numbers": {},
+      "skips": [
+        "nmy04mmii1y"
+      ],
+      "badges": "none",
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": ""
+    },
+    {
+      "id": "T",
+      "code": "",
+      "name": "TRA Western Trunk line",
+      "color": "#1B4F9C",
+      "type": "local",
+      "path": [
+        "nmy04mmhfh",
+        "nmy04mmih1x",
+        "nmy04mmhfi",
+        "nmy04mmii1y",
+        "nmy04mmii1z",
+        "nmy04mmhfj",
+        "nmy04mmij20",
+        "nmy04mmij21",
+        "nmy04mmik22",
+        "nmy04mmhgm",
+        "nmy04mmil23",
+        "nmy04mmim24",
+        "nmy04mmin25",
+        "nmy04mmin26",
+        "nmy04mmhgn",
+        "nmy04mmio27",
+        "nmy04mmio28",
+        "nmy04mmhgo"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "none",
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": ""
+    }
+  ],
+  "links": [
+    {
+      "id": "kmy04mmip2a",
+      "a": "nmy04mmhe1",
+      "b": "nmy04mmih1x"
+    },
+    {
+      "id": "kmy04mmip2b",
+      "a": "nmy04mmhs16",
+      "b": "nmy04mmip29"
+    },
+    {
+      "id": "kmy04mmip2c",
+      "a": "nmy04mmhpy",
+      "b": "nmy04mmhf8"
+    },
+    {
+      "id": "kmy04mmip2d",
+      "a": "nmy04mmhr14",
+      "b": "nmy04mmhfg"
+    },
+    {
+      "id": "kmy04mmip2e",
+      "a": "nmy04mmhe6",
+      "b": "nmy04mmhfc"
+    },
+    {
+      "id": "kmy04mmip2f",
+      "a": "nmy04mmhfc",
+      "b": "nmy04mmio28"
+    },
+    {
+      "id": "kmy04mmip2g",
+      "a": "nmy04mmi81i",
+      "b": "nmy04mmin26"
+    }
+  ],
+  "trackOrders": {
+    "nmy04mmhe7|nmy04mmht18": {
+      "order": [
+        "X",
+        "A"
+      ],
+      "anchor": "A"
+    },
+    "nmy04mmhs17|nmy04mmht18": {
+      "order": [
+        "A",
+        "X"
+      ],
+      "anchor": "A"
+    },
+    "nmy04mmhs16|nmy04mmhs17": {
+      "order": [
+        "A",
+        "X"
+      ],
+      "anchor": "A"
+    },
+    "nmy04mmhr15|nmy04mmhs16": {
+      "order": [
+        "A",
+        "X"
+      ],
+      "anchor": "A"
+    },
+    "nmy04mmhr14|nmy04mmhr15": {
+      "order": [
+        "A",
+        "X"
+      ],
+      "anchor": "A"
+    },
+    "nmy04mmhr13|nmy04mmhr14": {
+      "order": [
+        "A",
+        "X"
+      ],
+      "anchor": "A"
+    },
+    "nmy04mmhq12|nmy04mmhr13": {
+      "order": [
+        "A",
+        "X"
+      ],
+      "anchor": "A"
+    },
+    "nmy04mmhq11|nmy04mmhq12": {
+      "order": [
+        "A",
+        "X"
+      ],
+      "anchor": "A"
+    },
+    "nmy04mmhe5|nmy04mmhq11": {
+      "order": [
+        "A",
+        "X"
+      ],
+      "anchor": "A"
+    },
+    "nmy04mmhe4|nmy04mmhe5": {
+      "order": [
+        "A",
+        "X"
+      ],
+      "anchor": "A"
+    },
+    "nmy04mmhe4|nmy04mmhp10": {
+      "order": [
+        "X",
+        "A"
+      ],
+      "anchor": "A"
+    },
+    "nmy04mmhp10|nmy04mmhpz": {
+      "order": [
+        "X",
+        "A"
+      ],
+      "anchor": "A"
+    },
+    "nmy04mmhpy|nmy04mmhpz": {
+      "order": [
+        "A",
+        "X"
+      ],
+      "anchor": "A"
+    },
+    "nmy04mmhox|nmy04mmhpy": {
+      "order": [
+        "A",
+        "X"
+      ],
+      "anchor": "A"
+    },
+    "nmy04mmhmw|nmy04mmhox": {
+      "order": [
+        "A",
+        "X"
+      ],
+      "anchor": "A"
+    },
+    "nmy04mmhkv|nmy04mmhmw": {
+      "order": [
+        "A",
+        "X"
+      ],
+      "anchor": "A"
+    },
+    "nmy04mmhku|nmy04mmhkv": {
+      "order": [
+        "A",
+        "X"
+      ],
+      "anchor": "A"
+    },
+    "nmy04mmhe3|nmy04mmhku": {
+      "order": [
+        "A",
+        "X"
+      ],
+      "anchor": "A"
+    },
+    "nmy04mmhe3|nmy04mmhjt": {
+      "order": [
+        "X",
+        "A"
+      ],
+      "anchor": "A"
+    },
+    "nmy04mmhe2|nmy04mmhjt": {
+      "order": [
+        "A",
+        "X"
+      ],
+      "anchor": "A"
+    },
+    "nmy04mmhe2|nmy04mmhjs": {
+      "order": [
+        "X",
+        "A"
+      ],
+      "anchor": "A"
+    },
+    "nmy04mmhir|nmy04mmhjs": {
+      "order": [
+        "A",
+        "X"
+      ],
+      "anchor": "A"
+    },
+    "nmy04mmhhq|nmy04mmhir": {
+      "order": [
+        "A",
+        "X"
+      ],
+      "anchor": "A"
+    },
+    "nmy04mmhhp|nmy04mmhhq": {
+      "order": [
+        "A",
+        "X"
+      ],
+      "anchor": "A"
+    },
+    "nmy04mmhe1|nmy04mmhhp": {
+      "order": [
+        "A",
+        "X"
+      ],
+      "anchor": "A"
+    },
+    "nmy04mmhfj|nmy04mmii1z": {
+      "order": [
+        "H",
+        "T"
+      ],
+      "anchor": "T"
+    },
+    "nmy04mmii1y|nmy04mmii1z": {
+      "order": [
+        "T",
+        "H"
+      ],
+      "anchor": "T"
+    },
+    "nmy04mmhfi|nmy04mmii1y": {
+      "order": [
+        "T",
+        "H"
+      ],
+      "anchor": "T"
+    },
+    "nmy04mmhfi|nmy04mmih1x": {
+      "order": [
+        "H",
+        "T"
+      ],
+      "anchor": "T"
+    },
+    "nmy04mmhfh|nmy04mmih1x": {
+      "order": [
+        "T",
+        "H"
+      ],
+      "anchor": "T"
+    }
+  },
+  "areas": [
+    {
+      "id": "amy04mmix2h",
+      "kind": "water",
+      "points": [
+        {
+          "x": -2300,
+          "y": -700
+        },
+        {
+          "x": 1100,
+          "y": -700
+        },
+        {
+          "x": 750,
+          "y": -350
+        },
+        {
+          "x": -1400,
+          "y": -350
+        },
+        {
+          "x": -1700,
+          "y": -50
+        },
+        {
+          "x": -1700,
+          "y": 600
+        },
+        {
+          "x": -2300,
+          "y": 1200
+        }
+      ],
+      "width": 1
+    },
+    {
+      "id": "amy04mmix2j",
+      "kind": "river",
+      "points": [
+        {
+          "x": 3400,
+          "y": -400
+        },
+        {
+          "x": 3400,
+          "y": 500
+        },
+        {
+          "x": 3100,
+          "y": 800
+        },
+        {
+          "x": 3100,
+          "y": 2000
+        }
+      ],
+      "width": 90
+    }
+  ],
+  "texts": [
+    {
+      "id": "tmy04mmix2i",
+      "x": -2000,
+      "y": 0,
+      "text": "Taiwan Strait",
+      "style": "water",
+      "turn": 0
+    },
+    {
+      "id": "tmy04mmix2k",
+      "x": 3100,
+      "y": 1650,
+      "text": "Tamsui River",
+      "style": "water",
+      "turn": 90
+    },
+    {
+      "id": "tmy04mmix2m",
+      "x": -575,
+      "y": 320,
+      "text": "Taoyuan International\nAirport",
+      "style": "place",
+      "turn": 0
+    },
+    {
+      "id": "tmy04mmix2n",
+      "x": 3800,
+      "y": 900,
+      "text": "Taipei",
+      "style": "district",
+      "turn": 0
+    },
+    {
+      "id": "tmy04mmix2o",
+      "x": 2600,
+      "y": 800,
+      "text": "New Taipei",
+      "style": "district",
+      "turn": 0
+    },
+    {
+      "id": "tmy04mmix2p",
+      "x": 850,
+      "y": 1000,
+      "text": "Taoyuan",
+      "style": "district",
+      "turn": 0
+    },
+    {
+      "id": "tmy04mmix2q",
+      "x": -1420,
+      "y": 380,
+      "text": "Due in 2027",
+      "style": "note",
+      "turn": 0
+    },
+    {
+      "id": "tmy04mmix2r",
+      "x": -915,
+      "y": 2000,
+      "text": "A few Express trains\na day run to Huanbei",
+      "style": "note",
+      "turn": 0
+    },
+    {
+      "id": "tmy04mmix2s",
+      "x": 700,
+      "y": 325,
+      "text": "Kengkou to Arts and Cultural\nBusiness District due in 2027",
+      "style": "note",
+      "turn": 0
+    },
+    {
+      "id": "tmy04mmix2t",
+      "x": 550,
+      "y": 1575,
+      "text": "On to Jingfu Temple in 2028",
+      "style": "note",
+      "turn": 0
+    },
+    {
+      "id": "tmy04mmix2u",
+      "x": 550,
+      "y": 2700,
+      "text": "On to Jiande Xingfeng in 2030",
+      "style": "note",
+      "turn": 0
+    },
+    {
+      "id": "tmy04mmix2v",
+      "x": -450,
+      "y": 1019.9999999999999,
+      "text": "Due in 2032",
+      "style": "note",
+      "turn": 0
+    },
+    {
+      "id": "tmy04mmix2w",
+      "x": -700,
+      "y": 3150,
+      "text": "On to Zhongli in 2034",
+      "style": "note",
+      "turn": 0
+    },
+    {
+      "id": "tmy04mmix2x",
+      "x": -1500,
+      "y": 2650,
+      "text": "Being built",
+      "style": "note",
+      "turn": 0
+    }
+  ],
+  "icons": [
+    {
+      "id": "imy04mmix2l",
+      "x": -575,
+      "y": 225,
+      "icon": "airport"
+    }
+  ],
+  "sheet": {
+    "shown": true,
+    "title": "Taoyuan Metro",
+    "subtitle": "The Airport MRT, and the Green line still being built"
+  }
+}
