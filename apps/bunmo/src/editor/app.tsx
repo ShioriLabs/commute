@@ -1,39 +1,12 @@
 import { useEffect, useRef } from 'react'
-import { XIcon } from '@phosphor-icons/react'
 import MapCanvas, { type CanvasHandle } from './canvas'
 import Panel from './panel'
-import { deleteSelection, dropDraftPoint, finishDraft, getState, lineLabel, pickTool, save, set, stepHistory, useEditor, type Tool } from './store'
+import { deleteSelection, dropDraftPoint, finishDraft, getState, pickTool, save, set, stepHistory, type Tool } from './store'
 import Toolbar, { saveFile } from './toolbar'
 
 const TOOL_KEYS: Record<string, Tool> = { v: 'select', l: 'line', s: 'station', k: 'link' }
 
-function addingHint({ adding, outline }: ReturnType<typeof useEditor>): string {
-  if (adding?.kind === 'icon') return 'Click where the icon goes.'
-  if (adding?.kind === 'text') return 'Click where the text goes, then type it in the panel.'
-  if (adding?.area === 'connection') return 'Drag a box with its edges on the stations that connect.'
-  if (!outline) return adding?.area === 'river' ? 'Click where the river starts.' : 'Click the first corner.'
-  return `Click ${adding?.area === 'river' ? 'along the river' : 'the next corner'}. F flips the bend, Backspace steps back, Enter or Esc finishes.`
-}
-
-function hintFor(state: ReturnType<typeof useEditor>): string {
-  const { tool, draft, linkFrom, selection } = state
-  if (tool === 'add') return addingHint(state)
-  if (tool === 'line') {
-    if (draft) return 'Click to add stations, or Shift+click for a bend. Stations on the way join the line. F flips the corner, Backspace steps back, Enter or Esc finishes.'
-    const main = state.history.present.lines.find(l => l.id === state.branchFrom)
-    if (main) return `Click where the branch leaves ${lineLabel(main)}, then where its stations go.`
-    return selection?.kind === 'line'
-      ? 'Click an end of the selected line to extend it, or anywhere else to start a new line.'
-      : 'Click the grid or a station to start a line. Follow another line to share its track.'
-  }
-  if (tool === 'station') return 'Click a line or the empty grid to add a station.'
-  if (tool === 'link') return linkFrom ? 'Now click the station to link it to.' : 'Click two stations to join them.'
-  if (selection?.kind === 'area') return 'Drag the area to move it, or a corner to reshape it. Delete removes the chosen corner, or the whole area.'
-  return 'Drag stations and bends to move them. Drag empty space to pan, scroll to zoom.'
-}
-
 export default function App() {
-  const state = useEditor()
   const canvas = useRef<CanvasHandle | null>(null)
 
   useEffect(() => {
@@ -87,20 +60,11 @@ export default function App() {
   }, [])
 
   return (
-    <div className="flex h-dvh text-slate-900">
-      <main className="relative min-w-0 flex-1 overflow-hidden">
+    <div className="relative h-dvh overflow-hidden text-slate-900">
+      <main>
         <h1 className="sr-only">Bunmo map editor</h1>
         <MapCanvas handleRef={canvas} />
         <Toolbar canvas={canvas} />
-        <div className="pointer-events-none absolute inset-x-3 bottom-3 grid justify-items-start gap-2">
-          {state.notice && (
-            <p role="alert" className="pointer-events-auto flex items-center gap-2 rounded-lg bg-red-700 py-1.5 pl-3 pr-1.5 text-sm text-white shadow-md">
-              {state.notice}
-              <button type="button" aria-label="Dismiss" className="rounded p-1 hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-white" onClick={() => set({ notice: null })}><XIcon size={14} /></button>
-            </p>
-          )}
-          <p className="rounded-lg bg-white/90 px-3 py-1.5 text-sm text-slate-600 shadow-sm ring-1 ring-slate-900/10">{hintFor(state)}</p>
-        </div>
       </main>
       <Panel />
     </div>

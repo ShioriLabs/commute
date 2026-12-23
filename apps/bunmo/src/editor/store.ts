@@ -52,7 +52,7 @@ function restore(): { doc: MapDoc, notice: string | null } {
   } catch {
     // Autosave is about to overwrite it, so keep a copy.
     localStorage.setItem(`${STORAGE}:unreadable`, saved)
-    return { doc: emptyMap(), notice: 'The last map could not be read, so this is a new one.' }
+    return { doc: emptyMap(), notice: 'The last map could not be read, so this is a new one' }
   }
 }
 
@@ -111,7 +111,7 @@ export function save() {
   try {
     localStorage.setItem(STORAGE, JSON.stringify(state.history.present))
   } catch {
-    set({ notice: 'The browser is out of space, so autosave stopped. Save the map to a file.' })
+    set({ notice: 'Autosave stopped because the browser is out of space, so save the map to a file' })
   }
 }
 
@@ -244,15 +244,19 @@ function nextBranch({ id, code, name, color, type }: Line): NewLine {
   return { id: newId('l'), code, name: `${name} branch`, color, type, badges: 'both', branchOf: id }
 }
 
+/** Whether a line started at `p` carries on the selected one. */
+export function isSelectedEnd({ selection, history: { present: doc } }: EditorState, p: Point): boolean {
+  const line = selection?.kind === 'line' && doc.lines.find(l => l.id === selection.id)
+  return !!line && [line.path[0], line.path[line.path.length - 1]].some(id => !joins(doc, line, id) && doc.nodes[id].x === p.x && doc.nodes[id].y === p.y)
+}
+
 export function addDraftPoint(p: DraftPoint) {
   const { draft, history, selection, newType, flipped, branchFrom } = state
   const doc = history.present
   if (!draft) {
-    const selected = selection?.kind === 'line' ? doc.lines.find(l => l.id === selection.id) : undefined
-    const ends = selected ? [selected.path[0], selected.path[selected.path.length - 1]].filter(id => !joins(doc, selected, id)).map(id => doc.nodes[id]) : []
     const main = doc.lines.find(l => l.id === branchFrom)
-    const extending = ends.some(e => e.x === p.x && e.y === p.y)
-    set({ draft: { line: extending ? selected! : main ? nextBranch(main) : nextLine(doc, newType), points: [p] }, selection: extending ? selection : null })
+    const extending = isSelectedEnd(state, p)
+    set({ draft: { line: extending ? doc.lines.find(l => l.id === selection!.id)! : main ? nextBranch(main) : nextLine(doc, newType), points: [p] }, selection: extending ? selection : null })
     return
   }
   const last = draft.points[draft.points.length - 1]
@@ -288,8 +292,8 @@ export function finishDraft() {
   if (!draft.line.branchOf || drawn?.branchOf) return
   set({
     notice: drawn
-      ? `That doesn't touch ${lineLabel(draft.line)}, so it's a line of its own. Move an end onto it, then pick it under Branch of.`
-      : `That only follows ${lineLabel(draft.line)}, so there was nothing to add.`
+      ? `That doesn't touch ${lineLabel(draft.line)}, so it's a line of its own until you move an end onto it and pick it under Branch of`
+      : `That only follows ${lineLabel(draft.line)}, so there was nothing to add`
   })
 }
 

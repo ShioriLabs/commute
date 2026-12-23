@@ -7,20 +7,23 @@ import { emptyMap, ICON_LABELS, ICON_NAMES, parseMap, type MapDoc } from '@commu
 import { exportPng, exportSize, exportVector, fitsCanvas } from '@commute/bunmo-renderer/export'
 import type { CanvasHandle } from './canvas'
 import { MapGlyph } from './icons'
+import { FLOATING } from './ui'
 import { pickTool, replaceMap, set, startAdding, stepHistory, useEditor, type Adding, type Tool } from './store'
 
 const TOOLS: { id: Tool, label: string, key: string, icon: Icon }[] = [
   { id: 'select', label: 'Select', key: 'V', icon: CursorIcon },
-  { id: 'line', label: 'Draw line', key: 'L', icon: PathIcon },
-  { id: 'station', label: 'Add station', key: 'S', icon: MapPinPlusIcon },
-  { id: 'link', label: 'Link stations', key: 'K', icon: LinkSimpleIcon }
+  { id: 'line', label: 'Draw Line', key: 'L', icon: PathIcon },
+  { id: 'station', label: 'Add Station', key: 'S', icon: MapPinPlusIcon },
+  { id: 'link', label: 'Link Stations', key: 'K', icon: LinkSimpleIcon }
 ]
 
-const GROUP = 'flex rounded-xl bg-white p-1 shadow-md ring-1 ring-slate-900/10'
-const BUTTON = 'grid size-9 place-items-center rounded-lg text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-35 disabled:hover:bg-transparent aria-pressed:bg-slate-900 aria-pressed:text-white'
+const GROUP = `${FLOATING} flex gap-0.5 p-1.5`
+const BUTTON = 'grid size-10 place-items-center rounded-xl text-slate-700 transition-[background-color,scale] duration-150 ease-ios-spring enabled:hover:bg-stone-100 enabled:active:scale-95 disabled:opacity-35'
+const TOOL = 'aria-pressed:bg-brand aria-pressed:text-slate-900 aria-pressed:hover:bg-brand'
+const TOGGLE = 'aria-pressed:bg-highlight aria-pressed:text-deep aria-expanded:bg-stone-100'
 
-function IconButton({ label, icon: Glyph, ...props }: { label: string, icon: Icon } & React.ComponentProps<'button'>) {
-  return <button type="button" title={label} aria-label={label} className={BUTTON} {...props}><Glyph size={20} /></button>
+function IconButton({ label, icon: Glyph, tool, ...props }: { label: string, icon: Icon, tool?: boolean } & React.ComponentProps<'button'>) {
+  return <button type="button" title={label} aria-label={label} className={`${BUTTON} ${tool ? TOOL : TOGGLE}`} {...props}><Glyph weight="bold" size={20} /></button>
 }
 
 export function download(blob: Blob, name: string) {
@@ -65,19 +68,19 @@ function AddMenu() {
   const { tool, addMenu } = useEditor()
   return (
     <div className="relative">
-      <IconButton label="Add areas, text and icons (A)" icon={ShapesIcon} aria-expanded={addMenu} aria-pressed={tool === 'add'} onClick={() => set({ addMenu: !addMenu })} />
+      <IconButton tool label="Add Item (A)" icon={ShapesIcon} aria-expanded={addMenu} aria-pressed={tool === 'add'} onClick={() => set({ addMenu: !addMenu })} />
       {addMenu && (
-        <div className="absolute left-0 top-11 grid w-72 gap-3 rounded-xl bg-white p-3 shadow-lg ring-1 ring-slate-900/10">
+        <div className="menu-in absolute -left-1.5 top-13 grid w-80 gap-4 rounded-2xl bg-white p-4 shadow-lg">
           {ADD.map(({ title, items }) => (
             <div key={title} role="group" aria-label={title}>
-              <p className="pb-1 text-xs font-semibold text-slate-500">{title}</p>
-              <div className="grid grid-cols-2 gap-1">
+              <p className="pb-2 text-sm font-semibold text-slate-600">{title}</p>
+              <div className="grid grid-cols-2 gap-1.5">
                 {items.map(([name, adding]) => (
                   <button
                     key={name}
                     type="button"
                     onClick={() => startAdding(adding)}
-                    className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-left text-sm font-medium hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-blue-600"
+                    className="rounded-xl bg-stone-100 px-3 py-2 text-left text-sm font-bold text-slate-800 hover:bg-stone-200/70"
                   >
                     {name}
                   </button>
@@ -86,7 +89,7 @@ function AddMenu() {
             </div>
           ))}
           <div role="group" aria-label="Icons">
-            <p className="pb-1 text-xs font-semibold text-slate-500">Icons</p>
+            <p className="pb-2 text-sm font-semibold text-slate-600">Icons</p>
             <div className="grid grid-cols-6 gap-1">
               {ICON_NAMES.map(icon => (
                 <button
@@ -95,7 +98,7 @@ function AddMenu() {
                   title={ICON_LABELS[icon]}
                   aria-label={ICON_LABELS[icon]}
                   onClick={() => startAdding({ kind: 'icon', icon })}
-                  className="grid aspect-square place-items-center rounded-lg hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-blue-600"
+                  className="grid aspect-square place-items-center rounded-xl hover:bg-stone-100"
                 >
                   <MapGlyph icon={icon} />
                 </button>
@@ -108,7 +111,7 @@ function AddMenu() {
   )
 }
 
-const EXPORT_ROW = 'flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-40'
+const EXPORT_ROW = 'flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm text-slate-800 enabled:hover:bg-stone-100 disabled:opacity-40'
 const VECTORS: ['svg' | 'pdf', string, string][] = [['svg', 'SVG', 'For editing'], ['pdf', 'PDF', 'For printing']]
 
 function ExportMenu({ canvas }: { canvas: React.RefObject<CanvasHandle | null> }) {
@@ -129,7 +132,7 @@ function ExportMenu({ canvas }: { canvas: React.RefObject<CanvasHandle | null> }
       }
       setOpen(false)
     } catch (e) {
-      set({ notice: e instanceof Error ? e.message : 'The map could not be exported' })
+      set({ notice: e instanceof Error ? e.message : typeof kind === 'number' ? 'Export failed, try a smaller size' : 'Export failed, try again' })
     } finally {
       setBusy(false)
     }
@@ -139,7 +142,7 @@ function ExportMenu({ canvas }: { canvas: React.RefObject<CanvasHandle | null> }
     <div className="relative" onKeyDown={e => e.key === 'Escape' && setOpen(false)}>
       <IconButton label="Export" icon={ImageIcon} aria-expanded={open} disabled={!mapHasContent(history.present)} onClick={() => setOpen(!open)} />
       {open && (
-        <div className="absolute left-0 top-11 w-56 rounded-xl bg-white p-1 shadow-lg ring-1 ring-slate-900/10">
+        <div className="menu-in absolute -left-1.5 top-13 w-60 rounded-2xl bg-white p-1.5 shadow-lg">
           {[1, 2, 4].map((scale) => {
             const size = canvas.current && exportSize(canvas.current.scene, scale)
             const ok = !!size && fitsCanvas(size)
@@ -151,15 +154,15 @@ function ExportMenu({ canvas }: { canvas: React.RefObject<CanvasHandle | null> }
                 onClick={() => run(scale)}
                 className={EXPORT_ROW}
               >
-                <span className="font-medium">{`PNG ${scale}x`}</span>
-                <span className="tabular-nums text-slate-500">{!size ? '' : ok ? `${size.width} × ${size.height}` : 'Too large'}</span>
+                <span className="font-bold">{`PNG ${scale}x`}</span>
+                <span className="tabular-nums text-slate-600">{!size ? '' : ok ? `${size.width} × ${size.height}` : 'Too large'}</span>
               </button>
             )
           })}
           {VECTORS.map(([kind, name, use]) => (
             <button key={kind} type="button" disabled={busy} onClick={() => run(kind)} className={EXPORT_ROW}>
-              <span className="font-medium">{name}</span>
-              <span className="text-slate-500">{use}</span>
+              <span className="font-bold">{name}</span>
+              <span className="text-slate-600">{use}</span>
             </button>
           ))}
         </div>
@@ -183,10 +186,10 @@ export default function Toolbar({ canvas }: { canvas: React.RefObject<CanvasHand
   }
 
   return (
-    <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap gap-2 *:pointer-events-auto">
+    <div className="pointer-events-none absolute left-3 right-90 top-3 flex flex-wrap gap-2 *:pointer-events-auto">
       <div className={GROUP} role="group" aria-label="Tools">
         {TOOLS.map(t => (
-          <IconButton key={t.id} label={`${t.label} (${t.key})`} icon={t.icon} aria-pressed={tool === t.id} onClick={() => pickTool(t.id)} />
+          <IconButton key={t.id} tool label={`${t.label} (${t.key})`} icon={t.icon} aria-pressed={tool === t.id} onClick={() => pickTool(t.id)} />
         ))}
         <AddMenu />
       </div>
@@ -195,15 +198,15 @@ export default function Toolbar({ canvas }: { canvas: React.RefObject<CanvasHand
         <IconButton label="Redo (Ctrl+Shift+Z)" icon={ArrowUUpRightIcon} disabled={!history.future.length} onClick={() => stepHistory('redo')} />
       </div>
       <div className={GROUP} role="group" aria-label="View">
-        <IconButton label="Zoom out (-)" icon={MinusIcon} onClick={() => canvas.current?.zoom(1 / 1.3)} />
-        <IconButton label="Zoom in (+)" icon={PlusIcon} onClick={() => canvas.current?.zoom(1.3)} />
-        <IconButton label="Fit map (0)" icon={CornersOutIcon} onClick={() => canvas.current?.fit()} />
-        <IconButton label="Grid (G)" icon={DotsNineIcon} aria-pressed={grid} onClick={() => set({ grid: !grid })} />
+        <IconButton label="Zoom Out (-)" icon={MinusIcon} onClick={() => canvas.current?.zoom(1 / 1.3)} />
+        <IconButton label="Zoom In (+)" icon={PlusIcon} onClick={() => canvas.current?.zoom(1.3)} />
+        <IconButton label="Fit Map (0)" icon={CornersOutIcon} onClick={() => canvas.current?.fit()} />
+        <IconButton label="Toggle Grid (G)" icon={DotsNineIcon} aria-pressed={grid} onClick={() => set({ grid: !grid })} />
       </div>
       <div className={GROUP} role="group" aria-label="File">
-        <IconButton label="New map" icon={FilePlusIcon} onClick={() => replaceMap(emptyMap())} />
-        <IconButton label="Open map file" icon={FolderOpenIcon} onClick={() => file.current!.click()} />
-        <IconButton label="Save map file (Ctrl+S)" icon={FloppyDiskIcon} onClick={() => saveFile(history.present)} />
+        <IconButton label="Create Map" icon={FilePlusIcon} onClick={() => replaceMap(emptyMap())} />
+        <IconButton label="Open Map File" icon={FolderOpenIcon} onClick={() => file.current!.click()} />
+        <IconButton label="Save Map File (Ctrl+S)" icon={FloppyDiskIcon} onClick={() => saveFile(history.present)} />
         <ExportMenu canvas={canvas} />
         <input
           ref={file}

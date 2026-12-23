@@ -22,7 +22,7 @@ It all runs in the browser, with no server:
 pnpm --filter @commute/bunmo dev   # http://localhost:5175
 ```
 
-On an empty map, **Open the example** loads the area around Dukuh Atas. It needs a desktop browser with WebGL2.
+On an empty map, **Open Example** loads the area around Dukuh Atas. It needs a desktop browser with WebGL2.
 
 For something bigger, open the Taichung or Kaohsiung map in [the renderer's fixtures](../../libs/bunmo-renderer/fixtures/README.md).
 
@@ -30,16 +30,16 @@ For something bigger, open the Taichung or Kaohsiung map in [the renderer's fixt
 
 Draw in whichever order suits the network:
 
-- **Line first**, good for BRT corridors. Pick Draw line and click where the stations go. Shift+click adds a bend instead.
-- **Stations first**, good for rail. Place them with Add station, then draw a line through them. Every station on the path joins the line.
+- **Line first**, good for BRT corridors. Pick Draw Line and click where the stations go. Shift+click adds a bend instead.
+- **Stations first**, good for rail. Place them with Add Station, then draw a line through them. Every station on the path joins the line.
 
-Lines stay at 45 and 90 degrees, and corners are added for you. Draw along another line to share its track. Lines sharing track sort themselves to cross as little as possible. Click a shared stretch to set the order yourself, and Order automatically undoes that.
+Lines stay at 45 and 90 degrees, and corners are added for you. Draw along another line to share its track. Lines sharing track sort themselves to cross as little as possible. Click a shared stretch to set the order yourself, and Auto-Order Lines undoes that.
 
-Select a station to set its name, label position and numbers, or to make a line pass without stopping. Picking a label position pins it, and Auto lets it move again. ID in your app is for apps that show the map: they get it back when someone taps the station. Link stations joins two of them with a black interchange bar.
+Select a station to set its name, label position and numbers, or to make a line pass without stopping. Picking a label position pins it, and Auto lets it move again. Schema ID is for apps that show the map: they get it back when someone taps the station. Link Stations joins two of them with a black interchange bar.
 
 Click a stretch of a line to make it express or planned, or change the whole line at once. BRT lines can also repeat their code beside the track, with your own text if one line carries several routes ("9 9A 9C"), and stop in one direction only.
 
-For a line with more than one end, like Bogor and Nambo, select it and pick **Draw a branch**. Start where the branch leaves the line. It shares the line's code, colour and type, and the two count as one line in the legend. To turn a line you already drew into a branch, put one of its ends on the other line and choose that line under Branch of.
+For a line with more than one end, like Bogor and Nambo, select it and pick **Draw Branch**. Start where the branch leaves the line. It shares the line's code, colour and type, and the two count as one line in the legend. To turn a line you already drew into a branch, put one of its ends on the other line and choose that line under Branch of.
 
 Stations without a line are grey dots. They show up in exports, and they stay behind when you delete their line.
 
@@ -55,13 +55,13 @@ An area has to be selected before it can be dragged, so panning over a big one d
 
 ### Title and legend
 
-With nothing selected, turn on **Show them around the map** in the side panel. The title falls back to the map's name. The legend fills itself in from the map, and exports include both.
+With nothing selected, turn on **Show Title and Legend** in the side panel. The title falls back to the map's name. The legend fills itself in from the map, and exports include both.
 
 ### Shortcuts
 
 | Key | Action |
 | --- | --- |
-| V / L / S / K | Select / Draw line / Add station / Link stations |
+| V / L / S / K | Select / Draw Line / Add Station / Link Stations |
 | A | Add areas, text and icons |
 | Shift+click | Add a bend while drawing |
 | F | Flip the next corner while drawing |
@@ -91,7 +91,7 @@ http://localhost:5175/viewer.html shows that library on its own, without the edi
 Known limits:
 
 - On very crowded maps some labels still overlap, or sit on a line. Move those by hand.
-- Maps saved before automatic labels open with every label pinned. Place all labels automatically, in the map panel, unpins them.
+- Maps saved before automatic labels open with every label pinned. Auto-Place Labels, in the map panel, unpins them.
 - Where a line ends in the middle of others, its badge can sit to the side or land on another line.
 - Letters PT Sans lacks, such as Ŵ and ŋ, show as `[]`.
 

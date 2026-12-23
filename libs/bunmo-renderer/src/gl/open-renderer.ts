@@ -13,7 +13,7 @@ export function openRenderer(canvas: HTMLCanvasElement, onChange: (renderer: Ren
   const start = () => {
     if (gone) return
     current = createRenderer(canvas, image)
-    if (!current) onError('This browser can’t draw the map: it has no WebGL2, or it is turned off.')
+    if (!current) onError('This browser can’t draw the map: it has no WebGL2, or it is turned off')
     onChange(current)
   }
   const lost = (e: Event) => {
@@ -24,7 +24,7 @@ export function openRenderer(canvas: HTMLCanvasElement, onChange: (renderer: Ren
   }
   canvas.addEventListener('webglcontextlost', lost)
   canvas.addEventListener('webglcontextrestored', start)
-  image.decode().then(start, () => !gone && onError('The map’s letters could not be loaded. Reload the page.'))
+  image.decode().then(start, () => !gone && onError('The map’s letters could not be loaded, so try reloading the page'))
   return () => {
     gone = true
     canvas.removeEventListener('webglcontextlost', lost)

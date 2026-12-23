@@ -4,11 +4,15 @@ import {
   markerRings, moveCorner, moveDecor, moveNode, openRenderer, placeLabels, stationsAlong, toWorld, wheelFactor, WHITE, zoomAt,
   type Area, type Camera, type DecorRef, type DraftPoint, type Hit, type MapDoc, type Point, type Rect, type Renderer, type Scene, type Shape, type Size
 } from '@commute/bunmo-renderer/editor'
-import { addDraftPoint, addOutlinePoint, edit, finishDraft, PLACEHOLDER, putBox, putDecor, routeTo, set, shownDoc, useEditor, type EditorState } from './store'
+import { dismissSplash } from '../splash'
+import Hints from './hints'
+import { addDraftPoint, addOutlinePoint, edit, finishDraft, PLACEHOLDER, putBox, putDecor, routeTo, set, shownDoc, useEditor, type EditorState, type Selection } from './store'
 
 const ACCENT = '#2F7BF6'
 const GLOW = '#A9CBFF'
 const DRAG_PX = 4
+/** The side panel and its margin, which cover the canvas's right. */
+const PANEL_PX = 348
 
 export interface CanvasHandle {
   renderer: Renderer | null
@@ -32,10 +36,26 @@ function areaHandles({ kind, points }: Area): { at: Point, corner: number, middl
   })]
 }
 
+function selectedArea(doc: MapDoc, selection: Selection | null) {
+  return selection?.kind === 'area' ? doc.areas.find(a => a.id === selection.id) : undefined
+}
+
+function handleAt(doc: MapDoc, selection: Selection | null, p: Point, slack: number) {
+  const area = selectedArea(doc, selection)
+  return area && areaHandles(area).find(h => Math.hypot(h.at.x - p.x, h.at.y - p.y) <= 10 + slack)
+}
+
 function frame({ at, along, width, height }: Rect, color: string): Shape {
   const [w, h] = [width / 2 + 8, height / 2 + 8]
   const points = [[-w, -h], [w, -h], [w, h], [-w, h], [-w, -h]].map(([x, y]) => ({ x: at.x + along.x * x - along.y * y, y: at.y + along.y * x + along.x * y }))
   return { kind: 'stroke', points, width: 4, color }
+}
+
+/** The whole map, in the middle of what the panel leaves free. */
+function framed({ bounds }: Scene, size: Size): Camera {
+  const free = { ...size, width: Math.max(200, size.width - PANEL_PX) }
+  const camera = bounds && size.width ? fit(bounds, free) : { x: 0, y: 0, zoom: 0.6 }
+  return { ...camera, x: camera.x + (size.width - free.width) / 2 / camera.zoom }
 }
 
 function stationDot(at: Point, color: string): Shape[] {
@@ -138,6 +158,10 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
   }, [])
 
   useEffect(() => {
+    if (failed) dismissSplash()
+  }, [failed])
+
+  useEffect(() => {
     const el = canvas.current!
     const observer = new ResizeObserver(() => setSize({ width: el.clientWidth, height: el.clientHeight }))
     observer.observe(el)
@@ -145,7 +169,7 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
   }, [])
 
   const view: Camera = useMemo(
-    () => camera ?? (scene.bounds && size.width ? fit(scene.bounds, size) : { x: 0, y: 0, zoom: 0.6 }),
+    () => camera ?? (framed(scene, size)),
     // The first view follows the map until the camera is moved.
     [camera, scene, size]
   )
@@ -158,8 +182,10 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
     if (!cursor || panning || space) return null
     const p = toWorld(view, size, cursor)
     const hit = hitTest(doc, scene, p, slack, names)
-    return { p, hit, spot: target(doc, hit, p, shift) }
+    return { p, hit, spot: target(doc, hit, p, shift), taken: stationSpot(doc, hit, p).taken }
   }, [cursor, panning, space, shift, view, size, doc, scene, slack, names])
+  const grabbable = hover && tool === 'select' ? handleAt(doc, state.selection, hover.p, slack) : undefined
+  const pointer = hover && { ...hover, handle: grabbable && (grabbable.middle ? 'middle' as const : 'corner' as const) }
 
   const overlay = useMemo(() => {
     const { under, over } = selectionShapes(doc, scene, state)
@@ -213,7 +239,10 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
   }, [renderer, overlay])
   useEffect(() => {
     if (!renderer || !size.width) return
-    const frame = requestAnimationFrame(() => renderer.draw(view, size, devicePixelRatio, state.grid))
+    const frame = requestAnimationFrame(() => {
+      renderer.draw(view, size, devicePixelRatio, state.grid)
+      dismissSplash()
+    })
     return () => cancelAnimationFrame(frame)
   }, [renderer, scene, overlay, view, size, state.grid])
 
@@ -222,7 +251,7 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
       renderer,
       scene,
       fit: () => setCamera(null),
-      zoom: factor => setCamera(zoomAt(view, size, { x: size.width / 2, y: size.height / 2 }, factor))
+      zoom: factor => setCamera(zoomAt(view, size, { x: (size.width - PANEL_PX) / 2, y: size.height / 2 }, factor))
     }
   }, [handleRef, renderer, scene, view, size])
 
@@ -316,8 +345,8 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
       return
     }
     const { selection } = state
-    const area = selection?.kind === 'area' ? doc.areas.find(a => a.id === selection.id) : undefined
-    const grabbed = area && areaHandles(area).find(h => Math.hypot(h.at.x - p.x, h.at.y - p.y) <= 10 + slack)
+    const area = selectedArea(doc, selection)
+    const grabbed = handleAt(doc, selection, p, slack)
     if (area && grabbed) {
       const { at: start, middle } = grabbed
       const corner = middle ? grabbed.corner + 1 : grabbed.corner
@@ -418,6 +447,7 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
         onDoubleClick={() => finishDraft()}
         onContextMenu={e => e.preventDefault()}
       />
+      <Hints state={state} now={{ pointer, space, boxing: !!boxFrom }} />
       {failed && <p role="alert" className="absolute inset-0 grid place-items-center bg-white p-8 text-center text-slate-700">{failed}</p>}
     </div>
   )
