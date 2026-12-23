@@ -66,7 +66,7 @@ export default function App() {
         <MapCanvas handleRef={canvas} />
         <Toolbar canvas={canvas} />
       </main>
-      <Panel />
+      <Panel canvas={canvas} />
     </div>
   )
 }

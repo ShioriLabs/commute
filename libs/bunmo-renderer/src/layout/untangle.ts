@@ -13,22 +13,28 @@ export interface Strand {
 /** node#segment to the segments lines carry on into, and which lines do. */
 export type Passes = Map<string, Map<string, Set<string>>>
 
+/** Which way round pairs of lines want to be, for each strand. The keys are two line ids. */
+export interface Wishes {
+  /** Positive: the first of the pair wants to be on the left. */
+  wishes: Map<string, number>[]
+  /** Pairs that carry on together into another strand; -1 when that one runs the other way. */
+  together: Map<string, { strand: number, sense: 1 | -1 }[]>[]
+}
+
 const CROSSING = 1
 // Turning across a line that ends right there.
 const BRUSH = 0.4
 const SWEEPS = 8
 
 /** Orders the lines on shared track so they cross each other as little as possible. */
-export function untangle(doc: MapDoc, strands: Strand[], passes: Passes) {
+export function untangle(doc: MapDoc, strands: Strand[], passes: Passes): Wishes | null {
   const strandOf = new Map<string, number>()
   strands.forEach((s, i) => s.keys.forEach(k => strandOf.set(k, i)))
   const shared = strands.map((_, i) => i).filter(i => strands[i].order.length > 1)
-  if (shared.every(i => strands[i].fixed)) return
+  if (shared.every(i => strands[i].fixed)) return null
 
-  // Positive: the first line of the pair, as named in the key, wants to be on the left.
-  const wishes = strands.map(() => new Map<string, number>())
-  // Pairs that carry on together into another strand; -1 when that one runs the other way.
-  const together = strands.map(() => new Map<string, { strand: number, sense: 1 | -1 }[]>())
+  const wishes: Wishes['wishes'] = strands.map(() => new Map())
+  const together: Wishes['together'] = strands.map(() => new Map())
   const pair = (a: string, b: string) => a < b ? { key: `${a} ${b}`, sign: 1 } : { key: `${b} ${a}`, sign: -1 }
 
   for (const i of shared) {
@@ -152,4 +158,5 @@ export function untangle(doc: MapDoc, strands: Strand[], passes: Passes) {
     }
     if (!moved) break
   }
+  return { wishes, together }
 }

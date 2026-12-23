@@ -47,6 +47,16 @@ describe('badges', () => {
     expect(new Set(spots.map(s => s.y)).size).toBe(2)
   })
 
+  it('starts another row past the end of the track after four', () => {
+    let doc = emptyMap()
+    const codes = ['1', '2', '3', '4', '5', '6']
+    for (const code of codes) doc = drawLine(doc, { id: `l${code}`, code, name: code, color: '#EE2733', type: 'brt', badges: 'end' }, [{ x: 0, y: 0 }, { x: 0, y: 1000 }])
+    const names = buildScene(doc).shapes.flatMap(s => s.kind === 'text' && !s.halo && codes.includes(s.text) ? [s.at] : [])
+    const rows = Map.groupBy(names, p => Math.round(p.y))
+    expect([...rows.values()].map(r => r.length).sort()).toEqual([2, 4])
+    expect(Math.min(...rows.keys())).toBeGreaterThan(1000)
+  })
+
   it('goes to the name of a linked station when its own has none', () => {
     let doc = terminus('brt', ['1'], 'e')
     const end = at(doc, 20, 0)

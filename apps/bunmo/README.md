@@ -41,6 +41,8 @@ Click a stretch of a line to make it express or planned, or change the whole lin
 
 For a line with more than one end, like Bogor and Nambo, select it and pick **Draw Branch**. Start where the branch leaves the line. It shares the line's code, colour and type, and the two count as one line in the legend. To turn a line you already drew into a branch, put one of its ends on the other line and choose that line under Branch of.
 
+When a line runs over the dot of a station it doesn't stop at, the dot gets an amber ring and the side panel lists it. The rings aren't in exports.
+
 Stations without a line are grey dots. They show up in exports, and they stay behind when you delete their line.
 
 ### Areas, text and icons

@@ -1,11 +1,12 @@
-import { useEffect, useRef } from 'react'
-import { ArrowDownIcon, ArrowUpIcon, CaretRightIcon, GitBranchIcon, TrashIcon, XIcon } from '@phosphor-icons/react'
+import { useEffect, useMemo, useRef } from 'react'
+import { ArrowDownIcon, ArrowUpIcon, CaretRightIcon, GitBranchIcon, TrashIcon, WarningIcon, XIcon } from '@phosphor-icons/react'
 import {
-  BADGES, buildCorridors, clearTrackOrder, dukuhAtas, familyOf, ICON_LABELS, ICON_NAMES, isLoop, isStrip, joins, mainId, numberStations, PALETTE, restackArea, restackLine, segmentKey, setBranch, setNumber, setOneWay, setSection, setSkips, setTrackOrder, SIDE_VECTOR, stretchAround,
+  BADGES, buildCorridors, clearTrackOrder, dukuhAtas, familyOf, findCrossings, ICON_LABELS, ICON_NAMES, isLoop, isStrip, joins, layoutMap, mainId, numberStations, PALETTE, restackArea, restackLine, segmentKey, setBranch, setNumber, setOneWay, setSection, setSkips, setTrackOrder, SIDE_VECTOR, stretchAround,
   unpinLabels, updateArea, updateIcon, updateLine, updateStation, updateText,
-  type Area, type AreaKind, type Badges, type LabelSide, type Line, type LineType, type MapDoc, type MapIcon, type MapText, type SectionStyle, type Sheet, type TextStyle
+  type Area, type AreaKind, type Badges, type Crossing, type LabelSide, type Line, type LineType, type MapDoc, type MapIcon, type MapText, type SectionStyle, type Sheet, type TextStyle
 } from '@commute/bunmo-renderer/editor'
 import logo from '../assets/bunmo.svg'
+import type { CanvasHandle } from './canvas'
 import { MapGlyph } from './icons'
 import { deleteSelection, edit, lineLabel, replaceMap, set, startBranch, useEditor } from './store'
 import { BUTTON, Check, Choice, Field, Fields, FLOATING, Hint, INPUT, PRIMARY, Roundel, Section, SMALL, TEXTAREA } from './ui'
@@ -67,13 +68,14 @@ function Header({ title, kind, lines = [] }: { title: string, kind?: string, lin
 
 const BADGE_LABELS: Record<Badges, string> = { both: 'Both ends', start: 'First end', end: 'Last end', none: 'None' }
 
-function LinePanel({ doc, line, segment }: { doc: MapDoc, line: Line, segment?: [string, string] }) {
+function LinePanel({ doc, line, segment, warnings }: { doc: MapDoc, line: Line, segment?: [string, string], warnings: React.ReactNode }) {
   const change = (c: Parameters<typeof updateLine>[2], tag = '') => edit(d => updateLine(d, line.id, c), tag && `${tag}:${line.id}`)
   const index = doc.lines.indexOf(line)
   const canRestack = (by: 1 | -1) => (by > 0 ? doc.lines.slice(index + 1) : doc.lines.slice(0, index)).some(l => !l.branchOf)
   return (
     <>
       <Header title={line.name || line.code} kind={line.branchOf ? `Branch of ${lineLabel(doc.lines.find(l => l.id === line.branchOf)!)}` : 'Line'} lines={[line]} />
+      {warnings}
       <Section title="Details">
         <Fields>
           <Field label="Code">
@@ -171,6 +173,29 @@ function BranchSection({ doc, line }: { doc: MapDoc, line: Line }) {
   )
 }
 
+function Crossings({ doc, crossings, canvas }: { doc: MapDoc, crossings: Crossing[], canvas: React.RefObject<CanvasHandle | null> }) {
+  if (!crossings.length) return null
+  const go = ({ line, node }: Crossing) => {
+    set({ selection: { kind: 'line', id: line } })
+    canvas.current?.show(node)
+  }
+  return (
+    <Section title="Crossed stations">
+      <ul className="divide-y-2 divide-amber-200/50 overflow-hidden rounded-xl bg-amber-50">
+        {crossings.map(c => (
+          <li key={`${c.line}:${c.node}`}>
+            <button type="button" onClick={() => go(c)} className="flex w-full items-start gap-2.5 px-3 py-2.5 text-left text-sm font-semibold text-slate-800 hover:bg-amber-100 focus-visible:-outline-offset-2">
+              <WarningIcon weight="fill" size={16} className="mt-0.5 shrink-0 text-amber-600" />
+              <span className="min-w-0 wrap-break-word">{`${lineLabel(doc.lines.find(l => l.id === c.line)!)} crosses ${placeName(doc, c.node, 'an unnamed station')} without stopping`}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <Hint>Bend the line so it crosses between stations</Hint>
+    </Section>
+  )
+}
+
 const LIST = 'divide-y-2 divide-stone-200/60 overflow-hidden rounded-xl bg-stone-100/80'
 
 function LineButton({ line }: { line: Line }) {
@@ -240,13 +265,14 @@ function towards(doc: MapDoc, line: Line, id: string, way: 1 | -1): string {
 
 const SCHEMA_ID_HELP = 'IDs for internal usage on your app'
 
-function StationPanel({ doc, id }: { doc: MapDoc, id: string }) {
+function StationPanel({ doc, id, warnings }: { doc: MapDoc, id: string, warnings: React.ReactNode }) {
   const station = doc.nodes[id].station!
   // A branch shares the stop of the line it leaves.
   const lines = doc.lines.filter(l => l.path.includes(id) && !joins(doc, l, id))
   return (
     <>
       <Header title={placeName(doc, id, 'Station')} kind="Station" lines={lines.filter(l => !l.skips.includes(id))} />
+      {warnings}
       <Section title="Details">
         <Fields>
           <Field label="Name">
@@ -487,7 +513,7 @@ function SheetSection({ doc: { name, sheet } }: { doc: MapDoc }) {
   )
 }
 
-function MapPanel({ doc }: { doc: MapDoc }) {
+function MapPanel({ doc, warnings }: { doc: MapDoc, warnings: React.ReactNode }) {
   return (
     <>
       <Section title="Map">
@@ -500,6 +526,7 @@ function MapPanel({ doc }: { doc: MapDoc }) {
           <button type="button" className={BUTTON} onClick={() => edit(d => unpinLabels(d))}>Auto-Place Labels</button>
         )}
       </Section>
+      {warnings}
       <SheetSection doc={doc} />
       <Section title="Lines">
         {doc.lines.length
@@ -521,13 +548,15 @@ function MapPanel({ doc }: { doc: MapDoc }) {
   )
 }
 
-export default function Panel() {
+export default function Panel({ canvas }: { canvas: React.RefObject<CanvasHandle | null> }) {
   const { history: { present: doc }, selection, tool, newType, draft } = useEditor()
   const line = selection?.kind === 'line' ? doc.lines.find(l => l.id === selection.id) : undefined
   const node = selection?.kind === 'node' ? doc.nodes[selection.id] : undefined
   const area = selection?.kind === 'area' ? doc.areas.find(a => a.id === selection.id) : undefined
   const text = selection?.kind === 'text' ? doc.texts.find(t => t.id === selection.id) : undefined
   const icon = selection?.kind === 'icon' ? doc.icons.find(i => i.id === selection.id) : undefined
+  const crossings = useMemo(() => findCrossings(doc, layoutMap(doc)), [doc])
+  const warnings = (of?: string) => <Crossings doc={doc} crossings={of ? crossings.filter(c => c.line === of || c.node === of) : crossings} canvas={canvas} />
   return (
     <aside key={selection ? JSON.stringify([selection.kind, 'id' in selection && selection.id]) : 'map'} aria-label="Details" className={`${FLOATING} absolute right-3 top-3 grid max-h-[calc(100%-1.5rem)] w-84 content-start gap-6 overflow-y-auto p-5`} style={{ scrollbarWidth: 'thin' }}>
       {!selection && <h2><img src={logo} alt="Bunmo" width={250} height={66} className="h-9 w-auto" /></h2>}
@@ -536,8 +565,8 @@ export default function Panel() {
           <Choice label="Line type" options={TYPES} value={newType} onChange={type => set({ newType: type })} />
         </Section>
       )}
-      {line && <LinePanel doc={doc} line={line} segment={selection?.kind === 'line' ? selection.segment : undefined} />}
-      {node?.station && <StationPanel doc={doc} id={node.id} />}
+      {line && <LinePanel doc={doc} line={line} segment={selection?.kind === 'line' ? selection.segment : undefined} warnings={warnings(line.id)} />}
+      {node?.station && <StationPanel doc={doc} id={node.id} warnings={warnings(node.id)} />}
       {node && !node.station && (
         <>
           <Header title="Bend" />
@@ -554,7 +583,7 @@ export default function Panel() {
       {area && <AreaPanel doc={doc} area={area} />}
       {text && <TextPanel key={text.id} text={text} />}
       {icon && <IconPanel icon={icon} />}
-      {!selection && <MapPanel doc={doc} />}
+      {!selection && <MapPanel doc={doc} warnings={warnings()} />}
     </aside>
   )
 }

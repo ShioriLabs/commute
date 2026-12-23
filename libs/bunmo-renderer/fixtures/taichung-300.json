@@ -52,19 +52,9 @@
       "x": 3600,
       "y": 0
     },
-    "nmxzp8moq8": {
-      "id": "nmxzp8moq8",
-      "x": 100,
-      "y": 0
-    },
-    "nmxzp8moq9": {
-      "id": "nmxzp8moq9",
-      "x": 0,
-      "y": 100
-    },
     "nmxzp8moqa": {
       "id": "nmxzp8moqa",
-      "x": 0,
+      "x": -100,
       "y": 350,
       "station": {
         "name": "Jing-Yuan Cafeteria",
@@ -138,13 +128,13 @@
       "y": -900,
       "station": {
         "name": "Hua Nan Bank",
-        "label": "e",
+        "label": "w",
         "pinned": false
       }
     },
     "nmxzp8morm": {
       "id": "nmxzp8morm",
-      "x": -1300,
+      "x": -1250,
       "y": -1050
     },
     "nmxzp8morn": {
@@ -180,11 +170,11 @@
     "nmxzp8morr": {
       "id": "nmxzp8morr",
       "x": -2550,
-      "y": -700,
+      "y": -650,
       "station": {
         "name": "Dayong-Siwei E.",
         "label": "e",
-        "pinned": false
+        "pinned": true
       }
     },
     "nmxzp8mors": {
@@ -290,7 +280,7 @@
     "nmxzp8mos16": {
       "id": "nmxzp8mos16",
       "x": -2250,
-      "y": -100
+      "y": -50
     },
     "nmxzp8mos17": {
       "id": "nmxzp8mos17",
@@ -329,8 +319,8 @@
     },
     "nmxzp8mot1b": {
       "id": "nmxzp8mot1b",
-      "x": -2050,
-      "y": -300
+      "x": -2150,
+      "y": -450
     },
     "nmxzp8mot1c": {
       "id": "nmxzp8mot1c",
@@ -338,7 +328,7 @@
       "y": -500,
       "station": {
         "name": "Dingliao Village",
-        "label": "e",
+        "label": "ne",
         "pinned": false
       }
     },
@@ -390,7 +380,7 @@
     "nmxzp8mov1k": {
       "id": "nmxzp8mov1k",
       "x": -2850,
-      "y": -300
+      "y": -350
     },
     "nmxzp8mov1l": {
       "id": "nmxzp8mov1l",
@@ -447,33 +437,23 @@
       "x": -1400,
       "y": 0
     },
-    "nmxzp8mox1u": {
-      "id": "nmxzp8mox1u",
-      "x": -1450,
-      "y": -50
-    },
     "nmxzp8mox1v": {
       "id": "nmxzp8mox1v",
-      "x": -1450,
-      "y": -400
+      "x": -1400,
+      "y": -350
     },
     "nmxzp8mox1w": {
       "id": "nmxzp8mox1w",
       "x": -1650,
       "y": -600
     },
-    "nmxzp8mox1x": {
-      "id": "nmxzp8mox1x",
-      "x": -2200,
-      "y": -600
-    },
     "nmxzp8mox1y": {
       "id": "nmxzp8mox1y",
       "x": -2250,
-      "y": -550,
+      "y": -600,
       "station": {
-        "name": "Renewable Energy Dept.",
-        "label": "e",
+        "name": "",
+        "label": "w",
         "pinned": false
       }
     },
@@ -799,7 +779,7 @@
     },
     "nmxzp8mq62w": {
       "id": "nmxzp8mq62w",
-      "x": 0,
+      "x": -100,
       "y": 200,
       "station": {
         "name": "Xiajinjiang",
@@ -809,7 +789,7 @@
     },
     "nmxzp8mq72x": {
       "id": "nmxzp8mq72x",
-      "x": 0,
+      "x": -100,
       "y": 250,
       "station": {
         "name": "Main Gate",
@@ -819,7 +799,7 @@
     },
     "nmxzp8mq92y": {
       "id": "nmxzp8mq92y",
-      "x": 0,
+      "x": -100,
       "y": 300,
       "station": {
         "name": "Providence Hall",
@@ -833,7 +813,7 @@
       "y": 0,
       "station": {
         "name": "Taiwan Blvd-Beishi",
-        "label": "slant-s",
+        "label": "slant-n",
         "pinned": true
       }
     },
@@ -852,9 +832,9 @@
       "x": -450,
       "y": 0,
       "station": {
-        "name": "Chulin Village",
+        "name": "Chulin\nVillage",
         "label": "n",
-        "pinned": false
+        "pinned": true
       }
     },
     "nmxzp8mqh32": {
@@ -1203,7 +1183,7 @@
       "y": 0,
       "station": {
         "name": "Zhongshan Road",
-        "label": "ne",
+        "label": "slant-s",
         "pinned": true
       }
     },
@@ -1312,8 +1292,8 @@
       "x": -600,
       "y": 250,
       "station": {
-        "name": "Zhongshan Rd (South)",
-        "label": "se",
+        "name": "Zhongshan Rd\n(South)",
+        "label": "w",
         "pinned": true
       }
     },
@@ -1694,7 +1674,7 @@
       "station": {
         "name": "Bank of Taiwan",
         "label": "e",
-        "pinned": false
+        "pinned": true
       }
     },
     "nmxzp8mvf5e": {
@@ -1704,7 +1684,7 @@
       "station": {
         "name": "Taichung Port Post Office",
         "label": "e",
-        "pinned": false
+        "pinned": true
       }
     },
     "nmxzp8mvh5f": {
@@ -1759,7 +1739,7 @@
     },
     "nmxzp8mvu5k": {
       "id": "nmxzp8mvu5k",
-      "x": -2050,
+      "x": -2150,
       "y": -150,
       "station": {
         "name": "Wuqi Farmers Assoc.",
@@ -1769,7 +1749,7 @@
     },
     "nmxzp8mvx5l": {
       "id": "nmxzp8mvx5l",
-      "x": -2050,
+      "x": -2150,
       "y": -250,
       "station": {
         "name": "Wuqi (Wenhua Road)",
@@ -2090,16 +2070,16 @@
     "nmxzp8myh6h": {
       "id": "nmxzp8myh6h",
       "x": -2700,
-      "y": -700,
+      "y": -650,
       "station": {
         "name": "Dayong-Bade E.",
         "label": "n",
-        "pinned": false
+        "pinned": true
       }
     },
     "nmxzp8myk6i": {
       "id": "nmxzp8myk6i",
-      "x": -1450,
+      "x": -1400,
       "y": -150,
       "station": {
         "name": "Minhe-Zhongzheng",
@@ -2109,8 +2089,8 @@
     },
     "nmxzp8mym6j": {
       "id": "nmxzp8mym6j",
-      "x": -1450,
-      "y": -250,
+      "x": -1400,
+      "y": -300,
       "station": {
         "name": "Minhe-Zhongxin",
         "label": "w",
@@ -2133,8 +2113,8 @@
       "y": -600,
       "station": {
         "name": "Dazhi-Min’an",
-        "label": "n",
-        "pinned": false
+        "label": "slant-n",
+        "pinned": true
       }
     },
     "nmxzp8myu6m": {
@@ -2143,8 +2123,8 @@
       "y": -600,
       "station": {
         "name": "Dazhi-Zhongyang",
-        "label": "slant-s",
-        "pinned": false
+        "label": "slant-n",
+        "pinned": true
       }
     },
     "nmxzp8myw6n": {
@@ -2153,8 +2133,8 @@
       "y": -600,
       "station": {
         "name": "Dazhi-Siwei E.",
-        "label": "n",
-        "pinned": false
+        "label": "slant-n",
+        "pinned": true
       }
     },
     "nmxzp8myy6o": {
@@ -2176,6 +2156,61 @@
         "label": "w",
         "pinned": true
       }
+    },
+    "turn1": {
+      "id": "turn1",
+      "x": -1150,
+      "y": -950
+    },
+    "turn2": {
+      "id": "turn2",
+      "x": -2200,
+      "y": -500
+    },
+    "turn3": {
+      "id": "turn3",
+      "x": -2100,
+      "y": -600,
+      "station": {
+        "name": "Renewable Energy Dept.",
+        "label": "se",
+        "pinned": true
+      }
+    },
+    "turn6": {
+      "id": "turn6",
+      "x": -2150,
+      "y": -50
+    },
+    "turn7": {
+      "id": "turn7",
+      "x": -2100,
+      "y": 0
+    },
+    "turn8": {
+      "id": "turn8",
+      "x": -2200,
+      "y": 0
+    },
+    "turn9": {
+      "id": "turn9",
+      "x": -2800,
+      "y": -650
+    },
+    "turn10": {
+      "id": "turn10",
+      "x": -2800,
+      "y": -400
+    },
+    "drop": {
+      "id": "drop",
+      "x": -250,
+      "y": 0
+    },
+    "dropTop": {
+      "id": "dropTop",
+      "x": -250,
+      "y": -150
     }
   },
   "lines": [
@@ -2211,7 +2246,6 @@
         "nmxzp8mpp2k",
         "nmxzp8mpq2l",
         "nmxzp8mpr2m",
-        "nmxzp8moq8",
         "nmxzp8mop4"
       ],
       "numbers": {},
@@ -2266,15 +2300,17 @@
         "nmxzp8mpp2k",
         "nmxzp8mpq2l",
         "nmxzp8mpr2m",
-        "nmxzp8moq8",
-        "nmxzp8moq9",
+        "nmxzp8mop4",
+        "nmxzp8mow1m",
         "nmxzp8mq62w",
         "nmxzp8mq72x",
         "nmxzp8mq92y",
         "nmxzp8moqa"
       ],
       "numbers": {},
-      "skips": [],
+      "skips": [
+        "nmxzp8mop4"
+      ],
       "badges": "both",
       "sections": {},
       "oneWay": {
@@ -2329,10 +2365,10 @@
         "nmxzp8mpp2k",
         "nmxzp8mpq2l",
         "nmxzp8mpr2m",
-        "nmxzp8moq8",
         "nmxzp8mop4",
         "nmxzp8mow1m",
         "nmxzp8mqb2z",
+        "drop",
         "nmxzp8mqd30",
         "nmxzp8mosy",
         "nmxzp8mqf31",
@@ -2396,10 +2432,10 @@
         "nmxzp8mpp2k",
         "nmxzp8mpq2l",
         "nmxzp8mpr2m",
-        "nmxzp8moq8",
         "nmxzp8mop4",
         "nmxzp8mow1m",
         "nmxzp8mqb2z",
+        "drop",
         "nmxzp8mqd30",
         "nmxzp8mosy",
         "nmxzp8mqf31",
@@ -2421,6 +2457,7 @@
         "nmxzp8mrm3n",
         "nmxzp8mro3o",
         "nmxzp8morl",
+        "turn1",
         "nmxzp8morm",
         "nmxzp8mrt3p",
         "nmxzp8mrv3q",
@@ -2496,10 +2533,10 @@
         "nmxzp8mpp2k",
         "nmxzp8mpq2l",
         "nmxzp8mpr2m",
-        "nmxzp8moq8",
         "nmxzp8mop4",
         "nmxzp8mow1m",
         "nmxzp8mqb2z",
+        "drop",
         "nmxzp8mqd30",
         "nmxzp8mosy",
         "nmxzp8mqf31",
@@ -2525,6 +2562,7 @@
         "nmxzp8mrm3n",
         "nmxzp8mro3o",
         "nmxzp8morl",
+        "turn1",
         "nmxzp8mot19",
         "nmxzp8msn43",
         "nmxzp8moru",
@@ -2584,10 +2622,10 @@
         "nmxzp8mpp2k",
         "nmxzp8mpq2l",
         "nmxzp8mpr2m",
-        "nmxzp8moq8",
         "nmxzp8mop4",
         "nmxzp8mow1m",
         "nmxzp8mqb2z",
+        "drop",
         "nmxzp8mqd30",
         "nmxzp8mosy",
         "nmxzp8mt24b",
@@ -2612,6 +2650,7 @@
         "nmxzp8mrm3n",
         "nmxzp8mro3o",
         "nmxzp8morl",
+        "turn1",
         "nmxzp8mot19",
         "nmxzp8msn43",
         "nmxzp8moru",
@@ -2685,10 +2724,10 @@
         "nmxzp8mpp2k",
         "nmxzp8mpq2l",
         "nmxzp8mpr2m",
-        "nmxzp8moq8",
         "nmxzp8mop4",
         "nmxzp8mow1m",
         "nmxzp8mqb2z",
+        "drop",
         "nmxzp8mqd30",
         "nmxzp8mosy",
         "nmxzp8mt24b",
@@ -2709,7 +2748,9 @@
         "nmxzp8mus57",
         "nmxzp8muv58",
         "nmxzp8mot1a",
+        "turn7",
         "nmxzp8mos15",
+        "turn8",
         "nmxzp8mos16",
         "nmxzp8mv159",
         "nmxzp8mv25a",
@@ -2788,10 +2829,10 @@
         "nmxzp8mpp2k",
         "nmxzp8mpq2l",
         "nmxzp8mpr2m",
-        "nmxzp8moq8",
         "nmxzp8mop4",
         "nmxzp8mow1m",
         "nmxzp8mqb2z",
+        "drop",
         "nmxzp8mqd30",
         "nmxzp8mosy",
         "nmxzp8mqf31",
@@ -2813,14 +2854,18 @@
         "nmxzp8mus57",
         "nmxzp8muv58",
         "nmxzp8mot1a",
+        "turn7",
+        "turn6",
         "nmxzp8mvu5k",
         "nmxzp8mvx5l",
         "nmxzp8mot1b",
+        "turn2",
         "nmxzp8mot1c",
         "nmxzp8myy6o",
         "nmxzp8mox1z",
         "nmxzp8mvz5m",
         "nmxzp8mot1d",
+        "turn9",
         "nmxzp8mow1s",
         "nmxzp8mot1f",
         "nmxzp8mwb5n",
@@ -2896,10 +2941,10 @@
         "nmxzp8mpp2k",
         "nmxzp8mpq2l",
         "nmxzp8mpr2m",
-        "nmxzp8moq8",
         "nmxzp8mop4",
         "nmxzp8mow1m",
         "nmxzp8mqb2z",
+        "drop",
         "nmxzp8mqd30",
         "nmxzp8mosy",
         "nmxzp8mqf31",
@@ -2921,7 +2966,9 @@
         "nmxzp8mus57",
         "nmxzp8muv58",
         "nmxzp8mot1a",
+        "turn7",
         "nmxzp8mos15",
+        "turn8",
         "nmxzp8mos16",
         "nmxzp8mv159",
         "nmxzp8mv25a",
@@ -2932,6 +2979,7 @@
         "nmxzp8mwu5u",
         "nmxzp8mox20",
         "nmxzp8mov1j",
+        "turn10",
         "nmxzp8mov1k",
         "nmxzp8mwy5v",
         "nmxzp8mx15w",
@@ -2991,9 +3039,11 @@
         "nmxzp8mpp2k",
         "nmxzp8mpq2l",
         "nmxzp8mpr2m",
-        "nmxzp8moq8",
         "nmxzp8mop4",
         "nmxzp8mow1m",
+        "nmxzp8mqb2z",
+        "drop",
+        "dropTop",
         "nmxzp8mow1n",
         "nmxzp8mqh32",
         "nmxzp8moqd",
@@ -3021,15 +3071,17 @@
         "nmxzp8mwb5n",
         "nmxzp8mot1f",
         "nmxzp8mow1s",
+        "turn9",
         "nmxzp8myh6h",
         "nmxzp8morr"
       ],
       "numbers": {},
-      "skips": [],
+      "skips": [
+        "nmxzp8mqb2z"
+      ],
       "badges": "both",
       "sections": {
         "nmxzp8mop4|nmxzp8mow1m": "express",
-        "nmxzp8mow1m|nmxzp8mow1n": "express",
         "nmxzp8mow1n|nmxzp8mqh32": "express",
         "nmxzp8moqd|nmxzp8mqh32": "express",
         "nmxzp8moqd|nmxzp8mow1o": "express",
@@ -3037,7 +3089,11 @@
         "nmxzp8mow1p|nmxzp8mxt67": "express",
         "nmxzp8mxt67|nmxzp8mxv68": "express",
         "nmxzp8mxv68|nmxzp8mxy69": "express",
-        "nmxzp8mxy69|nmxzp8my06a": "express"
+        "nmxzp8mxy69|nmxzp8my06a": "express",
+        "nmxzp8mow1m|nmxzp8mqb2z": "express",
+        "drop|nmxzp8mqb2z": "express",
+        "drop|dropTop": "express",
+        "dropTop|nmxzp8mow1n": "express"
       },
       "oneWay": {
         "nmxzp8mya6e": "forward",
@@ -3079,10 +3135,10 @@
         "nmxzp8mpp2k",
         "nmxzp8mpq2l",
         "nmxzp8mpr2m",
-        "nmxzp8moq8",
         "nmxzp8mop4",
         "nmxzp8mow1m",
         "nmxzp8mqb2z",
+        "drop",
         "nmxzp8mqd30",
         "nmxzp8mosy",
         "nmxzp8mqf31",
@@ -3097,7 +3153,6 @@
         "nmxzp8muh51",
         "nmxzp8muj52",
         "nmxzp8mox1t",
-        "nmxzp8mox1u",
         "nmxzp8myk6i",
         "nmxzp8mym6j",
         "nmxzp8mox1v",
@@ -3106,8 +3161,8 @@
         "nmxzp8myr6l",
         "nmxzp8myu6m",
         "nmxzp8myw6n",
-        "nmxzp8mox1x",
-        "nmxzp8mox1y",
+        "turn3",
+        "turn2",
         "nmxzp8mot1c",
         "nmxzp8myy6o",
         "nmxzp8mox1z",
@@ -3129,7 +3184,6 @@
       "sections": {
         "nmxzp8mop4|nmxzp8mow1m": "express",
         "nmxzp8mow1m|nmxzp8mqb2z": "express",
-        "nmxzp8mqb2z|nmxzp8mqd30": "express",
         "nmxzp8mosy|nmxzp8mqd30": "express",
         "nmxzp8mosy|nmxzp8mqf31": "express",
         "nmxzp8moqb|nmxzp8mqf31": "express",
@@ -3141,470 +3195,448 @@
         "nmxzp8mors|nmxzp8msh40": "express",
         "nmxzp8mors|nmxzp8mos14": "express",
         "nmxzp8mos14|nmxzp8muh51": "express",
-        "nmxzp8muh51|nmxzp8muj52": "express"
+        "nmxzp8muh51|nmxzp8muj52": "express",
+        "drop|nmxzp8mqd30": "express",
+        "drop|nmxzp8mqb2z": "express"
       },
       "oneWay": {},
       "beside": true,
       "besideText": ""
     }
   ],
-  "links": [],
+  "links": [
+    {
+      "id": "renewable",
+      "a": "nmxzp8mox1y",
+      "b": "turn3"
+    }
+  ],
   "trackOrders": {
-    "nmxzp8moq8|nmxzp8mpr2m": {
-      "order": [
-        "302",
-        "303",
-        "304",
-        "307",
-        "308",
-        "305",
-        "306",
-        "300",
-        "301",
-        "309",
-        "310"
-      ],
-      "anchor": "308"
-    },
     "nmxzp8mpq2l|nmxzp8mpr2m": {
       "order": [
-        "310",
         "309",
-        "301",
         "300",
         "306",
         "305",
+        "301",
+        "302",
+        "310",
         "308",
         "307",
         "304",
-        "303",
-        "302"
+        "303"
       ],
       "anchor": "308"
     },
     "nmxzp8mpp2k|nmxzp8mpq2l": {
       "order": [
-        "310",
         "309",
-        "301",
         "300",
         "306",
         "305",
+        "301",
+        "302",
+        "310",
         "308",
         "307",
         "304",
-        "303",
-        "302"
+        "303"
       ],
       "anchor": "308"
     },
     "nmxzp8mpn2j|nmxzp8mpp2k": {
       "order": [
-        "310",
         "309",
-        "301",
         "300",
         "306",
         "305",
+        "301",
+        "302",
+        "310",
         "308",
         "307",
         "304",
-        "303",
-        "302"
+        "303"
       ],
       "anchor": "308"
     },
     "nmxzp8mpm2i|nmxzp8mpn2j": {
       "order": [
-        "310",
         "309",
-        "301",
         "300",
         "306",
         "305",
+        "301",
+        "302",
+        "310",
         "308",
         "307",
         "304",
-        "303",
-        "302"
+        "303"
       ],
       "anchor": "308"
     },
     "nmxzp8mpl2h|nmxzp8mpm2i": {
       "order": [
-        "310",
         "309",
-        "301",
         "300",
         "306",
         "305",
+        "301",
+        "302",
+        "310",
         "308",
         "307",
         "304",
-        "303",
-        "302"
+        "303"
       ],
       "anchor": "308"
     },
     "nmxzp8mpk2g|nmxzp8mpl2h": {
       "order": [
-        "310",
         "309",
-        "301",
         "300",
         "306",
         "305",
+        "301",
+        "302",
+        "310",
         "308",
         "307",
         "304",
-        "303",
-        "302"
+        "303"
       ],
       "anchor": "308"
     },
     "nmxzp8mpk2f|nmxzp8mpk2g": {
       "order": [
-        "310",
         "309",
-        "301",
         "300",
         "306",
         "305",
+        "301",
+        "302",
+        "310",
         "308",
         "307",
         "304",
-        "303",
-        "302"
+        "303"
       ],
       "anchor": "308"
     },
     "nmxzp8mpi2e|nmxzp8mpk2f": {
       "order": [
-        "310",
         "309",
-        "301",
         "300",
         "306",
         "305",
+        "301",
+        "302",
+        "310",
         "308",
         "307",
         "304",
-        "303",
-        "302"
+        "303"
       ],
       "anchor": "308"
     },
     "nmxzp8mph2d|nmxzp8mpi2e": {
       "order": [
-        "310",
         "309",
-        "301",
         "300",
         "306",
         "305",
+        "301",
+        "302",
+        "310",
         "308",
         "307",
         "304",
-        "303",
-        "302"
+        "303"
       ],
       "anchor": "308"
     },
     "nmxzp8mpf2c|nmxzp8mph2d": {
       "order": [
-        "310",
         "309",
-        "301",
         "300",
         "306",
         "305",
+        "301",
+        "302",
+        "310",
         "308",
         "307",
         "304",
-        "303",
-        "302"
+        "303"
       ],
       "anchor": "308"
     },
     "nmxzp8mpe2b|nmxzp8mpf2c": {
       "order": [
-        "310",
         "309",
-        "301",
         "300",
         "306",
         "305",
+        "301",
+        "302",
+        "310",
         "308",
         "307",
         "304",
-        "303",
-        "302"
+        "303"
       ],
       "anchor": "308"
     },
     "nmxzp8mpd2a|nmxzp8mpe2b": {
       "order": [
-        "310",
         "309",
-        "301",
         "300",
         "306",
         "305",
+        "301",
+        "302",
+        "310",
         "308",
         "307",
         "304",
-        "303",
-        "302"
+        "303"
       ],
       "anchor": "308"
     },
     "nmxzp8mpc29|nmxzp8mpd2a": {
       "order": [
-        "310",
         "309",
-        "301",
         "300",
         "306",
         "305",
+        "301",
+        "302",
+        "310",
         "308",
         "307",
         "304",
-        "303",
-        "302"
+        "303"
       ],
       "anchor": "308"
     },
     "nmxzp8mpb28|nmxzp8mpc29": {
       "order": [
-        "310",
         "309",
-        "301",
         "300",
         "306",
         "305",
+        "301",
+        "302",
+        "310",
         "308",
         "307",
         "304",
-        "303",
-        "302"
+        "303"
       ],
       "anchor": "308"
     },
     "nmxzp8mpa27|nmxzp8mpb28": {
       "order": [
-        "310",
         "309",
-        "301",
         "300",
         "306",
         "305",
+        "301",
+        "302",
+        "310",
         "308",
         "307",
         "304",
-        "303",
-        "302"
+        "303"
       ],
       "anchor": "308"
     },
     "nmxzp8mp926|nmxzp8mpa27": {
       "order": [
-        "310",
         "309",
-        "301",
         "300",
         "306",
         "305",
+        "301",
+        "302",
+        "310",
         "308",
         "307",
         "304",
-        "303",
-        "302"
+        "303"
       ],
       "anchor": "308"
     },
     "nmxzp8mp825|nmxzp8mp926": {
       "order": [
-        "310",
         "309",
-        "301",
         "300",
         "306",
         "305",
+        "301",
+        "302",
+        "310",
         "308",
         "307",
         "304",
-        "303",
-        "302"
+        "303"
       ],
       "anchor": "308"
     },
     "nmxzp8mp824|nmxzp8mp825": {
       "order": [
-        "310",
         "309",
-        "301",
         "300",
         "306",
         "305",
+        "301",
+        "302",
+        "310",
         "308",
         "307",
         "304",
-        "303",
-        "302"
+        "303"
       ],
       "anchor": "308"
     },
     "nmxzp8mp723|nmxzp8mp824": {
       "order": [
-        "310",
         "309",
-        "301",
         "300",
         "306",
         "305",
+        "301",
+        "302",
+        "310",
         "308",
         "307",
         "304",
-        "303",
-        "302"
+        "303"
       ],
       "anchor": "308"
     },
     "nmxzp8mp622|nmxzp8mp723": {
       "order": [
-        "310",
         "309",
-        "301",
         "300",
         "306",
         "305",
+        "301",
+        "302",
+        "310",
         "308",
         "307",
         "304",
-        "303",
-        "302"
+        "303"
       ],
       "anchor": "308"
     },
     "nmxzp8mp421|nmxzp8mp622": {
       "order": [
-        "310",
         "309",
-        "301",
         "300",
         "306",
         "305",
+        "301",
+        "302",
+        "310",
         "308",
         "307",
         "304",
-        "303",
-        "302"
+        "303"
       ],
       "anchor": "308"
     },
     "nmxzp8mop3|nmxzp8mp421": {
       "order": [
-        "310",
         "309",
-        "301",
         "300",
         "306",
         "305",
+        "301",
+        "302",
+        "310",
         "308",
         "307",
         "304",
-        "303",
-        "302"
+        "303"
       ],
       "anchor": "308"
     },
     "nmxzp8mop3|nmxzp8mq52v": {
       "order": [
-        "302",
         "303",
         "304",
         "307",
         "308",
+        "302",
+        "301",
         "305",
-        "306",
-        "301"
+        "306"
       ],
       "anchor": "308"
     },
     "nmxzp8mq42u|nmxzp8mq52v": {
       "order": [
-        "301",
         "306",
         "305",
+        "301",
+        "302",
         "308",
         "307",
         "304",
-        "303",
-        "302"
+        "303"
       ],
       "anchor": "308"
     },
     "nmxzp8mosx|nmxzp8mq42u": {
       "order": [
+        "306",
+        "305",
         "301",
-        "306",
-        "305",
-        "308",
-        "307",
-        "304",
-        "303",
-        "302"
-      ],
-      "anchor": "308"
-    },
-    "nmxzp8mop4|nmxzp8moq8": {
-      "order": [
         "302",
-        "303",
-        "304",
-        "307",
         "308",
-        "305",
-        "306",
-        "300",
-        "309",
-        "310"
+        "307",
+        "304",
+        "303"
       ],
       "anchor": "308"
     },
     "nmxzp8mop4|nmxzp8mow1m": {
       "order": [
-        "310",
         "309",
         "306",
         "305",
+        "301",
+        "302",
+        "310",
         "308",
         "307",
         "304",
-        "303",
-        "302"
+        "303"
       ],
       "anchor": "308"
     },
     "nmxzp8moqb|nmxzp8mqf31": {
       "order": [
-        "302",
         "303",
         "304",
         "307",
         "308",
-        "310"
+        "310",
+        "302"
       ],
       "anchor": "308"
     },
     "nmxzp8mosy|nmxzp8mqf31": {
       "order": [
+        "302",
         "310",
         "308",
         "307",
         "304",
-        "303",
-        "302"
+        "303"
       ],
       "anchor": "308"
     },
@@ -3731,11 +3763,11 @@
     "nmxzp8mori|nmxzp8mosx": {
       "order": [
         "301",
+        "302",
         "308",
         "307",
         "304",
-        "303",
-        "302"
+        "303"
       ],
       "anchor": "308"
     },
@@ -3803,47 +3835,33 @@
     },
     "nmxzp8mov1h|nmxzp8mv65c": {
       "order": [
-        "306",
-        "308"
+        "308",
+        "306"
       ],
       "anchor": "308"
     },
     "nmxzp8mv45b|nmxzp8mv65c": {
       "order": [
-        "308",
-        "306"
+        "306",
+        "308"
       ],
       "anchor": "308"
     },
     "nmxzp8mv25a|nmxzp8mv45b": {
       "order": [
-        "308",
-        "306"
+        "306",
+        "308"
       ],
       "anchor": "308"
     },
     "nmxzp8mv159|nmxzp8mv25a": {
       "order": [
-        "308",
-        "306"
+        "306",
+        "308"
       ],
       "anchor": "308"
     },
     "nmxzp8mos16|nmxzp8mv159": {
-      "order": [
-        "308",
-        "306"
-      ],
-      "anchor": "308"
-    },
-    "nmxzp8mos15|nmxzp8mos16": {
-      "order": [
-        "308",
-        "306"
-      ],
-      "anchor": "308"
-    },
-    "nmxzp8mos15|nmxzp8mot1a": {
       "order": [
         "306",
         "308"
@@ -3852,95 +3870,83 @@
     },
     "nmxzp8mosy|nmxzp8mqd30": {
       "order": [
-        "302",
         "303",
         "304",
         "307",
         "308",
-        "305",
-        "306",
-        "310"
-      ],
-      "anchor": "308"
-    },
-    "nmxzp8mqb2z|nmxzp8mqd30": {
-      "order": [
         "310",
-        "306",
+        "302",
         "305",
-        "308",
-        "307",
-        "304",
-        "303",
-        "302"
+        "306"
       ],
       "anchor": "308"
     },
     "nmxzp8mow1m|nmxzp8mqb2z": {
       "order": [
-        "310",
+        "309",
         "306",
         "305",
+        "302",
+        "310",
         "308",
         "307",
         "304",
-        "303",
-        "302"
+        "303"
       ],
       "anchor": "308"
     },
     "nmxzp8mot1a|nmxzp8muv58": {
       "order": [
         "307",
-        "306",
-        "308"
+        "308",
+        "306"
       ],
       "anchor": "308"
     },
     "nmxzp8mus57|nmxzp8muv58": {
       "order": [
-        "308",
         "306",
+        "308",
         "307"
       ],
       "anchor": "308"
     },
     "nmxzp8mur56|nmxzp8mus57": {
       "order": [
-        "308",
         "306",
+        "308",
         "307"
       ],
       "anchor": "308"
     },
     "nmxzp8mup55|nmxzp8mur56": {
       "order": [
-        "308",
         "306",
+        "308",
         "307"
       ],
       "anchor": "308"
     },
     "nmxzp8mun54|nmxzp8mup55": {
       "order": [
-        "308",
         "306",
+        "308",
         "307"
       ],
       "anchor": "308"
     },
     "nmxzp8mul53|nmxzp8mun54": {
       "order": [
-        "308",
         "306",
+        "308",
         "307"
       ],
       "anchor": "308"
     },
     "nmxzp8mox1t|nmxzp8mul53": {
       "order": [
-        "308",
         "306",
+        "308",
         "307"
       ],
       "anchor": "308"
@@ -3949,6 +3955,49 @@
       "order": [
         "310",
         "308"
+      ],
+      "anchor": "308"
+    },
+    "nmxzp8mop4|nmxzp8mpr2m": {
+      "order": [
+        "303",
+        "304",
+        "307",
+        "308",
+        "310",
+        "302",
+        "301",
+        "305",
+        "306",
+        "300",
+        "309"
+      ],
+      "anchor": "308"
+    },
+    "drop|nmxzp8mqd30": {
+      "order": [
+        "306",
+        "305",
+        "302",
+        "310",
+        "308",
+        "307",
+        "304",
+        "303"
+      ],
+      "anchor": "308"
+    },
+    "drop|nmxzp8mqb2z": {
+      "order": [
+        "303",
+        "304",
+        "307",
+        "308",
+        "310",
+        "302",
+        "305",
+        "306",
+        "309"
       ],
       "anchor": "308"
     }

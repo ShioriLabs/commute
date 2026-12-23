@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { clearTrackOrder, setTrackOrder } from '../model/edit'
-import type { MapDoc, Point } from '../model/types'
-import { mapOf, type Spec } from '../test-map'
+import { segmentKey, type MapDoc, type Point } from '../model/types'
+import { at, mapOf, type Spec } from '../test-map'
 import { buildCorridors } from './corridors'
 import { layoutLines } from './offsets'
 import { cross, distanceToSegment, dot, sub, unit } from './path'
@@ -150,10 +150,77 @@ describe('joining and leaving', () => {
     })
   }
 
-  it('eases a line back to the grid after its neighbour leaves', () => {
+  it('runs straight past a line that leaves', () => {
     const { a } = draw(mapOf(...cases['leaves on a straight']))
-    expect(Math.abs(a.points[0].y)).toBeCloseTo(22.5)
-    expect(a.points.at(-1)!.y).toBeCloseTo(0)
+    expect(new Set(a.points.map(p => p.y.toFixed(3))).size).toBe(1)
+  })
+
+  it('leaves a gap instead of stepping sideways, and closes it at the next bend', () => {
+    const doc = mapOf(
+      ['a', 'brt', [[0, 0], [30, 0], [30, 20]]],
+      ['b', 'brt', [[0, 0], [10, 0], [16, 6]]],
+      ['c', 'brt', [[0, 0], [30, 0], [30, 20]]]
+    )
+    const order = { order: ['a', 'b', 'c'], anchor: 'a' }
+    const { list } = buildCorridors({ ...doc, trackOrders: { [segmentKey(doc.lines[1].path[0], doc.lines[1].path[1])]: order } })
+    const shared = list.find(c => c.order.length === 2)!
+    const apart = shared.offsets.map(o => Math.abs(o.a - o.c)).sort((x, y) => x - y)
+    expect(apart).toEqual([22.5, 45])
+  })
+
+  it('never leaves room for more than one line inside a bundle', () => {
+    const through = (id: string): Spec => [id, 'brt', [[0, 0], [60, 0]]]
+    const leaves = (id: string, x: number): Spec => [id, 'brt', [[0, 0], [x, 0], [x + 6, 6]]]
+    const doc = mapOf(through('a'), leaves('b', 20), leaves('c', 21), leaves('d', 22), through('e'))
+    const [from, to] = doc.lines[0].path
+    const order = ['a', 'b', 'c', 'd', 'e']
+    const hand = { ...doc, trackOrders: { [segmentKey(from, to)]: { order, anchor: 'a' } } }
+    for (const map of [doc, hand]) {
+      for (const { offsets, order } of buildCorridors(map).list) {
+        for (const o of offsets) for (let i = 1; i < order.length; i++) expect(o[order[i]] - o[order[i - 1]]).toBeLessThanOrEqual(45.001)
+      }
+    }
+  })
+
+  it('orders lines so those that stay are together, and all run straight', () => {
+    const doc = mapOf(
+      ['a', 'brt', [[0, 0], [60, 0]]],
+      ['b', 'brt', [[0, 0], [20, 0], [26, 6]]],
+      ['c', 'brt', [[0, 0], [22, 0], [28, 6]]],
+      ['d', 'brt', [[6, -6], [12, 0], [24, 0], [30, 6]]],
+      ['e', 'brt', [[0, -8], [8, 0], [60, 0]]]
+    )
+    const lines = draw(doc)
+    expect(new Set(lines.a.points.map(p => p.y.toFixed(3))).size).toBe(1)
+    expect(Math.abs(lines.a.points.at(-1)!.y - lines.e.points.at(-1)!.y)).toBeLessThanOrEqual(45.001)
+  })
+
+  it('finishes a bend before the next shared station, however far out the lane is', () => {
+    const others = ['a', 'b', 'c', 'd', 'e', 'f']
+    const doc = mapOf(['stop', 'rail', [[4, -30], [4, 0]]], ['g', 'brt', [[-8, -20], [-8, -10], [2, 0], [30, 0]]], ...others.map((id): Spec => [id, 'brt', [[0, 0], [30, 0]]]))
+    const [station, end] = [at(doc, 4, 0), at(doc, 30, 0)]
+    const nodes = { ...doc.nodes, [station]: { ...doc.nodes[station], station: { name: '', label: 'n' as const, pinned: true } } }
+    // Saved along the key's own direction, with g always furthest down the page.
+    const order = [...others, 'g']
+    const lines = draw({ ...doc, nodes, trackOrders: { [segmentKey(station, end)]: { order: station < end ? order : order.toReversed(), anchor: 'a' } } })
+    const row = order.map(id => lines[id].stops.find(s => s.node === station)!.at)
+    row.forEach((p, i) => {
+      expect(p.x).toBeCloseTo(200)
+      expect(p.y).toBeCloseTo(i * 22.5)
+    })
+  })
+
+  it('curves lines leaving from opposite sides of a bundle on their own', () => {
+    const through = Array.from({ length: 10 }, (_, i): Spec => [`m${i}`, 'brt', [[-20, 0], [40, 0]]])
+    const doc = mapOf(['up', 'brt', [[-20, 0], [0, 0], [0, 20]]], ...through, ['low', 'brt', [[-20, 0], [0, 0], [0, 20]]])
+    const [start, corner, end] = [at(doc, -20, 0), at(doc, 0, 0), at(doc, 40, 0)]
+    const order = ['up', ...through.map(([id]) => id), 'low']
+    const key = segmentKey(start, corner)
+    const lines = draw({ ...doc, trackOrders: { [key]: { order: start < corner ? order : order.toReversed(), anchor: 'm4' }, [segmentKey(corner, end)]: { order: corner < end ? order.slice(1, -1) : order.slice(1, -1).toReversed(), anchor: 'm4' } } })
+    // The outer line leaves the row close to its corner, not a whole bundle's width before it.
+    const { points } = lines.up
+    const leaves = points.findLast(p => Math.abs(p.y - points[0].y) < 0.5)!.x
+    expect(points.at(-1)!.x - leaves).toBeLessThan(80)
   })
 
   it('keeps two lines apart while both ease across', () => {

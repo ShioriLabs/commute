@@ -46,7 +46,7 @@ export function placeLabels(doc: MapDoc): MapDoc {
   // Halos need room from other names. Over a track's white edge they don't show.
   const padded = (r: Rect): Rect => ({ ...r, width: r.width + HALO, height: r.height + HALO })
   const rectFor = (id: string, label: LabelSide) => {
-    const layout = layoutLabel({ ...doc.nodes[id].station!, label }, geometry.byNode.get(id) ?? [], geometry.spots.get(id)![0].at)
+    const layout = layoutLabel({ ...doc.nodes[id].station!, label }, geometry.byNode.get(id) ?? [], geometry.spots.get(id)![0].at, geometry.passing.get(id))
     return layout?.rect ?? null
   }
   for (const { id, station } of Object.values(doc.nodes)) {

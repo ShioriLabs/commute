@@ -15,6 +15,8 @@ const RADIUS: Record<LineType, number> = { rail: 110, local: 110, highspeed: 110
 const EASE_RADIUS = 45
 const SMALLEST_RADIUS = 14
 const MOST_SLIDE = 150
+/** Lines that move sideways through a corner by amounts further apart than this don't curve as one. */
+const SQUEEZE = 60
 // Tangent of half a 45 degree turn: keeps neighbours evenly spaced through an ease.
 const TAN_EASE = Math.tan(Math.PI / 8)
 
@@ -25,14 +27,14 @@ export function layoutLines(doc: MapDoc, corridors: Corridors): LineLayout[] {
     const at = (i: number) => doc.nodes[path[i]]
     const segments = path.slice(1).map((to, i) => {
       const from = path[i]
-      const { corridor, forward } = corridors.bySegment.get(segmentKey(from, to))!
+      const { corridor, index, forward } = corridors.bySegment.get(segmentKey(from, to))!
       const along = forward === (from < to)
       return {
         key: segmentKey(from, to),
         direction: unit(sub(at(i + 1), at(i))),
         length: dist(at(i), at(i + 1)),
-        offset: corridor.offsets[line.id] * (along ? 1 : -1),
-        inner: Object.values(corridor.offsets).map(o => o * (along ? 1 : -1)),
+        offset: corridor.offsets[index][line.id] * (along ? 1 : -1),
+        lanes: Object.entries(corridor.offsets[index]).map(([id, o]) => ({ id, offset: o * (along ? 1 : -1) })),
         width: corridor.order.length
       }
     })
@@ -52,7 +54,7 @@ export function layoutLines(doc: MapDoc, corridors: Corridors): LineLayout[] {
         stops.push({ node: path[node], at: add(p, right(d1), onBefore ? o1 : o2), direction: d1 })
         if (Math.abs(moved) < 1e-6) return
         const side = Math.sign(moved)
-        const reach = Math.max(...before.inner.map(Math.abs), ...after.inner.map(Math.abs)) * TAN_EASE
+        const reach = Math.max(...[...before.lanes, ...after.lanes].map(l => Math.abs(l.offset))) * TAN_EASE
         const wanted = 26 + reach
         const room = (onBefore ? after : before).length - Math.abs(moved)
         const clear = Math.max(0, Math.min(wanted, room / 2))
@@ -84,15 +86,26 @@ export function layoutLines(doc: MapDoc, corridors: Corridors): LineLayout[] {
       const det = cross(n1, n2)
       const v = { x: (o1 * n2.y - o2 * n1.y) / det, y: (n1.x * o2 - n2.x * o1) / det }
       const side = Math.sign(turn)
+      // Only the lines that turn together have to fit inside each other, wherever in the bundle they are.
+      const both = before.lanes.flatMap((l) => {
+        const beyond = after.lanes.find(o => o.id === l.id)
+        return beyond ? [{ inner: Math.min(l.offset * side, beyond.offset * side), shift: beyond.offset - l.offset }] : []
+      }).sort((a, b) => a.shift - b.shift)
+      let set = both.findIndex(l => l.shift > o2 - o1 - 1e-6)
+      while (set > 0 && both[set].shift - both[set - 1].shift < SQUEEZE) set--
+      const beyond = both.findIndex((l, i) => i > set && l.shift - both[i - 1].shift >= SQUEEZE)
+      const turning = both.slice(set, beyond < 0 ? undefined : beyond).map(l => l.inner)
+      const [outermost, innermost] = [Math.min(...turning), Math.max(...turning)]
+      const middle = Math.max(outermost, Math.min(innermost, 0))
       stops.push({ node: path[node], at: add(p, v), direction: unit(add(d1, d2)) })
       vertices.push({
         at: add(p, v),
         out: d2,
         stop,
         corner: {
-          key: [path[node], ...[before.key, after.key].sort()].join('~'),
+          key: [path[node], ...[before.key, after.key].sort(), set].join('~'),
           inner: Math.min(o1 * side, o2 * side),
-          minimum: Math.max(RADIUS[line.type], SMALLEST_RADIUS + Math.max(...before.inner.map(o => o * side), ...after.inner.map(o => o * side)))
+          minimum: middle + Math.max(RADIUS[line.type], SMALLEST_RADIUS + innermost - middle)
         }
       })
     }

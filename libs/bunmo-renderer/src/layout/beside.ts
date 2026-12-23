@@ -16,8 +16,8 @@ export function placeBeside(doc: MapDoc, corridors: Corridors, obstacles: Obstac
   for (const corridor of corridors.list) {
     const { nodes, offsets } = corridor
     const at = nodes.map(id => doc.nodes[id])
-    const users = doc.lines.filter(l => l.id in offsets)
-    const edge = (sign: number) => Math.max(...users.map(l => offsets[l.id] * sign + LINE[l.type].outline / 2))
+    const users = doc.lines.filter(l => corridor.order.includes(l.id))
+    const edge = (segment: number, sign: number) => Math.max(...users.map(l => offsets[segment][l.id] * sign + LINE[l.type].outline / 2))
     let passed = 0
     const stretches = nodes.slice(1).map((id, i) => {
       const length = dist(at[i], at[i + 1])
@@ -27,7 +27,7 @@ export function placeBeside(doc: MapDoc, corridors: Corridors, obstacles: Obstac
         .map(line => ({ line, text: (line.besideText || line.code).trim() }))
         .filter(w => w.text)
         .map(w => ({ ...w, width: textWidth(w.text, 'narrow-bold', BESIDE.size) }))
-      return { a: at[i], b: at[i + 1], length, middle: passed - length / 2, words }
+      return { segment: i, a: at[i], b: at[i + 1], length, middle: passed - length / 2, words }
     }).filter(s => s.words.length)
     const count = Math.max(1, Math.round(passed / BESIDE.every))
     const taken = new Set<typeof stretches[number]>()
@@ -46,7 +46,7 @@ export function placeBeside(doc: MapDoc, corridors: Corridors, obstacles: Obstac
           const height = cap + (rows.length - 1) * BESIDE.leading
           if (width + BESIDE.clear * 2 > s.length) continue
           for (const side of [-1, 1]) {
-            const away = edge(side) + BESIDE.gap + height / 2
+            const away = edge(s.segment, side) + BESIDE.gap + height / 2
             for (const slide of [0, -0.25, 0.25]) {
               if (Math.abs(slide) * s.length + width / 2 + BESIDE.clear > s.length / 2) continue
               const centre = add(add(s.a, forward, s.length * (0.5 + slide)), right(forward), side * away)

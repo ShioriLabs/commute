@@ -49,6 +49,20 @@ describe('automatic labels', () => {
     expect(['ne', 'se', 'nw', 'sw']).toContain(side(placeLabels(doc), at(doc, 10, 10)))
   })
 
+  it('clears lines that pass without stopping', () => {
+    const ids = ['a', 'b', 'c', 'd']
+    const drawn = mapOf(...ids.map((id): [string, 'brt', [number, number][]] => [id, 'brt', [[0, 0], [10, 0], [20, 0]]]))
+    const { doc: stop, id } = addStation(drawn, { x: 500, y: 0 })
+    for (const side of ['n', 's', 'slant-n', 'slant-s'] as const) {
+      const named = updateStation(stop, id, { name: 'Halte', label: side })
+      const rect = (doc: MapDoc) => buildScene(doc).labels.find(l => l.node === id)!.rect.at
+      for (const only of ids) {
+        const doc = { ...named, lines: named.lines.map(l => l.id === only ? l : { ...l, skips: [id] }) }
+        expect(rect(doc).y).toBeCloseTo(rect(named).y)
+      }
+    }
+  })
+
   it('asks a neighbour to move when that frees the only clear spot', () => {
     // Track all round the long name but for the east, where the other name starts out.
     let doc = mapOf(

@@ -102,7 +102,7 @@ export function buildScene(doc: MapDoc): Scene {
   for (const [node, [{ at }]] of spots) {
     const station = doc.nodes[node].station!
     const color = byNode.get(node)?.every(m => m.planned) ? PLANNED.text : INK
-    const label = layoutLabel(station, byNode.get(node) ?? [], at)
+    const label = layoutLabel(station, byNode.get(node) ?? [], at, geometry.passing.get(node))
     if (!label) continue
     names.rect(label.rect)
     layouts.set(node, label)

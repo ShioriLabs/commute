@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  addCorner, addLink, addStation, areaOutline, boxBetween, BRT_MARKER, buildScene, closeOutline, drawArea, drawIcon, drawText, fit, GRID, hitTest, iconRect, INK, isStrip, LINE, LINK_WIDTH,
-  markerRings, moveCorner, moveDecor, moveNode, openRenderer, placeLabels, stationsAlong, toWorld, wheelFactor, WHITE, zoomAt,
+  addCorner, addLink, addStation, areaOutline, boxBetween, BRT_MARKER, buildScene, closeOutline, drawArea, drawIcon, drawText, findCrossings, fit, GRID, hitTest, iconRect, INK, isRail, isStrip, LINE, LINK_WIDTH,
+  markerRings, moveCorner, moveDecor, moveNode, openRenderer, placeLabels, RAIL_MARKER, stationsAlong, toWorld, wheelFactor, WHITE, zoomAt,
   type Area, type Camera, type DecorRef, type DraftPoint, type Hit, type MapDoc, type Point, type Rect, type Renderer, type Scene, type Shape, type Size
 } from '@commute/bunmo-renderer/editor'
 import { dismissSplash } from '../splash'
@@ -10,15 +10,20 @@ import { addDraftPoint, addOutlinePoint, edit, finishDraft, PLACEHOLDER, putBox,
 
 const ACCENT = '#2F7BF6'
 const GLOW = '#A9CBFF'
+const WARNING = '#F59E0B'
 const DRAG_PX = 4
 /** The side panel and its margin, which cover the canvas's right. */
 const PANEL_PX = 348
+/** Close enough to see which dot is meant. */
+const SHOW_ZOOM = 1
 
 export interface CanvasHandle {
   renderer: Renderer | null
   scene: Scene
   fit(): void
   zoom(factor: number): void
+  /** Brings a station to the middle. */
+  show(node: string): void
 }
 
 const snap = (p: Point, step = GRID): Point => ({ x: Math.round(p.x / step) * step, y: Math.round(p.y / step) * step })
@@ -141,6 +146,7 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
   const state = useEditor()
   const doc = shownDoc(state)
   const scene = useMemo(() => buildScene(doc), [doc])
+  const crossings = useMemo(() => findCrossings(doc, scene), [doc, scene])
   const canvas = useRef<HTMLCanvasElement>(null)
   const [renderer, setRenderer] = useState<Renderer | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
@@ -189,6 +195,10 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
 
   const overlay = useMemo(() => {
     const { under, over } = selectionShapes(doc, scene, state)
+    for (const { at, line } of crossings.flatMap(c => c.markers)) {
+      const radius = isRail(line.type) ? RAIL_MARKER.outer : BRT_MARKER.outer
+      over.push({ kind: 'disc', at, radius: radius + 7, inner: radius + 1, color: WARNING })
+    }
     if (tool === 'line') {
       const style = LINE[draft?.line.type ?? state.newType]
       const points = draft ? [...draft.points, ...(hover ? routeTo(draft.points, hover.spot, flipped) : [])] : []
@@ -227,7 +237,7 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
         : drawText({ id: '', ...to, text: PLACEHOLDER[adding.style], style: adding.style, turn: 0 }))
     }
     return { under, over }
-  }, [doc, scene, state, tool, draft, flipped, hover, adding, outline, boxFrom])
+  }, [doc, scene, crossings, state, tool, draft, flipped, hover, adding, outline, boxFrom])
 
   useEffect(() => {
     renderer?.setLayer('ground', scene.shapes.slice(0, scene.ground))
@@ -251,7 +261,12 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
       renderer,
       scene,
       fit: () => setCamera(null),
-      zoom: factor => setCamera(zoomAt(view, size, { x: (size.width - PANEL_PX) / 2, y: size.height / 2 }, factor))
+      zoom: factor => setCamera(zoomAt(view, size, { x: (size.width - PANEL_PX) / 2, y: size.height / 2 }, factor)),
+      show: (node) => {
+        const at = scene.spots.get(node)?.[0].at
+        const zoom = Math.max(view.zoom, SHOW_ZOOM)
+        if (at) setCamera({ x: at.x + PANEL_PX / 2 / zoom, y: at.y, zoom })
+      }
     }
   }, [handleRef, renderer, scene, view, size])
 

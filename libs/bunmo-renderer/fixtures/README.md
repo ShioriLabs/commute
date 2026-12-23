@@ -6,6 +6,7 @@ Maps drawn in bunmo. Open them with Open map file. The tests use them too.
 | --- | --- |
 | `taichung.json` | Railways, the MRT Green line and six trunk bus lines. Lots of shared track and long columns of names. |
 | `taichung-300.json` | Bus routes 300 to 310. Up to 11 lines side by side, with splits close together and one line kept on the grid along the trunk. |
+| `taiwan-boulevard.json` | Every bus on Taiwan Boulevard: 81 routes, up to 37 lines side by side, with stubs where they join and leave. |
 | `kaohsiung.json` | Metro, light rail loop, TRA and HSR, with parks, water, a planned section and a connection area. |
 | `new-york-ace.json` | The A, C and E trains, all in one blue. Branches, a branch off a branch, and express and local trains side by side. Every station has its MTA stop ID as its app ID. |
 | `galactic-railroad.json` | The route in Kenji Miyazawa's *Night on the Galactic Railroad*. Small, and every station has an app ID. |
@@ -13,6 +14,15 @@ Maps drawn in bunmo. Open them with Open map file. The tests use them too.
 Taichung and Kaohsiung are schematic, and not official or complete. Some names are shortened, and Taichung leaves out most bus stops served only on the way back.
 
 On the 300 to 310 map, colours are ours, and side variants of the routes are left out. All 11 routes stop at every former BRT station. The express sections on 309 and 310 are our reading of their stop lists, not an official name.
+
+## Every bus on Taiwan Boulevard
+
+Shows 81 routes between Taichung Station and Wuqi Elementary School, the last stop on the boulevard. Schematic and not official. Colours outside the 300 series are ours, and several are used more than once.
+
+- **Counted:** routes that share at least two stops in a row with the boulevard. Variants are drawn as one route, and the Tunghai campus shuttle is left out.
+- **Stubs** show where a route joins or leaves, not where it goes.
+- **Jianguo Road:** 11 of the routes stop there, but none of them go straight down the boulevard from it. They join elsewhere.
+- **Simplified:** 33's stop at the Taiwan Blvd halte and eastbound detours by Ziyou Road aren't drawn, and 1619 ends at Jianguo-Minzu although it goes on.
 
 ## New York A, C and E
 
@@ -31,7 +41,7 @@ Follows [the Japanese text on Aozora Bunko](https://www.aozora.gr.jp/cards/00008
 
 ## Attribution
 
-- Contains information from [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors, made available under the [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/). It was used for the bus stops on both Taichung maps, and for checking where stations, parks and landmarks are in Kaohsiung.
+- Contains information from [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors, made available under the [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/). It was used for the bus stops on the Taichung maps, for all of the Taiwan Boulevard map, and for checking where stations, parks and landmarks are in Kaohsiung.
 - New York's stops, stopping patterns, stop IDs and line colour come from the [MTA's timetable feed](https://www.mta.info/developers). The MTA hasn't endorsed this map.
 - Station names, numbers and order for Taiwan also come from Wikipedia, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/):
   - Taichung: the Green line, Taichung line, Western Trunk line and Chengzhui line articles, and [List of bus routes in Taichung](https://en.wikipedia.org/wiki/List_of_bus_routes_in_Taichung).

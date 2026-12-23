@@ -1,4 +1,5 @@
 import { segmentKey, type Line, type MapDoc } from '../model/types'
+import { keepStraight } from './lanes'
 import { untangle, type Passes } from './untangle'
 
 /** A run of track used by the same set of lines, with one direction. */
@@ -9,14 +10,14 @@ export interface Corridor {
   /** Line ids, left to right when facing along `nodes`. */
   order: string[]
   anchor: string
-  /** Signed distance from the grid, positive to the right of `nodes`. */
-  offsets: Record<string, number>
+  /** For each segment, how far lines sit from the grid: positive is right of `nodes`. */
+  offsets: Record<string, number>[]
 }
 
 export interface Corridors {
   list: Corridor[]
-  /** By segment key: the corridor, and whether it runs from the key's first node to its second. */
-  bySegment: Map<string, { corridor: Corridor, forward: boolean }>
+  /** By segment key: the corridor, its segment there, and whether it runs from the key's first node to its second. */
+  bySegment: Map<string, { corridor: Corridor, index: number, forward: boolean }>
 }
 
 // Half the room a line takes beside another, measured on the FDTJ sheet:
@@ -115,21 +116,20 @@ export function buildCorridors(doc: MapDoc): Corridors {
   const list: Corridor[] = []
   const bySegment: Corridors['bySegment'] = new Map()
   const strands = chains.map(({ nodes, keys }) => ({ nodes, keys, ...arrange(doc, keys, nodes, linesBySegment.get(keys[0])!) }))
-  untangle(doc, strands, passes)
+  const wishes = untangle(doc, strands, passes)
   strands.forEach(({ nodes, keys, order, anchor }, id) => {
-    const lines = linesBySegment.get(keys[0])!
-    const corridor: Corridor = { id, nodes, order, anchor, offsets: {} }
-    const halfPitch = (lineId: string) => HALF_PITCH[lines.find(l => l.id === lineId)!.type]
-    const at = order.indexOf(anchor)
-    corridor.offsets[anchor] = 0
-    for (let i = at + 1; i < order.length; i++) {
-      corridor.offsets[order[i]] = corridor.offsets[order[i - 1]] + halfPitch(order[i - 1]) + halfPitch(order[i])
-    }
-    for (let i = at - 1; i >= 0; i--) {
-      corridor.offsets[order[i]] = corridor.offsets[order[i + 1]] - halfPitch(order[i + 1]) - halfPitch(order[i])
-    }
+    const corridor: Corridor = { id, nodes, order, anchor, offsets: keys.map(() => ({})) }
     list.push(corridor)
-    keys.forEach((key, i) => bySegment.set(key, { corridor, forward: key.startsWith(`${nodes[i]}|`) }))
+    keys.forEach((key, i) => bySegment.set(key, { corridor, index: i, forward: key.startsWith(`${nodes[i]}|`) }))
+  })
+  const types = new Map(doc.lines.map(l => [l.id, l.type]))
+  const halfPitch = (line: string) => HALF_PITCH[types.get(line)!]
+  keepStraight(doc, { list, bySegment }, strands, wishes, (a, b) => halfPitch(a) + halfPitch(b))
+  // On its own, the line nearest the grid is the one to show as staying on it.
+  strands.forEach(({ fixed }, id) => {
+    const { order, offsets } = list[id]
+    const away = (line: string) => offsets.reduce((sum, o) => sum + Math.abs(o[line]), 0)
+    if (!fixed) list[id].anchor = order.reduce((best, line) => away(line) < away(best) ? line : best, list[id].anchor)
   })
   return { list, bySegment }
 }

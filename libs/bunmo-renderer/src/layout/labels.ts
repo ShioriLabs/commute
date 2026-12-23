@@ -42,8 +42,11 @@ export function labelRows(station: Station, markers: Marker[]): string[] {
   return rows
 }
 
-/** `at` is where the station sits when no line stops there. */
-export function layoutLabel(station: Station, markers: Marker[], at: Point): LabelLayout | null {
+/** Passing lanes this close to the station's own are part of the same bundle. */
+const BUNDLED = 60
+
+/** `at` is where the station sits when no line stops there, and `passing` where lines go past it. */
+export function layoutLabel(station: Station, markers: Marker[], at: Point, passing: Point[] = []): LabelLayout | null {
   const rows = labelRows(station, markers)
   if (!rows.length) return null
   const style = LABEL[markers.some(m => isRail(m.line.type)) ? 'rail' : 'brt']
@@ -60,6 +63,15 @@ export function layoutLabel(station: Station, markers: Marker[], at: Point): Lab
     hull.maxX = Math.max(hull.maxX, c.x + r)
     hull.minY = Math.min(hull.minY, c.y - r)
     hull.maxY = Math.max(hull.maxY, c.y + r)
+  }
+  // Above or below a bundle, the name clears the lines that don't stop as well.
+  const up = station.label === 'n' || station.label === 'slant-n'
+  if (up || station.label === 's' || station.label === 'slant-s') {
+    for (const { x, y } of passing.toSorted((a, b) => up ? b.y - a.y : a.y - b.y)) {
+      if (x < hull.minX - BUNDLED || x > hull.maxX + BUNDLED) continue
+      if (up && y < hull.minY && hull.minY - y < BUNDLED) hull.minY = y - BRT_MARKER.outer
+      if (!up && y > hull.maxY && y - hull.maxY < BUNDLED) hull.maxY = y + BRT_MARKER.outer
+    }
   }
   if (station.label === 'slant-n' || station.label === 'slant-s') {
     // Measured on the sheet: the text's near corner sits just past the marker.

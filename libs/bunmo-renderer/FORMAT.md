@@ -294,6 +294,7 @@ Two engines can draw the same file a little differently, as long as both maps te
 ### What must be the same
 
 - Lines that share a segment are drawn side by side, never on top of each other. If there's a track order, they follow it.
+- Lines stay straight where the track is straight. When others join or leave, they keep their place and leave a gap, instead of stepping sideways. A gap is never wider than one line, and it can close at a bend.
 - Later lines in `lines` go above earlier ones. The exception is `brt` lines, which can go below all trains. Where two lines cross, the upper one is unbroken.
 - A line has a marker at every station where it stops. It has none where it runs through, so passengers can tell the difference.
 - A branch visibly joins its line, and the two share one marker there.

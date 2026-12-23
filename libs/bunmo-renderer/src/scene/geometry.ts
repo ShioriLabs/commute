@@ -24,6 +24,8 @@ export interface MapGeometry {
   loose: { node: string, at: Point }[]
   /** Every station's markers, or its one dot. */
   spots: Map<string, { at: Point, line?: Line }[]>
+  /** Where lines go past stations they don't stop at. */
+  passing: Map<string, Point[]>
   links: { id: string, points: Point[] }[]
 }
 
@@ -39,6 +41,14 @@ export function layoutMap(doc: MapDoc): MapGeometry {
   const spots = new Map<string, { at: Point, line?: Line }[]>(byNode)
   for (const l of loose) spots.set(l.node, [l])
 
+  const passing = new Map<string, Point[]>()
+  doc.lines.forEach((line, i) => {
+    if (!line.skips.length) return
+    for (const { node, at } of lines[i].stops) {
+      if (doc.nodes[node].station && line.skips.includes(node)) (passing.get(node) ?? passing.set(node, []).get(node)!).push(at)
+    }
+  })
+
   const links: MapGeometry['links'] = []
   for (const link of doc.links) {
     const [from, to] = [spots.get(link.a), spots.get(link.b)]
@@ -53,7 +63,7 @@ export function layoutMap(doc: MapDoc): MapGeometry {
       : [best.a, best.b]
     links.push({ id: link.id, points })
   }
-  return { corridors, lines, markers, byNode, loose, spots, links }
+  return { corridors, lines, markers, byNode, loose, spots, passing, links }
 }
 
 /** Lines, bars, markers, icons and free text. Weights say how bad it is to write over each. */
@@ -115,6 +125,8 @@ function placeMarkers(doc: MapDoc, byId: Map<string, LineLayout>): Marker[] {
 
 /** Further away than this, a badge no longer reads as the line's own. */
 const BADGE_REACH = 250
+/** Past the end of the track, more badges than this start another row. */
+const BADGES_ACROSS = 4
 const LEVEL = { x: 1, y: 0 }
 
 export interface PlacedBadge { line: Line, node: string, at: Point, w: number, h: number }
@@ -190,17 +202,24 @@ export function placeBadges(doc: MapDoc, geometry: MapGeometry, names: Obstacles
     const { out: ahead, node } = group[0]
     const gap = 8
     const middle = group.reduce((p, g) => add(p, g.at, 1 / group.length), { x: 0, y: 0 })
-    /** The badges in a row, `push` further out than they need to be. */
+    /** The badges in rows, the first `push` further out than it needs to be. */
     const row = (out: Point, push: number): PlacedBadge[] => {
       const sideways = Math.abs(out.x) > 0.5 ? { x: 0, y: 1 } : { x: 1, y: 0 }
       const extent = (l: Line) => sideways.x ? size(l).w : size(l).h
-      let along = -group.reduce((s, g) => s + extent(g.line) + gap, -gap) / 2
-      return group.toSorted((a, b) => dot(a.at, sideways) - dot(b.at, sideways)).map(({ line }) => {
-        const { w, h } = size(line)
-        const reach = RAIL_MARKER.outer + RAIL_BADGE.gap + (Math.abs(out.x) * w + Math.abs(out.y) * h) / 2 + push
-        const at = add(add(middle, out, reach), sideways, along + extent(line) / 2)
-        along += extent(line) + gap
-        return { line, node, at, w, h }
+      const deep = ({ w, h }: { w: number, h: number }) => Math.abs(out.x) * w + Math.abs(out.y) * h
+      const sorted = group.toSorted((a, b) => dot(a.at, sideways) - dot(b.at, sideways))
+      const rows = Array.from({ length: Math.ceil(sorted.length / BADGES_ACROSS) }, (_, i) => sorted.slice(i * BADGES_ACROSS, (i + 1) * BADGES_ACROSS))
+      let past = RAIL_MARKER.outer + RAIL_BADGE.gap + push
+      return rows.flatMap((badges) => {
+        const start = past
+        past += Math.max(...badges.map(g => deep(size(g.line)))) + gap
+        let along = -badges.reduce((s, g) => s + extent(g.line) + gap, -gap) / 2
+        return badges.map(({ line }) => {
+          const { w, h } = size(line)
+          const at = add(add(middle, out, start + deep({ w, h }) / 2), sideways, along + extent(line) / 2)
+          along += extent(line) + gap
+          return { line, node, at, w, h }
+        })
       })
     }
     const slide = (out: Point, most: number, byTrack: boolean) => {
