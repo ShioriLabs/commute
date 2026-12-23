@@ -1,14 +1,14 @@
-import { layoutLabel } from '../layout/labels'
+import { layoutLabel, type LabelLayout } from '../layout/labels'
 import { placeBeside } from '../layout/beside'
 import { createObstacles, type Rect } from '../layout/obstacles'
 import { cutAtNodes, dashes } from '../layout/sections'
 import type { LineLayout } from '../layout/offsets'
 import { add, dist, dot, sub, unit } from '../layout/path'
 import { familyOf } from '../model/branches'
-import { segmentKey, type Line, type MapDoc, type Point, type TextStyle } from '../model/types'
+import { isRail, segmentKey, type Line, type MapDoc, type Point, type TextStyle } from '../model/types'
 import { areaOutline, drawArea, drawIcon, drawText, layoutMapText } from './decor'
 import { addTrack, layoutMap, placeBadges, type MapGeometry, type Marker } from './geometry'
-import { drawBadge, drawMarker, pale } from './markers'
+import { closedMarker, drawBadge, drawMarker, pale, trackCore } from './markers'
 import { drawSheet } from './sheet'
 import { BAND, BESIDE, EXPRESS, HALO, INK, LINE, LINK_WIDTH, LOOSE_MARKER, PLANNED, WHITE } from './style'
 import { textWidth, type FontName } from './text'
@@ -68,9 +68,10 @@ export function buildScene(doc: MapDoc): Scene {
     }
   }
   for (const marker of markers) if (marker.planned) shapes.push(...drawMarker(marker))
-  for (const type of ['brt', 'rail'] as const) {
+  for (const rail of [false, true]) {
     for (const main of doc.lines) {
-      if (main.type !== type || main.branchOf) continue
+      const { type } = main
+      if (isRail(type) !== rail || main.branchOf) continue
       const family = familyOf(doc, main)
       const solid = family.flatMap(l => runs.get(l.id)!).filter(r => r.style !== 'planned')
       const outline = (points: Point[]) => shapes.push({ kind: 'stroke', points, width: LINE[type].outline, color: WHITE })
@@ -79,7 +80,7 @@ export function buildScene(doc: MapDoc): Scene {
       for (const { points, express } of solid) {
         // Outline then colour, line by line: a crossing line cuts the ones below.
         if (family.length === 1) outline(points)
-        shapes.push({ kind: 'stroke', points, width: LINE[type].width, color: main.color })
+        shapes.push({ kind: 'stroke', points, width: LINE[type].width, color: main.color }, ...trackCore(type, points))
         for (const stretch of express) {
           for (const dash of dashes(stretch, EXPRESS.on, EXPRESS.off)) shapes.push({ kind: 'stroke', points: dash, width: EXPRESS.width, color: WHITE, flat: true })
         }
@@ -89,23 +90,28 @@ export function buildScene(doc: MapDoc): Scene {
 
   for (const { points } of links) shapes.push({ kind: 'stroke', points, width: LINK_WIDTH, color: INK })
   for (const group of byNode.values()) shapes.push(...joinMarkers(group.filter(m => !m.planned)))
-  for (const { at } of loose) shapes.push({ kind: 'disc', at, radius: LOOSE_MARKER.radius, inner: 0, color: LOOSE_MARKER.color })
+  for (const { node, at } of loose) {
+    if (doc.nodes[node].station!.closed) shapes.push(...closedMarker(at, 'rail'))
+    else shapes.push({ kind: 'disc', at, radius: LOOSE_MARKER.radius, inner: 0, color: LOOSE_MARKER.color })
+  }
   for (const marker of markers) if (!marker.planned) shapes.push(...drawMarker(marker))
 
   const labels: Scene['labels'] = []
   const names = createObstacles()
+  const layouts = new Map<string, LabelLayout>()
   for (const [node, [{ at }]] of spots) {
     const station = doc.nodes[node].station!
     const color = byNode.get(node)?.every(m => m.planned) ? PLANNED.text : INK
     const label = layoutLabel(station, byNode.get(node) ?? [], at)
     if (!label) continue
     names.rect(label.rect)
+    layouts.set(node, label)
     labels.push({ node, rect: label.rect })
     for (const row of label.rows) {
       shapes.push({ kind: 'text', at: row.at, text: row.text, font: 'narrow', size: label.size, color, halo: HALO, ...label.angle && { angle: label.angle } })
     }
   }
-  const badges = placeBadges(doc, geometry, names)
+  const badges = placeBadges(doc, geometry, names, layouts)
   for (const badge of badges) shapes.push(...drawBadge(badge))
 
   if (doc.lines.some(l => l.beside)) {
@@ -163,7 +169,7 @@ function joinMarkers(group: Marker[]): Shape[] {
   for (let i = 1; i < across.length; i++) {
     const [a, b] = [across[i - 1], across[i]]
     if (a.line.type === 'brt' && b.line.type === 'brt' && dist(a.at, b.at) <= 24) continue
-    const railOnly = a.line.type === 'rail' && b.line.type === 'rail'
+    const railOnly = isRail(a.line.type) && isRail(b.line.type)
     if (railOnly) {
       // Cut short of the centres so its round ends stay hidden under the discs.
       const d = unit(sub(b.at, a.at))

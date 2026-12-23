@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { ArrowDownIcon, ArrowUpIcon, CaretRightIcon, GitBranchIcon, TrashIcon, XIcon } from '@phosphor-icons/react'
 import {
-  BADGES, buildCorridors, clearTrackOrder, dukuhAtas, familyOf, ICON_LABELS, ICON_NAMES, isLoop, joins, mainId, numberStations, PALETTE, restackArea, restackLine, segmentKey, setBranch, setNumber, setOneWay, setSection, setSkips, setTrackOrder, SIDE_VECTOR, stretchAround,
+  BADGES, buildCorridors, clearTrackOrder, dukuhAtas, familyOf, ICON_LABELS, ICON_NAMES, isLoop, isStrip, joins, mainId, numberStations, PALETTE, restackArea, restackLine, segmentKey, setBranch, setNumber, setOneWay, setSection, setSkips, setTrackOrder, SIDE_VECTOR, stretchAround,
   unpinLabels, updateArea, updateIcon, updateLine, updateStation, updateText,
   type Area, type AreaKind, type Badges, type LabelSide, type Line, type LineType, type MapDoc, type MapIcon, type MapText, type SectionStyle, type Sheet, type TextStyle
 } from '@commute/bunmo-renderer/editor'
@@ -10,7 +10,7 @@ import { MapGlyph } from './icons'
 import { deleteSelection, edit, lineLabel, replaceMap, set, startBranch, useEditor } from './store'
 import { BUTTON, Check, Choice, Field, Fields, FLOATING, Hint, INPUT, PRIMARY, Roundel, Section, SMALL, TEXTAREA } from './ui'
 
-const TYPES: [LineType, string][] = [['rail', 'Rail'], ['brt', 'BRT']]
+const TYPES: [LineType, string][] = [['rail', 'Rail'], ['local', 'Local'], ['highspeed', 'HSR'], ['brt', 'BRT']]
 
 function TrackStyle({ doc, line, segment }: { doc: MapDoc, line: Line, segment?: [string, string] }) {
   const options: ['normal' | SectionStyle, string][] = line.type === 'brt'
@@ -267,6 +267,9 @@ function StationPanel({ doc, id }: { doc: MapDoc, id: string }) {
             />
           </Field>
         </Fields>
+        <div className="px-1">
+          <Check label="Close Station" checked={!!station.closed} onChange={closed => edit(d => updateStation(d, id, { closed }))} />
+        </div>
       </Section>
       <Section title="Label position">
         <div className="flex gap-3">
@@ -351,14 +354,14 @@ function StationPanel({ doc, id }: { doc: MapDoc, id: string }) {
   )
 }
 
-const FILLS: [AreaKind, string][] = [['water', 'Water'], ['park', 'Park'], ['land', 'Land']]
+const FILLS: [AreaKind, string][] = [['water', 'Water'], ['park', 'Park'], ['countryside', 'Countryside'], ['land', 'Land'], ['landmark', 'Landmark area'], ['airport', 'Airport area']]
 const RIVER_WIDTHS: [string, string][] = [['20', 'Thin'], ['40', 'Medium'], ['80', 'Wide']]
 const TEXT_NAMES: Record<TextStyle, string> = { district: 'District name', water: 'Water name', place: 'Place name', note: 'Note' }
 const TURNS: [string, string][] = [['0', 'Level'], ['45', 'Slanted'], ['90', 'Upright']]
 
 function AreaPanel({ doc, area }: { doc: MapDoc, area: Area }) {
   const index = doc.areas.indexOf(area)
-  const title = area.kind === 'river' ? 'River' : area.kind === 'connection' ? 'Connection Area' : 'Area'
+  const title = area.kind === 'river' ? 'River' : area.kind === 'border' ? 'City Border' : area.kind === 'connection' ? 'Connection Area' : 'Area'
   return (
     <>
       <Header title={title} />
@@ -370,7 +373,15 @@ function AreaPanel({ doc, area }: { doc: MapDoc, area: Area }) {
           ? <Hint>For stations close enough to walk between, where you leave one to reach the other</Hint>
           : (
               <>
-                {area.kind !== 'river' && <Choice label="Kind of area" options={FILLS} value={area.kind} onChange={kind => edit(d => updateArea(d, area.id, { kind }))} />}
+                {!isStrip(area.kind) && (
+                  <Fields>
+                    <Field label="Kind">
+                      <select className={`${INPUT} -mx-1`} value={area.kind} onChange={e => edit(d => updateArea(d, area.id, { kind: e.target.value as AreaKind }))}>
+                        {FILLS.map(([kind, name]) => <option key={kind} value={kind}>{name}</option>)}
+                      </select>
+                    </Field>
+                  </Fields>
+                )}
                 <div className="grid grid-cols-2 gap-2">
                   <button type="button" className={BUTTON} disabled={!doc.areas[index + 1]} onClick={() => edit(d => restackArea(d, area.id, 1))}>Bring Forward</button>
                   <button type="button" className={BUTTON} disabled={!doc.areas[index - 1]} onClick={() => edit(d => restackArea(d, area.id, -1))}>Send Back</button>

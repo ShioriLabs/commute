@@ -1,5 +1,5 @@
 import { normalized } from './edit'
-import { AREA_KINDS, BADGES, ICON_NAMES, LABEL_SIDES, SECTION_STYLES, TEXT_STYLES, type Area, type Line, type Link, type MapDoc, type MapIcon, type MapNode, type MapText, type Point, type TrackOrder } from './types'
+import { AREA_KINDS, BADGES, ICON_NAMES, isStrip, LABEL_SIDES, LINE_TYPES, SECTION_STYLES, TEXT_STYLES, type Area, type Line, type Link, type MapDoc, type MapIcon, type MapNode, type MapText, type Point, type TrackOrder } from './types'
 
 type Raw = Record<string, unknown>
 
@@ -49,7 +49,8 @@ export function parseMap(raw: unknown): MapDoc {
         label: LABEL_SIDES.find(s => s === (n.station as Raw).label) ?? 'e',
         // Older files didn't say. Leave their labels where they were.
         pinned: n.station.pinned !== false,
-        ...typeof n.station.ref === 'string' && n.station.ref && { ref: n.station.ref }
+        ...typeof n.station.ref === 'string' && n.station.ref && { ref: n.station.ref },
+        ...n.station.closed === true && { closed: true }
       }
     }
     nodes[id] = node
@@ -65,7 +66,7 @@ export function parseMap(raw: unknown): MapDoc {
       code: str(l.code, `line ${i + 1}`),
       name: str(l.name, `line ${i + 1}`),
       color,
-      type: l.type === 'brt' ? 'brt' : 'rail',
+      type: LINE_TYPES.find(t => t === l.type) ?? 'rail',
       path: l.path as string[],
       numbers: isObject(l.numbers)
         ? Object.fromEntries(Object.entries(l.numbers).filter((e): e is [string, string] => known(e[0]) && typeof e[1] === 'string'))
@@ -107,7 +108,7 @@ export function parseMap(raw: unknown): MapDoc {
   }
   const areas = list(raw.areas, 'area', (a, name): Area => {
     const kind = AREA_KINDS.find(k => k === a.kind) ?? fail(name)
-    if (!Array.isArray(a.points) || a.points.length < (kind === 'river' ? 2 : 3)) fail(name)
+    if (!Array.isArray(a.points) || a.points.length < (isStrip(kind) ? 2 : 3)) fail(name)
     return {
       id: str(a.id, name),
       kind,

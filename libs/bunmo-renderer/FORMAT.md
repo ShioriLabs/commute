@@ -105,6 +105,7 @@ A node is a point that lines run through. With a `station` field it's a station,
 | `label` | string | `"e"` | Where the name goes. The values are listed below. |
 | `pinned` | boolean | `true` | `true` means a person chose the `label` position. When it's `false`, an editor can move the name. |
 | `ref` | string | none | The ID of this station in the app that shows the map. The format itself doesn't use it. It can't be empty. |
+| `closed` | boolean | `false` | Whether the station is closed, so every line passes without stopping. |
 
 The values of `label` are:
 
@@ -113,6 +114,8 @@ The values of `label` are:
 - `slant-s` slants the same way, but the name ends just below the station.
 
 A station doesn't have to be on a line.
+
+Use `closed` when passengers would expect a stop, but there isn't one. For a line that just runs through, such as an express, use the line's `skips`.
 
 ### Line
 
@@ -123,7 +126,7 @@ A station doesn't have to be on a line.
 | `name` | string | **required** | The name of the line. |
 | `color` | string | **required** | A `#` and six hex digits. |
 | `path` | list of node IDs | **required** | The nodes the line runs through, in order. There must be at least two. A loop ends with the same node it starts with. |
-| `type` | string | `"rail"` | `rail` or `brt` (bus rapid transit). |
+| `type` | string | `"rail"` | What runs on it. The values are listed below. |
 | `numbers` | object | `{}` | Each key is a node ID. Each value is the number this line gives that station. It's a string, so `"01"` keeps its zero. |
 | `skips` | list of node IDs | `[]` | Stations the line runs through without stopping. |
 | `badges` | string | `"both"` | Which ends of the line show its code: `both`, `start`, `end` or `none`. The start is the first node in `path`. |
@@ -132,6 +135,13 @@ A station doesn't have to be on a line.
 | `beside` | boolean | `false` | Whether to repeat the line's code beside the track. |
 | `besideText` | string | `""` | Text to write beside the track instead of the code. If it's empty, the code is used. |
 | `branchOf` | line ID | none | The main line, if this line is a branch. See [Branches](#branches). |
+
+The values of `type` are:
+
+- `rail`, for the trains the map is about, such as commuter rail, metro and light rail.
+- `local`, for other local trains that connect to them, often running off the map.
+- `highspeed`, for high-speed trains.
+- `brt`, for bus rapid transit.
 
 #### Branches
 
@@ -179,13 +189,23 @@ A track order applies to the whole stretch of connected segments that the same l
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
 | `id` | ID | **required** | The ID of the area. |
-| `kind` | string | **required** | `water`, `park`, `land`, `river` or `connection`. |
-| `points` | list of `{ x, y }` | **required** | The corners in order, at least three. Don't repeat the first one at the end. |
+| `kind` | string | **required** | What the area is. The values are listed below. |
+| `points` | list of `{ x, y }` | **required** | The corners in order, at least three. Don't repeat the first one at the end, except on a `river` or `border`. |
 | `width` | number, minimum 1 | `40` | The width of a `river`. Other areas ignore it. |
 
-A `river` works differently: its points run along the middle of the water, and two are enough.
+The values of `kind` are:
 
-A `connection` area marks a place where passengers change by leaving one station and walking to another.
+- `water`, for seas and lakes.
+- `park`, for parks in the city.
+- `countryside`, for the green around it.
+- `land`, for land outside the area the map is about.
+- `landmark`, for the grounds of something worth pointing out, such as an old town.
+- `airport`, for airport grounds.
+- `river`, for rivers and canals.
+- `border`, for the edge of a city or region.
+- `connection`, for a place where passengers change by leaving one station and walking to another.
+
+A `river` or `border` is a line, so its points run along its middle, and two are enough. To make it a closed ring, repeat the first point at the end. A ring needs at least four points, counting the repeated one.
 
 ### Text
 
@@ -274,13 +294,15 @@ Two engines can draw the same file a little differently, as long as both maps te
 ### What must be the same
 
 - Lines that share a segment are drawn side by side, never on top of each other. If there's a track order, they follow it.
-- Among lines of the same type, later ones in `lines` go above earlier ones. Where two lines cross, the upper one is unbroken.
+- Later lines in `lines` go above earlier ones. The exception is `brt` lines, which can go below all trains. Where two lines cross, the upper one is unbroken.
 - A line has a marker at every station where it stops. It has none where it runs through, so passengers can tell the difference.
 - A branch visibly joins its line, and the two share one marker there.
 - `planned` track looks different from track in service, and so do stations that only have planned track.
 - `express` track looks different from ordinary track.
-- One-way stops on `brt` lines show their direction. On `rail` lines, this is optional.
+- The four line types look different from each other.
+- One-way stops on `brt` lines show their direction. On trains, this is optional.
 - A link is drawn between its two stations, and looks different from a `connection` area.
+- A `closed` station looks different from an open one, on every line that passes it.
 - Stations where no line stops are still shown.
 - Station names go where `label` says, whether or not they're `pinned`.
 
@@ -301,7 +323,7 @@ This is the order bunmo draws in, from bottom to top:
 1. Areas, with the `connection` ones last
 2. Texts in the `district` and `water` styles
 3. Planned track, then planned stations
-4. `brt` lines, then `rail` lines
+4. `brt` lines, then all trains
 5. Links
 6. Stations
 7. Station names, badges, and codes beside the track
@@ -326,7 +348,10 @@ If you want your engine to look like bunmo, these are the values to use. They're
 | Text size of a station name | 50 | 39 |
 | Distance between the rows of a station name | 46 | 36 |
 
-- **Mixed types:** a `rail` line and a `brt` line next to each other are 31.25 apart.
+- **Local trains:** 20 wide, or 28 with the white outline. The marker is a rounded square, 43 across with a ring of 4.
+- **High-speed trains:** also 20 and 28 wide. The track is `#B0B4B5`, with dashes in `#EEF0EE` inside it: 13 wide, 50 long, with gaps of 10. The marker is an empty `#1B1B1B` ring, 41 across.
+- **Everything else on trains** is the same as `rail`, such as names and spacing.
+- **Mixed types:** a train and a `brt` line next to each other are 31.25 apart.
 - **Bends:** neighboring lines curve around the same center, so the space between them stays even. The radius shrinks where the track is too short for it.
 - **Links:** 27 wide, in `#1B1B1B`.
 - **Planned track:** dashes of 40 with gaps of 10, in the line's color at 18% on white.
@@ -335,7 +360,9 @@ If you want your engine to look like bunmo, these are the values to use. They're
 - **Station numbers on `brt` lines:** the marker is an empty ring, and the code and number go before the name, as in "1-10 Tosari".
 - **One-way stops:** a triangle that points in the direction where the line stops.
 - **Fonts:** PT Sans, with PT Sans Narrow for station names.
-- **Areas:** `#C2C6D5` for water and rivers, `#F2FAE8` for parks and `#F6F7F5` for land.
+- **Closed stations:** a grey ring in `#888A8A`, 41.2 across, around a cross in `#E51F30`. On `brt` lines it's 80% of that size.
+- **Areas:** `#C2C6D5` for water and rivers, `#C9E9A7` for parks, `#F2FAE8` for countryside, `#F6F7F5` for land, `#CFC6AE` for landmarks and `#DDDEDB` for airports.
+- **Borders:** 22.7 wide, in `#C8CBCB`.
 
 Everything else is in [`src/scene/style.ts`](src/scene/style.ts).
 

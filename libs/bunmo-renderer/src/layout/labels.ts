@@ -1,4 +1,4 @@
-import type { LabelSide, Point, Station } from '../model/types'
+import { isRail, type LabelSide, type Point, type Station } from '../model/types'
 import type { Marker } from '../scene/geometry'
 import { BRT_MARKER, LABEL, LOOSE_MARKER, RAIL_MARKER } from '../scene/style'
 import { CAP_HEIGHT, textWidth } from '../scene/text'
@@ -46,14 +46,14 @@ export function labelRows(station: Station, markers: Marker[]): string[] {
 export function layoutLabel(station: Station, markers: Marker[], at: Point): LabelLayout | null {
   const rows = labelRows(station, markers)
   if (!rows.length) return null
-  const style = LABEL[markers.some(m => m.line.type === 'rail') ? 'rail' : 'brt']
+  const style = LABEL[markers.some(m => isRail(m.line.type)) ? 'rail' : 'brt']
   const widths = rows.map(r => textWidth(r, 'narrow', style.size))
   const width = Math.max(...widths)
   const cap = style.size * CAP_HEIGHT
   const height = cap + (rows.length - 1) * style.leading
 
   const hull = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity }
-  const discs = markers.map(m => ({ at: m.at, r: m.line.type === 'rail' ? RAIL_MARKER.outer : BRT_MARKER.outer }))
+  const discs = markers.map(m => ({ at: m.at, r: isRail(m.line.type) ? RAIL_MARKER.outer : BRT_MARKER.outer }))
   if (!discs.length) discs.push({ at, r: LOOSE_MARKER.radius })
   for (const { at: c, r } of discs) {
     hull.minX = Math.min(hull.minX, c.x - r)

@@ -7,18 +7,18 @@ only (`pnpm dev`, port 5175); not deployed. The renderer is its own library,
 
 ## What v1 does
 
-- Draw lines on a 45/90 grid, rail or BRT. Lines drawn over each other share the
+- Draw lines on a 45/90 grid: rail, local trains, high-speed rail or BRT. Lines drawn over each other share the
   track and stay parallel through bends, joins and loops. The order side by side
   can be set per stretch.
 - Two ways to draw: click stations as you go (Shift+click for a bend), or place
   stations first and draw through them. A station with no line is a grey dot, also
   in exports.
-- Stations, numbers, automatic labels (eight sides and two slants, until pinned), line badges, interchange bars.
+- Stations, numbers, automatic labels (eight sides and two slants, until pinned), line badges beside the name, interchange bars.
 - Branches (Bogor and Nambo): several ends under one code, colour and legend row,
   sharing one dot where they split.
 - Express and planned track per stretch, one-way stops, and line codes repeated
   beside the track.
-- Water, parks, land, rivers, hatched connection areas, four text styles and twelve
+- Water, parks, countryside, land, landmark and airport grounds, rivers, city borders, closed stations, hatched connection areas, four text styles and twelve
   landmark icons.
 - Undo/redo, autosave in the browser, save and open as `.bunmofile` (JSON).
 - PNG export at 1x, 2x and 4x.
@@ -55,7 +55,9 @@ edition before relying on them.
 
 | Element | Spec |
 |---|---|
-| Rail line | 25 wide; the high-speed corridor is 20 |
+| Rail line | 25 wide |
+| Local train | 20 wide, no outline; station a rounded square 43 across, ring 4 |
+| High-speed rail (Whoosh) | `#B0B4B5` 20 wide, `#EEF0EE` dashes 13 wide inside, 50 on and 10 off; station a plain black ring 41 across |
 | BRT corridor | 15 wide |
 | White outline | rail 34 (the cyan C-line 32), BRT 20; drawn as outline+line PAIRS in document order, so a crossing line's outline cuts the lines under it |
 | Rail station marker | 44 coloured disc under a 40 white disc |
@@ -68,7 +70,8 @@ edition before relying on them.
 | Planned lines | no outline, 40 on and 10 off, the colour at 18% on white; markers in the same tint with grey text |
 | One-way stop | rounded triangle 25 x 28 with a 4 wide ring, pointing the way it stops |
 | Line codes beside track | Narrow Bold 34, in the line's colour, turned with the track |
-| Areas | water `#C2C6D5`, park `#F2FAE8`, land `#F6F7F5` |
+| Areas | water `#C2C6D5`, park `#C9E9A7`, countryside `#F2FAE8`, land `#F6F7F5`, landmark `#CFC6AE`, airport `#DDDEDB`; city border 22.7 wide in `#C8CBCB` |
+| Closed station | `#888A8A` ring, 41 across, around a `#E51F30` cross (Gambir) |
 | Connection area | border 19 wide: two 5 wide `#B3B4B3` lines with white between; `#E2E3E2` stripes at 45 degrees, 13.5 wide every 23; corner radius ~45 |
 | District names | PT Sans Italic 74, leading 75, `#9C9EA0`, no halo |
 | Notes and water names | PT Sans Bold Italic, `#B3B4B3` at 30 and `#3A77C4` at 60 |
@@ -94,14 +97,20 @@ edition before relying on them.
 
 Found while drawing Taichung, Kaohsiung and New York:
 
-- A stronger green for parks. The current one matches the integration map, but
-  small parks are easy to miss when zoomed out.
 - Badges anywhere on a line. They only go at the ends, so loops never get one.
 - One-way stops on rail. Only BRT has them, so New York's Aqueduct Racetrack needed
   a note.
 - Keeping one line on the grid along a whole trunk automatically. Each stretch picks
   its own now, so wide trunks shift sideways unless you set it by hand.
 - A plain bus type, or a way to rename "BRT" in the legend.
+
+Missing next to the 2026-12 integration map, most useful first:
+
+- Landmark drawings, and KAI and HSR versions of the train icon.
+- Smaller text within a station name, for sponsors and old names.
+- Free angles, for the airport Skytrain.
+- On the sheet: grid references, both ends of each line, a compass, logos, credits,
+  a QR code and a second language.
 
 Before Commute's `/map` can use the renderer:
 

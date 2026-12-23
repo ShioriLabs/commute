@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  addCorner, addLink, addStation, areaOutline, boxBetween, BRT_MARKER, buildScene, closeOutline, drawArea, drawIcon, drawText, fit, GRID, hitTest, iconRect, INK, LINE, LINK_WIDTH,
+  addCorner, addLink, addStation, areaOutline, boxBetween, BRT_MARKER, buildScene, closeOutline, drawArea, drawIcon, drawText, fit, GRID, hitTest, iconRect, INK, isStrip, LINE, LINK_WIDTH,
   markerRings, moveCorner, moveDecor, moveNode, openRenderer, placeLabels, stationsAlong, toWorld, wheelFactor, WHITE, zoomAt,
   type Area, type Camera, type DecorRef, type DraftPoint, type Hit, type MapDoc, type Point, type Rect, type Renderer, type Scene, type Shape, type Size
 } from '@commute/bunmo-renderer/editor'
@@ -29,7 +29,7 @@ const FINE = GRID / 2
 function areaHandles({ kind, points }: Area): { at: Point, corner: number, middle: boolean }[] {
   const corners = points.map((at, corner) => ({ at, corner, middle: false }))
   if (kind === 'connection') return corners
-  const sides = kind === 'river' ? points.slice(1) : points
+  const sides = isStrip(kind) ? points.slice(1) : points
   return [...corners, ...sides.map((_, i) => {
     const [a, b] = [points[i], points[(i + 1) % points.length]]
     return { at: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, corner: i, middle: true }
@@ -87,7 +87,7 @@ function selectionShapes(doc: MapDoc, scene: Scene, state: EditorState): { under
   } else if (selection?.kind === 'area') {
     const area = doc.areas.find(a => a.id === selection.id)
     if (area) {
-      const points = area.kind === 'river' ? area.points : [...area.points, area.points[0]]
+      const points = isStrip(area.kind) ? area.points : [...area.points, area.points[0]]
       over.push({ kind: 'stroke', points, width: 3, color: ACCENT })
       for (const { at, corner, middle } of areaHandles(area)) {
         if (middle) over.push({ kind: 'disc', at, radius: 6, inner: 0, color: ACCENT })
@@ -213,7 +213,7 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
     } else if (adding?.kind === 'area') {
       const to = hover && snap(hover.p)
       const points = outline ? [...outline, ...(to ? routeTo(outline, to, flipped) : [])] : []
-      if (points.length > 2 && adding.area !== 'river') {
+      if (points.length > 2 && !isStrip(adding.area)) {
         const closed = closeOutline(points)
         over.push({ kind: 'stroke', points: [...closed, closed[0]], width: 2, color: GLOW })
       }

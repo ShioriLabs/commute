@@ -161,6 +161,10 @@
           "type": "string",
           "minLength": 1,
           "description": "The station's ID in the app that shows the map."
+        },
+        "closed": {
+          "type": "boolean",
+          "description": "Every line passes without stopping."
         }
       }
     },
@@ -190,6 +194,8 @@
         "type": {
           "enum": [
             "rail",
+            "local",
+            "highspeed",
             "brt"
           ],
           "default": "rail"
@@ -324,8 +330,12 @@
           "enum": [
             "water",
             "park",
+            "countryside",
             "land",
+            "landmark",
+            "airport",
             "river",
+            "border",
             "connection"
           ]
         },
@@ -346,7 +356,10 @@
       "if": {
         "properties": {
           "kind": {
-            "const": "river"
+            "enum": [
+              "river",
+              "border"
+            ]
           }
         }
       },

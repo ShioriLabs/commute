@@ -7,6 +7,8 @@ export const WHITE = '#FFFFFF'
 
 export const LINE: Record<LineType, { width: number, outline: number }> = {
   rail: { width: 25, outline: 34 },
+  local: { width: 20, outline: 28 },
+  highspeed: { width: 20, outline: 28 },
   brt: { width: 15, outline: 20 }
 }
 
@@ -17,11 +19,19 @@ export const EXPRESS = { on: 11.5, off: 11.5, width: 4 }
 /** Line codes along the track; `every` is how far apart they repeat, `clear` the room kept at each end. */
 export const BESIDE = { size: 34, leading: 30, gap: 5, every: 1100, clear: 28 }
 
+/** The dashes inside high-speed track. */
+export const HIGHSPEED = { width: 13, on: 50, off: 10, color: '#EEF0EE' }
+
 export const RAIL_MARKER = { outer: 22, inner: 18 }
+/** A rounded square; `half` is its size without the rounding. */
+export const LOCAL_MARKER = { half: 11.5, outer: 10, inner: 6 }
+export const HIGHSPEED_MARKER = { outer: 20.5, inner: 15.5 }
 export const BRT_MARKER = { outer: 13.4, inner: 8.9 }
 
 /** One-way stop, from flat back to tip. */
 export const ARROW_MARKER = { width: 25, length: 28, ring: 4 }
+/** A closed station: a grey ring around a cross. `brt` is its scale there. */
+export const CLOSED_MARKER = { brt: 0.8, outer: 20.6, inner: 14.8, arm: 14.6, stroke: 6, ring: '#888A8A', cross: '#E51F30' }
 /** A station no line stops at yet. */
 export const LOOSE_MARKER = { radius: 12, color: '#8A9094' }
 
@@ -32,7 +42,7 @@ export const BAND = { width: 38, color: '#8A9094' }
 
 export const MARKER_TEXT = { code: 12.5, number: 18.5, widest: 28, codeUp: 3.8, numberDown: 11.8 }
 
-export const LABEL: Record<LineType, { size: number, leading: number, gap: number }> = {
+export const LABEL: Record<'rail' | 'brt', { size: number, leading: number, gap: number }> = {
   rail: { size: 50, leading: 46, gap: 9 },
   brt: { size: 39, leading: 36, gap: 10 }
 }
@@ -41,9 +51,14 @@ export const HALO = 4.5
 export const AREA_COLOR: Record<Exclude<AreaKind, 'connection'>, string> = {
   water: '#C2C6D5',
   river: '#C2C6D5',
-  park: '#F2FAE8',
-  land: '#F6F7F5'
+  park: '#C9E9A7',
+  countryside: '#F2FAE8',
+  land: '#F6F7F5',
+  landmark: '#CFC6AE',
+  airport: '#DDDEDB',
+  border: '#C8CBCB'
 }
+export const BORDER_WIDTH = 22.7
 export const AREA_RADIUS = 60
 /** Double border over diagonal stripes; `every` is measured across them. */
 export const CONNECTION = { border: 19, line: 5, color: '#B3B4B3', stripe: '#E2E3E2', width: 13.5, every: 23, radius: 45 }

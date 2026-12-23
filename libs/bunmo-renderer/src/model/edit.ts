@@ -1,5 +1,5 @@
 import { familyOf, joins, mainId, tieBranches } from './branches'
-import { isLoop, newId, segmentKey, type LabelSide, type Line, type Link, type MapDoc, type NewLine, type Point, type SectionStyle, type Station, type TrackOrder } from './types'
+import { isLoop, isRail, newId, segmentKey, type LabelSide, type Line, type Link, type MapDoc, type NewLine, type Point, type SectionStyle, type Station, type TrackOrder } from './types'
 
 const EPS = 1e-6
 
@@ -346,7 +346,7 @@ export function updateLine(doc: MapDoc, id: string, change: Partial<Pick<Line, '
       if (mainId(l) !== mainId(line)) return l
       const next = l.id === id ? { ...l, ...change } : { ...l, code, color, type }
       // Express track and one-way stops are only drawn for BRT.
-      if (next.type === 'rail' && l.type === 'brt') {
+      if (isRail(next.type) && !isRail(l.type)) {
         next.sections = Object.fromEntries(Object.entries(l.sections).filter(([, style]) => style !== 'express'))
         next.oneWay = {}
       }
@@ -388,11 +388,14 @@ export function setBranch(doc: MapDoc, id: string, of: string | null): MapDoc {
   return normalize(next)
 }
 
-export function updateStation(doc: MapDoc, id: string, change: { name?: string, label?: LabelSide, ref?: string }): MapDoc {
+export function updateStation(doc: MapDoc, id: string, change: { name?: string, label?: LabelSide, ref?: string, closed?: boolean }): MapDoc {
   const node = doc.nodes[id]
   if (!node?.station) return doc
-  const station = { ...node.station, ...change, pinned: node.station.pinned || change.label !== undefined }
+  const { closed = node.station.closed, ...rest } = change
+  const station: Station = { ...node.station, ...rest, pinned: node.station.pinned || change.label !== undefined }
   if (!station.ref) delete station.ref
+  if (closed) station.closed = true
+  else delete station.closed
   return { ...doc, nodes: { ...doc.nodes, [id]: { ...node, station } } }
 }
 
@@ -465,7 +468,7 @@ export function numberStations(doc: MapDoc, lineId: string, reverse = false): Ma
   const stations = [...new Set(line.path)].filter(id => doc.nodes[id].station && !line.skips.includes(id) && !joins(doc, line, id))
   if (reverse) stations.reverse()
   const numbers = Object.fromEntries(stations.map((id, i) =>
-    [id, line.type === 'rail' ? String(i + 1).padStart(2, '0') : String(i + 1)]))
+    [id, isRail(line.type) ? String(i + 1).padStart(2, '0') : String(i + 1)]))
   return { ...doc, lines: doc.lines.map(l => l.id === lineId ? { ...l, numbers } : l) }
 }
 

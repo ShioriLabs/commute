@@ -60,11 +60,11 @@ function adding({ adding, outline }: EditorState, { pointer, boxing }: PointerSt
   if (adding?.kind === 'icon') return [[['click'], 'Place Icon'], PAN, LEAVE]
   if (adding?.kind === 'text') return [[['click'], 'Place Text'], PAN, LEAVE]
   if (adding?.area === 'connection') return boxing ? [[['release'], 'Finish Box']] : [[['drag'], 'Draw Box Around Stations'], PAN, LEAVE]
-  const river = adding?.area === 'river'
-  if (!outline) return [[['click'], river ? 'Start River' : 'Start Area'], PAN, LEAVE]
+  const name = adding?.area === 'river' ? 'River' : adding?.area === 'border' ? 'Border' : null
+  if (!outline) return [[['click'], `Start ${name ?? 'Area'}`], PAN, LEAVE]
   const spot = pointer?.spot
-  const closes = spot && (samePlace(outline[outline.length - 1], spot) || (!river && samePlace(outline[0], spot)))
-  return [[['click'], closes ? 'Finish' : river ? 'Extend River' : 'Add Corner'], ...DRAWING]
+  const closes = spot && (samePlace(outline[outline.length - 1], spot) || samePlace(outline[0], spot))
+  return [[['click'], closes ? 'Finish' : name ? `Extend ${name}` : 'Add Corner'], ...DRAWING]
 }
 
 const KINDS: Record<Selection['kind'], string> = { node: 'Station', line: 'Line', link: 'Link', area: 'Area', text: 'Text', icon: 'Icon' }

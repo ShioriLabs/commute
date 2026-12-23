@@ -1,8 +1,9 @@
 import { add, sub } from '../layout/path'
-import type { Point } from '../model/types'
+import { dashes } from '../layout/sections'
+import { isRail, type LineType, type Point } from '../model/types'
 import type { Shape } from './build-scene'
 import { plannedAt, type Marker, type PlacedBadge } from './geometry'
-import { ARROW_MARKER, BRT_BADGE, BRT_MARKER, INK, MARKER_TEXT, PLANNED, RAIL_BADGE, RAIL_MARKER, WHITE } from './style'
+import { ARROW_MARKER, BRT_BADGE, BRT_MARKER, CLOSED_MARKER, HIGHSPEED, HIGHSPEED_MARKER, INK, LOCAL_MARKER, MARKER_TEXT, PLANNED, RAIL_BADGE, RAIL_MARKER, WHITE } from './style'
 import { CAP_HEIGHT, textWidth, type FontName } from './text'
 
 /** The colour as it looks when faded on white. */
@@ -31,7 +32,21 @@ export function arrowMarker(at: Point, forward: Point, color: string): Shape[] {
   ]
 }
 
-export function drawMarker({ line, node, at, direction, planned }: Marker): Shape[] {
+export function closedMarker(at: Point, type: LineType): Shape[] {
+  const { brt, outer, inner, arm, stroke, ring, cross } = CLOSED_MARKER
+  const k = type === 'brt' ? brt : 1
+  const reach = arm * k * Math.SQRT1_2
+  return [
+    { kind: 'disc', at, radius: outer * k, inner: 0, color: ring },
+    { kind: 'disc', at, radius: inner * k, inner: 0, color: WHITE },
+    ...[1, -1].map((s): Shape => ({
+      kind: 'stroke', points: [add(at, { x: -reach, y: -reach * s }), add(at, { x: reach, y: reach * s })], width: stroke * k, color: cross, flat: true
+    }))
+  ]
+}
+
+export function drawMarker({ line, node, at, direction, planned, closed }: Marker): Shape[] {
+  if (closed) return closedMarker(at, line.type)
   const ink = planned ? PLANNED.text : INK
   if (line.type === 'brt') {
     const ring = planned ? PLANNED.ring : INK
@@ -42,11 +57,24 @@ export function drawMarker({ line, node, at, direction, planned }: Marker): Shap
       { kind: 'disc', at, radius: BRT_MARKER.inner, inner: 0, color: WHITE }
     ]
   }
-  const shapes: Shape[] = [
-    { kind: 'disc', at, radius: RAIL_MARKER.outer, inner: 0, color: planned ? pale(line.color) : line.color },
-    { kind: 'disc', at, radius: RAIL_MARKER.inner, inner: 0, color: WHITE }
-  ]
   const number = line.numbers[node]
+  const color = planned ? pale(line.color) : line.color
+  if (line.type === 'highspeed' && !number) {
+    return [
+      { kind: 'disc', at, radius: HIGHSPEED_MARKER.outer, inner: 0, color: planned ? PLANNED.ring : INK },
+      { kind: 'disc', at, radius: HIGHSPEED_MARKER.inner, inner: 0, color: WHITE }
+    ]
+  }
+  const square = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([x, y]) => add(at, { x, y }, LOCAL_MARKER.half))
+  const shapes: Shape[] = line.type === 'local'
+    ? [
+        { kind: 'fill', points: square, radius: LOCAL_MARKER.outer, color },
+        { kind: 'fill', points: square, radius: LOCAL_MARKER.inner, color: WHITE }
+      ]
+    : [
+        { kind: 'disc', at, radius: RAIL_MARKER.outer, inner: 0, color },
+        { kind: 'disc', at, radius: RAIL_MARKER.inner, inner: 0, color: WHITE }
+      ]
   const fit = (text: string) => Math.min(MARKER_TEXT.number, MARKER_TEXT.number * MARKER_TEXT.widest / textWidth(text, 'narrow-bold', MARKER_TEXT.number))
   if (number) {
     if (line.code) shapes.push(centred(line.code, { x: at.x, y: at.y - MARKER_TEXT.codeUp }, 'narrow-bold', MARKER_TEXT.code, ink))
@@ -60,7 +88,7 @@ export function drawMarker({ line, node, at, direction, planned }: Marker): Shap
 export function drawBadge({ line, node, at: c, w, h }: PlacedBadge): Shape[] {
   const planned = plannedAt(line, node)
   const color = planned ? pale(line.color) : line.color
-  if (line.type === 'rail') {
+  if (isRail(line.type)) {
     const short = line.code.length < 2
     let text = short ? RAIL_BADGE.text : RAIL_BADGE.narrowText
     const font = short ? 'bold' : 'narrow-bold'
@@ -82,4 +110,11 @@ export function drawBadge({ line, node, at: c, w, h }: PlacedBadge): Shape[] {
 export function textOn(color: string): string {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16))
   return 0.299 * r + 0.587 * g + 0.114 * b > 186 ? INK : WHITE
+}
+
+/** What goes over a line's own colour: the dashes inside high-speed track. */
+export function trackCore(type: LineType, points: Point[]): Shape[] {
+  if (type !== 'highspeed') return []
+  const { width, on, off, color } = HIGHSPEED
+  return dashes(points, on, off).map(dash => ({ kind: 'stroke', points: dash, width, color, flat: true }))
 }

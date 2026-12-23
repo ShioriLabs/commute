@@ -34,6 +34,20 @@ describe('areas', () => {
     expect(deleteCorner(doc, id, 0).areas).toHaveLength(0)
   })
 
+  it('keeps a ring closed while its corners move and go', () => {
+    const { doc, id } = addArea(emptyMap(), { kind: 'border', points: [...square, square[0]] })
+    const points = (d: MapDoc) => d.areas[0].points
+    const moved = points(moveCorner(doc, id, 0, { x: -50, y: 0 }))
+    expect([moved[0], moved[4]]).toEqual([{ x: -50, y: 0 }, { x: -50, y: 0 }])
+    const less = deleteCorner(doc, id, 4)
+    expect(points(less)).toEqual([square[1], square[2], square[3], square[1]])
+    expect(deleteCorner(less, id, 1).areas).toHaveLength(0)
+    expect(parseMap(JSON.parse(JSON.stringify(doc)))).toEqual(doc)
+    const scene = buildScene(doc)
+    expect(hitTest(doc, scene, { x: 200, y: 5 }, 0)).toEqual({ kind: 'area', id })
+    expect(hitTest(doc, scene, { x: 200, y: 200 }, 0)).toBeNull()
+  })
+
   it('is hit inside only, below everything else', () => {
     const dent = [{ x: 0, y: 0 }, { x: 600, y: 0 }, { x: 600, y: 600 }, { x: 300, y: 200 }, { x: 0, y: 600 }]
     const { doc, id } = addArea(mapOf(['a', 'rail', [[0, 2], [12, 2]]]), { kind: 'park', points: dent })

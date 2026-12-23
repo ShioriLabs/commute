@@ -1,6 +1,10 @@
 export const GRID = 50
 
-export type LineType = 'rail' | 'brt'
+/** `local` and `highspeed` are trains outside the main network. */
+export const LINE_TYPES = ['rail', 'local', 'highspeed', 'brt'] as const
+export type LineType = typeof LINE_TYPES[number]
+/** Every kind of train. They share sizes, labels and layering. */
+export const isRail = (type: LineType) => type !== 'brt'
 
 /** The slanted ones rise at 45 degrees, from above the station or up to below it. */
 export const LABEL_SIDES = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw', 'slant-n', 'slant-s'] as const
@@ -13,6 +17,8 @@ export interface Station {
   pinned: boolean
   /** This station's ID in the app that shows the map. */
   ref?: string
+  /** Trains or buses pass without stopping, on every line. */
+  closed?: true
 }
 
 /** A grid point lines run through: a plain bend, or a station. */
@@ -73,14 +79,17 @@ export interface TrackOrder {
 }
 
 /** `connection` marks a change made outside the stations, as a hatched box. */
-export const AREA_KINDS = ['water', 'park', 'land', 'river', 'connection'] as const
+export const AREA_KINDS = ['water', 'park', 'countryside', 'land', 'landmark', 'airport', 'river', 'border', 'connection'] as const
 export type AreaKind = typeof AREA_KINDS[number]
+
+/** Drawn along their points instead of filled. They form a ring when the last point repeats the first. */
+export const isStrip = (kind: AreaKind) => kind === 'river' || kind === 'border'
 
 /** A shape under the track. */
 export interface Area {
   id: string
   kind: AreaKind
-  /** Corners in order; a river's run along its middle. */
+  /** Corners in order; a river's or border's run along its middle. */
   points: Point[]
   /** Rivers only. */
   width: number

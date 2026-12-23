@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { dukuhAtas } from '../examples/dukuh-atas'
+import { addStation, updateStation } from '../model/edit'
 import { parseMap } from '../model/file'
 import { emptyMap, type MapDoc } from '../model/types'
-import { mapOf } from '../test-map'
+import { at, mapOf } from '../test-map'
 import { buildScene } from './build-scene'
 
 const shown = (doc: MapDoc, title = ''): MapDoc => ({ ...doc, sheet: { shown: true, title, subtitle: '' } })
@@ -47,4 +48,18 @@ describe('title and legend', () => {
       }
     }
   })
+})
+
+it('crosses out a closed station, and explains it', () => {
+  const { doc } = addStation(mapOf(['a', 'rail', [[0, 0], [10, 0], [10, 10]]]), { x: 500, y: 0 })
+  const id = at(doc, 10, 0)
+  const closed = updateStation({ ...doc, sheet: { ...doc.sheet, shown: true } }, id, { closed: true })
+  const texts = (d: MapDoc) => buildScene(d).shapes.flatMap(s => s.kind === 'text' ? [s.text] : [])
+  expect(buildScene(closed).markers.filter(m => m.closed).map(m => m.node)).toEqual([id])
+  expect(texts(closed)).toContain('Closed station')
+  const open = updateStation(closed, id, { closed: false })
+  expect(texts(open)).not.toContain('Closed station')
+  expect(open.nodes[id].station).not.toHaveProperty('closed')
+  expect(updateStation(closed, id, { name: 'X' }).nodes[id].station!.closed).toBe(true)
+  expect(parseMap(JSON.parse(JSON.stringify(closed))).nodes[id].station!.closed).toBe(true)
 })

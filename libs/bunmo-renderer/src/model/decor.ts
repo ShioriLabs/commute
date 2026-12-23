@@ -1,5 +1,5 @@
 import { bendBetween, startsDiagonal } from './edit'
-import { newId, type Area, type IconName, type MapDoc, type MapIcon, type MapText, type Point, type TextStyle } from './types'
+import { isStrip, newId, type Area, type IconName, type MapDoc, type MapIcon, type MapText, type Point, type TextStyle } from './types'
 
 /** Areas, texts and icons: things on the map that no line runs through. */
 export type DecorKind = 'area' | 'text' | 'icon'
@@ -45,8 +45,9 @@ export function moveCorner(doc: MapDoc, id: string, corner: number, to: Point): 
   const area = doc.areas.find(a => a.id === id)!
   const from = area.points[corner]
   const box = area.kind === 'connection' && isBox(area.points)
+  const ends = isRing(area) ? [0, area.points.length - 1] : []
   const points = area.points.map((p, i) => {
-    if (i === corner) return to
+    if (i === corner || (ends.includes(corner) && ends.includes(i))) return to
     if (!box) return p
     return { x: p.x === from.x ? to.x : p.x, y: p.y === from.y ? to.y : p.y }
   })
@@ -62,8 +63,11 @@ export function addCorner(doc: MapDoc, id: string, after: number, at: Point): Ma
 
 /** Without enough corners left, the whole area goes. */
 export function deleteCorner(doc: MapDoc, id: string, corner: number): MapDoc {
-  const { kind, points } = doc.areas.find(a => a.id === id)!
-  if (kind === 'connection' || points.length <= (kind === 'river' ? 2 : 3)) return deleteDecor(doc, { kind: 'area', id })
+  const area = doc.areas.find(a => a.id === id)!
+  const { kind, points } = area
+  const ring = isRing(area)
+  if (kind === 'connection' || points.length <= (ring ? 4 : isStrip(kind) ? 2 : 3)) return deleteDecor(doc, { kind: 'area', id })
+  if (ring && (corner === 0 || corner === points.length - 1)) return updateArea(doc, id, { points: [...points.slice(1, -1), points[1]] })
   return updateArea(doc, id, { points: points.filter((_, i) => i !== corner) })
 }
 
@@ -73,6 +77,12 @@ export function restackArea(doc: MapDoc, id: string, by: 1 | -1): MapDoc {
   if (!areas[from + by]) return doc
   ;[areas[from], areas[from + by]] = [areas[from + by], areas[from]]
   return { ...doc, areas }
+}
+
+/** A river or border that ends where it starts. */
+export function isRing({ kind, points }: Area): boolean {
+  const [first, last] = [points[0], points[points.length - 1]]
+  return isStrip(kind) && points.length > 3 && first.x === last.x && first.y === last.y
 }
 
 export function isBox(points: Point[]): boolean {

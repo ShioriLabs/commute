@@ -1,9 +1,9 @@
-import type { MapDoc, Point } from '../model/types'
+import { isRail, isStrip, type MapDoc, type Point } from '../model/types'
 import { cross, distanceToSegment, dot, sub } from '../layout/path'
 import type { Rect } from '../layout/obstacles'
 import type { DecorRef } from '../model/decor'
 import type { Scene } from './build-scene'
-import { iconRect } from './decor'
+import { iconRect, stripWidth } from './decor'
 import { BRT_MARKER, LINE, LINK_WIDTH, LOOSE_MARKER, RAIL_MARKER } from './style'
 
 export type Hit =
@@ -35,7 +35,7 @@ export function hitTest(doc: MapDoc, scene: Scene, p: Point, slack: number, name
   }
   let marker: { node: string, distance: number } | null = null
   for (const m of scene.markers.toReversed()) {
-    const r = m.line.type === 'rail' ? RAIL_MARKER.outer : BRT_MARKER.outer
+    const r = isRail(m.line.type) ? RAIL_MARKER.outer : BRT_MARKER.outer
     const distance = Math.max(0, Math.hypot(m.at.x - p.x, m.at.y - p.y) - r)
     if (distance <= slack && (!marker || distance < marker.distance)) marker = { node: m.node, distance }
   }
@@ -65,7 +65,7 @@ export function hitTest(doc: MapDoc, scene: Scene, p: Point, slack: number, name
   for (const line of stacking) {
     const distance = Math.max(0, near(p, scene.lines.find(l => l.id === line.id)!.points) - LINE[line.type].width / 2)
     // Later lines of a type are on top, so they win a tie.
-    if (distance <= slack && (!best || distance < best.distance || (distance === best.distance && line.type === doc.lines.find(l => l.id === best!.id)!.type))) {
+    if (distance <= slack && (!best || distance < best.distance || (distance === best.distance && isRail(line.type) === isRail(doc.lines.find(l => l.id === best!.id)!.type)))) {
       best = { id: line.id, distance }
     }
   }
@@ -73,7 +73,7 @@ export function hitTest(doc: MapDoc, scene: Scene, p: Point, slack: number, name
     const layers = [...doc.areas.filter(a => a.kind !== 'connection'), ...doc.areas.filter(a => a.kind === 'connection')]
     const area = layers.findLast((a) => {
       const { outline } = scene.areas.find(s => s.id === a.id)!
-      return a.kind === 'river' ? near(p, outline) <= a.width / 2 + slack : contains(outline, p)
+      return isStrip(a.kind) ? near(p, outline) <= stripWidth(a) / 2 + slack : contains(outline, p)
     })
     return area ? { kind: 'area', id: area.id } : null
   }

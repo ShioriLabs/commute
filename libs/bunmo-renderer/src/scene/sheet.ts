@@ -1,9 +1,9 @@
 import { dashes } from '../layout/sections'
-import { ICON_NAMES, type Line, type MapDoc, type Point } from '../model/types'
+import { ICON_NAMES, isRail, type Line, type MapDoc, type Point } from '../model/types'
 import type { Bounds, Shape } from './build-scene'
 import { drawArea, drawIcon, roundOutline } from './decor'
 import { plannedAt, type MapGeometry } from './geometry'
-import { arrowMarker, drawBadge, drawMarker, pale } from './markers'
+import { arrowMarker, closedMarker, drawBadge, drawMarker, pale, trackCore } from './markers'
 import { BAND, BRT_BADGE, EXPRESS, ICON_LABELS, INK, LINE, LINK_WIDTH, LOOSE_MARKER, PLANNED, RAIL_BADGE, SHEET, WHITE } from './style'
 import { CAP_HEIGHT, textWidth } from './text'
 
@@ -32,17 +32,19 @@ function lineEntries(lines: Line[]): Entry[] {
       const key = `${l.code}|${l.name}|${l.color}`
       return !seen.has(key) && seen.add(key)
     })
-    .sort((a, b) => a.code.localeCompare(b.code, 'en', { numeric: true }))
+    .sort((a, b) => Number(!a.code) - Number(!b.code) || a.code.localeCompare(b.code, 'en', { numeric: true }))
     .map((line) => {
-      const [w, h] = line.type === 'rail'
+      const [w, h] = isRail(line.type)
         ? [RAIL_BADGE.radius * 2, RAIL_BADGE.radius * 2]
         : [Math.max(BRT_BADGE.width, textWidth(line.code, 'bold', BRT_BADGE.text) + 40), BRT_BADGE.height]
-      const scale = line.type === 'rail' ? 0.68 : Math.min(1, 96 / w)
+      const scale = isRail(line.type) ? 0.68 : Math.min(1, 96 / w)
       // Pale only when the whole line is still planned.
       const planned = line.path.every(id => plannedAt(line, id))
+      // Long enough for high-speed track to show its dashes.
+      const bare = across(line.type === 'highspeed' ? 46 : 35)
       const badge: Shape[] = line.code
         ? drawBadge({ line, node: planned ? line.path[0] : '', at: ORIGIN, w, h })
-        : [{ kind: 'stroke', points: across(35), width: LINE[line.type].width, color: planned ? pale(line.color) : line.color }]
+        : [{ kind: 'stroke', points: bare, width: LINE[line.type].width, color: planned ? pale(line.color) : line.color }, ...planned ? [] : trackCore(line.type, bare)]
       return { sample: badge.map(s => placed(s, ORIGIN, scale)), text: line.name.trim() || line.code }
     })
 }
@@ -53,18 +55,23 @@ function symbolEntries(doc: MapDoc, { markers, loose }: MapGeometry, shapes: Sha
   const strokes = shapes.filter(s => s.kind === 'stroke')
   const sections = (style: string) => doc.lines.find(l => Object.values(l.sections).includes(style as 'planned'))
   const marker = (type: Line['type']) => {
-    const open = markers.filter(m => m.line.type === type && !m.planned && (type === 'rail' || !m.line.oneWay[m.node]))
+    const open = markers.filter(m => m.line.type === type && !m.planned && !m.closed && (isRail(type) || !m.line.oneWay[m.node]))
     return open.find(m => m.line.numbers[m.node]) ?? open[0]
   }
   const [rail, brt] = [marker('rail'), marker('brt')]
   if (rail) entries.push({ sample: drawMarker({ ...rail, at: ORIGIN }), text: rail.line.numbers[rail.node] ? 'Rail station and its number' : 'Rail station' })
+  const [local, highspeed] = [marker('local'), marker('highspeed')]
+  if (local) entries.push({ sample: drawMarker({ ...local, at: ORIGIN }), text: 'Local train station' })
+  if (highspeed) entries.push({ sample: drawMarker({ ...highspeed, at: ORIGIN }), text: 'High-speed rail station' })
   if (brt) entries.push({ sample: drawMarker({ ...brt, at: ORIGIN }), text: 'BRT station' })
-  if (markers.some(m => m.line.type === 'brt' && !m.planned && m.line.oneWay[m.node])) entries.push({ sample: arrowMarker(ORIGIN, { x: 1, y: 0 }, INK), text: 'Stops this way only' })
+  if (markers.some(m => m.line.type === 'brt' && !m.planned && !m.closed && m.line.oneWay[m.node])) entries.push({ sample: arrowMarker(ORIGIN, { x: 1, y: 0 }, INK), text: 'Stops this way only' })
+  if (markers.some(m => m.closed) || loose.some(l => doc.nodes[l.node].station!.closed)) entries.push({ sample: closedMarker(ORIGIN, 'rail'), text: 'Closed station' })
   const pair = (from: Shape[], bar: Shape) => [bar, ...across(30).flatMap(p => from.map(s => placed(s, p)))]
-  if (rail && strokes.some(s => s.color === BAND.color && s.width === BAND.width)) {
-    entries.push({ sample: pair(drawMarker({ ...rail, at: ORIGIN }), { kind: 'stroke', points: across(22), width: BAND.width, color: BAND.color }), text: 'Rail lines sharing a station' })
+  const train = rail ?? local ?? highspeed
+  if (train && strokes.some(s => s.color === BAND.color && s.width === BAND.width)) {
+    entries.push({ sample: pair(drawMarker({ ...train, at: ORIGIN }), { kind: 'stroke', points: across(22), width: BAND.width, color: BAND.color }), text: 'Rail lines sharing a station' })
   }
-  const stop = brt ?? rail
+  const stop = brt ?? train
   if (stop && strokes.some(s => s.color === INK && s.width === LINK_WIDTH)) {
     entries.push({ sample: pair(drawMarker({ ...stop, at: ORIGIN }), { kind: 'stroke', points: across(30), width: LINK_WIDTH, color: INK }), text: 'Interchange' })
   }
@@ -84,7 +91,7 @@ function symbolEntries(doc: MapDoc, { markers, loose }: MapGeometry, shapes: Sha
   }
   const planned = sections('planned')
   if (planned) entries.push({ sample: dashes(across(52), PLANNED.on * 0.7, PLANNED.off).map(points => ({ kind: 'stroke', points, width: LINE[planned.type].width, color: pale(planned.color), flat: true })), text: 'Planned' })
-  if (loose.length) entries.push({ sample: [{ kind: 'disc', at: ORIGIN, radius: LOOSE_MARKER.radius, inner: 0, color: LOOSE_MARKER.color }], text: 'Station without a line' })
+  if (loose.some(l => !doc.nodes[l.node].station!.closed)) entries.push({ sample: [{ kind: 'disc', at: ORIGIN, radius: LOOSE_MARKER.radius, inner: 0, color: LOOSE_MARKER.color }], text: 'Station without a line' })
   for (const icon of ICON_NAMES) {
     if (doc.icons.some(i => i.icon === icon)) entries.push({ sample: drawIcon({ id: '', ...ORIGIN, icon }), text: ICON_LABELS[icon] })
   }
@@ -123,8 +130,8 @@ function together(groups: Group[], height: number): Row[][] {
 /** The bar and panel above and below the map. `drawn` is what the map takes up. */
 export function drawSheet(doc: MapDoc, geometry: MapGeometry, map: Shape[], drawn: Bounds): { shapes: Shape[], page: Bounds } {
   const groups: Group[] = [
-    { title: 'Rail', entries: lineEntries(doc.lines.filter(l => l.type === 'rail')) },
-    { title: 'BRT', entries: lineEntries(doc.lines.filter(l => l.type === 'brt')) },
+    { title: 'Rail', entries: lineEntries(doc.lines.filter(l => isRail(l.type))) },
+    { title: 'BRT', entries: lineEntries(doc.lines.filter(l => !isRail(l.type))) },
     { title: 'Legend', entries: symbolEntries(doc, geometry, map) }
   ].filter(g => g.entries.length)
   const { margin, pad, row, sample, text, heading, gap } = SHEET

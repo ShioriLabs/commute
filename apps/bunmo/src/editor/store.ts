@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import {
-  addArea, addIcon, addText, bendBetween, boxBetween, closeOutline, deleteCorner, deleteDecor, deleteLine, deleteLink, deleteNode, drawLine, emptyMap, joins, newId, PALETTE, parseMap, placeLabels, startsDiagonal, straighten,
+  addArea, addIcon, addText, bendBetween, boxBetween, closeOutline, deleteCorner, deleteDecor, deleteLine, deleteLink, deleteNode, drawLine, emptyMap, isRail, isStrip, joins, newId, PALETTE, parseMap, placeLabels, startsDiagonal, straighten,
   type AreaKind, type DraftPoint, type IconName, type Line, type LineType, type MapDoc, type NewLine, type Point, type TextStyle
 } from '@commute/bunmo-renderer/editor'
 import { begin, commit, redo, undo, type History } from './history'
@@ -177,18 +177,19 @@ export function addOutlinePoint(p: Point) {
     return
   }
   const last = outline[outline.length - 1]
-  const closes = outline[0].x === p.x && outline[0].y === p.y && adding?.kind === 'area' && adding.area !== 'river'
-  if (closes || (last.x === p.x && last.y === p.y)) finishDraft()
+  const closes = outline[0].x === p.x && outline[0].y === p.y && adding?.kind === 'area'
+  if (closes && isStrip(adding.area)) finishOutline(outline, true)
+  else if (closes || (last.x === p.x && last.y === p.y)) finishDraft()
   else set({ outline: [...outline, ...routeTo(outline, p, flipped)], flipped: false })
 }
 
-function finishOutline(points: DraftPoint[]) {
+function finishOutline(points: DraftPoint[], ring = false) {
   const { adding } = state
   set({ outline: null, flipped: false })
   if (adding?.kind !== 'area') return
-  const river = adding.area === 'river'
-  const corners = river ? straighten(points, false) : closeOutline(points)
-  if (corners.length >= (river ? 2 : 3)) putArea(adding.area, corners)
+  const strip = isStrip(adding.area)
+  const corners = strip && !ring ? straighten(points, false) : closeOutline(points)
+  if (corners.length >= (strip && !ring ? 2 : 3)) putArea(adding.area, ring ? [...corners, corners[0]] : corners)
 }
 
 function putArea(kind: AreaKind, points: Point[]) {
@@ -225,15 +226,19 @@ export function routeTo(points: DraftPoint[], to: DraftPoint, flipped: boolean):
   return bend ? [{ ...bend, auto: true }, to] : [to]
 }
 
+/** The grey FDTJ gives Whoosh. It has no code there either. */
+const HIGHSPEED_COLOR = '#B0B4B5'
+
 function nextLine(doc: MapDoc, type: LineType): NewLine {
   const used = new Set(doc.lines.map(l => l.code))
-  const codes = type === 'rail' ? [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'] : Array.from({ length: 99 }, (_, i) => String(i + 1))
+  if (type === 'highspeed') return { id: newId('l'), code: '', name: 'High-speed line', color: HIGHSPEED_COLOR, type, badges: 'none' }
+  const codes = isRail(type) ? [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'] : Array.from({ length: 99 }, (_, i) => String(i + 1))
   const code = codes.find(c => !used.has(c)) ?? ''
   const colors = new Set(doc.lines.map(l => l.color))
   return {
     id: newId('l'),
     code,
-    name: type === 'rail' ? `Line ${code}` : `Corridor ${code}`,
+    name: isRail(type) ? `Line ${code}` : `Corridor ${code}`,
     color: PALETTE.find(c => !colors.has(c)) ?? PALETTE[doc.lines.length % PALETTE.length],
     type,
     badges: 'both'

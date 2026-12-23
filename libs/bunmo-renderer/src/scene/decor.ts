@@ -1,9 +1,10 @@
 import iconPolygons from '../assets/icons.json' with { type: 'json' }
 import type { Rect } from '../layout/obstacles'
 import { add, dist, dot, right, roundCorner, sub, unit } from '../layout/path'
-import type { Area, MapDoc, MapIcon, MapText, Point } from '../model/types'
+import { isRing } from '../model/decor'
+import { isStrip, type Area, type MapDoc, type MapIcon, type MapText, type Point } from '../model/types'
 import type { Shape } from './build-scene'
-import { AREA_COLOR, AREA_RADIUS, CONNECTION, ICON, TEXT, WHITE } from './style'
+import { AREA_COLOR, AREA_RADIUS, BORDER_WIDTH, CONNECTION, ICON, TEXT, WHITE } from './style'
 import { CAP_HEIGHT, textWidth } from './text'
 
 const POLYGONS = iconPolygons as unknown as Record<string, [number, number][][][]>
@@ -22,12 +23,18 @@ export function roundOutline(points: Point[], radius: number, closed: boolean): 
   })
 }
 
+export const stripWidth = (area: Area) => area.kind === 'border' ? BORDER_WIDTH : area.width
+
 export function areaOutline(area: Area): Point[] {
-  return roundOutline(area.points, area.kind === 'connection' ? CONNECTION.radius : AREA_RADIUS, area.kind !== 'river')
+  if (isRing(area)) {
+    const outline = roundOutline(area.points.slice(0, -1), AREA_RADIUS, true)
+    return [...outline, outline[0]]
+  }
+  return roundOutline(area.points, area.kind === 'connection' ? CONNECTION.radius : AREA_RADIUS, !isStrip(area.kind))
 }
 
 export function drawArea(area: Area, outline: Point[]): Shape[] {
-  if (area.kind === 'river') return [{ kind: 'stroke', points: outline, width: area.width, color: AREA_COLOR.river }]
+  if (area.kind !== 'connection' && isStrip(area.kind)) return [{ kind: 'stroke', points: outline, width: stripWidth(area), color: AREA_COLOR[area.kind] }]
   if (area.kind !== 'connection') return [{ kind: 'fill', points: outline, radius: 0, color: AREA_COLOR[area.kind] }]
   const border = [...outline, outline[0]]
   return [

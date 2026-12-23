@@ -49,7 +49,11 @@ const ADD: { title: string, items: [string, Adding][] }[] = [
       ['Water', { kind: 'area', area: 'water' }],
       ['River', { kind: 'area', area: 'river' }],
       ['Park', { kind: 'area', area: 'park' }],
+      ['Countryside', { kind: 'area', area: 'countryside' }],
       ['Land', { kind: 'area', area: 'land' }],
+      ['Landmark area', { kind: 'area', area: 'landmark' }],
+      ['Airport area', { kind: 'area', area: 'airport' }],
+      ['City border', { kind: 'area', area: 'border' }],
       ['Connection area', { kind: 'area', area: 'connection' }]
     ]
   },
