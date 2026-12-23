@@ -196,7 +196,8 @@
             "rail",
             "local",
             "highspeed",
-            "brt"
+            "brt",
+            "bus"
           ],
           "default": "rail"
         },

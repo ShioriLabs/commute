@@ -25,8 +25,8 @@ describe('title and legend', () => {
   it('explains only what the map uses', () => {
     const plain = sheetTexts(mapOf(['A', 'rail', [[0, 0], [10, 0]]]))
     expect(plain).toEqual(expect.arrayContaining(['Untitled map', 'Rail', 'A']))
-    for (const absent of ['BRT', 'Legend', 'Planned', 'Interchange']) expect(plain).not.toContain(absent)
-    expect(sheetTexts(dukuhAtas())).toEqual(expect.arrayContaining(['BRT', 'Planned', 'Express section', 'Interchange', 'Stops this way only', 'Park']))
+    for (const absent of ['Bus', 'Legend', 'Planned', 'Interchange']) expect(plain).not.toContain(absent)
+    expect(sheetTexts(dukuhAtas())).toEqual(expect.arrayContaining(['Bus', 'Planned', 'Express section', 'Interchange', 'Stops this way only', 'Park']))
   })
 
   it('lists a line drawn in two parts once', () => {

@@ -238,7 +238,7 @@ function nextLine(doc: MapDoc, type: LineType): NewLine {
   return {
     id: newId('l'),
     code,
-    name: isRail(type) ? `Line ${code}` : `Corridor ${code}`,
+    name: isRail(type) ? `Line ${code}` : type === 'bus' ? `Route ${code}` : `Corridor ${code}`,
     color: PALETTE.find(c => !colors.has(c)) ?? PALETTE[doc.lines.length % PALETTE.length],
     type,
     badges: 'both'

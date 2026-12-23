@@ -34,7 +34,7 @@ export function arrowMarker(at: Point, forward: Point, color: string): Shape[] {
 
 export function closedMarker(at: Point, type: LineType): Shape[] {
   const { brt, outer, inner, arm, stroke, ring, cross } = CLOSED_MARKER
-  const k = type === 'brt' ? brt : 1
+  const k = isRail(type) ? 1 : brt
   const reach = arm * k * Math.SQRT1_2
   return [
     { kind: 'disc', at, radius: outer * k, inner: 0, color: ring },
@@ -48,7 +48,7 @@ export function closedMarker(at: Point, type: LineType): Shape[] {
 export function drawMarker({ line, node, at, direction, planned, closed }: Marker): Shape[] {
   if (closed) return closedMarker(at, line.type)
   const ink = planned ? PLANNED.text : INK
-  if (line.type === 'brt') {
+  if (!isRail(line.type)) {
     const ring = planned ? PLANNED.ring : INK
     const way = line.oneWay[node]
     if (way) return arrowMarker(at, way === 'forward' ? direction : { x: -direction.x, y: -direction.y }, ring)

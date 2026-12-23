@@ -58,20 +58,21 @@ function symbolEntries(doc: MapDoc, { markers, loose }: MapGeometry, shapes: Sha
     const open = markers.filter(m => m.line.type === type && !m.planned && !m.closed && (isRail(type) || !m.line.oneWay[m.node]))
     return open.find(m => m.line.numbers[m.node]) ?? open[0]
   }
-  const [rail, brt] = [marker('rail'), marker('brt')]
+  const [rail, brt, bus] = [marker('rail'), marker('brt'), marker('bus')]
+  const halte = brt ?? bus
   if (rail) entries.push({ sample: drawMarker({ ...rail, at: ORIGIN }), text: rail.line.numbers[rail.node] ? 'Rail station and its number' : 'Rail station' })
   const [local, highspeed] = [marker('local'), marker('highspeed')]
   if (local) entries.push({ sample: drawMarker({ ...local, at: ORIGIN }), text: 'Local train station' })
   if (highspeed) entries.push({ sample: drawMarker({ ...highspeed, at: ORIGIN }), text: 'High-speed rail station' })
-  if (brt) entries.push({ sample: drawMarker({ ...brt, at: ORIGIN }), text: 'BRT station' })
-  if (markers.some(m => m.line.type === 'brt' && !m.planned && !m.closed && m.line.oneWay[m.node])) entries.push({ sample: arrowMarker(ORIGIN, { x: 1, y: 0 }, INK), text: 'Stops this way only' })
+  if (halte) entries.push({ sample: drawMarker({ ...halte, at: ORIGIN }), text: !bus ? 'BRT station' : brt ? 'BRT station or bus stop' : 'Bus stop' })
+  if (markers.some(m => !isRail(m.line.type) && !m.planned && !m.closed && m.line.oneWay[m.node])) entries.push({ sample: arrowMarker(ORIGIN, { x: 1, y: 0 }, INK), text: 'Stops this way only' })
   if (markers.some(m => m.closed) || loose.some(l => doc.nodes[l.node].station!.closed)) entries.push({ sample: closedMarker(ORIGIN, 'rail'), text: 'Closed station' })
   const pair = (from: Shape[], bar: Shape) => [bar, ...across(30).flatMap(p => from.map(s => placed(s, p)))]
   const train = rail ?? local ?? highspeed
   if (train && strokes.some(s => s.color === BAND.color && s.width === BAND.width)) {
     entries.push({ sample: pair(drawMarker({ ...train, at: ORIGIN }), { kind: 'stroke', points: across(22), width: BAND.width, color: BAND.color }), text: 'Rail lines sharing a station' })
   }
-  const stop = brt ?? train
+  const stop = halte ?? train
   if (stop && strokes.some(s => s.color === INK && s.width === LINK_WIDTH)) {
     entries.push({ sample: pair(drawMarker({ ...stop, at: ORIGIN }), { kind: 'stroke', points: across(30), width: LINK_WIDTH, color: INK }), text: 'Interchange' })
   }
@@ -131,7 +132,7 @@ function together(groups: Group[], height: number): Row[][] {
 export function drawSheet(doc: MapDoc, geometry: MapGeometry, map: Shape[], drawn: Bounds): { shapes: Shape[], page: Bounds } {
   const groups: Group[] = [
     { title: 'Rail', entries: lineEntries(doc.lines.filter(l => isRail(l.type))) },
-    { title: 'BRT', entries: lineEntries(doc.lines.filter(l => !isRail(l.type))) },
+    { title: 'Bus', entries: lineEntries(doc.lines.filter(l => !isRail(l.type))) },
     { title: 'Legend', entries: symbolEntries(doc, geometry, map) }
   ].filter(g => g.entries.length)
   const { margin, pad, row, sample, text, heading, gap } = SHEET

@@ -11,7 +11,7 @@ export interface LineLayout {
   stops: { node: string, at: Point, direction: Point }[]
 }
 
-const RADIUS: Record<LineType, number> = { rail: 110, local: 110, highspeed: 110, brt: 55 }
+const RADIUS: Record<LineType, number> = { rail: 110, local: 110, highspeed: 110, brt: 55, bus: 55 }
 const EASE_RADIUS = 45
 const SMALLEST_RADIUS = 14
 const MOST_SLIDE = 150

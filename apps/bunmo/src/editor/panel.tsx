@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { ArrowDownIcon, ArrowUpIcon, CaretRightIcon, GitBranchIcon, TrashIcon, WarningIcon, XIcon } from '@phosphor-icons/react'
 import {
-  BADGES, buildCorridors, clearTrackOrder, dukuhAtas, familyOf, findCrossings, ICON_LABELS, ICON_NAMES, isLoop, isStrip, joins, layoutMap, mainId, numberStations, PALETTE, restackArea, restackLine, segmentKey, setBranch, setNumber, setOneWay, setSection, setSkips, setTrackOrder, SIDE_VECTOR, stretchAround,
+  BADGES, buildCorridors, clearTrackOrder, dukuhAtas, familyOf, findCrossings, ICON_LABELS, ICON_NAMES, isLoop, isRail, isStrip, joins, layoutMap, mainId, numberStations, PALETTE, restackArea, restackLine, segmentKey, setBranch, setNumber, setOneWay, setSection, setSkips, setTrackOrder, SIDE_VECTOR, stretchAround,
   unpinLabels, updateArea, updateIcon, updateLine, updateStation, updateText,
   type Area, type AreaKind, type Badges, type Crossing, type LabelSide, type Line, type LineType, type MapDoc, type MapIcon, type MapText, type SectionStyle, type Sheet, type TextStyle
 } from '@commute/bunmo-renderer/editor'
@@ -11,10 +11,21 @@ import { MapGlyph } from './icons'
 import { deleteSelection, edit, lineLabel, replaceMap, set, startBranch, useEditor } from './store'
 import { BUTTON, Check, Choice, Field, Fields, FLOATING, Hint, INPUT, PRIMARY, Roundel, Section, SMALL, TEXTAREA } from './ui'
 
-const TYPES: [LineType, string][] = [['rail', 'Rail'], ['local', 'Local'], ['highspeed', 'HSR'], ['brt', 'BRT']]
+const RAIL_TYPES: [LineType, string][] = [['rail', 'Rail'], ['local', 'Local'], ['highspeed', 'HSR']]
+const BUS_TYPES: [LineType, string][] = [['brt', 'BRT'], ['bus', 'Bus']]
+
+function TypePicker({ value, onChange }: { value: LineType, onChange: (type: LineType) => void }) {
+  const rail = isRail(value)
+  return (
+    <div className="grid gap-1.5">
+      <Choice label="Line type" options={[['rail', 'Rail'], ['brt', 'Bus']]} value={rail ? 'rail' : 'brt'} onChange={type => isRail(type) !== rail && onChange(type)} />
+      <Choice label={rail ? 'Kind of rail' : 'Kind of bus'} options={rail ? RAIL_TYPES : BUS_TYPES} value={value} onChange={onChange} />
+    </div>
+  )
+}
 
 function TrackStyle({ doc, line, segment }: { doc: MapDoc, line: Line, segment?: [string, string] }) {
-  const options: ['normal' | SectionStyle, string][] = line.type === 'brt'
+  const options: ['normal' | SectionStyle, string][] = !isRail(line.type)
     ? [['normal', 'Normal'], ['express', 'Express'], ['planned', 'Planned']]
     : [['normal', 'Normal'], ['planned', 'Planned']]
   const stretch = segment ? stretchAround(doc, line, segment) : []
@@ -90,7 +101,7 @@ function LinePanel({ doc, line, segment, warnings }: { doc: MapDoc, line: Line, 
             </select>
           </Field>
         </Fields>
-        <Choice label="Line type" options={TYPES} value={line.type} onChange={type => change({ type })} />
+        <TypePicker value={line.type} onChange={type => change({ type })} />
         <div className="grid grid-cols-9 justify-items-center gap-y-2" role="group" aria-label="Colour">
           {PALETTE.map(c => (
             <button
@@ -359,7 +370,7 @@ function StationPanel({ doc, id, warnings }: { doc: MapDoc, id: string, warnings
                 value={l.numbers[id] ?? ''}
                 onChange={e => edit(d => setNumber(d, l.id, id, e.target.value), `number:${l.id}:${id}`)}
               />
-              {l.type === 'brt' && !l.skips.includes(id) && (
+              {!isRail(l.type) && !l.skips.includes(id) && (
                 <select
                   className="mt-1 w-full rounded-lg bg-white px-2 py-1.5 text-sm font-semibold text-slate-800"
                   aria-label={`Direction ${l.name} stops in`}
@@ -562,7 +573,7 @@ export default function Panel({ canvas }: { canvas: React.RefObject<CanvasHandle
       {!selection && <h2><img src={logo} alt="Bunmo" width={250} height={66} className="h-9 w-auto" /></h2>}
       {tool === 'line' && !line && !draft && (
         <Section title="New line">
-          <Choice label="Line type" options={TYPES} value={newType} onChange={type => set({ newType: type })} />
+          <TypePicker value={newType} onChange={type => set({ newType: type })} />
         </Section>
       )}
       {line && <LinePanel doc={doc} line={line} segment={selection?.kind === 'line' ? selection.segment : undefined} warnings={warnings(line.id)} />}

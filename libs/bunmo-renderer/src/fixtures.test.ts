@@ -5,7 +5,7 @@ import { parseMap } from './model/file'
 import { buildScene } from './scene/build-scene'
 import { findCrossings } from './scene/crossings'
 
-describe.each(['taichung', 'taichung-300', 'taiwan-boulevard', 'kaohsiung', 'new-york-ace', 'galactic-railroad'])('%s', (name) => {
+describe.each(['taichung', 'taichung-300', 'taiwan-boulevard', 'transjakarta-6', 'kaohsiung', 'new-york-ace', 'galactic-railroad'])('%s', (name) => {
   const raw: unknown = JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'))
   const doc = parseMap(raw)
 

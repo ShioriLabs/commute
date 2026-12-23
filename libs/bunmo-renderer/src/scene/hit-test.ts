@@ -61,7 +61,7 @@ export function hitTest(doc: MapDoc, scene: Scene, p: Point, slack: number, name
   for (const link of scene.links) if (near(p, link.points) <= LINK_WIDTH / 2 + slack) return { kind: 'link', id: link.id }
 
   let best: { id: string, distance: number } | null = null
-  const stacking = doc.lines.toSorted((a, b) => Number(a.type === 'brt') - Number(b.type === 'brt'))
+  const stacking = doc.lines.toSorted((a, b) => Number(!isRail(a.type)) - Number(!isRail(b.type)))
   for (const line of stacking) {
     const distance = Math.max(0, near(p, scene.lines.find(l => l.id === line.id)!.points) - LINE[line.type].width / 2)
     // Later lines of a type are on top, so they win a tie.

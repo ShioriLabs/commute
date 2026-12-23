@@ -1,4 +1,4 @@
-import { textOn, type Line } from '@commute/bunmo-renderer/editor'
+import { isRail, textOn, type Line } from '@commute/bunmo-renderer/editor'
 
 export const BUTTON = 'flex items-center justify-center gap-1.5 rounded-xl border-2 border-stone-200/60 bg-white px-3 py-2 text-sm font-bold text-slate-800 transition-transform duration-150 ease-ios-spring hover:bg-stone-50 enabled:active:scale-[0.97] disabled:opacity-40'
 export const PRIMARY = 'flex items-center justify-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-slate-900 transition-transform duration-150 ease-ios-spring active:scale-[0.97]'
@@ -67,10 +67,10 @@ export function Choice<T extends string>({ label, options, value, onChange }: { 
   )
 }
 
-/** Filled for BRT and ringed for rail, as on the map. */
+/** Filled for buses and ringed for rail, as on the map. */
 export function Roundel({ line, large = false }: { line: Pick<Line, 'code' | 'color' | 'type'>, large?: boolean }) {
   const { code, color, type } = line
-  const filled = type === 'brt'
+  const filled = !isRail(type)
   const wide = code.length > 2
   const face = code.length > 1 ? 'font-roundel-narrow' : 'font-roundel'
   const size = large ? `h-9 min-w-9 ${wide ? 'text-sm' : 'text-lg'}` : `h-6 min-w-6 ${wide ? 'text-[10px]' : 'text-[13px]'}`

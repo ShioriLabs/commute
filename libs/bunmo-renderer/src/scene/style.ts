@@ -9,7 +9,8 @@ export const LINE: Record<LineType, { width: number, outline: number }> = {
   rail: { width: 25, outline: 34 },
   local: { width: 20, outline: 28 },
   highspeed: { width: 20, outline: 28 },
-  brt: { width: 15, outline: 20 }
+  brt: { width: 15, outline: 20 },
+  bus: { width: 15, outline: 20 }
 }
 
 /** Dash and gap lengths. */

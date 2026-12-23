@@ -6,7 +6,7 @@ Named for 「ヒカリのぶんも」 (*Hikari no bun mo*, "Hikari's share too")
 
 It all runs in the browser, with no server:
 
-- **Draws lines** on a 45/90 grid, rail or BRT. Lines that follow each other share the track and stay evenly spaced through bends, joins and loops.
+- **Draws lines** on a 45/90 grid, rail, BRT or bus. Lines that follow each other share the track and stay evenly spaced through bends, joins and loops.
 - **Places labels itself.** Names move to the clearest side, line up in rows and columns, and slant at 45 degrees where it's tight, until you pin them.
 - **Places stations** with names, numbers and black interchange bars.
 - **Adds the surroundings:** water, rivers, parks, land, hatched connection areas, place names and landmark icons.
@@ -37,7 +37,7 @@ Lines stay at 45 and 90 degrees, and corners are added for you. Draw along anoth
 
 Select a station to set its name, label position and numbers, or to make a line pass without stopping. Picking a label position pins it, and Auto lets it move again. Schema ID is for apps that show the map: they get it back when someone taps the station. Link Stations joins two of them with a black interchange bar.
 
-Click a stretch of a line to make it express or planned, or change the whole line at once. BRT lines can also repeat their code beside the track, with your own text if one line carries several routes ("9 9A 9C"), and stop in one direction only.
+Click a stretch of a line to make it express or planned, or change the whole line at once. BRT and bus lines can also repeat their code beside the track, with your own text if one line carries several routes ("9 9A 9C"), and stop in one direction only.
 
 For a line with more than one end, like Bogor and Nambo, select it and pick **Draw Branch**. Start where the branch leaves the line. It shares the line's code, colour and type, and the two count as one line in the legend. To turn a line you already drew into a branch, put one of its ends on the other line and choose that line under Branch of.
 

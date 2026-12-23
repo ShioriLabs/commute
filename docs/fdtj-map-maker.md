@@ -7,7 +7,7 @@ only (`pnpm dev`, port 5175); not deployed. The renderer is its own library,
 
 ## What v1 does
 
-- Draw lines on a 45/90 grid: rail, local trains, high-speed rail or BRT. Lines drawn over each other share the
+- Draw lines on a 45/90 grid: rail, local trains, high-speed rail, BRT or bus. Lines drawn over each other share the
   track and stay parallel through bends, joins and loops. The order side by side
   can be set per stretch.
 - Two ways to draw: click stations as you go (Shift+click for a bend), or place
@@ -98,11 +98,10 @@ edition before relying on them.
 Found while drawing Taichung, Kaohsiung and New York:
 
 - Badges anywhere on a line. They only go at the ends, so loops never get one.
-- One-way stops on rail. Only BRT has them, so New York's Aqueduct Racetrack needed
+- One-way stops on rail. Only BRT and buses have them, so New York's Aqueduct Racetrack needed
   a note.
 - Keeping one line on the grid along a whole trunk automatically. Each stretch picks
   its own now, so wide trunks shift sideways unless you set it by hand.
-- A plain bus type, or a way to rename "BRT" in the legend.
 
 Missing next to the 2026-12 integration map, most useful first:
 

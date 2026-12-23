@@ -34,7 +34,7 @@ export const SIDE_VECTOR: Record<Exclude<LabelSide, 'slant-n' | 'slant-s'>, Poin
 export function labelRows(station: Station, markers: Marker[]): string[] {
   const rows = station.name.split('\n').map(r => r.trim()).filter(Boolean)
   const numbers = markers
-    .filter(m => m.line.type === 'brt' && m.line.numbers[m.node])
+    .filter(m => !isRail(m.line.type) && m.line.numbers[m.node])
     .map(m => `${m.line.code}-${m.line.numbers[m.node]}`)
   const unique = [...new Set(numbers)]
   if (unique.length === 1 && rows.length) return [`${unique[0]} ${rows[0]}`, ...rows.slice(1)]

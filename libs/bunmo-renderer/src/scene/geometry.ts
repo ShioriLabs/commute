@@ -109,8 +109,8 @@ function placeMarkers(doc: MapDoc, byId: Map<string, LineLayout>): Marker[] {
       let { at } = stop
       if (!clear(at)) {
         const under = here.find(m => dist(m.at, at) < 8)
-        if (planned && line.type === 'brt' && under && !under.planned) continue
-        if (under?.line.type === 'brt' && !line.oneWay[stop.node] && !under.line.oneWay[stop.node]) markers.splice(markers.indexOf(under), 1)
+        if (planned && !isRail(line.type) && under && !under.planned) continue
+        if (under && !isRail(under.line.type) && !line.oneWay[stop.node] && !under.line.oneWay[stop.node]) markers.splice(markers.indexOf(under), 1)
         else if (isRail(line.type)) {
           // Backwards at the end of the line, where there is no track ahead.
           const last = line.path[line.path.length - 1] === stop.node
@@ -189,7 +189,7 @@ export function placeBadges(doc: MapDoc, geometry: MapGeometry, names: Obstacles
   for (const [name, here] of Map.groupBy([...ends.values()].flat(), e => named(e.node))) {
     const label = labels.get(name)
     if (!label) continue
-    const lines = here.toSorted(({ line: a }, { line: b }) => Number(a.type === 'brt') - Number(b.type === 'brt') || a.code.localeCompare(b.code, 'en', { numeric: true }))
+    const lines = here.toSorted(({ line: a }, { line: b }) => Number(!isRail(a.type)) - Number(!isRail(b.type)) || a.code.localeCompare(b.code, 'en', { numeric: true }))
     const placed = besideName(doc.nodes[name].station!.label, label, spots.get(name)!, lines.map(({ line, node }) => ({ line, node, ...size(line) })))
       .find(option => !blocked(option, true))
     if (!placed) continue

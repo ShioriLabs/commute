@@ -168,7 +168,7 @@ function joinMarkers(group: Marker[]): Shape[] {
   const shapes: Shape[] = []
   for (let i = 1; i < across.length; i++) {
     const [a, b] = [across[i - 1], across[i]]
-    if (a.line.type === 'brt' && b.line.type === 'brt' && dist(a.at, b.at) <= 24) continue
+    if (!isRail(a.line.type) && !isRail(b.line.type) && dist(a.at, b.at) <= 24) continue
     const railOnly = isRail(a.line.type) && isRail(b.line.type)
     if (railOnly) {
       // Cut short of the centres so its round ends stay hidden under the discs.

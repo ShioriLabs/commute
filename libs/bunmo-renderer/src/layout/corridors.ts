@@ -21,8 +21,8 @@ export interface Corridors {
 }
 
 // Half the room a line takes beside another, measured on the FDTJ sheet:
-// BRT pairs sit 22.5 apart and rail pairs 40.
-const HALF_PITCH = { brt: 11.25, rail: 20, local: 20, highspeed: 20 }
+// Bus pairs sit 22.5 apart and rail pairs 40.
+const HALF_PITCH = { brt: 11.25, bus: 11.25, rail: 20, local: 20, highspeed: 20 }
 
 export function buildCorridors(doc: MapDoc): Corridors {
   const linesBySegment = new Map<string, Line[]>()

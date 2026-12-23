@@ -1,10 +1,10 @@
 export const GRID = 50
 
-/** `local` and `highspeed` are trains outside the main network. */
-export const LINE_TYPES = ['rail', 'local', 'highspeed', 'brt'] as const
+/** `local` and `highspeed` are trains outside the main network. `bus` is any bus that isn't BRT, and looks the same. */
+export const LINE_TYPES = ['rail', 'local', 'highspeed', 'brt', 'bus'] as const
 export type LineType = typeof LINE_TYPES[number]
 /** Every kind of train. They share sizes, labels and layering. */
-export const isRail = (type: LineType) => type !== 'brt'
+export const isRail = (type: LineType) => type !== 'brt' && type !== 'bus'
 
 /** The slanted ones rise at 45 degrees, from above the station or up to below it. */
 export const LABEL_SIDES = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw', 'slant-n', 'slant-s'] as const

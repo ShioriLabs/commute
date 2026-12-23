@@ -1,0 +1,5630 @@
+{
+ "version": 0,
+ "name": "Transjakarta 6 family",
+ "nodes": {
+  "nmy019s0j1": {
+   "id": "nmy019s0j1",
+   "x": 0,
+   "y": 6900,
+   "station": {
+    "name": "Ragunan",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s0j2": {
+   "id": "nmy019s0j2",
+   "x": 0,
+   "y": -500
+  },
+  "nmy019s0j3": {
+   "id": "nmy019s0j3",
+   "x": -3300,
+   "y": -500,
+   "station": {
+    "name": "Galunggung",
+    "label": "s",
+    "pinned": true
+   }
+  },
+  "nmy019s0k4": {
+   "id": "nmy019s0k4",
+   "x": 0,
+   "y": -1000
+  },
+  "nmy019s0k5": {
+   "id": "nmy019s0k5",
+   "x": -3500,
+   "y": -1000
+  },
+  "nmy019s0k6": {
+   "id": "nmy019s0k6",
+   "x": -3500,
+   "y": -1600
+  },
+  "nmy019s0k7": {
+   "id": "nmy019s0k7",
+   "x": -3200,
+   "y": -1600,
+   "station": {
+    "name": "Balai Kota",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s0k8": {
+   "id": "nmy019s0k8",
+   "x": 0,
+   "y": 2100
+  },
+  "nmy019s0k9": {
+   "id": "nmy019s0k9",
+   "x": -3500,
+   "y": 2100
+  },
+  "nmy019s0ka": {
+   "id": "nmy019s0ka",
+   "x": 0,
+   "y": 3350
+  },
+  "nmy019s0kb": {
+   "id": "nmy019s0kb",
+   "x": 700,
+   "y": 3350
+  },
+  "nmy019s0kc": {
+   "id": "nmy019s0kc",
+   "x": 700,
+   "y": 3000
+  },
+  "nmy019s0kd": {
+   "id": "nmy019s0kd",
+   "x": -3500,
+   "y": 3000
+  },
+  "nmy019s0ke": {
+   "id": "nmy019s0ke",
+   "x": -3500,
+   "y": 2400,
+   "station": {
+    "name": "Senayan Bank Jakarta",
+    "label": "w",
+    "pinned": true
+   }
+  },
+  "nmy019s0lf": {
+   "id": "nmy019s0lf",
+   "x": -2100,
+   "y": 6400,
+   "station": {
+    "name": "Lebak Bulus",
+    "label": "s",
+    "pinned": false
+   }
+  },
+  "nmy019s0lg": {
+   "id": "nmy019s0lg",
+   "x": 0,
+   "y": 6400
+  },
+  "nmy019s0lh": {
+   "id": "nmy019s0lh",
+   "x": 0,
+   "y": -4400
+  },
+  "nmy019s0li": {
+   "id": "nmy019s0li",
+   "x": 1200,
+   "y": -4400
+  },
+  "nmy019s0lj": {
+   "id": "nmy019s0lj",
+   "x": 1200,
+   "y": -3750
+  },
+  "nmy019s0lk": {
+   "id": "nmy019s0lk",
+   "x": 1650,
+   "y": -3750
+  },
+  "nmy019s0ll": {
+   "id": "nmy019s0ll",
+   "x": 1650,
+   "y": -4150,
+   "station": {
+    "name": "Terminal Senen",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s0lm": {
+   "id": "nmy019s0lm",
+   "x": 0,
+   "y": -1350
+  },
+  "nmy019s0ln": {
+   "id": "nmy019s0ln",
+   "x": 650,
+   "y": -1350
+  },
+  "nmy019s0lo": {
+   "id": "nmy019s0lo",
+   "x": 650,
+   "y": -2550
+  },
+  "nmy019s0lp": {
+   "id": "nmy019s0lp",
+   "x": 0,
+   "y": -2550
+  },
+  "nmy019s0lq": {
+   "id": "nmy019s0lq",
+   "x": 1200,
+   "y": -4150
+  },
+  "nmy019s0mr": {
+   "id": "nmy019s0mr",
+   "x": -2300,
+   "y": 6400
+  },
+  "nmy019s0ms": {
+   "id": "nmy019s0ms",
+   "x": -2300,
+   "y": 6100
+  },
+  "nmy019s0mt": {
+   "id": "nmy019s0mt",
+   "x": -1600,
+   "y": 6100
+  },
+  "nmy019s0mu": {
+   "id": "nmy019s0mu",
+   "x": -1600,
+   "y": 6400
+  },
+  "nmy019s0mv": {
+   "id": "nmy019s0mv",
+   "x": 0,
+   "y": -3250
+  },
+  "nmy019s0mw": {
+   "id": "nmy019s0mw",
+   "x": 650,
+   "y": -3250
+  },
+  "nmy019s0mx": {
+   "id": "nmy019s0mx",
+   "x": 650,
+   "y": -3750
+  },
+  "nmy019s0my": {
+   "id": "nmy019s0my",
+   "x": -3500,
+   "y": 3450,
+   "station": {
+    "name": "Blok M",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s0mz": {
+   "id": "nmy019s0mz",
+   "x": 2150,
+   "y": -500,
+   "station": {
+    "name": "Plaza Stasiun Manggarai",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s0o10": {
+   "id": "nmy019s0o10",
+   "x": -3500,
+   "y": 3150
+  },
+  "nmy019s0o11": {
+   "id": "nmy019s0o11",
+   "x": 0,
+   "y": 3150
+  },
+  "nmy019s0o12": {
+   "id": "nmy019s0o12",
+   "x": 0,
+   "y": 5900
+  },
+  "nmy019s0o13": {
+   "id": "nmy019s0o13",
+   "x": 2200,
+   "y": 5900
+  },
+  "nmy019s0o14": {
+   "id": "nmy019s0o14",
+   "x": 2200,
+   "y": 6500,
+   "station": {
+    "name": "Rawa Bambu",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s0o15": {
+   "id": "nmy019s0o15",
+   "x": -2900,
+   "y": 3150
+  },
+  "nmy019s0o16": {
+   "id": "nmy019s0o16",
+   "x": -2900,
+   "y": 2300
+  },
+  "nmy019s0o17": {
+   "id": "nmy019s0o17",
+   "x": -1750,
+   "y": 2300
+  },
+  "nmy019s0o18": {
+   "id": "nmy019s0o18",
+   "x": -1750,
+   "y": 3150
+  },
+  "nmy019s0q19": {
+   "id": "nmy019s0q19",
+   "x": 700,
+   "y": 3150
+  },
+  "nmy019s0q1a": {
+   "id": "nmy019s0q1a",
+   "x": -3500,
+   "y": 3850
+  },
+  "nmy019s0q1b": {
+   "id": "nmy019s0q1b",
+   "x": -2900,
+   "y": 3850
+  },
+  "nmy019s0r1c": {
+   "id": "nmy019s0r1c",
+   "x": -1050,
+   "y": 3150
+  },
+  "nmy019s0r1d": {
+   "id": "nmy019s0r1d",
+   "x": -1050,
+   "y": 4000
+  },
+  "nmy019s0r1e": {
+   "id": "nmy019s0r1e",
+   "x": -1650,
+   "y": 4000
+  },
+  "nmy019s0r1f": {
+   "id": "nmy019s0r1f",
+   "x": -1650,
+   "y": 4300
+  },
+  "nmy019s0r1g": {
+   "id": "nmy019s0r1g",
+   "x": 0,
+   "y": 4300
+  },
+  "nmy019s0r1h": {
+   "id": "nmy019s0r1h",
+   "x": 0,
+   "y": 3900,
+   "station": {
+    "name": "Duren Tiga",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s0u1i": {
+   "id": "nmy019s0u1i",
+   "x": -200,
+   "y": 3150,
+   "station": {
+    "name": "Hotel Maharadja",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s0v1j": {
+   "id": "nmy019s0v1j",
+   "x": -1050,
+   "y": 4300
+  },
+  "nmy019s0w1k": {
+   "id": "nmy019s0w1k",
+   "x": -3500,
+   "y": 4000
+  },
+  "nmy019s0w1l": {
+   "id": "nmy019s0w1l",
+   "x": -1050,
+   "y": 5300
+  },
+  "nmy019s0w1m": {
+   "id": "nmy019s0w1m",
+   "x": -700,
+   "y": 5300
+  },
+  "nmy019s0w1n": {
+   "id": "nmy019s0w1n",
+   "x": -700,
+   "y": 6400
+  },
+  "nmy019s0w1o": {
+   "id": "nmy019s0w1o",
+   "x": -3150,
+   "y": 3150
+  },
+  "nmy019s0w1p": {
+   "id": "nmy019s0w1p",
+   "x": -3150,
+   "y": 4000
+  },
+  "nmy019s0y1q": {
+   "id": "nmy019s0y1q",
+   "x": -150,
+   "y": 5900
+  },
+  "nmy019s0y1r": {
+   "id": "nmy019s0y1r",
+   "x": -150,
+   "y": 5300
+  },
+  "nmy019s0y1s": {
+   "id": "nmy019s0y1s",
+   "x": -1450,
+   "y": 5300
+  },
+  "nmy019s0y1t": {
+   "id": "nmy019s0y1t",
+   "x": -1450,
+   "y": 5800
+  },
+  "nmy019s0y1u": {
+   "id": "nmy019s0y1u",
+   "x": -2150,
+   "y": 5800
+  },
+  "nmy019s0y1v": {
+   "id": "nmy019s0y1v",
+   "x": -2150,
+   "y": 4400
+  },
+  "nmy019s0y1w": {
+   "id": "nmy019s0y1w",
+   "x": -3900,
+   "y": 4400
+  },
+  "nmy019s0y1x": {
+   "id": "nmy019s0y1x",
+   "x": -3900,
+   "y": 3150,
+   "station": {
+    "name": "Jln. Pakubuwono VI",
+    "label": "w",
+    "pinned": false
+   }
+  },
+  "nmy019s0y1y": {
+   "id": "nmy019s0y1y",
+   "x": 2850,
+   "y": 1100,
+   "station": {
+    "name": "Stasiun Tebet",
+    "label": "slant-n",
+    "pinned": false
+   }
+  },
+  "nmy019s0y1z": {
+   "id": "nmy019s0y1z",
+   "x": -3350,
+   "y": 1100
+  },
+  "nmy019s0y20": {
+   "id": "nmy019s0y20",
+   "x": -3350,
+   "y": 2600,
+   "station": {
+    "name": "Bundaran Senayan 1 / 2",
+    "label": "e",
+    "pinned": true
+   }
+  },
+  "nmy019s0z21": {
+   "id": "nmy019s0z21",
+   "x": -3350,
+   "y": 550
+  },
+  "nmy019s0z22": {
+   "id": "nmy019s0z22",
+   "x": -2350,
+   "y": 550
+  },
+  "nmy019s0z23": {
+   "id": "nmy019s0z23",
+   "x": -2350,
+   "y": 1100
+  },
+  "nmy019s1024": {
+   "id": "nmy019s1024",
+   "x": -2700,
+   "y": 250,
+   "station": {
+    "name": "Karet Tengsin",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s1025": {
+   "id": "nmy019s1025",
+   "x": -2700,
+   "y": 0
+  },
+  "nmy019s1026": {
+   "id": "nmy019s1026",
+   "x": -2350,
+   "y": 0
+  },
+  "nmy019s1027": {
+   "id": "nmy019s1027",
+   "x": 650,
+   "y": 1100,
+   "station": {
+    "name": "UPT. LLHD",
+    "label": "s",
+    "pinned": false
+   }
+  },
+  "nmy019s1128": {
+   "id": "nmy019s1128",
+   "x": -2350,
+   "y": 400
+  },
+  "nmy019s1129": {
+   "id": "nmy019s1129",
+   "x": -2700,
+   "y": 400
+  },
+  "nmy019s122a": {
+   "id": "nmy019s122a",
+   "x": 200,
+   "y": 1100
+  },
+  "nmy019s122b": {
+   "id": "nmy019s122b",
+   "x": 200,
+   "y": 550,
+   "station": {
+    "name": "Plaza Festival",
+    "label": "e",
+    "pinned": true
+   }
+  },
+  "nmy019s132c": {
+   "id": "nmy019s132c",
+   "x": 200,
+   "y": 1550
+  },
+  "nmy019s132d": {
+   "id": "nmy019s132d",
+   "x": 0,
+   "y": 1550
+  },
+  "nmy019s132e": {
+   "id": "nmy019s132e",
+   "x": 0,
+   "y": 1400,
+   "station": {
+    "name": "Kuningan",
+    "label": "w",
+    "pinned": true
+   }
+  },
+  "nmy019s142f": {
+   "id": "nmy019s142f",
+   "x": 200,
+   "y": 650
+  },
+  "nmy019s142g": {
+   "id": "nmy019s142g",
+   "x": 0,
+   "y": 650
+  },
+  "nmy019s162h": {
+   "id": "nmy019s162h",
+   "x": 400,
+   "y": 1100,
+   "station": {
+    "name": "Jln. Raya Casablanca",
+    "label": "s",
+    "pinned": false
+   }
+  },
+  "nmy019s162i": {
+   "id": "nmy019s162i",
+   "x": 1750,
+   "y": 1100,
+   "station": {
+    "name": "Pal Batu 2 / Casablanca",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s172j": {
+   "id": "nmy019s172j",
+   "x": -3300,
+   "y": -650,
+   "station": {
+    "name": "Dukuh Atas 5",
+    "label": "n",
+    "pinned": true
+   }
+  },
+  "nmy019s172k": {
+   "id": "nmy019s172k",
+   "x": 900,
+   "y": -650
+  },
+  "nmy019s172l": {
+   "id": "nmy019s172l",
+   "x": 900,
+   "y": 1100
+  },
+  "nmy019s182m": {
+   "id": "nmy019s182m",
+   "x": 200,
+   "y": -50,
+   "station": {
+    "name": "Setiabudi Utara 2",
+    "label": "e",
+    "pinned": true
+   }
+  },
+  "nmy019s182n": {
+   "id": "nmy019s182n",
+   "x": 200,
+   "y": 2100
+  },
+  "nmy019s182o": {
+   "id": "nmy019s182o",
+   "x": 1200,
+   "y": 2100
+  },
+  "nmy019s182p": {
+   "id": "nmy019s182p",
+   "x": 1200,
+   "y": 2750,
+   "station": {
+    "name": "Cibubur Junction",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s1b2q": {
+   "id": "nmy019s1b2q",
+   "x": 0,
+   "y": 6750,
+   "station": {
+    "name": "PLN Corporate University",
+    "label": "w",
+    "pinned": false
+   }
+  },
+  "nmy019s1d2r": {
+   "id": "nmy019s1d2r",
+   "x": 0,
+   "y": 6650,
+   "station": {
+    "name": "Kementerian Pertanian / Bumi Perkemahan",
+    "label": "w",
+    "pinned": false
+   }
+  },
+  "nmy019s1f2s": {
+   "id": "nmy019s1f2s",
+   "x": 0,
+   "y": 6550,
+   "station": {
+    "name": "Simpang Ragunan Ar-Raudhah",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s1g2t": {
+   "id": "nmy019s1g2t",
+   "x": 0,
+   "y": 6150,
+   "station": {
+    "name": "Jati Barat",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s1i2u": {
+   "id": "nmy019s1i2u",
+   "x": 0,
+   "y": 5750,
+   "station": {
+    "name": "Jati Padang",
+    "label": "e",
+    "pinned": true
+   }
+  },
+  "nmy019s1j2v": {
+   "id": "nmy019s1j2v",
+   "x": -150,
+   "y": 5600,
+   "station": {
+    "name": "Jln. Warung Jati Barat / Margasatwa",
+    "label": "w",
+    "pinned": false
+   }
+  },
+  "nmy019s1k2w": {
+   "id": "nmy019s1k2w",
+   "x": 0,
+   "y": 5450,
+   "station": {
+    "name": "Pejaten",
+    "label": "e",
+    "pinned": true
+   }
+  },
+  "nmy019s1m2x": {
+   "id": "nmy019s1m2x",
+   "x": 0,
+   "y": 4900,
+   "station": {
+    "name": "Buncit Indah",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s1n2y": {
+   "id": "nmy019s1n2y",
+   "x": 0,
+   "y": 4700,
+   "station": {
+    "name": "Jln. Warung Jati Barat V",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s1p2z": {
+   "id": "nmy019s1p2z",
+   "x": 0,
+   "y": 4500,
+   "station": {
+    "name": "Warung Jati",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s1q30": {
+   "id": "nmy019s1q30",
+   "x": 0,
+   "y": 4100,
+   "station": {
+    "name": "Warung Buncit / Imigrasi 2",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s1s31": {
+   "id": "nmy019s1s31",
+   "x": 0,
+   "y": 3700,
+   "station": {
+    "name": "Mampang 5",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s1t32": {
+   "id": "nmy019s1t32",
+   "x": 0,
+   "y": 3500,
+   "station": {
+    "name": "Mampang Prapatan",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s1u33": {
+   "id": "nmy019s1u33",
+   "x": 0,
+   "y": 1950,
+   "station": {
+    "name": "Underpass Kuningan",
+    "label": "w",
+    "pinned": true
+   }
+  },
+  "nmy019s1v34": {
+   "id": "nmy019s1v34",
+   "x": 0,
+   "y": 1800,
+   "station": {
+    "name": "Patra Kuningan",
+    "label": "w",
+    "pinned": true
+   }
+  },
+  "nmy019s1w35": {
+   "id": "nmy019s1w35",
+   "x": 200,
+   "y": 1650,
+   "station": {
+    "name": "Patra Kuningan 2 / Kemenkes 1",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s1z36": {
+   "id": "nmy019s1z36",
+   "x": 200,
+   "y": 1250,
+   "station": {
+    "name": "Kuningan 1 / BNI Syariah",
+    "label": "e",
+    "pinned": true
+   }
+  },
+  "nmy019s2037": {
+   "id": "nmy019s2037",
+   "x": 200,
+   "y": 950,
+   "station": {
+    "name": "Epicentrum Selatan",
+    "label": "e",
+    "pinned": true
+   }
+  },
+  "nmy019s2138": {
+   "id": "nmy019s2138",
+   "x": 200,
+   "y": 850,
+   "station": {
+    "name": "Perpustakaan Jakarta / Kedubes Malaysia",
+    "label": "e",
+    "pinned": true
+   }
+  },
+  "nmy019s2239": {
+   "id": "nmy019s2239",
+   "x": 0,
+   "y": 750,
+   "station": {
+    "name": "Rasuna Said",
+    "label": "w",
+    "pinned": true
+   }
+  },
+  "nmy019s243a": {
+   "id": "nmy019s243a",
+   "x": 0,
+   "y": 450,
+   "station": {
+    "name": "Karet Kuningan",
+    "label": "w",
+    "pinned": true
+   }
+  },
+  "nmy019s253b": {
+   "id": "nmy019s253b",
+   "x": 200,
+   "y": 350,
+   "station": {
+    "name": "Tugu Insurance",
+    "label": "e",
+    "pinned": true
+   }
+  },
+  "nmy019s283c": {
+   "id": "nmy019s283c",
+   "x": 0,
+   "y": 250,
+   "station": {
+    "name": "Kuningan Madya",
+    "label": "w",
+    "pinned": true
+   }
+  },
+  "nmy019s293d": {
+   "id": "nmy019s293d",
+   "x": 0,
+   "y": 100,
+   "station": {
+    "name": "Setiabudi Integritas",
+    "label": "w",
+    "pinned": true
+   }
+  },
+  "nmy019s2b3e": {
+   "id": "nmy019s2b3e",
+   "x": 0,
+   "y": -300,
+   "station": {
+    "name": "Flyover Kuningan",
+    "label": "w",
+    "pinned": true
+   }
+  },
+  "nmy019s2g3f": {
+   "id": "nmy019s2g3f",
+   "x": -3500,
+   "y": -1450,
+   "station": {
+    "name": "Kebon Sirih",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s2i3g": {
+   "id": "nmy019s2i3g",
+   "x": -3500,
+   "y": -1300,
+   "station": {
+    "name": "MH Thamrin",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s2j3h": {
+   "id": "nmy019s2j3h",
+   "x": -3500,
+   "y": -1150,
+   "station": {
+    "name": "Bundaran HI ASTRA",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s2k3i": {
+   "id": "nmy019s2k3i",
+   "x": -3500,
+   "y": -850,
+   "station": {
+    "name": "Tosari",
+    "label": "w",
+    "pinned": true
+   }
+  },
+  "nmy019s2l3j": {
+   "id": "nmy019s2l3j",
+   "x": -3500,
+   "y": -500,
+   "station": {
+    "name": "Dukuh Atas",
+    "label": "w",
+    "pinned": false
+   }
+  },
+  "nmy019s2n3k": {
+   "id": "nmy019s2n3k",
+   "x": -3350,
+   "y": 700,
+   "station": {
+    "name": "Grand Sahid",
+    "label": "e",
+    "pinned": true
+   }
+  },
+  "nmy019s2o3l": {
+   "id": "nmy019s2o3l",
+   "x": -3350,
+   "y": 800,
+   "station": {
+    "name": "Karet Sudirman 3",
+    "label": "e",
+    "pinned": true
+   }
+  },
+  "nmy019s2p3m": {
+   "id": "nmy019s2p3m",
+   "x": -3500,
+   "y": 900,
+   "station": {
+    "name": "Karet",
+    "label": "w",
+    "pinned": true
+   }
+  },
+  "nmy019s2r3n": {
+   "id": "nmy019s2r3n",
+   "x": -3350,
+   "y": 1300,
+   "station": {
+    "name": "Benhil / Plaza Sentral",
+    "label": "e",
+    "pinned": true
+   }
+  },
+  "nmy019s2s3o": {
+   "id": "nmy019s2s3o",
+   "x": -2800,
+   "y": 2100,
+   "station": {
+    "name": "Semanggi",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s2u3p": {
+   "id": "nmy019s2u3p",
+   "x": -1700,
+   "y": 2100,
+   "station": {
+    "name": "Widya Chandra Telkomsel",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s2v3q": {
+   "id": "nmy019s2v3q",
+   "x": -700,
+   "y": 2100,
+   "station": {
+    "name": "Denpasar",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s2y3r": {
+   "id": "nmy019s2y3r",
+   "x": -3350,
+   "y": 2250,
+   "station": {
+    "name": "GBK Pintu 7",
+    "label": "e",
+    "pinned": true
+   }
+  },
+  "nmy019s323s": {
+   "id": "nmy019s323s",
+   "x": -3350,
+   "y": 2500,
+   "station": {
+    "name": "FX Sudirman / Summitmas",
+    "label": "e",
+    "pinned": true
+   }
+  },
+  "nmy019s333t": {
+   "id": "nmy019s333t",
+   "x": -3500,
+   "y": 2600,
+   "station": {
+    "name": "Bundaran Senayan",
+    "label": "w",
+    "pinned": true
+   }
+  },
+  "nmy019s343u": {
+   "id": "nmy019s343u",
+   "x": -3500,
+   "y": 2750,
+   "station": {
+    "name": "Masjid Agung",
+    "label": "w",
+    "pinned": true
+   }
+  },
+  "nmy019s363v": {
+   "id": "nmy019s363v",
+   "x": -3500,
+   "y": 2850,
+   "station": {
+    "name": "ASEAN",
+    "label": "w",
+    "pinned": true
+   }
+  },
+  "nmy019s383w": {
+   "id": "nmy019s383w",
+   "x": -3500,
+   "y": 3300,
+   "station": {
+    "name": "Kejaksaan Agung / M Bloc",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s3d3x": {
+   "id": "nmy019s3d3x",
+   "x": -3500,
+   "y": 3600,
+   "station": {
+    "name": "BPJS Kesehatan Sultan Hasanudin",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s3f3y": {
+   "id": "nmy019s3f3y",
+   "x": -3500,
+   "y": 3700,
+   "station": {
+    "name": "Hotel Ambhara Blok M",
+    "label": "w",
+    "pinned": false
+   }
+  },
+  "nmy019s3h3z": {
+   "id": "nmy019s3h3z",
+   "x": 500,
+   "y": 2100,
+   "station": {
+    "name": "Bulog / Kuningan Barat 1",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s3i40": {
+   "id": "nmy019s3i40",
+   "x": 900,
+   "y": 2100,
+   "station": {
+    "name": "Tegal Parang",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s3j41": {
+   "id": "nmy019s3j41",
+   "x": 1200,
+   "y": 2300,
+   "station": {
+    "name": "Rest Area TMII",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s3l42": {
+   "id": "nmy019s3l42",
+   "x": 1200,
+   "y": 2450,
+   "station": {
+    "name": "Rest Area Cibubur",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s3m43": {
+   "id": "nmy019s3m43",
+   "x": 1200,
+   "y": 2600,
+   "station": {
+    "name": "Buperta Cibubur",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s3q44": {
+   "id": "nmy019s3q44",
+   "x": 0,
+   "y": -800,
+   "station": {
+    "name": "Flyover Setiabudi",
+    "label": "w",
+    "pinned": false
+   }
+  },
+  "nmy019s3s45": {
+   "id": "nmy019s3s45",
+   "x": 0,
+   "y": -1100,
+   "station": {
+    "name": "Menteng",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s3t46": {
+   "id": "nmy019s3t46",
+   "x": 0,
+   "y": -1200,
+   "station": {
+    "name": "Taman Menteng / SDN Gondangdia 01",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s3v47": {
+   "id": "nmy019s3v47",
+   "x": 0,
+   "y": -1500,
+   "station": {
+    "name": "Taman Menteng 1",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s3w48": {
+   "id": "nmy019s3w48",
+   "x": 0,
+   "y": -1600,
+   "station": {
+    "name": "Pintu Air Menteng",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s3x49": {
+   "id": "nmy019s3x49",
+   "x": 0,
+   "y": -1700,
+   "station": {
+    "name": "RSIA Bunda",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s3z4a": {
+   "id": "nmy019s3z4a",
+   "x": 0,
+   "y": -1800,
+   "station": {
+    "name": "Stasiun Cikini Barat",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s404b": {
+   "id": "nmy019s404b",
+   "x": 0,
+   "y": -1900,
+   "station": {
+    "name": "Pegangsaan Timur",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s424c": {
+   "id": "nmy019s424c",
+   "x": 0,
+   "y": -2000,
+   "station": {
+    "name": "PTUN Jakarta",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s444d": {
+   "id": "nmy019s444d",
+   "x": 0,
+   "y": -2100,
+   "station": {
+    "name": "ABA",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s464e": {
+   "id": "nmy019s464e",
+   "x": 0,
+   "y": -2200,
+   "station": {
+    "name": "Taman Ismail Marzuki",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s474f": {
+   "id": "nmy019s474f",
+   "x": 0,
+   "y": -2300,
+   "station": {
+    "name": "Jln. Cikini 7",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s494g": {
+   "id": "nmy019s494g",
+   "x": 0,
+   "y": -2400,
+   "station": {
+    "name": "Kantor Pos Cikini",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s4a4h": {
+   "id": "nmy019s4a4h",
+   "x": 650,
+   "y": -1550,
+   "station": {
+    "name": "Theresia",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s4c4i": {
+   "id": "nmy019s4c4i",
+   "x": 650,
+   "y": -1700,
+   "station": {
+    "name": "Sbr. Goethe Institute",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s4d4j": {
+   "id": "nmy019s4d4j",
+   "x": 650,
+   "y": -1850,
+   "station": {
+    "name": "Cut Meutia",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s4f4k": {
+   "id": "nmy019s4f4k",
+   "x": 650,
+   "y": -2000,
+   "station": {
+    "name": "Selatan Stasiun Gondangdia",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s4h4l": {
+   "id": "nmy019s4h4l",
+   "x": 650,
+   "y": -2150,
+   "station": {
+    "name": "Masjid Cut Meutia 1",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s4j4m": {
+   "id": "nmy019s4j4m",
+   "x": 650,
+   "y": -2300,
+   "station": {
+    "name": "BRI Menteng",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s4k4n": {
+   "id": "nmy019s4k4n",
+   "x": 0,
+   "y": -2700,
+   "station": {
+    "name": "Kanisius",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s4m4o": {
+   "id": "nmy019s4m4o",
+   "x": 0,
+   "y": -2800,
+   "station": {
+    "name": "Tugu Tani 2",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s4o4p": {
+   "id": "nmy019s4o4p",
+   "x": 0,
+   "y": -2900,
+   "station": {
+    "name": "Tugu Tani 1 / Telkom Grapari",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s4r4q": {
+   "id": "nmy019s4r4q",
+   "x": 0,
+   "y": -3000,
+   "station": {
+    "name": "Galeri Nasional",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s4u4r": {
+   "id": "nmy019s4u4r",
+   "x": 0,
+   "y": -3100,
+   "station": {
+    "name": "Stasiun Gambir",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s4w4s": {
+   "id": "nmy019s4w4s",
+   "x": 0,
+   "y": -3400,
+   "station": {
+    "name": "Jembatan Pejambon",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s4y4t": {
+   "id": "nmy019s4y4t",
+   "x": 0,
+   "y": -3500,
+   "station": {
+    "name": "Lapangan Banteng 1",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s504u": {
+   "id": "nmy019s504u",
+   "x": 0,
+   "y": -3600,
+   "station": {
+    "name": "Kantor Pos Lapangan Banteng",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s514v": {
+   "id": "nmy019s514v",
+   "x": 0,
+   "y": -3700,
+   "station": {
+    "name": "SMA Budi Utomo",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s534w": {
+   "id": "nmy019s534w",
+   "x": 0,
+   "y": -3850,
+   "station": {
+    "name": "Taman Wahidin",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s554x": {
+   "id": "nmy019s554x",
+   "x": 0,
+   "y": -4000,
+   "station": {
+    "name": "Wahidin 2",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s564y": {
+   "id": "nmy019s564y",
+   "x": 0,
+   "y": -4100,
+   "station": {
+    "name": "Jaga Jakarta",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s584z": {
+   "id": "nmy019s584z",
+   "x": 0,
+   "y": -4250,
+   "station": {
+    "name": "Simpang Stasiun Senen",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s5a50": {
+   "id": "nmy019s5a50",
+   "x": 650,
+   "y": -3400,
+   "station": {
+    "name": "Gambir",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s5c51": {
+   "id": "nmy019s5c51",
+   "x": 650,
+   "y": -3500,
+   "station": {
+    "name": "Istiqlal",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s5e52": {
+   "id": "nmy019s5e52",
+   "x": 650,
+   "y": -3600,
+   "station": {
+    "name": "Lapangan Banteng",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s5f53": {
+   "id": "nmy019s5f53",
+   "x": 1200,
+   "y": -4250,
+   "station": {
+    "name": "Pasar Senen Jaya",
+    "label": "w",
+    "pinned": false
+   }
+  },
+  "nmy019s5h54": {
+   "id": "nmy019s5h54",
+   "x": 1200,
+   "y": -4000,
+   "station": {
+    "name": "Gg. Buaya Senen",
+    "label": "w",
+    "pinned": false
+   }
+  },
+  "nmy019s5j55": {
+   "id": "nmy019s5j55",
+   "x": 1200,
+   "y": -3900,
+   "station": {
+    "name": "Sekolah Penabur Gunung Sahari",
+    "label": "w",
+    "pinned": false
+   }
+  },
+  "nmy019s5n56": {
+   "id": "nmy019s5n56",
+   "x": 1650,
+   "y": -4000,
+   "station": {
+    "name": "Kelurahan Senen",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s5p57": {
+   "id": "nmy019s5p57",
+   "x": 1650,
+   "y": -3900,
+   "station": {
+    "name": "Bangau VI",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s5q58": {
+   "id": "nmy019s5q58",
+   "x": -200,
+   "y": 6400,
+   "station": {
+    "name": "Masjid Ar-Raudhah",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s5s59": {
+   "id": "nmy019s5s59",
+   "x": -450,
+   "y": 6400,
+   "station": {
+    "name": "Ampera 1 / 2",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s5u5a": {
+   "id": "nmy019s5u5a",
+   "x": -1000,
+   "y": 6400,
+   "station": {
+    "name": "Cilandak",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s5w5b": {
+   "id": "nmy019s5w5b",
+   "x": -1350,
+   "y": 6400,
+   "station": {
+    "name": "Gelanggang TB Simatupang",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s5z5c": {
+   "id": "nmy019s5z5c",
+   "x": -1800,
+   "y": 6400,
+   "station": {
+    "name": "Poins Square",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s625d": {
+   "id": "nmy019s625d",
+   "x": -2300,
+   "y": 6250,
+   "station": {
+    "name": "Selapa Polri",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s645e": {
+   "id": "nmy019s645e",
+   "x": -2100,
+   "y": 6100,
+   "station": {
+    "name": "Pondok Pinang",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s675f": {
+   "id": "nmy019s675f",
+   "x": -1800,
+   "y": 6100,
+   "station": {
+    "name": "RA Kartini",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s6a5g": {
+   "id": "nmy019s6a5g",
+   "x": -450,
+   "y": -650,
+   "station": {
+    "name": "PD Pal Jaya",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s6c5h": {
+   "id": "nmy019s6c5h",
+   "x": 500,
+   "y": -500,
+   "station": {
+    "name": "Halimun",
+    "label": "s",
+    "pinned": true
+   }
+  },
+  "nmy019s6f5i": {
+   "id": "nmy019s6f5i",
+   "x": 1200,
+   "y": -500,
+   "station": {
+    "name": "Pasar Rumput",
+    "label": "s",
+    "pinned": false
+   }
+  },
+  "nmy019s6h5j": {
+   "id": "nmy019s6h5j",
+   "x": 1550,
+   "y": -500,
+   "station": {
+    "name": "Manggarai Temporer",
+    "label": "s",
+    "pinned": false
+   }
+  },
+  "nmy019s6j5k": {
+   "id": "nmy019s6j5k",
+   "x": 1850,
+   "y": -500,
+   "station": {
+    "name": "Timur Stasiun Manggarai",
+    "label": "slant-n",
+    "pinned": false
+   }
+  },
+  "nmy019s6n5l": {
+   "id": "nmy019s6n5l",
+   "x": 900,
+   "y": -350,
+   "station": {
+    "name": "Puskesmas Setiabudi",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s6p5m": {
+   "id": "nmy019s6p5m",
+   "x": 900,
+   "y": -200,
+   "station": {
+    "name": "Simpang Kawi Raya",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s6r5n": {
+   "id": "nmy019s6r5n",
+   "x": 900,
+   "y": -50,
+   "station": {
+    "name": "Kuningan Madya Dalam / Puri Imperium",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s6t5o": {
+   "id": "nmy019s6t5o",
+   "x": 900,
+   "y": 100,
+   "station": {
+    "name": "Multivision Tower",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s6v5p": {
+   "id": "nmy019s6v5p",
+   "x": 900,
+   "y": 250,
+   "station": {
+    "name": "Kuningan Utama / Kuningan Place",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s6x5q": {
+   "id": "nmy019s6x5q",
+   "x": 900,
+   "y": 400,
+   "station": {
+    "name": "The Wave",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s6z5r": {
+   "id": "nmy019s6z5r",
+   "x": 900,
+   "y": 550,
+   "station": {
+    "name": "Taman Rasuna Tower 17",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s725s": {
+   "id": "nmy019s725s",
+   "x": 900,
+   "y": 700,
+   "station": {
+    "name": "Taman Rasuna Tower 10",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s745t": {
+   "id": "nmy019s745t",
+   "x": 900,
+   "y": 850,
+   "station": {
+    "name": "Epiwalk Epicentrum",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s7a5u": {
+   "id": "nmy019s7a5u",
+   "x": 1150,
+   "y": 1100,
+   "station": {
+    "name": "SMU 79 / Puri Casablanca",
+    "label": "s",
+    "pinned": false
+   }
+  },
+  "nmy019s7c5v": {
+   "id": "nmy019s7c5v",
+   "x": 1450,
+   "y": 1100,
+   "station": {
+    "name": "Pal Batu 3 / Kota Kasablanka",
+    "label": "slant-n",
+    "pinned": false
+   }
+  },
+  "nmy019s7h5w": {
+   "id": "nmy019s7h5w",
+   "x": 2050,
+   "y": 1100,
+   "station": {
+    "name": "Cervino Village / Telkom Tebet",
+    "label": "s",
+    "pinned": false
+   }
+  },
+  "nmy019s7j5x": {
+   "id": "nmy019s7j5x",
+   "x": 2350,
+   "y": 1100,
+   "station": {
+    "name": "Smabel / Sawo Kecik Raya",
+    "label": "slant-n",
+    "pinned": false
+   }
+  },
+  "nmy019s7l5y": {
+   "id": "nmy019s7l5y",
+   "x": 2600,
+   "y": 1100,
+   "station": {
+    "name": "Gebu Minang",
+    "label": "slant-n",
+    "pinned": false
+   }
+  },
+  "nmy019s7q5z": {
+   "id": "nmy019s7q5z",
+   "x": -350,
+   "y": 1100,
+   "station": {
+    "name": "Manhattan Hotel / Kuningan 18",
+    "label": "s",
+    "pinned": false
+   }
+  },
+  "nmy019s7s60": {
+   "id": "nmy019s7s60",
+   "x": -650,
+   "y": 1100,
+   "station": {
+    "name": "Pos Polisi Satrio",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s7v61": {
+   "id": "nmy019s7v61",
+   "x": -950,
+   "y": 1100,
+   "station": {
+    "name": "Mega Kuningan / Ambassador",
+    "label": "s",
+    "pinned": false
+   }
+  },
+  "nmy019s7y62": {
+   "id": "nmy019s7y62",
+   "x": -1250,
+   "y": 1100,
+   "station": {
+    "name": "Lotte Mall Kuningan / Satrio 6",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s8063": {
+   "id": "nmy019s8063",
+   "x": -1550,
+   "y": 1100,
+   "station": {
+    "name": "Karet Pedurenan",
+    "label": "s",
+    "pinned": false
+   }
+  },
+  "nmy019s8364": {
+   "id": "nmy019s8364",
+   "x": -1850,
+   "y": 1100,
+   "station": {
+    "name": "Viva Futsal / Jln. Tiong",
+    "label": "s",
+    "pinned": false
+   }
+  },
+  "nmy019s8665": {
+   "id": "nmy019s8665",
+   "x": -2150,
+   "y": 1100,
+   "station": {
+    "name": "Sampoerna Strategic / Standard Chartered",
+    "label": "slant-s",
+    "pinned": false
+   }
+  },
+  "nmy019s8866": {
+   "id": "nmy019s8866",
+   "x": -2350,
+   "y": 850,
+   "station": {
+    "name": "Sahid Sudirman Center / Pasar Baru Barat VII",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s8c67": {
+   "id": "nmy019s8c67",
+   "x": -2350,
+   "y": 700,
+   "station": {
+    "name": "City Walk Sudirman",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s8e68": {
+   "id": "nmy019s8e68",
+   "x": -2350,
+   "y": 250,
+   "station": {
+    "name": "London School",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s8h69": {
+   "id": "nmy019s8h69",
+   "x": -2350,
+   "y": 150,
+   "station": {
+    "name": "Jln. Karet Pasar Baru Timur II",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s8j6a": {
+   "id": "nmy019s8j6a",
+   "x": -2700,
+   "y": 150,
+   "station": {
+    "name": "Jln. Karet Pasar Baru Barat I",
+    "label": "w",
+    "pinned": false
+   }
+  },
+  "nmy019s8o6b": {
+   "id": "nmy019s8o6b",
+   "x": -2950,
+   "y": 550,
+   "station": {
+    "name": "Jln. Karet Pasar Baru Timur 5",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s8r6c": {
+   "id": "nmy019s8r6c",
+   "x": -3250,
+   "y": 3150,
+   "station": {
+    "name": "Jln. Palatehan",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s8u6d": {
+   "id": "nmy019s8u6d",
+   "x": -2750,
+   "y": 3150,
+   "station": {
+    "name": "PLN Pusat",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s8w6e": {
+   "id": "nmy019s8w6e",
+   "x": -2550,
+   "y": 3000,
+   "station": {
+    "name": "Pasar Santa",
+    "label": "n",
+    "pinned": true
+   }
+  },
+  "nmy019s8z6f": {
+   "id": "nmy019s8z6f",
+   "x": -2350,
+   "y": 3150,
+   "station": {
+    "name": "Cikajang Wolter Monginsidi",
+    "label": "slant-s",
+    "pinned": false
+   }
+  },
+  "nmy019s926g": {
+   "id": "nmy019s926g",
+   "x": -2150,
+   "y": 3150,
+   "station": {
+    "name": "Pasar Santa (Jln.)",
+    "label": "slant-s",
+    "pinned": false
+   }
+  },
+  "nmy019s946h": {
+   "id": "nmy019s946h",
+   "x": -1950,
+   "y": 3150,
+   "station": {
+    "name": "Wolter Monginsidi",
+    "label": "s",
+    "pinned": false
+   }
+  },
+  "nmy019s976i": {
+   "id": "nmy019s976i",
+   "x": -1500,
+   "y": 3000,
+   "station": {
+    "name": "Rawa Barat",
+    "label": "n",
+    "pinned": true
+   }
+  },
+  "nmy019s996j": {
+   "id": "nmy019s996j",
+   "x": -1250,
+   "y": 3150,
+   "station": {
+    "name": "Jln. Poncol Jaya",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s9c6k": {
+   "id": "nmy019s9c6k",
+   "x": -800,
+   "y": 3150,
+   "station": {
+    "name": "Jln. Bangka I",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s9e6l": {
+   "id": "nmy019s9e6l",
+   "x": -500,
+   "y": 3150,
+   "station": {
+    "name": "Kantor Pos Mampang",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s9k6m": {
+   "id": "nmy019s9k6m",
+   "x": 250,
+   "y": 3150,
+   "station": {
+    "name": "Transvision",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s9n6n": {
+   "id": "nmy019s9n6n",
+   "x": 500,
+   "y": 3000,
+   "station": {
+    "name": "Tegal Mampang",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s9q6o": {
+   "id": "nmy019s9q6o",
+   "x": 500,
+   "y": 3350,
+   "station": {
+    "name": "Mandiri Griya Mampang",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s9s6p": {
+   "id": "nmy019s9s6p",
+   "x": 250,
+   "y": 3350,
+   "station": {
+    "name": "SMPN 43",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019s9v6q": {
+   "id": "nmy019s9v6q",
+   "x": -2900,
+   "y": 2800,
+   "station": {
+    "name": "Gunawarman 1",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019s9y6r": {
+   "id": "nmy019s9y6r",
+   "x": -2900,
+   "y": 2600,
+   "station": {
+    "name": "Gunawarman 2",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sa16s": {
+   "id": "nmy019sa16s",
+   "x": -1750,
+   "y": 2450,
+   "station": {
+    "name": "Senopati",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sa36t": {
+   "id": "nmy019sa36t",
+   "x": -1750,
+   "y": 2550,
+   "station": {
+    "name": "SD 01 Taman Mpu Sendok",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sa66u": {
+   "id": "nmy019sa66u",
+   "x": -1750,
+   "y": 2650,
+   "station": {
+    "name": "Taman Suryo",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sa96v": {
+   "id": "nmy019sa96v",
+   "x": -1750,
+   "y": 2750,
+   "station": {
+    "name": "Lapangan Blok S",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sab6w": {
+   "id": "nmy019sab6w",
+   "x": -1750,
+   "y": 2850,
+   "station": {
+    "name": "Simpang Rawa Barat",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sae6x": {
+   "id": "nmy019sae6x",
+   "x": -2900,
+   "y": 3750,
+   "station": {
+    "name": "Jln. Adityawarman",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sah6y": {
+   "id": "nmy019sah6y",
+   "x": -2900,
+   "y": 3650,
+   "station": {
+    "name": "SMKN 6 Kebayoran Baru",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sak6z": {
+   "id": "nmy019sak6z",
+   "x": -2900,
+   "y": 3550,
+   "station": {
+    "name": "Jln. Cikajang",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019san70": {
+   "id": "nmy019san70",
+   "x": -2900,
+   "y": 3450,
+   "station": {
+    "name": "Jln. Cibulan Raya",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019saq71": {
+   "id": "nmy019saq71",
+   "x": -2900,
+   "y": 3350,
+   "station": {
+    "name": "Jln. Cibulan 1",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sas72": {
+   "id": "nmy019sas72",
+   "x": -1050,
+   "y": 3250,
+   "station": {
+    "name": "Jln. Bangka II",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sav73": {
+   "id": "nmy019sav73",
+   "x": -1050,
+   "y": 3350,
+   "station": {
+    "name": "Jln. Bangka Buntu I",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019say74": {
+   "id": "nmy019say74",
+   "x": -1050,
+   "y": 3450,
+   "station": {
+    "name": "Masjid Jami Al-Aqwam",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sb275": {
+   "id": "nmy019sb275",
+   "x": -1050,
+   "y": 3550,
+   "station": {
+    "name": "Gg. Amal IV",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sb576": {
+   "id": "nmy019sb576",
+   "x": -1050,
+   "y": 3650,
+   "station": {
+    "name": "Jln. Bangka VII",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sb877": {
+   "id": "nmy019sb877",
+   "x": -1050,
+   "y": 3750,
+   "station": {
+    "name": "Jln. Bangka X",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sba78": {
+   "id": "nmy019sba78",
+   "x": -1050,
+   "y": 3850,
+   "station": {
+    "name": "Jln. Bangka Barat IV",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sbd79": {
+   "id": "nmy019sbd79",
+   "x": -1050,
+   "y": 4150,
+   "station": {
+    "name": "Sbr. Jln. Kemang II",
+    "label": "w",
+    "pinned": false
+   }
+  },
+  "nmy019sbg7a": {
+   "id": "nmy019sbg7a",
+   "x": -1350,
+   "y": 4000,
+   "station": {
+    "name": "Jln. Bangka Raya",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019sbj7b": {
+   "id": "nmy019sbj7b",
+   "x": -1650,
+   "y": 4100,
+   "station": {
+    "name": "Jln. Kemang Raya",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sbm7c": {
+   "id": "nmy019sbm7c",
+   "x": -1650,
+   "y": 4200,
+   "station": {
+    "name": "Simpang Kemang 1A",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sbp7d": {
+   "id": "nmy019sbp7d",
+   "x": -1350,
+   "y": 4300,
+   "station": {
+    "name": "Masjid Nurul Falah",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019sbs7e": {
+   "id": "nmy019sbs7e",
+   "x": -900,
+   "y": 4300,
+   "station": {
+    "name": "Jln. Kemang Utara IA",
+    "label": "slant-n",
+    "pinned": false
+   }
+  },
+  "nmy019sbv7f": {
+   "id": "nmy019sbv7f",
+   "x": -750,
+   "y": 4300,
+   "station": {
+    "name": "Jln. Kemang Utara 1",
+    "label": "slant-n",
+    "pinned": false
+   }
+  },
+  "nmy019sby7g": {
+   "id": "nmy019sby7g",
+   "x": -600,
+   "y": 4300,
+   "station": {
+    "name": "Jln. Kemang Utara V / Bungur",
+    "label": "slant-n",
+    "pinned": false
+   }
+  },
+  "nmy019sc17h": {
+   "id": "nmy019sc17h",
+   "x": -450,
+   "y": 4300,
+   "station": {
+    "name": "Simpang Kemang Utara",
+    "label": "slant-n",
+    "pinned": false
+   }
+  },
+  "nmy019sc47i": {
+   "id": "nmy019sc47i",
+   "x": -300,
+   "y": 4300,
+   "station": {
+    "name": "SMPN 124",
+    "label": "slant-n",
+    "pinned": false
+   }
+  },
+  "nmy019sc87j": {
+   "id": "nmy019sc87j",
+   "x": -150,
+   "y": 4300,
+   "station": {
+    "name": "Simpang Duren Bangka Timur",
+    "label": "slant-s",
+    "pinned": false
+   }
+  },
+  "nmy019scc7k": {
+   "id": "nmy019scc7k",
+   "x": -1850,
+   "y": 4000,
+   "station": {
+    "name": "Jln. Kemang 1",
+    "label": "slant-n",
+    "pinned": false
+   }
+  },
+  "nmy019scf7l": {
+   "id": "nmy019scf7l",
+   "x": -2100,
+   "y": 4000,
+   "station": {
+    "name": "Taman Kemang",
+    "label": "slant-n",
+    "pinned": false
+   }
+  },
+  "nmy019sci7m": {
+   "id": "nmy019sci7m",
+   "x": -2300,
+   "y": 4000,
+   "station": {
+    "name": "Simpang Dharmawangsa VIII",
+    "label": "slant-n",
+    "pinned": false
+   }
+  },
+  "nmy019scl7n": {
+   "id": "nmy019scl7n",
+   "x": -2500,
+   "y": 4000,
+   "station": {
+    "name": "Kelurahan Pulo",
+    "label": "slant-n",
+    "pinned": false
+   }
+  },
+  "nmy019scp7o": {
+   "id": "nmy019scp7o",
+   "x": -2700,
+   "y": 4000,
+   "station": {
+    "name": "Walikota Jaksel / Dharmawangsa Raya",
+    "label": "slant-n",
+    "pinned": false
+   }
+  },
+  "nmy019scs7p": {
+   "id": "nmy019scs7p",
+   "x": -2950,
+   "y": 4000,
+   "station": {
+    "name": "Al Kholidin / Puskesmas Kebayoran Baru",
+    "label": "s",
+    "pinned": false
+   }
+  },
+  "nmy019scv7q": {
+   "id": "nmy019scv7q",
+   "x": -1050,
+   "y": 4450,
+   "station": {
+    "name": "Simpang Kemang 1 / Plaza Adorama",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019scy7r": {
+   "id": "nmy019scy7r",
+   "x": -1050,
+   "y": 4550,
+   "station": {
+    "name": "Kemang 4 / Jln. Kemang III",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sd27s": {
+   "id": "nmy019sd27s",
+   "x": -1050,
+   "y": 4650,
+   "station": {
+    "name": "LPPI",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sd57t": {
+   "id": "nmy019sd57t",
+   "x": -1050,
+   "y": 4750,
+   "station": {
+    "name": "Kemang Raya 40 / Jln. Kemang Selatan I",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sd87u": {
+   "id": "nmy019sd87u",
+   "x": -1050,
+   "y": 4850,
+   "station": {
+    "name": "Kemang 8 / Jln. Kemang Selatan VIII",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sda7v": {
+   "id": "nmy019sda7v",
+   "x": -1050,
+   "y": 4950,
+   "station": {
+    "name": "Plaza Kemang 88",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sdd7w": {
+   "id": "nmy019sdd7w",
+   "x": -1050,
+   "y": 5050,
+   "station": {
+    "name": "Jln. Kemang Raya Bangka",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sdg7x": {
+   "id": "nmy019sdg7x",
+   "x": -1050,
+   "y": 5150,
+   "station": {
+    "name": "Jln. Villa Ampera",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sdj7y": {
+   "id": "nmy019sdj7y",
+   "x": -950,
+   "y": 5300,
+   "station": {
+    "name": "Simpang Kemang Selatan",
+    "label": "s",
+    "pinned": false
+   }
+  },
+  "nmy019sdm7z": {
+   "id": "nmy019sdm7z",
+   "x": -800,
+   "y": 5300,
+   "station": {
+    "name": "Pertigaan Pejaten Barat / Jln. Ampera Raya",
+    "label": "slant-n",
+    "pinned": false
+   }
+  },
+  "nmy019sdp80": {
+   "id": "nmy019sdp80",
+   "x": -700,
+   "y": 5450,
+   "station": {
+    "name": "Jln. Pedurenan",
+    "label": "w",
+    "pinned": true
+   }
+  },
+  "nmy019sds81": {
+   "id": "nmy019sds81",
+   "x": -700,
+   "y": 5550,
+   "station": {
+    "name": "Arsip Nasional RI",
+    "label": "w",
+    "pinned": true
+   }
+  },
+  "nmy019sdv82": {
+   "id": "nmy019sdv82",
+   "x": -700,
+   "y": 5650,
+   "station": {
+    "name": "Pengadilan Negeri Jaksel 1",
+    "label": "w",
+    "pinned": true
+   }
+  },
+  "nmy019sdy83": {
+   "id": "nmy019sdy83",
+   "x": -700,
+   "y": 5750,
+   "station": {
+    "name": "STPDN / Komplek Polri Ragunan",
+    "label": "w",
+    "pinned": true
+   }
+  },
+  "nmy019se184": {
+   "id": "nmy019se184",
+   "x": -700,
+   "y": 5850,
+   "station": {
+    "name": "Jln. Kenanga / RSIA Kemang",
+    "label": "w",
+    "pinned": true
+   }
+  },
+  "nmy019se585": {
+   "id": "nmy019se585",
+   "x": -700,
+   "y": 5950,
+   "station": {
+    "name": "Ampera Garden / Jln. Rini",
+    "label": "w",
+    "pinned": true
+   }
+  },
+  "nmy019se886": {
+   "id": "nmy019se886",
+   "x": -700,
+   "y": 6050,
+   "station": {
+    "name": "Sekolah Sumbangsih",
+    "label": "w",
+    "pinned": true
+   }
+  },
+  "nmy019seb87": {
+   "id": "nmy019seb87",
+   "x": -700,
+   "y": 6200,
+   "station": {
+    "name": "Ampera 3 / 4",
+    "label": "w",
+    "pinned": true
+   }
+  },
+  "nmy019see88": {
+   "id": "nmy019see88",
+   "x": -550,
+   "y": 5300,
+   "station": {
+    "name": "Jln. Pejaten Barat I / XI",
+    "label": "slant-n",
+    "pinned": false
+   }
+  },
+  "nmy019seh89": {
+   "id": "nmy019seh89",
+   "x": -400,
+   "y": 5300,
+   "station": {
+    "name": "SMK Patria Wisata",
+    "label": "slant-n",
+    "pinned": false
+   }
+  },
+  "nmy019sek8a": {
+   "id": "nmy019sek8a",
+   "x": -300,
+   "y": 5300,
+   "station": {
+    "name": "Jln. Pejaten Barat IV",
+    "label": "slant-n",
+    "pinned": false
+   }
+  },
+  "nmy019sen8b": {
+   "id": "nmy019sen8b",
+   "x": -1250,
+   "y": 5300,
+   "station": {
+    "name": "Jln. Benda",
+    "label": "s",
+    "pinned": false
+   }
+  },
+  "nmy019seq8c": {
+   "id": "nmy019seq8c",
+   "x": -1450,
+   "y": 5450,
+   "station": {
+    "name": "Gg. Bambu Kuning Benda Raya",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019set8d": {
+   "id": "nmy019set8d",
+   "x": -1450,
+   "y": 5550,
+   "station": {
+    "name": "SMK Mitra Pembangunan",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sew8e": {
+   "id": "nmy019sew8e",
+   "x": -1450,
+   "y": 5650,
+   "station": {
+    "name": "Puskesmas Cilandak Timur",
+    "label": "nw",
+    "pinned": false
+   }
+  },
+  "nmy019sez8f": {
+   "id": "nmy019sez8f",
+   "x": -1800,
+   "y": 5800,
+   "station": {
+    "name": "Jln. Puri Muara",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019sf28g": {
+   "id": "nmy019sf28g",
+   "x": -2150,
+   "y": 5650,
+   "station": {
+    "name": "Jln. Pangeran Antasari",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sf58h": {
+   "id": "nmy019sf58h",
+   "x": -2150,
+   "y": 5500,
+   "station": {
+    "name": "Asem / Puri Sakti",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sf98i": {
+   "id": "nmy019sf98i",
+   "x": -2150,
+   "y": 5350,
+   "station": {
+    "name": "Jln. H. Abdul Kodir",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sfc8j": {
+   "id": "nmy019sfc8j",
+   "x": -2150,
+   "y": 5250,
+   "station": {
+    "name": "Jln. Abdul Majid Raya",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sfg8k": {
+   "id": "nmy019sfg8k",
+   "x": -2150,
+   "y": 5100,
+   "station": {
+    "name": "Prapanca Apartment / Jln. Cempaka III",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sfk8l": {
+   "id": "nmy019sfk8l",
+   "x": -2150,
+   "y": 4950,
+   "station": {
+    "name": "TPU Koba",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sfo8m": {
+   "id": "nmy019sfo8m",
+   "x": -2150,
+   "y": 4800,
+   "station": {
+    "name": "Lippo Mall Kemang",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sfr8n": {
+   "id": "nmy019sfr8n",
+   "x": -2150,
+   "y": 4700,
+   "station": {
+    "name": "Jln. Pangeran Antasari III",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sfu8o": {
+   "id": "nmy019sfu8o",
+   "x": -2150,
+   "y": 4550,
+   "station": {
+    "name": "RSIA Brawijaya Jln. H. Jian",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sfx8p": {
+   "id": "nmy019sfx8p",
+   "x": -2400,
+   "y": 4400,
+   "station": {
+    "name": "Essence Dharmawangsa",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019sg18q": {
+   "id": "nmy019sg18q",
+   "x": -2700,
+   "y": 4400,
+   "station": {
+    "name": "Jln. Prapanca Raya",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019sg58r": {
+   "id": "nmy019sg58r",
+   "x": -3000,
+   "y": 4400,
+   "station": {
+    "name": "Child Care Pre School",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019sg88s": {
+   "id": "nmy019sg88s",
+   "x": -3400,
+   "y": 4400,
+   "station": {
+    "name": "Simpang Darmawangsa X / Grand Wijaya",
+    "label": "s",
+    "pinned": false
+   }
+  },
+  "nmy019sgb8t": {
+   "id": "nmy019sgb8t",
+   "x": -3900,
+   "y": 4250,
+   "station": {
+    "name": "Stasiun MRT Blok A",
+    "label": "w",
+    "pinned": false
+   }
+  },
+  "nmy019sgf8u": {
+   "id": "nmy019sgf8u",
+   "x": -3900,
+   "y": 4150,
+   "station": {
+    "name": "Stasiun Blok A Petogogan",
+    "label": "w",
+    "pinned": false
+   }
+  },
+  "nmy019sgj8v": {
+   "id": "nmy019sgj8v",
+   "x": -3900,
+   "y": 4050,
+   "station": {
+    "name": "Pasar Keramik Panglima Polim",
+    "label": "w",
+    "pinned": false
+   }
+  },
+  "nmy019sgm8w": {
+   "id": "nmy019sgm8w",
+   "x": -3900,
+   "y": 3950,
+   "station": {
+    "name": "Taman Panglima Polim",
+    "label": "w",
+    "pinned": false
+   }
+  },
+  "nmy019sgp8x": {
+   "id": "nmy019sgp8x",
+   "x": -3900,
+   "y": 3850,
+   "station": {
+    "name": "Jln. Barito II",
+    "label": "w",
+    "pinned": false
+   }
+  },
+  "nmy019sgs8y": {
+   "id": "nmy019sgs8y",
+   "x": -3900,
+   "y": 3750,
+   "station": {
+    "name": "SMP Tarakanita 5",
+    "label": "w",
+    "pinned": false
+   }
+  },
+  "nmy019sgv8z": {
+   "id": "nmy019sgv8z",
+   "x": -3900,
+   "y": 3650,
+   "station": {
+    "name": "Barito Park",
+    "label": "w",
+    "pinned": false
+   }
+  },
+  "nmy019sgz90": {
+   "id": "nmy019sgz90",
+   "x": -3900,
+   "y": 3550,
+   "station": {
+    "name": "Pasar Burung Barito",
+    "label": "w",
+    "pinned": false
+   }
+  },
+  "nmy019sh291": {
+   "id": "nmy019sh291",
+   "x": -3900,
+   "y": 3450,
+   "station": {
+    "name": "Mayestik",
+    "label": "w",
+    "pinned": false
+   }
+  },
+  "nmy019sh692": {
+   "id": "nmy019sh692",
+   "x": -3900,
+   "y": 3350,
+   "station": {
+    "name": "Simpang Gandaria / Puskesmas Gunung",
+    "label": "w",
+    "pinned": false
+   }
+  },
+  "nmy019sh993": {
+   "id": "nmy019sh993",
+   "x": -3900,
+   "y": 3250,
+   "station": {
+    "name": "Taman Puring / Singgalang",
+    "label": "w",
+    "pinned": false
+   }
+  },
+  "nmy019shh94": {
+   "id": "nmy019shh94",
+   "x": 250,
+   "y": 5900,
+   "station": {
+    "name": "Gg. Jenan",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019shk95": {
+   "id": "nmy019shk95",
+   "x": 550,
+   "y": 5900,
+   "station": {
+    "name": "Karang Pol / Koperasi",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019sho96": {
+   "id": "nmy019sho96",
+   "x": 850,
+   "y": 5900,
+   "station": {
+    "name": "TTI Center / SMAN 28",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019shr97": {
+   "id": "nmy019shr97",
+   "x": 1100,
+   "y": 5900,
+   "station": {
+    "name": "Kelurahan Jati Padang",
+    "label": "s",
+    "pinned": false
+   }
+  },
+  "nmy019shv98": {
+   "id": "nmy019shv98",
+   "x": 1350,
+   "y": 5900,
+   "station": {
+    "name": "Kecamatan Pasar Minggu",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019shy99": {
+   "id": "nmy019shy99",
+   "x": 1650,
+   "y": 5900,
+   "station": {
+    "name": "Litbang Pertanian / SMU Balai Rakyat",
+    "label": "s",
+    "pinned": false
+   }
+  },
+  "nmy019si29a": {
+   "id": "nmy019si29a",
+   "x": 1950,
+   "y": 5900,
+   "station": {
+    "name": "Ditjen Hortikultura / Kel. Pasar Minggu",
+    "label": "n",
+    "pinned": false
+   }
+  },
+  "nmy019si59b": {
+   "id": "nmy019si59b",
+   "x": 2200,
+   "y": 6050,
+   "station": {
+    "name": "Jln. Pertanian III / Robinson",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019si99c": {
+   "id": "nmy019si99c",
+   "x": 2200,
+   "y": 6150,
+   "station": {
+    "name": "Sbr. LP3I",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sid9d": {
+   "id": "nmy019sid9d",
+   "x": 2200,
+   "y": 6250,
+   "station": {
+    "name": "Grand Pasar Minggu",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sih9e": {
+   "id": "nmy019sih9e",
+   "x": 2200,
+   "y": 6350,
+   "station": {
+    "name": "Mja Rawa Bambu / Poltangan 1",
+    "label": "e",
+    "pinned": false
+   }
+  },
+  "nmy019sio9f": {
+   "id": "nmy019sio9f",
+   "x": 200,
+   "y": 100,
+   "station": {
+    "name": "Setiabudi Integritas 1 / Menara Duta",
+    "label": "e",
+    "pinned": true
+   }
+  },
+  "nmy019sis9g": {
+   "id": "nmy019sis9g",
+   "x": 200,
+   "y": 250,
+   "station": {
+    "name": "KPK / Kuningan Madya 2",
+    "label": "e",
+    "pinned": true
+   }
+  },
+  "nmy019siw9h": {
+   "id": "nmy019siw9h",
+   "x": 200,
+   "y": 450,
+   "station": {
+    "name": "Karet Kuningan 1 / 2",
+    "label": "e",
+    "pinned": true
+   }
+  },
+  "nmy019siz9i": {
+   "id": "nmy019siz9i",
+   "x": 200,
+   "y": 750,
+   "station": {
+    "name": "GOR Sumantri",
+    "label": "e",
+    "pinned": true
+   }
+  },
+  "nmy019sj39j": {
+   "id": "nmy019sj39j",
+   "x": 200,
+   "y": 1400,
+   "station": {
+    "name": "Kemenkes 2",
+    "label": "e",
+    "pinned": true
+   }
+  },
+  "nmy019sj79k": {
+   "id": "nmy019sj79k",
+   "x": 200,
+   "y": 1800,
+   "station": {
+    "name": "Patra Kuningan 1 / Menara Karya",
+    "label": "e",
+    "pinned": true
+   }
+  },
+  "nmy019sjb9l": {
+   "id": "nmy019sjb9l",
+   "x": 200,
+   "y": 1950,
+   "station": {
+    "name": "Kuningan Timur 1 / 2",
+    "label": "e",
+    "pinned": true
+   }
+  },
+  "nmy019sjf9m": {
+   "id": "nmy019sjf9m",
+   "x": -3350,
+   "y": 900,
+   "station": {
+    "name": "Karet Sudirman 2",
+    "label": "e",
+    "pinned": true
+   }
+  },
+  "nmy019sjm9n": {
+   "id": "nmy019sjm9n",
+   "x": -3350,
+   "y": 2400,
+   "station": {
+    "name": "Gelora Bung Karno 1 / 2",
+    "label": "e",
+    "pinned": true
+   }
+  },
+  "nmy019sk49o": {
+   "id": "nmy019sk49o",
+   "x": 500,
+   "y": -650,
+   "station": {
+    "name": "Halimun 1 / 2",
+    "label": "n",
+    "pinned": true
+   }
+  },
+  "nmy019sko9p": {
+   "id": "nmy019sko9p",
+   "x": -2550,
+   "y": 3150,
+   "station": {
+    "name": "Tirtayasa 1",
+    "label": "s",
+    "pinned": true
+   }
+  },
+  "nmy019skz9q": {
+   "id": "nmy019skz9q",
+   "x": -1500,
+   "y": 3150,
+   "station": {
+    "name": "Rengas / Rawa Barat 1",
+    "label": "s",
+    "pinned": true
+   }
+  },
+  "nmy019sl79r": {
+   "id": "nmy019sl79r",
+   "x": -150,
+   "y": 5450,
+   "station": {
+    "name": "PLN GIS Kemang",
+    "label": "w",
+    "pinned": true
+   }
+  },
+  "nmy019sli9s": {
+   "id": "nmy019sli9s",
+   "x": -150,
+   "y": 5750,
+   "station": {
+    "name": "Jati Padang 1 / 2",
+    "label": "w",
+    "pinned": true
+   }
+  },
+  "nmy019slp9t": {
+   "id": "nmy019slp9t",
+   "x": 500,
+   "y": 3150,
+   "station": {
+    "name": " ",
+    "label": "e",
+    "pinned": false
+   }
+  }
+ },
+ "lines": [
+  {
+   "id": "6",
+   "code": "6",
+   "name": "Ragunan - Galunggung",
+   "color": "#1BAC47",
+   "type": "brt",
+   "path": [
+    "nmy019s0j1",
+    "nmy019s1b2q",
+    "nmy019s1d2r",
+    "nmy019s1f2s",
+    "nmy019s0lg",
+    "nmy019s1g2t",
+    "nmy019s0o12",
+    "nmy019s1i2u",
+    "nmy019s1k2w",
+    "nmy019s1m2x",
+    "nmy019s1n2y",
+    "nmy019s1p2z",
+    "nmy019s0r1g",
+    "nmy019s1q30",
+    "nmy019s0r1h",
+    "nmy019s1s31",
+    "nmy019s1t32",
+    "nmy019s0ka",
+    "nmy019s0o11",
+    "nmy019s0k8",
+    "nmy019s1u33",
+    "nmy019s1v34",
+    "nmy019s132d",
+    "nmy019s132e",
+    "nmy019s2239",
+    "nmy019s142g",
+    "nmy019s243a",
+    "nmy019s283c",
+    "nmy019s293d",
+    "nmy019s2b3e",
+    "nmy019s0j2",
+    "nmy019s0j3"
+   ],
+   "numbers": {},
+   "skips": [
+    "nmy019s1b2q",
+    "nmy019s1d2r",
+    "nmy019s1n2y",
+    "nmy019s1s31"
+   ],
+   "badges": "both",
+   "sections": {},
+   "oneWay": {
+    "nmy019s2b3e": "forward"
+   },
+   "beside": true,
+   "besideText": ""
+  },
+  {
+   "id": "6A",
+   "code": "6A",
+   "name": "Ragunan - Balai Kota via Kuningan",
+   "color": "#1BAC47",
+   "type": "brt",
+   "path": [
+    "nmy019s0j1",
+    "nmy019s1b2q",
+    "nmy019s1d2r",
+    "nmy019s1f2s",
+    "nmy019s0lg",
+    "nmy019s1g2t",
+    "nmy019s0o12",
+    "nmy019s1i2u",
+    "nmy019s1k2w",
+    "nmy019s1m2x",
+    "nmy019s1n2y",
+    "nmy019s1p2z",
+    "nmy019s0r1g",
+    "nmy019s1q30",
+    "nmy019s0r1h",
+    "nmy019s1s31",
+    "nmy019s1t32",
+    "nmy019s0ka",
+    "nmy019s0o11",
+    "nmy019s0k8",
+    "nmy019s1u33",
+    "nmy019s1v34",
+    "nmy019s132d",
+    "nmy019s132e",
+    "nmy019s2239",
+    "nmy019s142g",
+    "nmy019s243a",
+    "nmy019s283c",
+    "nmy019s293d",
+    "nmy019s2b3e",
+    "nmy019s0j2",
+    "nmy019s3q44",
+    "nmy019s0k4",
+    "nmy019s0k5",
+    "nmy019s2j3h",
+    "nmy019s2i3g",
+    "nmy019s2g3f",
+    "nmy019s0k6",
+    "nmy019s0k7"
+   ],
+   "numbers": {},
+   "skips": [
+    "nmy019s1b2q",
+    "nmy019s1d2r",
+    "nmy019s1n2y",
+    "nmy019s1s31",
+    "nmy019s2b3e",
+    "nmy019s3q44"
+   ],
+   "badges": "both",
+   "sections": {},
+   "oneWay": {},
+   "beside": true,
+   "besideText": ""
+  },
+  {
+   "id": "6B",
+   "code": "6B",
+   "name": "Ragunan - Balai Kota via Semanggi",
+   "color": "#1BAC47",
+   "type": "brt",
+   "path": [
+    "nmy019s0j1",
+    "nmy019s1b2q",
+    "nmy019s1d2r",
+    "nmy019s1f2s",
+    "nmy019s0lg",
+    "nmy019s1g2t",
+    "nmy019s0o12",
+    "nmy019s1i2u",
+    "nmy019s1k2w",
+    "nmy019s1m2x",
+    "nmy019s1n2y",
+    "nmy019s1p2z",
+    "nmy019s0r1g",
+    "nmy019s1q30",
+    "nmy019s0r1h",
+    "nmy019s1s31",
+    "nmy019s1t32",
+    "nmy019s0ka",
+    "nmy019s0o11",
+    "nmy019s0k8",
+    "nmy019s2v3q",
+    "nmy019s2u3p",
+    "nmy019s2s3o",
+    "nmy019s0k9",
+    "nmy019s2p3m",
+    "nmy019s2l3j",
+    "nmy019s2k3i",
+    "nmy019s0k5",
+    "nmy019s2j3h",
+    "nmy019s2i3g",
+    "nmy019s2g3f",
+    "nmy019s0k6",
+    "nmy019s0k7"
+   ],
+   "numbers": {},
+   "skips": [
+    "nmy019s1b2q",
+    "nmy019s1d2r",
+    "nmy019s1n2y",
+    "nmy019s1s31"
+   ],
+   "badges": "both",
+   "sections": {},
+   "oneWay": {
+    "nmy019s2s3o": "forward"
+   },
+   "beside": true,
+   "besideText": ""
+  },
+  {
+   "id": "6V",
+   "code": "6V",
+   "name": "Ragunan - Senayan Bank Jakarta",
+   "color": "#1BAC47",
+   "type": "brt",
+   "path": [
+    "nmy019s0j1",
+    "nmy019s1b2q",
+    "nmy019s1d2r",
+    "nmy019s1f2s",
+    "nmy019s0lg",
+    "nmy019s1g2t",
+    "nmy019s0o12",
+    "nmy019s1i2u",
+    "nmy019s1k2w",
+    "nmy019s1m2x",
+    "nmy019s1n2y",
+    "nmy019s1p2z",
+    "nmy019s0r1g",
+    "nmy019s1q30",
+    "nmy019s0r1h",
+    "nmy019s1s31",
+    "nmy019s1t32",
+    "nmy019s0ka",
+    "nmy019s9s6p",
+    "nmy019s9q6o",
+    "nmy019s0kb",
+    "nmy019s0q19",
+    "nmy019s0kc",
+    "nmy019s9n6n",
+    "nmy019s976i",
+    "nmy019s8w6e",
+    "nmy019s0kd",
+    "nmy019s363v",
+    "nmy019s343u",
+    "nmy019s333t",
+    "nmy019s0ke"
+   ],
+   "numbers": {},
+   "skips": [
+    "nmy019s1b2q",
+    "nmy019s1d2r",
+    "nmy019s1n2y",
+    "nmy019s1s31",
+    "nmy019s9s6p",
+    "nmy019s9q6o"
+   ],
+   "badges": "both",
+   "sections": {},
+   "oneWay": {
+    "nmy019s363v": "back"
+   },
+   "beside": true,
+   "besideText": ""
+  },
+  {
+   "id": "6H",
+   "code": "6H",
+   "name": "Senen - Lebak Bulus",
+   "color": "#4CAC67",
+   "type": "bus",
+   "path": [
+    "nmy019s0lf",
+    "nmy019s5z5c",
+    "nmy019s0mu",
+    "nmy019s5w5b",
+    "nmy019s5u5a",
+    "nmy019s0w1n",
+    "nmy019s5s59",
+    "nmy019s5q58",
+    "nmy019s0lg",
+    "nmy019s1g2t",
+    "nmy019s0o12",
+    "nmy019s1i2u",
+    "nmy019s1k2w",
+    "nmy019s1m2x",
+    "nmy019s1n2y",
+    "nmy019s1p2z",
+    "nmy019s0r1g",
+    "nmy019s1q30",
+    "nmy019s0r1h",
+    "nmy019s1s31",
+    "nmy019s1t32",
+    "nmy019s0ka",
+    "nmy019s0o11",
+    "nmy019s0k8",
+    "nmy019s1u33",
+    "nmy019s1v34",
+    "nmy019s132d",
+    "nmy019s132e",
+    "nmy019s2239",
+    "nmy019s142g",
+    "nmy019s243a",
+    "nmy019s283c",
+    "nmy019s293d",
+    "nmy019s2b3e",
+    "nmy019s0j2",
+    "nmy019s3q44",
+    "nmy019s0k4",
+    "nmy019s3s45",
+    "nmy019s3t46",
+    "nmy019s0lm",
+    "nmy019s3v47",
+    "nmy019s3w48",
+    "nmy019s3x49",
+    "nmy019s3z4a",
+    "nmy019s404b",
+    "nmy019s424c",
+    "nmy019s444d",
+    "nmy019s464e",
+    "nmy019s474f",
+    "nmy019s494g",
+    "nmy019s0lp",
+    "nmy019s4k4n",
+    "nmy019s4m4o",
+    "nmy019s4o4p",
+    "nmy019s4r4q",
+    "nmy019s4u4r",
+    "nmy019s0mv",
+    "nmy019s4w4s",
+    "nmy019s4y4t",
+    "nmy019s504u",
+    "nmy019s514v",
+    "nmy019s534w",
+    "nmy019s554x",
+    "nmy019s564y",
+    "nmy019s584z",
+    "nmy019s0lh",
+    "nmy019s0li",
+    "nmy019s5f53",
+    "nmy019s0lq",
+    "nmy019s5h54",
+    "nmy019s5j55",
+    "nmy019s0lj",
+    "nmy019s0lk",
+    "nmy019s5p57",
+    "nmy019s5n56",
+    "nmy019s0ll"
+   ],
+   "numbers": {},
+   "skips": [
+    "nmy019s1n2y",
+    "nmy019s1s31",
+    "nmy019s2b3e"
+   ],
+   "badges": "both",
+   "sections": {},
+   "oneWay": {
+    "nmy019s5z5c": "back",
+    "nmy019s5w5b": "forward",
+    "nmy019s5u5a": "forward",
+    "nmy019s5q58": "back",
+    "nmy019s3q44": "back",
+    "nmy019s3v47": "back",
+    "nmy019s3w48": "back",
+    "nmy019s3x49": "back",
+    "nmy019s3z4a": "back",
+    "nmy019s404b": "back",
+    "nmy019s424c": "back",
+    "nmy019s444d": "back",
+    "nmy019s464e": "back",
+    "nmy019s474f": "back",
+    "nmy019s494g": "back",
+    "nmy019s4m4o": "back",
+    "nmy019s4r4q": "back",
+    "nmy019s4w4s": "back",
+    "nmy019s4y4t": "back",
+    "nmy019s504u": "back",
+    "nmy019s514v": "back",
+    "nmy019s534w": "back",
+    "nmy019s554x": "back",
+    "nmy019s564y": "back",
+    "nmy019s584z": "back",
+    "nmy019s5f53": "back",
+    "nmy019s5h54": "back",
+    "nmy019s5j55": "back",
+    "nmy019s5p57": "back",
+    "nmy019s5n56": "back"
+   },
+   "beside": true,
+   "besideText": ""
+  },
+  {
+   "id": "6H_a",
+   "code": "6H",
+   "name": "Senen - Lebak Bulus",
+   "color": "#4CAC67",
+   "type": "bus",
+   "path": [
+    "nmy019s0lm",
+    "nmy019s0ln",
+    "nmy019s4a4h",
+    "nmy019s4c4i",
+    "nmy019s4d4j",
+    "nmy019s4f4k",
+    "nmy019s4h4l",
+    "nmy019s4j4m",
+    "nmy019s0lo",
+    "nmy019s0lp"
+   ],
+   "numbers": {},
+   "skips": [],
+   "badges": "none",
+   "sections": {},
+   "oneWay": {
+    "nmy019s4a4h": "forward",
+    "nmy019s4c4i": "forward",
+    "nmy019s4d4j": "forward",
+    "nmy019s4f4k": "forward",
+    "nmy019s4h4l": "forward",
+    "nmy019s4j4m": "forward"
+   },
+   "beside": true,
+   "besideText": "",
+   "branchOf": "6H"
+  },
+  {
+   "id": "6H_b",
+   "code": "6H",
+   "name": "Senen - Lebak Bulus",
+   "color": "#4CAC67",
+   "type": "bus",
+   "path": [
+    "nmy019s0lq",
+    "nmy019s0ll"
+   ],
+   "numbers": {},
+   "skips": [],
+   "badges": "none",
+   "sections": {},
+   "oneWay": {},
+   "beside": true,
+   "besideText": "",
+   "branchOf": "6H"
+  },
+  {
+   "id": "6H_c",
+   "code": "6H",
+   "name": "Senen - Lebak Bulus",
+   "color": "#4CAC67",
+   "type": "bus",
+   "path": [
+    "nmy019s0lf",
+    "nmy019s0mr",
+    "nmy019s625d",
+    "nmy019s0ms",
+    "nmy019s645e",
+    "nmy019s675f",
+    "nmy019s0mt",
+    "nmy019s0mu"
+   ],
+   "numbers": {},
+   "skips": [
+    "nmy019s0lf"
+   ],
+   "badges": "none",
+   "sections": {},
+   "oneWay": {
+    "nmy019s625d": "forward",
+    "nmy019s645e": "forward",
+    "nmy019s675f": "forward"
+   },
+   "beside": true,
+   "besideText": "",
+   "branchOf": "6H"
+  },
+  {
+   "id": "6H_d",
+   "code": "6H",
+   "name": "Senen - Lebak Bulus",
+   "color": "#4CAC67",
+   "type": "bus",
+   "path": [
+    "nmy019s0mv",
+    "nmy019s0mw",
+    "nmy019s5a50",
+    "nmy019s5c51",
+    "nmy019s5e52",
+    "nmy019s0mx",
+    "nmy019s0lj"
+   ],
+   "numbers": {},
+   "skips": [],
+   "badges": "none",
+   "sections": {},
+   "oneWay": {
+    "nmy019s5a50": "forward",
+    "nmy019s5c51": "forward",
+    "nmy019s5e52": "forward"
+   },
+   "beside": true,
+   "besideText": "",
+   "branchOf": "6H"
+  },
+  {
+   "id": "6M",
+   "code": "6M",
+   "name": "Stasiun Manggarai - Blok M",
+   "color": "#4CAC67",
+   "type": "bus",
+   "path": [
+    "nmy019s0my",
+    "nmy019s383w",
+    "nmy019s0o10",
+    "nmy019s0kd",
+    "nmy019s363v",
+    "nmy019s343u",
+    "nmy019s333t",
+    "nmy019s0ke",
+    "nmy019s0k9",
+    "nmy019s2s3o",
+    "nmy019s2u3p",
+    "nmy019s2v3q",
+    "nmy019s0k8",
+    "nmy019s1u33",
+    "nmy019s1v34",
+    "nmy019s132d",
+    "nmy019s132e",
+    "nmy019s2239",
+    "nmy019s142g",
+    "nmy019s243a",
+    "nmy019s283c",
+    "nmy019s293d",
+    "nmy019s2b3e",
+    "nmy019s0j2",
+    "nmy019s6c5h",
+    "nmy019s6f5i",
+    "nmy019s6h5j",
+    "nmy019s6j5k",
+    "nmy019s0mz"
+   ],
+   "numbers": {},
+   "skips": [
+    "nmy019s2b3e"
+   ],
+   "badges": "both",
+   "sections": {},
+   "oneWay": {
+    "nmy019s383w": "back",
+    "nmy019s363v": "forward",
+    "nmy019s2s3o": "forward",
+    "nmy019s1u33": "back",
+    "nmy019s293d": "back",
+    "nmy019s6j5k": "forward"
+   },
+   "beside": true,
+   "besideText": ""
+  },
+  {
+   "id": "6U",
+   "code": "6U",
+   "name": "Blok M - Pasar Minggu",
+   "color": "#4CAC67",
+   "type": "bus",
+   "path": [
+    "nmy019s0my",
+    "nmy019s383w",
+    "nmy019s0o10",
+    "nmy019s8r6c",
+    "nmy019s0w1o",
+    "nmy019s0o15",
+    "nmy019s8u6d",
+    "nmy019sko9p",
+    "nmy019s8z6f",
+    "nmy019s926g",
+    "nmy019s946h",
+    "nmy019s0o18",
+    "nmy019skz9q",
+    "nmy019s996j",
+    "nmy019s0r1c",
+    "nmy019s9c6k",
+    "nmy019s9e6l",
+    "nmy019s0u1i",
+    "nmy019s0o11",
+    "nmy019s0ka",
+    "nmy019s1t32",
+    "nmy019s1s31",
+    "nmy019s0r1h",
+    "nmy019s1q30",
+    "nmy019s0r1g",
+    "nmy019s1p2z",
+    "nmy019s1n2y",
+    "nmy019s1m2x",
+    "nmy019s1k2w",
+    "nmy019s1i2u",
+    "nmy019s0o12",
+    "nmy019shh94",
+    "nmy019shk95",
+    "nmy019sho96",
+    "nmy019shr97",
+    "nmy019shv98",
+    "nmy019shy99",
+    "nmy019si29a",
+    "nmy019s0o13",
+    "nmy019si59b",
+    "nmy019si99c",
+    "nmy019sid9d",
+    "nmy019sih9e",
+    "nmy019s0o14"
+   ],
+   "numbers": {},
+   "skips": [
+    "nmy019shh94"
+   ],
+   "badges": "both",
+   "sections": {},
+   "oneWay": {
+    "nmy019s383w": "back",
+    "nmy019s8r6c": "back",
+    "nmy019s8u6d": "back",
+    "nmy019sko9p": "back",
+    "nmy019s8z6f": "back",
+    "nmy019s926g": "back",
+    "nmy019s946h": "back",
+    "nmy019s9c6k": "back",
+    "nmy019s0u1i": "back",
+    "nmy019s1s31": "back",
+    "nmy019s1n2y": "forward",
+    "nmy019shr97": "forward",
+    "nmy019si99c": "forward"
+   },
+   "beside": true,
+   "besideText": ""
+  },
+  {
+   "id": "6U_a",
+   "code": "6U",
+   "name": "Blok M - Pasar Minggu",
+   "color": "#4CAC67",
+   "type": "bus",
+   "path": [
+    "nmy019s0o15",
+    "nmy019s9v6q",
+    "nmy019s9y6r",
+    "nmy019s0o16",
+    "nmy019s0o17",
+    "nmy019sa16s",
+    "nmy019sa36t",
+    "nmy019sa66u",
+    "nmy019sa96v",
+    "nmy019sab6w",
+    "nmy019s0o18"
+   ],
+   "numbers": {},
+   "skips": [],
+   "badges": "none",
+   "sections": {},
+   "oneWay": {
+    "nmy019s9v6q": "forward",
+    "nmy019s9y6r": "forward",
+    "nmy019sa16s": "forward",
+    "nmy019sa36t": "forward",
+    "nmy019sa66u": "forward",
+    "nmy019sa96v": "forward",
+    "nmy019sab6w": "forward"
+   },
+   "beside": true,
+   "besideText": "",
+   "branchOf": "6U"
+  },
+  {
+   "id": "6U_b",
+   "code": "6U",
+   "name": "Blok M - Pasar Minggu",
+   "color": "#4CAC67",
+   "type": "bus",
+   "path": [
+    "nmy019s0o11",
+    "nmy019s9k6m",
+    "nmy019slp9t",
+    "nmy019s0q19",
+    "nmy019s0kb",
+    "nmy019s9q6o",
+    "nmy019s9s6p",
+    "nmy019s0ka"
+   ],
+   "numbers": {},
+   "skips": [],
+   "badges": "none",
+   "sections": {},
+   "oneWay": {
+    "nmy019s9k6m": "forward",
+    "nmy019slp9t": "forward",
+    "nmy019s9q6o": "forward",
+    "nmy019s9s6p": "forward"
+   },
+   "beside": true,
+   "besideText": "",
+   "branchOf": "6U"
+  },
+  {
+   "id": "6W",
+   "code": "6W",
+   "name": "Duren Tiga - Blok M via Bangka Raya",
+   "color": "#4CAC67",
+   "type": "bus",
+   "path": [
+    "nmy019s0my",
+    "nmy019s3d3x",
+    "nmy019s3f3y",
+    "nmy019s0q1a",
+    "nmy019s0q1b",
+    "nmy019sae6x",
+    "nmy019sah6y",
+    "nmy019sak6z",
+    "nmy019san70",
+    "nmy019saq71",
+    "nmy019s0o15",
+    "nmy019s9v6q",
+    "nmy019s9y6r",
+    "nmy019s0o16",
+    "nmy019s0o17",
+    "nmy019sa16s",
+    "nmy019sa36t",
+    "nmy019sa66u",
+    "nmy019sa96v",
+    "nmy019sab6w",
+    "nmy019s0o18",
+    "nmy019skz9q",
+    "nmy019s996j",
+    "nmy019s0r1c",
+    "nmy019sas72",
+    "nmy019sav73",
+    "nmy019say74",
+    "nmy019sb275",
+    "nmy019sb576",
+    "nmy019sb877",
+    "nmy019sba78",
+    "nmy019s0r1d",
+    "nmy019sbg7a",
+    "nmy019s0r1e",
+    "nmy019sbj7b",
+    "nmy019sbm7c",
+    "nmy019s0r1f",
+    "nmy019sbp7d",
+    "nmy019s0v1j",
+    "nmy019sbs7e",
+    "nmy019sbv7f",
+    "nmy019sby7g",
+    "nmy019sc17h",
+    "nmy019sc47i",
+    "nmy019sc87j",
+    "nmy019s0r1g",
+    "nmy019s1q30",
+    "nmy019s0r1h"
+   ],
+   "numbers": {},
+   "skips": [],
+   "badges": "both",
+   "sections": {},
+   "oneWay": {
+    "nmy019s3d3x": "forward",
+    "nmy019s3f3y": "forward",
+    "nmy019sae6x": "forward",
+    "nmy019sah6y": "forward",
+    "nmy019sak6z": "forward",
+    "nmy019san70": "forward",
+    "nmy019saq71": "forward",
+    "nmy019s9v6q": "forward",
+    "nmy019s9y6r": "forward",
+    "nmy019sa16s": "forward",
+    "nmy019sa36t": "forward",
+    "nmy019sa66u": "forward",
+    "nmy019sa96v": "forward",
+    "nmy019sab6w": "forward",
+    "nmy019s996j": "forward",
+    "nmy019sas72": "forward",
+    "nmy019sbg7a": "back",
+    "nmy019sbj7b": "back",
+    "nmy019sbm7c": "back",
+    "nmy019sbp7d": "back",
+    "nmy019sc17h": "back"
+   },
+   "beside": true,
+   "besideText": ""
+  },
+  {
+   "id": "6W_a",
+   "code": "6W",
+   "name": "Duren Tiga - Blok M via Bangka Raya",
+   "color": "#4CAC67",
+   "type": "bus",
+   "path": [
+    "nmy019s0my",
+    "nmy019s383w",
+    "nmy019s0o10",
+    "nmy019s8r6c",
+    "nmy019s0w1o",
+    "nmy019s0o15",
+    "nmy019s8u6d",
+    "nmy019sko9p",
+    "nmy019s8z6f",
+    "nmy019s926g",
+    "nmy019s946h",
+    "nmy019s0o18"
+   ],
+   "numbers": {},
+   "skips": [],
+   "badges": "none",
+   "sections": {},
+   "oneWay": {
+    "nmy019s383w": "back",
+    "nmy019s8r6c": "back",
+    "nmy019s8u6d": "back",
+    "nmy019sko9p": "back",
+    "nmy019s8z6f": "back",
+    "nmy019s926g": "back",
+    "nmy019s946h": "back"
+   },
+   "beside": true,
+   "besideText": "",
+   "branchOf": "6W"
+  },
+  {
+   "id": "6W_b",
+   "code": "6W",
+   "name": "Duren Tiga - Blok M via Bangka Raya",
+   "color": "#4CAC67",
+   "type": "bus",
+   "path": [
+    "nmy019s0r1c",
+    "nmy019s9c6k",
+    "nmy019s9e6l",
+    "nmy019s0u1i"
+   ],
+   "numbers": {},
+   "skips": [
+    "nmy019s9c6k"
+   ],
+   "badges": "none",
+   "sections": {},
+   "oneWay": {},
+   "beside": true,
+   "besideText": "",
+   "branchOf": "6W"
+  },
+  {
+   "id": "6W_c",
+   "code": "6W",
+   "name": "Duren Tiga - Blok M via Bangka Raya",
+   "color": "#4CAC67",
+   "type": "bus",
+   "path": [
+    "nmy019s0r1d",
+    "nmy019sbd79",
+    "nmy019s0v1j"
+   ],
+   "numbers": {},
+   "skips": [],
+   "badges": "none",
+   "sections": {},
+   "oneWay": {
+    "nmy019sbd79": "forward"
+   },
+   "beside": true,
+   "besideText": "",
+   "branchOf": "6W"
+  },
+  {
+   "id": "6N",
+   "code": "6N",
+   "name": "Ragunan - Blok M via Kemang",
+   "color": "#4CAC67",
+   "type": "bus",
+   "path": [
+    "nmy019s0my",
+    "nmy019s3d3x",
+    "nmy019s3f3y",
+    "nmy019s0q1a",
+    "nmy019s0w1k",
+    "nmy019s0w1p",
+    "nmy019scs7p",
+    "nmy019scp7o",
+    "nmy019scl7n",
+    "nmy019sci7m",
+    "nmy019scf7l",
+    "nmy019scc7k",
+    "nmy019s0r1e",
+    "nmy019sbg7a",
+    "nmy019s0r1d",
+    "nmy019sbd79",
+    "nmy019s0v1j",
+    "nmy019scv7q",
+    "nmy019scy7r",
+    "nmy019sd27s",
+    "nmy019sd57t",
+    "nmy019sd87u",
+    "nmy019sda7v",
+    "nmy019sdd7w",
+    "nmy019sdg7x",
+    "nmy019s0w1l",
+    "nmy019sdj7y",
+    "nmy019sdm7z",
+    "nmy019s0w1m",
+    "nmy019sdp80",
+    "nmy019sds81",
+    "nmy019sdv82",
+    "nmy019sdy83",
+    "nmy019se184",
+    "nmy019se585",
+    "nmy019se886",
+    "nmy019seb87",
+    "nmy019s0w1n",
+    "nmy019s5s59",
+    "nmy019s5q58",
+    "nmy019s0lg",
+    "nmy019s1f2s",
+    "nmy019s1d2r",
+    "nmy019s1b2q",
+    "nmy019s0j1"
+   ],
+   "numbers": {},
+   "skips": [
+    "nmy019s3d3x",
+    "nmy019sbg7a"
+   ],
+   "badges": "both",
+   "sections": {},
+   "oneWay": {
+    "nmy019s3f3y": "forward",
+    "nmy019scl7n": "forward",
+    "nmy019sci7m": "back",
+    "nmy019scc7k": "back",
+    "nmy019sbd79": "forward",
+    "nmy019sdd7w": "back",
+    "nmy019sdp80": "back",
+    "nmy019sdv82": "back",
+    "nmy019se886": "back",
+    "nmy019s5s59": "forward",
+    "nmy019s5q58": "back",
+    "nmy019s1f2s": "forward"
+   },
+   "beside": true,
+   "besideText": ""
+  },
+  {
+   "id": "6N_a",
+   "code": "6N",
+   "name": "Ragunan - Blok M via Kemang",
+   "color": "#4CAC67",
+   "type": "bus",
+   "path": [
+    "nmy019s0my",
+    "nmy019s383w",
+    "nmy019s0o10",
+    "nmy019s8r6c",
+    "nmy019s0w1o",
+    "nmy019s0w1p"
+   ],
+   "numbers": {},
+   "skips": [],
+   "badges": "none",
+   "sections": {},
+   "oneWay": {
+    "nmy019s383w": "back",
+    "nmy019s8r6c": "back"
+   },
+   "beside": true,
+   "besideText": "",
+   "branchOf": "6N"
+  },
+  {
+   "id": "6N_b",
+   "code": "6N",
+   "name": "Ragunan - Blok M via Kemang",
+   "color": "#4CAC67",
+   "type": "bus",
+   "path": [
+    "nmy019s0v1j",
+    "nmy019sbp7d",
+    "nmy019s0r1f",
+    "nmy019sbm7c",
+    "nmy019sbj7b",
+    "nmy019s0r1e"
+   ],
+   "numbers": {},
+   "skips": [
+    "nmy019sbm7c",
+    "nmy019sbj7b"
+   ],
+   "badges": "none",
+   "sections": {},
+   "oneWay": {
+    "nmy019sbp7d": "forward"
+   },
+   "beside": true,
+   "besideText": "",
+   "branchOf": "6N"
+  },
+  {
+   "id": "6T",
+   "code": "6T",
+   "name": "Pasar Minggu - Velbak",
+   "color": "#4CAC67",
+   "type": "bus",
+   "path": [
+    "nmy019s0o14",
+    "nmy019sih9e",
+    "nmy019sid9d",
+    "nmy019si99c",
+    "nmy019si59b",
+    "nmy019s0o13",
+    "nmy019si29a",
+    "nmy019shy99",
+    "nmy019shv98",
+    "nmy019shr97",
+    "nmy019sho96",
+    "nmy019shk95",
+    "nmy019shh94",
+    "nmy019s0o12",
+    "nmy019s0y1q",
+    "nmy019sli9s",
+    "nmy019s1j2v",
+    "nmy019sl79r",
+    "nmy019s0y1r",
+    "nmy019sek8a",
+    "nmy019seh89",
+    "nmy019see88",
+    "nmy019s0w1m",
+    "nmy019sdm7z",
+    "nmy019sdj7y",
+    "nmy019s0w1l",
+    "nmy019sen8b",
+    "nmy019s0y1s",
+    "nmy019seq8c",
+    "nmy019set8d",
+    "nmy019sew8e",
+    "nmy019s0y1t",
+    "nmy019sez8f",
+    "nmy019s0y1u",
+    "nmy019sf28g",
+    "nmy019sf58h",
+    "nmy019sf98i",
+    "nmy019sfc8j",
+    "nmy019sfg8k",
+    "nmy019sfk8l",
+    "nmy019sfo8m",
+    "nmy019sfr8n",
+    "nmy019sfu8o",
+    "nmy019s0y1v",
+    "nmy019sfx8p",
+    "nmy019sg18q",
+    "nmy019sg58r",
+    "nmy019sg88s",
+    "nmy019s0y1w",
+    "nmy019sgb8t",
+    "nmy019sgf8u",
+    "nmy019sgj8v",
+    "nmy019sgm8w",
+    "nmy019sgp8x",
+    "nmy019sgs8y",
+    "nmy019sgv8z",
+    "nmy019sgz90",
+    "nmy019sh291",
+    "nmy019sh692",
+    "nmy019sh993",
+    "nmy019s0y1x"
+   ],
+   "numbers": {},
+   "skips": [
+    "nmy019shr97"
+   ],
+   "badges": "both",
+   "sections": {},
+   "oneWay": {
+    "nmy019si99c": "back",
+    "nmy019sek8a": "back",
+    "nmy019seq8c": "back",
+    "nmy019sf98i": "back",
+    "nmy019sfk8l": "forward",
+    "nmy019sfr8n": "forward",
+    "nmy019sfu8o": "forward",
+    "nmy019sg18q": "back",
+    "nmy019sg58r": "forward",
+    "nmy019sgf8u": "forward",
+    "nmy019sgs8y": "back",
+    "nmy019sgz90": "back"
+   },
+   "beside": true,
+   "besideText": ""
+  },
+  {
+   "id": "6D",
+   "code": "6D",
+   "name": "Stasiun Tebet - Bundaran Senayan",
+   "color": "#4CAC67",
+   "type": "bus",
+   "path": [
+    "nmy019s0y1y",
+    "nmy019s7l5y",
+    "nmy019s7j5x",
+    "nmy019s7h5w",
+    "nmy019s162i",
+    "nmy019s7c5v",
+    "nmy019s7a5u",
+    "nmy019s172l",
+    "nmy019s1027",
+    "nmy019s162h",
+    "nmy019s122a",
+    "nmy019s7q5z",
+    "nmy019s7s60",
+    "nmy019s7v61",
+    "nmy019s7y62",
+    "nmy019s8063",
+    "nmy019s8364",
+    "nmy019s8665",
+    "nmy019s0z23",
+    "nmy019s0y1z",
+    "nmy019s2r3n",
+    "nmy019s2y3r",
+    "nmy019sjm9n",
+    "nmy019s323s",
+    "nmy019s0y20"
+   ],
+   "numbers": {},
+   "skips": [
+    "nmy019s162h"
+   ],
+   "badges": "both",
+   "sections": {},
+   "oneWay": {
+    "nmy019s7l5y": "forward",
+    "nmy019s162i": "forward",
+    "nmy019s7s60": "forward",
+    "nmy019s2y3r": "back"
+   },
+   "beside": true,
+   "besideText": ""
+  },
+  {
+   "id": "6D_a",
+   "code": "6D",
+   "name": "Stasiun Tebet - Bundaran Senayan",
+   "color": "#4CAC67",
+   "type": "bus",
+   "path": [
+    "nmy019s0y1z",
+    "nmy019sjf9m",
+    "nmy019s2o3l",
+    "nmy019s2n3k",
+    "nmy019s0z21",
+    "nmy019s8o6b",
+    "nmy019s0z22",
+    "nmy019s8c67",
+    "nmy019s8866",
+    "nmy019s0z23"
+   ],
+   "numbers": {},
+   "skips": [],
+   "badges": "none",
+   "sections": {},
+   "oneWay": {
+    "nmy019sjf9m": "forward",
+    "nmy019s2o3l": "forward",
+    "nmy019s2n3k": "forward",
+    "nmy019s8o6b": "forward",
+    "nmy019s8c67": "forward",
+    "nmy019s8866": "forward"
+   },
+   "beside": true,
+   "besideText": "",
+   "branchOf": "6D"
+  },
+  {
+   "id": "6K",
+   "code": "6K",
+   "name": "Kuningan - Karet",
+   "color": "#4CAC67",
+   "type": "bus",
+   "path": [
+    "nmy019s1024",
+    "nmy019s8j6a",
+    "nmy019s1025",
+    "nmy019s1026",
+    "nmy019s8h69",
+    "nmy019s8e68",
+    "nmy019s1128",
+    "nmy019s0z22",
+    "nmy019s8c67",
+    "nmy019s8866",
+    "nmy019s0z23",
+    "nmy019s8665",
+    "nmy019s8364",
+    "nmy019s8063",
+    "nmy019s7y62",
+    "nmy019s7v61",
+    "nmy019s7s60",
+    "nmy019s7q5z",
+    "nmy019s122a",
+    "nmy019s162h",
+    "nmy019s1027"
+   ],
+   "numbers": {},
+   "skips": [
+    "nmy019s162h"
+   ],
+   "badges": "both",
+   "sections": {},
+   "oneWay": {
+    "nmy019s8j6a": "forward",
+    "nmy019s8h69": "forward",
+    "nmy019s8e68": "forward",
+    "nmy019s8866": "back",
+    "nmy019s7s60": "back",
+    "nmy019s1027": "forward"
+   },
+   "beside": true,
+   "besideText": ""
+  },
+  {
+   "id": "6K_a",
+   "code": "6K",
+   "name": "Kuningan - Karet",
+   "color": "#4CAC67",
+   "type": "bus",
+   "path": [
+    "nmy019s1128",
+    "nmy019s1129",
+    "nmy019s1024"
+   ],
+   "numbers": {},
+   "skips": [],
+   "badges": "none",
+   "sections": {},
+   "oneWay": {},
+   "beside": true,
+   "besideText": "",
+   "branchOf": "6K"
+  },
+  {
+   "id": "6K_b",
+   "code": "6K",
+   "name": "Kuningan - Karet",
+   "color": "#4CAC67",
+   "type": "bus",
+   "path": [
+    "nmy019s122a",
+    "nmy019s2037",
+    "nmy019s2138",
+    "nmy019siz9i",
+    "nmy019s142f",
+    "nmy019s122b"
+   ],
+   "numbers": {},
+   "skips": [
+    "nmy019s2037"
+   ],
+   "badges": "none",
+   "sections": {},
+   "oneWay": {
+    "nmy019s2138": "back",
+    "nmy019siz9i": "back"
+   },
+   "beside": true,
+   "besideText": "",
+   "branchOf": "6K"
+  },
+  {
+   "id": "6K_c",
+   "code": "6K",
+   "name": "Kuningan - Karet",
+   "color": "#4CAC67",
+   "type": "bus",
+   "path": [
+    "nmy019s122a",
+    "nmy019s1z36",
+    "nmy019sj39j",
+    "nmy019s132c",
+    "nmy019s132d",
+    "nmy019s132e"
+   ],
+   "numbers": {},
+   "skips": [
+    "nmy019sj39j"
+   ],
+   "badges": "none",
+   "sections": {},
+   "oneWay": {
+    "nmy019s1z36": "back"
+   },
+   "beside": true,
+   "besideText": "",
+   "branchOf": "6K"
+  },
+  {
+   "id": "6C",
+   "code": "6C",
+   "name": "Stasiun Tebet - Kuningan",
+   "color": "#4CAC67",
+   "type": "bus",
+   "path": [
+    "nmy019s142f",
+    "nmy019siz9i",
+    "nmy019s2138",
+    "nmy019s2037",
+    "nmy019s122a",
+    "nmy019s1z36",
+    "nmy019sj39j",
+    "nmy019s132c",
+    "nmy019s132d",
+    "nmy019s132e",
+    "nmy019s2239",
+    "nmy019s142g",
+    "nmy019s142f"
+   ],
+   "numbers": {},
+   "skips": [
+    "nmy019sj39j"
+   ],
+   "badges": "none",
+   "sections": {},
+   "oneWay": {
+    "nmy019siz9i": "forward",
+    "nmy019s2138": "forward",
+    "nmy019s2037": "forward",
+    "nmy019s1z36": "forward"
+   },
+   "beside": true,
+   "besideText": ""
+  },
+  {
+   "id": "6C_a",
+   "code": "6C",
+   "name": "Stasiun Tebet - Kuningan",
+   "color": "#4CAC67",
+   "type": "bus",
+   "path": [
+    "nmy019s0y1y",
+    "nmy019s7l5y",
+    "nmy019s7j5x",
+    "nmy019s7h5w",
+    "nmy019s162i",
+    "nmy019s7c5v",
+    "nmy019s7a5u",
+    "nmy019s172l",
+    "nmy019s1027",
+    "nmy019s162h",
+    "nmy019s122a"
+   ],
+   "numbers": {},
+   "skips": [],
+   "badges": "start",
+   "sections": {},
+   "oneWay": {
+    "nmy019s7l5y": "forward",
+    "nmy019s162h": "back"
+   },
+   "beside": true,
+   "besideText": "",
+   "branchOf": "6C"
+  },
+  {
+   "id": "6Q",
+   "code": "6Q",
+   "name": "Galunggung - Casablanca via Epicentrum Raya",
+   "color": "#4CAC67",
+   "type": "bus",
+   "path": [
+    "nmy019s162h",
+    "nmy019s1027",
+    "nmy019s172l",
+    "nmy019s7a5u",
+    "nmy019s7c5v",
+    "nmy019s162i"
+   ],
+   "numbers": {},
+   "skips": [],
+   "badges": "end",
+   "sections": {},
+   "oneWay": {},
+   "beside": true,
+   "besideText": ""
+  },
+  {
+   "id": "6Q_a",
+   "code": "6Q",
+   "name": "Galunggung - Casablanca via Epicentrum Raya",
+   "color": "#4CAC67",
+   "type": "bus",
+   "path": [
+    "nmy019s172j",
+    "nmy019s6a5g",
+    "nmy019sk49o",
+    "nmy019s172k",
+    "nmy019s6n5l",
+    "nmy019s6p5m",
+    "nmy019s6r5n",
+    "nmy019s6t5o",
+    "nmy019s6v5p",
+    "nmy019s6x5q",
+    "nmy019s6z5r",
+    "nmy019s725s",
+    "nmy019s745t",
+    "nmy019s172l"
+   ],
+   "numbers": {},
+   "skips": [],
+   "badges": "start",
+   "sections": {},
+   "oneWay": {
+    "nmy019s6a5g": "back",
+    "nmy019s6z5r": "forward",
+    "nmy019s725s": "forward",
+    "nmy019s745t": "back"
+   },
+   "beside": true,
+   "besideText": "",
+   "branchOf": "6Q"
+  },
+  {
+   "id": "6P",
+   "code": "6P",
+   "name": "Cibubur - Kuningan",
+   "color": "#9C4782",
+   "type": "bus",
+   "path": [
+    "nmy019s182m",
+    "nmy019sio9f",
+    "nmy019sis9g",
+    "nmy019s253b",
+    "nmy019siw9h",
+    "nmy019s122b",
+    "nmy019s142f",
+    "nmy019siz9i",
+    "nmy019s2138",
+    "nmy019s2037",
+    "nmy019s122a",
+    "nmy019s1z36",
+    "nmy019sj39j",
+    "nmy019s132c",
+    "nmy019s1w35",
+    "nmy019sj79k",
+    "nmy019sjb9l",
+    "nmy019s182n",
+    "nmy019s3h3z",
+    "nmy019s3i40",
+    "nmy019s182o",
+    "nmy019s3j41",
+    "nmy019s3l42",
+    "nmy019s3m43",
+    "nmy019s182p"
+   ],
+   "numbers": {},
+   "skips": [
+    "nmy019s122b"
+   ],
+   "badges": "both",
+   "sections": {},
+   "oneWay": {
+    "nmy019s253b": "forward",
+    "nmy019s2037": "forward",
+    "nmy019sj39j": "back",
+    "nmy019s3j41": "forward",
+    "nmy019s3l42": "forward",
+    "nmy019s3m43": "forward"
+   },
+   "beside": true,
+   "besideText": ""
+  }
+ ],
+ "links": [
+  {
+   "id": "kmy019sma9u",
+   "a": "nmy019s293d",
+   "b": "nmy019sio9f"
+  },
+  {
+   "id": "kmy019sma9v",
+   "a": "nmy019s283c",
+   "b": "nmy019sis9g"
+  },
+  {
+   "id": "kmy019sma9w",
+   "a": "nmy019s243a",
+   "b": "nmy019siw9h"
+  },
+  {
+   "id": "kmy019sma9x",
+   "a": "nmy019s2239",
+   "b": "nmy019siz9i"
+  },
+  {
+   "id": "kmy019sma9y",
+   "a": "nmy019s132e",
+   "b": "nmy019sj39j"
+  },
+  {
+   "id": "kmy019sma9z",
+   "a": "nmy019s1v34",
+   "b": "nmy019sj79k"
+  },
+  {
+   "id": "kmy019smaa0",
+   "a": "nmy019s1u33",
+   "b": "nmy019sjb9l"
+  },
+  {
+   "id": "kmy019smaa1",
+   "a": "nmy019s2p3m",
+   "b": "nmy019sjf9m"
+  },
+  {
+   "id": "kmy019smaa2",
+   "a": "nmy019s0ke",
+   "b": "nmy019sjm9n"
+  },
+  {
+   "id": "kmy019smaa3",
+   "a": "nmy019s333t",
+   "b": "nmy019s0y20"
+  },
+  {
+   "id": "kmy019smaa4",
+   "a": "nmy019s6c5h",
+   "b": "nmy019sk49o"
+  },
+  {
+   "id": "kmy019smaa5",
+   "a": "nmy019s0j3",
+   "b": "nmy019s172j"
+  },
+  {
+   "id": "kmy019smaa6",
+   "a": "nmy019s8w6e",
+   "b": "nmy019sko9p"
+  },
+  {
+   "id": "kmy019smaa7",
+   "a": "nmy019s976i",
+   "b": "nmy019skz9q"
+  },
+  {
+   "id": "kmy019smaa8",
+   "a": "nmy019s1k2w",
+   "b": "nmy019sl79r"
+  },
+  {
+   "id": "kmy019smaa9",
+   "a": "nmy019s1i2u",
+   "b": "nmy019sli9s"
+  },
+  {
+   "id": "kmy019smcaa",
+   "a": "nmy019s9n6n",
+   "b": "nmy019slp9t"
+  },
+  {
+   "id": "kmy019smcab",
+   "a": "nmy019s0j3",
+   "b": "nmy019s2l3j"
+  }
+ ],
+ "trackOrders": {
+  "nmy019s0j1|nmy019s1b2q": {
+   "order": [
+    "6W",
+    "6T",
+    "6N",
+    "6M",
+    "6H",
+    "6",
+    "6A",
+    "6B",
+    "6V",
+    "6C",
+    "6K_c",
+    "6U_b",
+    "6U"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s1b2q|nmy019s1d2r": {
+   "order": [
+    "6W",
+    "6T",
+    "6N",
+    "6M",
+    "6H",
+    "6",
+    "6A",
+    "6B",
+    "6V",
+    "6C",
+    "6K_c",
+    "6U_b",
+    "6U"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s1d2r|nmy019s1f2s": {
+   "order": [
+    "6W",
+    "6T",
+    "6N",
+    "6M",
+    "6H",
+    "6",
+    "6A",
+    "6B",
+    "6V",
+    "6C",
+    "6K_c",
+    "6U_b",
+    "6U"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s0lg|nmy019s1f2s": {
+   "order": [
+    "6U",
+    "6U_b",
+    "6K_c",
+    "6C",
+    "6V",
+    "6B",
+    "6A",
+    "6",
+    "6H",
+    "6M",
+    "6N",
+    "6T",
+    "6W"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s0lg|nmy019s1g2t": {
+   "order": [
+    "6W",
+    "6T",
+    "6N",
+    "6M",
+    "6H",
+    "6",
+    "6A",
+    "6B",
+    "6V",
+    "6C",
+    "6K_c",
+    "6U_b",
+    "6U"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s0o12|nmy019s1g2t": {
+   "order": [
+    "6U",
+    "6U_b",
+    "6K_c",
+    "6C",
+    "6V",
+    "6B",
+    "6A",
+    "6",
+    "6H",
+    "6M",
+    "6N",
+    "6T",
+    "6W"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s0o12|nmy019s1i2u": {
+   "order": [
+    "6W",
+    "6T",
+    "6N",
+    "6M",
+    "6H",
+    "6",
+    "6A",
+    "6B",
+    "6V",
+    "6C",
+    "6K_c",
+    "6U_b",
+    "6U"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s1i2u|nmy019s1k2w": {
+   "order": [
+    "6W",
+    "6T",
+    "6N",
+    "6M",
+    "6H",
+    "6",
+    "6A",
+    "6B",
+    "6V",
+    "6C",
+    "6K_c",
+    "6U_b",
+    "6U"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s1k2w|nmy019s1m2x": {
+   "order": [
+    "6W",
+    "6T",
+    "6N",
+    "6M",
+    "6H",
+    "6",
+    "6A",
+    "6B",
+    "6V",
+    "6C",
+    "6K_c",
+    "6U_b",
+    "6U"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s1m2x|nmy019s1n2y": {
+   "order": [
+    "6W",
+    "6T",
+    "6N",
+    "6M",
+    "6H",
+    "6",
+    "6A",
+    "6B",
+    "6V",
+    "6C",
+    "6K_c",
+    "6U_b",
+    "6U"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s1n2y|nmy019s1p2z": {
+   "order": [
+    "6W",
+    "6T",
+    "6N",
+    "6M",
+    "6H",
+    "6",
+    "6A",
+    "6B",
+    "6V",
+    "6C",
+    "6K_c",
+    "6U_b",
+    "6U"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s0r1g|nmy019s1p2z": {
+   "order": [
+    "6U",
+    "6U_b",
+    "6K_c",
+    "6C",
+    "6V",
+    "6B",
+    "6A",
+    "6",
+    "6H",
+    "6M",
+    "6N",
+    "6T",
+    "6W"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s0r1g|nmy019s1q30": {
+   "order": [
+    "6W",
+    "6T",
+    "6N",
+    "6M",
+    "6H",
+    "6",
+    "6A",
+    "6B",
+    "6V",
+    "6C",
+    "6K_c",
+    "6U_b",
+    "6U"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s0r1h|nmy019s1q30": {
+   "order": [
+    "6U",
+    "6U_b",
+    "6K_c",
+    "6C",
+    "6V",
+    "6B",
+    "6A",
+    "6",
+    "6H",
+    "6M",
+    "6N",
+    "6T",
+    "6W"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s0r1h|nmy019s1s31": {
+   "order": [
+    "6W",
+    "6T",
+    "6N",
+    "6M",
+    "6H",
+    "6",
+    "6A",
+    "6B",
+    "6V",
+    "6C",
+    "6K_c",
+    "6U_b",
+    "6U"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s1s31|nmy019s1t32": {
+   "order": [
+    "6W",
+    "6T",
+    "6N",
+    "6M",
+    "6H",
+    "6",
+    "6A",
+    "6B",
+    "6V",
+    "6C",
+    "6K_c",
+    "6U_b",
+    "6U"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s0ka|nmy019s1t32": {
+   "order": [
+    "6U",
+    "6U_b",
+    "6K_c",
+    "6C",
+    "6V",
+    "6B",
+    "6A",
+    "6",
+    "6H",
+    "6M",
+    "6N",
+    "6T",
+    "6W"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s0ka|nmy019s0o11": {
+   "order": [
+    "6W",
+    "6T",
+    "6N",
+    "6M",
+    "6H",
+    "6",
+    "6A",
+    "6B",
+    "6V",
+    "6C",
+    "6K_c",
+    "6U_b",
+    "6U"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s0k8|nmy019s0o11": {
+   "order": [
+    "6U",
+    "6U_b",
+    "6K_c",
+    "6C",
+    "6V",
+    "6B",
+    "6A",
+    "6",
+    "6H",
+    "6M",
+    "6N",
+    "6T",
+    "6W"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s0k8|nmy019s1u33": {
+   "order": [
+    "6W",
+    "6T",
+    "6N",
+    "6M",
+    "6H",
+    "6",
+    "6A",
+    "6B",
+    "6V",
+    "6C",
+    "6K_c",
+    "6U_b",
+    "6U"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s1u33|nmy019s1v34": {
+   "order": [
+    "6W",
+    "6T",
+    "6N",
+    "6M",
+    "6H",
+    "6",
+    "6A",
+    "6B",
+    "6V",
+    "6C",
+    "6K_c",
+    "6U_b",
+    "6U"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s132d|nmy019s1v34": {
+   "order": [
+    "6U",
+    "6U_b",
+    "6K_c",
+    "6C",
+    "6V",
+    "6B",
+    "6A",
+    "6",
+    "6H",
+    "6M",
+    "6N",
+    "6T",
+    "6W"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s132d|nmy019s132e": {
+   "order": [
+    "6W",
+    "6T",
+    "6N",
+    "6M",
+    "6H",
+    "6",
+    "6A",
+    "6B",
+    "6V",
+    "6C",
+    "6K_c",
+    "6U_b",
+    "6U"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s132e|nmy019s2239": {
+   "order": [
+    "6W",
+    "6T",
+    "6N",
+    "6M",
+    "6H",
+    "6",
+    "6A",
+    "6B",
+    "6V",
+    "6C",
+    "6K_c",
+    "6U_b",
+    "6U"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s142g|nmy019s2239": {
+   "order": [
+    "6U",
+    "6U_b",
+    "6K_c",
+    "6C",
+    "6V",
+    "6B",
+    "6A",
+    "6",
+    "6H",
+    "6M",
+    "6N",
+    "6T",
+    "6W"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s142g|nmy019s243a": {
+   "order": [
+    "6W",
+    "6T",
+    "6N",
+    "6M",
+    "6H",
+    "6",
+    "6A",
+    "6B",
+    "6V",
+    "6C",
+    "6K_c",
+    "6U_b",
+    "6U"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s243a|nmy019s283c": {
+   "order": [
+    "6W",
+    "6T",
+    "6N",
+    "6M",
+    "6H",
+    "6",
+    "6A",
+    "6B",
+    "6V",
+    "6C",
+    "6K_c",
+    "6U_b",
+    "6U"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s283c|nmy019s293d": {
+   "order": [
+    "6W",
+    "6T",
+    "6N",
+    "6M",
+    "6H",
+    "6",
+    "6A",
+    "6B",
+    "6V",
+    "6C",
+    "6K_c",
+    "6U_b",
+    "6U"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s293d|nmy019s2b3e": {
+   "order": [
+    "6W",
+    "6T",
+    "6N",
+    "6M",
+    "6H",
+    "6",
+    "6A",
+    "6B",
+    "6V",
+    "6C",
+    "6K_c",
+    "6U_b",
+    "6U"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s0j2|nmy019s2b3e": {
+   "order": [
+    "6U",
+    "6U_b",
+    "6K_c",
+    "6C",
+    "6V",
+    "6B",
+    "6A",
+    "6",
+    "6H",
+    "6M",
+    "6N",
+    "6T",
+    "6W"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s0j2|nmy019s3q44": {
+   "order": [
+    "6W",
+    "6T",
+    "6N",
+    "6M",
+    "6H",
+    "6",
+    "6A",
+    "6B",
+    "6V",
+    "6C",
+    "6K_c",
+    "6U_b",
+    "6U"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s0k4|nmy019s3q44": {
+   "order": [
+    "6U",
+    "6U_b",
+    "6K_c",
+    "6C",
+    "6V",
+    "6B",
+    "6A",
+    "6",
+    "6H",
+    "6M",
+    "6N",
+    "6T",
+    "6W"
+   ],
+   "anchor": "6"
+  },
+  "nmy019s182n|nmy019sjb9l": {
+   "order": [
+    "6K_b",
+    "6K_c",
+    "6C",
+    "6P"
+   ],
+   "anchor": "6P"
+  },
+  "nmy019sj79k|nmy019sjb9l": {
+   "order": [
+    "6P",
+    "6C",
+    "6K_c",
+    "6K_b"
+   ],
+   "anchor": "6P"
+  },
+  "nmy019s1w35|nmy019sj79k": {
+   "order": [
+    "6P",
+    "6C",
+    "6K_c",
+    "6K_b"
+   ],
+   "anchor": "6P"
+  },
+  "nmy019s132c|nmy019s1w35": {
+   "order": [
+    "6P",
+    "6C",
+    "6K_c",
+    "6K_b"
+   ],
+   "anchor": "6P"
+  },
+  "nmy019s132c|nmy019sj39j": {
+   "order": [
+    "6K_b",
+    "6K_c",
+    "6C",
+    "6P"
+   ],
+   "anchor": "6P"
+  },
+  "nmy019s1z36|nmy019sj39j": {
+   "order": [
+    "6P",
+    "6C",
+    "6K_c",
+    "6K_b"
+   ],
+   "anchor": "6P"
+  },
+  "nmy019s122a|nmy019s1z36": {
+   "order": [
+    "6P",
+    "6C",
+    "6K_c",
+    "6K_b"
+   ],
+   "anchor": "6P"
+  },
+  "nmy019s122a|nmy019s2037": {
+   "order": [
+    "6K_b",
+    "6K_c",
+    "6C",
+    "6P"
+   ],
+   "anchor": "6P"
+  },
+  "nmy019s2037|nmy019s2138": {
+   "order": [
+    "6K_b",
+    "6K_c",
+    "6C",
+    "6P"
+   ],
+   "anchor": "6P"
+  },
+  "nmy019s2138|nmy019siz9i": {
+   "order": [
+    "6K_b",
+    "6K_c",
+    "6C",
+    "6P"
+   ],
+   "anchor": "6P"
+  },
+  "nmy019s142f|nmy019siz9i": {
+   "order": [
+    "6P",
+    "6C",
+    "6K_c",
+    "6K_b"
+   ],
+   "anchor": "6P"
+  },
+  "nmy019s122b|nmy019s142f": {
+   "order": [
+    "6P",
+    "6C",
+    "6K_c",
+    "6K_b"
+   ],
+   "anchor": "6P"
+  },
+  "nmy019s122b|nmy019siw9h": {
+   "order": [
+    "6K_b",
+    "6K_c",
+    "6C",
+    "6P"
+   ],
+   "anchor": "6P"
+  },
+  "nmy019s253b|nmy019siw9h": {
+   "order": [
+    "6P",
+    "6C",
+    "6K_c",
+    "6K_b"
+   ],
+   "anchor": "6P"
+  },
+  "nmy019s253b|nmy019sis9g": {
+   "order": [
+    "6K_b",
+    "6K_c",
+    "6C",
+    "6P"
+   ],
+   "anchor": "6P"
+  },
+  "nmy019sio9f|nmy019sis9g": {
+   "order": [
+    "6P",
+    "6C",
+    "6K_c",
+    "6K_b"
+   ],
+   "anchor": "6P"
+  },
+  "nmy019s182m|nmy019sio9f": {
+   "order": [
+    "6P",
+    "6C",
+    "6K_c",
+    "6K_b"
+   ],
+   "anchor": "6P"
+  },
+  "nmy019s0my|nmy019s383w": {
+   "order": [
+    "6M",
+    "6U",
+    "6N_a",
+    "6W_a"
+   ],
+   "anchor": "6N_a"
+  },
+  "nmy019s0o10|nmy019s383w": {
+   "order": [
+    "6W_a",
+    "6N_a",
+    "6U",
+    "6M"
+   ],
+   "anchor": "6N_a"
+  },
+  "nmy019s0q1a|nmy019s3f3y": {
+   "order": [
+    "6N",
+    "6W"
+   ],
+   "anchor": "6N"
+  },
+  "nmy019s3d3x|nmy019s3f3y": {
+   "order": [
+    "6W",
+    "6N"
+   ],
+   "anchor": "6N"
+  },
+  "nmy019s0my|nmy019s3d3x": {
+   "order": [
+    "6W",
+    "6N"
+   ],
+   "anchor": "6N"
+  },
+  "nmy019s0v1j|nmy019sbd79": {
+   "order": [
+    "6W_c",
+    "6N"
+   ],
+   "anchor": "6W_c"
+  },
+  "nmy019s0r1d|nmy019sbd79": {
+   "order": [
+    "6N",
+    "6W_c"
+   ],
+   "anchor": "6W_c"
+  }
+ },
+ "areas": [],
+ "texts": [
+  {
+   "id": "tmy019smnac",
+   "x": -700,
+   "y": -1950,
+   "text": "Menteng",
+   "style": "district",
+   "turn": 0
+  },
+  {
+   "id": "tmy019smnad",
+   "x": 1200,
+   "y": -1950,
+   "text": "Cikini",
+   "style": "district",
+   "turn": 0
+  },
+  {
+   "id": "tmy019smnae",
+   "x": -700,
+   "y": -3750,
+   "text": "Gambir",
+   "style": "district",
+   "turn": 0
+  },
+  {
+   "id": "tmy019smnaf",
+   "x": -1400,
+   "y": 300,
+   "text": "Kuningan",
+   "style": "district",
+   "turn": 0
+  },
+  {
+   "id": "tmy019smnag",
+   "x": 2200,
+   "y": 500,
+   "text": "Tebet",
+   "style": "district",
+   "turn": 0
+  },
+  {
+   "id": "tmy019smnah",
+   "x": 1650,
+   "y": -950,
+   "text": "Manggarai",
+   "style": "district",
+   "turn": 0
+  },
+  {
+   "id": "tmy019smnai",
+   "x": -2300,
+   "y": 2650,
+   "text": "Senopati",
+   "style": "district",
+   "turn": 0
+  },
+  {
+   "id": "tmy019smnaj",
+   "x": -550,
+   "y": 3700,
+   "text": "Bangka",
+   "style": "district",
+   "turn": 0
+  },
+  {
+   "id": "tmy019smnak",
+   "x": -1450,
+   "y": 3550,
+   "text": "Kebayoran\nBaru",
+   "style": "district",
+   "turn": 0
+  },
+  {
+   "id": "tmy019smnal",
+   "x": -1550,
+   "y": 4850,
+   "text": "Kemang",
+   "style": "district",
+   "turn": 0
+  },
+  {
+   "id": "tmy019smnam",
+   "x": 700,
+   "y": 5200,
+   "text": "Pejaten",
+   "style": "district",
+   "turn": 0
+  },
+  {
+   "id": "tmy019smnan",
+   "x": 1500,
+   "y": 6300,
+   "text": "Pasar Minggu",
+   "style": "district",
+   "turn": 0
+  },
+  {
+   "id": "tmy019smnao",
+   "x": -1450,
+   "y": 6050,
+   "text": "Ampera",
+   "style": "district",
+   "turn": 0
+  },
+  {
+   "id": "tmy019smnap",
+   "x": -2900,
+   "y": 5150,
+   "text": "Cipete",
+   "style": "district",
+   "turn": 0
+  },
+  {
+   "id": "tmy019smnaq",
+   "x": -4400,
+   "y": 2800,
+   "text": "Gandaria",
+   "style": "district",
+   "turn": 0
+  },
+  {
+   "id": "tmy019smnar",
+   "x": 1800,
+   "y": 2550,
+   "text": "Cibubur",
+   "style": "district",
+   "turn": 0
+  },
+  {
+   "id": "tmy019smnas",
+   "x": -2500,
+   "y": 1700,
+   "text": "Semanggi",
+   "style": "district",
+   "turn": 0
+  },
+  {
+   "id": "tmy019smnat",
+   "x": 1550,
+   "y": 1900,
+   "text": "Tol Jagorawi",
+   "style": "place",
+   "turn": 0
+  }
+ ],
+ "icons": [],
+ "sheet": {
+  "shown": true,
+  "title": "Keluarga Koridor 6",
+  "subtitle": "Transjakarta 6, 6A-6W"
+ }
+}

@@ -142,6 +142,7 @@ The values of `type` are:
 - `local`, for other local trains that connect to them, often running off the map.
 - `highspeed`, for high-speed trains.
 - `brt`, for bus rapid transit.
+- `bus`, for other buses. It looks like `brt`, and a legend can list the two together. Wherever this document describes `brt` lines, the same goes for `bus` lines.
 
 #### Branches
 

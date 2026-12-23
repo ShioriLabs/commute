@@ -247,7 +247,7 @@ export function drawLine(doc: MapDoc, line: NewLine, points: DraftPoint[]): MapD
   const existing = next.lines.find(l => l.id === line.id)
   if (!existing) {
     const { id, code, name, color, type, badges, branchOf } = line
-    next.lines.push({ id, code, name, color, type, badges, path, numbers: {}, skips: [], sections: {}, oneWay: {}, beside: type === 'brt', besideText: '', ...branchOf && { branchOf } })
+    next.lines.push({ id, code, name, color, type, badges, path, numbers: {}, skips: [], sections: {}, oneWay: {}, beside: !isRail(type), besideText: '', ...branchOf && { branchOf } })
   } else if (existing.path[existing.path.length - 1] === path[0]) existing.path.push(...path.slice(1))
   else if (existing.path[0] === path[0]) existing.path.unshift(...path.slice(1).reverse())
   return normalize(next)
@@ -345,7 +345,7 @@ export function updateLine(doc: MapDoc, id: string, change: Partial<Pick<Line, '
     lines: doc.lines.map((l) => {
       if (mainId(l) !== mainId(line)) return l
       const next = l.id === id ? { ...l, ...change } : { ...l, code, color, type }
-      // Express track and one-way stops are only drawn for BRT.
+      // Express track and one-way stops are only drawn for buses.
       if (isRail(next.type) && !isRail(l.type)) {
         next.sections = Object.fromEntries(Object.entries(l.sections).filter(([, style]) => style !== 'express'))
         next.oneWay = {}
