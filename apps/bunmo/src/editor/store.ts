@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import {
-  addArea, addIcon, addText, bendBetween, boxBetween, closeOutline, deleteCorner, deleteDecor, deleteLine, deleteLink, deleteNode, drawLine, emptyMap, newId, PALETTE, parseMap, placeLabels, startsDiagonal, straighten,
-  type AreaKind, type DraftPoint, type IconName, type LineType, type MapDoc, type NewLine, type Point, type TextStyle
+  addArea, addIcon, addText, bendBetween, boxBetween, closeOutline, deleteCorner, deleteDecor, deleteLine, deleteLink, deleteNode, drawLine, emptyMap, joins, newId, PALETTE, parseMap, placeLabels, startsDiagonal, straighten,
+  type AreaKind, type DraftPoint, type IconName, type Line, type LineType, type MapDoc, type NewLine, type Point, type TextStyle
 } from '@commute/bunmo-renderer/editor'
 import { begin, commit, redo, undo, type History } from './history'
 
@@ -35,6 +35,8 @@ export interface EditorState {
   /** Bend the other way in the next drawn segment. */
   flipped: boolean
   linkFrom: string | null
+  /** The line the next one drawn will branch from. */
+  branchFrom: string | null
   newType: LineType
   grid: boolean
   notice: string | null
@@ -67,6 +69,7 @@ let state: EditorState = {
   freshText: null,
   flipped: false,
   linkFrom: null,
+  branchFrom: null,
   newType: 'rail',
   grid: true,
   notice: restored.notice
@@ -139,7 +142,7 @@ export function edit(change: (doc: MapDoc) => MapDoc, tag = '') {
 }
 
 export function replaceMap(doc: MapDoc) {
-  set({ history: commit(state.history, doc), preview: null, draft: null, adding: null, outline: null, linkFrom: null, selection: null, tool: doc.lines.length ? 'select' : 'line', notice: null })
+  set({ history: commit(state.history, doc), branchFrom: null, preview: null, draft: null, adding: null, outline: null, linkFrom: null, selection: null, tool: doc.lines.length ? 'select' : 'line', notice: null })
 }
 
 export function stepHistory(way: 'undo' | 'redo') {
@@ -154,7 +157,12 @@ export function stepHistory(way: 'undo' | 'redo') {
 
 export function pickTool(tool: Tool) {
   finishDraft()
-  set({ tool, linkFrom: null, flipped: false, adding: null, addMenu: false })
+  set({ tool, linkFrom: null, branchFrom: null, flipped: false, adding: null, addMenu: false })
+}
+
+export function startBranch(of: string) {
+  pickTool('line')
+  set({ branchFrom: of, selection: null })
 }
 
 export function startAdding(adding: Adding) {
@@ -232,14 +240,19 @@ function nextLine(doc: MapDoc, type: LineType): NewLine {
   }
 }
 
+function nextBranch({ id, code, name, color, type }: Line): NewLine {
+  return { id: newId('l'), code, name: `${name} branch`, color, type, badges: 'both', branchOf: id }
+}
+
 export function addDraftPoint(p: DraftPoint) {
-  const { draft, history, selection, newType, flipped } = state
+  const { draft, history, selection, newType, flipped, branchFrom } = state
   const doc = history.present
   if (!draft) {
     const selected = selection?.kind === 'line' ? doc.lines.find(l => l.id === selection.id) : undefined
-    const ends = selected ? [selected.path[0], selected.path[selected.path.length - 1]].map(id => doc.nodes[id]) : []
+    const ends = selected ? [selected.path[0], selected.path[selected.path.length - 1]].filter(id => !joins(doc, selected, id)).map(id => doc.nodes[id]) : []
+    const main = doc.lines.find(l => l.id === branchFrom)
     const extending = ends.some(e => e.x === p.x && e.y === p.y)
-    set({ draft: { line: extending ? selected! : nextLine(doc, newType), points: [p] }, selection: extending ? selection : null })
+    set({ draft: { line: extending ? selected! : main ? nextBranch(main) : nextLine(doc, newType), points: [p] }, selection: extending ? selection : null })
     return
   }
   const last = draft.points[draft.points.length - 1]
@@ -270,8 +283,17 @@ export function finishDraft() {
   set({ draft: null, flipped: false })
   if (draft.points.length < 2) return
   edit(doc => drawLine(doc, draft.line, draft.points))
-  set({ selection: { kind: 'line', id: draft.line.id } })
+  const drawn = state.history.present.lines.find(l => l.id === draft.line.id)
+  set({ selection: drawn ? { kind: 'line', id: drawn.id } : null, branchFrom: null })
+  if (!draft.line.branchOf || drawn?.branchOf) return
+  set({
+    notice: drawn
+      ? `That doesn't touch ${lineLabel(draft.line)}, so it's a line of its own. Move an end onto it, then pick it under Branch of.`
+      : `That only follows ${lineLabel(draft.line)}, so there was nothing to add.`
+  })
 }
+
+export const lineLabel = ({ code, name }: Pick<Line, 'code' | 'name'>) => code || name || 'the line'
 
 export function deleteSelection() {
   const { selection } = state

@@ -1,0 +1,1738 @@
+{
+  "version": 2,
+  "name": "New York A C E",
+  "nodes": {
+    "nmxzpo8ok1": {
+      "id": "nmxzpo8ok1",
+      "x": 2200,
+      "y": 2350,
+      "station": {
+        "name": "Jamaica Center-York College",
+        "label": "e",
+        "pinned": true,
+        "ref": "G05"
+      }
+    },
+    "nmxzpo8ok2": {
+      "id": "nmxzpo8ok2",
+      "x": 2200,
+      "y": 2050
+    },
+    "nmxzpo8ok3": {
+      "id": "nmxzpo8ok3",
+      "x": 2000,
+      "y": 1850
+    },
+    "nmxzpo8ok4": {
+      "id": "nmxzpo8ok4",
+      "x": 100,
+      "y": 1850
+    },
+    "nmxzpo8ok5": {
+      "id": "nmxzpo8ok5",
+      "x": 0,
+      "y": 1950
+    },
+    "nmxzpo8ok6": {
+      "id": "nmxzpo8ok6",
+      "x": 0,
+      "y": 2750
+    },
+    "nmxzpo8ok7": {
+      "id": "nmxzpo8ok7",
+      "x": 100,
+      "y": 2850
+    },
+    "nmxzpo8ok8": {
+      "id": "nmxzpo8ok8",
+      "x": 100,
+      "y": 2900,
+      "station": {
+        "name": "World Trade Center",
+        "label": "e",
+        "pinned": true,
+        "ref": "E01"
+      }
+    },
+    "nmxzpo8ol9": {
+      "id": "nmxzpo8ol9",
+      "x": 0,
+      "y": 0,
+      "station": {
+        "name": "Inwood-207 St",
+        "label": "w",
+        "pinned": true,
+        "ref": "A02"
+      }
+    },
+    "nmxzpo8ola": {
+      "id": "nmxzpo8ola",
+      "x": 0,
+      "y": 3100
+    },
+    "nmxzpo8olb": {
+      "id": "nmxzpo8olb",
+      "x": 100,
+      "y": 3200
+    },
+    "nmxzpo8olc": {
+      "id": "nmxzpo8olc",
+      "x": 2850,
+      "y": 3200,
+      "station": {
+        "name": "Ozone Park-Lefferts Blvd",
+        "label": "slant-n",
+        "pinned": true,
+        "ref": "A65"
+      }
+    },
+    "nmxzpo8old": {
+      "id": "nmxzpo8old",
+      "x": 2500,
+      "y": 3200,
+      "station": {
+        "name": "Rockaway Blvd",
+        "label": "slant-n",
+        "pinned": true,
+        "ref": "A61"
+      }
+    },
+    "nmxzpo8ole": {
+      "id": "nmxzpo8ole",
+      "x": 2600,
+      "y": 3300
+    },
+    "nmxzpo8olf": {
+      "id": "nmxzpo8olf",
+      "x": 2600,
+      "y": 4000
+    },
+    "nmxzpo8olg": {
+      "id": "nmxzpo8olg",
+      "x": 2750,
+      "y": 4150
+    },
+    "nmxzpo8olh": {
+      "id": "nmxzpo8olh",
+      "x": 3300,
+      "y": 4150,
+      "station": {
+        "name": "Far Rockaway-Mott Av",
+        "label": "e",
+        "pinned": true,
+        "ref": "H11"
+      }
+    },
+    "nmxzpo8omi": {
+      "id": "nmxzpo8omi",
+      "x": 2600,
+      "y": 3900,
+      "station": {
+        "name": "Broad Channel",
+        "label": "e",
+        "pinned": true,
+        "ref": "H04"
+      }
+    },
+    "nmxzpo8omj": {
+      "id": "nmxzpo8omj",
+      "x": 2350,
+      "y": 4150
+    },
+    "nmxzpo8omk": {
+      "id": "nmxzpo8omk",
+      "x": 2000,
+      "y": 4150,
+      "station": {
+        "name": "Rockaway Park-Beach 116 St",
+        "label": "w",
+        "pinned": true,
+        "ref": "H15"
+      }
+    },
+    "nmxzpo8oml": {
+      "id": "nmxzpo8oml",
+      "x": 0,
+      "y": 500,
+      "station": {
+        "name": "168 St",
+        "label": "w",
+        "pinned": true,
+        "ref": "A09"
+      }
+    },
+    "nmxzpo8omm": {
+      "id": "nmxzpo8omm",
+      "x": 2050,
+      "y": 3200,
+      "station": {
+        "name": "Euclid Av",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "A55"
+      }
+    },
+    "nmxzpo8opn": {
+      "id": "nmxzpo8opn",
+      "x": 0,
+      "y": 100,
+      "station": {
+        "name": "Dyckman St",
+        "label": "w",
+        "pinned": true,
+        "ref": "A03"
+      }
+    },
+    "nmxzpo8oqo": {
+      "id": "nmxzpo8oqo",
+      "x": 0,
+      "y": 200,
+      "station": {
+        "name": "190 St",
+        "label": "w",
+        "pinned": true,
+        "ref": "A05"
+      }
+    },
+    "nmxzpo8oqp": {
+      "id": "nmxzpo8oqp",
+      "x": 0,
+      "y": 300,
+      "station": {
+        "name": "181 St",
+        "label": "w",
+        "pinned": true,
+        "ref": "A06"
+      }
+    },
+    "nmxzpo8orq": {
+      "id": "nmxzpo8orq",
+      "x": 0,
+      "y": 400,
+      "station": {
+        "name": "175 St",
+        "label": "w",
+        "pinned": true,
+        "ref": "A07"
+      }
+    },
+    "nmxzpo8osr": {
+      "id": "nmxzpo8osr",
+      "x": 0,
+      "y": 600,
+      "station": {
+        "name": "163 St-Amsterdam Av",
+        "label": "w",
+        "pinned": true,
+        "ref": "A10"
+      }
+    },
+    "nmxzpo8oss": {
+      "id": "nmxzpo8oss",
+      "x": 0,
+      "y": 700,
+      "station": {
+        "name": "155 St",
+        "label": "w",
+        "pinned": true,
+        "ref": "A11"
+      }
+    },
+    "nmxzpo8owt": {
+      "id": "nmxzpo8owt",
+      "x": 0,
+      "y": 800,
+      "station": {
+        "name": "145 St",
+        "label": "w",
+        "pinned": true,
+        "ref": "A12"
+      }
+    },
+    "nmxzpo8owu": {
+      "id": "nmxzpo8owu",
+      "x": 0,
+      "y": 900,
+      "station": {
+        "name": "135 St",
+        "label": "w",
+        "pinned": true,
+        "ref": "A14"
+      }
+    },
+    "nmxzpo8oxv": {
+      "id": "nmxzpo8oxv",
+      "x": 0,
+      "y": 1000,
+      "station": {
+        "name": "125 St",
+        "label": "w",
+        "pinned": true,
+        "ref": "A15"
+      }
+    },
+    "nmxzpo8oxw": {
+      "id": "nmxzpo8oxw",
+      "x": 0,
+      "y": 1100,
+      "station": {
+        "name": "116 St",
+        "label": "w",
+        "pinned": true,
+        "ref": "A16"
+      }
+    },
+    "nmxzpo8oyx": {
+      "id": "nmxzpo8oyx",
+      "x": 0,
+      "y": 1200,
+      "station": {
+        "name": "Cathedral Pkwy (110 St)",
+        "label": "w",
+        "pinned": true,
+        "ref": "A17"
+      }
+    },
+    "nmxzpo8oyy": {
+      "id": "nmxzpo8oyy",
+      "x": 0,
+      "y": 1300,
+      "station": {
+        "name": "103 St",
+        "label": "w",
+        "pinned": true,
+        "ref": "A18"
+      }
+    },
+    "nmxzpo8ozz": {
+      "id": "nmxzpo8ozz",
+      "x": 0,
+      "y": 1400,
+      "station": {
+        "name": "96 St",
+        "label": "w",
+        "pinned": true,
+        "ref": "A19"
+      }
+    },
+    "nmxzpo8oz10": {
+      "id": "nmxzpo8oz10",
+      "x": 0,
+      "y": 1500,
+      "station": {
+        "name": "86 St",
+        "label": "w",
+        "pinned": true,
+        "ref": "A20"
+      }
+    },
+    "nmxzpo8p011": {
+      "id": "nmxzpo8p011",
+      "x": 0,
+      "y": 1600,
+      "station": {
+        "name": "81 St-Museum of Natural History",
+        "label": "w",
+        "pinned": true,
+        "ref": "A21"
+      }
+    },
+    "nmxzpo8p012": {
+      "id": "nmxzpo8p012",
+      "x": 0,
+      "y": 1700,
+      "station": {
+        "name": "72 St",
+        "label": "w",
+        "pinned": true,
+        "ref": "A22"
+      }
+    },
+    "nmxzpo8p113": {
+      "id": "nmxzpo8p113",
+      "x": 0,
+      "y": 1800,
+      "station": {
+        "name": "59 St-Columbus Circle",
+        "label": "w",
+        "pinned": true,
+        "ref": "A24"
+      }
+    },
+    "nmxzpo8p114": {
+      "id": "nmxzpo8p114",
+      "x": 0,
+      "y": 2000,
+      "station": {
+        "name": "50 St",
+        "label": "w",
+        "pinned": true,
+        "ref": "A25"
+      }
+    },
+    "nmxzpo8p215": {
+      "id": "nmxzpo8p215",
+      "x": 0,
+      "y": 2100,
+      "station": {
+        "name": "42 St-Port Authority Bus Terminal",
+        "label": "w",
+        "pinned": true,
+        "ref": "A27"
+      }
+    },
+    "nmxzpo8p316": {
+      "id": "nmxzpo8p316",
+      "x": 0,
+      "y": 2200,
+      "station": {
+        "name": "34 St-Penn Station",
+        "label": "w",
+        "pinned": true,
+        "ref": "A28"
+      }
+    },
+    "nmxzpo8p317": {
+      "id": "nmxzpo8p317",
+      "x": 0,
+      "y": 2300,
+      "station": {
+        "name": "23 St",
+        "label": "w",
+        "pinned": true,
+        "ref": "A30"
+      }
+    },
+    "nmxzpo8p418": {
+      "id": "nmxzpo8p418",
+      "x": 0,
+      "y": 2400,
+      "station": {
+        "name": "14 St",
+        "label": "w",
+        "pinned": true,
+        "ref": "A31"
+      }
+    },
+    "nmxzpo8p419": {
+      "id": "nmxzpo8p419",
+      "x": 0,
+      "y": 2500,
+      "station": {
+        "name": "W 4 St-Wash Sq",
+        "label": "w",
+        "pinned": true,
+        "ref": "A32"
+      }
+    },
+    "nmxzpo8p51a": {
+      "id": "nmxzpo8p51a",
+      "x": 0,
+      "y": 2600,
+      "station": {
+        "name": "Spring St",
+        "label": "w",
+        "pinned": true,
+        "ref": "A33"
+      }
+    },
+    "nmxzpo8p51b": {
+      "id": "nmxzpo8p51b",
+      "x": 0,
+      "y": 2700,
+      "station": {
+        "name": "Canal St",
+        "label": "w",
+        "pinned": true,
+        "ref": "A34"
+      }
+    },
+    "nmxzpo8p61c": {
+      "id": "nmxzpo8p61c",
+      "x": 0,
+      "y": 2900,
+      "station": {
+        "name": "Chambers St",
+        "label": "w",
+        "pinned": true,
+        "ref": "A36"
+      }
+    },
+    "nmxzpo8p71d": {
+      "id": "nmxzpo8p71d",
+      "x": 0,
+      "y": 3000,
+      "station": {
+        "name": "Fulton St",
+        "label": "w",
+        "pinned": true,
+        "ref": "A38"
+      }
+    },
+    "nmxzpo8p81e": {
+      "id": "nmxzpo8p81e",
+      "x": 550,
+      "y": 3200,
+      "station": {
+        "name": "High St",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "A40"
+      }
+    },
+    "nmxzpo8p91f": {
+      "id": "nmxzpo8p91f",
+      "x": 650,
+      "y": 3200,
+      "station": {
+        "name": "Jay St-MetroTech",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "A41"
+      }
+    },
+    "nmxzpo8pa1g": {
+      "id": "nmxzpo8pa1g",
+      "x": 750,
+      "y": 3200,
+      "station": {
+        "name": "Hoyt-Schermerhorn Sts",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "A42"
+      }
+    },
+    "nmxzpo8pa1h": {
+      "id": "nmxzpo8pa1h",
+      "x": 850,
+      "y": 3200,
+      "station": {
+        "name": "Lafayette Av",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "A43"
+      }
+    },
+    "nmxzpo8pb1i": {
+      "id": "nmxzpo8pb1i",
+      "x": 950,
+      "y": 3200,
+      "station": {
+        "name": "Clinton-Washington Avs",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "A44"
+      }
+    },
+    "nmxzpo8pc1j": {
+      "id": "nmxzpo8pc1j",
+      "x": 1050,
+      "y": 3200,
+      "station": {
+        "name": "Franklin Av",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "A45"
+      }
+    },
+    "nmxzpo8pc1k": {
+      "id": "nmxzpo8pc1k",
+      "x": 1150,
+      "y": 3200,
+      "station": {
+        "name": "Nostrand Av",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "A46"
+      }
+    },
+    "nmxzpo8pd1l": {
+      "id": "nmxzpo8pd1l",
+      "x": 1250,
+      "y": 3200,
+      "station": {
+        "name": "Kingston-Throop Avs",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "A47"
+      }
+    },
+    "nmxzpo8pe1m": {
+      "id": "nmxzpo8pe1m",
+      "x": 1350,
+      "y": 3200,
+      "station": {
+        "name": "Utica Av",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "A48"
+      }
+    },
+    "nmxzpo8pe1n": {
+      "id": "nmxzpo8pe1n",
+      "x": 1450,
+      "y": 3200,
+      "station": {
+        "name": "Ralph Av",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "A49"
+      }
+    },
+    "nmxzpo8pf1o": {
+      "id": "nmxzpo8pf1o",
+      "x": 1550,
+      "y": 3200,
+      "station": {
+        "name": "Rockaway Av",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "A50"
+      }
+    },
+    "nmxzpo8pf1p": {
+      "id": "nmxzpo8pf1p",
+      "x": 1650,
+      "y": 3200,
+      "station": {
+        "name": "Broadway Junction",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "A51"
+      }
+    },
+    "nmxzpo8pg1q": {
+      "id": "nmxzpo8pg1q",
+      "x": 1750,
+      "y": 3200,
+      "station": {
+        "name": "Liberty Av",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "A52"
+      }
+    },
+    "nmxzpo8ph1r": {
+      "id": "nmxzpo8ph1r",
+      "x": 1850,
+      "y": 3200,
+      "station": {
+        "name": "Van Siclen Av",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "A53"
+      }
+    },
+    "nmxzpo8ph1s": {
+      "id": "nmxzpo8ph1s",
+      "x": 1950,
+      "y": 3200,
+      "station": {
+        "name": "Shepherd Av",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "A54"
+      }
+    },
+    "nmxzpo8pj1t": {
+      "id": "nmxzpo8pj1t",
+      "x": 2200,
+      "y": 3200,
+      "station": {
+        "name": "Grant Av",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "A57"
+      }
+    },
+    "nmxzpo8pj1u": {
+      "id": "nmxzpo8pj1u",
+      "x": 2300,
+      "y": 3200,
+      "station": {
+        "name": "80 St",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "A59"
+      }
+    },
+    "nmxzpo8pj1v": {
+      "id": "nmxzpo8pj1v",
+      "x": 2400,
+      "y": 3200,
+      "station": {
+        "name": "88 St",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "A60"
+      }
+    },
+    "nmxzpo8pk1w": {
+      "id": "nmxzpo8pk1w",
+      "x": 2650,
+      "y": 3200,
+      "station": {
+        "name": "104 St",
+        "label": "slant-n",
+        "pinned": true,
+        "ref": "A63"
+      }
+    },
+    "nmxzpo8pl1x": {
+      "id": "nmxzpo8pl1x",
+      "x": 2750,
+      "y": 3200,
+      "station": {
+        "name": "111 St",
+        "label": "slant-n",
+        "pinned": true,
+        "ref": "A64"
+      }
+    },
+    "nmxzpo8pm1y": {
+      "id": "nmxzpo8pm1y",
+      "x": 2600,
+      "y": 3400,
+      "station": {
+        "name": "Aqueduct Racetrack",
+        "label": "e",
+        "pinned": true,
+        "ref": "H01"
+      }
+    },
+    "nmxzpo8pn1z": {
+      "id": "nmxzpo8pn1z",
+      "x": 2600,
+      "y": 3500,
+      "station": {
+        "name": "Aqueduct-N Conduit Av",
+        "label": "e",
+        "pinned": true,
+        "ref": "H02"
+      }
+    },
+    "nmxzpo8po20": {
+      "id": "nmxzpo8po20",
+      "x": 2600,
+      "y": 3600,
+      "station": {
+        "name": "Howard Beach-JFK Airport",
+        "label": "e",
+        "pinned": true,
+        "ref": "H03"
+      }
+    },
+    "nmxzpo8pq21": {
+      "id": "nmxzpo8pq21",
+      "x": 2800,
+      "y": 4150,
+      "station": {
+        "name": "Beach 67 St",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "H06"
+      }
+    },
+    "nmxzpo8pr22": {
+      "id": "nmxzpo8pr22",
+      "x": 2900,
+      "y": 4150,
+      "station": {
+        "name": "Beach 60 St",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "H07"
+      }
+    },
+    "nmxzpo8ps23": {
+      "id": "nmxzpo8ps23",
+      "x": 3000,
+      "y": 4150,
+      "station": {
+        "name": "Beach 44 St",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "H08"
+      }
+    },
+    "nmxzpo8pu24": {
+      "id": "nmxzpo8pu24",
+      "x": 3100,
+      "y": 4150,
+      "station": {
+        "name": "Beach 36 St",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "H09"
+      }
+    },
+    "nmxzpo8pv25": {
+      "id": "nmxzpo8pv25",
+      "x": 3200,
+      "y": 4150,
+      "station": {
+        "name": "Beach 25 St",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "H10"
+      }
+    },
+    "nmxzpo8py26": {
+      "id": "nmxzpo8py26",
+      "x": 2300,
+      "y": 4150,
+      "station": {
+        "name": "Beach 90 St",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "H12"
+      }
+    },
+    "nmxzpo8pz27": {
+      "id": "nmxzpo8pz27",
+      "x": 2200,
+      "y": 4150,
+      "station": {
+        "name": "Beach 98 St",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "H13"
+      }
+    },
+    "nmxzpo8q028": {
+      "id": "nmxzpo8q028",
+      "x": 2100,
+      "y": 4150,
+      "station": {
+        "name": "Beach 105 St",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "H14"
+      }
+    },
+    "nmxzpo8q229": {
+      "id": "nmxzpo8q229",
+      "x": 250,
+      "y": 1850,
+      "station": {
+        "name": "7 Av",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "D14"
+      }
+    },
+    "nmxzpo8q32a": {
+      "id": "nmxzpo8q32a",
+      "x": 450,
+      "y": 1850,
+      "station": {
+        "name": "5 Av/53 St",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "F12"
+      }
+    },
+    "nmxzpo8q42b": {
+      "id": "nmxzpo8q42b",
+      "x": 650,
+      "y": 1850,
+      "station": {
+        "name": "Lexington Av/53 St",
+        "label": "slant-s",
+        "pinned": true,
+        "ref": "F11"
+      }
+    },
+    "nmxzpo8q52c": {
+      "id": "nmxzpo8q52c",
+      "x": 1050,
+      "y": 1850,
+      "station": {
+        "name": "Court Sq-23 St",
+        "label": "slant-n",
+        "pinned": true,
+        "ref": "F09"
+      }
+    },
+    "nmxzpo8q52d": {
+      "id": "nmxzpo8q52d",
+      "x": 1200,
+      "y": 1850,
+      "station": {
+        "name": "Queens Plaza",
+        "label": "slant-n",
+        "pinned": true,
+        "ref": "G21"
+      }
+    },
+    "nmxzpo8q62e": {
+      "id": "nmxzpo8q62e",
+      "x": 1450,
+      "y": 1850,
+      "station": {
+        "name": "Jackson Hts-Roosevelt Av",
+        "label": "slant-n",
+        "pinned": true,
+        "ref": "G14"
+      }
+    },
+    "nmxzpo8q72f": {
+      "id": "nmxzpo8q72f",
+      "x": 1700,
+      "y": 1850,
+      "station": {
+        "name": "Forest Hills-71 Av",
+        "label": "slant-n",
+        "pinned": true,
+        "ref": "G08"
+      }
+    },
+    "nmxzpo8q82g": {
+      "id": "nmxzpo8q82g",
+      "x": 1900,
+      "y": 1850,
+      "station": {
+        "name": "Kew Gardens-Union Tpke",
+        "label": "slant-n",
+        "pinned": true,
+        "ref": "F06"
+      }
+    },
+    "nmxzpo8q92h": {
+      "id": "nmxzpo8q92h",
+      "x": 2200,
+      "y": 2150,
+      "station": {
+        "name": "Jamaica-Van Wyck",
+        "label": "e",
+        "pinned": true,
+        "ref": "G07"
+      }
+    },
+    "nmxzpo8qa2i": {
+      "id": "nmxzpo8qa2i",
+      "x": 2200,
+      "y": 2250,
+      "station": {
+        "name": "Sutphin Blvd-Archer Av-JFK Airport",
+        "label": "e",
+        "pinned": true,
+        "ref": "G06"
+      }
+    }
+  },
+  "lines": [
+    {
+      "id": "E",
+      "code": "E",
+      "name": "Jamaica Center to World Trade Center",
+      "color": "#0062CF",
+      "type": "rail",
+      "path": [
+        "nmxzpo8ok1",
+        "nmxzpo8qa2i",
+        "nmxzpo8q92h",
+        "nmxzpo8ok2",
+        "nmxzpo8ok3",
+        "nmxzpo8q82g",
+        "nmxzpo8q72f",
+        "nmxzpo8q62e",
+        "nmxzpo8q52d",
+        "nmxzpo8q52c",
+        "nmxzpo8q42b",
+        "nmxzpo8q32a",
+        "nmxzpo8q229",
+        "nmxzpo8ok4",
+        "nmxzpo8ok5",
+        "nmxzpo8p114",
+        "nmxzpo8p215",
+        "nmxzpo8p316",
+        "nmxzpo8p317",
+        "nmxzpo8p418",
+        "nmxzpo8p419",
+        "nmxzpo8p51a",
+        "nmxzpo8p51b",
+        "nmxzpo8ok6",
+        "nmxzpo8ok7",
+        "nmxzpo8ok8"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "both",
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": ""
+    },
+    {
+      "id": "A",
+      "code": "A",
+      "name": "Inwood to Ozone Park and the Rockaways",
+      "color": "#0062CF",
+      "type": "rail",
+      "path": [
+        "nmxzpo8ol9",
+        "nmxzpo8opn",
+        "nmxzpo8oqo",
+        "nmxzpo8oqp",
+        "nmxzpo8orq",
+        "nmxzpo8oml",
+        "nmxzpo8osr",
+        "nmxzpo8oss",
+        "nmxzpo8owt",
+        "nmxzpo8owu",
+        "nmxzpo8oxv",
+        "nmxzpo8oxw",
+        "nmxzpo8oyx",
+        "nmxzpo8oyy",
+        "nmxzpo8ozz",
+        "nmxzpo8oz10",
+        "nmxzpo8p011",
+        "nmxzpo8p012",
+        "nmxzpo8p113",
+        "nmxzpo8ok5",
+        "nmxzpo8p114",
+        "nmxzpo8p215",
+        "nmxzpo8p316",
+        "nmxzpo8p317",
+        "nmxzpo8p418",
+        "nmxzpo8p419",
+        "nmxzpo8p51a",
+        "nmxzpo8p51b",
+        "nmxzpo8ok6",
+        "nmxzpo8p61c",
+        "nmxzpo8p71d",
+        "nmxzpo8ola",
+        "nmxzpo8olb",
+        "nmxzpo8p81e",
+        "nmxzpo8p91f",
+        "nmxzpo8pa1g",
+        "nmxzpo8pa1h",
+        "nmxzpo8pb1i",
+        "nmxzpo8pc1j",
+        "nmxzpo8pc1k",
+        "nmxzpo8pd1l",
+        "nmxzpo8pe1m",
+        "nmxzpo8pe1n",
+        "nmxzpo8pf1o",
+        "nmxzpo8pf1p",
+        "nmxzpo8pg1q",
+        "nmxzpo8ph1r",
+        "nmxzpo8ph1s",
+        "nmxzpo8omm",
+        "nmxzpo8pj1t",
+        "nmxzpo8pj1u",
+        "nmxzpo8pj1v",
+        "nmxzpo8old",
+        "nmxzpo8pk1w",
+        "nmxzpo8pl1x",
+        "nmxzpo8olc"
+      ],
+      "numbers": {},
+      "skips": [
+        "nmxzpo8osr",
+        "nmxzpo8oss",
+        "nmxzpo8owu",
+        "nmxzpo8oxw",
+        "nmxzpo8oyx",
+        "nmxzpo8oyy",
+        "nmxzpo8ozz",
+        "nmxzpo8oz10",
+        "nmxzpo8p011",
+        "nmxzpo8p012",
+        "nmxzpo8p114",
+        "nmxzpo8p317",
+        "nmxzpo8p51a",
+        "nmxzpo8pa1h",
+        "nmxzpo8pb1i",
+        "nmxzpo8pc1j",
+        "nmxzpo8pd1l",
+        "nmxzpo8pe1n",
+        "nmxzpo8pf1o",
+        "nmxzpo8pg1q",
+        "nmxzpo8ph1r",
+        "nmxzpo8ph1s"
+      ],
+      "badges": "both",
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": ""
+    },
+    {
+      "id": "AF",
+      "code": "A",
+      "name": "Far Rockaway branch",
+      "color": "#0062CF",
+      "type": "rail",
+      "path": [
+        "nmxzpo8old",
+        "nmxzpo8ole",
+        "nmxzpo8pm1y",
+        "nmxzpo8pn1z",
+        "nmxzpo8po20",
+        "nmxzpo8omi",
+        "nmxzpo8olf",
+        "nmxzpo8olg",
+        "nmxzpo8pq21",
+        "nmxzpo8pr22",
+        "nmxzpo8ps23",
+        "nmxzpo8pu24",
+        "nmxzpo8pv25",
+        "nmxzpo8olh"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "end",
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "branchOf": "A"
+    },
+    {
+      "id": "AR",
+      "code": "A",
+      "name": "Rockaway Park branch",
+      "color": "#0062CF",
+      "type": "rail",
+      "path": [
+        "nmxzpo8omi",
+        "nmxzpo8omj",
+        "nmxzpo8py26",
+        "nmxzpo8pz27",
+        "nmxzpo8q028",
+        "nmxzpo8omk"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "end",
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "branchOf": "A"
+    },
+    {
+      "id": "C",
+      "code": "C",
+      "name": "168 St to Euclid Av",
+      "color": "#0062CF",
+      "type": "rail",
+      "path": [
+        "nmxzpo8oml",
+        "nmxzpo8osr",
+        "nmxzpo8oss",
+        "nmxzpo8owt",
+        "nmxzpo8owu",
+        "nmxzpo8oxv",
+        "nmxzpo8oxw",
+        "nmxzpo8oyx",
+        "nmxzpo8oyy",
+        "nmxzpo8ozz",
+        "nmxzpo8oz10",
+        "nmxzpo8p011",
+        "nmxzpo8p012",
+        "nmxzpo8p113",
+        "nmxzpo8ok5",
+        "nmxzpo8p114",
+        "nmxzpo8p215",
+        "nmxzpo8p316",
+        "nmxzpo8p317",
+        "nmxzpo8p418",
+        "nmxzpo8p419",
+        "nmxzpo8p51a",
+        "nmxzpo8p51b",
+        "nmxzpo8ok6",
+        "nmxzpo8p61c",
+        "nmxzpo8p71d",
+        "nmxzpo8ola",
+        "nmxzpo8olb",
+        "nmxzpo8p81e",
+        "nmxzpo8p91f",
+        "nmxzpo8pa1g",
+        "nmxzpo8pa1h",
+        "nmxzpo8pb1i",
+        "nmxzpo8pc1j",
+        "nmxzpo8pc1k",
+        "nmxzpo8pd1l",
+        "nmxzpo8pe1m",
+        "nmxzpo8pe1n",
+        "nmxzpo8pf1o",
+        "nmxzpo8pf1p",
+        "nmxzpo8pg1q",
+        "nmxzpo8ph1r",
+        "nmxzpo8ph1s",
+        "nmxzpo8omm"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "both",
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": ""
+    }
+  ],
+  "links": [
+    {
+      "id": "kmxzpo8qc2j",
+      "a": "nmxzpo8p61c",
+      "b": "nmxzpo8ok8"
+    }
+  ],
+  "trackOrders": {
+    "nmxzpo8oml|nmxzpo8osr": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8osr|nmxzpo8oss": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8oss|nmxzpo8owt": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8owt|nmxzpo8owu": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8owu|nmxzpo8oxv": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8oxv|nmxzpo8oxw": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8oxw|nmxzpo8oyx": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8oyx|nmxzpo8oyy": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8oyy|nmxzpo8ozz": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8oz10|nmxzpo8ozz": {
+      "order": [
+        "C",
+        "A"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8oz10|nmxzpo8p011": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8p011|nmxzpo8p012": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8p012|nmxzpo8p113": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8ok5|nmxzpo8p113": {
+      "order": [
+        "C",
+        "A"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8ok5|nmxzpo8p114": {
+      "order": [
+        "E",
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8p114|nmxzpo8p215": {
+      "order": [
+        "E",
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8p215|nmxzpo8p316": {
+      "order": [
+        "E",
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8p316|nmxzpo8p317": {
+      "order": [
+        "E",
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8p317|nmxzpo8p418": {
+      "order": [
+        "E",
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8p418|nmxzpo8p419": {
+      "order": [
+        "E",
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8p419|nmxzpo8p51a": {
+      "order": [
+        "E",
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8p51a|nmxzpo8p51b": {
+      "order": [
+        "E",
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8ok6|nmxzpo8p51b": {
+      "order": [
+        "C",
+        "A",
+        "E"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8ok6|nmxzpo8p61c": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8p61c|nmxzpo8p71d": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8ola|nmxzpo8p71d": {
+      "order": [
+        "C",
+        "A"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8ola|nmxzpo8olb": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8olb|nmxzpo8p81e": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8p81e|nmxzpo8p91f": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8p91f|nmxzpo8pa1g": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8pa1g|nmxzpo8pa1h": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8pa1h|nmxzpo8pb1i": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8pb1i|nmxzpo8pc1j": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8pc1j|nmxzpo8pc1k": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8pc1k|nmxzpo8pd1l": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8pd1l|nmxzpo8pe1m": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8pe1m|nmxzpo8pe1n": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8pe1n|nmxzpo8pf1o": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8pf1o|nmxzpo8pf1p": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8pf1p|nmxzpo8pg1q": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8pg1q|nmxzpo8ph1r": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8ph1r|nmxzpo8ph1s": {
+      "order": [
+        "A",
+        "C"
+      ],
+      "anchor": "A"
+    },
+    "nmxzpo8omm|nmxzpo8ph1s": {
+      "order": [
+        "C",
+        "A"
+      ],
+      "anchor": "A"
+    }
+  },
+  "areas": [
+    {
+      "id": "amxzpo8qg2k",
+      "kind": "river",
+      "points": [
+        {
+          "x": 850,
+          "y": 100
+        },
+        {
+          "x": 850,
+          "y": 2600
+        },
+        {
+          "x": 300,
+          "y": 3250
+        },
+        {
+          "x": 300,
+          "y": 3900
+        }
+      ],
+      "width": 130
+    },
+    {
+      "id": "amxzpo8qg2m",
+      "kind": "water",
+      "points": [
+        {
+          "x": -1050,
+          "y": 0
+        },
+        {
+          "x": -850,
+          "y": 0
+        },
+        {
+          "x": -850,
+          "y": 3900
+        },
+        {
+          "x": -1050,
+          "y": 3900
+        }
+      ],
+      "width": 40
+    },
+    {
+      "id": "amxzpo8qg2o",
+      "kind": "park",
+      "points": [
+        {
+          "x": 100,
+          "y": 1225
+        },
+        {
+          "x": 400,
+          "y": 1225
+        },
+        {
+          "x": 400,
+          "y": 1760.0000000000002
+        },
+        {
+          "x": 100,
+          "y": 1760.0000000000002
+        }
+      ],
+      "width": 40
+    },
+    {
+      "id": "amxzpo8qg2q",
+      "kind": "water",
+      "points": [
+        {
+          "x": 2300,
+          "y": 3700
+        },
+        {
+          "x": 3050,
+          "y": 3700
+        },
+        {
+          "x": 3200,
+          "y": 3850
+        },
+        {
+          "x": 3200,
+          "y": 4050
+        },
+        {
+          "x": 2950,
+          "y": 4050
+        },
+        {
+          "x": 2850,
+          "y": 3975
+        },
+        {
+          "x": 2300,
+          "y": 3975
+        },
+        {
+          "x": 2150,
+          "y": 3850
+        }
+      ],
+      "width": 40
+    },
+    {
+      "id": "amxzpo8qg2s",
+      "kind": "water",
+      "points": [
+        {
+          "x": 1700,
+          "y": 4525
+        },
+        {
+          "x": 3800,
+          "y": 4525
+        },
+        {
+          "x": 3800,
+          "y": 4725
+        },
+        {
+          "x": 1700,
+          "y": 4725
+        }
+      ],
+      "width": 40
+    }
+  ],
+  "texts": [
+    {
+      "id": "tmxzpo8qg2l",
+      "x": 850,
+      "y": 600,
+      "text": "East River",
+      "style": "water",
+      "turn": 90
+    },
+    {
+      "id": "tmxzpo8qg2n",
+      "x": -950,
+      "y": 1000,
+      "text": "Hudson River",
+      "style": "water",
+      "turn": 90
+    },
+    {
+      "id": "tmxzpo8qg2p",
+      "x": 250,
+      "y": 1500,
+      "text": "Central Park",
+      "style": "place",
+      "turn": 0
+    },
+    {
+      "id": "tmxzpo8qg2r",
+      "x": 2950,
+      "y": 3800,
+      "text": "Jamaica Bay",
+      "style": "water",
+      "turn": 0
+    },
+    {
+      "id": "tmxzpo8qg2t",
+      "x": 2750,
+      "y": 4625,
+      "text": "Atlantic Ocean",
+      "style": "water",
+      "turn": 0
+    },
+    {
+      "id": "tmxzpo8qg2u",
+      "x": 450,
+      "y": 900,
+      "text": "Manhattan",
+      "style": "district",
+      "turn": 0
+    },
+    {
+      "id": "tmxzpo8qg2v",
+      "x": 1200,
+      "y": 2900,
+      "text": "Brooklyn",
+      "style": "district",
+      "turn": 0
+    },
+    {
+      "id": "tmxzpo8qg2w",
+      "x": 1700,
+      "y": 2300,
+      "text": "Queens",
+      "style": "district",
+      "turn": 0
+    },
+    {
+      "id": "tmxzpo8qg2x",
+      "x": 3500,
+      "y": 4400,
+      "text": "The Rockaways",
+      "style": "district",
+      "turn": 0
+    },
+    {
+      "id": "tmxzpo8qg2y",
+      "x": 3130,
+      "y": 3400,
+      "text": "Trains to Manhattan only",
+      "style": "note",
+      "turn": 0
+    },
+    {
+      "id": "tmxzpo8qg2z",
+      "x": 1830,
+      "y": 4220,
+      "text": "Rush hours only",
+      "style": "note",
+      "turn": 0
+    }
+  ],
+  "icons": [
+    {
+      "id": "imxzpo8qg30",
+      "x": 3225,
+      "y": 3600,
+      "icon": "airport"
+    },
+    {
+      "id": "imxzpo8qg31",
+      "x": 2940,
+      "y": 2250,
+      "icon": "airport"
+    }
+  ],
+  "sheet": {
+    "shown": true,
+    "title": "Eighth Avenue subway",
+    "subtitle": "New York A, C and E trains on a weekday"
+  }
+}

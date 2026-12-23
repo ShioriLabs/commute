@@ -39,6 +39,8 @@ Select a station to set its name, label position and numbers, or to make a line 
 
 Click a stretch of a line to make it express or planned, or change the whole line at once. BRT lines can also repeat their code beside the track, with your own text if one line carries several routes ("9 9A 9C"), and stop in one direction only.
 
+For a line with more than one end, like Bogor and Nambo, select it and pick **Draw a branch**. Start where the branch leaves the line. It shares the line's code, colour and type, and the two count as one line in the legend. To turn a line you already drew into a branch, put one of its ends on the other line and choose that line under Branch of.
+
 Stations without a line are grey dots. They show up in exports, and they stay behind when you delete their line.
 
 ### Areas, text and icons

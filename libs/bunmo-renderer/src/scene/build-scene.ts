@@ -4,6 +4,7 @@ import { createObstacles, type Rect } from '../layout/obstacles'
 import { cutAtNodes, dashes } from '../layout/sections'
 import type { LineLayout } from '../layout/offsets'
 import { add, dist, dot, sub, unit } from '../layout/path'
+import { familyOf } from '../model/branches'
 import { segmentKey, type Line, type MapDoc, type Point, type TextStyle } from '../model/types'
 import { areaOutline, drawArea, drawIcon, drawText, layoutMapText } from './decor'
 import { addTrack, layoutMap, placeBadges, type MapGeometry, type Marker } from './geometry'
@@ -68,13 +69,17 @@ export function buildScene(doc: MapDoc): Scene {
   }
   for (const marker of markers) if (marker.planned) shapes.push(...drawMarker(marker))
   for (const type of ['brt', 'rail'] as const) {
-    for (const line of doc.lines) {
-      if (line.type !== type) continue
-      for (const { points, style, express } of runs.get(line.id)!) {
-        if (style === 'planned') continue
+    for (const main of doc.lines) {
+      if (main.type !== type || main.branchOf) continue
+      const family = familyOf(doc, main)
+      const solid = family.flatMap(l => runs.get(l.id)!).filter(r => r.style !== 'planned')
+      const outline = (points: Point[]) => shapes.push({ kind: 'stroke', points, width: LINE[type].outline, color: WHITE })
+      // Branches go on in one coat, or their outline would cut the line they leave.
+      if (family.length > 1) for (const { points } of solid) outline(points)
+      for (const { points, express } of solid) {
         // Outline then colour, line by line: a crossing line cuts the ones below.
-        shapes.push({ kind: 'stroke', points, width: LINE[type].outline, color: WHITE })
-        shapes.push({ kind: 'stroke', points, width: LINE[type].width, color: line.color })
+        if (family.length === 1) outline(points)
+        shapes.push({ kind: 'stroke', points, width: LINE[type].width, color: main.color })
         for (const stretch of express) {
           for (const dash of dashes(stretch, EXPRESS.on, EXPRESS.off)) shapes.push({ kind: 'stroke', points: dash, width: EXPRESS.width, color: WHITE, flat: true })
         }

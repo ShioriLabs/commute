@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react'
 import { ArrowDownIcon, ArrowUpIcon, TrashIcon } from '@phosphor-icons/react'
 import {
-  BADGES, buildCorridors, clearTrackOrder, dukuhAtas, ICON_LABELS, ICON_NAMES, isLoop, numberStations, PALETTE, restackArea, restackLine, segmentKey, setNumber, setOneWay, setSection, setSkips, setTrackOrder, SIDE_VECTOR, stretchAround, textOn,
+  BADGES, buildCorridors, clearTrackOrder, dukuhAtas, familyOf, ICON_LABELS, ICON_NAMES, isLoop, joins, mainId, numberStations, PALETTE, restackArea, restackLine, segmentKey, setBranch, setNumber, setOneWay, setSection, setSkips, setTrackOrder, SIDE_VECTOR, stretchAround, textOn,
   unpinLabels, updateArea, updateIcon, updateLine, updateStation, updateText,
   type Area, type AreaKind, type Badges, type LabelSide, type Line, type LineType, type MapDoc, type MapIcon, type MapText, type SectionStyle, type Sheet, type TextStyle
 } from '@commute/bunmo-renderer/editor'
 import { MapGlyph } from './icons'
-import { deleteSelection, edit, replaceMap, set, useEditor } from './store'
+import { deleteSelection, edit, replaceMap, set, startBranch, useEditor } from './store'
 
 const FIELD_BASE = 'rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus-visible:border-blue-600 focus-visible:outline-1 focus-visible:outline-blue-600'
 const FIELD = `w-full ${FIELD_BASE}`
@@ -99,9 +99,10 @@ const BADGE_LABELS: Record<Badges, string> = { both: 'Both ends', start: 'First 
 function LinePanel({ doc, line, segment }: { doc: MapDoc, line: Line, segment?: [string, string] }) {
   const change = (c: Parameters<typeof updateLine>[2], tag = '') => edit(d => updateLine(d, line.id, c), tag && `${tag}:${line.id}`)
   const index = doc.lines.indexOf(line)
+  const canRestack = (by: 1 | -1) => (by > 0 ? doc.lines.slice(index + 1) : doc.lines.slice(0, index)).some(l => !l.branchOf)
   return (
     <>
-      <Section title="Line">
+      <Section title={line.branchOf ? 'Branch' : 'Line'}>
         <div className="grid grid-cols-[5rem_1fr] gap-2">
           <Field label="Code">
             <input className={FIELD} value={line.code} maxLength={5} onChange={e => change({ code: e.target.value }, 'code')} />
@@ -145,11 +146,14 @@ function LinePanel({ doc, line, segment }: { doc: MapDoc, line: Line, segment?: 
             <input className={FIELD} value={line.besideText} placeholder={line.code} maxLength={40} onChange={e => change({ besideText: e.target.value }, 'beside')} />
           </Field>
         )}
-        <div className="flex gap-2">
-          <button type="button" className={BUTTON} disabled={!doc.lines[index + 1]} onClick={() => edit(d => restackLine(d, line.id, 1))}>Bring forward</button>
-          <button type="button" className={BUTTON} disabled={!doc.lines[index - 1]} onClick={() => edit(d => restackLine(d, line.id, -1))}>Send back</button>
-        </div>
+        {!line.branchOf && (
+          <div className="flex gap-2">
+            <button type="button" className={BUTTON} disabled={!canRestack(1)} onClick={() => edit(d => restackLine(d, line.id, 1))}>Bring forward</button>
+            <button type="button" className={BUTTON} disabled={!canRestack(-1)} onClick={() => edit(d => restackLine(d, line.id, -1))}>Send back</button>
+          </div>
+        )}
       </Section>
+      <BranchSection doc={doc} line={line} />
       <TrackStyle doc={doc} line={line} segment={segment} />
       <Section title="Number the stations">
         <div className="flex gap-2">
@@ -160,6 +164,46 @@ function LinePanel({ doc, line, segment }: { doc: MapDoc, line: Line, segment?: 
       {segment && <TrackPanel doc={doc} segment={segment} />}
       <DeleteButton label="Delete line" />
     </>
+  )
+}
+
+function BranchSection({ doc, line }: { doc: MapDoc, line: Line }) {
+  const main = mainId(line)
+  const branches = doc.lines.filter(l => l.branchOf === line.id)
+  // Only lines it would really stay a branch of.
+  const hosts = doc.lines.filter(l => !l.branchOf && l.id !== line.id
+    && (l.id === main || setBranch(doc, line.id, l.id).lines.some(m => m.id === line.id && m.branchOf === l.id)))
+  return (
+    <Section title="Branches">
+      {hosts.length > 0 && (
+        <Field label="Branch of">
+          <select className={FIELD} value={line.branchOf ?? ''} onChange={e => edit(d => setBranch(d, line.id, e.target.value || null))}>
+            <option value="">None, it's its own line</option>
+            {hosts.map(l => <option key={l.id} value={l.id}>{[l.code, l.name].filter(Boolean).join(' · ')}</option>)}
+          </select>
+        </Field>
+      )}
+      {line.branchOf && <p className="text-sm text-slate-600">Shares its code, colour and type with the whole line. Changing them here changes them everywhere.</p>}
+      {branches.length > 0 && (
+        <ul className="grid gap-0.5">
+          {branches.map(l => <li key={l.id}><LineButton line={l} /></li>)}
+        </ul>
+      )}
+      <button type="button" className={`${BUTTON} justify-self-start`} onClick={() => startBranch(main)}>Draw a branch</button>
+    </Section>
+  )
+}
+
+function LineButton({ line }: { line: Line }) {
+  return (
+    <button
+      type="button"
+      onClick={() => set({ selection: { kind: 'line', id: line.id } })}
+      className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1 text-left text-sm hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-600"
+    >
+      <Chip line={line} />
+      <span className="truncate">{line.name}</span>
+    </button>
   )
 }
 
@@ -216,7 +260,8 @@ function towards(doc: MapDoc, line: Line, id: string, way: 1 | -1): string {
 
 function StationPanel({ doc, id }: { doc: MapDoc, id: string }) {
   const station = doc.nodes[id].station!
-  const lines = doc.lines.filter(l => l.path.includes(id))
+  // A branch shares the stop of the line it leaves.
+  const lines = doc.lines.filter(l => l.path.includes(id) && !joins(doc, l, id))
   return (
     <>
       <Section title="Station">
@@ -461,17 +506,8 @@ function MapPanel({ doc }: { doc: MapDoc }) {
         {doc.lines.length
           ? (
               <ul className="grid gap-0.5">
-                {doc.lines.toReversed().map(l => (
-                  <li key={l.id}>
-                    <button
-                      type="button"
-                      onClick={() => set({ selection: { kind: 'line', id: l.id } })}
-                      className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1 text-left text-sm hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-600"
-                    >
-                      <Chip line={l} />
-                      <span className="truncate">{l.name}</span>
-                    </button>
-                  </li>
+                {doc.lines.filter(l => !l.branchOf).toReversed().flatMap(main => familyOf(doc, main).sort((a, b) => Number(!!a.branchOf) - Number(!!b.branchOf))).map(l => (
+                  <li key={l.id} className={l.branchOf && 'pl-5'}><LineButton line={l} /></li>
                 ))}
               </ul>
             )

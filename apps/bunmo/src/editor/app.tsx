@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { XIcon } from '@phosphor-icons/react'
 import MapCanvas, { type CanvasHandle } from './canvas'
 import Panel from './panel'
-import { deleteSelection, dropDraftPoint, finishDraft, getState, pickTool, save, set, stepHistory, useEditor, type Tool } from './store'
+import { deleteSelection, dropDraftPoint, finishDraft, getState, lineLabel, pickTool, save, set, stepHistory, useEditor, type Tool } from './store'
 import Toolbar, { saveFile } from './toolbar'
 
 const TOOL_KEYS: Record<string, Tool> = { v: 'select', l: 'line', s: 'station', k: 'link' }
@@ -20,6 +20,8 @@ function hintFor(state: ReturnType<typeof useEditor>): string {
   if (tool === 'add') return addingHint(state)
   if (tool === 'line') {
     if (draft) return 'Click to add stations, or Shift+click for a bend. Stations on the way join the line. F flips the corner, Backspace steps back, Enter or Esc finishes.'
+    const main = state.history.present.lines.find(l => l.id === state.branchFrom)
+    if (main) return `Click where the branch leaves ${lineLabel(main)}, then where its stations go.`
     return selection?.kind === 'line'
       ? 'Click an end of the selected line to extend it, or anywhere else to start a new line.'
       : 'Click the grid or a station to start a line. Follow another line to share its track.'

@@ -13,6 +13,8 @@ only (`pnpm dev`, port 5175); not deployed. The renderer is its own library,
   stations first and draw through them. A station with no line is a grey dot, also
   in exports.
 - Stations, numbers, automatic labels (eight sides and two slants, until pinned), line badges, interchange bars.
+- Branches (Bogor and Nambo): several ends under one code, colour and legend row,
+  sharing one dot where they split.
 - Express and planned track per stretch, one-way stops, and line codes repeated
   beside the track.
 - Water, parks, land, rivers, hatched connection areas, four text styles and twelve
@@ -89,11 +91,15 @@ edition before relying on them.
 
 ## Future enhancements
 
-Found while drawing Taichung and Kaohsiung:
+Found while drawing Taichung, Kaohsiung and New York:
 
 - A stronger green for parks. The current one matches the integration map, but
   small parks are easy to miss when zoomed out.
 - Badges anywhere on a line. They only go at the ends, so loops never get one.
+- One-way stops on rail. Only BRT has them, so New York's Aqueduct Racetrack needed
+  a note.
+- Keeping one line on the grid along a whole trunk automatically. Each stretch picks
+  its own now, so wide trunks shift sideways unless you set it by hand.
 - A plain bus type, or a way to rename "BRT" in the legend.
 
 Before Commute's `/map` can use the renderer:

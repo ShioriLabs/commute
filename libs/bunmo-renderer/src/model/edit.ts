@@ -1,3 +1,4 @@
+import { familyOf, joins, mainId, tieBranches } from './branches'
 import { isLoop, newId, segmentKey, type LabelSide, type Line, type Link, type MapDoc, type NewLine, type Point, type SectionStyle, type Station, type TrackOrder } from './types'
 
 const EPS = 1e-6
@@ -136,9 +137,10 @@ function normalize(doc: MapDoc): MapDoc {
   }
 
   weld(doc)
+  tieBranches(doc)
+  doc.lines = doc.lines.filter(l => l.path.length > 1)
   prune(doc)
 
-  doc.lines = doc.lines.filter(l => l.path.length > 1)
   const used = new Set(doc.lines.flatMap(l => l.path))
   for (const [id, node] of Object.entries(doc.nodes)) if (!used.has(id) && !node.station) delete doc.nodes[id]
   const seen = new Set<string>()
@@ -242,8 +244,8 @@ export function drawLine(doc: MapDoc, line: NewLine, points: DraftPoint[]): MapD
   }).filter((id, i, all) => i === 0 || id !== all[i - 1])
   const existing = next.lines.find(l => l.id === line.id)
   if (!existing) {
-    const { id, code, name, color, type, badges } = line
-    next.lines.push({ id, code, name, color, type, badges, path, numbers: {}, skips: [], sections: {}, oneWay: {}, beside: type === 'brt', besideText: '' })
+    const { id, code, name, color, type, badges, branchOf } = line
+    next.lines.push({ id, code, name, color, type, badges, path, numbers: {}, skips: [], sections: {}, oneWay: {}, beside: type === 'brt', besideText: '', ...branchOf && { branchOf } })
   } else if (existing.path[existing.path.length - 1] === path[0]) existing.path.push(...path.slice(1))
   else if (existing.path[0] === path[0]) existing.path.unshift(...path.slice(1).reverse())
   return normalize(next)
@@ -314,7 +316,8 @@ export function deleteNode(doc: MapDoc, id: string): MapDoc {
   delete next.nodes[id].station
   for (const line of next.lines) {
     const ends = line.path[0] === id || line.path[line.path.length - 1] === id
-    if (wasStation && !ends) continue
+    // A branch still starts here, on the line that runs through.
+    if (wasStation && (!ends || joins(next, line, id))) continue
     if (isLoop(line.path) && line.path[0] === id) {
       const [last, first] = [line.path[line.path.length - 2], line.path[1]]
       carry(next, line, [last, id], [last, first])
@@ -332,11 +335,14 @@ export function deleteLine(doc: MapDoc, id: string): MapDoc {
 }
 
 export function updateLine(doc: MapDoc, id: string, change: Partial<Pick<Line, 'code' | 'name' | 'color' | 'type' | 'badges' | 'beside' | 'besideText'>>): MapDoc {
+  const line = doc.lines.find(l => l.id === id)
+  if (!line) return doc
+  const { code = line.code, color = line.color, type = line.type } = change
   return {
     ...doc,
     lines: doc.lines.map((l) => {
-      if (l.id !== id) return l
-      const next = { ...l, ...change }
+      if (mainId(l) !== mainId(line)) return l
+      const next = l.id === id ? { ...l, ...change } : { ...l, code, color, type }
       // Express track and one-way stops are only drawn for BRT.
       if (next.type === 'rail' && l.type === 'brt') {
         next.sections = Object.fromEntries(Object.entries(l.sections).filter(([, style]) => style !== 'express'))
@@ -357,10 +363,27 @@ export function clearTrackOrder(doc: MapDoc, nodes: string[]): MapDoc {
 /** `by` is +1 to draw above the next line, -1 to draw below the previous. */
 export function restackLine(doc: MapDoc, id: string, by: 1 | -1): MapDoc {
   const i = doc.lines.findIndex(l => l.id === id)
-  if (i < 0 || !doc.lines[i + by]) return doc
+  // Branches are drawn with their line, so they don't count.
+  let j = i + by
+  while (doc.lines[j]?.branchOf) j += by
+  if (i < 0 || !doc.lines[j]) return doc
   const lines = [...doc.lines]
-  ;[lines[i], lines[i + by]] = [lines[i + by], lines[i]]
+  ;[lines[i], lines[j]] = [lines[j], lines[i]]
   return { ...doc, lines }
+}
+
+/** Makes a line a branch of another, or with null a line of its own. Its own branches come along. */
+export function setBranch(doc: MapDoc, id: string, of: string | null): MapDoc {
+  const next = clone(doc)
+  const [line, main] = [id, of].map(l => next.lines.find(m => m.id === l))
+  if (!line || (of && (!main || mainId(main) === id))) return doc
+  if (main) {
+    for (const l of familyOf(next, line)) if (l === line || !line.branchOf) l.branchOf = mainId(main)
+    const { code, color, type } = main
+    return normalize(updateLine(next, id, { code, color, type }))
+  }
+  delete line.branchOf
+  return normalize(next)
 }
 
 export function updateStation(doc: MapDoc, id: string, change: { name?: string, label?: LabelSide, ref?: string }): MapDoc {
@@ -437,7 +460,7 @@ export function setOneWay(doc: MapDoc, lineId: string, node: string, way: 'forwa
 export function numberStations(doc: MapDoc, lineId: string, reverse = false): MapDoc {
   const line = doc.lines.find(l => l.id === lineId)
   if (!line) return doc
-  const stations = [...new Set(line.path)].filter(id => doc.nodes[id].station && !line.skips.includes(id))
+  const stations = [...new Set(line.path)].filter(id => doc.nodes[id].station && !line.skips.includes(id) && !joins(doc, line, id))
   if (reverse) stations.reverse()
   const numbers = Object.fromEntries(stations.map((id, i) =>
     [id, line.type === 'rail' ? String(i + 1).padStart(2, '0') : String(i + 1)]))

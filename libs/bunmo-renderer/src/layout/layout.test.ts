@@ -200,3 +200,37 @@ describe('odd shapes', () => {
     }
   })
 })
+
+describe('wide bundles with short track between splits', () => {
+  /** How far a line ever runs back along the way it has just come, whatever its corners. */
+  function backwards(points: Point[]): number {
+    let [heading, worst] = [0, 0]
+    for (let i = 2; i < points.length; i++) {
+      const [d1, d2] = [sub(points[i - 1], points[i - 2]), sub(points[i], points[i - 1])]
+      if (Math.hypot(d1.x, d1.y) < 1e-6 || Math.hypot(d2.x, d2.y) < 1e-6) continue
+      heading += Math.atan2(cross(d1, d2), dot(d1, d2)) * 180 / Math.PI
+      worst = Math.max(worst, Math.abs(heading))
+    }
+    return worst
+  }
+  const trunk = (n: number, points: [number, number][]) => Array.from({ length: n }, (_, i): Spec => [`t${i}`, 'brt', points])
+  const CASES: Record<string, Spec[]> = {
+    'leaves one square before a bend': [...trunk(8, [[30, 0], [-3, 0], [-6, 3], [-20, 3]]), ['up', 'brt', [[30, 0], [-1, 0], [-11, -10], [-11, -20]]], ['down', 'brt', [[30, 0], [2, 0], [0, 2], [0, 8]]]],
+    'leaves one square after another': [...trunk(6, [[30, 0], [-20, 0]]), ['up', 'brt', [[30, 0], [3, 0], [-7, -10]]], ['down', 'brt', [[30, 0], [2, 0], [-8, 10]]], ['up2', 'brt', [[30, 0], [1, 0], [-9, -10]]]],
+    'bends just before a stop': [...trunk(7, [[20, 0], [3, 0], [0, 3], [-20, 3]]), ['over', 'brt', [[20, 0], [3, 0], [2, 1], [2, 12]]]],
+    'joins one square from a crossing': [...trunk(4, [[20, 0], [-20, 0]]), ['in', 'brt', [[20, 0], [1, 0], [0, -1], [0, -12]]], ['out', 'brt', [[0, 8], [0, 1], [-1, 0], [-20, 0]]], ['over', 'brt', [[0, 8], [0, -12]]]]
+  }
+  for (const [name, specs] of Object.entries(CASES)) {
+    it(`never folds a line that ${name}`, () => {
+      const lines = draw(mapOf(...specs))
+      for (const l of Object.values(lines)) expect(backwards(l.points), l.id).toBeLessThan(136)
+    })
+
+    it(`keeps every stop on a line that ${name}`, () => {
+      const lines = draw(mapOf(...specs))
+      for (const l of Object.values(lines)) {
+        for (const { at } of l.stops) expect(gap([at], l.points)[0], l.id).toBeLessThan(1)
+      }
+    })
+  }
+})

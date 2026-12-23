@@ -52,9 +52,11 @@ export interface Line {
   beside: boolean
   /** What to write there instead of the code, such as "9 9A 9C". */
   besideText: string
+  /** The line this one splits off from, sharing its code, colour and type. Never a branch itself. */
+  branchOf?: string
 }
 
-export type NewLine = Pick<Line, 'id' | 'code' | 'name' | 'color' | 'type' | 'badges'>
+export type NewLine = Pick<Line, 'id' | 'code' | 'name' | 'color' | 'type' | 'badges' | 'branchOf'>
 
 /** An interchange bar between two separate stations. */
 export interface Link {

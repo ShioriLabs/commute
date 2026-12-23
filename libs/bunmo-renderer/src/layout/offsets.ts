@@ -1,6 +1,8 @@
 import { isLoop, segmentKey, type LineType, type MapDoc, type Point } from '../model/types'
+import { joins } from '../model/branches'
 import type { Corridors } from './corridors'
-import { add, cross, dist, dot, right, roundCorner, sub, unit } from './path'
+import { add, cross, dist, distanceToSegment, dot, right, roundCorner, sub, unit } from './path'
+import { unfold, type Vertex } from './unfold'
 
 export interface LineLayout {
   id: string
@@ -9,17 +11,10 @@ export interface LineLayout {
   stops: { node: string, at: Point, direction: Point }[]
 }
 
-interface Vertex {
-  at: Point
-  /** Rounding: corners sharing a key turn around one centre. */
-  corner?: { key: string, inner: number, minimum: number }
-  /** Index into stops, when this vertex decides that stop's position. */
-  stop?: number
-}
-
 const RADIUS: Record<LineType, number> = { rail: 110, brt: 55 }
 const EASE_RADIUS = 45
 const SMALLEST_RADIUS = 14
+const MOST_SLIDE = 150
 // Tangent of half a 45 degree turn: keeps neighbours evenly spaced through an ease.
 const TAN_EASE = Math.tan(Math.PI / 8)
 
@@ -64,15 +59,16 @@ export function layoutLines(doc: MapDoc, corridors: Corridors): LineLayout[] {
         const start = onBefore ? clear : -clear - Math.abs(moved)
         // Both ends shift by the starting offset, so lines easing together stay parallel.
         const shift = -side * o1 * TAN_EASE
-        const corner = (offset: number, along: number, turned: number): Vertex => ({
+        const corner = (offset: number, along: number, turned: number, out: Point): Vertex => ({
           at: add(add(p, right(d1), offset), d1, along + shift),
+          out,
           corner: {
             key: `${path[node]}~${before.key}~${after.key}~${turned > 0 ? 'r' : 'l'}`,
             inner: o1 * turned,
             minimum: EASE_RADIUS
           }
         })
-        vertices.push(corner(o1, start, side), corner(o2, start + Math.abs(moved), -side))
+        vertices.push(corner(o1, start, side, unit(add(d1, right(d1), side))), corner(o2, start + Math.abs(moved), -side, d2))
         return
       }
       if (Math.abs(turn) < 1e-9) {
@@ -80,8 +76,8 @@ export function layoutLines(doc: MapDoc, corridors: Corridors): LineLayout[] {
         const a = add(p, right(d1), o1)
         const b = add(p, right(d2), o2)
         stops.push({ node: path[node], at: a, direction: d1 })
-        vertices.push({ at: a })
-        if (dist(a, b) > 1e-6) vertices.push({ at: b })
+        vertices.push({ at: a, out: dist(a, b) > 1e-6 ? unit(sub(b, a)) : d2 })
+        if (dist(a, b) > 1e-6) vertices.push({ at: b, out: d2 })
         return
       }
       const [n1, n2] = [right(d1), right(d2)]
@@ -91,6 +87,7 @@ export function layoutLines(doc: MapDoc, corridors: Corridors): LineLayout[] {
       stops.push({ node: path[node], at: add(p, v), direction: unit(add(d1, d2)) })
       vertices.push({
         at: add(p, v),
+        out: d2,
         stop,
         corner: {
           key: [path[node], ...[before.key, after.key].sort()].join('~'),
@@ -105,18 +102,19 @@ export function layoutLines(doc: MapDoc, corridors: Corridors): LineLayout[] {
     if (loop) {
       joinAt(0, last, first)
       // A loop needs a vertex to start from even when its first node is straight.
-      if (vertices.length === 0) vertices.push({ at: stops[0].at })
+      if (vertices.length === 0) vertices.push({ at: stops[0].at, out: first.direction })
     } else {
       const p = add(at(0), right(first.direction), first.offset)
       stops.push({ node: path[0], at: p, direction: first.direction })
-      vertices.push({ at: p })
+      vertices.push({ at: p, out: first.direction })
     }
     for (let i = 1; i < path.length - 1; i++) joinAt(i, segments[i - 1], segments[i])
     if (!loop) {
       const p = add(at(path.length - 1), right(last.direction), last.offset)
       stops.push({ node: path[path.length - 1], at: p, direction: last.direction })
-      vertices.push({ at: p })
+      vertices.push({ at: p, out: last.direction })
     }
+    unfold(vertices, RADIUS[line.type])
     return { id: line.id, loop, vertices, stops }
   })
 
@@ -146,7 +144,7 @@ export function layoutLines(doc: MapDoc, corridors: Corridors): LineLayout[] {
     })
   }
 
-  return drafts.map((d) => {
+  const layouts = drafts.map((d) => {
     const points: Point[] = []
     d.vertices.forEach((v, i) => {
       const near = neighbours(d, i)
@@ -160,6 +158,85 @@ export function layoutLines(doc: MapDoc, corridors: Corridors): LineLayout[] {
       if (v.stop !== undefined) d.stops[v.stop].at = rounded.middle
     })
     if (d.loop) points.push(points[0])
+    // A bend can reach past the next stop, which then has to find its line again.
+    for (const stop of d.stops) {
+      if (nearest(points, stop.at).distance < 1) continue
+      const { at, direction } = level(points, stop.at, stop.direction) ?? nearest(points, doc.nodes[stop.node])
+      Object.assign(stop, { at, direction })
+    }
     return { id: d.id, points, stops: d.stops }
   })
+  attachBranches(doc, layouts)
+  return layouts
+}
+
+function nearest(points: Point[], p: Point) {
+  let best = { at: points[0], direction: { x: 1, y: 0 }, distance: Infinity }
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]]
+    const { distance, t } = distanceToSegment(p, a, b)
+    if (distance < best.distance) best = { at: add(a, sub(b, a), t), direction: unit(sub(b, a)), distance }
+  }
+  return best
+}
+
+/** Where the line passes straight beside `p`, so stops shared by several lines stay in one row. */
+function level(points: Point[], p: Point, along: Point) {
+  let best: { at: Point, direction: Point, distance: number } | null = null
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]]
+    const [before, after] = [dot(sub(a, p), along), dot(sub(b, p), along)]
+    if (before > 0 || after <= 0) continue
+    const at = add(a, sub(b, a), before / (before - after))
+    const distance = dist(at, p)
+    if (distance < (best?.distance ?? MOST_SLIDE)) best = { at, direction: unit(sub(b, a)), distance }
+  }
+  return best
+}
+
+/** Joins each branch to where its line is really drawn, which beside other lines isn't on the grid. */
+function attachBranches(doc: MapDoc, layouts: LineLayout[]) {
+  const byId = new Map(layouts.map(l => [l.id, l]))
+  for (const line of doc.lines) {
+    for (const end of [0, line.path.length - 1]) {
+      const node = line.path[end]
+      const host = joins(doc, line, node)
+      if (!host) continue
+      const own = byId.get(line.id)!
+      const points = end ? own.points.toReversed() : own.points
+      const met = meet(points[0], points[1], byId.get(host.id)!.points)
+      if (!met) continue
+      const { at, along } = met
+      const away = sub(points[1], at)
+      const heading = unit(away)
+      // Without a dot to hide it, the split needs a curve.
+      const forward = dot(heading, along) < 0 ? { x: -along.x, y: -along.y } : along
+      const start = [at]
+      if (!doc.nodes[node].station && dot(heading, forward) > 0.1 && Math.abs(cross(heading, forward)) > 1e-6) {
+        const tan = Math.tan(Math.acos(Math.min(1, dot(heading, forward))) / 2)
+        const radius = Math.min(RADIUS[line.type], Math.hypot(away.x, away.y) / 2 / tan)
+        start.splice(0, 1, ...roundCorner(add(at, forward, -radius), at, points[1], radius).points)
+      }
+      const joined = [...start, ...points.slice(1)]
+      own.points = end ? joined.reverse() : joined
+      own.stops[end].at = at
+    }
+  }
+}
+
+/** Where the line through `a` and `b` crosses `track`, near `a` and before `b`. */
+function meet(a: Point, b: Point, track: Point[]) {
+  const d = unit(sub(b, a))
+  let best: { at: Point, along: Point, slide: number } | null = null
+  for (let i = 1; i < track.length; i++) {
+    const side = sub(track[i], track[i - 1])
+    const turn = cross(d, side)
+    if (Math.abs(turn) < 1e-6) continue
+    const from = sub(track[i - 1], a)
+    const slide = cross(from, side) / turn
+    const t = cross(from, d) / turn
+    if (t < -1e-6 || t > 1 + 1e-6 || slide > dist(a, b) - 1 || Math.abs(slide) > (best ? Math.abs(best.slide) - 1e-6 : MOST_SLIDE)) continue
+    best = { at: add(a, d, slide), along: unit(side), slide }
+  }
+  return best
 }

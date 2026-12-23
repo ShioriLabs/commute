@@ -2,6 +2,7 @@ import { buildCorridors, type Corridors } from '../layout/corridors'
 import { createObstacles, type Obstacles } from '../layout/obstacles'
 import { layoutLines, type LineLayout } from '../layout/offsets'
 import { add, dist, dot, roundCorner } from '../layout/path'
+import { joins } from '../model/branches'
 import { bendBetween } from '../model/edit'
 import { segmentKey, type Line, type MapDoc, type Point } from '../model/types'
 import { ARROW_MARKER, BRT_BADGE, LINE, LINK_RADIUS, LINK_WIDTH, LOOSE_MARKER, RAIL_BADGE, RAIL_MARKER } from './style'
@@ -89,6 +90,9 @@ function placeMarkers(doc: MapDoc, byId: Map<string, LineLayout>): Marker[] {
     for (const stop of byId.get(line.id)!.stops) {
       if (done.has(stop.node) || !doc.nodes[stop.node].station || line.skips.includes(stop.node) || plannedAt(line, stop.node) !== planned) continue
       done.add(stop.node)
+      // A branch shares the dot of the line it leaves.
+      const host = joins(doc, line, stop.node)
+      if (host && !host.skips.includes(stop.node)) continue
       const here = markers.filter(m => m.node === stop.node)
       const clear = (p: Point) => here.every(m => dist(m.at, p) > (m.line.type === 'rail' ? 34 : 8))
       let { at } = stop
@@ -123,6 +127,7 @@ export function placeBadges(doc: MapDoc, { lines: layouts, links }: Pick<MapGeom
     if (line.badges === 'none' || !line.code || line.path[0] === line.path[line.path.length - 1]) continue
     const [first, last] = [stops[0], stops[stops.length - 1]]
     for (const [stop, sign, end] of [[first, -1, 'start'], [last, 1, 'end']] as const) {
+      if (joins(doc, line, stop.node)) continue
       if (line.badges !== 'both' && line.badges !== end) continue
       const out = { x: stop.direction.x * sign, y: stop.direction.y * sign }
       const key = `${stop.node}:${out.x.toFixed(2)},${out.y.toFixed(2)}`

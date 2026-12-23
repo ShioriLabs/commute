@@ -23,11 +23,12 @@ function placed(shape: Shape, to: Point, scale = 1): Shape {
 
 const across = (half: number): Point[] => [{ x: -half, y: 0 }, { x: half, y: 0 }]
 
-/** Each line once: branches drawn as separate lines share a row. */
+/** Each line once, without its branches. */
 function lineEntries(lines: Line[]): Entry[] {
   const seen = new Set<string>()
   return lines
     .filter((l) => {
+      if (l.branchOf) return false
       const key = `${l.code}|${l.name}|${l.color}`
       return !seen.has(key) && seen.add(key)
     })

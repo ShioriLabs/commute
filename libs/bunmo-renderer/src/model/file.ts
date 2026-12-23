@@ -75,10 +75,15 @@ export function parseMap(raw: unknown): MapDoc {
         ? Object.fromEntries(Object.entries(l.oneWay).filter((e): e is [string, 'forward' | 'back'] => known(e[0]) && (e[1] === 'forward' || e[1] === 'back')))
         : {},
       beside: l.beside === true,
-      besideText: typeof l.besideText === 'string' ? l.besideText : ''
+      besideText: typeof l.besideText === 'string' ? l.besideText : '',
+      ...typeof l.branchOf === 'string' && { branchOf: l.branchOf }
     }
   })
   if (new Set(lines.map(l => l.id)).size !== lines.length) fail('two lines share an id')
+  for (const line of lines) {
+    const main = line.branchOf !== undefined && lines.find(l => l.id === line.branchOf)
+    if (main !== false && (!main || main === line || main.branchOf)) delete line.branchOf
+  }
 
   const links = raw.links.map((l: unknown, i): Link => {
     if (!isObject(l) || !known(l.a) || !known(l.b)) fail(`link ${i + 1}`)

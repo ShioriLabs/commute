@@ -19,7 +19,7 @@ const view = createMapView(canvas, parseMap(json), {
 
 - **Size** the canvas with CSS. The map is fitted to it until someone moves it.
 - **Moving around:** drag, wheel and pinch work on their own.
-- **`onTap`** gets a station, a line, or null. `ref` is the station's ID in your app, set in the editor. Stations without one have no `ref`.
+- **`onTap`** gets a station, a line, or null. Tapping a branch gives the line it belongs to. `ref` is the station's ID in your app, set in the editor. Stations without one have no `ref`.
 - **`onError`** means nothing can be drawn, usually because the browser has no WebGL2. Show something else.
 - **`view`** has `setMap`, `fit`, `zoomBy`, `select` and `dispose`. `select` takes the `id` from a tap, which is only stable within one map file.
 
@@ -51,6 +51,7 @@ Things to know before changing it:
 
 - **Every edit ends in `normalize`** (`src/model/edit.ts`). It keeps what the layout relies on: one node per position, only 45/90 segments, and a node wherever lines on the same track meet.
 - **Track orders and styles are stored per segment.** Anything that replaces a segment has to `carry` them over to the new one.
+- **A branch is a line with `branchOf`.** It holds only its own track, starting at the junction. `tieBranches` in `src/model/branches.ts` keeps that true after every edit.
 - **Measurements live in `src/scene/style.ts`,** in the integration map's own units. Where they come from is in [docs/fdtj-map-maker.md](../../docs/fdtj-map-maker.md).
 - **Text comes from a glyph atlas.** Run `pnpm --filter @commute/bunmo-renderer build:glyph-atlas` after changing the fonts or their characters.
 - **A new kind of shape needs drawing twice:** in `src/gl/buffers.ts` for the screen and PNG, and in `src/export/outline.ts` for SVG and PDF.
