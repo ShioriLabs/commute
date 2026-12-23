@@ -66,6 +66,7 @@ import id.shiorilabs.commute.core.ui.components.LineRoundel
 import id.shiorilabs.commute.core.ui.components.RoundelSize
 import id.shiorilabs.commute.core.ui.components.TransferIcon
 import id.shiorilabs.commute.core.ui.ext.Foreground
+import id.shiorilabs.commute.core.ui.ext.arrowAura
 import id.shiorilabs.commute.core.ui.ext.foreground
 import id.shiorilabs.commute.core.ui.ext.parseHexColor
 import id.shiorilabs.commute.core.ui.ext.shadowMd
@@ -661,7 +662,7 @@ private fun RideCard(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(CommuteIcons.ArrowCircleRight, contentDescription = arah, modifier = Modifier.size(16.dp), tint = color)
+                        Icon(CommuteIcons.ArrowCircleRight, contentDescription = arah, modifier = Modifier.size(16.dp).arrowAura(), tint = color)
                         Text(
                             text = if (directions.isNotEmpty()) joinLabels(directions) else leg.to.name,
                             style = Small,

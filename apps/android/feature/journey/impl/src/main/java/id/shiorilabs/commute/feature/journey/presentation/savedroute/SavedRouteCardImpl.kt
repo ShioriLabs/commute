@@ -14,6 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import id.shiorilabs.commute.core.constants.splitSponsor
+import id.shiorilabs.commute.core.ui.ext.arrowAura
 import id.shiorilabs.commute.feature.journey.domain.LINE_COLOR_FALLBACK
 import id.shiorilabs.commute.core.ui.theme.Slate500
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
@@ -194,7 +195,7 @@ private fun ShortcutTitle(fromName: String, toName: String, lineColor: String?, 
                 Icon(
                     imageVector = CommuteIcons.ArrowCircleRight,
                     contentDescription = null,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(20.dp).arrowAura(),
                     tint = parseHexColor(lineColor ?: LINE_COLOR_FALLBACK),
                 )
                 PairEndName(toName)

@@ -42,6 +42,7 @@ import com.adamglin.phosphoricons.fill.NavigationArrow
 import id.shiorilabs.commute.core.constants.lineDirectionsAt
 import id.shiorilabs.commute.core.ui.components.CommuteCard
 import id.shiorilabs.commute.core.ui.ext.Foreground
+import id.shiorilabs.commute.core.ui.ext.arrowAura
 import id.shiorilabs.commute.core.ui.ext.foreground
 import id.shiorilabs.commute.core.ui.ext.lineColorOf
 import id.shiorilabs.commute.core.ui.ext.themedTint
@@ -308,7 +309,7 @@ private fun CompactDepartureRow(
                 Icon(
                     imageVector = CommuteIcons.ArrowCircleRight,
                     contentDescription = null,
-                    modifier = Modifier.size(if (large) 20.dp else 16.dp),
+                    modifier = Modifier.size(if (large) 20.dp else 16.dp).arrowAura(),
                     tint = lineColor,
                 )
             }

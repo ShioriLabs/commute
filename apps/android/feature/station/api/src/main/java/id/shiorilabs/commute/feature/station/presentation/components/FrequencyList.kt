@@ -36,6 +36,7 @@ import id.shiorilabs.commute.core.ui.components.CommuteCard
 import id.shiorilabs.commute.core.ui.components.CommuteEmptyState
 import id.shiorilabs.commute.core.ui.components.RoundelSize
 import id.shiorilabs.commute.core.ui.ext.Foreground
+import id.shiorilabs.commute.core.ui.ext.arrowAura
 import id.shiorilabs.commute.core.ui.ext.foreground
 import id.shiorilabs.commute.core.ui.ext.lineColorOf
 import id.shiorilabs.commute.core.ui.ext.themedTint
@@ -202,7 +203,7 @@ private fun CorridorRows(rows: List<Frequency>, lineInfo: LineInfo?) {
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(CommuteIcons.ArrowCircleRight, contentDescription = null, modifier = Modifier.size(16.dp), tint = lineColor)
+                        Icon(CommuteIcons.ArrowCircleRight, contentDescription = null, modifier = Modifier.size(16.dp).arrowAura(), tint = lineColor)
                         Text(
                             text = direction,
                             style = MaterialTheme.typography.bodyMedium,

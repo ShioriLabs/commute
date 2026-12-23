@@ -88,6 +88,7 @@ import id.shiorilabs.commute.core.ui.components.SkeletonBlock
 import id.shiorilabs.commute.core.ui.components.TitleSkeletonShape
 import id.shiorilabs.commute.core.ui.components.rememberPageHeaderState
 import id.shiorilabs.commute.core.ui.ext.Foreground
+import id.shiorilabs.commute.core.ui.ext.arrowAura
 import id.shiorilabs.commute.core.ui.ext.foreground
 import id.shiorilabs.commute.core.ui.ext.lineColorOf
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
@@ -503,7 +504,7 @@ private fun PanelHeader(group: GridDirection) {
                     Icon(
                         imageVector = CommuteIcons.ArrowCircleRight,
                         contentDescription = null,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(20.dp).arrowAura(),
                         tint = lineColor,
                     )
                 }
