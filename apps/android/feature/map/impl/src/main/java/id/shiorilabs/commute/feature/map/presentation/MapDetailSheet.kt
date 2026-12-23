@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import id.shiorilabs.commute.core.ui.color.lineScrim
 import id.shiorilabs.commute.core.ui.color.sheetBackground
+import id.shiorilabs.commute.core.ui.color.themedLineScrim
 import id.shiorilabs.commute.core.ui.motion.IosSpringEasing
 import id.shiorilabs.commute.core.ui.motion.rememberReducedMotion
 import id.shiorilabs.commute.core.ui.sheet.DetailSheetHost
@@ -63,6 +64,7 @@ import id.shiorilabs.commute.core.ui.sheet.SheetChrome
 import id.shiorilabs.commute.core.ui.sheet.dockFade
 import id.shiorilabs.commute.core.ui.sheet.sheetPageTop
 import id.shiorilabs.commute.core.ui.sheet.swapped
+import id.shiorilabs.commute.core.ui.theme.PageGround
 import id.shiorilabs.commute.core.ui.theme.Slate100
 import id.shiorilabs.commute.feature.map.domain.Viewport
 import kotlin.math.max
@@ -319,7 +321,8 @@ private fun DockSlot(
  */
 @Composable
 private fun BoxScope.SheetColour(tints: List<String>, progress: () -> Float) {
-    val pastel = remember(tints) { sheetBackground(tints) }
+    val ground = PageGround
+    val pastel = remember(tints, ground) { sheetBackground(tints, ground) }
     Box(
         Modifier
             .matchParentSize()
@@ -330,20 +333,20 @@ private fun BoxScope.SheetColour(tints: List<String>, progress: () -> Float) {
                 translate(0f, top) {
                     feathered(Size(size.width, height)) {
                         if (pastel == null) {
-                            drawRect(Color.White, size = Size(size.width, height))
+                            drawRect(ground, size = Size(size.width, height))
                         } else {
                             drawRect(Brush.horizontalGradient(pastel), size = Size(size.width, height))
                             // White from 0.6 at the top to clear at 60%.
                             drawRect(
                                 Brush.verticalGradient(
-                                    0f to Color.White.copy(alpha = 0.6f),
-                                    0.6f to Color.White.copy(alpha = 0f),
+                                    0f to ground.copy(alpha = 0.6f),
+                                    0.6f to ground.copy(alpha = 0f),
                                     endY = height,
                                 ),
                                 size = Size(size.width, height),
                             )
                         }
-                        drawRect(Color.White.copy(alpha = progress()), size = Size(size.width, height))
+                        drawRect(ground.copy(alpha = progress()), size = Size(size.width, height))
                     }
                 }
             },
@@ -393,6 +396,7 @@ private fun FloatingHeader(
         tween(OPEN_MILLIS, easing = IosSpringEasing),
         label = "headerTint",
     )
+    val ground = PageGround
     val hairline = Slate100
     // pt-8 under the status bar, as Android's pages pad their titles, so the name lines up at full.
     val top = topInset + 32.dp
@@ -424,8 +428,8 @@ private fun FloatingHeader(
                     )
                 },
         ) {
-            Box(Modifier.matchParentSize().lineScrim(base))
-            Box(Modifier.matchParentSize().graphicsLayer { alpha = tinted }.lineScrim(scrim))
+            Box(Modifier.matchParentSize().themedLineScrim(base))
+            Box(Modifier.matchParentSize().graphicsLayer { alpha = tinted }.themedLineScrim(scrim))
         }
         // White down to the sheet's top, from the header's foot fading out, at the rise's progress.
         Box(
@@ -442,7 +446,7 @@ private fun FloatingHeader(
                 }
                 .drawBehind {
                     val solid = if (size.height > 0f) (headerPx / size.height).coerceIn(0f, 1f) else 1f
-                    drawRect(Brush.verticalGradient(0f to Color.White, solid to Color.White, 1f to Color.White.copy(alpha = 0f)))
+                    drawRect(Brush.verticalGradient(0f to ground, solid to ground, 1f to ground.copy(alpha = 0f)))
                 },
         )
         if (pageMode) {
@@ -469,7 +473,7 @@ private fun FloatingHeader(
                         )
                     },
             ) {
-                Box(Modifier.matchParentSize().lineScrim(scrim))
+                Box(Modifier.matchParentSize().themedLineScrim(scrim))
             }
             // The compact bar: white/90 and a hairline, over the page's scroll at full.
             Box(
@@ -483,7 +487,7 @@ private fun FloatingHeader(
                     .drawBehind {
                         val a = barProgress() * progress()
                         if (a <= 0f) return@drawBehind
-                        drawRect(Color.White.copy(alpha = 0.9f * a))
+                        drawRect(ground.copy(alpha = 0.9f * a))
                         val line = 1.dp.toPx()
                         drawRect(hairline.copy(alpha = hairline.alpha * a), Offset(0f, size.height - line), Size(size.width, line))
                     },

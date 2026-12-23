@@ -1,14 +1,21 @@
 package id.shiorilabs.commute.core.ui.color
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
 import id.shiorilabs.commute.core.ui.ext.parseHexColor
 import id.shiorilabs.commute.core.ui.ext.tint
+import id.shiorilabs.commute.core.ui.theme.LocalDarkTheme
+import id.shiorilabs.commute.core.ui.theme.PageGround
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cbrt
@@ -151,7 +158,30 @@ fun lineScrim(hexes: List<String>, strength: ScrimStrength = ScrimStrength.HEADE
  * Draws [scrim] behind the content, layered as the web's CSS: the white base under every field,
  * the first field on top.
  */
-fun Modifier.lineScrim(scrim: LineScrim): Modifier = drawBehind {
+fun Modifier.lineScrim(scrim: LineScrim): Modifier = drawBehind { drawScrim(scrim) }
+
+/** How strongly the scrim shows on the dark themes, which have no web design: kept faint. */
+private const val DARK_SCRIM_ALPHA = 0.12f
+
+/**
+ * [lineScrim] on the theme's own ground: as the web on the light theme; on the dark ones the base
+ * is the page's ground, with the whole pale scrim over it at [darkAlpha].
+ */
+@Composable
+fun Modifier.themedLineScrim(scrim: LineScrim, darkAlpha: Float = DARK_SCRIM_ALPHA): Modifier {
+    if (!LocalDarkTheme.current) return lineScrim(scrim)
+    val ground = PageGround
+    return drawBehind {
+        drawRect(Brush.verticalGradient(listOf(ground.copy(alpha = scrim.baseTop), ground.copy(alpha = scrim.baseBottom))))
+        drawIntoCanvas { canvas ->
+            canvas.saveLayer(Rect(Offset.Zero, size), Paint().apply { alpha = darkAlpha })
+            drawScrim(scrim)
+            canvas.restore()
+        }
+    }
+}
+
+private fun DrawScope.drawScrim(scrim: LineScrim) {
     drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = scrim.baseTop), Color.White.copy(alpha = scrim.baseBottom))))
     for (field in scrim.fields.asReversed()) {
         val solid = field.colour.toColor()
@@ -218,11 +248,11 @@ private val STRICT_HEX6 = Regex("^#[0-9a-f]{6}$")
  * flat tint, left to right in roundel order. A white wash from 0.6 at the top to clear at 60% goes
  * over it when drawn. Null without colours: the sheet stays white.
  */
-fun sheetBackground(hexes: List<String>): List<Color>? {
+fun sheetBackground(hexes: List<String>, ground: Color = Color.White): List<Color>? {
     val tints = hexes.map { it.lowercase() }.distinct()
         .filter { STRICT_HEX6.matches(it) }
         .take(4)
-        .map { parseHexColor(it).tint(SHEET_TINT) }
+        .map { parseHexColor(it).tint(SHEET_TINT, ground) }
     if (tints.isEmpty()) return null
     return if (tints.size == 1) listOf(tints[0], tints[0]) else tints
 }

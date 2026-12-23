@@ -76,6 +76,7 @@ import id.shiorilabs.commute.core.ui.theme.Amber700
 import id.shiorilabs.commute.core.ui.theme.Amber800
 import id.shiorilabs.commute.core.ui.theme.Emerald700
 import id.shiorilabs.commute.core.ui.theme.Fixed
+import id.shiorilabs.commute.core.ui.theme.PageGround
 import id.shiorilabs.commute.core.ui.theme.Rose500
 import id.shiorilabs.commute.core.ui.theme.Rose700
 import id.shiorilabs.commute.core.ui.theme.Slate400
@@ -401,7 +402,7 @@ private fun DepartureTile(
     val ink = when {
         !option.selected -> Slate800
         tileColor.foreground() == Foreground.LIGHT -> Color.White
-        else -> Slate900
+        else -> Fixed.Slate900
     }
     val clock = formatClock(option.departure.departureAt)
     val description = if (elsewhere != null) {
@@ -879,7 +880,7 @@ private fun WalkCard(leg: JourneyLeg.Transfer, gap: Change?, viaConcourse: Boole
             }
         } else {
             RailNode(Slate700, Modifier.onRailTop()) {
-                Icon(CommuteIcons.WalkFilled, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.White)
+                Icon(CommuteIcons.WalkFilled, contentDescription = null, modifier = Modifier.size(14.dp), tint = PageGround)
             }
         }
     }
@@ -919,7 +920,7 @@ private fun ChangeCard(leg: JourneyLeg.Ride, gap: Change?) {
             }
         }
         RailNode(Slate700, Modifier.onRailTop()) {
-            TransferIcon(bus = leg.isTj(), modifier = Modifier.size(14.dp), tint = Color.White, arrowsTint = Slate900)
+            TransferIcon(bus = leg.isTj(), modifier = Modifier.size(14.dp), tint = PageGround, arrowsTint = Slate900)
         }
     }
 }

@@ -21,7 +21,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import id.shiorilabs.commute.core.ui.color.themedLineScrim
 import id.shiorilabs.commute.core.ui.ext.shadowXl
+import id.shiorilabs.commute.core.ui.theme.PageGround
 import id.shiorilabs.commute.feature.journey.presentation.components.Stone100 as BoxFill
 import kotlin.math.roundToInt
 import id.shiorilabs.commute.feature.journey.presentation.MapChipMorph
@@ -136,7 +138,7 @@ internal fun MapFareChipBody(
             Modifier
                 .fillMaxWidth()
                 .height(6.dp)
-                .lineScrim(scrim),
+                .themedLineScrim(scrim, darkAlpha = CHIP_BAND_DARK_ALPHA),
         )
         // px-4 pt-2 pb-3 flex flex-col gap-2
         Column(
@@ -283,6 +285,9 @@ private fun <T> tintedBoxes(read: @Composable () -> T): T {
     return out as T
 }
 
+/** The chip's band on the dark themes: a mark of the lines, so stronger than a header's wash. */
+private const val CHIP_BAND_DARK_ALPHA = 0.5f
+
 /** The ghost's corners: the chip's rounded-3xl easing to the box's rounded-xl. */
 private fun ghostShape(q: Float) = RoundedCornerShape((24f - 12f * q).dp)
 
@@ -319,6 +324,7 @@ internal fun MapFareChipGhost(
     val late = { ((q() - 0.5f) * 2f).coerceIn(0f, 1f) }
     // The box's colours come from its tinted surroundings, which the ghost is outside of.
     val (boxFill, boxEdge, tintGrey) = tintedBoxes { Triple(BoxFill, CardOutline, Slate500) }
+    val chipFill = PageGround
     val accentHex = journey?.rides?.firstOrNull()?.let { legLines(it, lines).firstOrNull()?.color } ?: BRAND_HEX
     val accent = parseHexColor(accentHex)
     val density = LocalDensity.current
@@ -348,7 +354,7 @@ internal fun MapFareChipGhost(
                 .drawBehind {
                     // Late, as the box is see-through: early on the card is still over the map.
                     val t = q()
-                    drawRect(mix(Color.White, boxFill, t * t * t * t))
+                    drawRect(mix(chipFill, boxFill, t * t * t * t))
                 }
                 .drawWithContent {
                     drawContent()

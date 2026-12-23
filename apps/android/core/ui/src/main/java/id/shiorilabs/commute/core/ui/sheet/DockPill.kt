@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import id.shiorilabs.commute.core.ui.ext.insetRingInk
 import id.shiorilabs.commute.core.ui.ext.shadowLgToSm
 import kotlin.math.roundToInt
 
@@ -104,6 +105,7 @@ fun DockPill(
 ) {
     val chrome = LocalSheetChrome.current
     val density = LocalDensity.current
+    val ringInk = insetRingInk()
     val morph = remember(chrome, piece) { PillMorph(chrome, piece) }
     val shape = remember(morph, density, fromStart, fromEnd, toStart, toEnd) {
         MorphShape(morph, density, fromStart, fromEnd, toStart, toEnd)
@@ -121,7 +123,7 @@ fun DockPill(
                 drawOutline(outline, container)
                 // inset-ring-1: a hairline just inside the edge.
                 val ring = 1.dp.toPx()
-                drawOutline(outline, Color.Black.copy(alpha = 0.05f + 0.05f * morph.t()), style = Stroke(ring * 2f))
+                drawOutline(outline, ringInk.copy(alpha = 0.05f + 0.05f * morph.t()), style = Stroke(ring * 2f))
             }
             .clickable(
                 interactionSource = interactionSource,

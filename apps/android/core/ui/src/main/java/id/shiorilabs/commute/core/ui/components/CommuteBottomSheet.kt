@@ -12,9 +12,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
+import id.shiorilabs.commute.core.ui.theme.PageGround
 import id.shiorilabs.commute.core.ui.theme.Slate300
 import id.shiorilabs.commute.core.ui.theme.Slate600
 import id.shiorilabs.commute.core.ui.theme.Stone100
+import id.shiorilabs.commute.core.ui.theme.themed
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -39,6 +41,9 @@ import kotlinx.coroutines.launch
 
 /** The web's `bg-slate-950/25` scrim. */
 private val SheetScrim = Color(0x400F172A)
+
+/** On the dark themes slate doesn't darken a page, so black, and enough of it to set the sheet off. */
+private val SheetScrimDark = Color(0x99000000)
 
 /**
  * The surface a choice slides up on: a white sheet with a title and a close button, the web's
@@ -75,9 +80,10 @@ fun CommuteBottomSheet(
         modifier = modifier,
         sheetState = state,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        // White on the web; a step above the page on the dark themes, where a shadow gives it no edge.
+        containerColor = themed(PageGround, MaterialTheme.colorScheme.surfaceContainerLow),
         contentColor = MaterialTheme.colorScheme.onBackground,
-        scrimColor = SheetScrim,
+        scrimColor = themed(SheetScrim, SheetScrimDark),
         dragHandle = null,
     ) {
         Column(modifier = if (fullHeight) Modifier.fillMaxHeight() else Modifier) {

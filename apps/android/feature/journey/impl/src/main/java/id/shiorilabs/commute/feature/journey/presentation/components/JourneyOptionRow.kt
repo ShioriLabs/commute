@@ -1,7 +1,6 @@
 package id.shiorilabs.commute.feature.journey.presentation.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,14 +34,18 @@ import id.shiorilabs.commute.core.time.formatClock
 import id.shiorilabs.commute.core.ui.components.LineRoundel
 import id.shiorilabs.commute.core.ui.components.RoundelSize
 import id.shiorilabs.commute.core.ui.components.TransferIcon
+import id.shiorilabs.commute.core.ui.ext.insetRing
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.theme.Emerald700
 import id.shiorilabs.commute.core.ui.theme.Fixed
+import id.shiorilabs.commute.core.ui.theme.Slate200
 import id.shiorilabs.commute.core.ui.theme.Slate400
 import id.shiorilabs.commute.core.ui.theme.Slate500
 import id.shiorilabs.commute.core.ui.theme.Slate600
 import id.shiorilabs.commute.core.ui.theme.Slate900
+import id.shiorilabs.commute.core.ui.theme.StoneFillDark
 import id.shiorilabs.commute.core.ui.theme.TABULAR
+import id.shiorilabs.commute.core.ui.theme.themed
 import id.shiorilabs.commute.feature.journey.R
 import id.shiorilabs.commute.feature.journey.domain.Journey
 import id.shiorilabs.commute.feature.journey.domain.JourneyDeparture
@@ -206,16 +209,18 @@ internal fun JourneyOptionRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // Dark on the light theme; a step up from the card on the dark ones.
+            val chip = themed(Fixed.Slate800, Slate200)
             Row(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(Fixed.Slate800)
+                    .background(chip)
                     .padding(horizontal = 8.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // White badge on the dark chip: the arrows take the chip's colour.
-                TransferIcon(bus = false, modifier = Modifier.size(12.dp), tint = Color.White, arrowsTint = Fixed.Slate800)
+                TransferIcon(bus = false, modifier = Modifier.size(12.dp), tint = Color.White, arrowsTint = chip)
                 Text(
                     text = if (journey.transferCount == 0) {
                         stringResource(R.string.journey_option_direct)
@@ -275,8 +280,8 @@ internal fun RideChain(journey: Journey, lines: Map<String, LineInfo>, modifier:
                     modifier = if (legLines.size > 1) {
                         Modifier
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.8f))
-                            .border(1.dp, Color.Black.copy(alpha = 0.05f), CircleShape)
+                            .background(themed(Color.White.copy(alpha = 0.8f), StoneFillDark))
+                            .insetRing(CircleShape, 0.05f)
                             .padding(2.dp)
                     } else {
                         Modifier

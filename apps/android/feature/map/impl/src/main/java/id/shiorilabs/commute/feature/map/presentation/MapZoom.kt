@@ -49,6 +49,7 @@ import id.shiorilabs.commute.core.ui.morph.LocalNavAnimatedVisibilityScope
 import id.shiorilabs.commute.core.ui.morph.MapCardLink
 import id.shiorilabs.commute.core.ui.motion.IosSpringEasing
 import id.shiorilabs.commute.core.ui.motion.rememberReducedMotion
+import id.shiorilabs.commute.core.ui.theme.PageGround
 import id.shiorilabs.commute.feature.map.domain.CardRect
 import id.shiorilabs.commute.feature.map.domain.cardZoom
 import kotlin.math.roundToInt
@@ -243,6 +244,7 @@ private fun MapZoomLayer(
     fade: State<Float>,
 ) {
     val image = remember(frame) { frame?.asImageBitmap() }
+    val cardFace = PageGround
     Canvas(Modifier.fillMaxSize()) {
         val p = progress.value
         val o = origin()
@@ -281,7 +283,7 @@ private fun MapZoomLayer(
 
             ZoomMode.PAPER -> {
                 val card = link?.card?.translate(-o) ?: return@Canvas
-                drawPaper(card, full, link.cardRadius, p, face.value)
+                drawPaper(card, full, link.cardRadius, p, face.value, cardFace)
             }
 
             ZoomMode.FADE -> {
@@ -322,9 +324,9 @@ private fun MapZoomLayer(
 /**
  * The web's paper path: the overlay scaled down onto the card, non-uniformly, and released to
  * full screen. Its corner is set through that scale so it lands on the card's, which keeps it
- * elliptical on the way; the card's white face holds over it a moment, then fades.
+ * elliptical on the way; the card's face ([cardFace]) holds over it a moment, then fades.
  */
-private fun DrawScope.drawPaper(card: Rect, full: Rect, cardRadius: Float, p: Float, face: Float) {
+private fun DrawScope.drawPaper(card: Rect, full: Rect, cardRadius: Float, p: Float, face: Float, cardFace: Color) {
     if (card.width <= 0f || card.height <= 0f) return
     val rect = lerp(card, full, p)
     val sx0 = card.width / full.width
@@ -335,5 +337,5 @@ private fun DrawScope.drawPaper(card: Rect, full: Rect, cardRadius: Float, p: Fl
     )
     val shape = Path().apply { addRoundRect(RoundRect(rect, corner)) }
     drawPath(shape, MapPaper)
-    drawPath(shape, Color.White, alpha = face)
+    drawPath(shape, cardFace, alpha = face)
 }

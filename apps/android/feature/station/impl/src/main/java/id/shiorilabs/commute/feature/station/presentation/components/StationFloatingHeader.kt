@@ -15,7 +15,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -27,12 +26,11 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.shiorilabs.commute.core.constants.splitSponsor
-import id.shiorilabs.commute.core.ui.color.lineInk
-import id.shiorilabs.commute.core.ui.color.toColor
 import id.shiorilabs.commute.core.ui.components.CommuteIconButton
 import id.shiorilabs.commute.core.ui.components.CompactTitle
 import id.shiorilabs.commute.core.ui.components.RoundelSize
 import id.shiorilabs.commute.core.ui.components.SkeletonBlock
+import id.shiorilabs.commute.core.ui.components.rememberLineInk
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.sheet.sheetHeaderClose
 import id.shiorilabs.commute.core.ui.sheet.sheetHeaderCompact
@@ -60,8 +58,7 @@ internal fun StationFloatingHeader(
     onOpenCrowdLegend: () -> Unit,
     onClose: () -> Unit,
 ) {
-    val plain = MaterialTheme.colorScheme.onBackground
-    val ink = remember(tints) { lineInk(tints)?.toColor() } ?: plain
+    val ink = rememberLineInk(tints)
     Box(Modifier.fillMaxWidth()) {
         // relative flex justify-between gap-3 items-start
         Row(

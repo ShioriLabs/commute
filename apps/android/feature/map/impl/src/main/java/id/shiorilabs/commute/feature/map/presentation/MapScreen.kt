@@ -6,6 +6,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.EaseOut
 import android.os.SystemClock
+import id.shiorilabs.commute.core.ui.theme.PageGround
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.combine
 import androidx.compose.animation.core.Animatable
@@ -185,8 +186,8 @@ fun MapScreen(
 
     // Zooms out of home's map card, and shrinks back into it.
     MapZoomTarget(route = route, standIn = viewModel.standIn) {
-        // The artwork is drawn on white whatever the theme, as on the web.
-        Box(Modifier.fillMaxSize().background(Color.White)) {
+        // The artwork is drawn on white whatever the theme, as on the web; a failure's text isn't.
+        Box(Modifier.fillMaxSize().background(if (state is UIState.Error) PageGround else Color.White)) {
             when (val current = state) {
                 is UIState.Success -> MapWithSheet(current.data, route, viewModel, innerPadding, stationSheet, hubSheet, lineSheet, routeSheet)
                 is UIState.Error -> {
@@ -224,8 +225,8 @@ private fun BoxScope.MapChrome(
 ) {
     // Light icons over a navy scrim that fades out below the status bar, as KitKat's translucent
     // bar did, whatever the theme: the artwork's busy top edge would otherwise run under the
-    // clock, and a solid bar would cut it off. A floating header's pale scrim covers it: the
-    // app's own icons then.
+    // clock, and a solid bar would cut it off. A floating header's scrim, in the theme's ground,
+    // covers it: the app's own icons then.
     if (!floatingHeader) DarkStatusBarIcons()
     // A floating header takes the top corners: it names what is selected, and its own X closes it.
     val cornersShown by animateFloatAsState(if (floatingHeader) 0f else 1f, tween(TITLE_FADE_MILLIS), label = "topCorners")
@@ -1903,7 +1904,7 @@ internal fun MapHomeScreen(
     val feed = remember { movableContentOf { open: (String) -> Unit -> latest.feed(open) } }
     val rail = remember { movableContentWithReceiverOf<BoxScope> { latest.rail(this) } }
     val feedState = rememberMapSheetState(onHiding = {}, initial = SheetStop.Rest)
-    Box(modifier.fillMaxSize().background(Color.White)) {
+    Box(modifier.fillMaxSize().background(if (state is UIState.Error) PageGround else Color.White)) {
         when (val current = state) {
             is UIState.Success -> MapWithSheet(
                 data = current.data,

@@ -25,6 +25,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import id.shiorilabs.commute.core.ui.components.rememberLineInk
+import id.shiorilabs.commute.core.ui.ext.insetRing
+import id.shiorilabs.commute.core.ui.theme.Paper
 import kotlin.math.abs
 import java.time.Instant
 import id.shiorilabs.commute.feature.station.domain.LineInfo
@@ -53,8 +56,6 @@ import id.shiorilabs.commute.core.ui.sheet.LocalDetailSheetHost
 import id.shiorilabs.commute.core.ui.sheet.DetailSheetHost
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.components.CommuteIconButton
-import id.shiorilabs.commute.core.ui.color.toColor
-import id.shiorilabs.commute.core.ui.color.lineInk
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -63,14 +64,12 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.border
 import id.shiorilabs.commute.feature.journey.presentation.components.MapFareChipBody
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
@@ -601,7 +600,7 @@ private fun OtwSheetHeader(
     onClose: () -> Unit,
 ) {
     val chrome = LocalSheetChrome.current
-    val ink = remember(tints) { lineInk(tints)?.toColor() } ?: MaterialTheme.colorScheme.onBackground
+    val ink = rememberLineInk(tints)
     // flex items-center justify-between gap-3
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -673,8 +672,8 @@ private fun DockPillButton(onClick: () -> Unit, icon: ImageVector, description: 
     Box(
         modifier = Modifier
             .clip(CircleShape)
-            .background(Color.White)
-            .border(1.dp, Color.Black.copy(alpha = 0.05f), CircleShape)
+            .background(Paper)
+            .insetRing(CircleShape, 0.05f)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(12.dp),
     ) {

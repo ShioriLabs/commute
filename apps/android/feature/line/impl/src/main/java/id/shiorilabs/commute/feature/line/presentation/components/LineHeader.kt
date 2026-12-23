@@ -32,13 +32,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.shiorilabs.commute.core.constants.OPERATOR_NAMES
 import id.shiorilabs.commute.core.type.UIState
-import id.shiorilabs.commute.core.ui.color.lineInk
-import id.shiorilabs.commute.core.ui.color.toColor
 import id.shiorilabs.commute.core.ui.components.CommuteIconButton
 import id.shiorilabs.commute.core.ui.components.CompactTitle
 import id.shiorilabs.commute.core.ui.components.LineRoundel
 import id.shiorilabs.commute.core.ui.components.RoundelSize
 import id.shiorilabs.commute.core.ui.components.SkeletonBlock
+import id.shiorilabs.commute.core.ui.components.rememberLineInk
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 import id.shiorilabs.commute.core.ui.sheet.LocalSheetChrome
@@ -78,8 +77,7 @@ fun LineHeader(
     val code = loaded?.lineCode ?: lineCode
     val summary = remember(loaded) { loaded?.let(::lineSummary) }
     val tints = remember(color) { listOfNotNull(color) }
-    val plain = MaterialTheme.colorScheme.onBackground
-    val ink = remember(tints) { lineInk(tints)?.toColor() } ?: plain
+    val ink = rememberLineInk(tints)
 
     // flex flex-col gap-3
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {

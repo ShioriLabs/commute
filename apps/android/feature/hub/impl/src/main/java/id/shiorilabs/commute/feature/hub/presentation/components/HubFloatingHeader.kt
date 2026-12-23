@@ -14,7 +14,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -25,12 +24,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.shiorilabs.commute.core.ui.color.lineInk
-import id.shiorilabs.commute.core.ui.color.toColor
 import id.shiorilabs.commute.core.ui.components.CommuteIconButton
 import id.shiorilabs.commute.core.ui.components.CompactTitle
 import id.shiorilabs.commute.core.ui.components.RoundelSize
 import id.shiorilabs.commute.core.ui.components.SkeletonBlock
+import id.shiorilabs.commute.core.ui.components.rememberLineInk
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.sheet.sheetHeaderClose
 import id.shiorilabs.commute.core.ui.sheet.sheetHeaderCompact
@@ -113,8 +111,7 @@ internal fun HubFloatingHeader(
 /** A plain hub's name, `floating-name-ink font-bold text-xl truncate`, over its kind. */
 @Composable
 private fun PlainHubName(hub: Hub, tints: List<String>) {
-    val plain = MaterialTheme.colorScheme.onBackground
-    val ink = remember(tints) { lineInk(tints)?.toColor() } ?: plain
+    val ink = rememberLineInk(tints)
     Column {
         Text(
             text = hub.name,

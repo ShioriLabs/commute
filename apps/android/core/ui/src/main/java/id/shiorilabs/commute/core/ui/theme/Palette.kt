@@ -65,9 +65,14 @@ private fun tinted(alpha: Float, otherwise: Color): Color =
 @Composable
 private fun pick(light: Color, dark: Color): Color = if (LocalDarkTheme.current) dark else light
 
-val Slate100: Color @Composable get() = pick(Slate100Light, Slate800Light)
-val Slate200: Color @Composable get() = pick(Slate200Light, Slate700Light)
-val Slate300: Color @Composable get() = tinted(0.17f, pick(Slate300Light, Slate600Light))
+/** A fill, border or rail shade: on the black theme a grey as light as [dark], without its blue. */
+@Composable
+private fun pickFill(light: Color, dark: Color, black: Color): Color =
+    if (LocalBlackTheme.current) black else pick(light, dark)
+
+val Slate100: Color @Composable get() = pickFill(Slate100Light, Slate800Light, Color(0xFF282828))
+val Slate200: Color @Composable get() = pickFill(Slate200Light, Slate700Light, Color(0xFF404040))
+val Slate300: Color @Composable get() = tinted(0.17f, pickFill(Slate300Light, Slate600Light, Color(0xFF545454)))
 val Slate400: Color @Composable get() = tinted(0.47f, pick(Slate400Light, Slate500Light))
 val Slate500: Color @Composable get() = tinted(0.55f, pick(Slate500Light, Slate400Light))
 val Slate600: Color @Composable get() = tinted(0.78f, pick(Slate600Light, Slate300Light))

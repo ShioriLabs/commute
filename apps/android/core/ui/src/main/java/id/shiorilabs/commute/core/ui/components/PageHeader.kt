@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import id.shiorilabs.commute.core.ui.color.themedLineScrim
 import id.shiorilabs.commute.core.ui.sheet.sheetMorph
 import id.shiorilabs.commute.core.ui.sheet.sheetTitleBackdrop
 import androidx.compose.ui.draw.drawBehind
@@ -71,9 +72,6 @@ private const val LONG_TITLE_CHARS = 20
 // The bar starts fading in once the title's bottom is this close to the top.
 private val BarFadeStart = 40.dp
 private val BarFade = 24.dp
-
-// The dark theme has no web design: the scrim is kept faint over the page's ground.
-private const val DARK_SCRIM_ALPHA = 0.12f
 
 /**
  * Where the large title's bottom edge sits, so the bar knows how far to fade in. A title scrolled
@@ -255,7 +253,6 @@ fun PageTitleBlock(
     nameModifier: Modifier = Modifier,
     children: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    val dark = LocalDarkTheme.current
     val ground = PageGround
     val scrim = remember(tints) { lineScrim(tints) }
     val ink = rememberLineInk(tints)
@@ -274,14 +271,13 @@ fun PageTitleBlock(
                 .matchParentSize()
                 .sheetTitleBackdrop()
                 .drawBehind {
-                    drawRect(if (dark) ground else Color.White)
+                    drawRect(ground)
                 },
         ) {
             Box(
                 Modifier
                     .matchParentSize()
-                    .graphicsLayer { alpha = if (dark) DARK_SCRIM_ALPHA else 1f }
-                    .lineScrim(scrim),
+                    .themedLineScrim(scrim),
             )
             Box(
                 Modifier
@@ -352,7 +348,7 @@ fun PageTitleBlock(
 
 /** The names' ink: the lines' deep tone, or plain text on the dark theme, which has no web design. */
 @Composable
-private fun rememberLineInk(tints: List<String>): Color {
+fun rememberLineInk(tints: List<String>): Color {
     val plain = MaterialTheme.colorScheme.onBackground
     if (LocalDarkTheme.current) return plain
     val ink = remember(tints) { lineInk(tints)?.toColor() }

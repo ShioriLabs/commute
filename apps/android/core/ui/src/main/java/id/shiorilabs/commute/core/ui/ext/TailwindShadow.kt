@@ -2,6 +2,7 @@ package id.shiorilabs.commute.core.ui.ext
 
 import android.graphics.BlurMaskFilter
 import androidx.compose.foundation.border
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
@@ -21,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import android.graphics.Paint as NativePaint
 import android.graphics.Path as NativePath
+import id.shiorilabs.commute.core.ui.theme.themed
 
 /*
  * Tailwind v4's box shadows, ported layer for layer, and the inset ring. Every shadow in the app is
@@ -182,7 +184,12 @@ fun Modifier.shadowXl(shape: (Size) -> Shape, alpha: () -> Float): Modifier = bo
 fun Modifier.shadow2xl(shape: Shape, alpha: Float = 1f): Modifier = boxShadow(shape, Shadow2xl, alpha)
 
 /** `inset-ring-1 inset-ring-black/<alpha>`: a 1 px line just inside the edge. Put it after the fill. */
-fun Modifier.insetRing(shape: Shape, alpha: Float): Modifier = border(1.dp, Color.Black.copy(alpha = alpha), shape)
+@Composable
+fun Modifier.insetRing(shape: Shape, alpha: Float): Modifier = border(1.dp, insetRingInk().copy(alpha = alpha), shape)
+
+/** The ring's ink, black on the web's white; white on the dark themes, where black would not show. */
+@Composable
+fun insetRingInk(): Color = themed(Color.Black, Color.White)
 
 /**
  * A CSS `inset` box-shadow with no offset, as `shadow-[inset_0_0_<blur>_<spread>_<color>]`: [color]

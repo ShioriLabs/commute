@@ -153,14 +153,15 @@ fun NavRailCardFace(
     val colors = railCardColors(accent, taiwan)
     Box(modifier.size(width = CardWidth, height = CardHeight)) {
         if (washed) {
-            // The web's `bg-white/85 shadow-[inset_0_0_10px_6px_white]`, inside the border.
+            // The web's `bg-white/85 shadow-[inset_0_0_10px_6px_white]`, inside the border;
+            // the card's own face on the dark themes.
             Box(
                 Modifier
                     .matchParentSize()
                     .padding(CardBorder)
                     .clip(ThumbnailShape)
-                    .background(Color.White.copy(alpha = WASH_ALPHA))
-                    .insetShadow(radius = ThumbnailRadius, blur = 10.dp, spread = 6.dp, color = Color.White),
+                    .background(colors.container.copy(alpha = WASH_ALPHA))
+                    .insetShadow(radius = ThumbnailRadius, blur = 10.dp, spread = 6.dp, color = colors.container),
             )
         }
         Box(

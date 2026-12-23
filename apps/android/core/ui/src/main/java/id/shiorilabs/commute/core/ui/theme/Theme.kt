@@ -128,6 +128,9 @@ fun ThemeMode.resolve(systemDark: Boolean): ThemeLook = when (this) {
 /** Whether the theme is a dark one, for the few things that can't read it off a colour token. */
 val LocalDarkTheme = staticCompositionLocalOf { false }
 
+/** Whether the dark theme is the black one, whose greys carry no navy. */
+val LocalBlackTheme = staticCompositionLocalOf { false }
+
 /**
  * The Commute theme, in the given [look]: the web's light palette, JakLingko navy, or black.
  *
@@ -165,6 +168,7 @@ fun CommuteTheme(
     ) {
         CompositionLocalProvider(
             LocalDarkTheme provides dark,
+            LocalBlackTheme provides (look == ThemeLook.Black),
             // What text with no colour of its own is drawn in, outside a Surface: black, as ever, on light.
             LocalContentColor provides if (dark) colorScheme.onBackground else Color.Black,
             LocalIndication provides PressFeedback,

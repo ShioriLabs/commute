@@ -434,7 +434,12 @@ Each item waits for the owner's answer. When one is decided, record the
 decision here.
 
 1. **Dark theme.** The web has none. New colours get dark mirrors as settings
-   did, but the scrim and tint recipes have no web dark version.
+   did, but the scrim and tint recipes have no web dark version. Swept
+   2026-12-23: the map card's wash, the map sheets with their floating
+   headers and dock, and the chip ghost take the theme's ground instead of
+   white; inset rings and the text halo mirror; bottom sheets sit one step
+   above the page under a black scrim; on the black theme slate-100 to 300
+   fills are neutral greys. The map artwork itself stays light.
 2. **Backdrop blur.** The web blurs the page header bar, the home card headers
    and the jump bar. Android's Frost (Haze) can't blur over the map's
    SurfaceView, and settings has no blur either. For now: no blur, just
@@ -616,7 +621,8 @@ decision here.
     in a browser tab.
 60. **Status bar icons under the header (P7a).** While a floating header is
     up, the map's light-on-navy icons give way to the app's dark ones: the
-    header's scrim is pale. Android-only; the web has no say over them.
+    header's scrim is pale (on the dark themes it is dark, and so are the
+    app's icons light). Android-only; the web has no say over them.
 61. **Compact bar unblurred (P7a).** White/90 and the hairline, no
     backdrop blur, as Android's `PageHeaderBar` already draws it.
 62. **Dock taps at full (P7a).** The web turns the dock's pointer events
