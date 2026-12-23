@@ -18,13 +18,14 @@ export const CAP_HEIGHT = 0.7
 
 export interface PlacedGlyph { left: number, top: number, width: number, height: number, u: number, v: number, uw: number, vh: number }
 
-/** Glyph boxes for one line of text, relative to its left end on the baseline. */
-export function layoutText(text: string, fontName: FontName, size: number): { width: number, glyphs: PlacedGlyph[] } {
+/** Glyph boxes for one line of text, relative to its left end on the baseline. `pens` is where each letter starts. */
+export function layoutText(text: string, fontName: FontName, size: number): { width: number, glyphs: PlacedGlyph[], pens: { char: string, x: number }[] } {
   const font = FONTS[fontName]
   const k = size / font.fontSize
   // A character the font lacks shows as [], never as a gap.
   const chars = [...text.normalize('NFC')].flatMap(c => Object.hasOwn(font.glyphs, c) ? [c] : /\s/.test(c) ? [' '] : ['[', ']'])
   const glyphs: PlacedGlyph[] = []
+  const pens: { char: string, x: number }[] = []
   let pen = 0
   chars.forEach((c, i) => {
     if (i > 0) pen += font.kerning[chars[i - 1] + c] ?? 0
@@ -34,6 +35,7 @@ export function layoutText(text: string, fontName: FontName, size: number): { wi
       return
     }
     if (g[2] > 0 && g[3] > 0) {
+      pens.push({ char: c, x: pen * k })
       glyphs.push({
         left: (pen + g[4]) * k,
         top: (g[5] - font.base) * k,
@@ -47,7 +49,7 @@ export function layoutText(text: string, fontName: FontName, size: number): { wi
     }
     pen += g[6]
   })
-  return { width: pen * k, glyphs }
+  return { width: pen * k, glyphs, pens }
 }
 
 const widths = new Map<string, number>()

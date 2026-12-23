@@ -3,11 +3,12 @@ import {
   ArrowUUpLeftIcon, ArrowUUpRightIcon, CornersOutIcon, CursorIcon, DotsNineIcon, FilePlusIcon,
   FloppyDiskIcon, FolderOpenIcon, ImageIcon, LinkSimpleIcon, MapPinPlusIcon, MinusIcon, PathIcon, PlusIcon, ShapesIcon, type Icon
 } from '@phosphor-icons/react'
-import { exportPng, exportSize, fitsCanvas } from '../export'
+import { exportPng, exportSize, fitsCanvas } from '../export/png'
 import { parseMap } from '../model/file'
 import { emptyMap, ICON_NAMES, type MapDoc } from '../model/types'
 import type { CanvasHandle } from './canvas'
-import { ICON_LABELS, MapGlyph } from './icons'
+import { ICON_LABELS } from '../scene/style'
+import { MapGlyph } from './icons'
 import { pickTool, replaceMap, set, startAdding, stepHistory, useEditor, type Adding, type Tool } from './store'
 
 const TOOLS: { id: Tool, label: string, key: string, icon: Icon }[] = [
@@ -109,20 +110,29 @@ function AddMenu() {
   )
 }
 
+const EXPORT_ROW = 'flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-40'
+const VECTORS: ['svg' | 'pdf', string, string][] = [['svg', 'SVG', 'For editing'], ['pdf', 'PDF', 'For printing']]
+
 function ExportMenu({ canvas }: { canvas: React.RefObject<CanvasHandle | null> }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const { history } = useEditor()
 
-  async function run(scale: number) {
+  async function run(kind: 'svg' | 'pdf' | number) {
     const { renderer, scene } = canvas.current!
-    if (!renderer) return
+    const { name, sheet } = history.present
     setBusy(true)
     try {
-      download(await exportPng(renderer, scene, scale), `${fileName(history.present.name)}@${scale}x.png`)
+      if (typeof kind === 'number') {
+        if (!renderer) return
+        download(await exportPng(renderer, scene, kind), `${fileName(name)}@${kind}x.png`)
+      } else {
+        const { exportVector } = await import('../export/vector')
+        download(await exportVector(kind, scene, (sheet.shown && sheet.title.trim()) || name), `${fileName(name)}.${kind}`)
+      }
       setOpen(false)
     } catch (e) {
-      set({ notice: e instanceof Error ? e.message : 'The image could not be saved' })
+      set({ notice: e instanceof Error ? e.message : 'The map could not be exported' })
     } finally {
       setBusy(false)
     }
@@ -130,7 +140,7 @@ function ExportMenu({ canvas }: { canvas: React.RefObject<CanvasHandle | null> }
 
   return (
     <div className="relative" onKeyDown={e => e.key === 'Escape' && setOpen(false)}>
-      <IconButton label="Export PNG" icon={ImageIcon} aria-expanded={open} disabled={!mapHasContent(history.present)} onClick={() => setOpen(!open)} />
+      <IconButton label="Export" icon={ImageIcon} aria-expanded={open} disabled={!mapHasContent(history.present)} onClick={() => setOpen(!open)} />
       {open && (
         <div className="absolute left-0 top-11 w-56 rounded-xl bg-white p-1 shadow-lg ring-1 ring-slate-900/10">
           {[1, 2, 4].map((scale) => {
@@ -142,13 +152,19 @@ function ExportMenu({ canvas }: { canvas: React.RefObject<CanvasHandle | null> }
                 type="button"
                 disabled={!ok || busy}
                 onClick={() => run(scale)}
-                className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-40"
+                className={EXPORT_ROW}
               >
                 <span className="font-medium">{`PNG ${scale}x`}</span>
                 <span className="tabular-nums text-slate-500">{!size ? '' : ok ? `${size.width} × ${size.height}` : 'Too large'}</span>
               </button>
             )
           })}
+          {VECTORS.map(([kind, name, use]) => (
+            <button key={kind} type="button" disabled={busy} onClick={() => run(kind)} className={EXPORT_ROW}>
+              <span className="font-medium">{name}</span>
+              <span className="text-slate-500">{use}</span>
+            </button>
+          ))}
         </div>
       )}
     </div>

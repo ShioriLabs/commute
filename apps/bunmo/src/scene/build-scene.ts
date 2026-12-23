@@ -6,9 +6,11 @@ import type { LineLayout } from '../layout/offsets'
 import { add, dist, dot, sub, unit } from '../layout/path'
 import { segmentKey, type Line, type MapDoc, type Point, type TextStyle } from '../model/types'
 import { areaOutline, drawArea, drawIcon, drawText, layoutMapText } from './decor'
-import { addTrack, layoutMap, placeBadges, plannedAt, type MapGeometry, type Marker, type PlacedBadge } from './geometry'
-import { ARROW_MARKER, BAND, BESIDE, BRT_BADGE, BRT_MARKER, EXPRESS, HALO, INK, LINE, LINK_WIDTH, LOOSE_MARKER, MARKER_TEXT, PLANNED, RAIL_BADGE, RAIL_MARKER, WHITE } from './style'
-import { CAP_HEIGHT, textWidth, type FontName } from './text'
+import { addTrack, layoutMap, placeBadges, type MapGeometry, type Marker } from './geometry'
+import { drawBadge, drawMarker, pale } from './markers'
+import { drawSheet } from './sheet'
+import { BAND, BESIDE, EXPRESS, HALO, INK, LINE, LINK_WIDTH, LOOSE_MARKER, PLANNED, WHITE } from './style'
+import { textWidth, type FontName } from './text'
 
 /** Everything the renderer draws, in painting order. */
 export type Shape =
@@ -21,6 +23,8 @@ export type Shape =
   /** `at` is the left end of the baseline; `angle` turns the text around it. */
   | { kind: 'text', at: Point, text: string, font: FontName, size: number, color: string, halo: number, angle?: number }
 
+export interface Bounds { minX: number, minY: number, maxX: number, maxY: number }
+
 export interface Scene extends MapGeometry {
   shapes: Shape[]
   /** How many of the first shapes lie under the editor's grid. */
@@ -28,8 +32,14 @@ export interface Scene extends MapGeometry {
   labels: { node: string, rect: Rect }[]
   areas: { id: string, outline: Point[] }[]
   texts: { id: string, rect: Rect }[]
-  bounds: { minX: number, minY: number, maxX: number, maxY: number } | null
+  /** Around everything drawn, the sheet included. */
+  bounds: Bounds | null
+  /** What exports show: the bounds with some room, or the sheet to its edges. */
+  page: Bounds | null
 }
+
+/** Room around a map without a sheet. */
+const MARGIN = 80
 
 export function buildScene(doc: MapDoc): Scene {
   const geometry = layoutMap(doc)
@@ -105,7 +115,13 @@ export function buildScene(doc: MapDoc): Scene {
   for (const t of doc.texts) if (!underTrack(t.style)) shapes.push(...drawText(t))
   for (const icon of doc.icons) shapes.push(...drawIcon(icon))
   const texts = doc.texts.map(t => ({ id: t.id, rect: layoutMapText(t).rect }))
-  return { ...geometry, shapes, ground, labels, areas, texts, bounds: boundsOf(shapes) }
+  const drawn = boundsOf(shapes)
+  if (drawn && doc.sheet.shown) {
+    const sheet = drawSheet(doc, geometry, shapes, drawn)
+    return { ...geometry, shapes: [...shapes, ...sheet.shapes], ground, labels, areas, texts, bounds: sheet.page, page: sheet.page }
+  }
+  const page = drawn && { minX: drawn.minX - MARGIN, minY: drawn.minY - MARGIN, maxX: drawn.maxX + MARGIN, maxY: drawn.maxY + MARGIN }
+  return { ...geometry, shapes, ground, labels, areas, texts, bounds: drawn, page }
 }
 
 interface Run { style: 'planned' | 'solid', points: Point[], express: Point[][] }
@@ -131,11 +147,6 @@ function runsOf(line: Line, layout: LineLayout): Run[] {
   }))
 }
 
-/** The colour as it looks when faded on white. */
-function pale(color: string): string {
-  return '#' + [1, 3, 5].map(i => Math.round(255 - (255 - parseInt(color.slice(i, i + 2), 16)) * PLANNED.tint).toString(16).padStart(2, '0')).join('')
-}
-
 /** Black bar where rail and BRT share a station, grey band between rail markers. */
 function joinMarkers(group: Marker[]): Shape[] {
   if (group.length < 2) return []
@@ -158,81 +169,7 @@ function joinMarkers(group: Marker[]): Shape[] {
   return shapes
 }
 
-function centred(text: string, at: Point, font: FontName, size: number, color: string): Shape {
-  return { kind: 'text', at: { x: at.x - textWidth(text, font, size) / 2, y: at.y }, text, font, size, color, halo: 0 }
-}
-
-/** A triangle pointing the way the line stops. */
-function arrowMarker(at: Point, forward: Point, color: string): Shape[] {
-  const { width, length, ring } = ARROW_MARKER
-  const [w, l] = [width / 2 - ring, length / 2 - ring]
-  const side = { x: -forward.y, y: forward.x }
-  const corners = [add(add(at, forward, -l), side, w), add(at, forward, l), add(add(at, forward, -l), side, -w)]
-  // The same triangle, moved in by the rounding of the white part.
-  const slope = Math.hypot(w, 2 * l)
-  const inscribed = 2 * w * l * 2 / (2 * slope + 2 * w)
-  const centre = add(at, forward, -l + inscribed)
-  const round = 1.2
-  return [
-    { kind: 'fill', points: corners, radius: ring, color },
-    { kind: 'fill', points: corners.map(c => add(centre, sub(c, centre), 1 - round / inscribed)), radius: round, color: WHITE }
-  ]
-}
-
-function drawMarker({ line, node, at, direction, planned }: Marker): Shape[] {
-  const ink = planned ? PLANNED.text : INK
-  if (line.type === 'brt') {
-    const ring = planned ? PLANNED.ring : INK
-    const way = line.oneWay[node]
-    if (way) return arrowMarker(at, way === 'forward' ? direction : { x: -direction.x, y: -direction.y }, ring)
-    return [
-      { kind: 'disc', at, radius: BRT_MARKER.outer, inner: 0, color: ring },
-      { kind: 'disc', at, radius: BRT_MARKER.inner, inner: 0, color: WHITE }
-    ]
-  }
-  const shapes: Shape[] = [
-    { kind: 'disc', at, radius: RAIL_MARKER.outer, inner: 0, color: planned ? pale(line.color) : line.color },
-    { kind: 'disc', at, radius: RAIL_MARKER.inner, inner: 0, color: WHITE }
-  ]
-  const number = line.numbers[node]
-  const fit = (text: string) => Math.min(MARKER_TEXT.number, MARKER_TEXT.number * MARKER_TEXT.widest / textWidth(text, 'narrow-bold', MARKER_TEXT.number))
-  if (number) {
-    if (line.code) shapes.push(centred(line.code, { x: at.x, y: at.y - MARKER_TEXT.codeUp }, 'narrow-bold', MARKER_TEXT.code, ink))
-    shapes.push(centred(number, { x: at.x, y: at.y + (line.code ? MARKER_TEXT.numberDown : fit(number) * CAP_HEIGHT / 2) }, 'narrow-bold', fit(number), ink))
-  } else if (line.code) {
-    shapes.push(centred(line.code, { x: at.x, y: at.y + fit(line.code) * CAP_HEIGHT / 2 }, 'narrow-bold', fit(line.code), ink))
-  }
-  return shapes
-}
-
-function drawBadge({ line, node, at: c, w, h }: PlacedBadge): Shape[] {
-  const planned = plannedAt(line, node)
-  const color = planned ? pale(line.color) : line.color
-  if (line.type === 'rail') {
-    const short = line.code.length < 2
-    let text = short ? RAIL_BADGE.text : RAIL_BADGE.narrowText
-    const font = short ? 'bold' : 'narrow-bold'
-    text = Math.min(text, text * 58 / textWidth(line.code, font, text))
-    return [
-      { kind: 'disc', at: c, radius: RAIL_BADGE.radius, inner: 0, color: WHITE },
-      { kind: 'disc', at: c, radius: RAIL_BADGE.radius, inner: RAIL_BADGE.radius - RAIL_BADGE.ring, color },
-      centred(line.code, { x: c.x, y: c.y + text * CAP_HEIGHT / 2 }, font, text, planned ? PLANNED.text : INK)
-    ]
-  }
-  const half = (w - h) / 2
-  return [
-    { kind: 'stroke', points: [{ x: c.x - half, y: c.y }, { x: c.x + half, y: c.y }], width: h, color },
-    centred(line.code, { x: c.x, y: c.y + BRT_BADGE.text * CAP_HEIGHT / 2 }, 'bold', BRT_BADGE.text, planned ? '#9A9A9A' : textOn(line.color))
-  ]
-}
-
-/** Same luma cut-off as getForegroundColor in apps/web. */
-export function textOn(color: string): string {
-  const [r, g, b] = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16))
-  return 0.299 * r + 0.587 * g + 0.114 * b > 186 ? INK : WHITE
-}
-
-function boundsOf(shapes: Shape[]): Scene['bounds'] {
+function boundsOf(shapes: Shape[]): Bounds | null {
   let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity]
   const cover = (p: Point, rx: number, ry = rx) => {
     minX = Math.min(minX, p.x - rx)

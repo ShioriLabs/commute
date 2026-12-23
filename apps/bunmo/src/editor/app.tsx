@@ -10,7 +10,7 @@ const TOOL_KEYS: Record<string, Tool> = { v: 'select', l: 'line', s: 'station', 
 function addingHint({ adding, outline }: ReturnType<typeof useEditor>): string {
   if (adding?.kind === 'icon') return 'Click where the icon goes.'
   if (adding?.kind === 'text') return 'Click where the text goes, then type it in the panel.'
-  if (adding?.area === 'connection') return 'Drag a box around the stations that connect.'
+  if (adding?.area === 'connection') return 'Drag a box with its edges on the stations that connect.'
   if (!outline) return adding?.area === 'river' ? 'Click where the river starts.' : 'Click the first corner.'
   return `Click ${adding?.area === 'river' ? 'along the river' : 'the next corner'}. F flips the bend, Backspace steps back, Enter or Esc finishes.`
 }

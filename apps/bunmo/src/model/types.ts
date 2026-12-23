@@ -107,6 +107,14 @@ export interface MapIcon {
   icon: IconName
 }
 
+/** The title bar, line list and legend around the map. */
+export interface Sheet {
+  shown: boolean
+  /** The map's name when empty. */
+  title: string
+  subtitle: string
+}
+
 export interface MapDoc {
   version: 2
   name: string
@@ -120,12 +128,13 @@ export interface MapDoc {
   areas: Area[]
   texts: MapText[]
   icons: MapIcon[]
+  sheet: Sheet
 }
 
 export interface Point { x: number, y: number }
 
 export function emptyMap(): MapDoc {
-  return { version: 2, name: 'Untitled map', nodes: {}, lines: [], links: [], trackOrders: {}, areas: [], texts: [], icons: [] }
+  return { version: 2, name: 'Untitled map', nodes: {}, lines: [], links: [], trackOrders: {}, areas: [], texts: [], icons: [], sheet: { shown: false, title: '', subtitle: '' } }
 }
 
 export function segmentKey(a: string, b: string): string {

@@ -5,10 +5,10 @@ import { buildCorridors } from '../layout/corridors'
 import { SIDE_VECTOR } from '../layout/labels'
 import { clearTrackOrder, numberStations, restackLine, setNumber, setOneWay, setSection, setSkips, setTrackOrder, stretchAround, unpinLabels, updateLine, updateStation } from '../model/edit'
 import { restackArea, updateArea, updateIcon, updateText } from '../model/decor'
-import { BADGES, ICON_NAMES, isLoop, segmentKey, type Area, type AreaKind, type Badges, type LabelSide, type Line, type LineType, type MapDoc, type MapIcon, type MapText, type SectionStyle, type TextStyle } from '../model/types'
-import { textOn } from '../scene/build-scene'
-import { PALETTE } from '../scene/style'
-import { ICON_LABELS, MapGlyph } from './icons'
+import { BADGES, ICON_NAMES, isLoop, segmentKey, type Area, type AreaKind, type Badges, type LabelSide, type Line, type LineType, type MapDoc, type MapIcon, type MapText, type SectionStyle, type Sheet, type TextStyle } from '../model/types'
+import { textOn } from '../scene/markers'
+import { ICON_LABELS, PALETTE } from '../scene/style'
+import { MapGlyph } from './icons'
 import { deleteSelection, edit, replaceMap, set, useEditor } from './store'
 
 const FIELD_BASE = 'rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus-visible:border-blue-600 focus-visible:outline-1 focus-visible:outline-blue-600'
@@ -417,6 +417,29 @@ function DeleteButton({ label, whole }: { label: string, whole?: boolean }) {
   )
 }
 
+function SheetSection({ doc: { name, sheet } }: { doc: MapDoc }) {
+  const change = (c: Partial<Sheet>, tag = '') => edit(d => ({ ...d, sheet: { ...d.sheet, ...c } }), tag)
+  return (
+    <Section title="Title and legend">
+      <label className="flex items-center gap-1.5 text-sm">
+        <input type="checkbox" checked={sheet.shown} onChange={e => change({ shown: e.target.checked })} />
+        Show them around the map
+      </label>
+      {sheet.shown && (
+        <>
+          <Field label="Title">
+            <input className={FIELD} value={sheet.title} placeholder={name} onChange={e => change({ title: e.target.value }, 'title')} />
+          </Field>
+          <Field label="Subtitle">
+            <input className={FIELD} value={sheet.subtitle} onChange={e => change({ subtitle: e.target.value }, 'subtitle')} />
+          </Field>
+          <p className="text-sm text-slate-600">The legend lists your lines and the symbols on the map. Exports include it.</p>
+        </>
+      )}
+    </Section>
+  )
+}
+
 function MapPanel({ doc }: { doc: MapDoc }) {
   return (
     <>
@@ -428,6 +451,7 @@ function MapPanel({ doc }: { doc: MapDoc }) {
           <button type="button" className={`${BUTTON} justify-self-start`} onClick={() => edit(d => unpinLabels(d))}>Place all labels automatically</button>
         )}
       </Section>
+      <SheetSection doc={doc} />
       <Section title="Lines">
         {doc.lines.length
           ? (

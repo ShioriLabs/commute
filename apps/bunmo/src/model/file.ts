@@ -114,5 +114,11 @@ export function parseMap(raw: unknown): MapDoc {
     ...point(c, name),
     icon: ICON_NAMES.find(n => n === c.icon) ?? fail(name)
   }))
-  return { version: 2, name: typeof raw.name === 'string' ? raw.name : 'Untitled map', nodes, lines, links, trackOrders, areas, texts, icons }
+  const s = isObject(raw.sheet) ? raw.sheet : {}
+  const sheet = {
+    shown: s.shown === true,
+    title: typeof s.title === 'string' ? s.title : '',
+    subtitle: typeof s.subtitle === 'string' ? s.subtitle : ''
+  }
+  return { version: 2, name: typeof raw.name === 'string' ? raw.name : 'Untitled map', nodes, lines, links, trackOrders, areas, texts, icons, sheet }
 }

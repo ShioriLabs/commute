@@ -1,15 +1,14 @@
-import type { Renderer } from './gl/renderer'
-import type { Scene } from './scene/build-scene'
+import type { Renderer } from '../gl/renderer'
+import type { Scene } from '../scene/build-scene'
 
-const MARGIN = 80
 // Chrome's limits for a 2D canvas.
 const MAX_SIDE = 16384
 const MAX_AREA = 16384 * 16384
 
 export function exportSize(scene: Scene, scale: number): { width: number, height: number } | null {
-  if (!scene.bounds) return null
-  const { minX, minY, maxX, maxY } = scene.bounds
-  return { width: Math.ceil((maxX - minX + MARGIN * 2) * scale), height: Math.ceil((maxY - minY + MARGIN * 2) * scale) }
+  if (!scene.page) return null
+  const { minX, minY, maxX, maxY } = scene.page
+  return { width: Math.ceil((maxX - minX) * scale), height: Math.ceil((maxY - minY) * scale) }
 }
 
 export function fitsCanvas({ width, height }: { width: number, height: number }): boolean {
@@ -32,8 +31,8 @@ export async function exportPng(renderer: Renderer, scene: Scene, scale: number)
       const width = Math.min(tile, size.width - x)
       const height = Math.min(tile, size.height - y)
       const camera = {
-        x: scene.bounds!.minX - MARGIN + (x + width / 2) / scale,
-        y: scene.bounds!.minY - MARGIN + (y + height / 2) / scale,
+        x: scene.page!.minX + (x + width / 2) / scale,
+        y: scene.page!.minY + (y + height / 2) / scale,
         zoom: scale
       }
       context.putImageData(new ImageData(renderer.readTile(camera, { width, height }), width, height), x, y)

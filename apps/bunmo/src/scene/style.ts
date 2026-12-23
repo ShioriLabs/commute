@@ -1,4 +1,4 @@
-import type { AreaKind, LineType, TextStyle } from '../model/types'
+import type { AreaKind, IconName, LineType, TextStyle } from '../model/types'
 import type { FontName } from './text'
 
 /** Measurements in world units, 1:1 with the FDTJ sheet's points (docs/fdtj-map-maker.md). */
@@ -58,6 +58,21 @@ export const TEXT: Record<TextStyle, { font: FontName, size: number, leading: nu
 /** Landmark icons: a rounded square, with the drawing `glyph` across. */
 export const ICON = { size: 62, radius: 7, glyph: 50, color: '#051C2C' }
 
+export const ICON_LABELS: Record<IconName, string> = {
+  bus: 'Bus terminal',
+  train: 'Intercity rail',
+  airport: 'Airport',
+  ferry: 'Ferry',
+  stadium: 'Stadium',
+  park: 'Park',
+  museum: 'Museum',
+  monument: 'Monument',
+  hospital: 'Hospital',
+  university: 'University',
+  shopping: 'Shopping',
+  zoo: 'Zoo'
+}
+
 export const RAIL_BADGE = { radius: 46, ring: 12.5, text: 62, narrowText: 56, gap: 14 }
 export const BRT_BADGE = { width: 85, height: 42, text: 32, gap: 10 }
 
@@ -65,3 +80,10 @@ export const PALETTE = [
   '#EE2733', '#50C5F0', '#272C62', '#CB1C52', '#F25929', '#E73A96', '#8CC63F', '#B5532B',
   '#2A4FA5', '#206C3F', '#D8232F', '#3DB851', '#6E3083', '#49295F', '#F9B233', '#009FA6'
 ]
+
+/** The title bar, line list and legend. */
+export const SHEET = {
+  margin: 120, pad: 90, bar: '#051C2C', subtitle: '#C6D0D6', panel: '#F3F5F6',
+  title: { least: 90, most: 220 },
+  row: 78, sample: 118, text: 42, heading: 50, gap: 90
+}

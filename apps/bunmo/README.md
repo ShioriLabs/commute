@@ -11,7 +11,8 @@ It all runs in the browser, with no server:
 - **Places stations** with names, numbers and black interchange bars.
 - **Adds the surroundings:** water, rivers, parks, land, hatched connection areas, place names and landmark icons.
 - **Renders in WebGL2**, text included, so the map stays sharp at any zoom.
-- **Exports PNG** at 1x, 2x or 4x with the same renderer, so the file matches the screen.
+- **Exports PNG, SVG and PDF.** All three match the screen.
+- **Adds a title and legend** around the map when you want one, listing your lines and the symbols you used.
 
 **Local and private for now.** The visual style is FDTJ's design work. Talk to them before publishing the app, or sharing maps made with it.
 
@@ -43,10 +44,14 @@ Stations without a line are grey dots. They show up in exports, and they stay be
 Press A for the Add menu.
 
 - **Water, parks, land and rivers:** click the corners, then press Enter. Sides follow the 45/90 grid while you draw, and corners can go anywhere on the grid afterwards. The small dot on a side adds a corner.
-- **Connection areas:** drag a box around stations that connect by walking outside.
+- **Connection areas:** drag a box with its edges on the stations that connect by walking outside. The border should run through their dots.
 - **Text and icons:** click where they go. They move in half grid steps, and station names keep clear of them.
 
 An area has to be selected before it can be dragged, so panning over a big one doesn't move it.
+
+### Title and legend
+
+With nothing selected, turn on **Show them around the map** in the side panel. The title falls back to the map's name. The legend fills itself in from the map, and exports include both.
 
 ### Shortcuts
 
@@ -66,7 +71,12 @@ An area has to be selected before it can be dragged, so panning over a big one d
 
 ## Saving and exporting
 
-The map autosaves in the browser, one map at a time. Save a `.json` file to keep a copy or work on several. An export scale is greyed out when the image would be too large for the browser.
+The map autosaves in the browser, one map at a time. Save a `.json` file to keep a copy or work on several.
+
+- **PNG** at 1x, 2x or 4x. A scale is greyed out when the image would be too large for the browser.
+- **SVG** for editing in Figma or Illustrator, and **PDF** for printing. Both stay sharp at any size.
+
+Text in SVG and PDF files is saved as shapes. It looks the same without PT Sans installed, but it can't be edited as text.
 
 ## How it works
 
@@ -78,6 +88,7 @@ Each step feeds the next. Everything before `gl/` is plain functions with tests.
 | `layout/` | Shared track, spacing, rounded corners and labels. |
 | `scene/` | Turns the layout into an ordered list of shapes. |
 | `gl/` | Draws those shapes with WebGL2. |
+| `export/` | Writes them as PNG, SVG or PDF. |
 | `editor/` | The canvas, toolbar and side panel around it all. |
 
 Things to know before changing it:
@@ -86,6 +97,7 @@ Things to know before changing it:
 - **Track orders and styles are stored per segment.** Anything that replaces a segment has to `carry` them over to the new one.
 - **Measurements live in `src/scene/style.ts`,** in the integration map's own units. Where they come from is in [docs/fdtj-map-maker.md](../../docs/fdtj-map-maker.md).
 - **Text comes from a glyph atlas.** Run `pnpm --filter @commute/bunmo build:glyph-atlas` after changing the fonts or their characters.
+- **A new kind of shape needs drawing twice:** in `src/gl/buffers.ts` for the screen and PNG, and in `src/export/outline.ts` for SVG and PDF.
 - **Icons are polygons** made from Phosphor. Run `pnpm --filter @commute/bunmo build:icons` after changing the list in `scripts/build-icons.ts`.
 - **Known limits:**
   - On very crowded maps some labels still overlap, or sit on a line. Move those by hand.
@@ -101,8 +113,6 @@ pnpm --filter @commute/bunmo lint
 
 ## Not built yet
 
-- Title bar and legend
-- SVG and PDF export
 - Cities: Skylines import
 - Phone editing
 

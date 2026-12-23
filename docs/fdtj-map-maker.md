@@ -82,12 +82,18 @@ edition before relying on them.
 
 ## Not built yet
 
-- Title bar and legend
-- SVG and PDF export. `scene/` already outputs plain shapes, so SVG means writing
-  those out.
 - Cities: Skylines import. It needs a game mod; check what existing mods export
   first.
 - Phone editing
+
+## Future enhancements
+
+Found while drawing Taichung and Kaohsiung:
+
+- A stronger green for parks. The current one matches the integration map, but
+  small parks are easy to miss when zoomed out.
+- Badges anywhere on a line. They only go at the ends, so loops never get one.
+- A plain bus type, or a way to rename "BRT" in the legend.
 
 ## Answered questions
 
