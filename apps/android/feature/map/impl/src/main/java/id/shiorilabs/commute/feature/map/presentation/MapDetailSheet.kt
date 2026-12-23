@@ -199,7 +199,9 @@ private fun MapDetailSheet(
     val close = host.onClose
 
     CompositionLocalProvider(LocalSheetChrome provides chrome, LocalSheetBarProgress provides barProgress) {
-        Box(Modifier.fillMaxSize()) {
+        // Clipped to the screen: at full the sheet's colour feathers in from above its top, which is off
+        // the display on the web but over the trip bar here while a trip runs.
+        Box(Modifier.fillMaxSize().clipToBounds()) {
             // bg-black at 0.35 of the rise: tapped at full, it closes the sheet.
             Box(
                 Modifier
