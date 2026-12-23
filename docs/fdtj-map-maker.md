@@ -1,7 +1,31 @@
 # FDTJ-style map maker (preliminary)
 
-**Status:** idea, 2026-12-14. Nothing built. Code goes in a new workspace
-package, `@commute/bunmo` (`apps/bunmo`).
+**Status:** v1 built 2026-12-23 in `apps/bunmo` (`@commute/bunmo`). Runs locally
+only (`pnpm dev`, port 5175); not deployed.
+
+## What v1 does
+
+- Draw lines on a 45/90 grid, rail or BRT. Lines drawn over each other share the
+  track and stay parallel through bends, joins and loops. The order side by side
+  can be set per stretch.
+- Two ways to draw: click stations as you go (Shift+click for a bend), or place
+  stations first and draw through them. A station with no line is a grey dot, also
+  in exports.
+- Stations, numbers, eight label positions, line badges, interchange bars.
+- Undo/redo, autosave in the browser, save and open as JSON.
+- PNG export at 1x, 2x and 4x.
+
+## How it fits together
+
+`model/` (the map file and edits) → `layout/` (shared track, offsets, rounding) →
+`scene/` (an ordered list of shapes) → `gl/` (WebGL2). Everything before `gl/` is
+plain functions with tests. All measurements live in `scene/style.ts`.
+
+- `normalize` in `model/edit.ts` runs after every edit and restores what the
+  layout relies on: one node per position, only 45/90 segments, and a node
+  wherever lines on the same track meet.
+- The renderer is ported from the July prototype. Text comes from a glyph atlas:
+  run `pnpm build:glyph-atlas` after changing its fonts or characters.
 
 ## Pitch
 
@@ -45,32 +69,22 @@ edition before relying on them.
   alignments, badge prefixes. These work as layout rules in reverse.
 - **Line colours:** the current corridor palette, as a starting palette.
 
-## What's new
+## Not built yet
 
-1. **Editor.** A 45/90 snapping grid, drag stations, draw lines through them,
-   undo/redo, save/load (JSON).
-2. **Shared track.** N lines along one path need consistent parallel offsets
-   through bends and junctions, plus interchange bars spanning them. This is the
-   hard part of any metro map tool, and the one FDTJ's look depends on most.
-3. **Labels.** Automatic placement with manual override, wrapping, badges.
-4. **Export.** SVG first, then PNG; PDF later.
+- Automatic label placement
+- Planned (dashed) and express sections, one-way stops
+- Hatched transfer areas, water, parks, landmarks
+- SVG and PDF export. `scene/` already outputs plain shapes, so SVG means writing
+  those out.
+- Cities: Skylines import. It needs a game mod; check what existing mods export
+  first.
+- Phone editing
 
-## Cities: Skylines
+## Answered questions
 
-- Start with manual drawing.
-- Importing lines from a save needs a game mod. Check what existing mods export
-  before planning around it.
+- **Renderer:** WebGL2 for the whole canvas.
+- **Theme:** FDTJ look only.
 
-## First slice
+## Open question
 
-1. Web app. Canvas or SVG editor with grid snapping and stations + lines (single
-   line per segment).
-2. FDTJ line, outline and marker rendering, plus roundels.
-3. SVG export.
-4. Then shared-track offsets, then labels.
-
-## Open questions
-
-- Renderer: SVG (simple export) or WebGL (reuse the map renderer)?
-- Scope of "FDTJ-style" without FDTJ's sign-off: generic "Jakarta-inspired" theme?
-- Other themes later (TfL-like, Tokyo-like), or FDTJ only?
+- Scope of "FDTJ-style" without FDTJ's sign-off, before anything is published.

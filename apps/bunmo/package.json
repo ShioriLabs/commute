@@ -1,0 +1,39 @@
+{
+  "name": "@commute/bunmo",
+  "version": "0.1.0",
+  "description": "Transit map editor with the look of the Jakarta integration map, drawn in WebGL.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "build:glyph-atlas": "tsx scripts/build-glyph-atlas.ts",
+    "test": "vitest run",
+    "typecheck": "tsc",
+    "lint": "eslint",
+    "lint:fix": "eslint --fix"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@phosphor-icons/react": "^2.1.10",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "twgl.js": "^7.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/node": "^24.0.0",
+    "@types/pngjs": "^6.0.5",
+    "@types/react": "^19.0.1",
+    "@types/react-dom": "^19.0.1",
+    "@vitejs/plugin-react": "^4.7.0",
+    "msdf-bmfont-xml": "^2.8.0",
+    "pngjs": "^7.0.0",
+    "tailwindcss": "^4.0.0",
+    "tsx": "^4.0.0",
+    "typescript": "^7.1.2",
+    "vite": "^6.3.5",
+    "vitest": "^4.1.9"
+  }
+}
