@@ -845,12 +845,14 @@
       },
       "skips": [],
       "badges": "both",
+      "badgesAt": {},
       "sections": {
         "nmy04mmhe6|nmy04mmhu19": "planned"
       },
       "oneWay": {},
       "beside": false,
-      "besideText": ""
+      "besideText": "",
+      "besideAt": {}
     },
     {
       "id": "X",
@@ -913,10 +915,12 @@
         "nmy04mmht18"
       ],
       "badges": "both",
+      "badgesAt": {},
       "sections": {},
       "oneWay": {},
       "beside": false,
-      "besideText": ""
+      "besideText": "",
+      "besideAt": {}
     },
     {
       "id": "G",
@@ -979,6 +983,7 @@
       },
       "skips": [],
       "badges": "both",
+      "badgesAt": {},
       "sections": {
         "nmy04mmhf8|nmy04mmhx1a": "planned",
         "nmy04mmhfd|nmy04mmhx1a": "planned",
@@ -1008,7 +1013,8 @@
       },
       "oneWay": {},
       "beside": false,
-      "besideText": ""
+      "besideText": "",
+      "besideAt": {}
     },
     {
       "id": "GA",
@@ -1034,6 +1040,7 @@
       },
       "skips": [],
       "badges": "none",
+      "badgesAt": {},
       "sections": {
         "nmy04mmhfd|nmy04mmie1u": "planned",
         "nmy04mmhfe|nmy04mmie1u": "planned",
@@ -1045,6 +1052,7 @@
       "oneWay": {},
       "beside": false,
       "besideText": "",
+      "besideAt": {},
       "branchOf": "G"
     },
     {
@@ -1069,10 +1077,12 @@
         "nmy04mmii1y"
       ],
       "badges": "none",
+      "badgesAt": {},
       "sections": {},
       "oneWay": {},
       "beside": false,
-      "besideText": ""
+      "besideText": "",
+      "besideAt": {}
     },
     {
       "id": "T",
@@ -1103,10 +1113,12 @@
       "numbers": {},
       "skips": [],
       "badges": "none",
+      "badgesAt": {},
       "sections": {},
       "oneWay": {},
       "beside": false,
-      "besideText": ""
+      "besideText": "",
+      "besideAt": {}
     }
   ],
   "links": [

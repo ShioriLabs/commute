@@ -891,10 +891,12 @@
    "numbers": {},
    "skips": [],
    "badges": "both",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {},
    "beside": false,
-   "besideText": ""
+   "besideText": "",
+   "besideAt": {}
   },
   {
    "id": "O",
@@ -940,10 +942,12 @@
    "numbers": {},
    "skips": [],
    "badges": "both",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {},
    "beside": false,
-   "besideText": ""
+   "besideText": "",
+   "besideAt": {}
   },
   {
    "id": "Y",
@@ -995,10 +999,12 @@
    "numbers": {},
    "skips": [],
    "badges": "both",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {},
    "beside": false,
-   "besideText": ""
+   "besideText": "",
+   "besideAt": {}
   },
   {
    "id": "G",
@@ -1045,10 +1051,12 @@
    "numbers": {},
    "skips": [],
    "badges": "both",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {},
    "beside": false,
-   "besideText": ""
+   "besideText": "",
+   "besideAt": {}
   },
   {
    "id": "B",
@@ -1085,10 +1093,12 @@
    "numbers": {},
    "skips": [],
    "badges": "both",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {},
    "beside": false,
-   "besideText": ""
+   "besideText": "",
+   "besideAt": {}
   },
   {
    "id": "OAK",
@@ -1103,10 +1113,12 @@
    "numbers": {},
    "skips": [],
    "badges": "none",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {},
    "beside": false,
-   "besideText": ""
+   "besideText": "",
+   "besideAt": {}
   }
  ],
  "links": [],

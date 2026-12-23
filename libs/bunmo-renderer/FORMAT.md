@@ -106,6 +106,7 @@ A node is a point that lines run through. With a `station` field it's a station,
 | `pinned` | boolean | `true` | `true` means a person chose the `label` position. When it's `false`, an editor can move the name. |
 | `ref` | string | none | The ID of this station in the app that shows the map. The format itself doesn't use it. It can't be empty. |
 | `closed` | boolean | `false` | Whether the station is closed, so every line passes without stopping. |
+| `planned` | boolean | `false` | Whether the station isn't open yet, even though the track may be in service. If it's also `closed`, `planned` wins. |
 
 The values of `label` are:
 
@@ -115,7 +116,7 @@ The values of `label` are:
 
 A station doesn't have to be on a line.
 
-Use `closed` when passengers would expect a stop, but there isn't one. For a line that just runs through, such as an express, use the line's `skips`.
+Use `closed` when passengers would expect a stop, but there isn't one. For a line that just runs through, such as an express, use the line's `skips`. Use `planned` for a station that opens later than the line around it.
 
 ### Line
 
@@ -130,10 +131,12 @@ Use `closed` when passengers would expect a stop, but there isn't one. For a lin
 | `numbers` | object | `{}` | Each key is a node ID. Each value is the number this line gives that station. It's a string, so `"01"` keeps its zero. |
 | `skips` | list of node IDs | `[]` | Stations the line runs through without stopping. |
 | `badges` | string | `"both"` | Which ends of the line show its code: `both`, `start`, `end` or `none`. The start is the first node in `path`. A loop has no ends, so anything but `none` shows it once, at the first station in `path` where the line stops. |
+| `badgesAt` | object | `{}` | Codes to show at a station, for routes that start or end there. Each key is a node ID. Each value is one or more codes with spaces between them, such as `"2 2A"`. At an end of the line, or a loop's first station, they replace the code that `badges` puts there. |
 | `sections` | object | `{}` | Track that is `express`, or only `planned`. Each key is a segment key. |
 | `oneWay` | object | `{}` | Stations where the line stops in only one direction. Each key is a node ID. The value is `forward` for the direction of `path`, or `back` for the opposite one. |
 | `beside` | boolean | `false` | Whether to repeat the line's code beside the track. |
 | `besideText` | string | `""` | Text to write beside the track instead of the code. If it's empty, the code is used. |
+| `besideAt` | object | `{}` | Different text for part of the line, such as `"6 6A"`. Each key is a node ID. From that station on, following `path`, its value replaces `besideText` and the code, until the next station in `besideAt`. It has no effect while `beside` is `false`. |
 | `branchOf` | line ID | none | The main line, if this line is a branch. See [Branches](#branches). |
 
 The values of `type` are:
@@ -250,7 +253,7 @@ A file is **tidy** when it passes the schema and follows the rules below. The bu
 4. If a segment passes over a node, that node must be in the path. If it's a station where the line doesn't stop, add it to `skips` too.
 5. The same node must not appear twice in a row in a path.
 6. Every bend must have a purpose: a line ends there, turns there, or changes section there.
-7. `numbers`, `skips` and `oneWay` must only refer to stations on their own line, and `sections` only to segments of that line.
+7. `numbers`, `skips`, `badgesAt`, `besideAt` and `oneWay` must only refer to stations on their own line, and `sections` only to segments of that line.
 8. Two stations must not have more than one link between them.
 9. Every branch must follow the rules in [Branches](#branches).
 
@@ -305,6 +308,7 @@ Two engines can draw the same file a little differently, as long as both maps te
 - One-way stops on `brt` lines show their direction. On trains, this is optional.
 - A link is drawn between its two stations, and looks different from a `connection` area.
 - A `closed` station looks different from an open one, on every line that passes it.
+- A `planned` station looks different from both, on every line that passes it.
 - Stations where no line stops are still shown.
 - Station names go where `label` says, whether or not they're `pinned`.
 

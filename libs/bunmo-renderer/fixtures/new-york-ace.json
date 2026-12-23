@@ -959,10 +959,12 @@
       "numbers": {},
       "skips": [],
       "badges": "both",
+      "badgesAt": {},
       "sections": {},
       "oneWay": {},
       "beside": false,
-      "besideText": ""
+      "besideText": "",
+      "besideAt": {}
     },
     {
       "id": "A",
@@ -1054,10 +1056,12 @@
         "nmxzpo8ph1s"
       ],
       "badges": "both",
+      "badgesAt": {},
       "sections": {},
       "oneWay": {},
       "beside": false,
-      "besideText": ""
+      "besideText": "",
+      "besideAt": {}
     },
     {
       "id": "AF",
@@ -1084,10 +1088,12 @@
       "numbers": {},
       "skips": [],
       "badges": "end",
+      "badgesAt": {},
       "sections": {},
       "oneWay": {},
       "beside": false,
       "besideText": "",
+      "besideAt": {},
       "branchOf": "A"
     },
     {
@@ -1107,10 +1113,12 @@
       "numbers": {},
       "skips": [],
       "badges": "end",
+      "badgesAt": {},
       "sections": {},
       "oneWay": {},
       "beside": false,
       "besideText": "",
+      "besideAt": {},
       "branchOf": "A"
     },
     {
@@ -1168,10 +1176,12 @@
       "numbers": {},
       "skips": [],
       "badges": "both",
+      "badgesAt": {},
       "sections": {},
       "oneWay": {},
       "beside": false,
-      "besideText": ""
+      "besideText": "",
+      "besideAt": {}
     }
   ],
   "links": [

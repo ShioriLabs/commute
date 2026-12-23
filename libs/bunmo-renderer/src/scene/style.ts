@@ -16,12 +16,12 @@ export const LINE: Record<LineType, { width: number, outline: number }> = {
 /** For lines paler than `below` against white: a darker edge inside the track, as a share of its width, and inside rings. `dash` keeps high-speed dashes from hiding the colour. */
 export const EDGE = { below: 1.45, contrast: 3, track: 0.1, ring: 2, badge: 2.5, dash: 6 }
 
-/** Dash and gap lengths. */
-export const PLANNED = { on: 40, off: 10, tint: 0.18, text: '#C4C4C4', ring: '#D5D5D5' }
+/** Dash and gap lengths. `fade` is how solid a planned stop is on track in service. */
+export const PLANNED = { on: 40, off: 10, tint: 0.18, text: '#C4C4C4', ring: '#D5D5D5', fade: 0.45 }
 export const EXPRESS = { on: 11.5, off: 11.5, width: 4 }
 
-/** Line codes along the track; `every` is how far apart they repeat, `clear` the room kept at each end. */
-export const BESIDE = { size: 34, leading: 30, gap: 5, every: 1100, clear: 28 }
+/** Line codes along the track; `every` is how far apart they repeat, `clear` the room kept at each end, `gapPast` the gap where they run past a station. */
+export const BESIDE = { size: 34, leading: 30, gap: 5, gapPast: 10, every: 1100, clear: 28 }
 
 /** The dashes inside high-speed track. */
 export const HIGHSPEED = { width: 13, on: 50, off: 10, color: '#EEF0EE' }

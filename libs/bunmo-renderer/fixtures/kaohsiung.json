@@ -1129,10 +1129,12 @@
       "numbers": {},
       "skips": [],
       "badges": "end",
+      "badgesAt": {},
       "sections": {},
       "oneWay": {},
       "beside": false,
-      "besideText": ""
+      "besideText": "",
+      "besideAt": {}
     },
     {
       "id": "tr",
@@ -1171,10 +1173,12 @@
       "numbers": {},
       "skips": [],
       "badges": "both",
+      "badgesAt": {},
       "sections": {},
       "oneWay": {},
       "beside": false,
-      "besideText": ""
+      "besideText": "",
+      "besideAt": {}
     },
     {
       "id": "c",
@@ -1273,10 +1277,12 @@
       },
       "skips": [],
       "badges": "both",
+      "badgesAt": {},
       "sections": {},
       "oneWay": {},
       "beside": false,
-      "besideText": ""
+      "besideText": "",
+      "besideAt": {}
     },
     {
       "id": "o",
@@ -1318,10 +1324,12 @@
       },
       "skips": [],
       "badges": "both",
+      "badgesAt": {},
       "sections": {},
       "oneWay": {},
       "beside": false,
-      "besideText": ""
+      "besideText": "",
+      "besideAt": {}
     },
     {
       "id": "r",
@@ -1400,6 +1408,7 @@
       },
       "skips": [],
       "badges": "both",
+      "badgesAt": {},
       "sections": {
         "nmxzncfjvm|nmxzncfjwp": "planned",
         "nmxzncfjwp|nmxzncfjxq": "planned",
@@ -1411,7 +1420,8 @@
       },
       "oneWay": {},
       "beside": false,
-      "besideText": ""
+      "besideText": "",
+      "besideAt": {}
     }
   ],
   "links": [

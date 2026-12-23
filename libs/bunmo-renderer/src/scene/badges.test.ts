@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addLink, addStation, drawLine, updateStation } from '../model/edit'
+import { addLink, addStation, drawLine, setBadgesAt, setSection, setSkips, updateStation } from '../model/edit'
 import { emptyMap, type LabelSide, type LineType, type MapDoc } from '../model/types'
 import { at } from '../test-map'
 import { createObstacles } from '../layout/obstacles'
@@ -84,11 +84,94 @@ describe('badges', () => {
     expect(badge?.kind === 'text' && Math.abs(badge.at.y - rect.at.y)).toBeLessThan(80)
   })
 
+  it('replaces the badge at a terminus with the codes given there', () => {
+    const doc = terminus('brt', ['2'], 'e')
+    const codes = (d: MapDoc) => placeBadges(d, layoutMap(d), createObstacles()).map(b => b.code)
+    expect(codes(doc)).toEqual(['2'])
+    const both = setBadgesAt(doc, 'l2', at(doc, 20, 0), '2 2A')
+    expect(codes(both)).toEqual(['2', '2A'])
+    expect(codes(setBadgesAt(both, 'l2', at(doc, 20, 0), ' '))).toEqual(['2'])
+  })
+
+  it('goes with the name of a station along the way, clear of the track', () => {
+    for (const label of ['n', 'e'] as const) {
+      const start = addStation(terminus('brt', ['3'], 'e'), { x: 500, y: 0 })
+      const doc = setBadgesAt(updateStation(start.doc, start.id, { name: 'Halfway', label }), 'l3', start.id, '3F 3H')
+      const scene = buildScene(doc)
+      const { rect } = scene.labels.find(l => l.node === start.id)!
+      const spots = ['3F', '3H'].map(code => scene.shapes.find(s => s.kind === 'text' && !s.halo && s.text === code)).flatMap(s => s?.kind === 'text' ? [s.at] : [])
+      expect(spots).toHaveLength(2)
+      for (const spot of spots) {
+        expect(Math.abs(spot.y)).toBeGreaterThan(20)
+        expect(Math.hypot(spot.x - rect.at.x, spot.y - rect.at.y)).toBeLessThan(150)
+      }
+      const skipped = setSkips(doc, 'l3', start.id, true)
+      expect(placeBadges(skipped, layoutMap(skipped), createObstacles()).map(b => b.code)).toEqual(['3'])
+    }
+  })
+
+  it('goes to the far end of a slanted name when the station has no room', () => {
+    for (const [label, way] of [['slant-n', -1], ['slant-s', 1]] as const) {
+      const start = addStation(terminus('brt', ['3'], 'e'), { x: 500, y: 0 })
+      let doc = setBadgesAt(updateStation(start.doc, start.id, { name: 'Halfway', label }), 'l3', start.id, '3H')
+      doc = drawLine(doc, { id: 'x', code: '', name: '', color: '#2A4FA5', type: 'brt', badges: 'none' }, [{ x: 0, y: -50 * way }, { x: 1000, y: -50 * way }])
+      const { rect } = buildScene(doc).labels.find(l => l.node === start.id)!
+      const badge = buildScene(doc).shapes.find(s => s.kind === 'text' && !s.halo && s.text === '3H')
+      const at = badge?.kind === 'text' ? badge.at : { x: 0, y: 0 }
+      expect((at.y - rect.at.y) * way).toBeGreaterThan(0)
+      expect(Math.hypot(at.x - rect.at.x, at.y - rect.at.y)).toBeLessThan(rect.width / 2 + 90)
+    }
+  })
+
+  it('sits on planned track rather than leave its name, but never on other track', () => {
+    const spot = (doc: MapDoc) => {
+      const badge = buildScene(doc).shapes.findLast(s => s.kind === 'text' && !s.halo && s.text === '2')
+      return badge?.kind === 'text' ? badge.at : null
+    }
+    const doc = terminus('brt', ['2'], 'n')
+    let solid = doc
+    let planned = doc
+    for (const y of [50, -50, -100, -150]) {
+      solid = drawLine(solid, { id: `p${y}`, code: '', name: '', color: '#2A4FA5', type: 'brt', badges: 'none' }, [{ x: 0, y }, { x: 2000, y }])
+      planned = drawLine(planned, { id: `p${y}`, code: '', name: '', color: '#2A4FA5', type: 'brt', badges: 'none' }, [{ x: 0, y }, { x: 2000, y }])
+      planned = setSection(planned, `p${y}`, planned.lines.at(-1)!.path, 'planned')
+    }
+    expect(spot(planned)).toEqual(spot(doc))
+    expect(spot(solid)).not.toEqual(spot(doc))
+  })
+
   it('looks for another spot when something is there', () => {
     const doc = terminus('rail', ['A'], 'e')
     const { spots: [badge] } = look(doc, ['A'])
     const blocked = { ...doc, icons: [{ id: 'i', x: badge.x, y: badge.y, icon: 'bus' as const }] }
     const { spots: [moved] } = look(blocked, ['A'])
     expect(Math.hypot(moved.x - badge.x, moved.y - badge.y)).toBeGreaterThan(60)
+  })
+
+  it('goes over track by its station rather than far past the name', () => {
+    // Track on every side of the end, too close together for a badge.
+    let doc = terminus('rail', ['A'], 'e')
+    for (let i = 1; i <= 40; i++) {
+      const y = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 50
+      doc = drawLine(doc, { id: `x${i}`, code: '', name: '', color: '#2E9E57', type: 'rail', badges: 'none' }, [{ x: 0, y }, { x: 2000, y }])
+    }
+    const { spots: [badge] } = look(doc, ['A'])
+    expect(Math.abs(badge.x - 1000)).toBeLessThan(60)
+    expect(Math.abs(badge.y)).toBeGreaterThan(40)
+    expect(Math.abs(badge.y)).toBeLessThan(120)
+  })
+
+  it('sets two lines side by side over the dots when the name has no room around it', () => {
+    let doc = terminus('rail', ['A'], 'e')
+    doc = drawLine(doc, { id: 'lB', code: 'B', name: 'B', color: '#2E9E57', type: 'rail', badges: 'end' }, [{ x: 0, y: 50 }, { x: 1000, y: 50 }])
+    doc = addStation(doc, { x: 1000, y: 50 }).doc
+    doc = addLink(updateStation(doc, at(doc, 20, 1), { name: '' }), at(doc, 20, 0), at(doc, 20, 1))
+    for (const [i, y] of [-50, 100].entries()) {
+      doc = drawLine(doc, { id: `x${i}`, code: '', name: '', color: '#999999', type: 'rail', badges: 'none' }, [{ x: 1100, y }, { x: 3000, y }])
+    }
+    const { spots: [a, b] } = look(doc, ['A', 'B'])
+    expect(a.y).toBe(b.y)
+    expect(a.y < -40 || a.y > 90).toBe(true)
+    expect(Math.max(a.x, b.x)).toBeLessThan(1030)
   })
 })

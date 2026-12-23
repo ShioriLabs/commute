@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildBuffers } from '../gl/buffers'
 import { cutAtNodes, dashes } from '../layout/sections'
-import { addLink, addStation, drawLine, setNumber, setOneWay, setSection, setSkips } from '../model/edit'
+import { addLink, addStation, drawLine, setBesideAt, setNumber, setOneWay, setSection, setSkips, updateLine, updateStation } from '../model/edit'
 import { emptyMap } from '../model/types'
 import { createObstacles } from '../layout/obstacles'
 import { mapOf, type Spec } from '../test-map'
@@ -9,7 +9,7 @@ import { buildScene } from './build-scene'
 import { labelRows } from '../layout/labels'
 import { layoutMap, placeBadges } from './geometry'
 import { hitTest } from './hit-test'
-import { INK, LINE, LINK_WIDTH, PLANNED } from './style'
+import { ARROW_MARKER, INK, LINE, LINK_WIDTH, PLANNED } from './style'
 import { layoutText, textWidth } from './text'
 
 const CROSS = mapOf(['A', 'rail', [[0, 0], [20, 0]]], ['1', 'brt', [[10, -10], [10, 10]]], ['B', 'rail', [[5, -10], [5, 10]]])
@@ -192,5 +192,36 @@ describe('track styles', () => {
     expect(beside).toHaveLength(1)
     expect(beside[0]).toMatchObject({ text: '4D', angle: -Math.PI / 2 })
     expect((beside[0] as { at: { x: number } }).at.x).toBeLessThan(-10)
+  })
+
+  it('changes the codes from a station on, until the next change', () => {
+    let doc = mapOf(['6', 'brt', [[0, 0], [60, 0]]])
+    const ids = [20, 40].map((x) => {
+      const added = addStation(doc, { x: x * 50, y: 0 })
+      doc = added.doc
+      return added.id
+    })
+    const id = doc.lines[0].id
+    const written = (d: typeof doc) => buildScene(d).shapes.flatMap(s => s.kind === 'text' && s.angle !== undefined ? [[s.text, Math.floor(s.at.x / 1000)]] : [])
+    expect(new Set(written(doc).map(w => w[0]))).toEqual(new Set(['6']))
+    const changed = setBesideAt(setBesideAt(doc, id, ids[0], '6 6A'), id, ids[1], '6A')
+    expect(written(changed)).toEqual([['6', 0], ['6 6A', 1], ['6A', 2]])
+    expect(written(setBesideAt(changed, id, ids[1], ' ')).every(([text, x]) => text === (x === 0 ? '6' : '6 6A'))).toBe(true)
+  })
+
+  it('runs codes past a station only where they do not fit between two', () => {
+    const stops = (gap: number) => {
+      let doc = mapOf(['6', 'brt', [[0, 0], [gap * 4, 0]]])
+      for (let i = 0; i <= 4; i++) {
+        const { doc: added, id } = addStation(doc, { x: i * gap * 50, y: 0 })
+        doc = updateStation(added, id, { name: '' })
+      }
+      return buildScene(updateLine(doc, doc.lines[0].id, { besideText: '6 6A 6B 6V' })).shapes.flatMap(s => s.kind === 'text' && s.angle !== undefined ? [s] : [])
+    }
+    const [tight] = stops(2)
+    expect(tight.text).toBe('6 6A 6B 6V')
+    expect(Math.abs(tight.at.y)).toBeGreaterThan(ARROW_MARKER.length / 2)
+    const roomy = stops(8)
+    for (const { at } of roomy) expect(Math.floor(at.x / 400)).toBe(Math.floor((at.x + textWidth('6 6A 6B 6V', 'narrow-bold', 34)) / 400))
   })
 })

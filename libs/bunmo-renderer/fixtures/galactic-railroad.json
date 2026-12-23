@@ -111,10 +111,12 @@
       },
       "skips": [],
       "badges": "start",
+      "badgesAt": {},
       "sections": {},
       "oneWay": {},
       "beside": false,
-      "besideText": ""
+      "besideText": "",
+      "besideAt": {}
     }
   ],
   "links": [],

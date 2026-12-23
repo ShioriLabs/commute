@@ -18,6 +18,8 @@ export interface Marker {
   at: Point
   direction: Point
   planned: boolean
+  /** The track here is in service, even if the stop isn't yet. */
+  running: boolean
   closed: boolean
   /** Other lines that stop at this same dot. */
   shared: Line[]
@@ -110,7 +112,7 @@ function placeMarkers(doc: MapDoc, byId: Map<string, LineLayout>): Marker[] {
   for (const [line, planned] of [false, true].flatMap(p => lines.map(l => [l, p] as const))) {
     const done = new Set<string>()
     for (const stop of byId.get(line.id)!.stops) {
-      if (done.has(stop.node) || !doc.nodes[stop.node].station || line.skips.includes(stop.node) || plannedAt(line, stop.node) !== planned) continue
+      if (done.has(stop.node) || !doc.nodes[stop.node].station || line.skips.includes(stop.node) || (plannedAt(line, stop.node) || !!doc.nodes[stop.node].station!.planned) !== planned) continue
       done.add(stop.node)
       // A branch shares the dot of the line it leaves.
       const host = joins(doc, line, stop.node)
@@ -131,7 +133,7 @@ function placeMarkers(doc: MapDoc, byId: Map<string, LineLayout>): Marker[] {
           at = [1, -1, 2, -2].map(k => add(stop.at, stop.direction, k * SHARED_SPOT_SHIFT * (last ? -1 : 1))).find(clear) ?? at
         }
       }
-      markers.push({ node: stop.node, line, at, direction: stop.direction, planned, closed: !planned && !!doc.nodes[stop.node].station!.closed, shared })
+      markers.push({ node: stop.node, line, at, direction: stop.direction, planned, running: !plannedAt(line, stop.node), closed: !planned && !!doc.nodes[stop.node].station!.closed, shared })
     }
   }
   return markers
@@ -141,6 +143,8 @@ function placeMarkers(doc: MapDoc, byId: Map<string, LineLayout>): Marker[] {
 const BADGE_REACH = 250
 /** Past the end of the track, more badges than this start another row. */
 const BADGES_ACROSS = 4
+/** Badges this close past the end of the track are better there than at the far end of a slanted name. */
+const CLOSE = 10
 const LEVEL = { x: 1, y: 0 }
 
 /** Away from the inside of a loop. */
@@ -150,56 +154,75 @@ function outwards(points: Point[], { direction }: { direction: Point }): Point {
   return area > 0 ? { x: -x, y: -y } : { x, y }
 }
 
-export interface PlacedBadge { line: Line, node: string, at: Point, w: number, h: number }
+export interface PlacedBadge { line: Line, code: string, node: string, at: Point, w: number, h: number }
 
 /**
- * Line badges at each terminus, or at a loop's first station: beside the station's name where that's clear, or else past the end of the track.
+ * Line badges at each terminus, or at a loop's first station, and wherever else the map asks for them: beside the station's name where that's clear, or else past the end of the track.
  * Without `labels` they all go past the end.
  */
 export function placeBadges(doc: MapDoc, geometry: MapGeometry, names: Obstacles, labels = new Map<string, LabelLayout>()): PlacedBadge[] {
   const { lines: layouts, links, markers, spots } = geometry
   const byId = new Map(layouts.map(l => [l.id, l]))
-  const ends = new Map<string, { line: Line, node: string, at: Point, out: Point }[]>()
+  const ends = new Map<string, { line: Line, code: string, node: string, at: Point, out: Point }[]>()
   for (const line of doc.lines) {
     const { stops } = byId.get(line.id)!
+    const put = (key: string, codes: string[], stop: typeof stops[number], out: Point) => {
+      const group = ends.get(key) ?? ends.set(key, []).get(key)!
+      for (const code of codes) group.push({ line, code, node: stop.node, at: stop.at, out })
+    }
+    const seen = new Set<string>()
+    for (const [i, stop] of stops.entries()) {
+      const codes = line.badgesAt[stop.node]?.split(/\s+/).filter(Boolean)
+      if (!codes?.length || line.skips.includes(stop.node) || seen.has(stop.node)) continue
+      seen.add(stop.node)
+      const { x, y } = stop.direction
+      const end = !isClosed(line) && !joins(doc, line, stop.node) && (i === 0 ? -1 : i === stops.length - 1 ? 1 : 0)
+      const out = end ? { x: x * end, y: y * end } : right(stop.direction)
+      put(`${stop.node}:${out.x.toFixed(2)},${out.y.toFixed(2)}`, codes, stop, out)
+    }
     if (line.badges === 'none' || !line.code) continue
     const [first, last] = [stops[0], stops[stops.length - 1]]
     if (isClosed(line)) {
       const start = stops.find(s => doc.nodes[s.node].station && !line.skips.includes(s.node))
-      if (start) ends.set(`${line.id}:loop`, [{ line, node: start.node, at: start.at, out: outwards(byId.get(line.id)!.points, start) }])
+      if (start && !seen.has(start.node)) put(`${line.id}:loop`, [line.code], start, outwards(byId.get(line.id)!.points, start))
       continue
     }
     for (const [stop, sign, end] of [[first, -1, 'start'], [last, 1, 'end']] as const) {
-      if (joins(doc, line, stop.node)) continue
+      if (seen.has(stop.node) || joins(doc, line, stop.node)) continue
       if (line.badges !== 'both' && line.badges !== end) continue
       const out = { x: stop.direction.x * sign, y: stop.direction.y * sign }
-      const key = `${stop.node}:${out.x.toFixed(2)},${out.y.toFixed(2)}`
-      if (!ends.has(key)) ends.set(key, [])
-      ends.get(key)!.push({ line, node: stop.node, at: stop.at, out })
+      put(`${stop.node}:${out.x.toFixed(2)},${out.y.toFixed(2)}`, [line.code], stop, out)
     }
   }
   const track = createObstacles()
   for (const m of markers) track.disc(m.at, isRail(m.line.type) ? RAIL_MARKER.outer : ARROW_MARKER.length / 2)
   for (const { rect, weight } of decorObstacles(doc)) if (weight > 3) track.rect(rect)
-  layouts.forEach((l, i) => track.stroke(l.points, LINE[doc.lines[i].type].outline / 2))
+  const pale = createObstacles()
+  layouts.forEach((l, i) => {
+    const line = doc.lines[i]
+    const planned = line.path.every((id, k) => !k || line.sections[segmentKey(line.path[k - 1], id)] === 'planned')
+    ;(planned ? pale : track).stroke(l.points, LINE[line.type].outline / 2)
+  })
   for (const l of links) track.stroke(l.points, LINK_WIDTH / 2)
   const all: PlacedBadge[] = []
   const badges: { minX: number, minY: number, maxX: number, maxY: number }[] = []
-  const size = (l: Line) => isRail(l.type)
+  const size = ({ line, code }: { line: Line, code: string }) => isRail(line.type)
     ? { w: RAIL_BADGE.radius * 2, h: RAIL_BADGE.radius * 2 }
-    : { w: Math.max(BRT_BADGE.width, textWidth(l.code, 'bold', BRT_BADGE.text) + 40), h: BRT_BADGE.height }
+    : { w: Math.max(BRT_BADGE.width, textWidth(code, 'bold', BRT_BADGE.text) + 40), h: BRT_BADGE.height }
   const keep = (placed: PlacedBadge[]) => {
     for (const p of placed) {
       badges.push({ minX: p.at.x - p.w / 2, maxX: p.at.x + p.w / 2, minY: p.at.y - p.h / 2, maxY: p.at.y + p.h / 2 })
       all.push(p)
     }
   }
-  const blocked = (placed: PlacedBadge[], byTrack: boolean) => placed.some(({ at, w, h }) =>
+  const blocked = (placed: PlacedBadge[], byTrack: boolean, byPale = byTrack) => placed.some(({ at, w, h }) =>
     names.hits({ at, along: LEVEL, width: w + 12, height: h + 12 })
     || (byTrack && track.hits({ at, along: LEVEL, width: w, height: h }))
+    || (byPale && pale.hits({ at, along: LEVEL, width: w, height: h }))
     || badges.some(b => at.x - w / 2 < b.maxX + 6 && at.x + w / 2 > b.minX - 6 && at.y - h / 2 < b.maxY + 6 && at.y + h / 2 > b.minY - 6))
 
   const beside = new Set<string>()
+  const tips = new Map<string, PlacedBadge[]>()
   /** The station whose name stands for this one: itself, or one it's linked to when it has no name. */
   const named = (node: string): string => {
     const reached = [node]
@@ -215,9 +238,17 @@ export function placeBadges(doc: MapDoc, geometry: MapGeometry, names: Obstacles
   for (const [name, here] of Map.groupBy([...ends.values()].flat(), e => named(e.node))) {
     const label = labels.get(name)
     if (!label) continue
-    const lines = here.toSorted(({ line: a }, { line: b }) => Number(!isRail(a.type)) - Number(!isRail(b.type)) || a.code.localeCompare(b.code, 'en', { numeric: true }))
-    const placed = besideName(doc.nodes[name].station!.label, label, spots.get(name)!, lines.map(({ line, node }) => ({ line, node, ...size(line) })))
-      .find(option => !blocked(option, true))
+    const lines = here.toSorted((a, b) => Number(!isRail(a.line.type)) - Number(!isRail(b.line.type)) || a.code.localeCompare(b.code, 'en', { numeric: true }))
+    const all = lines.map(({ line, code, node }) => ({ line, code, node, ...size({ line, code }) }))
+    const options = besideName(doc.nodes[name].station!.label, label, spots.get(name)!, all)
+    if (label.angle) {
+      const tip = pastName(label, doc.nodes[name].station!.label === 'slant-n', all)
+      const oneEnd = here.every(e => e.node === here[0].node && dot(e.out, here[0].out) > 0.99)
+      if (oneEnd) tips.set(here[0].node, tip)
+      else options.push(tip)
+    }
+    // Over planned track is better than far from the name.
+    const placed = options.find(o => !blocked(o, true)) ?? options.find(o => !blocked(o, true, false))
     if (!placed) continue
     for (const e of here) beside.add(e.node)
     keep(placed)
@@ -231,20 +262,20 @@ export function placeBadges(doc: MapDoc, geometry: MapGeometry, names: Obstacles
     /** The badges in rows, the first `push` further out than it needs to be. */
     const row = (out: Point, push: number): PlacedBadge[] => {
       const sideways = Math.abs(out.x) > 0.5 ? { x: 0, y: 1 } : { x: 1, y: 0 }
-      const extent = (l: Line) => sideways.x ? size(l).w : size(l).h
+      const extent = (g: typeof group[number]) => sideways.x ? size(g).w : size(g).h
       const deep = ({ w, h }: { w: number, h: number }) => Math.abs(out.x) * w + Math.abs(out.y) * h
       const sorted = group.toSorted((a, b) => dot(a.at, sideways) - dot(b.at, sideways))
       const rows = Array.from({ length: Math.ceil(sorted.length / BADGES_ACROSS) }, (_, i) => sorted.slice(i * BADGES_ACROSS, (i + 1) * BADGES_ACROSS))
       let past = RAIL_MARKER.outer + RAIL_BADGE.gap + push
       return rows.flatMap((badges) => {
         const start = past
-        past += Math.max(...badges.map(g => deep(size(g.line)))) + gap
-        let along = -badges.reduce((s, g) => s + extent(g.line) + gap, -gap) / 2
-        return badges.map(({ line }) => {
-          const { w, h } = size(line)
-          const at = add(add(middle, out, start + deep({ w, h }) / 2), sideways, along + extent(line) / 2)
-          along += extent(line) + gap
-          return { line, node, at, w, h }
+        past += Math.max(...badges.map(g => deep(size(g)))) + gap
+        let along = -badges.reduce((s, g) => s + extent(g) + gap, -gap) / 2
+        return badges.map((g) => {
+          const { w, h } = size(g)
+          const at = add(add(middle, out, start + deep({ w, h }) / 2), sideways, along + extent(g) / 2)
+          along += extent(g) + gap
+          return { line: g.line, code: g.code, node, at, w, h }
         })
       })
     }
@@ -255,16 +286,25 @@ export function placeBadges(doc: MapDoc, geometry: MapGeometry, names: Obstacles
       }
       return null
     }
-    // Straight past the end if that's clear, or else the nearest clear spot around it.
-    let best: { placed: PlacedBadge[], cost: number } | null = null
-    for (const turn of [0, 45, -45, 90, -90]) {
-      const angle = turn * Math.PI / 180
-      const out = { x: ahead.x * Math.cos(angle) - ahead.y * Math.sin(angle), y: ahead.x * Math.sin(angle) + ahead.y * Math.cos(angle) }
-      const found = slide(out, BADGE_REACH, true)
-      const cost = found ? found.push + Math.abs(turn) : Infinity
-      if (found && (!best || cost < best.cost)) best = { placed: found.placed, cost }
+    const tip = tips.get(node)
+    if (tip && !blocked(tip, true) && !slide(ahead, CLOSE, true)) {
+      keep(tip)
+      continue
     }
-    keep(best?.placed ?? (slide(ahead, 800, false)?.placed ?? row(ahead, 0)))
+    // Straight past the end if that's clear, or else the nearest clear spot around it.
+    const around = (byTrack: boolean) => {
+      let best: { placed: PlacedBadge[], cost: number } | null = null
+      for (const turn of [0, 45, -45, 90, -90, 180]) {
+        const angle = turn * Math.PI / 180
+        const out = { x: ahead.x * Math.cos(angle) - ahead.y * Math.sin(angle), y: ahead.x * Math.sin(angle) + ahead.y * Math.cos(angle) }
+        const found = slide(out, BADGE_REACH, byTrack)
+        const cost = found ? found.push + Math.abs(turn) : Infinity
+        if (found && (!best || cost < best.cost)) best = { placed: found.placed, cost }
+      }
+      return best?.placed
+    }
+    // Over track if it must, but not over a name.
+    keep(around(true) ?? around(false) ?? slide(ahead, 800, false)?.placed ?? row(ahead, 0))
   }
   return all
 }
@@ -287,6 +327,33 @@ function badgeRows(badges: Badge[]): Badge[][][] {
   return ways
 }
 
+/** The rows centred at `x`, or with their left (-1) or right (1) edge there. */
+function setRows(rows: Badge[][], x: number, top: number, align: number): PlacedBadge[] {
+  let y = top
+  return rows.flatMap((row) => {
+    let left = x - rowWidth(row) * (align + 1) / 2
+    const height = Math.max(...row.map(b => b.h))
+    const middle = y + height / 2
+    y += height + BADGE_GAP
+    return row.map((b) => {
+      const at = { x: left + b.w / 2, y: middle }
+      left += b.w + BADGE_GAP
+      return { ...b, at }
+    })
+  })
+}
+
+const rowWidth = (row: Badge[]) => row.reduce((sum, b) => sum + b.w + BADGE_GAP, -BADGE_GAP)
+const rowsHeight = (rows: Badge[][]) => rows.reduce((sum, r) => sum + Math.max(...r.map(b => b.h)) + BADGE_GAP, -BADGE_GAP)
+
+/** Just past the end of a slanted name that is furthest from its station. */
+function pastName({ rect }: LabelLayout, up: boolean, badges: Badge[]): PlacedBadge[] {
+  const [rows] = badgeRows(badges)
+  const tip = add(rect.at, rect.along, (up ? 1 : -1) * rect.width / 2)
+  const clear = rect.height / 2 + NAME_GAP.beside
+  return setRows(rows, tip.x, up ? tip.y - clear - rowsHeight(rows) : tip.y + clear, 0)
+}
+
 /** Every spot for a terminus's badges around its name, best first, the way FDTJ sets them. */
 function besideName(side: LabelSide, { rect, angle }: LabelLayout, dots: { at: Point, line?: Line }[], badges: Badge[]): PlacedBadge[][] {
   const radius = ({ line }: { line?: Line }) => !line ? LOOSE_MARKER.radius : isRail(line.type) ? RAIL_MARKER.outer : BRT_MARKER.outer
@@ -298,23 +365,8 @@ function besideName(side: LabelSide, { rect, angle }: LabelLayout, dots: { at: P
   const { x: sx, y: sy } = side === 'slant-n' ? SIDE_VECTOR.n : side === 'slant-s' ? SIDE_VECTOR.s : SIDE_VECTOR[side]
 
   return badgeRows(badges).flatMap((rows) => {
-    const widths = rows.map(r => r.reduce((sum, b) => sum + b.w + BADGE_GAP, -BADGE_GAP))
-    const heights = rows.map(r => Math.max(...r.map(b => b.h)))
-    const height = heights.reduce((sum, h) => sum + h + BADGE_GAP, -BADGE_GAP)
-    /** `align` is which edge of the rows sits at `x`: -1 left, 0 middle, 1 right. */
-    const block = (x: number, top: number, align: number): PlacedBadge[] => {
-      let y = top
-      return rows.flatMap((row, i) => {
-        let left = x - widths[i] * (align + 1) / 2
-        const middle = y + heights[i] / 2
-        y += heights[i] + BADGE_GAP
-        return row.map((b) => {
-          const at = { x: left + b.w / 2, y: middle }
-          left += b.w + BADGE_GAP
-          return { ...b, at }
-        })
-      })
-    }
+    const height = rowsHeight(rows)
+    const block = (x: number, top: number, align: number) => setRows(rows, x, top, align)
     const middle = (hull.left + hull.right) / 2
     const across = sx
       ? block(sx > 0 ? hull.left - NAME_GAP.marker : hull.right + NAME_GAP.marker, (hull.top + hull.bottom - height) / 2, sx)
@@ -328,7 +380,10 @@ function besideName(side: LabelSide, { rect, angle }: LabelLayout, dots: { at: P
     const after = [block(name.right + NAME_GAP.beside, level, -1), block(name.left - NAME_GAP.beside, level, 1)]
     if (!sx) return [sy < 0 ? above : below, ...after, across]
     const past = after[sx > 0 ? 0 : 1]
-    if (badges.some(b => isRail(b.line.type))) return [past, across, below, above]
-    return badges.length === 1 ? [across, below, above, past] : [below, above, past, across]
+    // Over or under the dots, reaching away from the name.
+    const inner = sx > 0 ? hull.right : hull.left
+    const dots = [block(inner, hull.top - NAME_GAP.marker - height, sx), block(inner, hull.bottom + NAME_GAP.marker, sx)]
+    if (badges.some(b => isRail(b.line.type))) return [past, across, below, above, ...dots]
+    return badges.length === 1 ? [across, below, above, past, ...dots] : [below, above, past, across, ...dots]
   })
 }

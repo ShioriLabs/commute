@@ -97,6 +97,8 @@ function normalize(doc: MapDoc): MapDoc {
       }
       line.path = line.path.map(to)
       line.numbers = Object.fromEntries(Object.entries(line.numbers).map(([id, n]) => [to(id), n]))
+      line.badgesAt = Object.fromEntries(Object.entries(line.badgesAt).map(([id, codes]) => [to(id), codes]))
+      line.besideAt = Object.fromEntries(Object.entries(line.besideAt).map(([id, codes]) => [to(id), codes]))
       line.skips = line.skips.map(to)
       line.oneWay = Object.fromEntries(Object.entries(line.oneWay).map(([id, way]) => [to(id), way]))
     }
@@ -156,6 +158,8 @@ function normalize(doc: MapDoc): MapDoc {
   for (const line of doc.lines) {
     const stationHere = (id: string) => !!doc.nodes[id]?.station && line.path.includes(id)
     line.numbers = Object.fromEntries(Object.entries(line.numbers).filter(([id, n]) => stationHere(id) && n !== ''))
+    line.badgesAt = Object.fromEntries(Object.entries(line.badgesAt).filter(([id, codes]) => stationHere(id) && codes.trim()))
+    line.besideAt = Object.fromEntries(Object.entries(line.besideAt).filter(([id, codes]) => stationHere(id) && codes.trim()))
     line.skips = [...new Set(line.skips.filter(stationHere))]
     line.oneWay = Object.fromEntries(Object.entries(line.oneWay).filter(([id]) => stationHere(id)))
     const own = new Set(line.path.slice(1).map((id, i) => segmentKey(line.path[i], id)))
@@ -247,7 +251,7 @@ export function drawLine(doc: MapDoc, line: NewLine, points: DraftPoint[]): MapD
   const existing = next.lines.find(l => l.id === line.id)
   if (!existing) {
     const { id, code, name, color, type, badges, branchOf } = line
-    next.lines.push({ id, code, name, color, type, badges, path, numbers: {}, skips: [], sections: {}, oneWay: {}, beside: !isRail(type), besideText: '', ...branchOf && { branchOf } })
+    next.lines.push({ id, code, name, color, type, badges, badgesAt: {}, path, numbers: {}, skips: [], sections: {}, oneWay: {}, beside: !isRail(type), besideText: '', besideAt: {}, ...branchOf && { branchOf } })
   } else if (existing.path[existing.path.length - 1] === path[0]) existing.path.push(...path.slice(1))
   else if (existing.path[0] === path[0]) existing.path.unshift(...path.slice(1).reverse())
   return normalize(next)
@@ -388,14 +392,16 @@ export function setBranch(doc: MapDoc, id: string, of: string | null): MapDoc {
   return normalize(next)
 }
 
-export function updateStation(doc: MapDoc, id: string, change: { name?: string, label?: LabelSide, ref?: string, closed?: boolean }): MapDoc {
+export function updateStation(doc: MapDoc, id: string, change: { name?: string, label?: LabelSide, ref?: string, closed?: boolean, planned?: boolean }): MapDoc {
   const node = doc.nodes[id]
   if (!node?.station) return doc
-  const { closed = node.station.closed, ...rest } = change
+  const { closed = node.station.closed, planned = node.station.planned, ...rest } = change
   const station: Station = { ...node.station, ...rest, pinned: node.station.pinned || change.label !== undefined }
   if (!station.ref) delete station.ref
   if (closed) station.closed = true
   else delete station.closed
+  if (planned) station.planned = true
+  else delete station.planned
   return { ...doc, nodes: { ...doc.nodes, [id]: { ...node, station } } }
 }
 
@@ -411,6 +417,24 @@ export function unpinLabels(doc: MapDoc, ids = Object.keys(doc.nodes)): MapDoc {
 
 export function setNumber(doc: MapDoc, lineId: string, node: string, value: string): MapDoc {
   return { ...doc, lines: doc.lines.map(l => l.id === lineId ? { ...l, numbers: { ...l.numbers, [node]: value } } : l) }
+}
+
+/** `codes` are separated by spaces. */
+export const setBadgesAt = (doc: MapDoc, lineId: string, node: string, codes: string) => setText(doc, lineId, 'badgesAt', node, codes)
+
+/** Changes what's written beside a line's track from a station on. */
+export const setBesideAt = (doc: MapDoc, lineId: string, node: string, text: string) => setText(doc, lineId, 'besideAt', node, text)
+
+function setText(doc: MapDoc, lineId: string, field: 'badgesAt' | 'besideAt', node: string, text: string): MapDoc {
+  return {
+    ...doc,
+    lines: doc.lines.map((l) => {
+      if (l.id !== lineId) return l
+      const next = { ...l[field], [node]: text }
+      if (!text.trim()) delete next[node]
+      return { ...l, [field]: next }
+    })
+  }
 }
 
 export function setSkips(doc: MapDoc, lineId: string, node: string, skip: boolean): MapDoc {

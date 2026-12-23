@@ -35,9 +35,9 @@ Draw in whichever order suits the network:
 
 Lines stay at 45 and 90 degrees, and corners are added for you. Draw along another line to share its track. Lines sharing track sort themselves to cross as little as possible. Click a shared stretch to set the order yourself, and Auto-Order Lines undoes that.
 
-Select a station to set its name, label position and numbers, or to make a line pass without stopping. Picking a label position pins it, and Auto lets it move again. Schema ID is for apps that show the map: they get it back when someone taps the station. Link Stations joins two of them with a black interchange bar.
+Select a station to set its name, label position and numbers, or to make a line pass without stopping. Badges is for routes that end there, such as `2A 3F`. At the end of a line they replace its own badge. Picking a label position pins it, and Auto lets it move again. Closed crosses the station out, and Planned fades it for one that opens later than its line. Schema ID is for apps that show the map: they get it back when someone taps the station. Link Stations joins two of them with a black interchange bar.
 
-Click a stretch of a line to make it express or planned, or change the whole line at once. BRT and bus lines can also repeat their code beside the track, with your own text if one line carries several routes ("9 9A 9C"), and stop in one direction only.
+Click a stretch of a line to make it express or planned, or change the whole line at once. BRT and bus lines can also repeat their code beside the track, with your own text if one line carries several routes ("9 9A 9C"), and stop in one direction only. Where the codes change partway, select that station and set the new ones from there on.
 
 For a line with more than one end, like Bogor and Nambo, select it and pick **Draw Branch**. Start where the branch leaves the line. It shares the line's code, colour and type, and the two count as one line in the legend. Branches curve into their line on their own. To choose which way a right-angle one turns, start it with a diagonal step. To turn a line you already drew into a branch, put one of its ends on the other line and choose that line under Branch of.
 

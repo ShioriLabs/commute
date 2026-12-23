@@ -47,8 +47,19 @@ export function closedMarker(at: Point, type: LineType): Shape[] {
   ]
 }
 
-export function drawMarker({ line, node, at, direction, planned, closed }: Marker): Shape[] {
+/** Lets what's below show through. Discs stacked on each other become rings, so they don't add up. */
+function faded(shapes: Shape[]): Shape[] {
+  const alpha = Math.round(PLANNED.fade * 255).toString(16)
+  return shapes.map((s, i) => {
+    const next = shapes[i + 1]
+    return { ...s, color: s.color + alpha, ...s.kind === 'disc' && next?.kind === 'disc' && { inner: next.radius } }
+  })
+}
+
+export function drawMarker(marker: Marker): Shape[] {
+  const { line, node, at, direction, planned, running, closed } = marker
   if (closed) return closedMarker(at, line.type)
+  if (planned && running && line.type === 'rail') return faded(drawMarker({ ...marker, planned: false }))
   const ink = planned ? PLANNED.text : INK
   if (!isRail(line.type)) {
     const ring = planned ? PLANNED.ring : INK
@@ -90,20 +101,20 @@ export function drawMarker({ line, node, at, direction, planned, closed }: Marke
   return shapes
 }
 
-export function drawBadge({ line, node, at: c, w, h }: PlacedBadge): Shape[] {
+export function drawBadge({ line, code, node, at: c, w, h }: PlacedBadge): Shape[] {
   const planned = plannedAt(line, node)
   const color = planned ? pale(line.color) : line.color
   const edge = planned ? null : edgeOf(line.color)
   if (isRail(line.type)) {
-    const short = line.code.length < 2
+    const short = code.length < 2
     let text = short ? RAIL_BADGE.text : RAIL_BADGE.narrowText
     const font = short ? 'bold' : 'narrow-bold'
-    text = Math.min(text, text * 58 / textWidth(line.code, font, text))
+    text = Math.min(text, text * 58 / textWidth(code, font, text))
     return [
       { kind: 'disc', at: c, radius: RAIL_BADGE.radius, inner: 0, color: WHITE },
       { kind: 'disc', at: c, radius: RAIL_BADGE.radius, inner: RAIL_BADGE.radius - RAIL_BADGE.ring, color: edge ?? color },
       ...edge ? [{ kind: 'disc' as const, at: c, radius: RAIL_BADGE.radius - EDGE.badge, inner: RAIL_BADGE.radius - RAIL_BADGE.ring + EDGE.badge, color }] : [],
-      centred(line.code, { x: c.x, y: c.y + text * CAP_HEIGHT / 2 }, font, text, planned ? PLANNED.text : INK)
+      centred(code, { x: c.x, y: c.y + text * CAP_HEIGHT / 2 }, font, text, planned ? PLANNED.text : INK)
     ]
   }
   const half = (w - h) / 2
@@ -111,7 +122,7 @@ export function drawBadge({ line, node, at: c, w, h }: PlacedBadge): Shape[] {
   return [
     { kind: 'stroke', points: pill, width: h, color: edge ?? color },
     ...edge ? [{ kind: 'stroke' as const, points: pill, width: h - EDGE.badge * 2, color }] : [],
-    centred(line.code, { x: c.x, y: c.y + BRT_BADGE.text * CAP_HEIGHT / 2 }, 'bold', BRT_BADGE.text, planned ? '#9A9A9A' : textOn(line.color))
+    centred(code, { x: c.x, y: c.y + BRT_BADGE.text * CAP_HEIGHT / 2 }, 'bold', BRT_BADGE.text, planned ? '#9A9A9A' : textOn(line.color))
   ]
 }
 

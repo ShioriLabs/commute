@@ -312,6 +312,7 @@
       "numbers": {},
       "skips": [],
       "badges": "both",
+      "badgesAt": {},
       "sections": {
         "nmy04bugy1|nmy04bugy2": "planned",
         "nmy04bugy2|nmy04bugy3": "planned",
@@ -322,7 +323,8 @@
       },
       "oneWay": {},
       "beside": false,
-      "besideText": ""
+      "besideText": "",
+      "besideAt": {}
     },
     {
       "id": "2",
@@ -352,13 +354,15 @@
       "numbers": {},
       "skips": [],
       "badges": "both",
+      "badgesAt": {},
       "sections": {
         "nmy04bugy7|nmy04buh2p": "planned",
         "nmy04buh2p|nmy04buh2q": "planned"
       },
       "oneWay": {},
       "beside": false,
-      "besideText": ""
+      "besideText": "",
+      "besideAt": {}
     }
   ],
   "links": [

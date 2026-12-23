@@ -165,6 +165,10 @@
         "closed": {
           "type": "boolean",
           "description": "Every line passes without stopping."
+        },
+        "planned": {
+          "type": "boolean",
+          "description": "Not open yet, even where the track is in service."
         }
       }
     },
@@ -237,6 +241,17 @@
           ],
           "default": "both"
         },
+        "badgesAt": {
+          "type": "object",
+          "description": "Codes to show at a station, by node ID and separated by spaces.",
+          "propertyNames": {
+            "$ref": "#/definitions/id"
+          },
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
         "sections": {
           "type": "object",
           "description": "Track that isn't ordinary, by segment key.",
@@ -272,6 +287,17 @@
         "besideText": {
           "type": "string",
           "default": ""
+        },
+        "besideAt": {
+          "type": "object",
+          "description": "Text to write beside the track from a station on, by node ID.",
+          "propertyNames": {
+            "$ref": "#/definitions/id"
+          },
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
         },
         "branchOf": {
           "$ref": "#/definitions/id"

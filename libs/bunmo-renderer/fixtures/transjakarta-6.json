@@ -3212,12 +3212,14 @@
     "nmy019s1s31"
    ],
    "badges": "both",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {
     "nmy019s2b3e": "forward"
    },
    "beside": true,
-   "besideText": ""
+   "besideText": "",
+   "besideAt": {}
   },
   {
    "id": "6A",
@@ -3276,10 +3278,12 @@
     "nmy019s3q44"
    ],
    "badges": "both",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {},
    "beside": true,
-   "besideText": ""
+   "besideText": "",
+   "besideAt": {}
   },
   {
    "id": "6B",
@@ -3330,12 +3334,14 @@
     "nmy019s1s31"
    ],
    "badges": "both",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {
     "nmy019s2s3o": "forward"
    },
    "beside": true,
-   "besideText": ""
+   "besideText": "",
+   "besideAt": {}
   },
   {
    "id": "6V",
@@ -3386,12 +3392,14 @@
     "nmy019s9q6o"
    ],
    "badges": "both",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {
     "nmy019s363v": "back"
    },
    "beside": true,
-   "besideText": ""
+   "besideText": "",
+   "besideAt": {}
   },
   {
    "id": "6H",
@@ -3484,6 +3492,7 @@
     "nmy019s2b3e"
    ],
    "badges": "both",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {
     "nmy019s5z5c": "back",
@@ -3518,7 +3527,8 @@
     "nmy019s5n56": "back"
    },
    "beside": true,
-   "besideText": ""
+   "besideText": "",
+   "besideAt": {}
   },
   {
    "id": "6H_a",
@@ -3541,6 +3551,7 @@
    "numbers": {},
    "skips": [],
    "badges": "none",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {
     "nmy019s4a4h": "forward",
@@ -3552,6 +3563,7 @@
    },
    "beside": true,
    "besideText": "",
+   "besideAt": {},
    "branchOf": "6H"
   },
   {
@@ -3567,10 +3579,12 @@
    "numbers": {},
    "skips": [],
    "badges": "none",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {},
    "beside": true,
    "besideText": "",
+   "besideAt": {},
    "branchOf": "6H"
   },
   {
@@ -3594,6 +3608,7 @@
     "nmy019s0lf"
    ],
    "badges": "none",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {
     "nmy019s625d": "forward",
@@ -3602,6 +3617,7 @@
    },
    "beside": true,
    "besideText": "",
+   "besideAt": {},
    "branchOf": "6H"
   },
   {
@@ -3622,6 +3638,7 @@
    "numbers": {},
    "skips": [],
    "badges": "none",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {
     "nmy019s5a50": "forward",
@@ -3630,6 +3647,7 @@
    },
    "beside": true,
    "besideText": "",
+   "besideAt": {},
    "branchOf": "6H"
   },
   {
@@ -3674,6 +3692,7 @@
     "nmy019s2b3e"
    ],
    "badges": "both",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {
     "nmy019s383w": "back",
@@ -3684,7 +3703,8 @@
     "nmy019s6j5k": "forward"
    },
    "beside": true,
-   "besideText": ""
+   "besideText": "",
+   "besideAt": {}
   },
   {
    "id": "6U",
@@ -3743,6 +3763,7 @@
     "nmy019shh94"
    ],
    "badges": "both",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {
     "nmy019s383w": "back",
@@ -3760,7 +3781,8 @@
     "nmy019si99c": "forward"
    },
    "beside": true,
-   "besideText": ""
+   "besideText": "",
+   "besideAt": {}
   },
   {
    "id": "6U_a",
@@ -3784,6 +3806,7 @@
    "numbers": {},
    "skips": [],
    "badges": "none",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {
     "nmy019s9v6q": "forward",
@@ -3796,6 +3819,7 @@
    },
    "beside": true,
    "besideText": "",
+   "besideAt": {},
    "branchOf": "6U"
   },
   {
@@ -3817,6 +3841,7 @@
    "numbers": {},
    "skips": [],
    "badges": "none",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {
     "nmy019s9k6m": "forward",
@@ -3826,6 +3851,7 @@
    },
    "beside": true,
    "besideText": "",
+   "besideAt": {},
    "branchOf": "6U"
   },
   {
@@ -3887,6 +3913,7 @@
    "numbers": {},
    "skips": [],
    "badges": "both",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {
     "nmy019s3d3x": "forward",
@@ -3912,7 +3939,8 @@
     "nmy019sc17h": "back"
    },
    "beside": true,
-   "besideText": ""
+   "besideText": "",
+   "besideAt": {}
   },
   {
    "id": "6W_a",
@@ -3937,6 +3965,7 @@
    "numbers": {},
    "skips": [],
    "badges": "none",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {
     "nmy019s383w": "back",
@@ -3949,6 +3978,7 @@
    },
    "beside": true,
    "besideText": "",
+   "besideAt": {},
    "branchOf": "6W"
   },
   {
@@ -3968,10 +3998,12 @@
     "nmy019s9c6k"
    ],
    "badges": "none",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {},
    "beside": true,
    "besideText": "",
+   "besideAt": {},
    "branchOf": "6W"
   },
   {
@@ -3988,12 +4020,14 @@
    "numbers": {},
    "skips": [],
    "badges": "none",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {
     "nmy019sbd79": "forward"
    },
    "beside": true,
    "besideText": "",
+   "besideAt": {},
    "branchOf": "6W"
   },
   {
@@ -4055,6 +4089,7 @@
     "nmy019sbg7a"
    ],
    "badges": "both",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {
     "nmy019s3f3y": "forward",
@@ -4071,7 +4106,8 @@
     "nmy019s1f2s": "forward"
    },
    "beside": true,
-   "besideText": ""
+   "besideText": "",
+   "besideAt": {}
   },
   {
    "id": "6N_a",
@@ -4090,6 +4126,7 @@
    "numbers": {},
    "skips": [],
    "badges": "none",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {
     "nmy019s383w": "back",
@@ -4097,6 +4134,7 @@
    },
    "beside": true,
    "besideText": "",
+   "besideAt": {},
    "branchOf": "6N"
   },
   {
@@ -4119,12 +4157,14 @@
     "nmy019sbj7b"
    ],
    "badges": "none",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {
     "nmy019sbp7d": "forward"
    },
    "beside": true,
    "besideText": "",
+   "besideAt": {},
    "branchOf": "6N"
   },
   {
@@ -4201,6 +4241,7 @@
     "nmy019shr97"
    ],
    "badges": "both",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {
     "nmy019si99c": "back",
@@ -4217,7 +4258,8 @@
     "nmy019sgz90": "back"
    },
    "beside": true,
-   "besideText": ""
+   "besideText": "",
+   "besideAt": {}
   },
   {
    "id": "6D",
@@ -4257,6 +4299,7 @@
     "nmy019s162h"
    ],
    "badges": "both",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {
     "nmy019s7l5y": "forward",
@@ -4265,7 +4308,8 @@
     "nmy019s2y3r": "back"
    },
    "beside": true,
-   "besideText": ""
+   "besideText": "",
+   "besideAt": {}
   },
   {
    "id": "6D_a",
@@ -4288,6 +4332,7 @@
    "numbers": {},
    "skips": [],
    "badges": "none",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {
     "nmy019sjf9m": "forward",
@@ -4299,6 +4344,7 @@
    },
    "beside": true,
    "besideText": "",
+   "besideAt": {},
    "branchOf": "6D"
   },
   {
@@ -4335,6 +4381,7 @@
     "nmy019s162h"
    ],
    "badges": "both",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {
     "nmy019s8j6a": "forward",
@@ -4345,7 +4392,8 @@
     "nmy019s1027": "forward"
    },
    "beside": true,
-   "besideText": ""
+   "besideText": "",
+   "besideAt": {}
   },
   {
    "id": "6K_a",
@@ -4361,10 +4409,12 @@
    "numbers": {},
    "skips": [],
    "badges": "none",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {},
    "beside": true,
    "besideText": "",
+   "besideAt": {},
    "branchOf": "6K"
   },
   {
@@ -4386,6 +4436,7 @@
     "nmy019s2037"
    ],
    "badges": "none",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {
     "nmy019s2138": "back",
@@ -4393,6 +4444,7 @@
    },
    "beside": true,
    "besideText": "",
+   "besideAt": {},
    "branchOf": "6K"
   },
   {
@@ -4414,12 +4466,14 @@
     "nmy019sj39j"
    ],
    "badges": "none",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {
     "nmy019s1z36": "back"
    },
    "beside": true,
    "besideText": "",
+   "besideAt": {},
    "branchOf": "6K"
   },
   {
@@ -4448,6 +4502,7 @@
     "nmy019sj39j"
    ],
    "badges": "none",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {
     "nmy019siz9i": "forward",
@@ -4456,7 +4511,8 @@
     "nmy019s1z36": "forward"
    },
    "beside": true,
-   "besideText": ""
+   "besideText": "",
+   "besideAt": {}
   },
   {
    "id": "6C_a",
@@ -4480,6 +4536,7 @@
    "numbers": {},
    "skips": [],
    "badges": "start",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {
     "nmy019s7l5y": "forward",
@@ -4487,6 +4544,7 @@
    },
    "beside": true,
    "besideText": "",
+   "besideAt": {},
    "branchOf": "6C"
   },
   {
@@ -4506,10 +4564,12 @@
    "numbers": {},
    "skips": [],
    "badges": "end",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {},
    "beside": true,
-   "besideText": ""
+   "besideText": "",
+   "besideAt": {}
   },
   {
    "id": "6Q_a",
@@ -4536,6 +4596,7 @@
    "numbers": {},
    "skips": [],
    "badges": "start",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {
     "nmy019s6a5g": "back",
@@ -4545,6 +4606,7 @@
    },
    "beside": true,
    "besideText": "",
+   "besideAt": {},
    "branchOf": "6Q"
   },
   {
@@ -4585,6 +4647,7 @@
     "nmy019s122b"
    ],
    "badges": "both",
+   "badgesAt": {},
    "sections": {},
    "oneWay": {
     "nmy019s253b": "forward",
@@ -4595,7 +4658,8 @@
     "nmy019s3m43": "forward"
    },
    "beside": true,
-   "besideText": ""
+   "besideText": "",
+   "besideAt": {}
   }
  ],
  "links": [

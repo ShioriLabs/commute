@@ -19,6 +19,8 @@ export interface Station {
   ref?: string
   /** Trains or buses pass without stopping, on every line. */
   closed?: true
+  /** Not open yet, even where the track is in service. */
+  planned?: true
 }
 
 /** A grid point lines run through: a plain bend, or a station. */
@@ -50,6 +52,8 @@ export interface Line {
   skips: string[]
   /** Which termini carry the line's badge. */
   badges: Badges
+  /** Codes to show at a station, by node id and separated by spaces. At a terminus they replace the line's own. */
+  badgesAt: Record<string, string>
   /** By segment key; ordinary track is left out. */
   sections: Record<string, SectionStyle>
   /** Stations served one way only, by node id: along `path`, or against it. */
@@ -58,6 +62,8 @@ export interface Line {
   beside: boolean
   /** What to write there instead of the code, such as "9 9A 9C". */
   besideText: string
+  /** What to write there from a station on, by node id, until the next one along `path` that says otherwise. */
+  besideAt: Record<string, string>
   /** The line this one splits off from, sharing its code, colour and type. Never a branch itself. */
   branchOf?: string
 }

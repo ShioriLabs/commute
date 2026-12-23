@@ -13,12 +13,12 @@ only (`pnpm dev`, port 5175); not deployed. The renderer is its own library,
 - Two ways to draw: click stations as you go (Shift+click for a bend), or place
   stations first and draw through them. A station with no line is a grey dot, also
   in exports.
-- Stations, numbers, automatic labels (eight sides and two slants, until pinned), line badges beside the name, interchange bars.
+- Stations, numbers, automatic labels (eight sides and two slants, until pinned), line badges beside the name (at the ends, or for routes ending at any station), interchange bars.
 - Branches (Bogor and Nambo): several ends under one code, colour and legend row,
   sharing one dot where they split.
 - Express and planned track per stretch, one-way stops, and line codes repeated
-  beside the track.
-- Water, parks, countryside, land, landmark and airport grounds, rivers, city borders, closed stations, hatched connection areas, four text styles and twelve
+  beside the track, which can change from any station on.
+- Water, parks, countryside, land, landmark and airport grounds, rivers, city borders, closed and unopened stations, hatched connection areas, four text styles and twelve
   landmark icons.
 - Undo/redo, autosave in the browser, save and open as `.bunmofile` (JSON).
 - PNG export at 1x, 2x and 4x.
@@ -72,6 +72,7 @@ edition before relying on them.
 | Line codes beside track | Narrow Bold 34, in the line's colour, turned with the track |
 | Areas | water `#C2C6D5`, park `#C9E9A7`, countryside `#F2FAE8`, land `#F6F7F5`, landmark `#CFC6AE`, airport `#DDDEDB`; city border 22.7 wide in `#C8CBCB` |
 | Closed station | `#888A8A` ring, 41 across, around a `#E51F30` cross (Gambir) |
+| Unopened station | Its usual marker, 45% solid over the track, with the name in grey (Proklamasi) |
 | Connection area | border 19 wide: two 5 wide `#B3B4B3` lines with white between; `#E2E3E2` stripes at 45 degrees, 13.5 wide every 23; corner radius ~45 |
 | District names | PT Sans Italic 74, leading 75, `#9C9EA0`, no halo |
 | Notes and water names | PT Sans Bold Italic, `#B3B4B3` at 30 and `#3A77C4` at 60 |
@@ -97,7 +98,6 @@ edition before relying on them.
 
 Found while drawing Taichung, Kaohsiung and New York:
 
-- Badges anywhere on a line. They only go at the ends, or at a loop's first station.
 - One-way stops on rail. Only BRT and buses have them, so New York's Aqueduct Racetrack needed
   a note.
 - Keeping one line on the grid along a whole trunk automatically. Each stretch picks

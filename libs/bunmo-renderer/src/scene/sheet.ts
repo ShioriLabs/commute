@@ -43,7 +43,7 @@ function lineEntries(lines: Line[]): Entry[] {
       // Long enough for high-speed track to show its dashes.
       const bare = across(line.type === 'highspeed' ? 46 : 35)
       const badge: Shape[] = line.code
-        ? drawBadge({ line, node: planned ? line.path[0] : '', at: ORIGIN, w, h })
+        ? drawBadge({ line, code: line.code, node: planned ? line.path[0] : '', at: ORIGIN, w, h })
         : planned
           ? [{ kind: 'stroke', points: bare, width: LINE[line.type].width, color: pale(line.color) }]
           : [...trackEdge(line, bare), ...trackFill(line, bare)]
@@ -91,6 +91,8 @@ function symbolEntries(doc: MapDoc, { markers, loose }: MapGeometry, shapes: Sha
   }
   const planned = sections('planned')
   if (planned) entries.push({ sample: dashes(across(52), PLANNED.on * 0.7, PLANNED.off).map(points => ({ kind: 'stroke', points, width: LINE[planned.type].width, color: pale(planned.color), flat: true })), text: 'Planned' })
+  const unopened = markers.find(m => m.planned && m.running)
+  if (unopened) entries.push({ sample: [...trackEdge(unopened.line, across(46)), ...trackFill(unopened.line, across(46)), ...drawMarker({ ...unopened, at: ORIGIN, direction: { x: 1, y: 0 } })], text: 'Station not open yet' })
   if (loose.some(l => !doc.nodes[l.node].station!.closed)) entries.push({ sample: [{ kind: 'disc', at: ORIGIN, radius: LOOSE_MARKER.radius, inner: 0, color: LOOSE_MARKER.color }], text: 'Station without a line' })
   for (const icon of ICON_NAMES) {
     if (doc.icons.some(i => i.icon === icon)) entries.push({ sample: drawIcon({ id: '', ...ORIGIN, icon }), text: ICON_LABELS[icon] })

@@ -5,6 +5,7 @@ import { parseMap } from '../model/file'
 import { emptyMap, type MapDoc } from '../model/types'
 import { at, mapOf } from '../test-map'
 import { buildScene } from './build-scene'
+import { PLANNED } from './style'
 
 const shown = (doc: MapDoc, title = ''): MapDoc => ({ ...doc, sheet: { shown: true, title, subtitle: '' } })
 /** What the sheet adds to the map. */
@@ -48,6 +49,28 @@ describe('title and legend', () => {
       }
     }
   })
+})
+
+it('shows a station that is not open yet through the running track, and explains it', () => {
+  const { doc } = addStation(mapOf(['a', 'rail', [[0, 0], [10, 0], [10, 10]]]), { x: 250, y: 0 })
+  const id = at(doc, 5, 0)
+  const planned = updateStation({ ...doc, sheet: { ...doc.sheet, shown: true } }, id, { name: 'Later', planned: true, closed: true })
+  const { shapes, markers } = buildScene(planned)
+  expect(markers.filter(m => m.planned).map(m => m.node)).toEqual([id])
+  const here = shapes.flatMap((s, i) => s.kind === 'disc' && s.at.x === 250 && s.at.y === 0 ? [{ i, color: s.color }] : [])
+  expect(here).toHaveLength(2)
+  for (const { i, color } of here) {
+    expect(color).toHaveLength(9)
+    expect(i).toBeGreaterThan(shapes.findIndex(s => s.kind === 'stroke' && s.color === '#EE2733'))
+  }
+  expect(shapes.find(s => s.kind === 'text' && s.text === 'Later')!.color).toBe(PLANNED.text)
+  const texts = (d: MapDoc) => buildScene(d).shapes.flatMap(s => s.kind === 'text' ? [s.text] : [])
+  expect(texts(planned)).toContain('Station not open yet')
+  expect(texts(planned)).not.toContain('Closed station')
+  expect(parseMap(JSON.parse(JSON.stringify(planned))).nodes[id].station!.planned).toBe(true)
+  const open = updateStation(planned, id, { planned: false, closed: false })
+  expect(open.nodes[id].station).not.toHaveProperty('planned')
+  expect(texts(open)).not.toContain('Station not open yet')
 })
 
 it('crosses out a closed station, and explains it', () => {

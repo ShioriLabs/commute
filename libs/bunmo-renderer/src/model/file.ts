@@ -50,7 +50,8 @@ export function parseMap(raw: unknown): MapDoc {
         // Older files didn't say. Leave their labels where they were.
         pinned: n.station.pinned !== false,
         ...typeof n.station.ref === 'string' && n.station.ref && { ref: n.station.ref },
-        ...n.station.closed === true && { closed: true }
+        ...n.station.closed === true && { closed: true },
+        ...n.station.planned === true && { planned: true }
       }
     }
     nodes[id] = node
@@ -73,6 +74,9 @@ export function parseMap(raw: unknown): MapDoc {
         : {},
       skips: Array.isArray(l.skips) ? l.skips.filter(known) : [],
       badges: BADGES.find(b => b === l.badges) ?? 'both',
+      badgesAt: isObject(l.badgesAt)
+        ? Object.fromEntries(Object.entries(l.badgesAt).filter((e): e is [string, string] => known(e[0]) && typeof e[1] === 'string'))
+        : {},
       sections: isObject(l.sections)
         ? Object.fromEntries(Object.entries(l.sections).flatMap(([key, v]) => {
             const style = SECTION_STYLES.find(s => s === v)
@@ -84,6 +88,9 @@ export function parseMap(raw: unknown): MapDoc {
         : {},
       beside: l.beside === true,
       besideText: typeof l.besideText === 'string' ? l.besideText : '',
+      besideAt: isObject(l.besideAt)
+        ? Object.fromEntries(Object.entries(l.besideAt).filter((e): e is [string, string] => known(e[0]) && typeof e[1] === 'string'))
+        : {},
       ...typeof l.branchOf === 'string' && { branchOf: l.branchOf }
     }
   })

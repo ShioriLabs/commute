@@ -69,7 +69,7 @@ export function buildScene(doc: MapDoc): Scene {
     }
   }
   for (const { points, planned } of links) if (planned) shapes.push({ kind: 'stroke', points, width: LINK_WIDTH, color: PLANNED.ring })
-  for (const marker of markers) if (marker.planned) shapes.push(...drawMarker(marker))
+  for (const marker of markers) if (marker.planned && !marker.running) shapes.push(...drawMarker(marker))
   for (const rail of [false, true]) {
     for (const main of doc.lines) {
       const { type } = main
@@ -101,14 +101,14 @@ export function buildScene(doc: MapDoc): Scene {
     if (doc.nodes[node].station!.closed) shapes.push(...closedMarker(at, 'rail'))
     else shapes.push({ kind: 'disc', at, radius: LOOSE_MARKER.radius, inner: 0, color: LOOSE_MARKER.color })
   }
-  for (const marker of markers) if (!marker.planned) shapes.push(...drawMarker(marker))
+  for (const marker of markers) if (!marker.planned || marker.running) shapes.push(...drawMarker(marker))
 
   const labels: Scene['labels'] = []
   const names = createObstacles()
   const layouts = new Map<string, LabelLayout>()
   for (const [node, [{ at }]] of spots) {
     const station = doc.nodes[node].station!
-    const color = byNode.get(node)?.every(m => m.planned) ? PLANNED.text : INK
+    const color = station.planned || byNode.get(node)?.every(m => m.planned) ? PLANNED.text : INK
     const label = layoutLabel(station, byNode.get(node) ?? [], at, geometry.passing.get(node))
     if (!label) continue
     names.rect(label.rect)

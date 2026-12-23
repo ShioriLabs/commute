@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { ArrowDownIcon, ArrowUpIcon, CaretRightIcon, GitBranchIcon, TrashIcon, WarningIcon, XIcon } from '@phosphor-icons/react'
 import {
-  BADGES, buildCorridors, clearTrackOrder, dukuhAtas, familyOf, findCrossings, ICON_LABELS, ICON_NAMES, isClosed, isLoop, isRail, isStrip, joins, layoutMap, mainId, numberStations, PALETTE, restackArea, restackLine, segmentKey, setBranch, setNumber, setOneWay, setSection, setSkips, setTrackOrder, SIDE_VECTOR, stretchAround,
+  BADGES, buildCorridors, clearTrackOrder, dukuhAtas, familyOf, findCrossings, ICON_LABELS, ICON_NAMES, isClosed, isLoop, isRail, isStrip, joins, layoutMap, mainId, numberStations, PALETTE, restackArea, restackLine, segmentKey, setBadgesAt, setBesideAt, setBranch, setNumber, setOneWay, setSection, setSkips, setTrackOrder, SIDE_VECTOR, stretchAround,
   unpinLabels, updateArea, updateIcon, updateLine, updateStation, updateText,
   type Area, type AreaKind, type Badges, type Crossing, type LabelSide, type Line, type LineType, type MapDoc, type MapIcon, type MapText, type SectionStyle, type Sheet, type TextStyle
 } from '@commute/bunmo-renderer/editor'
@@ -305,9 +305,12 @@ function StationPanel({ doc, id, warnings }: { doc: MapDoc, id: string, warnings
             />
           </Field>
         </Fields>
-        <div className="px-1">
-          <Check label="Close Station" checked={!!station.closed} onChange={closed => edit(d => updateStation(d, id, { closed }))} />
-        </div>
+        <Choice
+          label="Status"
+          options={[['open', 'Open'], ['closed', 'Closed'], ['planned', 'Planned']]}
+          value={station.planned ? 'planned' : station.closed ? 'closed' : 'open'}
+          onChange={status => edit(d => updateStation(d, id, { closed: status === 'closed', planned: status === 'planned' }))}
+        />
       </Section>
       <Section title="Label position">
         <div className="flex gap-3">
@@ -382,6 +385,32 @@ function StationPanel({ doc, id, warnings }: { doc: MapDoc, id: string, warnings
                   <option value="forward">{`Only towards ${towards(doc, l, id, 1)}`}</option>
                   <option value="back">{`Only towards ${towards(doc, l, id, -1)}`}</option>
                 </select>
+              )}
+              {!l.skips.includes(id) && (
+                <label className="mt-1 flex w-full items-center gap-2.5 text-sm font-semibold text-slate-800">
+                  Badges
+                  <input
+                    className="min-w-0 flex-1 rounded-lg bg-white px-2 py-1.5 font-bold placeholder:font-semibold placeholder:text-slate-500"
+                    aria-label={`Badges for ${l.name} here`}
+                    placeholder="Routes ending here"
+                    maxLength={40}
+                    value={l.badgesAt[id] ?? ''}
+                    onChange={e => edit(d => setBadgesAt(d, l.id, id, e.target.value), `badges:${l.id}:${id}`)}
+                  />
+                </label>
+              )}
+              {l.beside && l.path.includes(id) && (
+                <label className="mt-1 flex w-full items-center gap-2.5 text-sm font-semibold text-slate-800">
+                  Codes
+                  <input
+                    className="min-w-0 flex-1 rounded-lg bg-white px-2 py-1.5 font-bold placeholder:font-semibold placeholder:text-slate-500"
+                    aria-label={`Codes beside ${l.name} from here`}
+                    placeholder="Beside track from here"
+                    maxLength={40}
+                    value={l.besideAt[id] ?? ''}
+                    onChange={e => edit(d => setBesideAt(d, l.id, id, e.target.value), `codes:${l.id}:${id}`)}
+                  />
+                </label>
               )}
             </li>
           ))}
