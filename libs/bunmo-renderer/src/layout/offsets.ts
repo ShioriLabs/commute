@@ -1,5 +1,5 @@
-import { isLoop, segmentKey, type LineType, type MapDoc, type Point } from '../model/types'
-import { joins } from '../model/branches'
+import { segmentKey, type LineType, type MapDoc, type Point } from '../model/types'
+import { isClosed, joins } from '../model/branches'
 import type { Corridors } from './corridors'
 import { add, cross, dist, distanceToSegment, dot, right, roundCorner, sub, unit } from './path'
 import { unfold, type Vertex } from './unfold'
@@ -21,7 +21,7 @@ const TAN_EASE = Math.tan(Math.PI / 8)
 export function layoutLines(doc: MapDoc, corridors: Corridors): LineLayout[] {
   const drafts = doc.lines.map((line) => {
     const { path } = line
-    const loop = isLoop(path)
+    const loop = isClosed(line)
     const at = (i: number) => doc.nodes[path[i]]
     const segments = path.slice(1).map((to, i) => {
       const from = path[i]

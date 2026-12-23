@@ -146,11 +146,11 @@ describe('track styles', () => {
   })
 })
 
-it('opens version 1 files without adding anything to the picture', () => {
+it('opens maps from before the format was written down, without adding anything to the picture', () => {
   const now = mapOf(['a', 'brt', [[0, 0], [20, 0]]])
   const { id, code, name, color, type, path, numbers, skips, badges } = now.lines[0]
   const doc = parseMap({ ...now, version: 1, lines: [{ id, code, name, color, type, path, numbers, skips, badges }] })
-  expect(doc).toMatchObject({ version: 2, lines: [{ sections: {}, oneWay: {}, beside: false, besideText: '' }] })
+  expect(doc).toMatchObject({ version: 0, lines: [{ sections: {}, oneWay: {}, beside: false, besideText: '' }] })
 })
 
 it('rejects files that are not maps', () => {

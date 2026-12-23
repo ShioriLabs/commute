@@ -1,0 +1,458 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "bunmofile, version 0 (draft)",
+  "description": "A transit map drawn in bunmo. Work in progress: this can still change without a new version. FORMAT.md has the rules this can't express.",
+  "type": "object",
+  "required": [
+    "version",
+    "nodes",
+    "lines",
+    "links"
+  ],
+  "properties": {
+    "version": {
+      "const": 0
+    },
+    "name": {
+      "type": "string",
+      "default": "Untitled map"
+    },
+    "nodes": {
+      "type": "object",
+      "description": "Every point lines run through, by ID.",
+      "propertyNames": {
+        "$ref": "#/definitions/id"
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/node"
+      }
+    },
+    "lines": {
+      "type": "array",
+      "description": "Bottom to top.",
+      "items": {
+        "$ref": "#/definitions/line"
+      }
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/link"
+      }
+    },
+    "trackOrders": {
+      "type": "object",
+      "description": "Hand-set order of lines sharing track, by segment key.",
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9_-]+\\|[A-Za-z0-9_-]+$"
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/trackOrder"
+      },
+      "default": {}
+    },
+    "areas": {
+      "type": "array",
+      "description": "Bottom to top.",
+      "items": {
+        "$ref": "#/definitions/area"
+      },
+      "default": []
+    },
+    "texts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/text"
+      },
+      "default": []
+    },
+    "icons": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/icon"
+      },
+      "default": []
+    },
+    "sheet": {
+      "$ref": "#/definitions/sheet"
+    }
+  },
+  "definitions": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "not": {
+        "const": "__proto__"
+      }
+    },
+    "coordinate": {
+      "type": "number",
+      "minimum": -1000000,
+      "maximum": 1000000
+    },
+    "point": {
+      "type": "object",
+      "required": [
+        "x",
+        "y"
+      ],
+      "properties": {
+        "x": {
+          "$ref": "#/definitions/coordinate"
+        },
+        "y": {
+          "$ref": "#/definitions/coordinate"
+        }
+      }
+    },
+    "node": {
+      "type": "object",
+      "description": "A bend, or a station when it has `station`.",
+      "required": [
+        "x",
+        "y"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "x": {
+          "$ref": "#/definitions/coordinate"
+        },
+        "y": {
+          "$ref": "#/definitions/coordinate"
+        },
+        "station": {
+          "$ref": "#/definitions/station"
+        }
+      }
+    },
+    "station": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Line breaks start a new row."
+        },
+        "label": {
+          "enum": [
+            "n",
+            "ne",
+            "e",
+            "se",
+            "s",
+            "sw",
+            "w",
+            "nw",
+            "slant-n",
+            "slant-s"
+          ],
+          "default": "e"
+        },
+        "pinned": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether the label side was chosen by hand."
+        },
+        "ref": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The station's ID in the app that shows the map."
+        }
+      }
+    },
+    "line": {
+      "type": "object",
+      "required": [
+        "id",
+        "code",
+        "name",
+        "color",
+        "path"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "type": {
+          "enum": [
+            "rail",
+            "brt"
+          ],
+          "default": "rail"
+        },
+        "path": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/definitions/id"
+          },
+          "description": "Node IDs in order. A loop repeats its first at the end."
+        },
+        "numbers": {
+          "type": "object",
+          "description": "Station numbers, by node ID.",
+          "propertyNames": {
+            "$ref": "#/definitions/id"
+          },
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
+        "skips": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/id"
+          },
+          "default": [],
+          "description": "Stations it runs through without stopping."
+        },
+        "badges": {
+          "enum": [
+            "both",
+            "start",
+            "end",
+            "none"
+          ],
+          "default": "both"
+        },
+        "sections": {
+          "type": "object",
+          "description": "Track that isn't ordinary, by segment key.",
+          "propertyNames": {
+            "pattern": "^[A-Za-z0-9_-]+\\|[A-Za-z0-9_-]+$"
+          },
+          "additionalProperties": {
+            "enum": [
+              "express",
+              "planned"
+            ]
+          },
+          "default": {}
+        },
+        "oneWay": {
+          "type": "object",
+          "description": "Stations served one way only, by node ID.",
+          "propertyNames": {
+            "$ref": "#/definitions/id"
+          },
+          "additionalProperties": {
+            "enum": [
+              "forward",
+              "back"
+            ]
+          },
+          "default": {}
+        },
+        "beside": {
+          "type": "boolean",
+          "default": false
+        },
+        "besideText": {
+          "type": "string",
+          "default": ""
+        },
+        "branchOf": {
+          "$ref": "#/definitions/id"
+        }
+      }
+    },
+    "link": {
+      "type": "object",
+      "description": "An interchange bar between two stations.",
+      "required": [
+        "id",
+        "a",
+        "b"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "a": {
+          "$ref": "#/definitions/id"
+        },
+        "b": {
+          "$ref": "#/definitions/id"
+        }
+      }
+    },
+    "trackOrder": {
+      "type": "object",
+      "required": [
+        "order",
+        "anchor"
+      ],
+      "properties": {
+        "order": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/id"
+          }
+        },
+        "anchor": {
+          "$ref": "#/definitions/id"
+        }
+      }
+    },
+    "area": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "points"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "kind": {
+          "enum": [
+            "water",
+            "park",
+            "land",
+            "river",
+            "connection"
+          ]
+        },
+        "points": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/definitions/point"
+          }
+        },
+        "width": {
+          "type": "number",
+          "minimum": 1,
+          "default": 40,
+          "description": "Rivers only."
+        }
+      },
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "river"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "points": {
+            "type": "array",
+            "minItems": 3
+          }
+        }
+      }
+    },
+    "text": {
+      "type": "object",
+      "required": [
+        "id",
+        "x",
+        "y",
+        "text"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "x": {
+          "$ref": "#/definitions/coordinate"
+        },
+        "y": {
+          "$ref": "#/definitions/coordinate"
+        },
+        "text": {
+          "type": "string"
+        },
+        "style": {
+          "enum": [
+            "district",
+            "water",
+            "place",
+            "note"
+          ],
+          "default": "place"
+        },
+        "turn": {
+          "enum": [
+            0,
+            45,
+            90
+          ],
+          "default": 0
+        }
+      }
+    },
+    "icon": {
+      "type": "object",
+      "required": [
+        "id",
+        "x",
+        "y",
+        "icon"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "x": {
+          "$ref": "#/definitions/coordinate"
+        },
+        "y": {
+          "$ref": "#/definitions/coordinate"
+        },
+        "icon": {
+          "enum": [
+            "bus",
+            "train",
+            "airport",
+            "ferry",
+            "stadium",
+            "park",
+            "museum",
+            "monument",
+            "hospital",
+            "university",
+            "shopping",
+            "zoo"
+          ]
+        }
+      }
+    },
+    "sheet": {
+      "type": "object",
+      "description": "The title bar and legend.",
+      "required": [],
+      "properties": {
+        "shown": {
+          "type": "boolean",
+          "default": false
+        },
+        "title": {
+          "type": "string",
+          "default": ""
+        },
+        "subtitle": {
+          "type": "string",
+          "default": ""
+        }
+      }
+    }
+  }
+}

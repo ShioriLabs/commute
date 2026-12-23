@@ -1,3 +1,4 @@
+import { normalized } from './edit'
 import { AREA_KINDS, BADGES, ICON_NAMES, LABEL_SIDES, SECTION_STYLES, TEXT_STYLES, type Area, type Line, type Link, type MapDoc, type MapIcon, type MapNode, type MapText, type Point, type TrackOrder } from './types'
 
 type Raw = Record<string, unknown>
@@ -14,8 +15,12 @@ function str(v: unknown, what: string): string {
   return typeof v === 'string' ? v : fail(what)
 }
 
+/** Far past any real map. The layout can't cope with much more. */
+const FURTHEST = 1_000_000
+const inReach = (v: unknown) => typeof v === 'number' && Math.abs(v) <= FURTHEST
+
 function point(v: unknown, what: string): Point {
-  if (!isObject(v) || !Number.isFinite(v.x) || !Number.isFinite(v.y)) fail(what)
+  if (!isObject(v) || !inReach(v.x) || !inReach(v.y)) fail(what)
   return { x: v.x as number, y: v.y as number }
 }
 
@@ -26,16 +31,18 @@ function list<T>(raw: unknown, what: string, parse: (item: Raw, name: string) =>
   return raw.map((v: unknown, i) => isObject(v) ? parse(v, `${what} ${i + 1}`) : fail(`${what} ${i + 1}`))
 }
 
-/** Validates an opened file. Rebuilds every object, so unknown keys don't survive. */
+/** Reads a map file, as FORMAT.md describes it. Unknown keys don't survive, and hand-written track is tidied like an edit would. */
 export function parseMap(raw: unknown): MapDoc {
   if (!isObject(raw)) fail('not a map file')
-  if (raw.version !== 1 && raw.version !== 2) fail(`version ${String(raw.version)} isn't supported`)
+  // Maps saved before the format was written down say 1 or 2. Drop those before a real version 1.
+  if (typeof raw.version === 'number' && raw.version > 2) throw new Error('This map was made with a newer version of bunmo')
+  if (![0, 1, 2].includes(raw.version as number)) fail(`version ${String(raw.version)} isn't supported`)
   if (!isObject(raw.nodes) || !Array.isArray(raw.lines) || !Array.isArray(raw.links)) fail('missing parts')
 
   const nodes: Record<string, MapNode> = {}
   for (const [id, n] of Object.entries(raw.nodes)) {
-    if (!/^[\w-]+$/.test(id) || !isObject(n) || !Number.isFinite(n.x) || !Number.isFinite(n.y)) fail(`node ${id}`)
-    const node: MapNode = { id, x: n.x as number, y: n.y as number }
+    if (!/^[\w-]+$/.test(id) || id === '__proto__' || !isObject(n)) fail(`node ${id}`)
+    const node: MapNode = { id, ...point(n, `node ${id}`) }
     if (isObject(n.station)) {
       node.station = {
         name: str(n.station.name, `station ${id}`),
@@ -126,5 +133,5 @@ export function parseMap(raw: unknown): MapDoc {
     title: typeof s.title === 'string' ? s.title : '',
     subtitle: typeof s.subtitle === 'string' ? s.subtitle : ''
   }
-  return { version: 2, name: typeof raw.name === 'string' ? raw.name : 'Untitled map', nodes, lines, links, trackOrders, areas, texts, icons, sheet }
+  return normalized({ version: 0, name: typeof raw.name === 'string' ? raw.name : 'Untitled map', nodes, lines, links, trackOrders, areas, texts, icons, sheet })
 }

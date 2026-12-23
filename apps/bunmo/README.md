@@ -75,7 +75,7 @@ With nothing selected, turn on **Show Title and Legend** in the side panel. The 
 
 ## Saving and exporting
 
-The map autosaves in the browser, one map at a time. Save a `.json` file to keep a copy or work on several.
+The map autosaves in the browser, one map at a time. Save a `.bunmofile` to keep a copy or work on several. It's plain JSON, and [its format is documented](../../libs/bunmo-renderer/FORMAT.md), though still a draft. Older `.json` saves still open.
 
 - **PNG** at 1x, 2x or 4x. A scale is greyed out when the image would be too large for the browser.
 - **SVG** for editing in Figma or Illustrator, and **PDF** for printing. Both stay sharp at any size.

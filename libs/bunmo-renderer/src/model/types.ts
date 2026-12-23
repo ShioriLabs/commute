@@ -120,7 +120,8 @@ export interface Sheet {
 }
 
 export interface MapDoc {
-  version: 2
+  /** 0 while the format is a draft. */
+  version: 0
   name: string
   nodes: Record<string, MapNode>
   /** Bottom to top: later lines are drawn over earlier ones of the same type. */
@@ -138,7 +139,7 @@ export interface MapDoc {
 export interface Point { x: number, y: number }
 
 export function emptyMap(): MapDoc {
-  return { version: 2, name: 'Untitled map', nodes: {}, lines: [], links: [], trackOrders: {}, areas: [], texts: [], icons: [], sheet: { shown: false, title: '', subtitle: '' } }
+  return { version: 0, name: 'Untitled map', nodes: {}, lines: [], links: [], trackOrders: {}, areas: [], texts: [], icons: [], sheet: { shown: false, title: '', subtitle: '' } }
 }
 
 export function segmentKey(a: string, b: string): string {

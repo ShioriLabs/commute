@@ -1,4 +1,5 @@
-import { isLoop, type Line, type Point } from '../model/types'
+import { isClosed } from '../model/branches'
+import type { Line, Point } from '../model/types'
 import type { LineLayout } from './offsets'
 import { add, dist, distanceToSegment, sub } from './path'
 
@@ -32,7 +33,7 @@ export function cutAtNodes(line: Line, { points, stops }: LineLayout): Point[][]
     return [at(from), ...inner, at(to)]
   }
 
-  if (!isLoop(line.path)) {
+  if (!isClosed(line)) {
     const marks = [0]
     for (let i = 1; i < stops.length - 1; i++) marks.push(locate(stops[i].at, marks[i - 1], total))
     marks.push(total)

@@ -137,6 +137,8 @@ function normalize(doc: MapDoc): MapDoc {
   }
 
   weld(doc)
+  // Before branches are tied, or one could end up on a line that's about to go.
+  doc.lines = doc.lines.filter(l => l.path.length > 1)
   tieBranches(doc)
   doc.lines = doc.lines.filter(l => l.path.length > 1)
   prune(doc)

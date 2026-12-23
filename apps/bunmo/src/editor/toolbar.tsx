@@ -39,7 +39,7 @@ const fileName = (name: string) => name.trim().replace(/[\\/:*?"<>|]+/g, '-') ||
 const mapHasContent = ({ nodes, areas, texts, icons }: MapDoc) => Object.keys(nodes).length + areas.length + texts.length + icons.length > 0
 
 export function saveFile(doc: { name: string }) {
-  download(new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }), `${fileName(doc.name)}.json`)
+  download(new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }), `${fileName(doc.name)}.bunmofile`)
 }
 
 const ADD: { title: string, items: [string, Adding][] }[] = [
@@ -211,7 +211,7 @@ export default function Toolbar({ canvas }: { canvas: React.RefObject<CanvasHand
         <input
           ref={file}
           type="file"
-          accept=".json,application/json"
+          accept=".bunmofile,.json,application/json"
           hidden
           onChange={(e) => {
             void openFile(e.target.files?.[0])

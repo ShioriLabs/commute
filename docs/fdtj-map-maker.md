@@ -2,7 +2,8 @@
 
 **Status:** v1 built 2026-12-23 in `apps/bunmo` (`@commute/bunmo`). Runs locally
 only (`pnpm dev`, port 5175); not deployed. The renderer is its own library,
-`libs/bunmo-renderer`, so another app can show a map from its JSON file.
+`libs/bunmo-renderer`, so another app can show a map from its file. The file format is specified in
+`libs/bunmo-renderer/FORMAT.md`.
 
 ## What v1 does
 
@@ -19,7 +20,7 @@ only (`pnpm dev`, port 5175); not deployed. The renderer is its own library,
   beside the track.
 - Water, parks, land, rivers, hatched connection areas, four text styles and twelve
   landmark icons.
-- Undo/redo, autosave in the browser, save and open as JSON.
+- Undo/redo, autosave in the browser, save and open as `.bunmofile` (JSON).
 - PNG export at 1x, 2x and 4x.
 
 ## How it fits together

@@ -1,4 +1,4 @@
-import { segmentKey, type Line, type MapDoc } from './types'
+import { isLoop, segmentKey, type Line, type MapDoc } from './types'
 
 /** The line itself, or the one it branches from. */
 export const mainId = (line: Line) => line.branchOf ?? line.id
@@ -7,6 +7,9 @@ export const mainId = (line: Line) => line.branchOf ?? line.id
 export const familyOf = (doc: MapDoc, line: Line) => doc.lines.filter(l => mainId(l) === mainId(line))
 
 const isEnd = ({ path }: Line, node: string) => path[0] === node || path[path.length - 1] === node
+
+/** Whether a line has no ends. A branch always has two: it leaves its line at one, even if it comes back to the same spot. */
+export const isClosed = (line: Line) => !line.branchOf && isLoop(line.path)
 
 /** Where a branch leaves its line, the part of the line that runs on there. */
 export function joins(doc: MapDoc, line: Line, node: string): Line | null {

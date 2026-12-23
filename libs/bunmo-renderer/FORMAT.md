@@ -1,0 +1,358 @@
+# The bunmofile format
+
+Version 0, a draft.
+
+> **This is a work in progress.** Any part of this document or the schema can still change, and the version stays 0 when that happens. You're welcome to try the format out, but expect to update your work later.
+
+A bunmofile describes a transit map: the stations, the lines that connect them, and what's around them. It says what is on the map and where, and leaves the drawing to an engine. [bunmo-renderer](README.md) is one engine, and anyone can write another.
+
+This document is the reference for the format. If bunmo behaves differently, one of the two has a bug.
+
+- To make files, by hand or with a script, read [Writing a file](#writing-a-file).
+- To make a program that opens them, read [Reading a file](#reading-a-file).
+- To make an engine, read [Drawing a map](#drawing-a-map).
+
+You can check the structure of a file with [`bunmofile.schema.json`](bunmofile.schema.json), a JSON Schema. It can't check everything, so the rest is listed under [Rules](#rules).
+
+Three words have a fixed meaning here:
+
+- **Must** is a requirement. Files and programs that break it won't work properly with others.
+- **Should** is a recommendation. Do something else only if you have a good reason.
+- **Can** is an option, or something that might happen.
+
+## The file
+
+- The content is JSON in UTF-8, with a single object at the top level.
+- The extension is `.bunmofile`. Older files end in `.json`, but have the same structure.
+
+Here is a small example, with two lines that share a station:
+
+```json
+{
+  "version": 0,
+  "name": "Two lines",
+  "nodes": {
+    "north": { "x": 0, "y": -300, "station": { "name": "North" } },
+    "middle": { "x": 0, "y": 0, "station": { "name": "Middle", "label": "ne" } },
+    "bend": { "x": 0, "y": 200 },
+    "south": { "x": 200, "y": 400, "station": { "name": "South\nGate" } },
+    "west": { "x": -300, "y": 0, "station": { "name": "West", "label": "w" } }
+  },
+  "lines": [
+    { "id": "a", "code": "A", "name": "Line A", "color": "#EE2733", "path": ["north", "middle", "bend", "south"] },
+    { "id": "b", "code": "B", "name": "Line B", "color": "#2A4FA5", "path": ["west", "middle"] }
+  ],
+  "links": []
+}
+```
+
+### Coordinates
+
+`x` increases to the right, and `y` increases **down** the page. Both must be between -1,000,000 and 1,000,000.
+
+The grid step is 50 units, and nodes should sit on the grid. Texts and icons can also use half steps.
+
+A unit has no physical size. [Measurements](#measurements) shows how wide a line is in units, which gives you a sense of scale.
+
+### IDs
+
+An ID is made of one or more of these characters: `A-Z a-z 0-9 _ -`. The only exception is `__proto__`, which isn't allowed.
+
+Each ID must be unique within its own list. Two lines can't have the same ID, for example, but a line and a text can.
+
+IDs only connect the parts of a single file, and a program can change them when it saves. If you need an ID for a station that never changes, use its `ref` field.
+
+### Segments
+
+A segment is the track between two neighboring nodes in a path. Its key is the two node IDs in ASCII order, with a `|` between them.
+
+For example, the segment between `middle` and `bend` has the key `bend|middle`. The key is the same whichever direction the line runs.
+
+## What a file contains
+
+Fields marked **required** must be in the file. Everything else is optional, and leaving a field out is the same as giving it the default value.
+
+### Map
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `version` | `0` | **required** | See [Versions](#versions). |
+| `name` | string | `"Untitled map"` | The name of the map. |
+| `nodes` | object | **required** | Each key is a node ID. Each value is a [node](#node). |
+| `lines` | list of [lines](#line) | **required** | Listed from bottom to top. |
+| `links` | list of [links](#link) | **required** | Connections between separate stations. |
+| `trackOrders` | object | `{}` | Each key is a segment key. Each value is a [track order](#track-order). |
+| `areas` | list of [areas](#area) | `[]` | Listed from bottom to top. |
+| `texts` | list of [texts](#text) | `[]` | Any text that isn't a station name. |
+| `icons` | list of [icons](#icon) | `[]` | Landmarks. |
+| `sheet` | [sheet](#sheet) | not shown | The title and the legend. |
+
+### Node
+
+A node is a point that lines run through. With a `station` field it's a station, and without one it's just a bend.
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x`, `y` | number | **required** | The position of the node. |
+| `id` | ID | the key in `nodes` | If you include it, it must match the key. |
+| `station` | [station](#station) | none | Makes this node a station. |
+
+### Station
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `name` | string | **required** | Use `\n` to start a new row. |
+| `label` | string | `"e"` | Where the name goes. The values are listed below. |
+| `pinned` | boolean | `true` | `true` means a person chose the `label` position. When it's `false`, an editor can move the name. |
+| `ref` | string | none | The ID of this station in the app that shows the map. The format itself doesn't use it. It can't be empty. |
+
+The values of `label` are:
+
+- `n`, `ne`, `e`, `se`, `s`, `sw`, `w` and `nw` put the name on that side of the station, with north at the top of the page.
+- `slant-n` starts the name just above the station, and slants it up to the right at 45 degrees.
+- `slant-s` slants the same way, but the name ends just below the station.
+
+A station doesn't have to be on a line.
+
+### Line
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `id` | ID | **required** | The ID of the line. |
+| `code` | string | **required** | A short code, such as `A` or `13E`. It can be empty. |
+| `name` | string | **required** | The name of the line. |
+| `color` | string | **required** | A `#` and six hex digits. |
+| `path` | list of node IDs | **required** | The nodes the line runs through, in order. There must be at least two. A loop ends with the same node it starts with. |
+| `type` | string | `"rail"` | `rail` or `brt` (bus rapid transit). |
+| `numbers` | object | `{}` | Each key is a node ID. Each value is the number this line gives that station. It's a string, so `"01"` keeps its zero. |
+| `skips` | list of node IDs | `[]` | Stations the line runs through without stopping. |
+| `badges` | string | `"both"` | Which ends of the line show its code: `both`, `start`, `end` or `none`. The start is the first node in `path`. |
+| `sections` | object | `{}` | Track that is `express`, or only `planned`. Each key is a segment key. |
+| `oneWay` | object | `{}` | Stations where the line stops in only one direction. Each key is a node ID. The value is `forward` for the direction of `path`, or `back` for the opposite one. |
+| `beside` | boolean | `false` | Whether to repeat the line's code beside the track. |
+| `besideText` | string | `""` | Text to write beside the track instead of the code. If it's empty, the code is used. |
+| `branchOf` | line ID | none | The main line, if this line is a branch. See [Branches](#branches). |
+
+#### Branches
+
+A line that splits has more than two ends, which a single path can't describe. In the file, it becomes several lines: one main line, and one more for each branch. Every branch names the main line in its `branchOf` field.
+
+A branch must follow these rules:
+
+- `branchOf` must point to a main line, never to another branch. If a branch splits off another branch, it still names the main line.
+- It must start or end on a node of the main line, or of another branch of that line.
+- It must contain only its own track, starting from the node where it splits off.
+- Its `code`, `color` and `type` must match the main line's.
+
+To passengers, the main line and its branches are one line. A legend should list them once, for example.
+
+### Link
+
+A link connects two separate stations. It shows that passengers can change between them without going outside.
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `id` | ID | **required** | The ID of the link. |
+| `a`, `b` | node ID | **required** | The two stations, which must be different. |
+
+### Track order
+
+Where several lines share a segment, a track order says how they're arranged side by side. Without one, the engine decides.
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `order` | list of line IDs | **required** | The lines from left to right, looking from the first node in the segment key towards the second. |
+| `anchor` | line ID | **required** | The line that stays on the grid. The others are placed beside it. |
+
+So when you're looking up the page, the lines on the left have smaller `x` values. When you're looking to the right, they have smaller `y` values.
+
+A track order can be out of step with the lines that are really on the segment. In that case:
+
+- Lines missing from `order` go after the ones that are listed.
+- IDs in `order` that aren't on the segment are ignored.
+- If `anchor` isn't on the segment, the leftmost line stays on the grid instead.
+
+A track order applies to the whole stretch of connected segments that the same lines share. An editor should write it on every segment of that stretch, and reverse `order` wherever a segment's key points the other way.
+
+### Area
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `id` | ID | **required** | The ID of the area. |
+| `kind` | string | **required** | `water`, `park`, `land`, `river` or `connection`. |
+| `points` | list of `{ x, y }` | **required** | The corners in order, at least three. Don't repeat the first one at the end. |
+| `width` | number, minimum 1 | `40` | The width of a `river`. Other areas ignore it. |
+
+A `river` works differently: its points run along the middle of the water, and two are enough.
+
+A `connection` area marks a place where passengers change by leaving one station and walking to another.
+
+### Text
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `id` | ID | **required** | The ID of the text. |
+| `x`, `y` | number | **required** | The center of the text. |
+| `text` | string | **required** | Use `\n` to start a new row. |
+| `style` | string | `"place"` | `district`, `water`, `place` or `note`. |
+| `turn` | number | `0` | How far the text is turned, in degrees: `0`, `45` or `90`. It rises towards the right. |
+
+### Icon
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `id` | ID | **required** | The ID of the icon. |
+| `x`, `y` | number | **required** | The center of the icon. |
+| `icon` | string | **required** | The picture. The values are listed below. |
+
+The values of `icon` are: `bus`, `train`, `airport`, `ferry`, `stadium`, `park`, `museum`, `monument`, `hospital`, `university`, `shopping` and `zoo`.
+
+### Sheet
+
+The sheet adds a title above the map and a legend below it.
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `shown` | boolean | `false` | Whether the map has a sheet. |
+| `title` | string | `""` | The title. If it's empty, the map's `name` is used. |
+| `subtitle` | string | `""` | A smaller line under the title. |
+
+## Writing a file
+
+A file is **tidy** when it passes the schema and follows the rules below. The bunmo editor only writes tidy files, and other programs should do the same.
+
+### Rules
+
+1. Every ID that the file refers to must exist in it.
+2. Two nodes must not share a position.
+3. Every segment must be horizontal, vertical or at exactly 45 degrees. To go in any other direction, add a bend.
+4. If a segment passes over a node, that node must be in the path. If it's a station where the line doesn't stop, add it to `skips` too.
+5. The same node must not appear twice in a row in a path.
+6. Every bend must have a purpose: a line ends there, turns there, or changes section there.
+7. `numbers`, `skips` and `oneWay` must only refer to stations on their own line, and `sections` only to segments of that line.
+8. Two stations must not have more than one link between them.
+9. Every branch must follow the rules in [Branches](#branches).
+
+Rule 4 is the one that lets lines share track. An engine only draws two lines side by side if their paths go through the same nodes.
+
+If you're writing a script, you don't have to handle all of this yourself. When bunmo opens a file that isn't tidy, it cleans up the track:
+
+- Segments at other angles get a bend.
+- Nodes in the same position become one.
+- Nodes that a segment passes over are added to the path.
+
+Other programs can refuse the file instead, so tidy files are still the safer choice.
+
+### Your own data
+
+If you have more data about a station, the best place for it is a separate file, matched up through `ref`.
+
+If it has to be in the bunmofile, start your keys with `x-`. The format will never use names that start that way.
+
+**Caution:** programs can drop keys they don't recognize when they save a file. The bunmo editor does.
+
+## Reading a file
+
+A program that reads bunmofiles must do the following:
+
+- **Refuse a `version` it doesn't know.** If the number is higher than the ones it knows, it should tell the user that the file is from a newer version.
+- **Refuse a file if a required field is missing or wrong.** Showing part of a map as if it were all of it could mislead someone.
+- **Ignore keys it doesn't know.**
+- **Use the default** for any optional field that was left out.
+- **Tidy or refuse a file that isn't tidy.** Drawn as it is, its track can come out crooked or overlapping.
+
+If an optional field has a value that isn't allowed, the program should fall back to the default. An unknown `kind` or `icon` has no default to fall back to, so it counts as a wrong required field.
+
+**Warning:** strings can contain anything, including HTML. Always escape them before putting them in HTML or SVG.
+
+A program doesn't have to support everything, and can still open a file with features it can't show, such as one-way stops. But if it also saves files, it must keep the data it couldn't show.
+
+## Drawing a map
+
+Two engines can draw the same file a little differently, as long as both maps tell passengers the same thing.
+
+### What must be the same
+
+- Lines that share a segment are drawn side by side, never on top of each other. If there's a track order, they follow it.
+- Among lines of the same type, later ones in `lines` go above earlier ones. Where two lines cross, the upper one is unbroken.
+- A line has a marker at every station where it stops. It has none where it runs through, so passengers can tell the difference.
+- A branch visibly joins its line, and the two share one marker there.
+- `planned` track looks different from track in service, and so do stations that only have planned track.
+- `express` track looks different from ordinary track.
+- One-way stops on `brt` lines show their direction. On `rail` lines, this is optional.
+- A link is drawn between its two stations, and looks different from a `connection` area.
+- Stations where no line stops are still shown.
+- Station names go where `label` says, whether or not they're `pinned`.
+
+### What an engine can choose
+
+- How to arrange lines that share a segment without a track order
+- Where the badges go
+- Where the codes beside the track go
+- How sharply bends are rounded
+- The fonts
+- Every color except the lines' own
+- The design of the sheet
+
+### Drawing order
+
+This is the order bunmo draws in, from bottom to top:
+
+1. Areas, with the `connection` ones last
+2. Texts in the `district` and `water` styles
+3. Planned track, then planned stations
+4. `brt` lines, then `rail` lines
+5. Links
+6. Stations
+7. Station names, badges, and codes beside the track
+8. Texts in the `place` and `note` styles
+9. Icons
+10. The sheet
+
+Every line has a white outline under its color, so it leaves a small gap in the lines it crosses over. A line and its branches are drawn together, so they don't cut into each other.
+
+### Measurements
+
+If you want your engine to look like bunmo, these are the values to use. They're all in map units.
+
+| Item | `rail` | `brt` |
+| --- | --- | --- |
+| Width of a line | 25 | 15 |
+| Width of a line and its white outline | 34 | 20 |
+| Distance between the centers of two adjacent lines | 40 | 22.5 |
+| Radius of a bend | 110 | 55 |
+| Diameter of a station marker | 44 | 26.8 |
+| Diameter of the white part of the marker | 36 | 17.8 |
+| Text size of a station name | 50 | 39 |
+| Distance between the rows of a station name | 46 | 36 |
+
+- **Mixed types:** a `rail` line and a `brt` line next to each other are 31.25 apart.
+- **Bends:** neighboring lines curve around the same center, so the space between them stays even. The radius shrinks where the track is too short for it.
+- **Links:** 27 wide, in `#1B1B1B`.
+- **Planned track:** dashes of 40 with gaps of 10, in the line's color at 18% on white.
+- **Express track:** a dashed white line down the middle of the track, 4 wide, with dashes and gaps of 11.5.
+- **Station numbers on `rail` lines:** the marker shows the line's code, with the station's number under it.
+- **Station numbers on `brt` lines:** the marker is an empty ring, and the code and number go before the name, as in "1-10 Tosari".
+- **One-way stops:** a triangle that points in the direction where the line stops.
+- **Fonts:** PT Sans, with PT Sans Narrow for station names.
+- **Areas:** `#C2C6D5` for water and rivers, `#F2FAE8` for parks and `#F6F7F5` for land.
+
+Everything else is in [`src/scene/style.ts`](src/scene/style.ts).
+
+**Caution:** the format is free for anyone to use, but the look isn't bunmo's to give away. These measurements come from FDTJ's integration map, so please talk to them before you publish an engine that copies it.
+
+## Versions
+
+`version` is a whole number, and it stays at `0` until the format is settled. Until then, two version 0 files can follow different drafts, so an older one might not open in a later bunmo.
+
+Version 1 will be the first one that stays put. From then on, the number goes up whenever an older program would show the map wrong or lose data from it. For example:
+
+- A field is removed or renamed, or its meaning changes.
+- A new required field is added.
+- A list of allowed values gets a new one, such as another icon or line type.
+
+The number stays the same when a new field is optional and older programs can safely ignore it.
+
+Newer versions of bunmo will keep opening every file from version 1 on. Programs should write the newest version they know.
+
+bunmo's earliest files say version 1 or 2, because they're older than this document. For now, bunmo still opens them and saves them as version 0. Other programs don't have to.
