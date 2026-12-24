@@ -11,19 +11,17 @@ import {
 import { type ArchiveStore, createR2Store, sha256File } from './r2.ts'
 
 /*
- * Nightly checkpoint: every complete WIB day's hourly gz files become one
- * `snap-YYYYMMDD.ndjson.zst`, which is uploaded to R2 and verified there
- * before anything local is deleted.
+ * Nightly checkpoint: merges each complete WIB day's hourly gz files into one
+ * `snap-YYYYMMDD.ndjson.zst`, uploads it to R2, and verifies size and sha256
+ * before deleting local files.
  *
- * Why recompress: the collector gzips each line on its own (crash-safe
- * appends), so gzip never sees that consecutive snapshots are near-identical.
- * zstd with a long window does — measured on 2026-09-29 15:00 WIB: 14.9MB of
- * gz -> 1.48MB of zstd -19 --long=27, ~10x smaller.
+ * The collector gzips each line individually for crash-safe appends, so gzip
+ * cannot compress across consecutive snapshots. zstd with a long window can
+ * (measured 2026-09-29 15:00 WIB: 14.9MB gz -> 1.48MB zstd -19 --long=27).
  *
- * Every step is safe to re-run. An archive is only "done" once its
- * `.uploaded` marker exists, which is written after R2 returns the right size
- * and sha256. A failure at any point leaves the local files in place, and the
- * next run picks the day up again.
+ * All steps are idempotent. A day is complete only after its `.uploaded` marker
+ * is written following R2 verification; failures leave local files in place for
+ * the next run.
  */
 
 const ZSTD_ARGS = ['-19', '--long=27', '-T1', '-q']
@@ -145,8 +143,8 @@ export async function runCheckpoint(
           continue
         }
         if (compressed.zcatError) {
-          // Moved now, not after upload, so a retry of a failed upload can't
-          // mistake them for ordinary leftovers and delete the only full copy.
+          // Move now instead of after upload so an upload retry cannot treat
+          // these as leftovers and delete the only full copy.
           const quarantine = path.join(config.dataDir, QUARANTINE_DIR)
           fs.mkdirSync(quarantine, { recursive: true })
           for (const f of hours) fs.renameSync(path.join(config.dataDir, f), path.join(quarantine, f))

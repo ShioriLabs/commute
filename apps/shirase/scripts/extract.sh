@@ -8,7 +8,7 @@
 #
 # Output: data/jabodetabek-<build>.pmtiles. The build date IS the tileset's
 # version: shirase serves it as /jabodetabek-<build>/{z}/{x}/{y}.mvt, and a
-# refresh is a new name rather than an overwrite (see src/app.ts).
+# refresh is a new name instead of an overwrite (see src/app.ts).
 #
 # Daily builds are deleted after a while, so pin BUILD only for a re-run of a
 # recent one; the default asks build-metadata.protomaps.dev for the newest.

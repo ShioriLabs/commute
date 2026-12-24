@@ -62,8 +62,8 @@ describe('buildTripIndex', () => {
   })
 
   /*
-   * Dropping rather than throwing is the point: this input is generated, and one
-   * malformed pattern must not take the whole graph down at isolate start.
+   * Drop malformed generated input instead of throwing so one bad pattern
+   * cannot take the graph down at isolate start.
    */
   describe('rejecting input it cannot scan', () => {
     it('drops a pattern with fewer than two stops', () => {

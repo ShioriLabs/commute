@@ -6,8 +6,7 @@ import { SITE_DESCRIPTION } from '~/lib/build-mode'
 export function meta() {
   return [
     { title: 'Cari Stasiun - Commute' },
-    { name: 'description', content: SITE_DESCRIPTION },
-    { name: 'theme-color', content: '#FFFFFF' }
+    { name: 'description', content: SITE_DESCRIPTION }
   ]
 }
 
@@ -32,5 +31,5 @@ export default function SearchPage() {
       )}
     />
   )
-  return pane ? content : <main className="h-dvh bg-white">{content}</main>
+  return pane ? content : <main className="h-dvh bg-ground">{content}</main>
 }

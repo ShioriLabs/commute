@@ -48,7 +48,7 @@ describe('findRoute', () => {
   })
 
   it('stays on one line when two overlapping lines share a trunk (continuity bias)', () => {
-    // Lines P and Q both serve the exact same A-B-C-D trunk at equal distance —
+    // Lines P and Q both serve the exact same A-B-C-D trunk at equal distance:
     // the shape that made TJ 13/13E ping-pong. Without the mid-ride line-change
     // bias, Dijkstra could alternate P/Q hop by hop; with it, one line wins and
     // the whole ride is a single leg.
@@ -71,7 +71,7 @@ describe('findRoute', () => {
     ]
     const walkTransfer = [{ fromStationId: 'TJ-WALKA', toStationId: 'TJ-WALKB', distance: 300 }]
     // Multi-transfer option: five separate lines, shorter in raw meters (8950m)
-    // but four mid-ride line changes — real-world worse despite the shorter tape
+    // but four mid-ride line changes, worse in practice despite the shorter tape
     // measure, same shape as Kuningan Madya -> Tanjung Duren Arah Barat.
     const multiTransfer = [
       ...edge('P', 'TJ-ORIGIN', 'TJ-P1', 1800),
@@ -107,8 +107,8 @@ const oneWay = (lineCode: string, from: string, to: string, distance = 1000) =>
   ({ lineCode, fromStationId: from, toStationId: to, distance })
 
 describe('findRoute — asymmetric corridors (directed ride edges)', () => {
-  // TJ Koridor 1 shape in miniature. Forward (Blok M-bound): A→K→B→D, where K is
-  // an outbound-only stop. Reverse (Kota-bound): D→B→S→A, where S is a
+  // TJ Koridor 1 shape in miniature. Forward (Blok M-bound): A->K->B->D, where K is
+  // an outbound-only stop. Reverse (Kota-bound): D->B->S->A, where S is a
   // reverse-only stop. The two directions share A/B/D but each has a unique stop.
   const fwd = [oneWay('1', 'TJ-A', 'TJ-K'), oneWay('1', 'TJ-K', 'TJ-B'), oneWay('1', 'TJ-B', 'TJ-D')]
   const rev = [oneWay('1', 'TJ-D', 'TJ-B'), oneWay('1', 'TJ-B', 'TJ-S'), oneWay('1', 'TJ-S', 'TJ-A')]

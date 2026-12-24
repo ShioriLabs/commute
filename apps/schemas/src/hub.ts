@@ -24,8 +24,8 @@ export const HubSchema = v.pipe(
       v.array(LineKeySchema),
       v.description('Semua lin yang bisa dinaiki dari sini, sudah digabung dari seluruh stasiun anggotanya.')
     ),
-    // References rather than embedded stations: the full objects were most of
-    // this payload, and each member's own endpoint is one hop away.
+    // References instead of full station objects to keep the payload small;
+    // fetch individual stations via their own endpoint.
     members: v.pipe(
       v.array(StationRefSchema),
       v.description('Stasiun-stasiun yang ada di dalamnya, urut sesuai tampilan.')

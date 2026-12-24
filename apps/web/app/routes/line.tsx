@@ -31,8 +31,7 @@ const swrConfig = {
 // Google indexed the generic site description. See station.tsx.
 export function meta({ params }: Route.MetaArgs) {
   return [
-    { title: linePageTitle(params.operator, params.lineCode, null) },
-    { name: 'theme-color', content: '#FFFFFF' }
+    { title: linePageTitle(params.operator, params.lineCode, null) }
   ]
 }
 
@@ -54,7 +53,7 @@ export default function LinePage({ params }: Route.ComponentProps) {
   const handleBackButton = usePageClose('/')
 
   return (
-    <main className="bg-white w-full min-h-screen">
+    <main className="bg-ground w-full min-h-screen">
       {detail && <meta name="description" content={linePageDescription(detail.line.name, detail.operator.name, detail.segments.reduce((n, s) => n + s.stations.length, 0))} />}
       <PageHeader
         tints={detail ? [detail.line.colorCode] : []}

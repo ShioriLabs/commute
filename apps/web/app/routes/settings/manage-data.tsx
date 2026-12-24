@@ -1,15 +1,15 @@
 import { useState, useEffect, useCallback } from 'react'
-import { createStore, get, keys as getAllKeys, clear } from 'idb-keyval'
+import { get, keys as getAllKeys, clear } from 'idb-keyval'
 import { useMemo } from 'react'
 import { TrashIcon } from '@phosphor-icons/react'
 import { clearRecentRoutes, clearRecents, readRecentRoutes, readRecents } from 'utils/recents'
+import { cacheStore } from '~/lib/idb-cache-provider'
 import BackTitlePage from '~/components/back-title-page'
 import PageMain from '../../components/page-main'
 
 export function meta() {
   return [
-    { title: 'Atur Data - Commute' },
-    { name: 'theme-color', content: '#FFFFFF' }
+    { title: 'Atur Data - Commute' }
   ]
 }
 
@@ -46,7 +46,7 @@ function DataEntryItem({ title, subtitle, onClearButtonClick, showClearButton = 
 }
 
 async function getSWRCacheSize() {
-  const store = createStore('swr-db', 'cache-store')
+  const store = cacheStore()
   const keys = await getAllKeys(store)
   const entries = await Promise.all(keys.map(key => get(key, store)))
 
@@ -60,7 +60,7 @@ async function getSWRCacheSize() {
 }
 
 async function clearSWRCache() {
-  const store = createStore('swr-db', 'cache-store')
+  const store = cacheStore()
   await clear(store)
 }
 
@@ -128,10 +128,10 @@ export default function ManageDataSettingsPage() {
   }, [setCacheSize])
 
   return (
-    <PageMain className="bg-white w-full min-h-screen pb-8">
+    <PageMain className="bg-ground w-full min-h-screen pb-8">
       <BackTitlePage title="Atur Data" onBack={() => history.back()}>
         <div className="max-w-3xl mx-auto">
-          <ul className="mx-4 rounded-2xl bg-stone-100 divide-y divide-white overflow-hidden">
+          <ul className="mx-4 rounded-2xl bg-stone-100 divide-y divide-gap overflow-hidden">
             <DataEntryItem
               title="Riwayat Pencarian"
               subtitle={recentlySearchedCount > 0 ? `${recentlySearchedCount} item` : 'Riwayat pencarian kosong'}

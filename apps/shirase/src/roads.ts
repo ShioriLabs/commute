@@ -118,8 +118,8 @@ function footbridgeLayers(palette: Palette): LayerSpecification[] {
  *   - Wider main roads (ROAD_WIDTH; a casing's gap grows with its road), so
  *     arterials and toll roads carry the picture, as in Apple's city view,
  *     and the jump to true widths at the baked handover is smaller.
- *   - Colours: city (z11) → the flavor's road colour (z14, held until a zoom
- *     before NEAR_FROM_ZOOM) → the baked surfaces' close-up colour, so the
+ *   - Colours: city (z11) -> the flavor's road colour (z14, held until a zoom
+ *     before NEAR_FROM_ZOOM) -> the baked surfaces' close-up colour, so the
  *     surfaces take over in the colour the roads already have.
  */
 export const CASINGS_FROM = 14

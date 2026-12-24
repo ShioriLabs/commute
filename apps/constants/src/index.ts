@@ -1109,3 +1109,5 @@ export interface ThroughRunning {
 export const THROUGH_RUNNING: Record<string, ThroughRunning> = {
   'KCI:C': { station: 'KPB', prefixes: ['55', '60'], showAt: ['AK', 'RJW'] }
 }
+
+export * from './honeypot'

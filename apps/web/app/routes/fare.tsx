@@ -9,8 +9,7 @@ import { FARE_PAGE_DESCRIPTION, FARE_PAGE_TITLE } from '~/lib/page-titles'
 export function meta() {
   return [
     { title: FARE_PAGE_TITLE },
-    { name: 'description', content: FARE_PAGE_DESCRIPTION },
-    { name: 'theme-color', content: '#FFFFFF' }
+    { name: 'description', content: FARE_PAGE_DESCRIPTION }
   ]
 }
 
@@ -27,7 +26,7 @@ export default function FarePage() {
   }
 
   return (
-    <main>
+    <main data-ground>
       <Dialog open onClose={dismiss}>
         <DialogPanel
           transition

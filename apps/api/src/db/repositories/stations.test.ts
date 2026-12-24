@@ -82,7 +82,7 @@ describe('StationRepository.getAll (row mapping)', () => {
     ])
     const result = await repo().getAll()
     expect(result).toHaveLength(1)
-    expect(result[0].id).toBe('KCI-BOO')
+    expect(result[0]!.id).toBe('KCI-BOO')
   })
 
   it('ignores NUL and unknown line codes; empty amenities when null', async () => {
@@ -104,7 +104,7 @@ describe('StationRepository.getAllByOperator (row mapping)', () => {
     expect(result).toHaveLength(1)
     expect(result[0]?.operator).toBe('KCI')
     expect(result[0]?.lines).toEqual(['KCI:C'])
-    expect(result[0].amenities).toEqual([{ type: 'LIFT' }])
+    expect(result[0]!.amenities).toEqual([{ type: 'LIFT' }])
   })
 
   it('skips rows whose operator is unresolvable', async () => {

@@ -5,8 +5,7 @@ import { readDismissContext, resolveDismiss } from '~/lib/sheet-route-dismiss'
 
 export function meta() {
   return [
-    { title: 'Pengaturan - Commute' },
-    { name: 'theme-color', content: '#FFFFFF' }
+    { title: 'Pengaturan - Commute' }
   ]
 }
 
@@ -20,7 +19,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <main>
+    <main data-ground>
       <Dialog open onClose={dismiss} aria-label="Pengaturan">
         <DialogPanel
           transition

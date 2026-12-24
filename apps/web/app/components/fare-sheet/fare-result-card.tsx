@@ -1,4 +1,4 @@
-import type { FareJourneyDeparture, FareJourney, FareJourneyLabel, FareResult, FareResultRideLeg, FareResultTransferLeg, TripResult } from '@commute/schemas'
+import type { FareJourneyDeparture, FareJourney, FareJourneyLabel, FareResultRideLeg, FareResultTransferLeg, TripResult } from '@commute/schemas'
 import { OPERATORS, type Operator } from '@commute/constants'
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from 'react'
 import { ArmchairIcon, ArrowRightIcon, CaretLeftIcon, CaretRightIcon, CoinsIcon, LightningIcon, MoonIcon, PersonSimpleWalkIcon } from '@phosphor-icons/react'
@@ -7,7 +7,7 @@ import { formatClock, formatDuration, formatKm, formatRupiah } from 'utils/forma
 import TransferIcon from '~/components/transfer-icon'
 import { useClock } from '~/hooks/clock'
 import { JOURNEY_LABELS } from './journey-labels'
-import { estimatedDurationOf, journeysOf, sortJourneyLabels } from './journeys'
+import { estimatedDurationOf, sortJourneyLabels } from './journeys'
 import { resolveTimedLegs, retimeJourney, type TimedLeg } from './leg-departures'
 import { useJourneyPager } from './journey-pager'
 import { JourneyCards, JourneySummary } from './journey-cards'
@@ -25,7 +25,7 @@ const LABEL_TOKENS: Record<FareJourneyLabel, { icon: ReactNode, bg: string }> = 
   LEAST_WALKING: { icon: <PersonSimpleWalkIcon weight="fill" />, bg: 'bg-sky-500' },
   SHORTEST_WAIT: { icon: <LightningIcon weight="fill" />, bg: 'bg-violet-500' }
 }
-const LAST_TRAIN_TOKEN = { icon: <MoonIcon weight="fill" />, bg: 'bg-amber-700', name: 'Kereta terakhir' }
+const LAST_TRAIN_TOKEN = { icon: <MoonIcon weight="fill" />, bg: 'bg-[oklch(55.5%_0.163_48.998)]', name: 'Kereta terakhir' }
 
 function Token({ icon, bg, name, small = false }: { icon: ReactNode, bg: string, name?: string, small?: boolean }) {
   return (
@@ -149,7 +149,7 @@ export function JourneyOptionRow({ journey, onSelect, departures }: {
         ? <p className="mt-1 text-sm font-semibold text-slate-600 truncate">{`${later.length ? `berikutnya ${later.join(', ')} ` : ''}dari ${from}`}</p>
         : null}
       <div className="mt-2 flex items-center gap-2">
-        <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 text-white px-2 py-0.5 text-[11px] font-bold">
+        <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 text-ground px-2 py-0.5 text-[11px] font-bold">
           {/* White badge on the dark chip: the arrows take the chip's colour. */}
           <TransferIcon className="w-3 h-3" arrowsClassName="text-slate-800" />
           {journey.transferCount === 0 ? 'Langsung' : `${journey.transferCount}× pindah`}
@@ -310,7 +310,7 @@ export default function FareResultCard({
   onSelectIndex,
   openOnDetail = false
 }: {
-  result: FareResult | TripResult
+  result: TripResult
   /*
    * Which option is open, lifted.
    *
@@ -335,11 +335,8 @@ export default function FareResultCard({
    * non-dominated journey gets one card, and the engine already declines to
    * label a lone journey — a badge is a comparison, and "paling murah" means
    * nothing beside no alternative. So the list needs no trimming here.
-   *
-   * A `/fares`-shaped body served from a warm cache also lands as one, promoted
-   * by journeysOf. See there for why that path outlives the endpoint switch.
    */
-  const journeys = useMemo(() => journeysOf(result), [result])
+  const journeys = result.journeys
 
   /*
    * The uncontrolled half. Declared unconditionally — hooks cannot be skipped —

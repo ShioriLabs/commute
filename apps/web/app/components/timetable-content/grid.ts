@@ -140,11 +140,13 @@ export interface DestinationMarks {
   marks: Map<string, string>
 }
 
-// Most frequent destination goes unmarked; the rest get a short letter mark.
-export function destinationMarks(rows: DepartureRow[]): DestinationMarks {
+// The destination the heading names goes unmarked, else the most frequent; the rest get a short letter mark.
+export function destinationMarks(rows: DepartureRow[], directionName = ''): DestinationMarks {
+  // A " via X" suffix names a waypoint, not a destination.
+  const named = new Set(directionName.split(' via ')[0].split(/, | & /))
   const counts = new Map<string, number>()
   for (const row of rows) counts.set(row.boundFor, (counts.get(row.boundFor) ?? 0) + 1)
-  const ordered = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  const ordered = [...counts.entries()].sort((a, b) => Number(named.has(b[0])) - Number(named.has(a[0])) || b[1] - a[1] || a[0].localeCompare(b[0]))
   const marks = new Map<string, string>()
   const used = new Set<string>()
   for (const [name] of ordered.slice(1)) {

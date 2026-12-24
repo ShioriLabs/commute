@@ -60,7 +60,7 @@ export default function MapSearchSuggestions({ onSelect, fallback }: { onSelect:
                     type="button"
                     onClick={() => onSelect(idOf(station))}
                     className="w-full h-20 rounded-xl p-2.5 flex flex-col justify-between text-left cursor-pointer transition-transform duration-150 ease-out active:scale-[0.97]"
-                    style={{ backgroundColor: lines[0] ? getTintFromColor(lines[0].colorCode, 0.15, 'light') : 'var(--color-stone-100)' }}
+                    style={{ backgroundColor: lines[0] ? getTintFromColor(lines[0].colorCode, 0.15) : 'var(--color-stone-100)' }}
                   >
                     {/* A long sponsor on its own small line, like everywhere else; the name gets one line then. */}
                     {(() => {

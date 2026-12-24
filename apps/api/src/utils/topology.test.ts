@@ -77,10 +77,10 @@ describe('buildLineDetail', () => {
 
     expect(detail.operator).toEqual({ code: 'KCI', name: 'Commuter Line' })
     expect(detail.segments).toHaveLength(1)
-    const trunk = detail.segments[0]
+    const trunk = detail.segments[0]!
     expect(trunk.kind).toBe('TRUNK')
     expect(trunk.stations.map(s => s.code)).toEqual(['AAA', 'BBB'])
-    expect(trunk.stations[0].stationNumber).toBe('C1')
+    expect(trunk.stations[0]!.stationNumber).toBe('C1')
   })
 
   it('uses the display name the repository resolved', () => {
@@ -98,7 +98,7 @@ describe('buildLineDetail', () => {
         station('BBB', { name: 'raw-b' })
       )
     )
-    const [a, b] = detail.segments[0].stations
+    const [a, b] = detail.segments[0]!.stations
     expect(a?.name).toBe('Pretty A')
     expect(b?.name).toBe('raw-b')
   })
@@ -116,7 +116,7 @@ describe('buildLineDetail', () => {
       mapOf(station('AAA'), station('BBB')),
       new Map([['KCI-AAA', ['MRTJ:M', 'TJ:1']]])
     )
-    const [a, b] = detail.segments[0].stations
+    const [a, b] = detail.segments[0]!.stations
     expect(a?.transferLines).toEqual(['MRTJ:M', 'TJ:1'])
     expect(a?.isInterchange).toBe(false)
     expect(b?.transferLines).toEqual([])
@@ -171,8 +171,8 @@ describe('buildLineDetail', () => {
       OPERATORS.KCI,
       mapOf(station('AAA'), station('END'), station('CON'), station('RMP'))
     )
-    expect(detail.segments[1].kind).toBe('CONTINUATION')
-    expect(detail.segments[2].kind).toBe('RAMP')
+    expect(detail.segments[1]!.kind).toBe('CONTINUATION')
+    expect(detail.segments[2]!.kind).toBe('RAMP')
   })
 
   it('classifies a non-trunk-end branch as RAMP', () => {
@@ -188,7 +188,7 @@ describe('buildLineDetail', () => {
       OPERATORS.KCI,
       mapOf(station('AAA'), station('MID'), station('END'), station('RMP'))
     )
-    expect(detail.segments[1].kind).toBe('RAMP')
+    expect(detail.segments[1]!.kind).toBe('RAMP')
   })
 
   it('skips stations missing from the map and warns', () => {
@@ -199,7 +199,7 @@ describe('buildLineDetail', () => {
       path: [{ station: 'AAA', pos: 'C1' }, { station: 'GONE', pos: 'C2' }]
     }
     const detail = buildLineDetail(topo, LINE_C, OPERATORS.KCI, mapOf(station('AAA')))
-    expect(detail.segments[0].stations.map(s => s.code)).toEqual(['AAA'])
+    expect(detail.segments[0]!.stations.map(s => s.code)).toEqual(['AAA'])
     expect(warn).toHaveBeenCalledOnce()
     warn.mockRestore()
   })
@@ -212,7 +212,7 @@ describe('buildLineDetail', () => {
       path: [{ station: 'AAA', pos: 'C1' }, { station: 'BBB', pos: 'C2' }]
     }
     const detail = buildLineDetail(topo, LINE_C, OPERATORS.KCI, new Map())
-    expect(detail.segments[0].stations).toEqual([])
+    expect(detail.segments[0]!.stations).toEqual([])
     expect(warn).toHaveBeenCalledTimes(2)
     warn.mockRestore()
   })

@@ -4,17 +4,16 @@ import PageMain from '../../../components/page-main'
 
 export function meta() {
   return [
-    { title: 'Atribusi Aset Kreatif - Commute' },
-    { name: 'theme-color', content: '#FFFFFF' }
+    { title: 'Atribusi Aset Kreatif - Commute' }
   ]
 }
 
 export default function CreativeAssetsAttributionsSettingsPage() {
   return (
     <PageMain className="overflow-x-clip">
-      <article className="bg-white w-full min-h-screen pb-8">
+      <article className="bg-ground w-full min-h-screen pb-8">
         <BackTitlePage title="Atribusi Aset Kreatif" onBack={() => history.back()}>
-          <div className="mt-8 px-8 text-sm max-w-3xl mx-auto">
+          <div className="mt-8 px-8 text-sm wrap-break-word max-w-3xl mx-auto">
             <p>
               <b>Commute</b> menggunakan aset-aset kreatif berikut untuk memberikan sentuhan ajaib dari sisi visual. Kami berterima kasih kepada para kreator yang telah menyediakan aset-aset ini secara terbuka untuk digunakan oleh publik.
             </p><br />

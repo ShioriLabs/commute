@@ -1,7 +1,19 @@
 User-agent: *
 Allow: /
 Disallow: /settings/saved-stations
+Disallow: /settings/appearance
 Disallow: /settings/manage-data
 Disallow: /settings/installation
+Disallow: /wp-admin
+Disallow: /wp-login.php
+Disallow: /wp-content/
+Disallow: /wp-includes/
+Disallow: /xmlrpc.php
+Disallow: /phpmyadmin
+Disallow: /admin
+Disallow: /administrator
+Disallow: /.env
+Disallow: /.git/
+Disallow: /.aws/
 
 Sitemap: https://commute.shiorilabs.id/sitemap.xml

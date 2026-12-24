@@ -52,7 +52,7 @@ export function optionNote(option: LegOption): { text: string, tight: boolean } 
 function toneOf(selected: boolean, color: string): { className: string, style?: CSSProperties } {
   if (!selected) return { className: 'bg-stone-100 text-slate-900' }
   const onLight = getForegroundColor(color) === 'LIGHT'
-  return { className: onLight ? 'text-white' : 'text-slate-900', style: { backgroundColor: color } }
+  return { className: onLight ? 'text-white' : 'text-ink', style: { backgroundColor: color } }
 }
 
 /*

@@ -1,4 +1,4 @@
-import type { FareResult, TripResult } from '@commute/schemas'
+import type { TripResult } from '@commute/schemas'
 import type { StandardResponse } from '@schema/response'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useSWR from 'swr'
@@ -56,16 +56,7 @@ export interface FareQueryOptions {
   syncDocumentTitle?: boolean
 }
 
-/*
- * Still a union, though only `/_internal/trips` is ever asked.
- *
- * `FareResult` is the wire shape of a body cached before the app stopped
- * calling `/fares` — the API's KV holds one for 20 hours, SWR persists them to
- * IndexedDB and the service worker caches them too — so a live answer is a
- * TripResult while a warm one may not be. `journeysOf` is what flattens the
- * difference; see there.
- */
-export interface FareQuery<TResult = FareResult | TripResult> {
+export interface FareQuery {
   origin: PickableStation | null
   destination: PickableStation | null
   /*
@@ -100,9 +91,7 @@ export interface FareQuery<TResult = FareResult | TripResult> {
   pickableStations: PickableStation[]
   criteria: FareCriteria
   setCriteria: (criteria: FareCriteria) => void
-  /* Either shape: `/fares` answers with one route, `/_internal/trips` with
-   * several. FareResultCard normalises the two via journeysOf. */
-  fare: StandardResponse<TResult> | undefined
+  fare: StandardResponse<TripResult> | undefined
   error: unknown
   isLoading: boolean
 }
@@ -335,7 +324,7 @@ export function useFareQuery({
   const keyToId = controlled ? controlledPair?.toId ?? null : destination?.id ?? null
   const fareUrl = criteriaReady ? tripApiUrl(keyFromId, keyToId, criteria) : null
   const { data: fare, error, isLoading }
-    = useSWR<StandardResponse<FareResult | TripResult>>(fareUrl, fetcher, FARE_SWR_CONFIG)
+    = useSWR<StandardResponse<TripResult>>(fareUrl, fetcher, FARE_SWR_CONFIG)
 
   // A pair becomes a recent once it has actually answered, not on every pick:
   // a half-made selection or a failed lookup is not a trip worth offering back.

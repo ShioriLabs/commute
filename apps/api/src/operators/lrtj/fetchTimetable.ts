@@ -26,17 +26,17 @@ const SYNTHETIC_KA_BASE = 2000
 
 // The API's opaque ids -> our codes (timetables/README.md).
 export const STATION_IDS: Record<string, string> = {
-  O6PpoaxXR8: 'PGD',
+  'O6PpoaxXR8': 'PGD',
   '63zpjAqWLe': 'BVU',
-  Kre96Z9B5D: 'BVS',
-  oJQxvy93rY: 'PUM',
-  KAVp3P97ry: 'EQS',
-  RnAx41q5G1: 'VEL',
-  LPDxKkxBor: 'RWM',
-  lZQpDA9kyK: 'PKA',
-  zXl98Mx2Mk: 'KYM',
-  Jj59kaqwnO: 'MAT',
-  DBN9nAp5nJ: 'MGI'
+  'Kre96Z9B5D': 'BVS',
+  'oJQxvy93rY': 'PUM',
+  'KAVp3P97ry': 'EQS',
+  'RnAx41q5G1': 'VEL',
+  'LPDxKkxBor': 'RWM',
+  'lZQpDA9kyK': 'PKA',
+  'zXl98Mx2Mk': 'KYM',
+  'Jj59kaqwnO': 'MAT',
+  'DBN9nAp5nJ': 'MGI'
 }
 const ID_OF = Object.fromEntries(Object.entries(STATION_IDS).map(([id, code]) => [code, id]))
 

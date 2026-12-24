@@ -72,7 +72,7 @@ function normalizeForCodegen(document: JsonObject): JsonObject {
     if (names.length < 2 || names.some(name => name === undefined)) return undefined
 
     const constants = (names as string[]).map(constantsOf)
-    const propertyName = Object.keys(constants[0]).find(
+    const propertyName = Object.keys(constants[0]!).find(
       key => constants.every(variant => key in variant)
         && new Set(constants.map(variant => variant[key])).size === constants.length
     )
@@ -81,7 +81,7 @@ function normalizeForCodegen(document: JsonObject): JsonObject {
     return {
       propertyName,
       mapping: Object.fromEntries(
-        (names as string[]).map((name, index) => [constants[index][propertyName], `#/components/schemas/${name}`])
+        (names as string[]).map((name, index) => [constants[index]![propertyName]!, `#/components/schemas/${name}`])
       )
     }
   }
@@ -195,7 +195,7 @@ function pruneToAppPaths(document: JsonObject): JsonObject {
     return next
   }
 
-  const kept = dropExcluded(Object.fromEntries(APP_PATHS.map(path => [path, paths[path]]))) as JsonObject
+  const kept = dropExcluded(Object.fromEntries(APP_PATHS.map(path => [path, paths[path]!]))) as JsonObject
 
   const components = isObject(document.components) ? document.components : {}
   const schemas = isObject(components.schemas) ? components.schemas : {}
@@ -223,7 +223,7 @@ function pruneToAppPaths(document: JsonObject): JsonObject {
   return {
     ...document,
     tags: Array.isArray(document.tags)
-      ? document.tags.filter(tag => isObject(tag) && usedTags.has(tag.name))
+      ? document.tags.filter(tag => isObject(tag) && tag.name !== undefined && usedTags.has(tag.name))
       : [],
     paths: kept,
     components: {

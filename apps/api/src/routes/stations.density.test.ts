@@ -29,7 +29,7 @@ vi.mock('db/data/density', () => ({
 }))
 
 const app = (await import('app')).default
-type Bindings = (typeof import('app'))['Bindings']
+type Bindings = import('app').Bindings
 
 /*
  * `/stations/:operator/:code/density`.

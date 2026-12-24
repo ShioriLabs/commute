@@ -273,7 +273,7 @@ describe('bundle', () => {
 
 describe('dropShortLoops', () => {
   // Points in metres, around a node at the origin.
-  const point = (x: number, y: number) => ({ x, y, ux: 0, uy: 1, piece: 0, index: 0 })
+  const point = (x: number, y: number) => ({ x, y, ux: 0, uy: 1, piece: 0, index: 0, rail: false })
   const network = (pts: [number, number][]): Network => ({ points: pts.map(([x, y]) => point(x, y)), edges: new Map(), adjacency: new Map() })
 
   it('drops a teardrop off the network back to the node it left, keeps a loop round a block', () => {

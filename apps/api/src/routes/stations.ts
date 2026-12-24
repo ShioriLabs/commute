@@ -31,17 +31,11 @@ import { DAY_HEADWAYS_S, DIRECTIONAL_HEADWAYS_S, HEADWAYS_S, LINE_DAY_MASK, LINE
 import { type Direction, resolveHeadway, type RowKind } from 'utils/observedHeadways'
 import { observedHeadwaysEnabledFor } from 'utils/observedFlag'
 import { serviceDay } from 'utils/fare'
+import { DAY_ORDER, parseDay, type ServiceDayName } from 'utils/service-days'
 import { SERVICE_HOURS } from 'db/data/service-hours'
 import { memoize } from 'utils/memo'
 import { lineCodeOf, lineKey } from 'utils/ids'
 import { DENSITY_LEVELS } from 'db/data/density'
-
-/*
- * The three day buckets, high bit first, matching how LINE_DAY_MASK is packed
- * in the generated headways file: WD (Mon-Fri), SAT, SUN.
- */
-const DAY_ORDER = ['WD', 'SAT', 'SUN'] as const
-type ServiceDayName = (typeof DAY_ORDER)[number]
 
 /*
  * Which day a request is about: `?day=` when given, otherwise today in Jakarta.
@@ -50,8 +44,7 @@ type ServiceDayName = (typeof DAY_ORDER)[number]
  * and a departure board is a fact about Jakarta rather than about the reader.
  */
 function requestedDay(raw: string | undefined): ServiceDayName {
-  const upper = raw?.toUpperCase()
-  return upper === 'WD' || upper === 'SAT' || upper === 'SUN' ? upper : serviceDay(new Date())
+  return parseDay(raw) ?? serviceDay(new Date())
 }
 
 /*

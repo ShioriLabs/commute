@@ -58,7 +58,6 @@ import MapRailPill from '../components/map-rail-pill'
 import Wordmark from '../components/wordmark'
 import MapFareSheet from '../components/map-fare-sheet'
 import { useFareQuery } from '../components/fare-sheet/use-fare-query'
-import { journeysOf } from '../components/fare-sheet/journeys'
 import { journeyKey } from 'utils/journey-key'
 import {
   createRecoveryController,
@@ -163,10 +162,6 @@ export function meta() {
   const image = 'https://commute.shiorilabs.id/img/og-map.png'
   return [
     { title },
-    // Matches the loading/error background, which is what's on screen while the
-    // manifest loads — and the rest of the app's pages, so the browser chrome
-    // doesn't shift colour on the way in.
-    { name: 'theme-color', content: '#FFF8F8' },
     { name: 'description', content: description },
     { property: 'og:title', content: title },
     { property: 'og:description', content: description },
@@ -211,7 +206,7 @@ const SHEET_SETTLE_MS = 240
 
 // One spec for all four floating buttons. 44px is the tap-target minimum.
 const MAP_BUTTON_CLASS
-  = 'rounded-full bg-white/90 backdrop-blur shadow-lg w-11 h-11 flex items-center justify-center cursor-pointer'
+  = 'rounded-full bg-ground/90 backdrop-blur shadow-lg w-11 h-11 flex items-center justify-center cursor-pointer'
 
 // The same button inside the desktop bottom-right group, where the surface and
 // shadow belong to the container: only the target size and the press feedback
@@ -709,14 +704,9 @@ export default function MapPage() {
 
   /*
    * The journey the map is currently about.
-   *
-   * journeysOf normalises both response shapes, so this is the selected option
-   * on `/_internal/trips` — and still the promoted primary of a `/fares` body
-   * served from a warm cache. The overlay and the chip read it without either
-   * knowing which shape answered.
    */
   const journeys = useMemo(
-    () => (fareResponse?.data ? journeysOf(fareResponse.data) : []),
+    () => (fareResponse?.data ? fareResponse.data.journeys : []),
     [fareResponse]
   )
   const activeJourney = journeys[selectedJourney] ?? journeys[0] ?? null
@@ -1504,7 +1494,7 @@ export default function MapPage() {
     if (pointStationId(spot.point) !== `${selectedStation.operator}-${selectedStation.code}`) return
     spot.color = hexToRgb01(color)
     markDirty()
-  }, [spotlightStation, selectedStation, markDirty])
+  }, [spotlightStation, selectedStation, resolveLine, markDirty])
 
   /*
    * The colours washing the phone's floating header scrim: every line of the
@@ -3199,7 +3189,7 @@ export default function MapPage() {
   // different structure.
   if (error) {
     return (
-      <main className="w-screen h-screen flex items-center justify-center flex-col p-4 bg-[#FFF8F8]" aria-live="polite">
+      <main className="w-screen h-screen flex items-center justify-center flex-col p-4 bg-canvas" aria-live="polite">
         <p className="text-center text-lg font-semibold text-slate-800">Gagal memuat peta integrasi</p>
         <p className="mt-1 text-center text-sm text-slate-600">
           Periksa koneksimu, lalu coba lagi
@@ -3222,9 +3212,9 @@ export default function MapPage() {
     // overlay so its fade never reveals a blank page. `fixed inset-0` matches
     // the real main below so there's no layout jump when it swaps in.
     return (
-      <main className="fixed inset-0 overflow-hidden bg-[#FFF8F8]" aria-live="assertive">
+      <main className="fixed inset-0 overflow-hidden bg-map-paper" aria-live="assertive">
         <MapPreviewBackdrop />
-        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 rounded-full bg-white/90 backdrop-blur shadow-lg p-2.5">
+        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 rounded-full bg-ground/90 backdrop-blur shadow-lg p-2.5">
           <div className="rounded-full border-3 border-slate-600 border-t-transparent w-6 h-6 animate-spin" aria-label="Memuat peta..." />
         </div>
         <MapAsideCover />
@@ -3279,7 +3269,7 @@ export default function MapPage() {
         {recoveryState === 'fatal' && (
           <div
             role="alert"
-            className="absolute inset-0 z-detail-surface bg-[#FFF8F8] flex flex-col items-center justify-center p-4"
+            className="absolute inset-0 z-detail-surface bg-canvas flex flex-col items-center justify-center p-4"
           >
             <p className="text-center text-lg font-semibold text-slate-800">Peta terputus</p>
             <p className="mt-1 text-center text-sm text-slate-600">
@@ -3332,7 +3322,7 @@ export default function MapPage() {
           >
             <h1
               className={clsx(
-                'rounded-full bg-white/90 backdrop-blur shadow-lg px-4 py-2.5 font-bold text-base text-slate-800 truncate transition-opacity duration-200',
+                'rounded-full bg-ground/90 backdrop-blur shadow-lg px-4 py-2.5 font-bold text-base text-slate-800 truncate transition-opacity duration-200',
                 // A floating station header takes this corner: it names what is
                 // selected, which is the pill's job while one is up.
                 pillVisible && !floatingHeaderOpen ? 'opacity-100' : 'opacity-0'
@@ -3441,7 +3431,7 @@ export default function MapPage() {
           different state and have a way out of it. */}
         {pickingEndpoint && (
           <div className={clsx(chromeExiting && 'map-chrome-exit', 'map-chrome-enter absolute inset-x-4 top-16 z-map-chrome flex justify-center pointer-events-none')}>
-            <div className="pointer-events-auto rounded-full bg-white/90 backdrop-blur shadow-lg pl-4 pr-1.5 py-1.5 flex items-center gap-2">
+            <div className="pointer-events-auto rounded-full bg-ground/90 backdrop-blur shadow-lg pl-4 pr-1.5 py-1.5 flex items-center gap-2">
               <span className="font-bold text-sm text-slate-800 truncate">
                 {pickingEndpoint === 'from' ? 'Pilih stasiun keberangkatan' : 'Pilih stasiun tujuan'}
               </span>
@@ -3507,7 +3497,7 @@ export default function MapPage() {
         {isDesktop
           ? (
               <div
-                className={clsx(chromeExiting && 'map-chrome-exit', 'map-chrome-enter absolute bottom-4 right-4 z-map-chrome flex flex-col rounded-2xl bg-white/90 backdrop-blur shadow-lg overflow-hidden')}
+                className={clsx(chromeExiting && 'map-chrome-exit', 'map-chrome-enter absolute bottom-4 right-4 z-map-chrome flex flex-col rounded-2xl bg-ground/90 backdrop-blur shadow-lg overflow-hidden')}
                 style={{ ...chromeEnter(2) }}
               >
                 {/*
@@ -3646,7 +3636,7 @@ export default function MapPage() {
           <div
             role="dialog"
             aria-label="Pilih lin"
-            className="map-popover-enter absolute bottom-24 left-1/2 -translate-x-1/2 z-map-chrome bg-white rounded-xl shadow-xl border border-slate-200 p-3 max-w-xs"
+            className="map-popover-enter absolute bottom-24 left-1/2 -translate-x-1/2 z-map-chrome bg-ground rounded-xl shadow-xl border border-slate-200 p-3 max-w-xs"
             onPointerDown={e => e.stopPropagation()}
           >
             <div className="text-xs text-slate-600 mb-2">Ada beberapa lin di sini</div>
@@ -3684,7 +3674,7 @@ export default function MapPage() {
           <div
             role="dialog"
             aria-label="Atribusi peta"
-            className="map-popover-enter absolute bottom-16 right-4 z-map-chrome bg-white rounded-xl shadow-xl border border-slate-200 p-4 max-w-xs text-sm text-slate-700 origin-bottom-right"
+            className="map-popover-enter absolute bottom-16 right-4 z-map-chrome bg-ground rounded-xl shadow-xl border border-slate-200 p-4 max-w-xs text-sm text-slate-700 origin-bottom-right"
             onPointerDown={e => e.stopPropagation()}
           >
             <div className="font-semibold mb-1">Peta Integrasi Jakarta</div>
@@ -3730,7 +3720,7 @@ export default function MapPage() {
           top-4 right-4 candidates, but the close button is the page's way out
           and this is a dev-only debug toggle. */}
         {debugTrace && (
-          <div className="absolute top-16 right-4 z-map-chrome bg-white/95 backdrop-blur rounded-lg shadow-lg px-3 py-2 flex flex-col gap-2 text-sm max-w-[16rem]">
+          <div className="absolute top-16 right-4 z-map-chrome bg-ground/95 backdrop-blur rounded-lg shadow-lg px-3 py-2 flex flex-col gap-2 text-sm max-w-[16rem]">
             <div className="flex items-center gap-2 whitespace-nowrap">
               <span className="font-mono text-slate-700">trace</span>
               <button
@@ -3787,7 +3777,7 @@ export default function MapPage() {
                       })}
                       className={clsx(
                         'px-2 py-1 rounded font-mono text-xs border',
-                        hidden ? 'border-slate-200 text-slate-400 bg-white' : 'border-transparent text-white'
+                        hidden ? 'border-slate-200 text-slate-400 bg-ground' : 'border-transparent text-white'
                       )}
                       style={hidden
                         ? undefined

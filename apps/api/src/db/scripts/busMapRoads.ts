@@ -791,7 +791,7 @@ export class RoadGraph {
       if (ids) ids.push(id)
       else cells.set(key, [id])
     })
-    const ends = new Set(list.flatMap((road, r) => [this.base[r]!, this.base[r]! + this.points[r]!.length - 1]))
+    const ends = new Set(list.flatMap((_, r) => [this.base[r]!, this.base[r]! + this.points[r]!.length - 1]))
     const splitPoints = new Set(splits.flatMap(m => [...m.values()].flat().map(s => `${s.point[0]},${s.point[1]}`)))
     this.xy.forEach(([x, y], id) => {
       const [cx, cy] = cellOf(x, y)

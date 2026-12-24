@@ -7,7 +7,6 @@ import { deprioritizeLines } from '~/utils/lines'
 import FrequencyList from '~/components/frequency-card'
 import useSWR from 'swr'
 import { fetcher } from 'utils/fetcher'
-import { normalizeGroupedTimetable } from 'utils/timetable-shim'
 import { serviceDayOf } from 'utils/service-day'
 import { useNextDayTimetable } from '~/hooks/use-next-day-timetable'
 import SearchStationsButton from '~/components/nav-buttons/search-stations'
@@ -43,8 +42,7 @@ const swrConfig = {
 export function meta() {
   return [
     { title: HOME_PAGE_TITLE },
-    { name: 'description', content: HOME_PAGE_DESCRIPTION },
-    { name: 'theme-color', content: '#FFF8F8' }
+    { name: 'description', content: HOME_PAGE_DESCRIPTION }
   ]
 }
 
@@ -104,7 +102,7 @@ function StationCard({ stationId, index = 0 }: { stationId: string, index?: numb
   const headway = useSWR<StandardResponse<HeadwayRow[]>>(usesHeadway ? new URL(`/stations/${operator}/${code}/headway?day=${day}`, import.meta.env.VITE_API_BASE_URL).href : null, fetcher, swrConfig)
   const board = usesHeadway ? headway : timetable
   const frequencies = headway.data?.data ?? []
-  const timetableData = useMemo(() => normalizeGroupedTimetable(timetable.data?.data), [timetable.data])
+  const timetableData = timetable.data?.data
   const nextDayLine = useNextDayTimetable(operator, code)
   const networkStatus = useNetworkStatus()
 
@@ -340,7 +338,7 @@ function PaneOrFeed({ children }: { children: ReactNode }) {
       >
         {children}
       </div>
-      {pane?.path ? <div className="flex-1 min-w-0"><DesktopPaneView /></div> : null}
+      {pane?.path ? <div className="flex-1 min-w-0 [--color-ground:var(--color-canvas)]"><DesktopPaneView /></div> : null}
     </>
   )
 }
@@ -515,7 +513,7 @@ function HomePage({ outlet }: { outlet: ReactNode }) {
       )}
 
       {showInstallBanner && canInstall && (
-        <div className="text-amber-950 bg-rose-100 flex flex-col gap-3 rounded-xl p-4 font-semibold">
+        <div data-raised-rose className="text-amber-950 bg-rose-100 flex flex-col gap-3 rounded-xl p-4 font-semibold">
           { isInstallable && (
             <>
               Instal Commute ke perangkatmu biar tinggal tap kalo mau cek jadwal!
@@ -615,7 +613,7 @@ function HomePage({ outlet }: { outlet: ReactNode }) {
           center the rail 7.5px off the feed's grid on classic-scrollbar
           platforms (a fixed element's 100% resolves against the viewport minus
           the scrollbar, same as the flow content). */}
-      <nav className="fixed bottom-0 py-4 bg-gradient-to-t from-50% from-[#FFF8F8] to-transparent w-full z-20" aria-label="Navigasi utama">
+      <nav className="fixed bottom-0 py-4 bg-gradient-to-t from-50% from-canvas to-transparent w-full z-20" aria-label="Navigasi utama">
         {/* Three cards can't fit a phone (510px against ~380px usable at 412px
             wide), so the rail scrolls by design. The accent primary card is
             always the first thing in view, and the right-edge fade signals

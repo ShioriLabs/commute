@@ -7,7 +7,6 @@ import FareShareButton from './fare-share-button'
 import SaveRouteButton from './save-route-button'
 import { fareQueryParams, readCriteriaFromUrl, type FareCriteria } from 'utils/fare-criteria'
 import { useFareQuery } from './use-fare-query'
-import { journeysOf } from './journeys'
 import { findJourneyByKey, journeyKey } from 'utils/journey-key'
 
 // Rendered inside a headlessui Dialog in both contexts: the homepage
@@ -75,7 +74,7 @@ export default function FareSheet() {
    * reason — its canvas overlay draws the chosen journey.
    */
   const [selectedJourney, setSelectedJourney] = useState(0)
-  const journeys = useMemo(() => (fare?.data ? journeysOf(fare.data) : []), [fare])
+  const journeys = useMemo(() => (fare?.data ? fare.data.journeys : []), [fare])
   /*
    * The route a shared link named, applied once.
    *
@@ -149,7 +148,7 @@ export default function FareSheet() {
   }, [destination, origin, openPickerFor])
 
   return (
-    <section className="bg-white w-screen h-full overflow-y-auto [scrollbar-gutter:stable]">
+    <section className="bg-ground w-screen h-full overflow-y-auto [scrollbar-gutter:stable]">
       {/* Boxes sit at px-4 and FarePanel insets its own text by another px-4,
           so the title row, being text, takes both. */}
       <div className="px-4 pt-8 pb-4 max-w-3xl mx-auto">

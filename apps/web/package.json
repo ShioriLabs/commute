@@ -8,6 +8,7 @@
     "dev": "react-router dev",
     "test": "vitest run",
     "test:morphs": "tsx scripts/morph-regression.ts",
+    "test:theme": "tsx scripts/theme-regression.ts",
     "test:a11y": "tsx scripts/a11y-audit.ts",
     "start": "react-router-serve ./build/server/index.js",
     "typecheck": "react-router typegen && tsc && tsc -p tsconfig.functions.json",
@@ -23,26 +24,26 @@
     "build:og": "tsx scripts/build-og-images.ts"
   },
   "dependencies": {
-    "@cloudflare/vite-plugin": "^1.6.0",
+    "@cloudflare/vite-plugin": "^1.72.4",
     "@commute/constants": "workspace:../constants",
     "@commute/schemas": "workspace:../schemas",
     "@headlessui/react": "^2.2.4",
     "@phosphor-icons/react": "^2.1.10",
-    "@react-router/node": "^7.18.4",
-    "@react-router/serve": "^7.18.4",
+    "@react-router/node": "^7.18.5",
+    "@react-router/serve": "^7.18.5",
     "clsx": "^2.1.1",
     "idb-keyval": "^6.2.2",
     "isbot": "^5.1.17",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-router": "^7.18.4",
+    "react-router": "^7.18.5",
     "swr": "^2.3.3",
     "twgl.js": "^7.0.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@cloudflare/workers-types": "^4.20251011.0",
-    "@react-router/dev": "^7.18.4",
+    "@react-router/dev": "^7.18.5",
     "@resvg/resvg-js": "^2.6.2",
     "@tailwindcss/vite": "^4.0.0",
     "@types/node": "^20",
@@ -50,14 +51,13 @@
     "@types/react-dom": "^19.0.1",
     "mupdf": "^1.28.6",
     "playwright": "^1.49.0",
-    "react-router-devtools": "^1.1.10",
     "sharp": "^0.35.6",
     "tailwindcss": "^4.0.0",
     "tsx": "^4.10.0",
-    "typescript": "^5.7.2",
-    "vite": "^6.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^6.4.6",
     "vite-tsconfig-paths": "^5.1.4",
-    "vitest": "^4.1.9",
-    "wrangler": "^4.19.1"
+    "vitest": "^4.1.12",
+    "wrangler": "^4.176.1"
   }
 }

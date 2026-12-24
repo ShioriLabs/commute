@@ -54,7 +54,7 @@ export default function CriteriaSheetShell({ open, title, onClose, children }: P
         <DialogPanel
           transition
           className={clsx(
-            'bg-white w-screen overflow-y-auto rounded-t-3xl will-change-transform transition duration-300 ease-ios-spring data-closed:translate-y-full',
+            'bg-ground w-screen overflow-y-auto rounded-t-3xl will-change-transform transition duration-300 ease-ios-spring data-closed:translate-y-full',
             isEmbed ? 'max-h-[85vh]' : 'max-h-[85dvh]'
           )}
         >

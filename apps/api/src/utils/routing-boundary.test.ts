@@ -57,6 +57,8 @@ const transfers: Transfer[] = [
     notes: null,
     // D1 stores this as an integer, which is exactly the coercion under test.
     noTap: 1,
+    fromExitId: null,
+    toExitId: null,
     createdAt: new Date(),
     updatedAt: new Date()
   }

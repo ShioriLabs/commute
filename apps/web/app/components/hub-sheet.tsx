@@ -113,7 +113,7 @@ export default function HubSheet({ slug, initialMemberId, onClose, onDismissStar
               variant="dock"
               stationId={selection.member.id}
               onSelectDeparture={handleSelectDeparture}
-              extra={<JadwalLink operator={selection.member.id.slice(0, selection.member.id.indexOf('-'))} code={selection.member.id.slice(selection.member.id.indexOf('-') + 1)} docked />}
+              extra={selection.member.operator === 'TJ' ? undefined : <JadwalLink operator={selection.member.operator} code={selection.member.code} docked />}
               {...(otwTriggerOutside ? { otwOpen: !!otwOpen, onOtwOpenChange, hideTrigger: true } : {})}
             />
           )

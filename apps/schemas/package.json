@@ -5,7 +5,8 @@
   "main": "src/index.ts",
   "scripts": {
     "test": "vitest run",
-    "test:live": "vitest run --mode live"
+    "test:live": "vitest run --mode live",
+    "typecheck": "tsc --noEmit"
   },
   "keywords": [],
   "author": "",
@@ -15,6 +16,7 @@
     "valibot": "^1.4.2"
   },
   "devDependencies": {
-    "vitest": "^4.1.9"
+    "typescript": "^7.1.2",
+    "vitest": "^4.1.12"
   }
 }

@@ -82,7 +82,7 @@ export function setObservedHeadwaysEnabled(value: boolean): void {
  *
  * The estimates are applied after the journey cache (journey-endpoint `retime`),
  * so a flip needs no cache scope and no purge: it reaches riders as fast as the
- * 60 s KV edge cache and the /_internal edge cache (max-age 600) allow.
+ * 60 s KV edge cache and the rider's own browser cache (max-age 600) allow.
  * Pinned per request like the headway switch, so one request never mixes modes.
  */
 export const OBSERVED_RUNTIMES_FLAG_KEY = 'config:observed-runtimes'

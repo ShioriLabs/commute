@@ -23,7 +23,6 @@
 import type { LinesManifest } from './map-line-isolate'
 import {
   extractSubPolyline,
-  pointAtArcLength,
   prepareCorridor,
   projectOntoPolyline,
   type PreparedCorridor
@@ -255,34 +254,6 @@ export function sliceLinePath(
   // geometry the overlay can draw.
   if (path.length < 2) return null
   return path
-}
-
-/*
- * Where the ridden line passes a station, even when the pair itself is not
- * sliceable — the point of it being that a station's tap target is not always
- * on its line. An interchange is authored as one bar spanning several parallel
- * strokes, so its centroid sits between them, on none.
- *
- * Exported so the overlay can put a marker on the stroke without having to
- * re-derive the projection it already computed here.
- */
-export function stationFootOnLine(
-  prepared: PreparedLinePaths | null | undefined,
-  lineKey: string | undefined,
-  stationId: string
-): [number, number] | null {
-  if (!prepared || !lineKey) return null
-  const segments = prepared.segments.get(lineKey)
-  if (!segments) return null
-  let best: { segment: PreparedSegment, s: number, dist: number } | null = null
-  for (const segment of segments) {
-    for (const stop of segment.stops) {
-      if (!stop || stop.id !== stationId) continue
-      if (stop.dist > TRACED_PATH_MAX_OFFSET_WORLD) continue
-      if (!best || stop.dist < best.dist) best = { segment, s: stop.s, dist: stop.dist }
-    }
-  }
-  return best ? pointAtArcLength(best.segment.stroke, best.s) : null
 }
 
 /*

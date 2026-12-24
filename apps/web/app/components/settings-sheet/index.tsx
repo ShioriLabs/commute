@@ -9,7 +9,7 @@ const CLOSE_CLASS = 'rounded-full leading-0 flex items-center justify-center w-8
 // is the sheet's own scroller and closes through the Dialog.
 export default function SettingsSheet({ onClose }: { onClose?: () => void }) {
   return (
-    <section className={onClose ? 'bg-white w-full min-h-screen pb-8' : 'bg-white w-screen h-full overflow-y-auto pb-8 [scrollbar-gutter:stable]'}>
+    <section className={onClose ? 'bg-ground w-full min-h-screen pb-8' : 'bg-ground w-screen h-full overflow-y-auto pb-8 [scrollbar-gutter:stable]'}>
       <BackTitlePage
         title="Pengaturan"
         trailing={onClose

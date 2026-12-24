@@ -40,8 +40,8 @@ const TILEJSON_FILE = /^([a-z0-9-]+)\.json$/
 /*
  * One font per stack. MapLibre asks for the whole comma-joined stack as a
  * single path, and combining stacks on the fly is not something we do, so a
- * multi-font stack is a style bug and gets a 404 rather than silently missing
- * labels.
+ * multi-font stack is a style bug and gets a 404 instead of dropping labels
+ * without warning.
  */
 const FONT_STACK = /^[A-Za-z0-9 -]+$/
 const GLYPH_RANGE = /^\d+-\d+\.pbf$/
@@ -135,7 +135,7 @@ async function serveObject(c: AppContext, key: string, contentType: string): Pro
 
 app.get('/', c => c.text('shirase: basemap tiles for Commute\n'))
 
-// Browsers ask for it on /map; empty rather than a 404 in the console.
+// Browsers ask for it on /map; return empty instead of a 404 in the console.
 app.get('/favicon.ico', c => c.body(null, 204))
 
 /*
@@ -257,7 +257,7 @@ app.get('/:tileset/:z/:x/:file', (c) => {
       /*
        * The bytes are already compressed as stored. `encodeBody: 'manual'`
        * tells the Workers runtime to send them as they are under that
-       * Content-Encoding rather than compressing them a second time.
+       * Content-Encoding instead of compressing them a second time.
        */
       return new Response(tile.data, { headers, encodeBody: 'manual' })
     } catch (error) {

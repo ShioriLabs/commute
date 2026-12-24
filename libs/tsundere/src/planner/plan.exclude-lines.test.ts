@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildGraph } from '../router'
+import { buildGraph, type RouteLeg } from '../router'
 import { plan } from './plan'
 import type { ServiceWindow } from './service-hours'
 
@@ -14,9 +14,8 @@ const at = (h: number, m = 0) => h * 3600 + m * 60
  * A miniature of the real "rail only" question.
  *
  * BUS is a direct two-stop corridor. RAIL is a longer way round between the same
- * endpoints. The bus wins outright on distance, so anything that still returns
- * the rail route is doing so because the bus was excluded and not because the
- * criteria happened to prefer it.
+ * endpoints. The bus wins outright on distance, so returning RAIL proves the
+ * bus was excluded.
  *
  * KCI-MID sits mid-route on the rail line so a journey can be forced to walk
  * onto, or ride through, a stop the excluded line also serves.
@@ -28,8 +27,8 @@ const edges = [
 ]
 const graph = buildGraph(edges, [])
 
-const linesOf = (journey: { legs: readonly { type: string }[] }) =>
-  journey.legs.filter(l => l.type === 'RIDE').map(l => (l as { lineCode: string }).lineCode)
+const linesOf = (journey: { legs: readonly RouteLeg[] }) =>
+  journey.legs.flatMap(l => l.type === 'RIDE' ? [l.lineCode] : [])
 
 describe('plan with excludeLines', () => {
   it('rides the excluded line when nothing is excluded', () => {
@@ -42,7 +41,7 @@ describe('plan with excludeLines', () => {
 
     expect(journeys.length).toBeGreaterThan(0)
     expect(linesOf(journeys[0]!)).toEqual(['RAIL'])
-    // Not merely deprioritised: no journey may board it at all.
+    // Excluded outright: no journey may board it at all.
     expect(journeys.flatMap(linesOf)).not.toContain('BUS')
   })
 
@@ -70,9 +69,8 @@ describe('plan with excludeLines', () => {
   })
 
   /*
-   * Both reasons a line may be unboardable have to apply together. Checking one
-   * and not the other is the failure this composition exists to prevent: an
-   * excluded line must stay excluded at 13:00 when its window is wide open.
+   * Exclusion and service-hour checks must both apply: an excluded line stays
+   * excluded at 13:00 even while its window is open.
    */
   describe('composed with service hours', () => {
     const serviceHours = new Map<string, ServiceWindow>([

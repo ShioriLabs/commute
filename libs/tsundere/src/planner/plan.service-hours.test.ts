@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildGraph } from '../router'
+import { buildGraph, type RouteLeg } from '../router'
 import { plan } from './plan'
 import type { ServiceWindow } from './service-hours'
 
@@ -13,10 +13,10 @@ const at = (h: number, m = 0) => h * 3600 + m * 60
 /*
  * A miniature of the documented 3am case.
  *
- * DAY is a direct two-stop corridor that shuts at 22:00 — the 13E/9C shape.
- * NIGHT is a longer way round that runs around the clock — Koridor 1 AMARI.
- * By day the direct line wins on every criterion; at 03:00 it is not running,
- * and the honest answer is the long way.
+ * DAY is a direct two-stop corridor that shuts at 22:00 (the 13E/9C shape).
+ * NIGHT is a longer way round that runs around the clock (Koridor 1 AMARI).
+ * By day the direct line wins on every criterion; at 03:00 it is closed, so
+ * the valid route is the long way.
  */
 const edges = [
   ...edge('DAY', 'TJ-A', 'TJ-B', 1000),
@@ -33,8 +33,8 @@ const serviceHours = new Map<string, ServiceWindow>([
   ['NIGHT', ROUND_THE_CLOCK]
 ])
 
-const linesOf = (journey: { legs: readonly { type: string }[] }) =>
-  journey.legs.filter(l => l.type === 'RIDE').map(l => (l as { lineCode: string }).lineCode)
+const linesOf = (journey: { legs: readonly RouteLeg[] }) =>
+  journey.legs.flatMap(l => l.type === 'RIDE' ? [l.lineCode] : [])
 
 describe('plan with service hours', () => {
   it('takes the direct corridor during the day', () => {
@@ -68,9 +68,8 @@ describe('plan with service hours', () => {
   })
 
   /*
-   * Absent inputs must behave exactly as before service hours existed. This is
-   * what makes the change additive rather than a behavioural break, and is why
-   * the pre-existing plan suite still passes untouched.
+   * Absent inputs must behave identically to before service hours existed,
+   * keeping the change additive so the pre-existing plan suite stays valid.
    */
   describe('backwards compatibility', () => {
     it('ignores service hours when no departure time is given', () => {
@@ -86,15 +85,15 @@ describe('plan with service hours', () => {
     it('leaves a line with no window of its own always open', () => {
       const partial = new Map<string, ServiceWindow>([['DAY', DAYTIME]])
       const [best] = plan(graph, 'TJ-A', 'TJ-Z', { departureS: at(3), serviceHours: partial })
-      // NIGHT is absent from the map, so it stays boardable rather than closing.
+      // NIGHT is absent from the map, so it stays boardable.
       expect(linesOf(best!)).toEqual(['NIGHT'])
     })
   })
 
   /*
-   * A window that wraps midnight is the normal shape for rail. Getting the
-   * comparison wrong here does not throw — it closes the line at every hour of
-   * the day, which is why it is asserted at both ends and in the dead zone.
+   * A window wrapping midnight is the normal shape for rail. Getting the
+   * comparison wrong does not throw; it closes the line at every hour, so we
+   * assert both sides of midnight and the dead zone.
    */
   describe('a corridor running past midnight', () => {
     const overnight = new Map<string, ServiceWindow>([

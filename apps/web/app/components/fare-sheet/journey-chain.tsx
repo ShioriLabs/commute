@@ -10,8 +10,8 @@ import { codeOfLineKey, useLines } from '~/hooks/use-lines'
  *
  * Legs carry keys; names and colours live in the dictionary from /operators.
  * On interlined track (the LRT Jabodebek trunk) several service lines run the
- * same leg — any train works, and the primary leads. A leg without
- * `serviceLines` predates the field, so it stands in as its own single service.
+ * same leg — any train works, and the primary leads. The API sends
+ * `serviceLines` only there; any other leg is its own single service.
  *
  * One resolver for the whole card: the timeline and the route bar were reading
  * the same dictionary through two different shapes, which is how they could
@@ -40,7 +40,7 @@ export function RideChain({ journey }: { journey: FareJourney }) {
         return (
           <span key={index} className="inline-flex items-center gap-1">
             {index > 0 ? <CaretRightIcon weight="bold" aria-hidden className="w-3 h-3 text-slate-500" /> : null}
-            <span className={clsx('inline-flex items-center gap-0.5', lines.length > 1 && 'rounded-full bg-white/80 px-0.5 py-0.5 ring-1 ring-black/5')}>
+            <span className={clsx('inline-flex items-center gap-0.5', lines.length > 1 && 'rounded-full bg-paper/80 px-0.5 py-0.5 ring-1 ring-edge/5')}>
               {lines.map((line, i) => (
                 <span key={line.key} className="inline-flex items-center gap-0.5">
                   {i > 0 ? <span className="text-xs font-bold text-slate-400">/</span> : null}

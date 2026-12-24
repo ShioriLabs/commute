@@ -107,10 +107,9 @@ There is still no URL form of *which router*, and there is nothing left to put i
 not reintroduce a `?router=` param; it was tried and removed. `?modes=rail` is different
 and does round-trip — it names what the rider excluded, not which engine answered.
 
-**A `/fares`-shaped body still reaches the card**, from the API's 20-hour KV, from SWR's
-IndexedDB, and from the service worker. `journeysOf` (`fare-sheet/journeys.ts`) promotes it
-to a single unbadged journey. That branch is cache compatibility, not dead standard-router
-code — deleting it strands every rider holding a warm body.
+The app no longer reads `/fares`-shaped bodies. Saved answers are versioned instead: bump
+`swr-db-v2` (`app/lib/idb-cache-provider.ts`) and `API_CACHE` (`service-worker.js`) together
+when a response shape breaks.
 
 ## Tier 2 — half done, and the half nobody expected came first
 

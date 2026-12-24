@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { Bindings } from 'app'
 
-import { cacheControl, MAX_AGE } from './cache-control'
+import { cacheControl, MAX_AGE, noStoreByDefault } from './cache-control'
 import { rateLimit, RATE_LIMITS } from './rate-limit'
 
 /*
@@ -122,6 +122,46 @@ describe('cacheControl', () => {
     expect(res.status).toBe(404)
     expect(res.headers.get('Cache-Control')).toBeNull()
     expect(res.headers.get('ETag')).toBeNull()
+  })
+})
+
+describe('cacheControl options', () => {
+  it('keeps an unshared response out of the edge, with its ETag and 304 intact', async () => {
+    const a = app(cacheControl(MAX_AGE.FARE, { shared: false }))
+    const first = await a.request(`${DEPLOYED}/ok`)
+    expect(first.headers.get('Cache-Control')).toBe('private, max-age=600')
+    const etag = first.headers.get('ETag')!
+    const second = await a.request(`${DEPLOYED}/ok`, { headers: { 'If-None-Match': etag } })
+    expect(second.status).toBe(304)
+    expect(second.headers.get('Cache-Control')).toBe('private, max-age=600')
+  })
+
+  it('shortens only the edge lifetime when the day is implied', async () => {
+    const a = app(cacheControl(MAX_AGE.TIMETABLE, { dayScoped: true }))
+    const header = async (query: string) => (await a.request(`${DEPLOYED}/ok${query}`)).headers.get('Cache-Control')
+    expect(await header('?day=sat')).toBe('public, max-age=1800, s-maxage=1800')
+    expect(await header('')).toBe('public, max-age=1800, s-maxage=300')
+    expect(await header('?day=MON')).toBe('public, max-age=1800, s-maxage=300')
+  })
+})
+
+describe('noStoreByDefault', () => {
+  it('covers a 200, a 404 and a thrown 500 that say nothing themselves', async () => {
+    const a = app(noStoreByDefault())
+    a.get('/boom', () => {
+      throw new Error('boom')
+    })
+    a.onError((_error, c) => c.json({ status: 500 }, 500))
+    for (const [path, status] of [['/ok', 200], ['/missing', 404], ['/boom', 500]] as const) {
+      const res = await a.request(`${DEPLOYED}${path}`)
+      expect(res.status).toBe(status)
+      expect(res.headers.get('Cache-Control')).toBe('no-store')
+    }
+  })
+
+  it('leaves a policy that was set alone', async () => {
+    const res = await app(noStoreByDefault(), cacheControl(MAX_AGE.STATIC)).request(`${DEPLOYED}/ok`)
+    expect(res.headers.get('Cache-Control')).toBe('public, max-age=86400, s-maxage=86400')
   })
 })
 
@@ -249,5 +289,14 @@ describe('rateLimit', () => {
 
   it('prices fares tighter than ordinary reads', () => {
     expect(RATE_LIMITS.FARE).toBeLessThan(RATE_LIMITS.DEFAULT)
+  })
+})
+
+describe('a path with an encoded line break', () => {
+  // Hono before 4.13.16 skipped every '*' middleware here (GHSA-h7mg-cq63-vhpq).
+  it.each(['%0A', '%0D', '%E2%80%A8'])('still gets the wildcard middleware: %s', async (lineBreak) => {
+    const res = await app(noStoreByDefault()).request(`${DEPLOYED}/nope${lineBreak}`)
+    expect(res.status).toBe(404)
+    expect(res.headers.get('Cache-Control')).toBe('no-store')
   })
 })

@@ -1,4 +1,5 @@
-import type { FareJourney, FareResult, FareResultRideLeg, TripResult } from '@commute/schemas'
+import type { FareJourney, FareResultRideLeg, TripResult } from '@commute/schemas'
+import { lineStroke } from 'utils/oklch'
 import type { StandardResponse } from '@schema/response'
 import { ArrowCircleRightIcon, CaretRightIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
@@ -12,7 +13,6 @@ import { DEPARTURE_SLOT_MINUTES, formatDepartureLabel } from 'utils/departure-ti
 import { formatClock } from 'utils/format'
 import { boardingClock, journeyKey } from 'utils/journey-key'
 import { LINE_COLOR_FALLBACK } from '~/components/transit-geometry'
-import { journeysOf } from '~/components/fare-sheet/journeys'
 import { useLines } from '~/hooks/use-lines'
 import { useClock } from '~/hooks/clock'
 import { useNetworkStatus } from '~/hooks/network'
@@ -86,30 +86,30 @@ function Target({ to, className, children, ...rest }: { 'to': string, 'className
 // drops its own and the title stays on the text column, unstuck.
 export default function SavedRouteCard({ from, to, onSelect, flush = false }: { from: string, to: string, onSelect?: () => void, flush?: boolean }) {
   const url = tripApiUrl(from, to, { ...readFareCriteria(), fareTime: 'now' })
-  const trip = useSWR<StandardResponse<FareResult | TripResult>>(url, fetcher, swrConfig)
+  const trip = useSWR<StandardResponse<TripResult>>(url, fetcher, swrConfig)
   const { line: lookupLine } = useLines()
   const now = useClock()
   const networkStatus = useNetworkStatus()
 
   const result = trip.data?.data
   const rows = useMemo(
-    () => (result ? upcomingJourneys(journeysOf(result), now, MAX_ROWS) : []),
+    () => (result ? upcomingJourneys(result.journeys, now, MAX_ROWS) : []),
     [result, now]
   )
-  const resumesAt = useMemo(() => (result ? resumeTimeOf(journeysOf(result)) : null), [result])
+  const resumesAt = useMemo(() => (result ? resumeTimeOf(result.journeys) : null), [result])
   // Service over: ask again at the restart so the card shows those trains instead of "Udahan".
   const nextUrl = result && rows.length === 0 && resumesAt
     ? tripApiUrl(from, to, { ...readFareCriteria(), fareTime: resumesAt })
     : null
-  const nextTrip = useSWR<StandardResponse<FareResult | TripResult>>(nextUrl, fetcher, swrConfig)
+  const nextTrip = useSWR<StandardResponse<TripResult>>(nextUrl, fetcher, swrConfig)
   const nextRows = useMemo(
-    () => (nextTrip.data?.data ? upcomingJourneys(journeysOf(nextTrip.data.data), now, MAX_ROWS) : []),
+    () => (nextTrip.data?.data ? upcomingJourneys(nextTrip.data.data.journeys, now, MAX_ROWS) : []),
     [nextTrip.data, now]
   )
   const shownRows = rows.length > 0 ? rows : nextRows
   // Coloured by the soonest row, or once the night is over by the route that
   // starts again, so an ended card keeps its line's colour instead of greying.
-  const lead = shownRows[0]?.journey ?? (result ? journeysOf(result).find(journey => journey.resumesAt) : undefined)
+  const lead = shownRows[0]?.journey ?? (result ? result.journeys.find(journey => journey.resumesAt) : undefined)
   const firstRide = lead?.legs.find((leg): leg is FareResultRideLeg => leg.type === 'RIDE')
   const lineColor = (firstRide && lookupLine(firstRide.line)?.colorCode) ?? LINE_COLOR_FALLBACK
   const navigate = useNavigate()
@@ -159,7 +159,7 @@ export default function SavedRouteCard({ from, to, onSelect, flush = false }: { 
             <span className="flex-1 min-w-0 flex flex-col font-bold text-xl leading-6">
               <PairEnd name={result.from.name} />
               <span className="flex items-center gap-1.5 min-w-0">
-                <ArrowCircleRightIcon weight="fill" aria-hidden className="w-5 h-5 shrink-0" style={{ color: lineColor }} />
+                <ArrowCircleRightIcon weight="fill" aria-hidden className="w-5 h-5 shrink-0" style={{ color: lineStroke(lineColor) }} />
                 <PairEnd name={result.to.name} />
               </span>
             </span>

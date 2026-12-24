@@ -235,7 +235,7 @@ fs.writeFileSync(OUT_PATH, fileTS)
 const tjRoutable = [...tj.keys()].filter(l => routable.has(l))
 const railRoutable = [...rail.keys()].filter(l => routable.has(l))
 const allDay = [...merged].filter(([, d]) => {
-  const w = d.ALL ?? d.WD
+  const w = d.WD
   return w && w[0] === 0 && w[1] >= DAY_S - 1
 })
 console.log(`Wrote ${entries.length} service windows to ${OUT_PATH}`)

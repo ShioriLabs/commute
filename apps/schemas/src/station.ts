@@ -58,10 +58,7 @@ export const StationSchema = v.pipe(
   v.metadata({ ref: 'Station' })
 )
 
-/*
- * A station as referenced from another resource — a hub's members, a transfer's
- * destination. Enough to render and link; fetch the station itself for detail.
- */
+/* Compact station reference used in hub members and transfer destinations. */
 export const StationRefSchema = v.pipe(
   v.object(stationIdentity),
   v.title('StationRef'),
@@ -132,14 +129,13 @@ export const StationExitSchema = v.pipe(
  */
 const TransferBaseEntries = {
   id: v.string(),
-  // `distanceM`, matching FareLeg.distanceM and FareResult.totalDistanceM — one
-  // spelling for distance across the whole API.
+  // Matches FareLeg.distanceM and FareResult.totalDistanceM.
   distanceM: v.pipe(
     v.number(),
     v.description('Jarak jalan kaki dalam meter.'),
     v.metadata({ examples: [90] })
   ),
-  // Null far more often than not — 13 of 15 sampled from production.
+  // Null in 13 of 15 sampled production rows.
   notes: v.pipe(
     v.nullable(v.string()),
     v.description('Petunjuk tambahan buat jalan kakinya. Null kalau tidak ada yang perlu dijelaskan.')
@@ -244,11 +240,9 @@ export const HeadwayRowSchema = v.pipe(
 export type HeadwayRow = v.InferOutput<typeof HeadwayRowSchema>
 
 /*
- * Named with v.title + v.metadata({ ref }) like HeadwayRow, so the OpenAPI
- * snapshot carries them as components and the Android app's fabrikt build
- * generates `StationDensity` / `DensityHour` / `DensityRange` classes instead
- * of anonymous inline ones. Levels are plain integers rather than an enum so
- * they arrive in Kotlin as Int and compare with < and >.
+ * Uses v.title + v.metadata({ ref }) so OpenAPI emits named components for
+ * Android's fabrikt codegen (`StationDensity`, `DensityHour`, `DensityRange`).
+ * Levels are integers instead of an enum so Kotlin generates Int supporting < and >.
  */
 const densityLevel = (description: string) => v.pipe(
   v.number(),
@@ -297,11 +291,7 @@ export const StationDensitySchema = v.pipe(
 export type DensityRange = v.InferOutput<typeof DensityRangeSchema>
 export type StationDensity = v.InferOutput<typeof StationDensitySchema>
 
-/*
- * A single scheduled departure. The row's own id, its station id and the
- * timestamps are gone: a schedule is always read in the context of the station
- * and line that own it, so repeating them was noise.
- */
+/* Single scheduled departure (omits row/station IDs implied by route context). */
 export const ScheduleSchema = v.pipe(
   v.object({
     tripNumber: v.pipe(
@@ -319,19 +309,15 @@ export const ScheduleSchema = v.pipe(
 )
 
 /*
- * Wire-optimised departure used when `?compact=1` is set: a two-element tuple of
- * the trip number (null where the operator publishes none) and minutes since
- * local Asia/Jakarta midnight, 0–1439. Shaves a large timetable down
- * considerably versus the full Schedule object.
+ * Compact departure used when `?compact=1` is set: `[tripNumber, minutes]`
+ * where minutes is since local Asia/Jakarta midnight (0-1439).
  */
 export const CompactScheduleSchema = v.pipe(
   /*
-   * Modelled as a 2-element union array rather than v.tuple. The tuple would be
-   * the honest shape, but @valibot/to-json-schema emits draft-07 tuple syntax
-   * (`items: [...]`) for it, and hono-openapi calls the converter with no
-   * options — so the `draft-2020-12` target that would emit `prefixItems` never
-   * reaches it. Draft-07 tuple syntax is invalid under OpenAPI 3.1 and fails
-   * spec validation. The TypeScript type below restores the real tuple.
+   * Modeled as a length-2 union array instead of v.tuple because
+   * @valibot/to-json-schema emits draft-07 tuple syntax (`items: [...]`) when
+   * called by hono-openapi without a `draft-2020-12` target option, which fails
+   * OpenAPI 3.1 validation. The exported TS type restores the tuple.
    */
   v.pipe(
     v.array(v.union([v.nullable(v.string()), v.number()])),
@@ -368,10 +354,7 @@ const directionGroup = <T extends v.GenericSchema>(schedules: T, title: string) 
   v.title(title)
 )
 
-/*
- * The grouped timetable folds a station's departures into lines, then into
- * directions, then into destinations — the shape a departure board renders.
- */
+/* Departures grouped by line, direction, and destination for departure boards. */
 export const GroupedTimetableSchema = v.pipe(
   v.object({
     line: v.pipe(LineKeySchema, v.description('Lin yang punya keberangkatan ini.')),
@@ -399,20 +382,6 @@ export const CompactGroupedTimetableSchema = v.pipe(
   v.metadata({ ref: 'CompactGroupedTimetable' })
 )
 
-/*
- * Pre-direction-group response entry. No longer served, but still reachable from
- * stale service-worker caches, so the web app keeps normalising it into a
- * direction group.
- */
-export const LegacyTimetableEntrySchema = v.pipe(
-  v.object({
-    boundFor: v.string(),
-    via: v.nullable(v.string()),
-    schedules: v.union([v.array(ScheduleSchema), v.array(CompactScheduleSchema)])
-  }),
-  v.title('LegacyTimetableEntry')
-)
-
 export type Station = v.InferOutput<typeof StationSchema>
 export type StationRef = v.InferOutput<typeof StationRefSchema>
 export type ExitSign = v.InferOutput<typeof ExitSignSchema>
@@ -421,17 +390,10 @@ export type Transfer = v.InferOutput<typeof TransferSchema>
 export type InternalTransfer = v.InferOutput<typeof InternalTransferSchema>
 export type ExternalTransfer = v.InferOutput<typeof ExternalTransferSchema>
 export type Schedule = v.InferOutput<typeof ScheduleSchema>
-/*
- * The real shape. The schema above widens to `(string | null | number)[]` for
- * the OpenAPI-compat reason documented there; consumers get the precise tuple.
- */
+// Tuple type matching the runtime format (schema widens for OpenAPI 3.1; see CompactScheduleSchema).
 export type CompactSchedule = [tripNumber: string | null, minute: number]
 export type GroupedTimetable = v.InferOutput<typeof GroupedTimetableSchema>
-/*
- * `schedules` is re-typed to the real CompactSchedule tuple: the schema widens
- * it for OpenAPI-compat reasons (see CompactScheduleSchema), which would
- * otherwise leak `(string | number | null)[]` into every consumer.
- */
+// Re-types `schedules` as CompactSchedule[] (see CompactScheduleSchema).
 type RawCompactGroupedTimetable = HexColored<v.InferOutput<typeof CompactGroupedTimetableSchema>>
 export type CompactGroupedTimetable = Omit<RawCompactGroupedTimetable, 'timetable'> & {
   timetable: (Omit<RawCompactGroupedTimetable['timetable'][number], 'destinations'> & {
@@ -440,7 +402,6 @@ export type CompactGroupedTimetable = Omit<RawCompactGroupedTimetable, 'timetabl
     })[]
   })[]
 }
-export type LegacyTimetableEntry = v.InferOutput<typeof LegacyTimetableEntrySchema>
 export type TimetableDirectionGroup = GroupedTimetable['timetable'][number]
 export type CompactTimetableDirectionGroup = CompactGroupedTimetable['timetable'][number]
 export type TimetableDestination = TimetableDirectionGroup['destinations'][number]

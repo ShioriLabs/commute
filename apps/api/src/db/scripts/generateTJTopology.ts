@@ -97,7 +97,7 @@ const trips = load('trips.txt')
 const stops = load('stops.txt')
 
 const codeSet = new Set(BRT_CODES)
-const scopeRoutes = routes.filter(r => r.route_desc === 'BRT' && codeSet.has(r.route_short_name))
+const scopeRoutes = routes.filter(r => r.route_desc === 'BRT' && codeSet.has(r.route_short_name!))
 const routeShortById = new Map(scopeRoutes.map(r => [r.route_id, r.route_short_name]))
 const scopeRouteIds = new Set(scopeRoutes.map(r => r.route_id))
 const scopeTrips = trips.filter(t => scopeRouteIds.has(t.route_id))
@@ -118,15 +118,15 @@ const patterns = new Map<string, Row[]>()
   const stopTimes = load('stop_times.txt')
   for (const row of stopTimes) {
     if (!scopeTripIds.has(row.trip_id)) continue
-    const stop = collapse(row.stop_id)
+    const stop = collapse(row.stop_id!)
     if (!stop.startsWith('H')) continue // BRT haltes only
-    const list = patterns.get(row.trip_id) ?? []
+    const list = patterns.get(row.trip_id!) ?? []
     list.push({
       seq: Number(row.stop_sequence),
       stop,
       dist: row.shape_dist_traveled === '' ? null : Number(row.shape_dist_traveled)
     })
-    patterns.set(row.trip_id, list)
+    patterns.set(row.trip_id!, list)
   }
   for (const list of patterns.values()) list.sort((a, b) => a.seq - b.seq)
 }

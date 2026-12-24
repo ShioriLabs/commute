@@ -4,14 +4,13 @@ import PageMain from '../../../components/page-main'
 
 export function meta() {
   return [
-    { title: 'Legal & Atribusi - Commute' },
-    { name: 'theme-color', content: '#FFFFFF' }
+    { title: 'Legal & Atribusi - Commute' }
   ]
 }
 
 export default function LegalSettingsPage() {
   return (
-    <PageMain className="bg-white w-full min-h-screen pb-8">
+    <PageMain className="bg-ground w-full min-h-screen pb-8">
       <BackTitlePage title="Legal & Atribusi" onBack={() => history.back()}>
         <div className="max-w-3xl mx-auto flex flex-col gap-4">
           <SettingsGroup>

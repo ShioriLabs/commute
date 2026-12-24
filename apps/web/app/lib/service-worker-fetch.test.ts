@@ -389,7 +389,7 @@ describe('api', () => {
   const stationUrl = `${API_ORIGIN}/stations/KCI/BOO`
 
   it('serves a cached payload that is still within its TTL', async () => {
-    await harness.seed('commute-api-v1', stationUrl, stampedApiResponse({ name: 'cached' }, 60_000))
+    await harness.seed(harness.names.API_CACHE, stationUrl, stampedApiResponse({ name: 'cached' }, 60_000))
     harness.route(stationUrl, () => json({ name: 'network' }))
 
     const response = await expectResponse(harness.dispatchFetch(createRequest(stationUrl)))
@@ -398,14 +398,14 @@ describe('api', () => {
   })
 
   it('revalidates in the background and stamps what it stores', async () => {
-    await harness.seed('commute-api-v1', stationUrl, stampedApiResponse({ name: 'cached' }, 60_000))
+    await harness.seed(harness.names.API_CACHE, stationUrl, stampedApiResponse({ name: 'cached' }, 60_000))
     harness.route(stationUrl, () => json({ name: 'network' }))
 
     const dispatch = harness.dispatchFetch(createRequest(stationUrl))
     await expectResponse(dispatch)
     await dispatch.drain()
 
-    const store = await harness.caches.open('commute-api-v1')
+    const store = await harness.caches.open(harness.names.API_CACHE)
     const stored = await store.match(stationUrl)
     expect(await stored?.json()).toEqual({ name: 'network' })
     expect(stored?.headers.get('x-sw-cached-at')).toMatch(/^\d+$/)
@@ -413,7 +413,7 @@ describe('api', () => {
 
   it('goes to the network once the cached payload is past its TTL', async () => {
     const twoHours = 2 * 60 * 60 * 1000
-    await harness.seed('commute-api-v1', stationUrl, stampedApiResponse({ name: 'stale' }, twoHours))
+    await harness.seed(harness.names.API_CACHE, stationUrl, stampedApiResponse({ name: 'stale' }, twoHours))
     harness.route(stationUrl, () => json({ name: 'network' }))
 
     const response = await expectResponse(harness.dispatchFetch(createRequest(stationUrl)))
@@ -423,7 +423,7 @@ describe('api', () => {
 
   it('serves an expired payload rather than nothing when the network is gone', async () => {
     const twoHours = 2 * 60 * 60 * 1000
-    await harness.seed('commute-api-v1', stationUrl, stampedApiResponse({ name: 'stale' }, twoHours))
+    await harness.seed(harness.names.API_CACHE, stationUrl, stampedApiResponse({ name: 'stale' }, twoHours))
     harness.route(stationUrl, () => {
       throw new TypeError('Failed to fetch')
     })
@@ -433,8 +433,8 @@ describe('api', () => {
     expect(await response.json()).toEqual({ name: 'stale' })
   })
 
-  it('treats an unstamped legacy entry as expired', async () => {
-    await harness.seed('commute-api-v1', stationUrl, json({ name: 'legacy' }))
+  it('treats an unstamped entry as expired', async () => {
+    await harness.seed(harness.names.API_CACHE, stationUrl, json({ name: 'unstamped' }))
     harness.route(stationUrl, () => json({ name: 'network' }))
 
     const response = await expectResponse(harness.dispatchFetch(createRequest(stationUrl)))
@@ -620,25 +620,6 @@ describe('lifecycle', () => {
     expect(await harness.cached(harness.names.CACHE_NAME)).toHaveLength(193)
   })
 
-  it('prunes the tile cache without evicting the tiles', async () => {
-    await harness.seed(harness.names.CACHE_NAME, '/maps/fdtj/preview.webp', new Response('preview'))
-    await harness.seed(harness.names.CACHE_NAME, '/maps/fdtj/tile-0-0@2x.webp', new Response('tile'))
-    await harness.seed(harness.names.CACHE_NAME, '/maps/fdtj/tile-3-3.svg', new Response('svg'))
-    // The intruders the old single-cache scheme swept in.
-    await harness.seed(harness.names.CACHE_NAME, '/', html('<html>STALE SHELL</html>'))
-    await harness.seed(harness.names.CACHE_NAME, '/assets/root-OLDHASH.js', script('old chunk'))
-    await harness.seed(harness.names.CACHE_NAME, '/maps/fdtj/manifest.json', json({ build: 'old' }))
-
-    await harness.dispatchActivate()
-
-    expect(await harness.cached(harness.names.CACHE_NAME)).toEqual([
-      `${ORIGIN}/maps/fdtj/preview.webp`,
-      `${ORIGIN}/maps/fdtj/tile-0-0@2x.webp`,
-      `${ORIGIN}/maps/fdtj/tile-3-3.svg`
-    ])
-    expect(harness.claimCalls).toBe(1)
-  })
-
   it('deletes caches it does not manage but keeps the ones it does', async () => {
     // A previous generation of the tile cache: same scheme, superseded build.
     // This is how a re-tile's predecessor gets collected now that CACHE_NAME
@@ -647,10 +628,16 @@ describe('lifecycle', () => {
     await harness.seed(previousGeneration, '/maps/fdtj/preview.webp', new Response('old gen'))
     await harness.seed('commute-shell-v1', '/', html('<html>shell</html>'))
     await harness.seed('commute-assets-v1', '/assets/root-ABC12345.js', script('chunk'))
+    await harness.seed(harness.names.CACHE_NAME, '/maps/fdtj/preview.webp', new Response('tile'))
+    // Held the response shapes the app no longer reads.
+    await harness.seed('commute-api-v1', `${API_ORIGIN}/stations/KCI/BOO`, json({ name: 'old shape' }))
 
     await harness.dispatchActivate()
 
     expect(harness.caches.stores.has(previousGeneration)).toBe(false)
+    expect(harness.caches.stores.has('commute-api-v1')).toBe(false)
+    expect(await harness.cached(harness.names.CACHE_NAME)).toHaveLength(1)
+    expect(harness.claimCalls).toBe(1)
     expect(await harness.cached('commute-shell-v1')).toHaveLength(1)
     expect(await harness.cached('commute-assets-v1')).toHaveLength(1)
   })

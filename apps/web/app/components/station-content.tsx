@@ -41,7 +41,6 @@ import StationJumpBar, { type JumpSection } from '~/components/station-jump-bar'
 import StationActions from '~/components/station-actions'
 import { useSheetSnap } from '~/components/bottom-sheet'
 import { fetcher } from 'utils/fetcher'
-import { normalizeGroupedTimetable } from 'utils/timetable-shim'
 import { serviceDayOf } from 'utils/service-day'
 import { useNextDayTimetable } from '~/hooks/use-next-day-timetable'
 import { deprioritizeLines, sortLinesForDisplay } from '~/utils/lines'
@@ -267,7 +266,7 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
 
   const station = useSWR<StandardResponse<Station>>(unserved ? null : stationUrl, fetcher, swrConfig)
   const timetable = useSWR<StandardResponse<CompactLineGroupedTimetable>>(unserved ? null : timetableUrl, fetcher, swrConfig)
-  const timetableData = useMemo(() => normalizeGroupedTimetable(timetable.data?.data), [timetable.data])
+  const timetableData = timetable.data?.data
   // Thin service last (DEPRIORITIZED_LINES), for the boards and the last trains alike.
   const orderedLines = useMemo(() => deprioritizeLines(timetableData ?? [], line => line.line, operator, code), [timetableData, operator, code])
   const nextDayLine = useNextDayTimetable(operator, code)
@@ -437,7 +436,7 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
                   /* min-h: a cell with one line of description, measured
                      (110px), so a row of bare names doesn't sit squatter than
                      its neighbours and the grid keeps an even rhythm. */
-                  <li key={group.key} className="flex flex-col gap-2 p-4 min-h-[6.875rem] bg-white">
+                  <li key={group.key} className="flex flex-col gap-2 p-4 min-h-[6.875rem] bg-paper">
                     {AMENITY_ICONS[group.iconType]}
                     <span className="flex flex-col gap-0.5">
                       <span className="font-bold leading-tight">{group.name}</span>
@@ -468,7 +467,7 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
                   </li>
                 ))}
                 {amenityGroups.length % 2 === 1
-                  ? <li aria-hidden className="bg-white" />
+                  ? <li aria-hidden className="bg-paper" />
                   : null}
               </ul>
             )
@@ -663,10 +662,10 @@ export function JadwalLink({ operator, code, docked = false }: { operator: strin
       data-dock-jadwal={docked ? '' : undefined}
       aria-label={docked ? 'Jadwal' : undefined}
       className={clsx(
-        'shrink-0 flex flex-row items-center justify-center bg-white text-slate-700 font-bold text-sm',
+        'shrink-0 flex flex-row items-center justify-center bg-paper text-slate-700 font-bold text-sm',
         // Docked, no gap: the label is folded away until the sheet's morph unfolds it (app.css).
         !docked && 'gap-2',
-        docked ? 'p-3 inset-ring-1 inset-ring-black/5 shadow-lg' : 'px-5 inset-ring-1 inset-ring-black/10 shadow-sm'
+        docked ? 'p-3 inset-ring-1 inset-ring-edge/5 shadow-lg' : 'px-5 inset-ring-1 inset-ring-edge/10 shadow-sm'
       )}
     >
       <CalendarDotsIcon weight="bold" className={docked ? 'w-6 h-6' : 'w-5 h-5'} aria-hidden />

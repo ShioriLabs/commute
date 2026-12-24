@@ -28,6 +28,23 @@ describe('destinationMarks', () => {
     expect(Object.fromEntries(marks)).toEqual({ Nambo: 'N' })
   })
 
+  it('leaves the destination in the heading unmarked, even when a short-turn runs more', () => {
+    const rows = [row('Angke', 1), row('Angke', 2), row('Angke', 3), row('Kampung Bandan', 4), row('Kampung Bandan', 5), row('Manggarai', 6)]
+    const { primary, marks } = destinationMarks(rows, 'Kampung Bandan via Manggarai')
+    expect(primary).toBe('Kampung Bandan')
+    expect(Object.fromEntries(marks)).toEqual({ Angke: 'A', Manggarai: 'M' })
+  })
+
+  it('picks the more frequent of two named destinations', () => {
+    const rows = [row('Bekasi', 1), row('Cikarang', 2), row('Cikarang', 3)]
+    expect(destinationMarks(rows, 'Bekasi & Cikarang').primary).toBe('Cikarang')
+    expect(destinationMarks([...rows, row('Bekasi', 4), row('Bekasi', 5)], 'Pasar Senen, Bekasi & Cikarang').primary).toBe('Bekasi')
+  })
+
+  it('falls back to the most frequent when the heading names none of them', () => {
+    expect(destinationMarks([row('Angke', 1), row('Angke', 2), row('Duri', 3)], 'Kota').primary).toBe('Angke')
+  })
+
   it('handles an empty direction', () => {
     expect(destinationMarks([]).primary).toBeNull()
   })

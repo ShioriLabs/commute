@@ -218,7 +218,7 @@ export default function MapFareChip({ onOpen, onHeight, instant = false, onDragS
         event.stopPropagation()
       }}
       className={clsx(
-        'z-map-chrome bg-white overflow-hidden touch-none',
+        'z-map-chrome bg-ground overflow-hidden touch-none',
         // Desktop: the search bar's corners and shadow, the column it sits in.
         docked === 'desktop' ? 'relative mt-3 rounded-2xl shadow-lg' : 'absolute inset-x-3 bottom-3 rounded-3xl shadow-xl',
         !instant && 'map-chrome-enter',
@@ -257,7 +257,7 @@ export function MapFareChipGhost({ rects, criteria, ...body }: Omit<BodyProps, '
     translate: `calc(${Q} * (var(--twin-card-x, ${card.x}px) - ${card.x}px)) calc(${Q} * (${liveY('card', card.y)} - ${card.y}px))`,
     borderRadius: `calc(24px - ${Q} * 12px)`,
     // Late, as the box is see-through: early on the card is still over the map, not the sheet.
-    backgroundColor: `color-mix(in srgb, var(--twin-card-bg, white) calc(${Q} * ${Q} * ${Q} * ${Q} * 100%), white)`,
+    backgroundColor: `color-mix(in srgb, var(--twin-card-bg, var(--color-ground)) calc(${Q} * ${Q} * ${Q} * ${Q} * 100%), var(--color-ground))`,
     // The chip floats, the folded box sits flat.
     boxShadow: [
       `inset 0 0 0 calc(${Q} * 2px) color-mix(in srgb, var(--twin-card-border, transparent) calc(${Q} * 100%), transparent)`,
