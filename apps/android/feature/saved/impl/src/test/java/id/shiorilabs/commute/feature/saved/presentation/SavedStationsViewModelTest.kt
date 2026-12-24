@@ -321,6 +321,7 @@ class SavedStationsViewModelTest {
 
         vm.onClockTick(LocalDateTime.parse("2026-09-30T09:00:00"))
         assertEquals(listOf("TJ-H00001P" to 8, "TJ-H00001P" to 9), stations.askedHours)
-        assertEquals(listOf("TJ-H00001P"), stations.asked.map { it.first })
+        // No timetable at all: the rail station's holds all day, and a halte has none to ask for.
+        assertTrue(stations.asked.isEmpty())
     }
 }
