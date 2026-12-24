@@ -1,4 +1,5 @@
 import type { LineDetailStation } from '@commute/schemas'
+import { lineStroke } from 'utils/oklch'
 import ExitLink from '~/components/exit-link'
 import PaneLink from '~/components/pane-stack/pane-link'
 import LineRoundel, { splitStationNumber } from '~/components/line-roundel'
@@ -47,7 +48,7 @@ function Node({ stationNumber, operator, color }: { stationNumber: string, opera
   return (
     <span
       data-strip-node
-      className="flex flex-col items-center justify-center w-8 h-8 rounded-full border-4 bg-white text-slate-900 font-roundel-narrow font-bold tabular-nums leading-none"
+      className="flex flex-col items-center justify-center w-8 h-8 rounded-full border-4 bg-white text-ink font-roundel-narrow font-bold tabular-nums leading-none"
       style={{ borderColor: color }}
     >
       {planePrefix
@@ -163,7 +164,7 @@ export default function StationRow({
         <span
           className="absolute"
           style={{
-            backgroundColor: color,
+            backgroundColor: lineStroke(color),
             width: railWidth,
             left: RAIL_CENTER_PX - railWidth / 2,
             // Ends round off centred on the end stop. Elsewhere 1px up into the

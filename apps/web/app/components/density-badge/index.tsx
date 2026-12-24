@@ -51,7 +51,7 @@ export default function DensityBadge({ range, variant = 'page' }: {
         )}
         <span
           role="tooltip"
-          className={`pointer-events-none absolute ${variant === 'header' ? 'left-0' : 'right-0'} top-full mt-2 z-10 hidden whitespace-nowrap rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-white group-hover:block group-focus-visible:block`}
+          className={`pointer-events-none absolute ${variant === 'header' ? 'left-0' : 'right-0'} top-full mt-2 z-10 hidden whitespace-nowrap rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-ground group-hover:block group-focus-visible:block`}
         >
           {label}
         </span>

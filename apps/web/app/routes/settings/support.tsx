@@ -6,8 +6,7 @@ import PageMain from '../../components/page-main'
 
 export function meta() {
   return [
-    { title: 'Dukung - Commute' },
-    { name: 'theme-color', content: '#FFFFFF' }
+    { title: 'Dukung - Commute' }
   ]
 }
 
@@ -39,9 +38,9 @@ export default function SupportSettingsPage() {
   }, [])
 
   return (
-    <PageMain className="bg-white w-full min-h-screen pb-8">
+    <PageMain className="bg-ground w-full min-h-screen pb-8">
       <BackTitlePage title="Dukung Commute" onBack={() => history.back()}>
-        <div className="mt-4 max-w-3xl mx-auto bg-white px-8">
+        <div className="mt-4 max-w-3xl mx-auto bg-ground px-8">
           <h2 className="text-lg font-bold text-brand">Commute gratis, dan bakal tetep gratis</h2>
           <p className="mt-4">
             Commute dibikin sama <b className="text-brand">Shiori Labs</b> di sela-sela kegabutan pas lagi nggak commuting.

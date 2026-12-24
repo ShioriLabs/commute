@@ -192,7 +192,7 @@ export function MapSkeleton({ doc, phase, strokeMs, spanMs, settleMs, fadeMs, st
       ref={wrapRef}
       aria-hidden
       className={clsx(
-        'map-skeleton absolute inset-0 overflow-hidden bg-[#FFF8F8]',
+        'map-skeleton absolute inset-0 overflow-hidden bg-map-paper',
         phase === 'fading' && 'map-skeleton-fading'
       )}
       style={{

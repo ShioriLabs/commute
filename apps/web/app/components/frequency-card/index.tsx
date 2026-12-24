@@ -2,6 +2,7 @@ import type { HeadwayRow } from '@commute/schemas'
 import { ArrowCircleRightIcon, ClockIcon } from '@phosphor-icons/react'
 import LineRoundel from '~/components/line-roundel'
 import { getForegroundColor, getTintFromColor } from 'utils/colors'
+import { lineStroke } from 'utils/oklch'
 import { codeOfLineKey, operatorOfLineKey, useLines } from '~/hooks/use-lines'
 
 /*
@@ -91,7 +92,7 @@ function CorridorRows({ rows }: { rows: readonly HeadwayRow[] }) {
   const directed = rows.length > 1 || !!first.boundFor
 
   return (
-    <li className="border-b-2 border-white last:border-b-0 px-4 py-2" style={{ backgroundColor: getTintFromColor(lineColor, 0.1) }}>
+    <li className="border-b-2 border-paper last:border-b-0 px-4 py-2" style={{ backgroundColor: getTintFromColor(lineColor, 0.1) }}>
       <div className="flex items-center gap-2 min-h-7">
         <LineRoundel code={lineCode} color={lineColor as `#${string}`} operator={operator} size="SM" />
         <span className="font-bold text-sm min-w-0 truncate">{lineName}</span>
@@ -107,7 +108,7 @@ function CorridorRows({ rows }: { rows: readonly HeadwayRow[] }) {
       {directed && rows.map(row => (
         <div key={row.boundFor ?? row.line} className="flex items-center gap-3 pl-8 pt-1">
           <span className="flex items-center gap-1.5 min-w-0 text-sm text-slate-700">
-            <ArrowCircleRightIcon weight="fill" aria-hidden className="w-4 h-4 shrink-0" style={{ color: lineColor }} />
+            <ArrowCircleRightIcon weight="fill" aria-hidden className="w-4 h-4 shrink-0" style={{ color: lineStroke(lineColor) }} />
             <span className="sr-only">arah</span>
             <span className="truncate">{row.boundFor ?? 'semua arah'}</span>
           </span>

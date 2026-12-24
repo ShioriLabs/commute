@@ -28,6 +28,7 @@ export function paneStateOf(location: Location): PaneState | null {
 const LOADERS: Record<string, () => Promise<unknown>> = {
   '/search': () => import('~/routes/search'),
   '/settings/saved-stations': () => import('~/routes/settings/saved-stations'),
+  '/settings/appearance': () => import('~/routes/settings/appearance'),
   '/settings/manage-data': () => import('~/routes/settings/manage-data'),
   '/settings/installation': () => import('~/routes/settings/installation'),
   '/settings/android-prereg': () => import('~/routes/settings/android-prereg'),
@@ -64,6 +65,7 @@ export function paneHandles(path: string): boolean {
 // enters from below and one higher up from above, as if the list scrolled.
 const LIST_ORDER = [
   '/settings/saved-stations',
+  '/settings/appearance',
   '/settings/manage-data',
   '/settings/installation',
   '/settings/support',

@@ -11,7 +11,7 @@ describe('sheetBackground', () => {
   it('uses the line cards\' pastel, not a raw line colour', () => {
     const bg = sheetBackground(['#E2001A'])!
     expect(bg).toContain(getTintFromColor('#e2001a', 0.16))
-    expect(bg).not.toContain('#e2001a')
+    expect(bg.replaceAll(getTintFromColor('#e2001a', 0.16), '')).not.toContain('#e2001a')
   })
 
   it('blends an interchange left to right, once per line', () => {

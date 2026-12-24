@@ -325,7 +325,7 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
           >
             {/* Scrolling fades white in over the colour, as the phone sheet's scrim whitens with its rise. */}
             <div ref={colourRef} className="absolute inset-0" style={{ background: scrim, maskImage: colourMask(0) }} />
-            <div ref={whiteRef} className="absolute inset-0 bg-white" style={{ opacity: 0, maskImage: WHITE_MASK }} />
+            <div ref={whiteRef} className="absolute inset-0 bg-ground" style={{ opacity: 0, maskImage: WHITE_MASK }} />
           </div>
           {/* Text on the rows' text inset (card left-4, body px-4, row px-4); the pills on the rows' edges. */}
           <div ref={floatingHeaderRef} className="relative w-[calc(var(--spacing)*108+var(--spacing)*4)] pl-12 pt-6 pb-4 pointer-events-auto" style={{ paddingRight: 32 + gutterPx }}>
@@ -341,7 +341,7 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
           'fixed left-4 z-detail-surface w-108 rounded-2xl flex flex-col overflow-hidden',
           // Floating, the body scrolls to the screen's edge with the margin moved inside it (pb-4 below).
           floating ? 'bottom-0 rounded-b-none' : 'bottom-4',
-          floating ? 'shadow-none' : 'bg-white shadow-2xl'
+          floating ? 'shadow-none' : 'bg-ground shadow-2xl'
         )}
         // Covered by another card: out of the tab order and out of the
         // accessibility tree, so exactly one dialog is reachable at any depth.
@@ -411,14 +411,14 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
             floating && scrolled && 'mask-t-from-[calc(100%-16px)]'
           )}
           // The jump bar's background follows the wash: clear over the colour, white once it has whitened.
-          style={floating ? { '--jump-bar-lead': '16px', '--jump-bar-bg': 'rgb(255 255 255 / 0)', '--jump-bar-blur': '0px' } as CSSProperties : undefined}
+          style={floating ? { '--jump-bar-lead': '16px', '--jump-bar-bg': 'transparent', '--jump-bar-blur': '0px' } as CSSProperties : undefined}
           onScroll={(e) => {
             const y = e.currentTarget.scrollTop
             setScrolled(y > 0)
             const progress = Math.min(1, y / WHITEN_SCROLL_PX)
             if (whiteRef.current) whiteRef.current.style.opacity = String(progress)
             if (colourRef.current) colourRef.current.style.maskImage = colourMask(progress)
-            if (floating) e.currentTarget.style.setProperty('--jump-bar-bg', `rgb(255 255 255 / ${progress})`)
+            if (floating) e.currentTarget.style.setProperty('--jump-bar-bg', `color-mix(in srgb, var(--color-ground) ${progress * 100}%, transparent)`)
           }}
         >
           {/* Ready from the first frame, so a station whose data is cached arrives drawn. Not deferred
@@ -438,7 +438,7 @@ export function PaneBackButton({ onClick }: { onClick: () => void }) {
       type="button"
       onClick={onClick}
       aria-label="Kembali"
-      className="shrink-0 -ml-2 rounded-full flex items-center justify-center w-9 h-9 text-slate-900 hover:bg-white/60 cursor-pointer"
+      className="shrink-0 -ml-2 rounded-full flex items-center justify-center w-9 h-9 text-slate-900 hover:bg-paper/60 cursor-pointer"
     >
       <CaretLeftIcon weight="bold" className="w-6 h-6" />
     </button>

@@ -7,8 +7,7 @@ import PageMain from '../../../components/page-main'
 
 export function meta() {
   return [
-    { title: 'Instalasi - Commute' },
-    { name: 'theme-color', content: '#FFFFFF' }
+    { title: 'Instalasi - Commute' }
   ]
 }
 
@@ -25,9 +24,9 @@ export default function InstallationSettingsPage() {
   }
 
   return (
-    <PageMain className="bg-white w-full min-h-screen pb-8">
+    <PageMain className="bg-ground w-full min-h-screen pb-8">
       <BackTitlePage title="Instalasi" onBack={() => history.back()}>
-        <div className="mt-4 max-w-3xl mx-auto bg-white px-8">
+        <div className="mt-4 max-w-3xl mx-auto bg-ground px-8">
           <img src={CommuteLogotype} className="h-12" alt="Commute" />
           <span className="block mt-4 font-mono text-slate-600">
             @commute/web {__APP_VERSION__}<br />

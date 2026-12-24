@@ -80,7 +80,7 @@ function FareFields({ query, arming, boxRef }: { query: FareQuery, arming?: Armi
           type="button"
           onClick={handleSwap}
           aria-label="Tukar stasiun asal dan tujuan"
-          className="absolute right-2 top-1/2 -translate-y-1/2 z-[1] rounded-full bg-white border-2 border-stone-200/60 shadow-sm p-3 cursor-pointer"
+          className="absolute right-2 top-1/2 -translate-y-1/2 z-[1] rounded-full bg-paper border-2 border-stone-200/60 shadow-sm p-3 cursor-pointer"
         >
           <ArrowsDownUpIcon weight="bold" className="w-5 h-5" />
         </button>

@@ -1,6 +1,7 @@
 import { ArrowBendDownRightIcon } from '@phosphor-icons/react'
 import type { LineDetailSegment } from '@commute/schemas'
 import { getTintFromColor } from 'utils/colors'
+import { lineStroke } from 'utils/oklch'
 import { GUTTER_CLASS, GUTTER_PX, RAIL_CENTER_PX, RAIL_WIDTH_PX } from './station-row'
 
 interface BranchRampProps {
@@ -26,7 +27,7 @@ export default function BranchRamp({ segment, color, onActivate }: BranchRampPro
       <div className="relative">
         <span
           className="absolute inset-y-0"
-          style={{ backgroundColor: color, width: RAIL_WIDTH_PX, left: RAIL_CENTER_PX - RAIL_WIDTH_PX / 2 }}
+          style={{ backgroundColor: lineStroke(color), width: RAIL_WIDTH_PX, left: RAIL_CENTER_PX - RAIL_WIDTH_PX / 2 }}
         />
       </div>
       <div className="py-1 pl-3">

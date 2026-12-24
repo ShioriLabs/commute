@@ -1,4 +1,5 @@
 import { ArrowCircleRightIcon, ClockIcon } from '@phosphor-icons/react'
+import { lineStroke } from 'utils/oklch'
 import { formatDepartureLabel } from 'utils/departure-time'
 import type { FareCriteria } from 'utils/fare-criteria'
 import { MODES_LABELS, PAYMENT_METHOD_SHORT_LABELS, WALKING_SHORT_LABELS } from './criteria/labels'
@@ -14,7 +15,7 @@ export default function FoldedPairNames({ from, to, accent }: { from: string, to
       <span className="block font-bold leading-snug text-pretty">{from}</span>
       <span className="flex items-start gap-1.5 font-bold leading-snug">
         <span className="h-lh flex items-center shrink-0">
-          <ArrowCircleRightIcon weight="fill" aria-hidden className="w-5 h-5" style={{ color: accent }} />
+          <ArrowCircleRightIcon weight="fill" aria-hidden className="w-5 h-5" style={{ color: lineStroke(accent) }} />
         </span>
         <span className="min-w-0 text-pretty">{to}</span>
       </span>

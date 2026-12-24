@@ -109,7 +109,7 @@ export default function BackTitlePage({ title, onBack, backLabel = 'Kembali', tr
   return (
     <div ref={rootRef} data-flip-root className="relative">
       <div ref={barRef} className="sticky top-0 z-20">
-        <div className="absolute inset-0 bg-white/90 backdrop-blur border-b border-slate-100 opacity-(--flip-p,0)" />
+        <div className="absolute inset-0 bg-ground/90 backdrop-blur border-b border-slate-100 opacity-(--flip-p,0)" />
         <div className="relative max-w-3xl mx-auto px-4 pt-8 pb-3 flex items-center gap-2">
           {handleBack && (
             <button

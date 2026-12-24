@@ -8,8 +8,7 @@ import PageMain from '../../components/page-main'
 
 export function meta() {
   return [
-    { title: 'Tentang - Commute' },
-    { name: 'theme-color', content: '#FFFFFF' }
+    { title: 'Tentang - Commute' }
   ]
 }
 
@@ -40,9 +39,9 @@ export default function AboutSettingsPage() {
   const showTapHint = !isEnabled && tapCount >= TAPS_BEFORE_HINT
 
   return (
-    <PageMain className="bg-white w-full min-h-screen pb-8">
+    <PageMain className="bg-ground w-full min-h-screen pb-8">
       <BackTitlePage title="Tentang" onBack={() => history.back()}>
-        <div className="mt-4 max-w-3xl mx-auto bg-white px-8">
+        <div className="mt-4 max-w-3xl mx-auto bg-ground px-8">
           <img src={CommuteLogotype} className="h-12" alt="Commute" />
           <h2 className="text-lg mt-4 font-bold text-brand">Aplikasi Jadwal Kereta Buat Anak Jakarta</h2>
           <p className="mt-4">

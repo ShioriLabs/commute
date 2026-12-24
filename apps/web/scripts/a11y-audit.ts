@@ -5,6 +5,7 @@
  *
  *   pnpm test:a11y                          all scenarios, both viewports
  *   pnpm test:a11y --only station --viewport phone
+ *   pnpm test:a11y --theme dark --jobs 4
  *   pnpm test:a11y --out /tmp/a11y --fail-on critical --apca-fail --headed
  *
  * Writes <out>/report.md (read this) and <out>/report.json (raw results).
@@ -14,8 +15,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { AxeBuilder } from '@axe-core/playwright'
-import { chromium, type Browser, type BrowserContext, type Page } from 'playwright'
+import { chromium, type Browser, type Page } from 'playwright'
 import { APCA_COLLECT, apcaContrast, requiredLc, type ApcaSample, type Rgb } from './lib/apca'
+import { newContext, openScenario, SCENARIOS, type Scenario, type Viewport } from './lib/scenarios'
 
 // axe-core's own types aren't a direct dependency under pnpm; take them from the builder.
 type AxeResults = Awaited<ReturnType<AxeBuilder['analyze']>>
@@ -25,19 +27,7 @@ type ImpactValue = NonNullable<Result['impact']>
 const BASE = process.env.A11Y_BASE_URL ?? 'http://localhost:5173'
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']
 const IMPACTS: ImpactValue[] = ['critical', 'serious', 'moderate', 'minor']
-const FARE_CRITERIA = { paymentMethod: 'STORED_VALUE', fareTime: departureToday(9), modes: 'all', walking: 'AVERAGE' }
-const SAVED = ['KCI-MRI', 'MRTJ-DKA', { type: 'ROUTE', from: 'KCI-MRI', to: 'KCI-BOO' }]
 
-type Viewport = 'phone' | 'desktop'
-interface Scenario {
-  name: string
-  viewports: Viewport[]
-  path: string
-  // Brings the page into the state to audit; throws when it can't.
-  open?: (page: Page, context: BrowserContext) => Promise<void>
-  // Also audits this subtree alone, so a sheet's findings aren't buried in the page's.
-  scope?: string | Partial<Record<Viewport, string>>
-}
 interface Run {
   scenario: string
   viewport: Viewport
@@ -45,193 +35,6 @@ interface Run {
   setupError?: string
   results?: Pick<AxeResults, 'violations' | 'incomplete'>
   apca?: ApcaSample[]
-}
-
-function departureToday(hour: number): string {
-  const at = new Date()
-  at.setUTCHours(hour - 7, 0, 0, 0)
-  if (at.getTime() < Date.now()) at.setUTCDate(at.getUTCDate() + 1)
-  return at.toISOString()
-}
-
-async function tapMap(page: Page, viewport: Viewport) {
-  await page.waitForTimeout(2500)
-  // The map opens centred on the Manggarai pill.
-  const size = page.viewportSize()!
-  if (viewport === 'phone') await page.touchscreen.tap(195, 422)
-  else await page.mouse.click(size.width / 2, size.height / 2)
-  await page.waitForTimeout(1800)
-  const text = await page.locator('body').innerText()
-  if (!text.includes('Manggarai')) throw new Error('map tap opened no Manggarai sheet; did the camera change?')
-}
-
-async function dragSheetFull(page: Page, context: BrowserContext) {
-  const cdp = await context.newCDPSession(page)
-  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y = 0) =>
-    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 195, y }] })
-  let y = 670
-  await touch('touchStart', y)
-  while (y > 40) {
-    y -= 10
-    await touch('touchMove', y)
-    await page.waitForTimeout(8)
-  }
-  await touch('touchEnd')
-  await page.waitForTimeout(1500)
-}
-
-async function clickButton(page: Page, name: string | RegExp) {
-  await page.getByRole('button', { name }).or(page.getByRole('link', { name })).first().click({ timeout: 8000 })
-  await page.waitForTimeout(1200)
-}
-
-async function pickRoute(page: Page) {
-  await page.click('[aria-label="OTW, cari rute"]', { timeout: 8000 })
-  for (const name of ['Lebak Bulus', 'Blok A']) {
-    await page.keyboard.type(name)
-    await page.waitForTimeout(900)
-    await page.locator('section li button', { hasText: name }).first().click()
-    await page.waitForTimeout(800)
-  }
-  await page.waitForSelector('button[aria-pressed]', { state: 'attached', timeout: 15000 })
-  await page.waitForTimeout(1500)
-}
-
-const settingsPages = [
-  'saved-stations', 'manage-data', 'installation', 'legal', 'legal/privacy-policy', 'legal/terms-conditions',
-  'legal/oss-attributions', 'legal/creative-assets-attributions', 'legal/data-attributions', 'about', 'support',
-  'android-prereg'
-]
-// Home's right column while a pane page shows in it (the feed beside it is hidden).
-const DESKTOP_PANE = 'main > div > div.flex-1:not(.hidden)'
-const BOTH: Viewport[] = ['phone', 'desktop']
-
-const SCENARIOS: Scenario[] = [
-  { name: 'home', viewports: BOTH, path: '/' },
-  { name: 'home-empty', viewports: BOTH, path: '/' },
-  { name: 'search', viewports: BOTH, path: '/search' },
-  { name: 'search-route', viewports: ['phone'], path: '/search', open: pickRoute },
-  { name: 'settings', viewports: BOTH, path: '/settings' },
-  ...settingsPages.map(sub => ({ name: `settings/${sub}`, viewports: BOTH, path: `/settings/${sub}` })),
-  { name: 'fare', viewports: BOTH, path: '/fare?from=KCI-MRI&to=KCI-BOO' },
-  { name: 'station', viewports: BOTH, path: '/stations/KCI/MRI' },
-  { name: 'timetable', viewports: BOTH, path: '/stations/KCI/MRI/timetable' },
-  { name: 'hub', viewports: BOTH, path: '/hubs/manggarai' },
-  { name: 'line', viewports: BOTH, path: '/lines/KCI/B' },
-  { name: 'not-found', viewports: BOTH, path: '/this-page-does-not-exist' },
-  { name: 'map', viewports: BOTH, path: '/map' },
-  { name: 'map-station-sheet', viewports: BOTH, path: '/map', open: page => tapMap(page, viewportOf(page)), scope: '[role=dialog]' },
-  {
-    name: 'map-station-sheet-full',
-    viewports: ['phone'],
-    path: '/map',
-    open: async (page, context) => {
-      await tapMap(page, 'phone')
-      await dragSheetFull(page, context)
-    },
-    scope: '[role=dialog]'
-  },
-  {
-    name: 'map-fare-chip',
-    viewports: BOTH,
-    path: '/map?from=KCI-MRI&to=KCI-BOO',
-    open: async (page) => {
-      await page.waitForTimeout(3500)
-      const close = page.locator('[aria-label="Tutup cek tarif"]')
-      if (await close.count()) {
-        await close.first().click()
-        await page.waitForTimeout(1500)
-      }
-      if (!await page.locator('[aria-label="Hapus rute dari peta"]').count()) throw new Error('no fare chip on the map')
-    }
-  },
-  {
-    name: 'map-fare-sheet',
-    viewports: BOTH,
-    path: '/map?from=KCI-MRI&to=KCI-BOO',
-    open: async (page) => {
-      await page.waitForTimeout(3500)
-      const chip = page.locator('.touch-none', { has: page.locator('[aria-label="Hapus rute dari peta"]') }).first()
-      const box = await chip.boundingBox()
-      if (!box) throw new Error('no fare chip to open')
-      // Right of centre: the chip's left holds the remove button.
-      await page.mouse.click(box.x + box.width * 0.7, box.y + box.height / 2)
-      await page.waitForTimeout(1800)
-    },
-    scope: '[role=dialog]'
-  },
-  {
-    name: 'home-temukan-pane',
-    viewports: BOTH,
-    path: '/',
-    open: page => clickButton(page, /Cari stasiun/),
-    scope: { phone: '[role=dialog]', desktop: DESKTOP_PANE }
-  },
-  {
-    name: 'home-settings-pane',
-    viewports: ['desktop'],
-    path: '/',
-    open: page => clickButton(page, /Pengaturan/),
-    scope: DESKTOP_PANE
-  },
-  {
-    name: 'home-settings-legal-pane',
-    viewports: ['desktop'],
-    path: '/',
-    open: async (page) => {
-      await clickButton(page, /Pengaturan/)
-      await clickButton(page, /Legal & Atribusi/)
-    },
-    scope: DESKTOP_PANE
-  }
-]
-
-const viewports = new WeakMap<Page, Viewport>()
-const viewportOf = (page: Page) => viewports.get(page) ?? 'phone'
-
-async function newContext(browser: Browser, viewport: Viewport, empty: boolean): Promise<BrowserContext> {
-  const context = viewport === 'phone'
-    ? await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })
-    : await browser.newContext({ viewport: { width: 1440, height: 900 } })
-  await context.addInitScript(([criteria, saved]) => {
-    localStorage.setItem('fare-criteria', criteria!)
-    if (saved) localStorage.setItem('saved-stations', saved)
-  }, [JSON.stringify(FARE_CRITERIA), empty ? '' : JSON.stringify(SAVED)])
-  return context
-}
-
-/*
- * Waits out sheet and morph motion before anything is measured: no finite
- * animation or transition still running, and every dialog, tab and pane holding
- * still for three frames. Sampling a sheet mid-fade reads text blended with the
- * scrim, which APCA then reports as a failure the settled page doesn't have.
- * Looping animations (pulses, skeletons) never end, so they don't count.
- */
-async function settle(page: Page, timeoutMs = 8000) {
-  // Source text, like APCA_COLLECT: tsx's name helpers don't exist in the page.
-  await page.evaluate(`(async (limit) => {
-    const started = performance.now()
-    const frame = () => new Promise(resolve => requestAnimationFrame(() => resolve()))
-    const signature = () => [...document.querySelectorAll('[role=dialog], [role=tabpanel], aside, [data-sheet]')]
-      .map(el => {
-        const r = el.getBoundingClientRect()
-        return r.x.toFixed(1) + ',' + r.y.toFixed(1) + ',' + r.width.toFixed(1) + ',' + r.height.toFixed(1)
-      })
-      .join('|')
-    const running = () => document.getAnimations().some(a => {
-      if (a.playState !== 'running') return false
-      const timing = a.effect && a.effect.getComputedTiming()
-      return !!timing && timing.iterations !== Infinity
-    })
-    let last = signature()
-    let still = 0
-    while (performance.now() - started < limit && still < 3) {
-      await frame()
-      const now = signature()
-      still = now === last && !running() ? still + 1 : 0
-      last = now
-    }
-  })(${timeoutMs})`)
 }
 
 async function audit(page: Page, scope?: string) {
@@ -244,15 +47,11 @@ async function audit(page: Page, scope?: string) {
 }
 
 async function runScenario(browser: Browser, scenario: Scenario, viewport: Viewport): Promise<Run[]> {
-  const context = await newContext(browser, viewport, scenario.name === 'home-empty')
+  const context = await newContext(browser, viewport, scenario, undefined, arg('theme'))
   const page = await context.newPage()
-  viewports.set(page, viewport)
   const base = { scenario: scenario.name, viewport }
   try {
-    await page.goto(`${BASE}${scenario.path}`, { waitUntil: 'networkidle', timeout: 30000 })
-    await page.waitForTimeout(1200)
-    if (scenario.open) await scenario.open(page, context)
-    await settle(page)
+    await openScenario(context, page, scenario, viewport, BASE)
     const apca = (await page.evaluate(`(${APCA_COLLECT})()`) as { samples: ApcaSample[] }).samples
     const runs: Run[] = [{ ...base, scope: 'page', results: await audit(page), apca }]
     const scope = typeof scenario.scope === 'object' ? scenario.scope[viewport] : scenario.scope
@@ -446,16 +245,23 @@ async function main() {
   const browser = await chromium.launch({ headless: !process.argv.includes('--headed') })
   const runs: Run[] = []
   try {
-    for (const scenario of scenarios) {
-      for (const viewport of scenario.viewports.filter(v => !viewportArg || v === viewportArg)) {
+    const queue = scenarios.flatMap(scenario =>
+      scenario.viewports.filter(v => !viewportArg || v === viewportArg).map(viewport => ({ scenario, viewport })))
+    const results: Run[][] = queue.map(() => [])
+    let next = 0
+    await Promise.all(Array.from({ length: Number(arg('jobs') ?? 6) }, async () => {
+      while (next < queue.length) {
+        const index = next++
+        const { scenario, viewport } = queue[index]!
         const result = await runScenario(browser, scenario, viewport)
         for (const run of result) {
           const status = run.setupError ? `SETUP FAILED: ${run.setupError}` : `${run.results!.violations.length} rules violated`
           console.log(`${run.scenario.padEnd(34)} ${run.viewport.padEnd(8)} ${run.scope === 'page' ? '' : 'sheet  '}${status}`)
         }
-        runs.push(...result)
+        results[index] = result
       }
-    }
+    }))
+    runs.push(...results.flat())
   } finally {
     await browser.close()
   }

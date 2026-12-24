@@ -335,7 +335,7 @@ export default function SheetButton({ url, title, subtitle, icon, className, acc
         type="button"
         className={clsx(
           'p-4 rounded-xl shadow-2xs w-screen h-screen max-w-42 max-h-32 border-2 flex flex-col relative overflow-clip select-none text-left cursor-pointer scale-100 lg:hover:scale-105 transition-transform transform-gpu ease-in-out shrink-0',
-          accent ? clsx(ACCENT_BG, 'text-white border-brand') : 'bg-white border-rose-50',
+          accent ? clsx(ACCENT_BG, 'text-white border-brand') : 'bg-paper border-rose-50',
           className
         )}
         onClick={handleOpen}
@@ -387,7 +387,7 @@ export default function SheetButton({ url, title, subtitle, icon, className, acc
         </Transition>
       </button>
       <Dialog open={isOpen} onClose={handleClose} className="relative z-modal">
-        <DialogBackdrop transition className="fixed inset-0 bg-white/90 duration-200 ease-out data-closed:opacity-0" />
+        <DialogBackdrop transition className="fixed inset-0 bg-ground/90 duration-200 ease-out data-closed:opacity-0" />
         <div className="fixed inset-0 flex w-screen">
           <DialogPanel
             ref={setPanelRef}
@@ -446,7 +446,7 @@ export default function SheetButton({ url, title, subtitle, icon, className, acc
                   // within ~60ms of the shrink starting — without which the
                   // panel sits at scale 0.61/0.42 behind a mask only 31% opaque
                   // and you watch the text distort.
-                  'block w-screen h-dvh absolute top-0 opacity-0 pointer-events-none data-closed:opacity-100 transition-opacity duration-[var(--mask-ms)] data-enter:delay-50 data-enter:duration-100 data-leave:ease-[cubic-bezier(0,0.95,0.2,1)] bg-white'
+                  'block w-screen h-dvh absolute top-0 opacity-0 pointer-events-none data-closed:opacity-100 transition-opacity duration-[var(--mask-ms)] data-enter:delay-50 data-enter:duration-100 data-leave:ease-[cubic-bezier(0,0.95,0.2,1)] bg-paper'
                 )}
               />
             </Transition>

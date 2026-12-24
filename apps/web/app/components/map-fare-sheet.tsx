@@ -65,7 +65,7 @@ interface MapFareSheetProps {
 const BRAND_TINT = ['#F55875']
 
 const HEADER_BUTTON = 'rounded-full leading-0 flex items-center justify-center w-9 h-9 text-slate-700 cursor-pointer'
-const DOCK_PILL = 'rounded-full leading-0 flex items-center justify-center p-3 bg-white text-brand inset-ring-1 inset-ring-black/5 cursor-pointer'
+const DOCK_PILL = 'rounded-full leading-0 flex items-center justify-center p-3 bg-paper text-brand inset-ring-1 inset-ring-edge/5 cursor-pointer'
 
 // The page's save/share, faded in over the second half of the rise as the dock
 // pills fade out over the first (BottomSheet), so the two never show together.

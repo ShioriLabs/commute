@@ -80,7 +80,7 @@ export function LineStripSkeleton() {
         <div key={i} className={`relative grid ${GUTTER_CLASS}`}>
           <div className="relative">
             <span
-              className="absolute w-8 h-8 rounded-full border-4 border-slate-200 bg-white"
+              className="absolute w-8 h-8 rounded-full border-4 border-slate-200 bg-ground"
               style={{ left: RAIL_CENTER_PX, top: 22, transform: 'translate(-50%, -50%)' }}
             />
           </div>
@@ -138,7 +138,7 @@ export function HubContentSkeleton() {
             <div className="w-4 h-4 rounded bg-slate-200" />
             <div className={clsx(BAR, 'h-3 w-28')} />
           </div>
-          <div className="rounded-2xl bg-stone-100 divide-y divide-white">
+          <div className="rounded-2xl bg-stone-100 divide-y divide-ground">
             {range(rows).map(i => (
               <div key={i} className="px-4 py-3 flex items-center gap-3">
                 <div className={clsx(BAR, 'h-4 w-36')} />

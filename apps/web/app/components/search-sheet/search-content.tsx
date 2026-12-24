@@ -81,7 +81,7 @@ function PinnedRail({ ids, searchables, onClick, grid = false }: { ids: string[]
                 onClick={onClick}
                 data-station-id={searchable.data?.['station-id']}
                 className={clsx('h-24 rounded-xl p-3 flex flex-col justify-between', grid ? 'w-full' : 'w-36')}
-                style={{ backgroundColor: lines[0] ? getTintFromColor(lines[0].colorCode, 0.15, 'light') : 'var(--color-stone-100)' }}
+                style={{ backgroundColor: lines[0] ? getTintFromColor(lines[0].colorCode, 0.15) : 'var(--color-stone-100)' }}
                 replace={!pane}
               >
                 <span className="font-bold leading-tight line-clamp-2">{searchable.title}</span>
@@ -546,7 +546,7 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
   // reserved gutter the whole sheet shifts sideways each time the list
   // crosses one screen tall on classic-scrollbar platforms.
   return (
-    <section ref={scrollRef} className={clsx('bg-white overflow-y-auto pb-4 scrollbar-gutter-stable', inPane ? 'w-full h-dvh no-row-entrance' : 'w-screen h-full')}>
+    <section ref={scrollRef} className={clsx('bg-ground overflow-y-auto pb-4 scrollbar-gutter-stable', inPane ? 'w-full h-dvh no-row-entrance' : 'w-screen h-full')}>
       {/* z-index matters twice here. `sticky` alone does not raise an element
           above later siblings, so without one the content below scrolls
           *through* this header. And it has to beat z-[1], not merely have one:
@@ -554,11 +554,11 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
           header at the same level loses to them on paint order. */}
       <div
         data-od-host
-        className={clsx('px-4 pb-4 sticky top-0 z-2 max-w-3xl mx-auto', inPane ? 'pt-6' : 'pt-8', showAnswer ? 'pointer-events-none' : 'bg-white')}
+        className={clsx('px-4 pb-4 sticky top-0 z-2 max-w-3xl mx-auto', inPane ? 'pt-6' : 'pt-8', showAnswer ? 'pointer-events-none' : 'bg-ground')}
       >
         {/* Folding, the card keeps its layout height; the white stops where it visibly ends. */}
         {showAnswer
-          ? <div aria-hidden className="absolute inset-x-0 top-0 -z-10 bg-white" style={{ height: 'calc(100% - var(--od-p, 0) * var(--od-delta, 0px))' }} />
+          ? <div aria-hidden className="absolute inset-x-0 top-0 -z-10 bg-ground" style={{ height: 'calc(100% - var(--od-p, 0) * var(--od-delta, 0px))' }} />
           : null}
         {/* Boxes (the search bar, the Dari/Ke card, pinned chips) sit at the
             header's px-4; the title row is text, so it takes another px-4 to

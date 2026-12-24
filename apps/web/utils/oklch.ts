@@ -54,10 +54,33 @@ export function rotateHue(h: number, degrees: number): number {
 }
 
 /** CSS `oklch()` value. */
-export function oklchCss({ l, c, h }: Oklch, alpha = 1): string {
+export function oklchCss({ l, c, h }: Oklch, alpha: number | string = 1): string {
   const body = `${(l * 100).toFixed(1)}% ${c.toFixed(4)} ${h.toFixed(1)}`
-  return alpha >= 1 ? `oklch(${body})` : `oklch(${body} / ${alpha})`
+  return alpha === 1 ? `oklch(${body})` : `oklch(${body} / ${alpha})`
 }
+
+/*
+ * The strings below follow the theme on their own: --dark (app.css) is 0 or 1,
+ * and at 0 each resolves to exactly the light recipe.
+ */
+
+// Below this a line's colour sinks into a dark page (Soekarno-Hatta's navy is about 0.28).
+const DARK_STROKE_L = 0.5
+
+/**
+ * A line's colour as a stroke, icon or text on the page: itself on light, a dark one lifted on
+ * dark. Not for roundels or filled chips, which carry the line's real colour.
+ */
+export function lineStroke(hex: string): string {
+  const l = hexToOklch(hex)?.l ?? 1
+  if (l >= DARK_STROKE_L) return hex
+  const lift = ((DARK_STROKE_L - l) / (1 - l)) * 100
+  return `color-mix(in oklab, ${hex}, white calc(var(--dark, 0) * ${lift.toFixed(1)}%))`
+}
+
+// The page's ground at an alpha. Denser on dark: the light map behind turns a thin one grey.
+const ground = (percent: number) =>
+  `color-mix(in srgb, var(--color-ground) calc(${percent}% + ${+((100 - percent) * 0.7).toFixed(1)}% * var(--dark, 0)), transparent)`
 
 /*
  * The scrim behind the map's floating station header, after Apple Card's
@@ -97,6 +120,9 @@ const CHROMA = {
   wash: { floor: 0.02, cap: 0.04 }
 } as const
 
+// On dark the pale fields only tint the ground, as Android's do.
+const FIELD_ALPHA = 'calc(1 - 0.88 * var(--dark, 0))'
+
 export function lineScrim(hexes: readonly string[], strength: keyof typeof CHROMA = 'header'): string {
   const colours = [...new Set(hexes.map(hex => hex.toLowerCase()))]
     .map(hexToOklch)
@@ -104,7 +130,7 @@ export function lineScrim(hexes: readonly string[], strength: keyof typeof CHROM
     .slice(0, MAX_FIELDS)
 
   if (colours.length === 0) {
-    return 'linear-gradient(to bottom, oklch(100% 0 0 / 0.96), oklch(100% 0 0 / 0.9))'
+    return `linear-gradient(to bottom, ${ground(96)}, ${ground(90)})`
   }
 
   /*
@@ -128,6 +154,9 @@ export function lineScrim(hexes: readonly string[], strength: keyof typeof CHROM
       ]
     : colours.map(colour => soften(colour, 0.93))
 
+  // The wash multiplies over the map, which is light in every theme.
+  const wash = strength === 'wash'
+
   // Spread evenly from the left edge to the right, wide enough to overlap.
   const radial = fields.map((field, index) => {
     const x = fields.length === 1 ? 50 : (index / (fields.length - 1)) * 100
@@ -136,14 +165,16 @@ export function lineScrim(hexes: readonly string[], strength: keyof typeof CHROM
     // whatever the gradient is interpolated in, and that compositing is where
     // overlapping fields went grey. Each colour is solid where it leads and
     // only mixes in its fade.
-    return `radial-gradient(ellipse ${width}% 130% at ${x.toFixed(0)}% 0% in oklch, ${oklchCss(field)}, ${oklchCss(field, 0)})`
+    return `radial-gradient(ellipse ${width}% 130% at ${x.toFixed(0)}% 0% in oklch, ${oklchCss(field, wash ? 1 : FIELD_ALPHA)}, ${oklchCss(field, 0)})`
   })
 
-  // A plain white base. Tinting it with one line put that line under every
+  // A plain base. Tinting it with one line put that line under every
   // other field, muddying the rest.
   return [
     ...radial,
-    'linear-gradient(to bottom, oklch(100% 0 0 / 0.97), oklch(100% 0 0 / 0.9))'
+    wash
+      ? 'linear-gradient(to bottom, oklch(100% 0 0 / 0.97), oklch(100% 0 0 / 0.9))'
+      : `linear-gradient(to bottom, ${ground(97)}, ${ground(90)})`
   ].join(', ')
 }
 
@@ -165,12 +196,15 @@ export function lineScrim(hexes: readonly string[], strength: keyof typeof CHROM
  * Yellow and orange deep tones stop at a lighter 0.5 and lean a few degrees
  * toward orange: darkened further they turn olive.
  *
- * Null means plain text (no colours yet).
+ * Null means plain text (no colours yet). On dark every name is plain text: a
+ * deep tone can't be read there.
  */
 
 // Mean resultant length at or above which the hues count as one colour:
 // cos(37°), i.e. two lines up to about 74° apart.
 const AGREE = 0.8
+
+const inkCss = (ink: Oklch) => `color-mix(in oklab, ${oklchCss(ink)} calc(100% - 100% * var(--dark, 0)), var(--color-slate-900))`
 
 export function lineInk(hexes: readonly string[]): string | null {
   const colours = [...new Set(hexes.map(hex => hex.toLowerCase()))]
@@ -194,11 +228,11 @@ export function lineInk(hexes: readonly string[]): string | null {
 
   if (agreement >= AGREE) {
     const warm = hue >= 55 && hue <= 115
-    return oklchCss({
+    return inkCss({
       l: warm ? 0.5 : 0.4,
       c: Math.min(Math.max(chroma / colours.length, 0.08), 0.16),
       h: warm ? rotateHue(hue, -12) : hue
     })
   }
-  return oklchCss({ l: 0.27, c: 0.012 + 0.02 * agreement, h: hue })
+  return inkCss({ l: 0.27, c: 0.012 + 0.02 * agreement, h: hue })
 }

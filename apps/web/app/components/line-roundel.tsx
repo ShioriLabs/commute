@@ -59,7 +59,7 @@ export default function LineRoundel({ code, color, mode, operator, size = 'MD', 
         // multi-character code sharing one circle.
         compact ? 'font-roundel-narrow' : 'font-roundel',
         sizes.circle,
-        lightText ? 'text-white' : 'text-slate-900',
+        lightText ? 'text-white' : 'text-ink',
         !filled && clsx('bg-white', sizes.ring),
         dimmed && 'opacity-30'
       )}
@@ -74,7 +74,7 @@ export default function LineRoundel({ code, color, mode, operator, size = 'MD', 
         ? (
             <AirplaneIcon
               weight="fill"
-              className={clsx(station ? sizes.prefixIcon : sizes.icon, lightText ? 'text-white' : 'text-slate-900')}
+              className={clsx(station ? sizes.prefixIcon : sizes.icon, lightText ? 'text-white' : 'text-ink')}
             />
           )
         : prefix && <span className={sizes.prefix}>{prefix}</span>}

@@ -43,20 +43,7 @@ export function hexToRgb01(color: string): [number, number, number] {
   ]
 }
 
-export function getTintFromColor(color: string, tintFactor = 0.2, towards: 'light' | 'dark' = 'light') {
-  color = color.replace(/^#/, '')
-
-  let r = parseInt(color.substring(0, 2), 16)
-  let g = parseInt(color.substring(2, 4), 16)
-  let b = parseInt(color.substring(4, 6), 16)
-
-  const target = towards === 'light' ? 255 : 128
-
-  r = Math.round(r * tintFactor + target * (1 - tintFactor))
-  g = Math.round(g * tintFactor + target * (1 - tintFactor))
-  b = Math.round(b * tintFactor + target * (1 - tintFactor))
-
-  return '#' + [r, g, b].map(x =>
-    x.toString(16).padStart(2, '0')
-  ).join('')
+/** A line's colour washed into the theme's card surface: `tintFactor` of it, the rest paper. A CSS value, not a hex. */
+export function getTintFromColor(color: string, tintFactor = 0.2): string {
+  return `color-mix(in srgb, ${color} ${+(tintFactor * 100).toFixed(2)}%, var(--color-paper))`
 }
