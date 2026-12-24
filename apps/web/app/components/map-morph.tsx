@@ -245,6 +245,7 @@ function MapTileLayers({ camera, tiers }: { camera: { tx: number, ty: number, sc
         <img
           key={`${tier}-${r}-${c}`}
           src={mapTileUrl(r, c, tier)}
+          data-map-art
           alt=""
           draggable={false}
           decoding="async"
@@ -271,6 +272,7 @@ export function MapPreviewBackdrop({ blur = true, tiers }: { blur?: boolean, tie
           // the paths where the worker is absent (dev, the first visit before
           // install finishes, iOS after the worker is evicted).
             src={MAP_PREVIEW_URL}
+            data-map-art
             data-map-preview
             alt=""
             draggable={false}

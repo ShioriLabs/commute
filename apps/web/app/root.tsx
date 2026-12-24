@@ -1,3 +1,4 @@
+import MapDarkFilter from '~/components/map-dark-filter'
 import {
   isRouteErrorResponse,
   Links,
@@ -226,6 +227,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <Scripts />
           </BootSplashDismissContext.Provider>
         </InstallableProvider>
+        {!IS_LITE && <MapDarkFilter />}
       </body>
     </html>
   )

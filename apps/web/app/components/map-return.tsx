@@ -68,6 +68,7 @@ function MapWorldLayer({ tiles, tiers }: { tiles: TileRef[], tiers: FdtjTier[] }
     <>
       <img
         src={MAP_PREVIEW_URL}
+        data-map-art
         alt=""
         draggable={false}
         decoding="sync"
@@ -78,6 +79,7 @@ function MapWorldLayer({ tiles, tiers }: { tiles: TileRef[], tiers: FdtjTier[] }
         <img
           key={`${tier}-${r}-${c}`}
           src={mapTileUrl(r, c, tier)}
+          data-map-art
           alt=""
           draggable={false}
           decoding="async"

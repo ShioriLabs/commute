@@ -1,3 +1,5 @@
+import { MAP_LOOKS, mapInkHex } from '~/lib/map-dark'
+import { useThemeLook } from '~/lib/theme'
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import clsx from 'clsx'
 import { FDTJ_ANCHOR_X, FDTJ_ANCHOR_Y, FDTJ_MAP_H, FDTJ_MAP_W } from 'utils/map-morph-camera'
@@ -183,6 +185,8 @@ export function MapSkeleton({ doc, phase, strokeMs, spanMs, settleMs, fadeMs, st
     })
   }, [stations, camera, wrapRef])
 
+  const look = MAP_LOOKS[useThemeLook()]
+
   useEffect(() => {
     if (phase === 'settling') fastForwardDraw(svgRef.current, settleMs)
   }, [phase, settleMs])
@@ -222,7 +226,7 @@ export function MapSkeleton({ doc, phase, strokeMs, spanMs, settleMs, fadeMs, st
                 key={`${stroke.c}|${stroke.w}|${stroke.index}`}
                 className="map-skeleton-path"
                 d={stroke.d}
-                stroke={stroke.c}
+                stroke={mapInkHex(stroke.c, look)}
                 strokeWidth={stroke.w * STROKE_SCALE}
                 // Normalises every corridor to the same 0->1 dash range regardless of its
                 // real length, so one keyframe draws them all at a comparable rate.
@@ -236,7 +240,7 @@ export function MapSkeleton({ doc, phase, strokeMs, spanMs, settleMs, fadeMs, st
               drawing has not laid yet. */}
           {/* White interior, not the paper colour: that is what the tiles draw, so the
               marker keeps matching once the crossfade starts. */}
-          <g fill="#FFFFFF">
+          <g fill={mapInkHex('#FFFFFF', look)}>
             {visibleStations.map(station => (
               <circle
                 key={`${station.x}|${station.y}`}
@@ -244,7 +248,7 @@ export function MapSkeleton({ doc, phase, strokeMs, spanMs, settleMs, fadeMs, st
                 cx={station.x}
                 cy={station.y}
                 r={station.r - STATION_RING / 2}
-                stroke={station.c}
+                stroke={mapInkHex(station.c, look)}
                 strokeWidth={STATION_RING}
                 style={{ animationDelay: `${station.delayMs}ms` }}
               />

@@ -133,3 +133,14 @@ function subscribe(listener: () => void) {
 export function useThemeMode(): ThemeMode {
   return useSyncExternalStore(subscribe, getMode, () => UNSET_MODE)
 }
+
+function subscribeLook(listener: () => void) {
+  const observer = new MutationObserver(listener)
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+  return () => observer.disconnect()
+}
+
+/** What the page wears now, for things CSS can't colour (the map canvas). */
+export function useThemeLook(): ThemeLook {
+  return useSyncExternalStore(subscribeLook, () => (document.documentElement.dataset.theme ?? 'light') as ThemeLook, () => 'light')
+}

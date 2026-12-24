@@ -112,8 +112,9 @@
   --color-card-edge: var(--color-rose-50);
   /* Hairlines and rings, always used at a low alpha. */
   --color-edge: #000000;
-  /* The same in every theme: text on a line's own colour, and the map's backdrop. */
+  /* The same in every theme: text on a line's own colour. */
   --color-ink: oklch(20.8% 0.042 265.755);
+  /* Behind the map; the dark ones match MAP_LOOKS in lib/map-dark.ts. */
   --color-map-paper: #FFF8F8;
 }
 
@@ -180,6 +181,7 @@ html:is([data-theme='dark'], [data-theme='black']) [data-raised-rose] {
 
 html[data-theme='dark'] {
   --color-canvas: #0C1B2A;
+  --color-map-paper: #0C1B2A;
   --color-ground: #08141F;
   --color-paper: #14293F;
   --color-raised: #213D5C;
@@ -188,6 +190,7 @@ html[data-theme='dark'] {
 /* For OLED screens: the ground is off, and the layers above it lose the navy. */
 html[data-theme='black'] {
   --color-canvas: #000000;
+  --color-map-paper: #000000;
   --color-ground: #000000;
   --color-paper: #111111;
   --color-raised: #202020;
@@ -891,19 +894,18 @@ body {
    the overlay is still squashed to card size — so the paper tint arrives with
    the expansion rather than popping in place. The sheet morph's mask trick
    (sheet-button.tsx), same numbers. */
-/* Home's map card on dark: the white map inverted with its hues kept, since under a dark film it is
-   only grey. The thumbnail itself, or its white edges the card; the morphs drop the thumbnail and lay
-   the film over the real map, so there the film inverts. */
-html:is([data-theme='dark'], [data-theme='black']) {
-  [data-map-card-thumb] {
-    filter: invert(1) hue-rotate(180deg);
-    /* Inside the film's edge, or undimmed map leaks through the shared antialiased pixel. */
-    clip-path: inset(2px round var(--radius-lg));
-  }
+/* The map as <img> on dark (components/map-dark-filter.tsx). */
+html[data-theme='dark'] [data-map-art] {
+  filter: url('#map-dark');
+}
 
-  :is([data-map-morph-face-slot], [data-map-return-face]) [data-map-card-film] {
-    backdrop-filter: invert(1) hue-rotate(180deg) saturate(0.5);
-  }
+html[data-theme='black'] [data-map-art] {
+  filter: url('#map-black');
+}
+
+/* Inside the film's edge, or undimmed map leaks through the shared antialiased pixel. */
+html:is([data-theme='dark'], [data-theme='black']) [data-map-card-thumb] {
+  clip-path: inset(2px round var(--radius-lg));
 }
 
 .map-morph-face {

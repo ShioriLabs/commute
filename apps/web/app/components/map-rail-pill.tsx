@@ -31,8 +31,8 @@ const OTW_GAP = 8
 const OTW_PAD_R = 20
 
 // Glass at rest; opaque with the list out, where the artwork behind would fight the names.
-const SURFACE_CLASS = 'rounded-2xl bg-ground/90 backdrop-blur shadow-lg'
-const SEARCH_SURFACE_CLASS = 'rounded-2xl bg-ground shadow-lg'
+const SURFACE_CLASS = 'rounded-2xl bg-paper/90 backdrop-blur shadow-lg'
+const SEARCH_SURFACE_CLASS = 'rounded-2xl bg-paper shadow-lg'
 
 /*
  * The desktop map's top-left row: a station search bar and the OTW pill beside it.

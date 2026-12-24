@@ -10,6 +10,7 @@ import {
   tileBudgetBytes,
   tileKey
 } from './map-renderer'
+import { MAP_DARK_GLSL, mapInk, type MapLook } from './map-dark'
 import { createTileSource } from './map-renderer-tile-source'
 import { MAX_IMPULSES, PRESS_PULL, PRESS_SHADE, RIPPLE_AMPLITUDE_PX, RIPPLE_MAX_RADIUS_PX, RIPPLE_WIDTH_PX, type SurfaceImpulse } from './map-surface-impulse'
 
@@ -139,8 +140,11 @@ uniform vec2 u_viewportPx;
 in vec2 v_world;
 out vec4 outColor;
 ${SHAPE_SDF_GLSL}
+${MAP_DARK_GLSL}
 void main() {
   vec4 c = texture(u_texture, v_texcoord);
+  // Unpremultiplied around it: only the runtime-rasterized SVG tier has alpha.
+  if (u_dark > 0.0 && c.a > 0.0 && !inKeptRegion(v_world)) c.rgb = mapInk(c.rgb / c.a) * c.a;
   // 1 where the artwork keeps its full strength, 0 where the fade applies. The
   // mask is drawn at exactly the drawing-buffer size, so this is a 1:1 lookup.
   float keep = 1.0;
@@ -155,7 +159,7 @@ void main() {
   // runtime-rasterized SVG tier, which would otherwise halo at tile edges.
   vec3 rgb = mix(c.rgb, vec3(luma) * c.a, desaturate);
   // Same premultiplied reasoning as above: white is (1,1,1) * a in that space.
-  outColor = vec4(mix(rgb, vec3(c.a), fade), c.a);
+  outColor = vec4(mix(rgb, u_paper * c.a, fade), c.a);
 }
 `
 
@@ -354,6 +358,8 @@ void main() {
 // mechanism survives behind one number. Shared with the route's pin ink.
 const SCRIM_RGB = [0.06, 0.09, 0.16]
 
+const WHITE = [1, 1, 1]
+
 interface TileEntry {
   texture: WebGLTexture
   tier: Tier | 0
@@ -535,6 +541,7 @@ export function createWebGLRenderer(
   let pillVao: twgl.VertexArrayInfo | null = null
   let debugHitboxes = false
   let surfaceVisible = true
+  let look: MapLook | null = null
 
   // Route overlay geometry: capsule quads through the PILL program, one draw
   // range per run of same-colored items (color is a uniform, not an attribute;
@@ -1176,7 +1183,10 @@ export function createWebGLRenderer(
     u_fade: 0,
     u_cutMask: null,
     u_cutMaskOn: 0,
-    u_viewportPx: [0, 0]
+    u_viewportPx: [0, 0],
+    u_dark: 0,
+    u_paper: WHITE,
+    u_ink: WHITE
   }
   const tileUniforms: { u_tileOffset: number[], u_texture: WebGLTexture | null } = {
     u_tileOffset: [0, 0],
@@ -1286,7 +1296,8 @@ export function createWebGLRenderer(
     const drawW = Math.round(cssW * dpr)
     const drawH = Math.round(cssH * dpr)
     gl.viewport(0, 0, drawW, drawH)
-    gl.clearColor(1, 1, 1, 1)
+    const paper = look?.paper ?? WHITE
+    gl.clearColor(paper[0], paper[1], paper[2], 1)
     gl.clear(gl.COLOR_BUFFER_BIT)
 
     // blendFunc is sticky context state and never varies; the enable/disable is
@@ -1336,7 +1347,10 @@ export function createWebGLRenderer(
       u_fade: fade,
       u_cutMask: maskOn ? maskTexture : null,
       u_cutMaskOn: maskOn ? 1 : 0,
-      u_viewportPx: [drawW, drawH]
+      u_viewportPx: [drawW, drawH],
+      u_dark: look ? 1 : 0,
+      u_paper: paper,
+      u_ink: look?.ink ?? WHITE
     }
 
     // Skipped entirely when the base surface is hidden (`?debug=trace`'s
@@ -1579,8 +1593,9 @@ export function createWebGLRenderer(
         u_edgeSoftnessWorld: 1.0 / transform.scale
       })
       for (const range of routeRanges) {
+        const color = mapInk(range.color, look)
         twgl.setUniforms(pillProgramInfo, {
-          u_color: [range.color[0], range.color[1], range.color[2], route.alpha]
+          u_color: [color[0], color[1], color[2], route.alpha]
         })
         gl.drawElements(gl.TRIANGLES, range.count, gl.UNSIGNED_SHORT, range.byteOffset)
       }
@@ -1610,7 +1625,7 @@ export function createWebGLRenderer(
         u_selB: [selection.bx, selection.by],
         u_selR: selection.r,
         u_selCr: selection.cr,
-        u_ringColor: selection.color,
+        u_ringColor: mapInk(selection.color, look),
         u_ringOffset: ringOffsetWorld(selection.ringProgress),
         u_ringWidth: RING_WIDTH_WORLD,
         u_ringAlpha: selection.ringProgress
@@ -1766,6 +1781,10 @@ export function createWebGLRenderer(
     setRouteOverlay,
     setDebugHitboxes,
     setSurfaceVisible,
+    setLook: (next) => {
+      look = next
+      onDirty()
+    },
     setSurfaceImpulses: (impulses) => {
       surfaceImpulses = impulses
     },

@@ -75,7 +75,7 @@ export default function MapButton({ className }: Props) {
     >
       <MapCardThumbnail />
       {/* Mutes the map so the card stays quiet; part of the face, so the morph fades it into full colour. */}
-      <div data-map-card-film className="absolute inset-0 bg-paper/85 backdrop-saturate-50 shadow-[inset_0_0_10px_6px_var(--color-paper)]" aria-hidden />
+      <div className="absolute inset-0 bg-paper/85 backdrop-saturate-50 shadow-[inset_0_0_10px_6px_var(--color-paper)]" aria-hidden />
       <div className="absolute -bottom-5 -right-5 rounded-full bg-slate-100 p-4 z-[1]">
         <MapTrifoldIcon weight="fill" className="w-12 h-12 text-slate-700" />
       </div>

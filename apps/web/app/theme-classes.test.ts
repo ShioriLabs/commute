@@ -14,7 +14,6 @@ const FIXED: Record<string, number> = {
   'app/components/nav-buttons/rail-card.tsx': 1,
   'app/components/nav-buttons/sheet-button.tsx': 1,
   // The map and the train artwork
-  'app/routes/map.tsx': 1,
   'app/routes/settings/android-prereg.tsx': 1,
   'app/components/map-gl-debug.tsx': 1
 }

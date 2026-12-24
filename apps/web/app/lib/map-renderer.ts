@@ -1,4 +1,5 @@
 import { createWebGLRenderer } from './map-renderer-webgl'
+import type { MapLook } from './map-dark'
 import { createCanvas2DRenderer } from './map-renderer-canvas2d'
 import type { SurfaceImpulse } from './map-surface-impulse'
 
@@ -825,6 +826,8 @@ export interface Renderer {
   // geometry, selection, hitboxes) drawing over a blank canvas. Used by
   // `?debug=trace` to isolate traced line geometry from the artwork.
   setSurfaceVisible(visible: boolean): void
+  // The dark theme's paper and ink (map-dark.ts); null is the artwork as drawn. WebGL only.
+  setLook?(look: MapLook | null): void
   // Tap feedback warped into the next frames (WebGL only; absent means the caller keeps its DOM ripple).
   setSurfaceImpulses?(impulses: SurfaceImpulse[]): void
   // True once the GPU has taken the drawing context away. Every GL call after

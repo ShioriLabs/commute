@@ -79,6 +79,8 @@ import HubSheet from '../components/hub-sheet'
 import PaneStackProvider from '../components/pane-stack'
 import type { PaneDescriptor } from '../components/pane-stack/model'
 import { MapAsideCover, MapPreviewBackdrop, useMapMorph, useMapMorphAside, useMapMorphExiting } from '../components/map-morph'
+import { MAP_LOOKS } from '~/lib/map-dark'
+import { useThemeLook } from '~/lib/theme'
 import { prefetchMapSkeleton } from '../components/map-skeleton'
 import { DOCK_CENTRE_PX, PEEK_FRACTION, type DockTarget, type ExternalDrag } from '../components/bottom-sheet'
 import { RAIL_PILL_RESERVED_PX, RailYieldedContext, SIDE_PANE_OCCUPIED_PX } from '../components/side-pane'
@@ -207,7 +209,7 @@ const SHEET_SETTLE_MS = 240
 
 // One spec for all four floating buttons. 44px is the tap-target minimum.
 const MAP_BUTTON_CLASS
-  = 'rounded-full bg-ground/90 backdrop-blur shadow-lg w-11 h-11 flex items-center justify-center cursor-pointer'
+  = 'rounded-full bg-paper/90 backdrop-blur shadow-lg w-11 h-11 flex items-center justify-center cursor-pointer'
 
 // The same button inside the desktop bottom-right group, where the surface and
 // shadow belong to the container: only the target size and the press feedback
@@ -1838,6 +1840,11 @@ export default function MapPage() {
     }
   }, [manifest, contextEpoch, recovery, markDirty])
 
+  const themeLook = useThemeLook()
+  useEffect(() => {
+    rendererRef.current?.setLook?.(MAP_LOOKS[themeLook])
+  }, [themeLook, manifest, contextEpoch])
+
   // Push points + debug flag to the renderer. Depends on manifest and
   // contextEpoch so it re-fires whenever the renderer is (re-)created — covers
   // both points loading before the renderer exists and a recovered renderer,
@@ -3239,7 +3246,7 @@ export default function MapPage() {
        this box rather than the viewport. Nothing fails loudly if that happens;
        the surfaces just quietly paint in the wrong place. */
     <RailYieldedContext value={paneAtTop}>
-      <main className="fixed inset-0 bg-white overflow-hidden">
+      <main className="fixed inset-0 bg-ground overflow-hidden">
         <div
           ref={viewportRef}
           className="absolute inset-0 touch-none select-none"
@@ -3328,7 +3335,7 @@ export default function MapPage() {
           >
             <h1
               className={clsx(
-                'rounded-full bg-ground/90 backdrop-blur shadow-lg px-4 py-2.5 font-bold text-base text-slate-800 truncate transition-opacity duration-200',
+                'rounded-full bg-paper/90 backdrop-blur shadow-lg px-4 py-2.5 font-bold text-base text-slate-800 truncate transition-opacity duration-200',
                 // A floating station header takes this corner: it names what is
                 // selected, which is the pill's job while one is up.
                 pillVisible && !floatingHeaderOpen ? 'opacity-100' : 'opacity-0'
@@ -3437,7 +3444,7 @@ export default function MapPage() {
           different state and have a way out of it. */}
         {pickingEndpoint && (
           <div className={clsx(chromeExiting && 'map-chrome-exit', 'map-chrome-enter absolute inset-x-4 top-16 z-map-chrome flex justify-center pointer-events-none')}>
-            <div className="pointer-events-auto rounded-full bg-ground/90 backdrop-blur shadow-lg pl-4 pr-1.5 py-1.5 flex items-center gap-2">
+            <div className="pointer-events-auto rounded-full bg-paper/90 backdrop-blur shadow-lg pl-4 pr-1.5 py-1.5 flex items-center gap-2">
               <span className="font-bold text-sm text-slate-800 truncate">
                 {pickingEndpoint === 'from' ? 'Pilih stasiun keberangkatan' : 'Pilih stasiun tujuan'}
               </span>
@@ -3503,7 +3510,7 @@ export default function MapPage() {
         {isDesktop
           ? (
               <div
-                className={clsx(chromeExiting && 'map-chrome-exit', 'map-chrome-enter absolute bottom-4 right-4 z-map-chrome flex flex-col rounded-2xl bg-ground/90 backdrop-blur shadow-lg overflow-hidden')}
+                className={clsx(chromeExiting && 'map-chrome-exit', 'map-chrome-enter absolute bottom-4 right-4 z-map-chrome flex flex-col rounded-2xl bg-paper/90 backdrop-blur shadow-lg overflow-hidden')}
                 style={{ ...chromeEnter(2) }}
               >
                 {/*
