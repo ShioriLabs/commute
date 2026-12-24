@@ -34,6 +34,11 @@ const TILE_BUILD = 'e2191607'
 // the scheme half casually. The 64 SVG fallbacks (~24 MB) are cached on demand
 // and are *not* part of that cost.
 const CACHE_NAME = `pwa-cache-v5-${TILE_BUILD}`
+// The dark copies, stamped by scripts/build-map-dark.ts. Cached as they are seen, never up front:
+// only someone with the switch on reads them.
+const DARK_TILE_BUILD = '5200be27'
+const DARK_CACHE = `pwa-map-dark-v1-${DARK_TILE_BUILD}`
+const DARK_TILE_PATH = /^\/maps\/fdtj\/(?:dark|black)\/(?:preview|tile-\d+-\d+@[\d.]+x)\.webp$/
 const TILE_PATH_PREFIX = '/maps/fdtj/'
 const TILE_MANIFEST_PATH = `${TILE_PATH_PREFIX}manifest.json`
 
@@ -42,7 +47,7 @@ const TILE_MANIFEST_PATH = `${TILE_PATH_PREFIX}manifest.json`
 // stamp comes from a manifest.json that may be up to five minutes stale, while
 // this one comes from the same build that named the cache. Keying network reads
 // on the value the cache is named after is what keeps the two from disagreeing.
-const versionedTileUrl = (pathname) => `${pathname}?v=${TILE_BUILD}`
+const versionedTileUrl = (pathname, build = TILE_BUILD) => `${pathname}?v=${build}`
 
 // The runtime caches, split out from CACHE_NAME so they can be swept without
 // touching the tiles. They used to share one bucket, which meant the only way
@@ -332,7 +337,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     // Drop caches this worker doesn't manage at all — older CACHE_NAME
     // generations, and anything left by a previous scheme.
-    const managed = [CACHE_NAME, SHELL_CACHE, ASSET_CACHE, API_CACHE]
+    const managed = [CACHE_NAME, DARK_CACHE, SHELL_CACHE, ASSET_CACHE, API_CACHE]
     const keys = await caches.keys()
     await Promise.all(keys.filter(k => !managed.includes(k)).map(k => caches.delete(k)))
 
@@ -365,8 +370,8 @@ self.addEventListener('activate', (event) => {
  * Cache-Control headers and identical content for the lifetime of CACHE_NAME,
  * so we skip the network entirely once cached.
  */
-const cacheFirst = async (request) => {
-  const cache = await caches.open(CACHE_NAME)
+const cacheFirst = async (request, cacheName = CACHE_NAME, build = TILE_BUILD) => {
+  const cache = await caches.open(cacheName)
   // `ignoreSearch` so the `?v=<build>` cache-buster the renderer appends to tile
   // URLs doesn't fragment the cache. The query exists to defeat Cloudflare's
   // year-long `immutable` edge cache on stable tile filenames; CacheStorage is
@@ -392,7 +397,7 @@ const cacheFirst = async (request) => {
     //     old tiles.
     // This only runs on a CacheStorage miss (fresh install or post-rotation),
     // exactly when network authority is wanted, so it costs nothing otherwise.
-    const response = await fetch(versionedTileUrl(new URL(request.url).pathname), { cache: 'reload' })
+    const response = await fetch(versionedTileUrl(new URL(request.url).pathname, build), { cache: 'reload' })
     // Store under the bare path so there is exactly one entry per asset,
     // matching both the pre-cached URLs and the ignoreSearch lookup above.
     if (response.ok) {
@@ -667,6 +672,11 @@ self.addEventListener('fetch', (event) => {
   // ?v=<build> stamp never reaches a cache that keys on the query string.
   if (sameOrigin && IMMUTABLE_MAP_ASSETS.has(url.pathname)) {
     event.respondWith(cacheFirst(event.request))
+    return
+  }
+
+  if (sameOrigin && DARK_TILE_PATH.test(url.pathname)) {
+    event.respondWith(cacheFirst(event.request, DARK_CACHE, DARK_TILE_BUILD))
     return
   }
 

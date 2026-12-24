@@ -202,6 +202,8 @@ export interface FakeClient {
 export interface WorkerNames {
   CACHE_NAME: string
   TILE_BUILD: string
+  DARK_CACHE: string
+  DARK_TILE_BUILD: string
   SHELL_CACHE: string
   ASSET_CACHE: string
   API_CACHE: string
@@ -319,7 +321,7 @@ export function createHarness(): Harness {
   // addEventListener call, so appending a return is safe and needs no parsing.
   const factory = new Function(
     'self', 'caches', 'fetch', 'console', 'setTimeout', 'clearTimeout',
-    `${source}\n;return { CACHE_NAME, TILE_BUILD, SHELL_CACHE, ASSET_CACHE, API_CACHE }`
+    `${source}\n;return { CACHE_NAME, TILE_BUILD, DARK_CACHE, DARK_TILE_BUILD, SHELL_CACHE, ASSET_CACHE, API_CACHE }`
   ) as (...args: unknown[]) => WorkerNames
   const names = factory(self, caches, fetchImpl, consoleStub, setTimer, clearTimer)
 

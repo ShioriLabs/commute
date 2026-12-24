@@ -36,7 +36,8 @@ const MAP_TESTS = [
   'app/lib/map-corridors.test.ts',
   'app/lib/map-corridor-colour.test.ts',
   'app/lib/map-line-trace.test.ts',
-  'app/lib/map-dark.test.ts'
+  'app/lib/map-dark.test.ts',
+  'app/lib/map-dark-svg.test.ts'
 ]
 
 const STEPS = ['preflight', 'tiles', 'skeleton', 'palette', 'points', 'labels', 'lines', 'verify'] as const
@@ -162,6 +163,7 @@ async function main() {
       case 'skeleton':
         run('pnpm', ['exec', 'tsx', 'scripts/build-map-skeleton.ts'])
         run('pnpm', ['exec', 'tsx', 'scripts/build-map-roundels.ts'])
+        run('pnpm', ['exec', 'tsx', 'scripts/build-map-dark.ts'])
         break
       case 'palette': {
         const shift = pairPalette(readJson(path.join(beforeDir, 'map-corridors.json')).corridors, readJson(path.join(DATA_DIR, 'map-corridors.json')).corridors)

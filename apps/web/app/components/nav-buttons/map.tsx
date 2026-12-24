@@ -4,7 +4,8 @@ import { useEffect, useRef, type MouseEvent } from 'react'
 import clsx from 'clsx'
 import { MapCardThumbnail, useMapMorph } from '~/components/map-morph'
 import { useIsDesktop } from '~/hooks/is-desktop'
-import { MAP_MANIFEST_URL, MAP_PREVIEW_URL } from '~/lib/map-assets'
+import { MAP_MANIFEST_URL, mapPreviewUrl } from '~/lib/map-assets'
+import { useMapLook } from '~/lib/theme'
 
 interface Props {
   className?: string
@@ -12,6 +13,7 @@ interface Props {
 
 export default function MapButton({ className }: Props) {
   const morph = useMapMorph()
+  const look = useMapLook()
   const isDesktop = useIsDesktop()
 
   // The manifest is max-age=300 (public/_headers), so a throwaway fetch warms
@@ -27,7 +29,7 @@ export default function MapButton({ className }: Props) {
     // stamped and the other isn't, this warms a URL nothing reads *and* keeps
     // the unversioned year-long immutable HTTP entry alive. Sharing one
     // constant makes drifting apart impossible.
-    void fetch(MAP_PREVIEW_URL).catch(() => {})
+    void fetch(mapPreviewUrl(look)).catch(() => {})
     // The skeleton is a separate JS chunk, so it has to be in memory before the
     // morph lands or the draw is skipped for that visit.
     morph.prefetch()

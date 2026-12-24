@@ -1,5 +1,7 @@
+import { MAP_LOOKS } from './map-dark'
 import type { Manifest, Tier } from './map-renderer'
 import type { RasterizeRequest, RasterizeResponse } from './map-renderer-worker'
+import type { ThemeLook } from './theme'
 
 /*
  * Tile-source abstraction shared by both Canvas2D and WebGL renderers.
@@ -100,6 +102,7 @@ async function rasterizeSvgSync(svgText: string, w: number, h: number): Promise<
 export interface TileSourceOptions {
   manifest: Manifest
   baseUrl: string
+  look?: ThemeLook
 }
 
 export interface LoadedTile {
@@ -119,7 +122,7 @@ export interface TileSource {
   dispose(): void
 }
 
-export function createTileSource({ manifest, baseUrl }: TileSourceOptions): TileSource {
+export function createTileSource({ manifest, baseUrl, look = 'light' }: TileSourceOptions): TileSource {
   const tileW = manifest.tileSize.w
   const tileH = manifest.tileSize.h
   const rasterTiers = new Set<Tier>(manifest.raster?.tiers ?? [])
@@ -137,6 +140,7 @@ export function createTileSource({ manifest, baseUrl }: TileSourceOptions): Tile
   // matching tiles.
   const cacheBust = manifest.build ? `?v=${manifest.build}` : ''
   const assetUrl = (file: string) => `${baseUrl}${file}${cacheBust}`
+  const rasterUrl = (file: string) => look === 'light' ? assetUrl(file) : `${baseUrl}${look}/${file}?v=${manifest.dark?.build ?? ''}`
   const worker = new RasterWorker()
   // Cache SVG text per (r,c) so tier upgrades don't re-fetch.
   const svgTextCache = new Map<string, Promise<string>>()
@@ -148,7 +152,7 @@ export function createTileSource({ manifest, baseUrl }: TileSourceOptions): Tile
   }
 
   async function loadRasterTile(r: number, c: number, tier: Tier): Promise<Bitmap> {
-    const url = assetUrl(`tile-${r}-${c}@${tier}x.webp`)
+    const url = rasterUrl(`tile-${r}-${c}@${tier}x.webp`)
     const res = await fetch(url)
     if (!res.ok) throw new Error(`Raster tile fetch failed: ${url} (${res.status})`)
     const blob = await res.blob()
@@ -159,7 +163,12 @@ export function createTileSource({ manifest, baseUrl }: TileSourceOptions): Tile
     const key = `${r}-${c}`
     let textPromise = svgTextCache.get(key)
     if (!textPromise) {
-      textPromise = fetchText(assetUrl(`tile-${r}-${c}.svg`))
+      textPromise = fetchText(assetUrl(`tile-${r}-${c}.svg`)).then(async (text) => {
+        const colors = MAP_LOOKS[look]
+        if (!colors) return text
+        const { darkenSvg } = await import('./map-dark-svg')
+        return darkenSvg(text, colors)
+      })
       svgTextCache.set(key, textPromise)
     }
     const text = await textPromise
@@ -186,7 +195,7 @@ export function createTileSource({ manifest, baseUrl }: TileSourceOptions): Tile
     const preview = manifest.preview
     if (!preview) return null
     try {
-      const res = await fetch(assetUrl(preview.url))
+      const res = await fetch(rasterUrl(preview.url))
       if (!res.ok) return null
       const blob = await res.blob()
       return await createImageBitmap(blob)

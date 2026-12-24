@@ -85,7 +85,10 @@ const PRUNE_ALWAYS = [
   'service-worker.js',
   // ~5 MB of prerendered per-station OG cards, read only by the crawler
   // middleware, which no lite bundle runs. Nothing in app/ references them.
-  path.join('img', 'og')
+  path.join('img', 'og'),
+  // Lite has no theme setting, so nothing asks for the dark map.
+  path.join('maps', 'fdtj', 'dark'),
+  path.join('maps', 'fdtj', 'black')
 ]
 
 // Cloudflare deploy config. Inert on Apache, and leaving it in the archive

@@ -12,6 +12,7 @@
 // one wasted preview fetch, never a stale byte — the origin ignores the query,
 // so `?v=<anything>` returns current bytes.
 import manifest from '../../public/maps/fdtj/manifest.json'
+import type { ThemeLook } from './theme'
 
 export const MAP_BUILD: string = manifest.build
 
@@ -24,7 +25,10 @@ export const MAP_MANIFEST_URL = '/maps/fdtj/manifest.json'
 // `immutable, max-age=31536000`, so an unstamped request pins a year-long HTTP
 // disk entry that no amount of "Clear site data" will dislodge — only "Empty
 // cache and hard reload" does, which is not something you can ask users for.
-export const MAP_PREVIEW_URL = `/maps/fdtj/preview.webp?v=${MAP_BUILD}`
+const mapAssetUrl = (file: string, look: ThemeLook) =>
+  look === 'light' ? `/maps/fdtj/${file}?v=${MAP_BUILD}` : `/maps/fdtj/${look}/${file}?v=${manifest.dark.build}`
+
+export const mapPreviewUrl = (look: ThemeLook) => mapAssetUrl('preview.webp', look)
 
 // Same URL the renderer asks for (map-renderer-tile-source.ts), so both share one cache entry.
-export const mapTileUrl = (r: number, c: number, tier: number) => `/maps/fdtj/tile-${r}-${c}@${tier}x.webp?v=${MAP_BUILD}`
+export const mapTileUrl = (r: number, c: number, tier: number, look: ThemeLook) => mapAssetUrl(`tile-${r}-${c}@${tier}x.webp`, look)

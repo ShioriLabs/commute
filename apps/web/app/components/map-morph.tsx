@@ -26,8 +26,8 @@ import {
   pickTier,
   visibleTiles
 } from 'utils/map-morph-camera'
-import { MAP_PREVIEW_URL, mapTileUrl } from '~/lib/map-assets'
-import { MapRoundelFaces } from './map-dark-filter'
+import { mapPreviewUrl, mapTileUrl } from '~/lib/map-assets'
+import { useMapLook } from '~/lib/theme'
 import { useMapCamera } from '~/hooks/map-camera'
 import { useReducedMotion } from '~/hooks/reduced-motion'
 import { MapSkeleton, prefetchMapSkeleton, type SkeletonDoc } from './map-skeleton'
@@ -234,6 +234,7 @@ export function MapAsideCover({ withChrome = false }: { withChrome?: boolean }) 
 // Real tiles over the preview, which is ~0.13 px per map unit and blurs anywhere near 1x.
 // Each tier stacks on the one below so a tile still decoding shows the softer layer.
 function MapTileLayers({ camera, tiers }: { camera: { tx: number, ty: number, scale: number, w: number, h: number }, tiers: FdtjTier[] }) {
+  const look = useMapLook()
   const tiles = visibleTiles(camera, camera.w, camera.h)
   const tw = FDTJ_MAP_W / FDTJ_GRID
   const th = FDTJ_MAP_H / FDTJ_GRID
@@ -245,8 +246,8 @@ function MapTileLayers({ camera, tiers }: { camera: { tx: number, ty: number, sc
       {tiers.map(tier => tiles.map(({ r, c }) => (
         <img
           key={`${tier}-${r}-${c}`}
-          src={mapTileUrl(r, c, tier)}
-          data-map-art
+          src={mapTileUrl(r, c, tier, look)}
+          data-map-art={look}
           alt=""
           draggable={false}
           decoding="async"
@@ -255,12 +256,12 @@ function MapTileLayers({ camera, tiers }: { camera: { tx: number, ty: number, sc
           style={{ left: c * tw, top: r * th, width: tw + 1, height: th + 1 }}
         />
       )))}
-      <MapRoundelFaces tiles={tiles} tier={tiers[tiers.length - 1]} />
     </div>
   )
 }
 
 export function MapPreviewBackdrop({ blur = true, tiers }: { blur?: boolean, tiers?: FdtjTier[] }) {
+  const look = useMapLook()
   const [wrapRef, camera] = useMapCamera()
 
   return (
@@ -273,8 +274,8 @@ export function MapPreviewBackdrop({ blur = true, tiers }: { blur?: boolean, tie
           // That is exactly why the bare URL hid for so long: it only poisons
           // the paths where the worker is absent (dev, the first visit before
           // install finishes, iOS after the worker is evicted).
-            src={MAP_PREVIEW_URL}
-            data-map-art
+            src={mapPreviewUrl(look)}
+            data-map-art={look}
             data-map-preview
             alt=""
             draggable={false}

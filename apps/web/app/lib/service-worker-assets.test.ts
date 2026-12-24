@@ -20,6 +20,9 @@ const TILE_DIR = path.join(PUBLIC_DIR, 'maps', 'fdtj')
 interface SwLists {
   CACHE_NAME: string
   TILE_BUILD: string
+  DARK_TILE_BUILD: string
+  DARK_CACHE: string
+  DARK_TILE_PATH: RegExp
   MAP_PRECACHE_URLS: string[]
   IMMUTABLE_MAP_ASSETS: Set<string>
 }
@@ -41,13 +44,15 @@ function loadSwLists(): SwLists {
   if (rest.length === 0) throw new Error(`service-worker.js is missing "${SPLIT_MARKER}"`)
   const factory = new Function(
     'self',
-    `"use strict";${snippet}; return { CACHE_NAME, TILE_BUILD, MAP_PRECACHE_URLS, IMMUTABLE_MAP_ASSETS }`
+    `"use strict";${snippet}; return { CACHE_NAME, TILE_BUILD, DARK_TILE_BUILD, DARK_CACHE, DARK_TILE_PATH, MAP_PRECACHE_URLS, IMMUTABLE_MAP_ASSETS }`
   ) as (self: unknown) => SwLists
   return factory({ location: { hostname: 'example.test', protocol: 'https:' } })
 }
 
 function tileAssetsOnDisk(): string[] {
-  return readdirSync(TILE_DIR)
+  return readdirSync(TILE_DIR, { withFileTypes: true })
+    .filter(entry => entry.isFile())
+    .map(entry => entry.name)
     // manifest.json is deliberately revalidated, never frozen in the cache.
     .filter(f => f !== 'manifest.json')
     .map(f => `/maps/fdtj/${f}`)
@@ -64,6 +69,19 @@ describe('service worker map assets', () => {
     const { IMMUTABLE_MAP_ASSETS } = loadSwLists()
     const unreferenced = tileAssetsOnDisk().filter(f => !IMMUTABLE_MAP_ASSETS.has(f))
     expect(unreferenced).toEqual([])
+  })
+
+  it('has a whole dark set per look, cached on demand under its own build', () => {
+    const { MAP_PRECACHE_URLS, DARK_TILE_PATH, DARK_TILE_BUILD, DARK_CACHE } = loadSwLists()
+    const { dark } = JSON.parse(readFileSync(path.join(TILE_DIR, 'manifest.json'), 'utf8'))
+    for (const look of ['dark', 'black']) {
+      const files = readdirSync(path.join(TILE_DIR, look)).map(f => `/maps/fdtj/${look}/${f}`)
+      expect(files.sort()).toEqual(MAP_PRECACHE_URLS.map(u => u.replace('/maps/fdtj/', `/maps/fdtj/${look}/`)).sort())
+      expect(files.filter(f => !DARK_TILE_PATH.test(f))).toEqual([])
+    }
+    expect(MAP_PRECACHE_URLS.some(u => DARK_TILE_PATH.test(u))).toBe(false)
+    expect(DARK_TILE_BUILD).toBe(dark.build)
+    expect(DARK_CACHE).toContain(dark.build)
   })
 
   it('matches the grid and tiers in the shipped manifest', () => {

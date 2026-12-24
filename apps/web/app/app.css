@@ -914,13 +914,10 @@ html[data-map-look='black'] {
   --color-map-paper: #000000;
 }
 
-/* The map as <img> (components/map-dark-filter.tsx). */
-html[data-map-look='dark'] [data-map-art] {
-  filter: url('#map-dark');
-}
-
-html[data-map-look='black'] [data-map-art] {
-  filter: url('#map-black');
+/* Prerendered before the look was known: better nothing than a flash of the light map. */
+html[data-map-look='dark'] [data-map-art]:not([data-map-art='dark']),
+html[data-map-look='black'] [data-map-art]:not([data-map-art='black']) {
+  visibility: hidden;
 }
 
 /* Inside the film's edge, or undimmed map leaks through the shared antialiased pixel. */

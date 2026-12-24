@@ -1,5 +1,5 @@
 import { createWebGLRenderer } from './map-renderer-webgl'
-import type { MapLook } from './map-dark'
+import type { ThemeLook } from './theme'
 import { createCanvas2DRenderer } from './map-renderer-canvas2d'
 import type { SurfaceImpulse } from './map-surface-impulse'
 
@@ -24,6 +24,8 @@ export interface Manifest {
     w: number
     h: number
   }
+  // The dark sets, in dark/ and black/ beside these tiles. Stamped apart so changing them doesn't re-download the light one.
+  dark?: { build: string }
 }
 
 export type Transform = { tx: number, ty: number, scale: number }
@@ -826,8 +828,8 @@ export interface Renderer {
   // geometry, selection, hitboxes) drawing over a blank canvas. Used by
   // `?debug=trace` to isolate traced line geometry from the artwork.
   setSurfaceVisible(visible: boolean): void
-  // The dark theme's paper and ink (map-dark.ts); null is the artwork as drawn. WebGL only.
-  setLook?(look: MapLook | null): void
+  // Which tile set to draw: 'light' is the artwork as drawn.
+  setLook(look: ThemeLook): void
   // Tap feedback warped into the next frames (WebGL only; absent means the caller keeps its DOM ripple).
   setSurfaceImpulses?(impulses: SurfaceImpulse[]): void
   // True once the GPU has taken the drawing context away. Every GL call after
@@ -1034,6 +1036,7 @@ export interface CreateRendererOptions {
   // is derived from the visible working set and clamped to this; see
   // tileBudgetBytes and the PHONE/DESKTOP ceilings below.
   tileBudgetCeilingBytes?: number
+  look?: ThemeLook
 }
 
 export function createRenderer(
@@ -1044,11 +1047,11 @@ export function createRenderer(
   opts: CreateRendererOptions = {}
 ): Renderer {
   try {
-    return createWebGLRenderer(canvas, manifest, baseUrl, onDirty, opts.tileBudgetCeilingBytes)
+    return createWebGLRenderer(canvas, manifest, baseUrl, onDirty, opts.tileBudgetCeilingBytes, opts.look)
   } catch (e) {
     if (opts.allowCanvas2DFallback === false) throw e
     console.warn('WebGL2 unavailable, falling back to 2D canvas', e)
-    return createCanvas2DRenderer(canvas, manifest, baseUrl, onDirty)
+    return createCanvas2DRenderer(canvas, manifest, baseUrl, onDirty, opts.look)
   }
 }
 

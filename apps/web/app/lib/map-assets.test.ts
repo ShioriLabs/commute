@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { MAP_BUILD, MAP_MANIFEST_URL, MAP_PREVIEW_URL } from './map-assets'
+import { MAP_BUILD, MAP_MANIFEST_URL, mapPreviewUrl, mapTileUrl } from './map-assets'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const WEB_ROOT = path.resolve(HERE, '..', '..')
@@ -25,7 +25,14 @@ describe('map asset urls', () => {
     const { build } = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8'))
 
     expect(MAP_BUILD).toBe(build)
-    expect(MAP_PREVIEW_URL).toBe(`/maps/fdtj/preview.webp?v=${build}`)
+    expect(mapPreviewUrl('light')).toBe(`/maps/fdtj/preview.webp?v=${build}`)
+  })
+
+  it('stamps the dark sets with their own build hash', () => {
+    const { dark } = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8'))
+
+    expect(mapPreviewUrl('dark')).toBe(`/maps/fdtj/dark/preview.webp?v=${dark.build}`)
+    expect(mapTileUrl(1, 2, 0.5, 'black')).toBe(`/maps/fdtj/black/tile-1-2@0.5x.webp?v=${dark.build}`)
   })
 
   // The manifest is the version pointer, served max-age=300. Stamping it with

@@ -1,6 +1,6 @@
 /*
- * Where the map's roundels are, for the dark map to leave them as drawn (app/lib/map-dark.ts):
- * numbered rail stations, the big line letters, route pills, interchange bars and the navy badges. Read off the tile SVGs, so rerun it per edition.
+ * Where the map's roundels are, for the dark tiles to leave them as drawn (app/lib/map-dark-svg.ts):
+ * numbered rail stations, the big line letters, route pills, what sits on interchange bars, and the navy badges. Read off the tile SVGs, so rerun it per edition.
  */
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -17,7 +17,7 @@ const FACE_MAX = 130
 const MIN_ROUNDELS = 120
 
 const MIN_PILLS = 60
-const MIN_BARS = 24
+const MIN_DOTS = 40
 const MIN_BADGES = 25
 
 type Roundel = [x: number, y: number, r: number]
@@ -30,8 +30,6 @@ interface Interchanges {
   dots: Roundel[]
   /** Halte triangles on a bar: centre, reach to a corner, reach to a side, corner angle. */
   triangles: [x: number, y: number, corner: number, side: number, angle: number][]
-  /** Letters printed over a bar. */
-  labels: Pill[]
   badges: Pill[]
 }
 
@@ -41,7 +39,7 @@ function extractInterchanges(page: Page): Promise<Interchanges> {
     const svg = document.querySelector('svg')!
     const toWorld = svg.getScreenCTM()!.inverse()
     const round = (v: number) => Math.round(v * 10) / 10
-    const out: Interchanges = { bars: [], dots: [], triangles: [], labels: [], badges: [] }
+    const out: Interchanges = { bars: [], dots: [], triangles: [], badges: [] }
     const shapes = [...svg.querySelectorAll<SVGGraphicsElement>('path, use')].flatMap((el) => {
       if (el.closest('defs, clipPath, symbol')) return []
       const style = getComputedStyle(el)
@@ -100,8 +98,6 @@ function extractInterchanges(page: Page): Promise<Interchanges> {
           round(at.reduce((s, r) => s + r.d * r.ux, 0) * 2 / 3), round(at.reduce((s, r) => s + r.d * r.uy, 0) * 2 / 3),
           round(sum(angle) / 3), round(sum(angle + 60) / 3), angle
         ])
-      } else if (!marker && w < 60 && h < 60 && w > 1 && toBar(x, y) < Math.hypot(w, h) / 2 + 5) {
-        out.labels.push([x, y, w, h].map(round) as Pill)
       }
     }
     return out
@@ -177,7 +173,7 @@ async function main() {
   const browser = await chromium.launch()
   const found = new Map<string, Roundel>()
   const foundPills = new Map<string, Pill>()
-  const interchanges = { bars: new Map<string, number[]>(), dots: new Map<string, number[]>(), triangles: new Map<string, number[]>(), labels: new Map<string, number[]>(), badges: new Map<string, number[]>() }
+  const interchanges = { bars: new Map<string, number[]>(), dots: new Map<string, number[]>(), triangles: new Map<string, number[]>(), badges: new Map<string, number[]>() }
   try {
     await Promise.all(Array.from({ length: PAGES }, async (_, n) => {
       // A fresh page per tile: a reused one piles up DOM until it crashes.
@@ -202,10 +198,10 @@ async function main() {
   if (pills.length < MIN_PILLS) throw new Error(`only ${pills.length} route pills (min ${MIN_PILLS})`)
   const sorted = Object.fromEntries(Object.entries(interchanges).map(([kind, map]) =>
     [kind, [...map.entries()].sort(([a], [b]) => a < b ? -1 : 1).map(([, item]) => item)])) as Record<keyof typeof interchanges, number[][]>
-  if (sorted.bars.length < MIN_BARS) throw new Error(`only ${sorted.bars.length} interchange bars (min ${MIN_BARS})`)
+  if (sorted.dots.length < MIN_DOTS) throw new Error(`only ${sorted.dots.length} dots on interchange bars (min ${MIN_DOTS})`)
   if (sorted.badges.length < MIN_BADGES) throw new Error(`only ${sorted.badges.length} badges (min ${MIN_BADGES})`)
   const { version } = JSON.parse(readFileSync(path.join(TILE_DIR, 'manifest.json'), 'utf8'))
-  writeFileSync(OUT_PATH, JSON.stringify({ version, roundels, pills, ...sorted }) + '\n')
+  writeFileSync(OUT_PATH, JSON.stringify({ version, roundels, pills, dots: sorted.dots, triangles: sorted.triangles, badges: sorted.badges }) + '\n')
   console.log(`[map-roundels] wrote ${roundels.length} roundels, ${pills.length} pills, ${Object.entries(sorted).map(([kind, list]) => `${list.length} ${kind}`).join(', ')} to ${path.relative(WEB_ROOT, OUT_PATH)}`)
 }
 

@@ -28,5 +28,8 @@
     "url": "preview.webp",
     "w": 1280,
     "h": 905
+  },
+  "dark": {
+    "build": "5200be27"
   }
 }

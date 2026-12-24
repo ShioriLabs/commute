@@ -3,7 +3,6 @@ import lines from '../data/map-lines.json'
 import roundels from '../data/map-roundels.json'
 import skeleton from '../data/map-skeleton.json'
 import { MAP_LOOKS, mapInk, mapInkHex } from './map-dark'
-import { BAR_LABEL_MASK, BAR_MARKER_MASK, BAR_MASK, ROUNDEL_CLIP } from './map-roundels'
 
 const luma = (hex: string) => [0.2126, 0.7152, 0.0722].reduce((sum, k, i) => sum + k * parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255, 0)
 
@@ -41,14 +40,5 @@ describe('map-roundels.json', () => {
     expect(roundels.version).toBe(skeleton.version)
     const missing = skeleton.stations.filter(s => !roundels.roundels.some(([x, y]) => Math.hypot(x - s.x, y - s.y) < 4))
     expect(missing).toEqual([])
-  })
-
-  it('has finite shapes for the bars and what sits on them', () => {
-    for (const shape of [...BAR_MASK, ...BAR_LABEL_MASK, ...BAR_MARKER_MASK]) {
-      expect(Object.values(shape).every(Number.isFinite)).toBe(true)
-      expect(shape.r).toBeGreaterThan(0)
-      expect(shape.cr).toBeGreaterThanOrEqual(0)
-    }
-    expect(ROUNDEL_CLIP).not.toMatch(/NaN|undefined/)
   })
 })

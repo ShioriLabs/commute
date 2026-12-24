@@ -30,6 +30,10 @@
   Cache-Control: public, max-age=31536000, immutable
 /maps/fdtj/preview.webp
   Cache-Control: public, max-age=31536000, immutable
+/maps/fdtj/dark/*
+  Cache-Control: public, max-age=31536000, immutable
+/maps/fdtj/black/*
+  Cache-Control: public, max-age=31536000, immutable
 # The map's version pointer — mutable, so it must never be immutable.
 /maps/fdtj/manifest.json
   Cache-Control: public, max-age=300, must-revalidate

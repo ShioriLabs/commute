@@ -24,7 +24,7 @@ If mupdf ever needs to run for users (a worker, the browser), swap
 |---|---|---|
 | `preflight` | PDF, tools, MediaBox. A MediaBox change aborts: every coordinate is void | yes |
 | `tiles` | `build-map-tiles.ts`: tiles, rasters, manifest, `TILE_BUILD` stamp | yes |
-| `skeleton` | `build-map-skeleton.ts`: `map-skeleton.json` + `map-corridors.json`; `build-map-roundels.ts`: `map-roundels.json` | yes |
+| `skeleton` | `build-map-skeleton.ts`: `map-skeleton.json` + `map-corridors.json`; `build-map-roundels.ts`: `map-roundels.json`; `build-map-dark.ts`: the dark and black tile sets, `DARK_TILE_BUILD` stamp | yes |
 | `palette` | pairs old and new strokes by position; rewrites shifted hexes in `map-*.ts` sources and tests | yes, refuses on conflicts |
 | `points` | checks every `points.json` marker, refits moved ones, bumps its version, syncs `FDTJ_ANCHOR_*`, `FDTJ_PREVIEW_*`, `FDTJ_SPAWNS` | sure moves only |
 | `labels` | `build-label-points.ts`: label tap-targets from the PDF text layer | yes |

@@ -1,6 +1,8 @@
 import type { CutShape, LineIsolateOverlay, Manifest, Point, Renderer, RouteDrawItem, RouteOverlay, RouteOverlayFrame, SelectionOverlay, Tier, TileStats, Transform } from './map-renderer'
 import { RING_WIDTH_WORLD, mapTreatment, pointCornerRadius, ringOffsetWorld, routeDrawItems, tileKey } from './map-renderer'
+import { MAP_LOOKS, mapInk, mapPaperHex } from './map-dark'
 import { createTileSource } from './map-renderer-tile-source'
+import type { ThemeLook } from './theme'
 
 // Above this many visible cutout shapes the feather is dropped; see punchCutouts.
 // A station selection is two, so this only ever catches an isolated line.
@@ -16,7 +18,8 @@ export function createCanvas2DRenderer(
   canvas: HTMLCanvasElement,
   manifest: Manifest,
   baseUrl: string,
-  onDirty: () => void
+  onDirty: () => void,
+  initialLook: ThemeLook = 'light'
 ): Renderer {
   const rawCtx = canvas.getContext('2d')
   if (!rawCtx) throw new Error('2D canvas context unavailable')
@@ -28,7 +31,8 @@ export function createCanvas2DRenderer(
   const mapW = grid.cols * tileW
   const mapH = grid.rows * tileH
 
-  const tileSource = createTileSource({ manifest, baseUrl })
+  let lookName = initialLook
+  let tileSource = createTileSource({ manifest, baseUrl, look: initialLook })
   const tiles = new Map<string, TileEntry>()
   let disposed = false
   let points: Point[] = []
@@ -91,7 +95,12 @@ export function createCanvas2DRenderer(
   function ensurePreview() {
     if (preview || previewLoading || !manifest.preview) return
     previewLoading = true
-    tileSource.loadPreview().then((bitmap) => {
+    const source = tileSource
+    source.loadPreview().then((bitmap) => {
+      if (source !== tileSource) {
+        bitmap?.close?.()
+        return
+      }
       previewLoading = false
       if (disposed) {
         bitmap?.close?.()
@@ -101,7 +110,7 @@ export function createCanvas2DRenderer(
       preview = bitmap
       onDirty()
     }).catch(() => {
-      previewLoading = false
+      if (source === tileSource) previewLoading = false
     })
   }
 
@@ -117,9 +126,7 @@ export function createCanvas2DRenderer(
   // the offscreen destination-out canvas this used to need went with the scrim.
   function drawSelection(sel: SelectionOverlay, transform: Transform) {
     if (sel.ringProgress <= 0) return
-    const r = Math.round(sel.color[0] * 255)
-    const g = Math.round(sel.color[1] * 255)
-    const b = Math.round(sel.color[2] * 255)
+    const [r, g, b] = mapInk(sel.color, MAP_LOOKS[lookName]).map(c => Math.round(c * 255))
     const ringColor = `rgba(${r}, ${g}, ${b}, ${sel.ringProgress})`
     ctx.strokeStyle = ringColor
     ctx.lineWidth = RING_WIDTH_WORLD
@@ -164,7 +171,7 @@ export function createCanvas2DRenderer(
   function draw(transform: Transform, cssW: number, cssH: number, dpr: number, currentTier: Tier, selection?: SelectionOverlay | null, route?: RouteOverlayFrame | null, isolate?: LineIsolateOverlay | null) {
     if (disposed) return
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    ctx.fillStyle = '#ffffff'
+    ctx.fillStyle = mapPaperHex(lookName)
     ctx.fillRect(0, 0, cssW, cssH)
     ctx.translate(transform.tx, transform.ty)
     ctx.scale(transform.scale, transform.scale)
@@ -371,9 +378,7 @@ export function createCanvas2DRenderer(
         ctx.scale(transform.scale, transform.scale)
       }
       for (const item of routeItems) {
-        const r = Math.round(item.color[0] * 255)
-        const g = Math.round(item.color[1] * 255)
-        const b = Math.round(item.color[2] * 255)
+        const [r, g, b] = mapInk(item.color, MAP_LOOKS[lookName]).map(c => Math.round(c * 255))
         ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${route.alpha})`
         // cr = r degenerates the rounded rect to a capsule; pin items have
         // coincident endpoints and come out as discs.
@@ -426,6 +431,18 @@ export function createCanvas2DRenderer(
     onDirty()
   }
 
+  function setLook(next: ThemeLook) {
+    if (next === lookName || disposed) return
+    lookName = next
+    tileSource.dispose()
+    tileSource = createTileSource({ manifest, baseUrl, look: next })
+    preview?.close?.()
+    preview = null
+    previewLoading = false
+    releaseTiles()
+    ensurePreview()
+  }
+
   function tileStats(): TileStats {
     let bytes = 0
     for (const entry of tiles.values()) {
@@ -457,6 +474,7 @@ export function createCanvas2DRenderer(
     setRouteOverlay,
     setDebugHitboxes,
     setSurfaceVisible,
+    setLook,
     // A 2D context is never "lost" in the WebGL sense — the browser silently
     // reallocates its backing store — so there is nothing to recover from.
     isContextLost: () => false,

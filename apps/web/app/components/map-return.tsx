@@ -12,8 +12,8 @@ import {
   type TileRef,
   visibleTiles
 } from 'utils/map-morph-camera'
-import { MAP_PREVIEW_URL, mapTileUrl } from '~/lib/map-assets'
-import { MapRoundelFaces } from './map-dark-filter'
+import { mapPreviewUrl, mapTileUrl } from '~/lib/map-assets'
+import { useMapLook } from '~/lib/theme'
 
 const SHRINK_MS = 250
 const FACE_IN_MS = 100
@@ -63,13 +63,14 @@ const dpr = () => window.devicePixelRatio || 1
 
 // The map in world units (1px = 1 map unit); the wrapper's transform is the camera.
 function MapWorldLayer({ tiles, tiers }: { tiles: TileRef[], tiers: FdtjTier[] }) {
+  const look = useMapLook()
   const tw = FDTJ_MAP_W / FDTJ_GRID
   const th = FDTJ_MAP_H / FDTJ_GRID
   return (
     <>
       <img
-        src={MAP_PREVIEW_URL}
-        data-map-art
+        src={mapPreviewUrl(look)}
+        data-map-art={look}
         alt=""
         draggable={false}
         decoding="sync"
@@ -79,8 +80,8 @@ function MapWorldLayer({ tiles, tiers }: { tiles: TileRef[], tiers: FdtjTier[] }
       {tiers.map(tier => tiles.map(({ r, c }) => (
         <img
           key={`${tier}-${r}-${c}`}
-          src={mapTileUrl(r, c, tier)}
-          data-map-art
+          src={mapTileUrl(r, c, tier, look)}
+          data-map-art={look}
           alt=""
           draggable={false}
           decoding="async"
@@ -89,7 +90,6 @@ function MapWorldLayer({ tiles, tiers }: { tiles: TileRef[], tiers: FdtjTier[] }
           style={{ left: c * tw, top: r * th, width: tw + 1, height: th + 1 }}
         />
       )))}
-      <MapRoundelFaces tiles={tiles} tier={tiers[tiers.length - 1]} />
     </>
   )
 }

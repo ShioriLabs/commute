@@ -79,7 +79,6 @@ import HubSheet from '../components/hub-sheet'
 import PaneStackProvider from '../components/pane-stack'
 import type { PaneDescriptor } from '../components/pane-stack/model'
 import { MapAsideCover, MapPreviewBackdrop, useMapMorph, useMapMorphAside, useMapMorphExiting } from '../components/map-morph'
-import { MAP_LOOKS } from '~/lib/map-dark'
 import { useMapLook } from '~/lib/theme'
 import { prefetchMapSkeleton } from '../components/map-skeleton'
 import { DOCK_CENTRE_PX, PEEK_FRACTION, type DockTarget, type ExternalDrag } from '../components/bottom-sheet'
@@ -1772,6 +1771,10 @@ export default function MapPage() {
   }), [contextEpoch, recovery])
   useMapGlDebugApi(glDebugEnabled, glDebugApi)
 
+  const mapLook = useMapLook()
+  const mapLookRef = useRef(mapLook)
+  mapLookRef.current = mapLook
+
   // Initialize renderer once the manifest is loaded. Re-runs on contextEpoch to
   // build against the canvas that a context-loss recovery just remounted.
   useEffect(() => {
@@ -1802,7 +1805,8 @@ export default function MapPage() {
           // set, and one that caps at tier 2 should not be handed that much.
           tileBudgetCeilingBytes: pickMaxTier('webgl2', viewportSize.w) > 2
             ? DESKTOP_TILE_BUDGET_CEILING_BYTES
-            : PHONE_TILE_BUDGET_CEILING_BYTES
+            : PHONE_TILE_BUDGET_CEILING_BYTES,
+          look: mapLookRef.current
         }
       )
     } catch (err) {
@@ -1840,9 +1844,8 @@ export default function MapPage() {
     }
   }, [manifest, contextEpoch, recovery, markDirty])
 
-  const mapLook = useMapLook()
   useEffect(() => {
-    rendererRef.current?.setLook?.(MAP_LOOKS[mapLook])
+    rendererRef.current?.setLook(mapLook)
   }, [mapLook, manifest, contextEpoch])
 
   // Push points + debug flag to the renderer. Depends on manifest and

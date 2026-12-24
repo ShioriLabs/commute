@@ -19,6 +19,7 @@
     "build:map-tiles": "tsx scripts/build-map-tiles.ts",
     "build:map-skeleton": "tsx scripts/build-map-skeleton.ts",
     "build:map-roundels": "tsx scripts/build-map-roundels.ts",
+    "build:map-dark": "tsx scripts/build-map-dark.ts",
     "build:map-lines": "tsx scripts/build-map-lines.ts",
     "build:label-points": "tsx scripts/build-label-points.ts",
     "map:update": "tsx scripts/map-update.ts",

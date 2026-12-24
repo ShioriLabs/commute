@@ -353,6 +353,20 @@ describe('map tiles', () => {
     expect(harness.calls).toHaveLength(0)
   })
 
+  it('keeps dark tiles in their own cache, under their own build', async () => {
+    harness.route(/\/maps\/fdtj\//, () => new Response('dark tile'))
+
+    const dispatch = harness.dispatchFetch(
+      createRequest('/maps/fdtj/dark/tile-1-2@1x.webp?v=0ldbu1ld', { destination: 'image' })
+    )
+    await expectResponse(dispatch)
+    await dispatch.drain()
+
+    expect(harness.calls[0].url).toBe(`${ORIGIN}/maps/fdtj/dark/tile-1-2@1x.webp?v=${harness.names.DARK_TILE_BUILD}`)
+    expect(await harness.cached(harness.names.DARK_CACHE)).toHaveLength(1)
+    expect(await harness.cached(harness.names.CACHE_NAME)).toEqual([])
+  })
+
   // A page holding a stale manifest.json stamps its requests with an old build.
   // The worker must not forward that stamp: its own TILE_BUILD is the one that
   // named the cache, and an old `?v=` could be answered from the year-long
