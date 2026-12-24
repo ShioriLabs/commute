@@ -202,5 +202,7 @@ fun formatClock(minute: Int): String = "%02d.%02d".format((minute / 60) % 24, mi
  */
 fun joinLabels(labels: List<String>): String = labels.joinToString(" · ")
 
+private val PLATFORM_SLASH = Regex("\\s*/\\s*")
+
 /** A platform code for display: stations sign `3/4` on one island as `3·4`. */
-fun formatPlatformCode(code: String): String = code.replace(Regex("\\s*/\\s*"), "·")
+fun formatPlatformCode(code: String): String = code.replace(PLATFORM_SLASH, "·")

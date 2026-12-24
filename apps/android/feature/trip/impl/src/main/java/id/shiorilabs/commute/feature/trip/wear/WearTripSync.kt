@@ -157,7 +157,8 @@ private val OPEN_WITHIN: Duration = Duration.ofMinutes(1)
 
 /**
  * The state as the watch needs it: the engine's own bookkeeping dropped, and the position to a
- * twentieth of a stop, which is finer than the watch's ring can show.
+ * twentieth of a stop, which is finer than the watch's ring can show. Whatever is left in goes over
+ * Bluetooth each time it changes, so a field only the engine reads belongs in the list below.
  */
 internal fun TripState.forWatch(): TripState = copy(
     confirmedPosition = 0.0,
@@ -166,6 +167,15 @@ internal fun TripState.forWatch(): TripState = copy(
     firedAlerts = emptySet(),
     offRouteStrikes = 0,
     stopTimes = emptyMap(),
+    sightedPosition = null,
+    boardingFixes = 0,
+    stoodAt = null,
+    standingSinceMs = null,
+    standingHeld = false,
+    pullingOutFixes = 0,
+    pullingOutSpeed = null,
+    recentSpeeds = emptyList(),
+    passingFrom = null,
 )
 
 private const val POSITION_STEPS = 20.0
