@@ -258,7 +258,7 @@ function RideCard({ leg, next, exit, stays, ends, timed, onPick }: {
             </span>
             <span className="figure shrink-0 text-sm text-slate-900 tabular-nums">{leg.board.at ? formatClock(leg.board.at) : ''}</span>
           </li>
-          <CarPositionHint ride={leg} next={next} />
+          <CarPositionHint ride={leg} next={next} color={color} />
           <li className="pl-11 pr-4">
             {intermediate.length
               ? (

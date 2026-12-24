@@ -8,6 +8,7 @@ const FIXED: Record<string, number> = {
   'app/components/line-roundel.tsx': 1,
   'app/components/line-strip/station-row.tsx': 2,
   'app/components/fare-sheet/journey-cards.tsx': 4,
+  'app/components/fare-sheet/car-position-hint.tsx': 1,
   // A sign's own plate
   'app/components/station-exits.tsx': 1,
   // On the brand pink

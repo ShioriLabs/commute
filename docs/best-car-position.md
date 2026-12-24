@@ -1,8 +1,8 @@
 # Best car position
 
 **Status:** built. API 2026-12-14, web OTW 2026-12-24
-(`apps/web/app/components/fare-sheet/car-position-hint.tsx`); coverage is still
-sparse. Companion to `platform-codes.md`
+(`apps/web/app/components/fare-sheet/car-position-hint.tsx`: a train lit where to
+board, with the door, next line or exit pinned over it); coverage is still sparse. Companion to `platform-codes.md`
 (same keying and curation model) and `points-of-interest.md` (exits are the
 usual target).
 
@@ -195,13 +195,25 @@ web hides the hint once the rider picks another train, and shows none on an unti
 ride with windows (the "before/after" label isn't built). All in both
 `apps/api` models and `@commute/schemas`.
 
-## KRL women-only cars
+## Women-only cars
 
-KRL's women-only cars are **at both ends** of the train. A plain `FRONT` or `BACK`
-hint would send men to the one car they can't board. When the leg is on KCI
-and the mask contains `FRONT` or `BACK`, the label adds a note: *"Depan
-(gerbong khusus wanita di ujung)"*, meaning stand toward the front, but not in
-the end car. Other operators get no such note unless they have the same rule.
+A plain `FRONT` or `BACK` hint can send men to a car they can't board, so the web
+marks the women-only car in the drawing and says so under it, only when the advice
+includes that end and the rule applies during the ride (`WOMEN_ONLY` in
+`car-position.ts`).
+
+| Operator | Cars | When |
+|---|---|---|
+| KRL | both ends | always |
+| MRT Jakarta | both ends | weekdays 07.00-09.00, 17.00-19.00 |
+| LRT Jabodebek | last car | weekdays, all day |
+| LRT Jakarta | none | |
+
+Checked 2026-12-24. LRT Jabodebek's rule was rush hours only during the December 2024
+trial and has been all day since its launch on 23 December 2024. MRT's 2023
+announcement names only the front car; both ends is a rider's report, kept because
+warning about one car too many is the smaller mistake.
+Public holidays count as weekends.
 
 ## Scope and coverage
 
