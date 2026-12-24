@@ -10,8 +10,8 @@ import {
   tileBudgetBytes,
   tileKey
 } from './map-renderer'
-import { MAP_DARK_GLSL, mapInk, type MapLook } from './map-dark'
-import { ROUNDEL_SHAPES } from './map-roundels'
+import { MAP_DARK_GLSL, barsStayDark, mapInk, type MapLook } from './map-dark'
+import { BAR_LABEL_MASK, BAR_MARKER_MASK, BAR_MASK, ROUNDEL_SHAPES } from './map-roundels'
 import { createTileSource } from './map-renderer-tile-source'
 import { MAX_IMPULSES, PRESS_PULL, PRESS_SHADE, RIPPLE_AMPLITUDE_PX, RIPPLE_MAX_RADIUS_PX, RIPPLE_WIDTH_PX, type SurfaceImpulse } from './map-surface-impulse'
 
@@ -149,9 +149,9 @@ void main() {
   float worldPerPx = fwidth(v_world.x);
   // Unpremultiplied around it: only the runtime-rasterized SVG tier has alpha.
   if (u_dark > 0.0 && c.a > 0.0 && !inKeptRegion(v_world)) {
-    float drawn = u_roundelsOn > 0.0 ? texture(u_cutMask, gl_FragCoord.xy / u_viewportPx).g : 0.0;
     vec3 printed = mapPrint(u_texture, v_texcoord, 1.0 / u_tileSize, c.rgb / c.a, worldPerPx);
-    c.rgb = mix(printed * c.a, c.rgb, drawn);
+    if (u_roundelsOn > 0.0) printed = mapKept(u_cutMask, gl_FragCoord.xy / u_viewportPx, 1.0 / u_viewportPx, printed, c.rgb / c.a, worldPerPx);
+    c.rgb = printed * c.a;
   }
   // 1 where the artwork keeps its full strength, 0 where the fade applies. The
   // mask is drawn at exactly the drawing-buffer size, so this is a 1:1 lookup.
@@ -282,8 +282,8 @@ in float v_radius;
 in float v_cornerRadius;
 in float v_alpha;
 uniform float u_feather;
-// Red: cuts in the fade. Green: roundels a dark map leaves as drawn.
-uniform vec2 u_channel;
+// Red: cuts in the fade. The rest is for a dark map, see mapKept.
+uniform vec4 u_channel;
 out vec4 outColor;
 ${SHAPE_SDF_GLSL}
 void main() {
@@ -296,7 +296,7 @@ void main() {
   // half-width, so animating that would thin the line rather than fade it.
   float cover = (1.0 - smoothstep(0.0, u_feather, d)) * v_alpha;
   if (cover <= 0.0) discard;
-  outColor = vec4(cover * u_channel, 0.0, 1.0);
+  outColor = cover * u_channel;
 }
 `
 
@@ -504,7 +504,8 @@ export function createWebGLRenderer(
   let maskHeight = 0
   let maskHasRoundels = false
   let maskGeometry: MaskGeometry | null = null
-  let roundelGeometry: MaskGeometry | null = null
+  // Bars, the letters cut out of them, what sits on them, then roundels and pills.
+  let keptGeometry: (MaskGeometry | null)[] = []
   let maskShapes: CutShape[] = []
   let maskShapesDirty = false
   const spotBufferInfo = twgl.createBufferInfoFromArrays(twglGl, {
@@ -730,7 +731,7 @@ export function createWebGLRenderer(
     if (!texture) return false
     gl.bindTexture(gl.TEXTURE_2D, texture)
     maskHasRoundels = !!look
-    if (look) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, w, h, 0, gl.RG, gl.UNSIGNED_BYTE, null)
+    if (look) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
     else gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, null)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
@@ -771,18 +772,26 @@ export function createWebGLRenderer(
    */
   function renderMask(mat: twgl.m4.Mat4 | number[], drawW: number, drawH: number, feather: number, worldPerPx: number): boolean {
     if (maskShapesDirty) rebuildMaskBuffers()
-    if (look) roundelGeometry ??= buildMaskGeometry(ROUNDEL_SHAPES)
+    if (look && !keptGeometry.length) keptGeometry = [BAR_MASK, BAR_LABEL_MASK, BAR_MARKER_MASK, ROUNDEL_SHAPES].map(buildMaskGeometry)
     if (!maskGeometry && !look) return false
     if (!ensureMaskTarget(drawW, drawH)) return false
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, maskFramebuffer)
     gl.viewport(0, 0, drawW, drawH)
-    gl.clearColor(0, 0, 0, 1)
+    gl.clearColor(0, 0, 0, 0)
     gl.clear(gl.COLOR_BUFFER_BIT)
     gl.enable(gl.BLEND)
     gl.blendEquation(gl.MAX)
     gl.useProgram(maskProgramInfo.program)
-    const passes = [[maskGeometry, feather, [1, 0]], [look ? roundelGeometry : null, worldPerPx, [0, 1]]] as const
+    const [bars, labels, markers, roundels] = look ? keptGeometry : []
+    const dark = barsStayDark(worldPerPx)
+    const passes = [
+      [maskGeometry, feather, [1, 0, 0, 0]],
+      [dark ? bars : null, worldPerPx, [0, 0, dark, 0]],
+      [dark ? labels : null, worldPerPx, [0, 0, 0, 1]],
+      [dark ? markers : null, worldPerPx, [0, dark, 0, 0]],
+      [roundels, worldPerPx, [0, 1, 0, 0]]
+    ] as const
     for (const [geometry, edge, channel] of passes) {
       if (!geometry) continue
       twgl.setBuffersAndAttributes(twglGl, maskProgramInfo, geometry.vao)
@@ -1732,9 +1741,9 @@ export function createWebGLRenderer(
     releaseMaskTarget()
     releaseSceneTarget()
     deleteMaskGeometry(maskGeometry)
-    deleteMaskGeometry(roundelGeometry)
+    keptGeometry.forEach(deleteMaskGeometry)
     maskGeometry = null
-    roundelGeometry = null
+    keptGeometry = []
     maskShapes = []
     tiles.clear()
     if (pillBufferInfo) {

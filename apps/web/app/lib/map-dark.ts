@@ -27,6 +27,7 @@ const KEPT_REGIONS = [
 const EDGE_WORLD = 2.4
 const EDGE_STRENGTH = 0.5
 const LINE_LIFT = 0.25
+const BAR = rgb('#1B191A')
 
 // Line colours soft enough to read as part paper, as the artwork draws them: lin C, koridor 9, koridor 12.
 const SOFT_INKS = ['#50C3F1', '#4DA599', '#6CC774'].map(rgb)
@@ -66,6 +67,9 @@ export function mapInk(p: RGB, look: MapLook | null): RGB {
 }
 
 export const mapInkHex = (color: string, look: MapLook | null) => look ? hex(mapInk(rgb(color), look)) : color
+
+/** 1 where interchange bars and badges are big enough to stay dark, 0 where they turn light to be seen. */
+export const barsStayDark = (worldPerPx: number) => 1 - smoothstep(4, 7, worldPerPx)
 
 export const MAP_DARK_GLSL = `
 uniform float u_dark;
@@ -124,5 +128,26 @@ vec3 mapPrint(sampler2D tex, vec2 uv, vec2 uvPerWorld, vec3 p, float worldPerPx)
   vec3 line = mix(p, printed, ${LINE_LIFT.toFixed(2)});
   line = mix(line, vec3(1.0), ${EDGE_STRENGTH.toFixed(2)} * smoothstep(0.3, 0.9, paper));
   return mix(printed, line, dim * near);
+}
+/*
+ * What the kept mask says to leave alone. g: as drawn. b: interchange bar, painted solid because letters
+ * printed over it bring a white halo. a: those letters. Near-black things get the light edge too.
+ */
+vec3 mapKept(sampler2D mask, vec2 uv, vec2 uvPerPx, vec3 printed, vec3 drawn, float worldPerPx) {
+  vec4 m = textureLod(mask, uv, 0.0);
+  float kept = max(m.g, m.b);
+  if (kept <= 0.0) return printed;
+  vec3 c = mix(mix(printed, vec3(${BAR.map(v => v.toFixed(4)).join(', ')}), m.b * (1.0 - m.a)), drawn, m.g);
+  float hi = max(c.r, max(c.g, c.b));
+  if (hi > 0.5 || m.a > m.g) return c;
+  float inside = 1.0;
+  float reach = max(1.0, ${EDGE_WORLD.toFixed(1)} / worldPerPx);
+  for (int i = 0; i < 8; i++) {
+    float a = float(i) * 0.7853982;
+    vec4 s = textureLod(mask, uv + vec2(cos(a), sin(a)) * reach * uvPerPx, 0.0);
+    inside = min(inside, max(s.g, s.b));
+  }
+  float dark = 1.0 - smoothstep(0.2, 0.3, hi);
+  return mix(c, vec3(1.0), ${EDGE_STRENGTH.toFixed(2)} * kept * dark * (1.0 - smoothstep(0.1, 0.7, inside)));
 }
 `
