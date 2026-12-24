@@ -1,5 +1,6 @@
 package id.shiorilabs.commute.feature.station.presentation.timetable
 
+import id.shiorilabs.commute.core.ui.components.pageBarFade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -200,6 +201,7 @@ private fun StationTimetableContent(
             stickyTop = topInset + PageBarHeight,
             bottomInset = innerPadding.calculateBottomPadding(),
             onRetry = onRetry,
+            listModifier = Modifier.pageBarFade(headerState, topInset),
             title = {
                 item(key = Keys.TITLE) {
                     TitleBlock(stationId, title, tints, resolved, headerState, topInset)
@@ -260,6 +262,8 @@ private fun TimetableList(
     stickyTop: Dp,
     bottomInset: Dp,
     onRetry: () -> Unit,
+    /** Fades the list out under the compact bar; not the tabs, which pin there. */
+    listModifier: Modifier,
     title: LazyListScope.() -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -279,7 +283,7 @@ private fun TimetableList(
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().then(listModifier),
             contentPadding = PaddingValues(bottom = bottomInset + 32.dp),
         ) {
             title()

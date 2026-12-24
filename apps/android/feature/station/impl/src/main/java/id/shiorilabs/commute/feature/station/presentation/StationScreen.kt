@@ -1,5 +1,6 @@
 package id.shiorilabs.commute.feature.station.presentation
 
+import id.shiorilabs.commute.core.ui.components.pageBarFade
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -308,6 +309,7 @@ private fun DockedStation(
             crowdInHeader = true,
             actions = actions,
             modifier = Modifier.fillMaxSize(),
+            listModifier = Modifier.pageBarFade(chrome?.pageHeader, topInset) { chrome?.progress?.invoke() ?: 1f },
             docked = true,
             title = {
                 item(key = "title") {
@@ -411,6 +413,7 @@ private fun StationPage(
             crowdInHeader = pageHeader == null,
             actions = actions,
             modifier = Modifier.fillMaxSize(),
+            listModifier = Modifier.pageBarFade(headerState, topInset),
             title = {
                 item(key = "title") {
                     if (pageHeader != null) {
@@ -472,6 +475,8 @@ private fun StationList(
     crowdInHeader: Boolean,
     actions: StationListActions,
     modifier: Modifier = Modifier,
+    /** Fades the list out under the compact bar; not the jump bar, which pins there. */
+    listModifier: Modifier = Modifier,
     title: (LazyListScope.() -> Unit)? = null,
     /** In the map's sheet rising into the page: the action row is the dock's landing ([dockedRow]). */
     docked: Boolean = false,
@@ -514,7 +519,7 @@ private fun StationList(
     Box(modifier) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().then(listModifier),
             contentPadding = contentPadding,
         ) {
             title?.invoke(this)
@@ -803,7 +808,7 @@ private fun LazyListScope.reportIssue(stationId: String) {
  * "Jadwal Tidak Tersedia".
  *
  * The action row goes with the board, as the web's `pageActions`: OTW, Jadwal and the pin over a
- * timetable, OTW alone over a halte's frequencies, none where neither loaded. It needs only the
+ * timetable, OTW and the pin over a halte's frequencies, none where neither loaded. It needs only the
  * station, so it shows while the board loads, laid out as the loaded board lays it out.
  *
  * A list item per card rather than one item holding them all, so opening the page builds and
@@ -863,7 +868,8 @@ private fun LazyListScope.departures(
         }
     }
 
-    // OTW, Jadwal and the pin over a timetable; OTW alone over a halte's frequencies, with no pin.
+    // OTW, Jadwal and the pin over a timetable; OTW and the pin over a halte's frequencies (the web
+    // leaves the pin out there; the owner wants it).
     // Docked in the map's sheet, only over a loaded board, and as the row the dock lands on.
     fun actionsRow(bottom: Dp, loaded: Boolean = true) {
         if (docked && !loaded) return
@@ -875,7 +881,7 @@ private fun LazyListScope.departures(
                         stationKey = board.stationId,
                         onOtw = actions.onOtw,
                         onOpenTimetable = if (halte) null else actions.onOpenTimetable,
-                        saved = if (halte) null else saved,
+                        saved = saved,
                         onToggleSave = actions.onToggleSave,
                         docked = true,
                         interactive = LocalSheetChrome.current?.settledFull != false,
@@ -889,7 +895,7 @@ private fun LazyListScope.departures(
                 stationKey = board.stationId,
                 onOtw = actions.onOtw,
                 onOpenTimetable = if (halte) null else actions.onOpenTimetable,
-                saved = if (halte) null else saved,
+                saved = saved,
                 onToggleSave = actions.onToggleSave,
                 modifier = inset.padding(top = gap, bottom = bottom),
             )

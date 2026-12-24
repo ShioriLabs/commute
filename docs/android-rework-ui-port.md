@@ -440,6 +440,13 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
 Each item waits for the owner's answer. When one is decided, record the
 decision here.
 
+**Accepted as they are, 2026-12-24:**
+
+- Android's extras: #26, #31, #34, #35, #52.
+- The same look built another way (motion, missing blur, sheet movement):
+  #2, #6, #17, #23, #28, #45, #58, #61, #62, #63.
+- Dark mirrors and recipes: #1, #12, #18, #25, #29, #39, #54.
+
 1. **Dark theme.** The web has none. New colours get dark mirrors as settings
    did, but the scrim and tint recipes have no web dark version. Swept
    2026-12-23: the map card's wash, the map sheets with their floating
@@ -456,8 +463,8 @@ decision here.
    grid, and hover effects.
 4. **Web-only pieces are skipped:** the PWA install banner, the prereg page,
    meta/SEO, the audit scripts, the lite build, and the browser-history model.
-5. **Android-only screens with no web design stay as they are:** active and
-   finished trips, the PIDS boards, the card reader, onboarding, watch,
+5. **Android-only screens with no web design stay as they are:** the active trip
+   (its stops became the trip page's step cards on 2026-12-24) and finished trips, the PIDS boards, the card reader, onboarding, watch,
    widgets, Live Updates, the map-home prototype, the streets/debug map, "Di
    dekat kamu", and pull to refresh. They will sit next to restyled screens.
 6. **Morph mechanics.** The web's FLIP, box-morph and dock morphs are DOM/CSS.
@@ -465,18 +472,19 @@ decision here.
    copied.
 7. **Cloth press and ripple** are WebGL-only on the web. Porting them to the
    Vulkan shader is real renderer work.
-8. **"Buka di Google Maps"** is a maps.google.com URL on the web; Android may
-   use a `geo:` intent today.
+8. ~~**"Buka di Google Maps"**~~ Settled: Android opens the web's
+   maps.google.com URL (checked 2026-12-24).
 9. **TJ line pages.** Settled in P4: the web has the page but still never
    links it from line cards, Integrasi, strip transfers or the line sheet's
    exit link (only the map's line sheet opens one), so Android's TJ links
    stay off.
 10. **The map-home prototype (Experimental)** reuses home cards and map
     sheets, so it inherits these changes. Its own layout stays.
-11. **Header bar edge.** The web's page header bar has a `border-b
-    border-slate-100` hairline. For settings, the owner chose a content fade
-    instead ("no need border, just fade"). `PageHeader` follows the web for
-    now. Open question: should the fade apply here too?
+11. ~~**Header bar edge.**~~ Decided 2026-12-24: the fade, everywhere. The web's
+    `border-b border-slate-100` hairline is dropped; the station, timetable,
+    line and hub pages and the map's sheets fade their list out over 24 dp
+    under the bar (`Modifier.pageBarFade`), as settings does. Rows that pin
+    under the bar (the jump bar, the timetable tabs) sit over the fade.
 12. **Dark page header.** It has no web design. The scrim keeps its
     fields and hues but turns deep (lightness 0.4, chroma × 1.4) over the
     page's ground; the pastel at 12%, used until 2026-12-24, came out grey.
@@ -498,11 +506,11 @@ decision here.
     differs in tint and strength.
 18. **Dark mirrors added in P1:** emerald-700 (the "N mnt lagi" lead) mirrors
     to emerald-300; the stone box and fixed chips keep their light shades.
-19. **Pre-existing test failure.** `SavedStationsViewModelTest` "a halte's card
-    refetches on the hour" fails on the base commit too; untouched by the
-    port.
-20. **TJ page has no pin.** The web gives haltes OTW only, so a halte can no
-    longer be pinned from its own page (search and the map sheet still can).
+19. ~~**Pre-existing test failure.**~~ Fixed 2026-12-24. `SavedStationsViewModelTest`
+    "a halte's card refetches on the hour" still expected a halte's timetable to
+    be asked for, which f920b65d stopped on purpose; the test was out of date.
+20. ~~**TJ page has no pin.**~~ Decided 2026-12-24: a halte's page gets the
+    pin, beside OTW. The web still gives haltes OTW only.
 21. **Map sheet header is interim.** Until P7 the sheet keeps its own header
     (SM roundels, open-page and close) over the new body.
     *Settled in P7a:* the floating header replaces it.
@@ -531,11 +539,9 @@ decision here.
 31. **"Data lama" notice.** Android also shows its outdated-board notice
     (with age) on the timetable and station pages; the web only has the
     offline one. Kept from before the port.
-32. **Line page needs the new API.** The line detail's `transferLines` is
-    required in the generated model since P0, and production's
-    `/lines/{op}/{code}` doesn't send it yet, so the line page shows an error
-    against production until the API is deployed. The web tolerates its
-    absence (`?? []`). Either deploy the API first or decode it leniently.
+32. ~~**Line page needs the new API.**~~ Settled: production's
+    `/lines/{op}/{code}` sends `transferLines` (checked 2026-12-24), which the
+    line page requires.
 33. **Line error title.** Android's own "Gagal Memuat Data" is dropped; the
     error state uses the shared default "Gagal Memuat Jadwal", as the web.
 34. **Hub error and extras.** On error the web keeps the skeleton forever;
@@ -578,10 +584,11 @@ decision here.
 49. ~~**Trip page back row.**~~ Replaced by the route-title header, the
     user's call; its back arrow always shows (the web's back shows only with
     more than one option).
-50. **"halte" for TJ.** The ride summary keeps "N halte" on TransJakarta
+50. ~~**"halte" for TJ.**~~ Decided 2026-12-24: kept. The ride summary keeps "N halte" on TransJakarta
     legs, Android's earlier fix; the web says "stasiun" everywhere.
-51. **OTW shortcuts.** `otw-shortcuts.tsx` only renders on the web's map
-    fare sheet, so it waits for P7.
+    The owner will settle the web later.
+51. ~~**OTW shortcuts.**~~ Settled in P7b: they show on the map's OTW sheet,
+    where the web renders `otw-shortcuts.tsx`.
 52. **Picker's Android rows.** "Pakai lokasi kamu" and "Pilih di peta" stay
     in the restyled picker; the web has neither.
 53. **One sheet shell for all.** Restyling `CommuteBottomSheet` also changes
@@ -610,12 +617,13 @@ decision here.
     lacked. Open: the picker and settings sheets lack the web's
     `shadow-2xl`, because M3's `ModalBottomSheet` applies the caller's
     modifier before its drag offset and hides the inner sheet's
-    `shadowElevation`, so a drawn shadow would not follow the sheet.
+    `shadowElevation`, so a drawn shadow would not follow the sheet. *Noted 2026-12-24, not
+    decided.*
 57. **Map wash not drawn (P7a).** The web multiplies a line wash over the
     map (`MapWash`, mix-blend-multiply at 0.15). The map is a Vulkan
     `SurfaceView`, which Compose cannot blend over; it waits for P7d's
     surface pass. *Still open after P7d: the surface pass draws only while a
-    tap is live, so the wash would need it on every frame.*
+    tap is live, so the wash would need it on every frame.* *Noted 2026-12-24, not decided.*
 58. **Sheet physics stay Android's (P7a).** The floating sheet keeps
     `MapSheetState`'s drag and settle (Material's 125 dp/s flick and
     56 dp commit, a critically damped spring), as before the rework. The
@@ -631,7 +639,7 @@ decision here.
     up, the map's light-on-navy icons give way to the app's dark ones: the
     header's scrim is pale (on the dark themes it is dark, and so are the
     app's icons light). Android-only; the web has no say over them.
-61. **Compact bar unblurred (P7a).** White/90 and the hairline, no
+61. **Compact bar unblurred (P7a).** White/90 (its hairline is gone, see #11), no
     backdrop blur, as Android's `PageHeaderBar` already draws it.
 62. **Dock taps at full (P7a).** The web turns the dock's pointer events
     off whenever the sheet's target is full. Compose has no
@@ -643,9 +651,8 @@ decision here.
     with a spacer at the foot. Android's row item is that tall instead, so
     the list lays the rest out under it; same look, the jump bar follows by
     itself.
-64. **A halte's dock has the pin (P7a).** As the web's: its dock's pin has
-    no twin in the page row (OTW only) and fades as the sheet rises. The
-    Android halte page has no pin.
+64. ~~**A halte's dock has the pin (P7a).**~~ Settled by #20: the pin now lands
+    on its twin in the page row.
 65. **Layers and debug buttons under the header (P7a).** The map's
     Android-only top-right buttons (Experimental streets, debug) are not
     faded with the close and title while a floating header is up.

@@ -1,5 +1,6 @@
 package id.shiorilabs.commute.core.ui.components
 
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,7 +56,6 @@ import id.shiorilabs.commute.core.ui.layout.barProgress
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 import id.shiorilabs.commute.core.ui.theme.LocalDarkTheme
 import id.shiorilabs.commute.core.ui.theme.PageGround
-import id.shiorilabs.commute.core.ui.theme.Slate100
 import id.shiorilabs.commute.core.ui.theme.Slate600
 
 /*
@@ -72,6 +72,10 @@ private const val LONG_TITLE_CHARS = 20
 // The bar starts fading in once the title's bottom is this close to the top.
 private val BarFadeStart = 40.dp
 private val BarFade = 24.dp
+
+// The bar's fill, and how far under its edge scrolled content fades out, as the settings pages' does.
+private const val BAR_FILL = 0.9f
+private val EdgeFade = 24.dp
 
 /**
  * Where the large title's bottom edge sits, so the bar knows how far to fade in. A title scrolled
@@ -119,7 +123,36 @@ fun PageHeaderScaffold(
     }
 }
 
-/** The sticky bar: white/90 and a hairline fading in, the name echoed, the X always there. */
+/**
+ * On a page's scrolling list, which starts at the screen's top: fades it out under the compact bar's
+ * edge as the bar comes in, where the web draws a hairline (the owner's call, as on the settings
+ * pages). On the list rather than the bar, so a row pinned under the bar stays clear of it.
+ *
+ * @param risen how much of the bar is up beyond its own progress: a sheet's rise into the page.
+ */
+@Composable
+fun Modifier.pageBarFade(state: PageHeaderState?, topInset: Dp, risen: () -> Float = { 1f }): Modifier {
+    if (state == null) return this
+    val ground = PageGround
+    return drawWithContent {
+        drawContent()
+        val p = state.progress((topInset + BarFadeStart).toPx(), BarFade.toPx()) * risen()
+        if (p <= 0f) return@drawWithContent
+        val top = (topInset + PageBarHeight).toPx()
+        val fade = EdgeFade.toPx()
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(ground.copy(alpha = ground.alpha * BAR_FILL * p), ground.copy(alpha = 0f)),
+                startY = top,
+                endY = top + fade,
+            ),
+            topLeft = Offset(0f, top),
+            size = Size(size.width, fade),
+        )
+    }
+}
+
+/** The sticky bar: white/90 fading in, no hairline (see [pageBarFade]), the name echoed, the X always there. */
 @Composable
 private fun PageHeaderBar(
     state: PageHeaderState,
@@ -135,23 +168,20 @@ private fun PageHeaderBar(
     val fade = with(density) { BarFade.toPx() }
     val rise = with(density) { 6.dp.toPx() }
     val ground = PageGround
-    val hairline = Slate100
 
     Box(
         Modifier
             .fillMaxWidth()
             .height(topInset + PageBarHeight),
     ) {
-        // absolute inset-0 bg-white/90 border-b border-slate-100, at the bar's progress.
+        // absolute inset-0 bg-white/90, at the bar's progress.
         Box(
             Modifier
                 .matchParentSize()
                 .drawBehind {
                     val p = state.progress(fadeStart, fade)
                     if (p <= 0f) return@drawBehind
-                    drawRect(ground.copy(alpha = ground.alpha * 0.9f * p))
-                    val line = 1.dp.toPx()
-                    drawRect(hairline.copy(alpha = hairline.alpha * p), Offset(0f, size.height - line), Size(size.width, line))
+                    drawRect(ground.copy(alpha = ground.alpha * BAR_FILL * p))
                 },
         )
         // px-8 pt-8 pb-4 flex items-start gap-4

@@ -89,7 +89,7 @@ private const val ARRIVE_FADE_MS = 200
 /**
  * @param stationKey resets the choices to closed when the station changes (a hub switching sides).
  * @param onOpenTimetable the Jadwal pill, beside a timetable; null over a halte's frequencies.
- * @param saved the pin's state; null leaves the pin out, as a TransJakarta halte's page does.
+ * @param saved the pin's state; null leaves the pin out.
  */
 @Composable
 fun StationActions(

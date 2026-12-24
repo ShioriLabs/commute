@@ -65,7 +65,6 @@ import id.shiorilabs.commute.core.ui.sheet.dockFade
 import id.shiorilabs.commute.core.ui.sheet.sheetPageTop
 import id.shiorilabs.commute.core.ui.sheet.swapped
 import id.shiorilabs.commute.core.ui.theme.PageGround
-import id.shiorilabs.commute.core.ui.theme.Slate100
 import id.shiorilabs.commute.feature.map.domain.Viewport
 import kotlin.math.max
 import kotlin.math.min
@@ -399,7 +398,6 @@ private fun FloatingHeader(
         label = "headerTint",
     )
     val ground = PageGround
-    val hairline = Slate100
     // pt-8 under the status bar, as Android's pages pad their titles, so the name lines up at full.
     val top = topInset + 32.dp
 
@@ -477,7 +475,7 @@ private fun FloatingHeader(
             ) {
                 Box(Modifier.matchParentSize().themedLineScrim(scrim))
             }
-            // The compact bar: white/90 and a hairline, over the page's scroll at full.
+            // The compact bar: white/90 over the page's scroll at full, which fades out under it (pageBarFade).
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -490,8 +488,6 @@ private fun FloatingHeader(
                         val a = barProgress() * progress()
                         if (a <= 0f) return@drawBehind
                         drawRect(ground.copy(alpha = 0.9f * a))
-                        val line = 1.dp.toPx()
-                        drawRect(hairline.copy(alpha = hairline.alpha * a), Offset(0f, size.height - line), Size(size.width, line))
                     },
             )
         }

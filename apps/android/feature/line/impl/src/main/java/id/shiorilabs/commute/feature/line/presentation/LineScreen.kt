@@ -1,5 +1,6 @@
 package id.shiorilabs.commute.feature.line.presentation
 
+import id.shiorilabs.commute.core.ui.components.pageBarFade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -162,7 +163,7 @@ internal fun LineContent(
     ) {
         val chrome = LocalSheetChrome.current
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().pageBarFade(chrome?.pageHeader, topInset) { chrome?.progress?.invoke() ?: 1f },
             contentPadding = PaddingValues(bottom = bottomInset),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -225,7 +226,7 @@ private fun LinePage(
         compactExtra = color?.let { { LineRoundel(code = code, color = it, operator = operator, size = RoundelSize.SM) } },
     ) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().pageBarFade(headerState, topInset),
             contentPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

@@ -1,5 +1,6 @@
 package id.shiorilabs.commute.feature.hub.presentation
 
+import id.shiorilabs.commute.core.ui.components.pageBarFade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -179,7 +180,7 @@ internal fun HubContent(
     ) {
         val chrome = LocalSheetChrome.current
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().pageBarFade(chrome?.pageHeader, topInset) { chrome?.progress?.invoke() ?: 1f },
             contentPadding = PaddingValues(bottom = bottomInset + 32.dp),
         ) {
             item(key = "title") {
@@ -262,7 +263,7 @@ private fun HubPage(
         compactExtra = if (groups.isEmpty()) null else ({ HubModeGlyphs(groups) }),
     ) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().pageBarFade(headerState, topInset),
             contentPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding() + 32.dp),
         ) {
             item(key = "title") {
