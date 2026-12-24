@@ -514,7 +514,7 @@ function HomePage({ outlet }: { outlet: ReactNode }) {
       )}
 
       {showInstallBanner && canInstall && (
-        <div className="text-amber-950 bg-rose-100 flex flex-col gap-3 rounded-xl p-4 font-semibold">
+        <div data-raised-rose className="text-amber-950 bg-rose-100 flex flex-col gap-3 rounded-xl p-4 font-semibold">
           { isInstallable && (
             <>
               Instal Commute ke perangkatmu biar tinggal tap kalo mau cek jadwal!

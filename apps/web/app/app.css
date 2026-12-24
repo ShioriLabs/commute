@@ -106,6 +106,8 @@
   --color-paper: #FFFFFF;
   /* The selected thumb on a stone track. */
   --color-raised: #FFFFFF;
+  /* The rim of home's cards. */
+  --color-card-edge: var(--color-rose-50);
   /* Hairlines and rings, always used at a low alpha. */
   --color-edge: #000000;
   /* The same in every theme: text on a line's own colour, and the map's backdrop. */
@@ -123,6 +125,7 @@
 html:is([data-theme='dark'], [data-theme='black']) {
   --dark: 1;
   --color-edge: #FFFFFF;
+  --color-card-edge: rgb(255 255 255 / 0.08);
 
   --color-slate-100: #1E293B;
   --color-slate-200: #334155;
@@ -165,6 +168,12 @@ html:is([data-theme='dark'], [data-theme='black']) {
   --color-green-700: #4ADE80;
   --color-green-800: #86EFAC;
   --color-emerald-700: #6EE7B7;
+}
+
+/* A rose-50 button on a rose-100 box: the lighter one has to stay the button. */
+html:is([data-theme='dark'], [data-theme='black']) [data-raised-rose] {
+  --color-rose-50: #4C1527;
+  --color-rose-100: #3A1220;
 }
 
 html[data-theme='dark'] {
@@ -880,6 +889,21 @@ body {
    the overlay is still squashed to card size — so the paper tint arrives with
    the expansion rather than popping in place. The sheet morph's mask trick
    (sheet-button.tsx), same numbers. */
+/* Home's map card on dark: the white map inverted with its hues kept, since under a dark film it is
+   only grey. The thumbnail itself, or its white edges the card; the morphs drop the thumbnail and lay
+   the film over the real map, so there the film inverts. */
+html:is([data-theme='dark'], [data-theme='black']) {
+  [data-map-card-thumb] {
+    filter: invert(1) hue-rotate(180deg);
+    /* Inside the film's edge, or undimmed map leaks through the shared antialiased pixel. */
+    clip-path: inset(2px round var(--radius-lg));
+  }
+
+  :is([data-map-morph-face-slot], [data-map-return-face]) [data-map-card-film] {
+    backdrop-filter: invert(1) hue-rotate(180deg) saturate(0.5);
+  }
+}
+
 .map-morph-face {
   position: absolute;
   inset: 0;

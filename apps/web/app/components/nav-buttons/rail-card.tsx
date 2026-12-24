@@ -24,7 +24,7 @@ export default function RailCard({ title, subtitle, icon, onClick, onIntent, acc
       onFocus={onIntent}
       className={clsx(
         'p-4 rounded-xl shadow-2xs w-full h-32 border-2 flex flex-col relative overflow-clip select-none text-left cursor-pointer scale-100 lg:hover:scale-105 transition-[scale] duration-200 transform-gpu ease-in-out',
-        accent ? 'bg-brand text-white border-brand' : 'bg-paper border-rose-50',
+        accent ? 'bg-brand text-white border-brand' : 'bg-paper border-card-edge',
         className
       )}
     >

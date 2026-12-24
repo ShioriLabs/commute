@@ -335,7 +335,7 @@ export default function SheetButton({ url, title, subtitle, icon, className, acc
         type="button"
         className={clsx(
           'p-4 rounded-xl shadow-2xs w-screen h-screen max-w-42 max-h-32 border-2 flex flex-col relative overflow-clip select-none text-left cursor-pointer scale-100 lg:hover:scale-105 transition-transform transform-gpu ease-in-out shrink-0',
-          accent ? clsx(ACCENT_BG, 'text-white border-brand') : 'bg-paper border-rose-50',
+          accent ? clsx(ACCENT_BG, 'text-white border-brand') : 'bg-paper border-card-edge',
           className
         )}
         onClick={handleOpen}
