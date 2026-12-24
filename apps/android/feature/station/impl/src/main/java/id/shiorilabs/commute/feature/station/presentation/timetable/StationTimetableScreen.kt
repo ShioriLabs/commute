@@ -122,7 +122,8 @@ import kotlin.math.max
  */
 
 /** text-base font-semibold tabular-nums, the grid's minutes. */
-private val MinuteStyle = TextStyle(fontSize = 16.sp, lineHeight = 24.sp, fontFeatureSettings = "tnum")
+private val MinuteStyle: TextStyle
+    @Composable get() = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp, fontFeatureSettings = "tnum")
 
 /** The web's slate-900, the next departure's ink on a light line colour. */
 private val NextInkDark = Color(0xFF0F172A)

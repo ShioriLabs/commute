@@ -484,7 +484,7 @@ private fun DepartureTile(
                         else -> 0.7f
                     },
                 ),
-            style = TextStyle(fontSize = 10.sp, lineHeight = 12.5.sp, fontFeatureSettings = TABULAR),
+            style = Tiny.copy(fontSize = 10.sp, lineHeight = 12.5.sp, fontFeatureSettings = TABULAR),
             fontWeight = if (!option.selected && note.tight) FontWeight.Bold else FontWeight.Normal,
             color = if (!option.selected && note.tight) Amber700 else ink,
             maxLines = 1,

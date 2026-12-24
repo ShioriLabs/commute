@@ -23,7 +23,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -79,7 +78,7 @@ internal fun OtwShortcuts(
                 Icon(imageVector = CommuteIcons.Pair, contentDescription = null, modifier = Modifier.size(24.dp), tint = Slate600)
                 Text(
                     text = stringResource(R.string.journey_otw_pick_on_map),
-                    style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = Slate600, shadow = halo),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = Slate600, shadow = halo),
                 )
             }
         }
@@ -118,7 +117,7 @@ private fun SectionHeading(text: String, modifier: Modifier = Modifier) {
         modifier = modifier
             .padding(horizontal = 16.dp)
             .semantics { heading() },
-        style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, color = Slate600, shadow = textHalo()),
+        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, color = Slate600, shadow = textHalo()),
     )
 }
 
@@ -129,7 +128,7 @@ private fun SectionHeading(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun RecentShortcut(route: RecentRouteRow, onClick: () -> Unit) {
     val description = stringResource(R.string.journey_recent_route_description, route.fromName, route.toName)
-    val name = TextStyle(
+    val name = MaterialTheme.typography.bodyLarge.copy(
         fontSize = 16.sp,
         lineHeight = 24.sp,
         fontWeight = FontWeight.SemiBold,

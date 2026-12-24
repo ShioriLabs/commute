@@ -142,7 +142,8 @@ internal fun WalkingSpeed.description(): String = stringResource(
 )
 
 /** The bar's value line: `text-xs font-bold`, as tall as a line. */
-private val ValueStyle = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold)
+private val ValueStyle: TextStyle
+    @Composable get() = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold)
 
 /**
  * The persistent settings rail under the Dari/Ke fields: three equal cells (payment, modes, walking
@@ -180,7 +181,7 @@ internal fun CriteriaBar(
     ) {
         val inner = if (attached) maxWidth else maxWidth - 4.dp
         // flex 3 : 1.75, the departure never narrower than its label and its px-3.
-        val labelWidth = with(density) { measurer.measure(departureLabel, ValueStyle).size.width.toDp() }
+        val labelWidth = with(density) { measurer.measure(departureLabel, ValueStyle.merge(fontFeatureSettings = TABULAR)).size.width.toDp() }
         val departureWidth = maxOf((inner - 2.dp) * (1.75f / 4.75f), labelWidth + 24.dp)
         Row(
             modifier = Modifier
