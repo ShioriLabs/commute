@@ -620,8 +620,10 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
       <DockedPageRow>{pageActions}</DockedPageRow>
       <div
         className="flex flex-col"
+        data-sheet-content
         style={{
           'translate': `0 calc(var(--sheet-progress, 0) * ${rowShift}px)`,
+          'willChange': 'translate',
           '--jump-bar-top': `calc(var(--station-sticky-top, 0px) - var(--sheet-progress, 0) * ${rowShift}px)`
         } as React.CSSProperties}
       >

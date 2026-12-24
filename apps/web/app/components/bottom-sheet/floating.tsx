@@ -38,7 +38,7 @@ export function MapWash({ tints, closed }: { tints: readonly string[], closed: b
     >
       <div
         className="absolute inset-0"
-        style={{ background: lineScrim(tints, 'wash'), opacity: 'calc(1 - var(--sheet-progress, 0))' }}
+        style={{ background: lineScrim(tints, 'wash'), opacity: 'calc(1 - var(--sheet-progress, 0))', willChange: 'opacity' }}
       />
     </div>
   )
@@ -79,7 +79,8 @@ export function FloatingHeader({ headerRef, tints, closed, headerPx, pageMode = 
         style={{
           height: headerPx + SCRIM_FADE_PX,
           maskImage: `linear-gradient(to bottom, black calc(100% - ${SCRIM_FADE_PX}px), transparent)`,
-          opacity: 'calc(1 - var(--sheet-progress, 0))'
+          opacity: 'calc(1 - var(--sheet-progress, 0))',
+          willChange: 'opacity'
         }}
       >
         <div className="absolute inset-0" style={{ background: lineScrim([]) }} />
@@ -133,12 +134,12 @@ export function SheetColour({ tints }: { tints: readonly string[] }) {
       <div
         aria-hidden
         className="absolute inset-x-0 -z-10 pointer-events-none"
-        style={{ ...FEATHER_LAYER, background: sheetBackground(tints) ?? 'var(--color-ground)' }}
+        style={{ ...FEATHER_LAYER, background: sheetBackground(tints) ?? 'var(--color-ground)', willChange: 'translate' }}
       />
       <div
         aria-hidden
         className="absolute inset-x-0 -z-10 pointer-events-none bg-ground"
-        style={{ ...FEATHER_LAYER, opacity: 'var(--sheet-progress, 0)' }}
+        style={{ ...FEATHER_LAYER, opacity: 'var(--sheet-progress, 0)', willChange: 'translate, opacity' }}
       />
     </>
   )

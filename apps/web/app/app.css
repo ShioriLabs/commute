@@ -275,6 +275,19 @@ body {
     line-height: 1.25;
   }
 
+  /* The sheet's per-frame variables (BottomSheet's applyHeight) stop here: nothing inside reads them,
+     and inheriting them restyled the whole timetable on every frame of a drag. */
+  [data-sheet-static],
+  [data-sheet-content] > :not(nav),
+  [data-sheet-content] > nav > *,
+  [data-morph] > *,
+  .floating-header-compact > * {
+    --sheet-progress: 1;
+    --sheet-top: 0px;
+    --jump-bar-top: 0px;
+    --flip-p: 1;
+  }
+
   /* As the sheet rises into the station page, the header's leading side
      (title, roundels, back) slides from the floating header's inset onto the
      page's text column: the line cards' text sits 8px further in (column 16px

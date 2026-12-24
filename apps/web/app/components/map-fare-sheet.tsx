@@ -208,7 +208,7 @@ export default function MapFareSheet({
         ? (
             // px-4, the box margin: FarePanel insets its own free text by
             // another px-4, so text lands at 32px as on /fare.
-            <div className="px-4 pb-8" data-tinted-boxes={docked || undefined}>
+            <div className="px-4 pb-8" data-sheet-static data-tinted-boxes={docked || undefined}>
               <FarePanel
                 query={query}
                 selectedIndex={selectedIndex}

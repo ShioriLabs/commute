@@ -95,7 +95,7 @@ export default function LineSheet({ lineKey, onClose, onDismissStart, onBack, cl
       }}
     >
       {ready => (ready && operator && code
-        ? <LineContent operator={operator} code={code} />
+        ? <div data-sheet-static className="contents"><LineContent operator={operator} code={code} /></div>
         : (
             <div className="max-w-3xl mx-auto px-4 py-6 pb-12">
               <LineStripSkeleton />
