@@ -1,5 +1,6 @@
 package id.shiorilabs.commute.core.ui.color
 
+import androidx.compose.ui.graphics.luminance
 import id.shiorilabs.commute.core.ui.ext.parseHexColor
 import id.shiorilabs.commute.core.ui.ext.tint
 import org.junit.Assert.assertEquals
@@ -89,6 +90,22 @@ class LineTintsTest {
     fun `stays pale for dark lines, so header text keeps its contrast`() {
         val scrim = lineScrim(listOf("#2b2b6e", "#7a1f2b"))
         assertTrue(scrim.fields.minOf { it.colour.l } >= 0.88)
+    }
+
+    @Test
+    fun `turns deep on the dark themes, still coloured and dark enough for white text`() {
+        // Rawa Barat's lines, a red, and line A's navy.
+        val stations = listOf(listOf("#4F2C61", "#1CAC47", "#93622F", "#7C3479"), listOf("#EE3D43"), listOf("#1A3A8F"))
+        stations.map { lineScrim(it) }.forEach { pale ->
+            val deep = pale.onDark()
+            assertEquals(pale.fields.map { it.x to it.colour.h }, deep.fields.map { it.x to it.colour.h })
+            deep.fields.map { it.colour.toColor() }.forEach { colour ->
+                val channels = listOf(colour.red, colour.green, colour.blue)
+                assertTrue(channels.max() - channels.min() > 0.1f)
+                // WCAG AA against white is 4.5; the faded name's sponsor line needs more.
+                assertTrue(1.05f / (colour.luminance() + 0.05f) >= 7f)
+            }
+        }
     }
 
     @Test

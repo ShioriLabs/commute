@@ -470,9 +470,10 @@ decision here.
     border-slate-100` hairline. For settings, the owner chose a content fade
     instead ("no need border, just fade"). `PageHeader` follows the web for
     now. Open question: should the fade apply here too?
-12. **Dark page header.** It has no web design. For now the scrim is drawn at
-    12% over the dark page, and the name uses plain text colour instead of
-    `lineInk`.
+12. **Dark page header.** It has no web design. The scrim keeps its
+    fields and hues but turns deep (lightness 0.4, chroma × 1.4) over the
+    page's ground; the pastel at 12%, used until 2026-12-24, came out grey.
+    The name uses plain text colour instead of `lineInk`.
 13. **Phase moves.** Recents `at` stamps and the fare origin path moved from
     P0 to P5/P2 (see P0).
 14. **Map card thumbnail.** The web's map card now shows the map itself under a

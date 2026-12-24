@@ -1,16 +1,14 @@
 package id.shiorilabs.commute.core.ui.color
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
 import id.shiorilabs.commute.core.ui.ext.parseHexColor
 import id.shiorilabs.commute.core.ui.ext.tint
@@ -160,29 +158,33 @@ fun lineScrim(hexes: List<String>, strength: ScrimStrength = ScrimStrength.HEADE
  */
 fun Modifier.lineScrim(scrim: LineScrim): Modifier = drawBehind { drawScrim(scrim) }
 
-/** How strongly the scrim shows on the dark themes, which have no web design: kept faint. */
-private const val DARK_SCRIM_ALPHA = 0.12f
+/** A dark scrim's lightness: deep enough for white text over it, light enough to read as a glow. */
+internal const val DARK_SCRIM_LIGHTNESS = 0.4
+
+/** How much more chroma a deep field takes than its pastel, to look as coloured. */
+private const val DARK_SCRIM_CHROMA = 1.4
 
 /**
- * [lineScrim] on the theme's own ground: as the web on the light theme; on the dark ones the base
- * is the page's ground, with the whole pale scrim over it at [darkAlpha].
+ * This scrim for the dark themes, which have no web design: the same fields and hues, deep rather
+ * than pastel. A pastel laid faintly over a dark page is nearly grey.
+ */
+internal fun LineScrim.onDark(lightness: Double = DARK_SCRIM_LIGHTNESS): LineScrim =
+    copy(fields = fields.map { it.copy(colour = it.colour.copy(l = lightness, c = it.colour.c * DARK_SCRIM_CHROMA)) })
+
+/**
+ * [lineScrim] on the theme's own ground: as the web on the light theme; on the dark ones deep
+ * fields ([onDark], at [darkLightness]) over the page's ground.
  */
 @Composable
-fun Modifier.themedLineScrim(scrim: LineScrim, darkAlpha: Float = DARK_SCRIM_ALPHA): Modifier {
+fun Modifier.themedLineScrim(scrim: LineScrim, darkLightness: Double = DARK_SCRIM_LIGHTNESS): Modifier {
     if (!LocalDarkTheme.current) return lineScrim(scrim)
     val ground = PageGround
-    return drawBehind {
-        drawRect(Brush.verticalGradient(listOf(ground.copy(alpha = scrim.baseTop), ground.copy(alpha = scrim.baseBottom))))
-        drawIntoCanvas { canvas ->
-            canvas.saveLayer(Rect(Offset.Zero, size), Paint().apply { alpha = darkAlpha })
-            drawScrim(scrim)
-            canvas.restore()
-        }
-    }
+    val deep = remember(scrim, darkLightness) { scrim.onDark(darkLightness) }
+    return drawBehind { drawScrim(deep, ground) }
 }
 
-private fun DrawScope.drawScrim(scrim: LineScrim) {
-    drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = scrim.baseTop), Color.White.copy(alpha = scrim.baseBottom))))
+private fun DrawScope.drawScrim(scrim: LineScrim, base: Color = Color.White) {
+    drawRect(Brush.verticalGradient(listOf(base.copy(alpha = scrim.baseTop), base.copy(alpha = scrim.baseBottom))))
     for (field in scrim.fields.asReversed()) {
         val solid = field.colour.toColor()
         val rx = field.width * size.width
