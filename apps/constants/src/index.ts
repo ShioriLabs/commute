@@ -319,8 +319,8 @@ export interface FareContext {
  *
  * NEEDS A YEARLY UPDATE, and nothing enforces that. The dates below are the
  * 2026 and 2027 libur nasional; add the following year's when the government
- * publishes the SKB (mid-September, on setneg.go.id). Cuti bersama are deliberately excluded — they are leave days, not
- * reduced-service days, and operators run a normal timetable on them.
+ * publishes the SKB (mid-September, on setneg.go.id). Cuti bersama go in CUTI_BERSAMA
+ * below instead: most operators run a normal timetable on them.
  */
 export const HOLIDAYS: ReadonlySet<string> = new Set([
   '2026-01-01', // Tahun Baru Masehi
@@ -359,6 +359,22 @@ export const HOLIDAYS: ReadonlySet<string> = new Set([
   '2027-12-26', // Isra Mikraj 1449 H, a second one this year
   '2028-01-01' // Tahun Baru Masehi, ahead of the 2028 SKB in case the update is late
 ])
+
+/** Cuti bersama, from the same SKB and on the same yearly update. Only CUTI_BERSAMA_WEEKEND_OPERATORS react to these. */
+export const CUTI_BERSAMA: ReadonlySet<string> = new Set([
+  '2026-12-24', // Natal
+  '2027-02-05', // Tahun Baru Imlek
+  '2027-03-09', // Idulfitri
+  '2027-03-12', // Idulfitri
+  '2027-03-15', // Idulfitri
+  '2027-03-25', // Wafat Isa Almasih
+  '2027-05-18', // Iduladha
+  '2027-05-19', // Waisak
+  '2027-12-24' // Natal
+])
+
+/** Operators on their weekend timetable and fares on cuti bersama. LRT Jabodebek: seen on Setiabudi's boards 2026-12-24. */
+export const CUTI_BERSAMA_WEEKEND_OPERATORS: ReadonlySet<string> = new Set(['LRTJBDB'])
 
 /**
  * Transfers that cross a paid area and therefore may carry a passerby surcharge,

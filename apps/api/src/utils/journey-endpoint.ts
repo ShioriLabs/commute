@@ -4,7 +4,7 @@ import type { Tsundere } from '@commute/tsundere'
 import type { Bindings } from 'app'
 import { KVRepository } from 'db/repositories/kv'
 import { StationRepository } from 'db/repositories/stations'
-import { departureSlot, serviceDay } from 'utils/fare'
+import { departureSlot, isCutiBersama, serviceDay } from 'utils/fare'
 import { stationNamer, type StationNamer, type StationNamerOptions } from 'utils/fare-journey'
 import { Internal, NotFound, Ok } from 'utils/response'
 import { ServerTiming } from 'utils/server-timing'
@@ -65,7 +65,7 @@ export function journeyCacheKey(
    */
   scope?: string
 ): string {
-  const day = serviceDay(context.departureAt)
+  const day = isCutiBersama(context.departureAt) ? 'CB' : serviceDay(context.departureAt)
   const base = `${prefix}:${fromId}:${toId}:${context.paymentMethod}:${day}:${departureSlot(context.departureAt)}:${apiVersion}`
   return scope ? `${base}:${scope}` : base
 }

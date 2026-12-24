@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FareContext } from '@commute/constants'
-import { calculateSegmentFare, calculateTransferFare, departureSlot, fareTimeBucket, LRTJBDB_FARE_CAP_OFFPEAK, LRTJBDB_FARE_CAP_PEAK, resolveCorridorMerges, secondsSinceLocalMidnight, serviceDay, wibIsoString } from 'utils/fare'
+import { calculateSegmentFare, calculateTransferFare, departureSlot, fareTimeBucket, isCutiBersama, LRTJBDB_FARE_CAP_OFFPEAK, LRTJBDB_FARE_CAP_PEAK, resolveCorridorMerges, secondsSinceLocalMidnight, serviceDay, wibIsoString } from 'utils/fare'
 import type { RouteLeg } from '@commute/tsundere'
 
 const ctx: FareContext = { paymentMethod: 'STORED_VALUE', departureAt: new Date('2026-07-18T08:00:00+07:00') }
@@ -334,6 +334,16 @@ describe('serviceDay', () => {
     expect(on('2026-12-25T09:00:00+07:00')).toBe('SUN')
     // New Year's Day 2027 falls on a Friday.
     expect(on('2027-01-01T09:00:00+07:00')).toBe('SUN')
+  })
+
+  it('treats cuti bersama as a Sunday for LRT Jabodebek only', () => {
+    const at = new Date('2026-12-24T19:10:00+07:00')
+    expect(serviceDay(at, 'LRTJBDB')).toBe('SUN')
+    expect(serviceDay(at, 'KCI')).toBe('WD')
+    expect(serviceDay(at)).toBe('WD')
+    expect(fareTimeBucket(at)).toBe('offpeak')
+    expect(isCutiBersama(at)).toBe(true)
+    expect(isCutiBersama(new Date('2026-12-23T19:10:00+07:00'))).toBe(false)
   })
 
   // A holiday nobody added degrades to the weekday it lands on, which is

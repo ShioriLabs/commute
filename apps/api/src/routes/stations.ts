@@ -43,8 +43,8 @@ import { DENSITY_LEVELS } from 'db/data/density'
  * Resolved server-side on purpose. The caller's clock may be in any timezone,
  * and a departure board is a fact about Jakarta rather than about the reader.
  */
-function requestedDay(raw: string | undefined): ServiceDayName {
-  return parseDay(raw) ?? serviceDay(new Date())
+function requestedDay(raw: string | undefined, operator: Operator): ServiceDayName {
+  return parseDay(raw) ?? serviceDay(new Date(), operator)
 }
 
 /*
@@ -78,7 +78,7 @@ interface CachedHeadwayRow {
 
 const dayParam = queryParam(
   'day',
-  'Hari yang mau dilihat: `WD` (Senin-Jumat), `SAT`, atau `SUN`. Hari libur nasional ikut jadwal `SUN`. Default-nya hari ini waktu Jakarta.',
+  'Hari yang mau dilihat: `WD` (Senin-Jumat), `SAT`, atau `SUN`. Hari libur nasional ikut jadwal `SUN`, dan LRT Jabodebek juga begitu pas cuti bersama. Default-nya hari ini waktu Jakarta.',
   'SAT'
 )
 
@@ -123,7 +123,7 @@ async function flatTimetable(c: Context<{ Bindings: Bindings }>, lineCode?: stri
     return c.json(InvalidTimeRange(), 400)
   }
 
-  const day = requestedDay(c.req.query('day'))
+  const day = requestedDay(c.req.query('day'), operator.code)
 
   const stationRepository = new StationRepository(c.env.DB)
   const stationID = `${operator.code}-${stationCode}`
@@ -294,7 +294,7 @@ app.get(
 
     const stationRepository = new StationRepository(c.env.DB)
 
-    const day = requestedDay(c.req.query('day'))
+    const day = requestedDay(c.req.query('day'), operator.code)
 
     const kvKey = `timetable:${operator.code}-${stationCode}:${day}:grouped:${compactMode ? 'compact' : 'full'}:${windowCacheKey(window)}:${c.env.API_VERSION}`
 
@@ -607,7 +607,7 @@ app.get(
      * otherwise today in Jakarta — so the halte page shows what is running now
      * without the caller having to say so.
      */
-    const day = requestedDay(c.req.query('day'))
+    const day = requestedDay(c.req.query('day'), operator.code)
     const hour = requestedHour(c.req.query('hour'))
     const stationID = `${operator.code}-${stationCode}`
 
@@ -837,7 +837,7 @@ app.get(
       return c.json(NotFound('UNKNOWN_OPERATOR', `Unknown Operator Code: ${operatorCode}`), 404)
     }
 
-    const day = requestedDay(c.req.query('day'))
+    const day = requestedDay(c.req.query('day'), operator.code)
     const stationID = `${operator.code}-${stationCode}`
     const station = await new StationRepository(c.env.DB).getById(stationID)
     if (station === null) {

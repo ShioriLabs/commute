@@ -20,8 +20,8 @@
 
 import { platformKey, type ChangeHint, type LegDeparture, type LegTiming, type RouteLeg, type Tsundere, type WalkingPreference } from '@commute/tsundere'
 import type { FareJourney, FareJourneyDeparture, FareResultLeg, TripResult } from '@commute/schemas'
-import { atSecondsOfDay, serviceDay, secondsSinceLocalMidnight, wibIsoString } from 'utils/fare'
-import { DAY_MASK } from 'db/schemas/schedules'
+import { atSecondsOfDay, isCutiBersama, serviceDay, secondsSinceLocalMidnight, wibIsoString } from 'utils/fare'
+import { DAY_MASK, DAY_MASK_CUTI_BERSAMA } from 'db/schemas/schedules'
 import { PLATFORM_CODES, SEPARATELY_GATED_LINES, type FareContext } from '@commute/constants'
 import { lineCodeOf } from 'utils/ids'
 import { hopsOf } from 'utils/merge-walks'
@@ -31,7 +31,7 @@ import { estimateTjLeg, type RuntimeStatistic, type TjEstimateInputs } from 'uti
 import { carPositionAt, isUsefulMask } from 'utils/car-position'
 
 /** The 3-bit mask the trips carry, for the day the rider is travelling. */
-const dayMaskFor = (at: Date): number => DAY_MASK[serviceDay(at)]
+const dayMaskFor = (at: Date): number => isCutiBersama(at) ? DAY_MASK_CUTI_BERSAMA : DAY_MASK[serviceDay(at)]
 
 // The engine keys lines by bare code; SEPARATELY_GATED_LINES is `operator:code`.
 const GATED_LINE_CODES: ReadonlySet<string> = new Set([...SEPARATELY_GATED_LINES].map(key => key.split(':')[1]!))

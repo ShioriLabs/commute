@@ -4,6 +4,7 @@ import { estimateInputs } from 'routes/fares'
 import { searchTrips } from 'routes/internal'
 import { TJ_RUNTIMES } from 'db/data/runtimes.planner'
 import { estimateTjLeg } from 'utils/observedRuntimes'
+import { DAY_MASK, DAY_MASK_CUTI_BERSAMA } from 'db/schemas/schedules'
 import { DEFAULT_AT, ROUTE_CASES, type RouteShape } from './trips.regression.cases'
 import { places, router, snapshot } from './trips.snapshot'
 
@@ -149,5 +150,27 @@ describe('TransJakarta estimates on real journeys', () => {
       estimateUntimed: (leg, s) => estimateTjLeg(leg, s, inputs)
     }) !== null)
     expect(estimated.length, 'journeys with an estimate').toBeGreaterThan(0)
+  })
+})
+
+describe('cuti bersama', () => {
+  const rideTimes = (from: string, to: string, dayMask: number) => {
+    const context = { paymentMethod: 'STORED_VALUE' as const, departureAt: new Date('2026-12-24T18:00:00+07:00') }
+    const { journeys } = searchTrips(router, from, to, { places, context, observed: true, modes: 'rail' })
+    const direct = journeys.find(j => j.legs.length === 1)!
+    return Array.from({ length: 12 }, (_, i) => router.timeJourney(direct.legs, { departureS: 18 * 3600 + i * 600, dayMask })[0])
+  }
+
+  it('times LRT Jabodebek off its weekend board', () => {
+    const cuti = rideTimes('LRTJBDB-JTM', 'LRTJBDB-HAL', DAY_MASK_CUTI_BERSAMA)
+    expect(cuti[0]).toBeTruthy()
+    expect(cuti).toEqual(rideTimes('LRTJBDB-JTM', 'LRTJBDB-HAL', DAY_MASK.SUN))
+    expect(cuti).not.toEqual(rideTimes('LRTJBDB-JTM', 'LRTJBDB-HAL', DAY_MASK.WD))
+  })
+
+  it('keeps KRL on its weekday board', () => {
+    const cuti = rideTimes('KCI-BOO', 'KCI-DP', DAY_MASK_CUTI_BERSAMA)
+    expect(cuti[0]).toBeTruthy()
+    expect(cuti).toEqual(rideTimes('KCI-BOO', 'KCI-DP', DAY_MASK.WD))
   })
 })

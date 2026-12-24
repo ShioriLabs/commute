@@ -94,7 +94,7 @@ function StationCard({ stationId, index = 0 }: { stationId: string, index?: numb
   const [operator, code] = stationId.split(/-/g)
   const station = useSWR<StandardResponse<Station>>(new URL(`/stations/${operator}/${code}`, import.meta.env.VITE_API_BASE_URL).href, fetcher, swrConfig)
   // The service day, not the calendar one; see station-content's timetableUrl.
-  const day = serviceDayOf(new Date())
+  const day = serviceDayOf(new Date(), operator)
   // TransJakarta publishes no timetable, only headways, as on the station page:
   // asking a TJ halte for a timetable could only 404.
   const usesHeadway = operator === 'TJ'

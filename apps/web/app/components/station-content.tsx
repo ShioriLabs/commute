@@ -213,7 +213,7 @@ function DockedPageRow({ children }: { children: ReactNode }) {
  */
 export function useStationDensity(operator: string | null, code: string | null): DensityRange | null {
   const unserved = operator && code ? getUnservedStation(operator, code) : null
-  const day = serviceDayOf(new Date())
+  const day = serviceDayOf(new Date(), operator)
   const densityUrl = useMemo(() =>
     operator && code && operator !== 'TJ' && !unserved
       ? new URL(`/stations/${operator}/${code}/density?day=${day}`, import.meta.env.VITE_API_BASE_URL).href
@@ -234,7 +234,7 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
   [operator, code]
   )
 
-  const day = serviceDayOf(new Date())
+  const day = serviceDayOf(new Date(), operator)
 
   const usesHeadway = operator === 'TJ'
   const timetableUrl = useMemo(() =>

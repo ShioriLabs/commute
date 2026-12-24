@@ -35,7 +35,7 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
   const nowMs = useClock()
   const now = useMemo(() => new Date(nowMs), [nowMs])
   // Same URL as the station board, so the two share a cache entry.
-  const day = serviceDayOf(now)
+  const day = serviceDayOf(now, operator)
   const timetableUrl = useMemo(() =>
     new URL(`/stations/${operator}/${code}/timetable/grouped?compact=1&day=${day}`, import.meta.env.VITE_API_BASE_URL).href,
   [operator, code, day]

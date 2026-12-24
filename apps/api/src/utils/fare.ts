@@ -1,4 +1,4 @@
-import { DEPARTURE_SLOT_MINUTES, FareContext, HOLIDAYS, Operator, OPERATORS, SURCHARGED_CORRIDORS, SurchargedCorridor } from '@commute/constants'
+import { CUTI_BERSAMA, CUTI_BERSAMA_WEEKEND_OPERATORS, DEPARTURE_SLOT_MINUTES, FareContext, HOLIDAYS, Operator, OPERATORS, SURCHARGED_CORRIDORS, SurchargedCorridor } from '@commute/constants'
 import { getAirportFare } from 'operators/kci/airportFares'
 import { APT_CGK_LINE } from 'operators/kci/lines'
 import { getLRTJBDBFare } from 'operators/lrtjbdb/fares'
@@ -16,7 +16,7 @@ import type { RouteLeg } from '@commute/tsundere'
  *  - LRTJBDB (LRT Jabodebek, KM 67/2023 jo. KM 70/2024): published OD matrix
  *    (operators/lrtjbdb/fares.ts), capped. The matrix is the peak tariff; the
  *    cap is time-dependent: 20000 at peak (weekday 06:00–08:59 & 16:00–19:59
- *    WIB), 10000 off-peak, weekends and public holidays. The cap is chosen from
+ *    WIB), 10000 off-peak, weekends, public holidays and cuti bersama. The cap is chosen from
  *    context.departureAt via fareTimeBucket. Re-verified 2026-10-09.
  *  - MRTJ: published OD matrix (operators/mrtj/fares.ts).
  *  - TJ (TransJakarta): flat 3500 (TJ_FLAT_FARE). JakLingko integration caps the
@@ -67,7 +67,7 @@ export function wib(date: Date): Date {
 
 export function fareTimeBucket(date: Date): FareTimeBucket {
   // serviceDay already folds holidays into SUN, so anything not WD is off-peak.
-  if (serviceDay(date) !== 'WD') return 'offpeak'
+  if (serviceDay(date, OPERATORS.LRTJBDB.code) !== 'WD') return 'offpeak'
   const hour = wib(date).getUTCHours()
   const isPeak = (hour >= 6 && hour < 9) || (hour >= 16 && hour < 20)
   return isPeak ? 'peak' : 'offpeak'
@@ -110,15 +110,23 @@ export function departureSlot(date: Date): string {
  * the TJ feed's `calendar_dates.txt` does not exist, so there is nothing to
  * import — and it degrades safely: a holiday nobody listed is simply treated as
  * whatever day of the week it is, which is exactly today's behaviour.
+ *
+ * Pass `operator` wherever one is known: cuti bersama is SUN for some only.
  */
-export function serviceDay(date: Date): 'WD' | 'SAT' | 'SUN' {
+export function serviceDay(date: Date, operator?: Operator): 'WD' | 'SAT' | 'SUN' {
   const local = wib(date)
   const iso = local.toISOString().slice(0, 10)
   if (HOLIDAYS.has(iso)) return 'SUN'
+  if (operator && CUTI_BERSAMA_WEEKEND_OPERATORS.has(operator) && CUTI_BERSAMA.has(iso)) return 'SUN'
   const day = local.getUTCDay()
   if (day === 0) return 'SUN'
   if (day === 6) return 'SAT'
   return 'WD'
+}
+
+/** A weekday on which operators disagree about which timetable runs. */
+export function isCutiBersama(date: Date): boolean {
+  return serviceDay(date) === 'WD' && CUTI_BERSAMA.has(wib(date).toISOString().slice(0, 10))
 }
 
 /**
