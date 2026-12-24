@@ -218,6 +218,11 @@ html {
   padding-right: 0 !important;
 }
 
+/* The gutter shows html's own background: match it to a full page's ground. */
+html:root:has(main:is(.bg-ground, [data-ground]), main > article.bg-ground) {
+  background: var(--color-ground);
+}
+
 body {
   font-optical-sizing: auto;
   font-weight: 500;
@@ -251,14 +256,6 @@ body {
   .no-scrollbar {
     -ms-overflow-style: none;
     scrollbar-width: none;
-  }
-
-  .frosted-glass-mask {
-    mask-image: linear-gradient(
-      to bottom,
-      black 0% 50%,
-      transparent 50% 100%
-    );
   }
 
   /* A station or line name inked from its lines (lineInk: a deep tone when
@@ -330,10 +327,6 @@ body {
   /* Stands in for the title's backdrop until full, where it lies exactly on it. */
   [data-floating-header] [data-page-backdrop] {
     opacity: min(var(--sheet-progress, 0), calc(1 - clamp(0, (var(--sheet-progress, 0) - 0.9995) * 1000000000, 1)));
-  }
-
-  [data-floating-header][data-page-mode] .floating-header-fade {
-    opacity: calc(1 - 2 * var(--sheet-progress, 0));
   }
 
   [data-floating-header][data-page-mode] .floating-header-lead:not(.floating-header-back, [data-morph]) {

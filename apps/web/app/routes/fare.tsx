@@ -26,7 +26,7 @@ export default function FarePage() {
   }
 
   return (
-    <main>
+    <main data-ground>
       <Dialog open onClose={dismiss}>
         <DialogPanel
           transition

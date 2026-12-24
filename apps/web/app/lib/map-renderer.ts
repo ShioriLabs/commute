@@ -34,7 +34,6 @@ export type Transform = { tx: number, ty: number, scale: number }
 // is the memory peak — it is where the whole grid is resident at once.
 export type Tier = 0.5 | 1 | 2 | 4
 
-export const TIERS: Tier[] = [0.5, 1, 2, 4]
 export const MAX_TIER: Tier = 4
 // Coarsest tier available. Distinct from the `0` that TileEntry.tier uses to
 // mean "no pixels uploaded yet" — 0.5 is a real, drawable texture.

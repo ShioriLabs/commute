@@ -13,12 +13,14 @@ const webDependencies = [
   { name: '@phosphor-icons/react', license: 'MIT', url: 'https://github.com/phosphor-icons/react' },
   { name: '@react-router/node', license: 'MIT', url: 'https://github.com/remix-run/react-router' },
   { name: '@react-router/serve', license: 'MIT', url: 'https://github.com/remix-run/react-router' },
+  { name: 'clsx', license: 'MIT', url: 'https://github.com/lukeed/clsx' },
   { name: 'idb-keyval', license: 'Apache-2.0', url: 'https://github.com/jakearchibald/idb-keyval' },
   { name: 'isbot', license: 'Unlicense', url: 'https://github.com/omrilotan/isbot' },
   { name: 'react', license: 'MIT', url: 'https://github.com/facebook/react' },
   { name: 'react-dom', license: 'MIT', url: 'https://github.com/facebook/react' },
   { name: 'react-router', license: 'MIT', url: 'https://github.com/remix-run/react-router' },
-  { name: 'swr', license: 'MIT', url: 'https://github.com/vercel/swr' }
+  { name: 'swr', license: 'MIT', url: 'https://github.com/vercel/swr' },
+  { name: 'twgl.js', license: 'MIT', url: 'https://github.com/greggman/twgl.js' }
 ]
 
 const webDevDependencies = [
@@ -61,7 +63,7 @@ export default function OSSAttributionsSettingsPage() {
     <PageMain className="overflow-x-clip">
       <article className="bg-ground w-full min-h-screen pb-8">
         <BackTitlePage title="Atribusi Kode Sumber Terbuka" onBack={() => history.back()}>
-          <div className="mt-8 px-8 text-sm max-w-3xl mx-auto">
+          <div className="mt-8 px-8 text-sm wrap-break-word max-w-3xl mx-auto">
             <p>
               <b>Commute</b> menggunakan berbagai <i>library open-source</i> ajaib untuk membuat <b>Commute</b> menjadi sebuah Aplikasi yang nyata.
               Kami berterimakasih kepada <i>library-library</i> tersebut dan mengakui kerja keras para pengembang dan komunitasnya. <br /><br />

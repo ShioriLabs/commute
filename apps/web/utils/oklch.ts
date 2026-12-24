@@ -3,8 +3,7 @@
  *
  * getTintFromColor (utils/colors.ts) mixes in sRGB, which is right for the flat
  * card tints it serves but greys out a gradient's middle. A gradient that
- * should glow wants a perceptual space, the same reason interlinedTrackFill
- * (transit-geometry.ts) blends `in oklch`.
+ * should glow wants a perceptual space.
  *
  * Converted here rather than with CSS relative colour syntax
  * (`oklch(from #hex …)`), which needs Safari 18. Plain `oklch()` values work
