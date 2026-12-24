@@ -33,7 +33,6 @@ Plus fourteen direct `history.back()` calls: every settings page's back chevron,
 ```
 /            home layout (feed)
 ├─ search            child: Temukan
-├─ fare              child: Cek Tarif
 └─ settings          child: settings list
    ├─ saved-stations, manage-data, installation, about, support, android-prereg
    └─ legal/…
@@ -83,8 +82,8 @@ Each step is shippable alone, and each deletes code.
 
 1. **Settings.** Home becomes a layout; settings routes become its children, presented as the drill-in above on desktop. Delete `desktop-pane.tsx`'s history code, `pane-history-guard.ts`, and the settings SheetButton. Decide direct access for `/settings`. Sibling rows keep replacing rather than pushing (`navigate(…, { replace: true })`).
 2. **Temukan.** `/search` as a child. Its Dari/Ke and OTW state can then live in the URL through the router (today the faked URL makes that risky). Desktop gets Temukan in the pane.
-3. **Cek Tarif.** `/fare` as a child; drop `fare-sheet`'s `replaceState` workaround.
-4. **Remove SheetButton's history.** With 1–3 done it only animates; `modalOpen`/`sheetEntryId`/`originalUrl` go.
+3. ~~**Cek Tarif.** `/fare` as a child; drop `fare-sheet`'s `replaceState` workaround.~~ Dropped 2026-12-24: `/fare` is kept for backcompat only (shared links, old links, FDTJ's embed) and stays a standalone page. Still linking to it: home's saved-route card and the station page's Dari Sini / Ke Sini.
+4. **Remove SheetButton's history.** With 1 and 2 done on phone too, it only animates; `modalOpen`/`sheetEntryId`/`originalUrl` go.
 5. **Map pane stack, maybe.** It is self-contained on `/map` and already keeps `idx` right. Move it only if it starts interacting with the rest.
 
 ## Verifying
