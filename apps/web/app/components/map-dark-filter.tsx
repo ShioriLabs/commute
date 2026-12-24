@@ -30,8 +30,8 @@ const grey = (row: string) => `${row} ${row} ${row} 0 0 0 1 0`
 
 /*
  * mapInk (lib/map-dark.ts) for the map drawn as <img>: the home card and the open/close morphs.
- * p - m(1 - paper) + ink(1 - max), m being how white the pixel is. Skips the hue lift, so navy lines
- * come out paler than on the canvas. Differences rather than arithmetic, which would lose the alpha.
+ * p - m(1 - paper) + ink(1 - max), m being how white the pixel is. Only greys get that ink: coloured lines keep
+ * their own colour, a touch darker than on the canvas and without its light edge. Differences rather than arithmetic, which would lose the alpha.
  */
 export default function MapDarkFilter() {
   return (
@@ -44,11 +44,14 @@ export default function MapDarkFilter() {
             <feColorMatrix in="SourceGraphic" values={grey('0 1 0 0 0')} result="g" />
             <feColorMatrix in="SourceGraphic" values={grey('0 0 1 0 0')} result="b" />
             <feBlend in="r" in2="g" mode="darken" />
-            <feBlend in2="b" mode="darken" />
+            <feBlend in2="b" mode="darken" result="min" />
             <feColorMatrix values={`${paper.map((v, i) => [0, 1, 2].map(j => j === i ? (1 - v) / 0.75 : 0).join(' ') + ` 0 ${-(1 - v) / 3}`).join(' ')} 0 0 0 1 0`} result="white" />
             <feBlend in="r" in2="g" mode="lighten" />
-            <feBlend in2="b" mode="lighten" />
-            <feColorMatrix values={`${ink.map(v => `${-v} 0 0 0 ${v}`).join(' ')} 0 0 0 1 0`} result="lift" />
+            <feBlend in2="b" mode="lighten" result="max" />
+            <feBlend in="max" in2="min" mode="difference" />
+            <feColorMatrix values={grey('-9 0 0 0 2.26')} result="greyness" />
+            <feColorMatrix in="max" values={`${ink.map(v => `${-v} 0 0 0 ${v}`).join(' ')} 0 0 0 1 0`} />
+            <feBlend in2="greyness" mode="multiply" result="lift" />
             <feBlend in="SourceGraphic" in2="white" mode="difference" />
             <feComposite in2="lift" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" />
           </filter>

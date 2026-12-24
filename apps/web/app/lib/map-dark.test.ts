@@ -24,6 +24,12 @@ describe('mapInk', () => {
     }
   })
 
+  it('keeps the soft line colours of the artwork, which look part paper', () => {
+    for (const color of ['#50C3F1', '#4DA599', '#6CC774']) {
+      expect(mapInkHex(color, MAP_LOOKS.dark)).toBe(color.toLowerCase())
+    }
+  })
+
   it('leaves no line too dark to see', () => {
     for (const line of lines.lines) expect(luma(mapInkHex(line.color, MAP_LOOKS.dark)), line.key).toBeGreaterThan(0.28)
   })

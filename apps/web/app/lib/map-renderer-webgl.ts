@@ -138,6 +138,7 @@ uniform float u_fade;
 uniform sampler2D u_cutMask;
 uniform float u_cutMaskOn;
 uniform float u_roundelsOn;
+uniform vec2 u_tileSize;
 uniform vec2 u_viewportPx;
 in vec2 v_world;
 out vec4 outColor;
@@ -145,10 +146,12 @@ ${SHAPE_SDF_GLSL}
 ${MAP_DARK_GLSL}
 void main() {
   vec4 c = texture(u_texture, v_texcoord);
+  float worldPerPx = fwidth(v_world.x);
   // Unpremultiplied around it: only the runtime-rasterized SVG tier has alpha.
   if (u_dark > 0.0 && c.a > 0.0 && !inKeptRegion(v_world)) {
     float drawn = u_roundelsOn > 0.0 ? texture(u_cutMask, gl_FragCoord.xy / u_viewportPx).g : 0.0;
-    c.rgb = mix(mapInk(c.rgb / c.a) * c.a, c.rgb, drawn);
+    vec3 printed = mapPrint(u_texture, v_texcoord, 1.0 / u_tileSize, c.rgb / c.a, worldPerPx);
+    c.rgb = mix(printed * c.a, c.rgb, drawn);
   }
   // 1 where the artwork keeps its full strength, 0 where the fade applies. The
   // mask is drawn at exactly the drawing-buffer size, so this is a 1:1 lookup.
