@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import id.shiorilabs.commute.core.time.formatClock
+import id.shiorilabs.commute.core.ui.color.lineStroke
 import id.shiorilabs.commute.core.ui.components.ExitBadge
 import id.shiorilabs.commute.core.ui.components.LineRoundel
 import id.shiorilabs.commute.core.ui.components.RoundelSize
@@ -244,7 +245,7 @@ private fun ProportionBar(journey: Journey, lines: Map<String, LineInfo>) {
                         .weight(maxOf(60f, seconds))
                         .height(12.dp)
                         .clip(CircleShape)
-                        .background(parseHexColor(riddenLines(leg, lines).firstOrNull()?.color ?: LINE_COLOR_FALLBACK)),
+                        .background(parseHexColor(riddenLines(leg, lines).firstOrNull()?.color ?: LINE_COLOR_FALLBACK).lineStroke()),
                 )
             }
         }
@@ -581,6 +582,7 @@ private fun RideCard(
     val picked = legLines.filter { it.key == timed?.chosen?.line }
     val shown = picked.ifEmpty { legLines }
     val color = parseHexColor(shown.firstOrNull()?.color ?: LINE_COLOR_FALLBACK)
+    val stroke = color.lineStroke()
     val directions = shown.mapNotNull { it.headsign }.distinct()
     val intermediate = if (leg.stops.size > 2) leg.stops.subList(1, leg.stops.size - 1) else emptyList()
     val summary = listOfNotNull(
@@ -602,7 +604,7 @@ private fun RideCard(
                 // The rail over the band, under its nodes and roundels.
                 .drawBehind {
                     val end = if (lastLeg) size.height else size.height - 24.dp.toPx()
-                    rail(color, 0f, end)
+                    rail(stroke, 0f, end)
                 }
                 .padding(top = 28.dp),
         ) {
@@ -663,7 +665,7 @@ private fun RideCard(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(CommuteIcons.ArrowCircleRight, contentDescription = arah, modifier = Modifier.size(16.dp.textScaled()).arrowAura(), tint = color)
+                        Icon(CommuteIcons.ArrowCircleRight, contentDescription = arah, modifier = Modifier.size(16.dp.textScaled()).arrowAura(), tint = stroke)
                         Text(
                             text = if (directions.isNotEmpty()) joinLabels(directions) else leg.to.name,
                             style = Small,
@@ -691,12 +693,12 @@ private fun RideCard(
                     .drawBehind {
                         val rule = 2.dp.toPx()
                         drawRect(divider, size = Size(size.width, rule))
-                        rail(color, 0f, rule)
+                        rail(stroke, 0f, rule)
                     }
                     .padding(top = 14.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                StopRow(node = { hollowNode(color) }) {
+                StopRow(node = { hollowNode(stroke) }) {
                     FlowRow(
                         modifier = Modifier.weight(1f),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -747,7 +749,7 @@ private fun RideCard(
                         }
                     }
                 }
-                StopRow(node = { filledNode(color) }) {
+                StopRow(node = { filledNode(stroke) }) {
                     Text(
                         text = stringResource(R.string.journey_alight_at, leg.to.name),
                         modifier = Modifier.weight(1f),
@@ -979,7 +981,7 @@ internal fun JourneyCards(
                             ChangeCard(leg, changeAt(legs, timed, index))
                         }
                     }
-                    val color = colorOf(leg)
+                    val color = colorOf(leg).lineStroke()
                     val last = index == legs.lastIndex
                     Box(
                         modifier = Modifier
@@ -1007,7 +1009,7 @@ internal fun JourneyCards(
         val last = legs.lastOrNull()
         if (last != null) {
             // The rail ends on the pin.
-            val endColor = (last as? JourneyLeg.Ride)?.let(colorOf)
+            val endColor = (last as? JourneyLeg.Ride)?.let(colorOf)?.lineStroke()
             Box(Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier

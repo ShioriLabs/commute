@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.zIndex
+import id.shiorilabs.commute.core.ui.color.lineStroke
 import id.shiorilabs.commute.core.ui.ext.arrowAura
 import id.shiorilabs.commute.core.ui.ext.textScaled
 import id.shiorilabs.commute.core.ui.ext.shadowSm
@@ -570,7 +571,7 @@ private fun FoldedSummary(
                             alpha = incoming(pieces.progress)
                         }
                         .arrowAura(),
-                    tint = accent,
+                    tint = accent.lineStroke(),
                 )
                 Text(
                     text = destination,

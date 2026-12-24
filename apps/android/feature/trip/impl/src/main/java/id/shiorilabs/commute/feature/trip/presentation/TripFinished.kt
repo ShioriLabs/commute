@@ -49,6 +49,7 @@ import id.shiorilabs.commute.core.trip.FinishReason
 import id.shiorilabs.commute.core.trip.TripLeg
 import id.shiorilabs.commute.core.trip.TripStop
 import id.shiorilabs.commute.core.trip.progress
+import id.shiorilabs.commute.core.ui.color.lineStroke
 import id.shiorilabs.commute.core.ui.components.CommuteCloseButton
 import id.shiorilabs.commute.core.ui.ext.lineColorOf
 import id.shiorilabs.commute.core.ui.components.CommuteButton
@@ -252,7 +253,7 @@ private fun RouteBand(rides: List<TripLeg.Ride>, lines: Map<String, LineInfo>, f
     LaunchedEffect(fraction) {
         if (reducedMotion) lit.snapTo(fraction) else lit.animateTo(fraction, tween(DRAW_IN_MILLIS, easing = IosSpringEasing))
     }
-    val colors = rides.map { ride -> lineColorOf(lines[ride.line]?.colorCode) }
+    val colors = rides.map { ride -> lineColorOf(lines[ride.line]?.colorCode).lineStroke() }
     val weights = rides.map { it.lastIndex.coerceAtLeast(1).toFloat() }
     Canvas(modifier = modifier) {
         val thickness = 8.dp.toPx()

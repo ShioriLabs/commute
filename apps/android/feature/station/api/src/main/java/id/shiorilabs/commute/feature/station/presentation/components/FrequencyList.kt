@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import id.shiorilabs.commute.core.constants.OPERATOR_TJ
 import id.shiorilabs.commute.core.time.ServiceDayName
 import id.shiorilabs.commute.core.ui.R as CoreUiR
+import id.shiorilabs.commute.core.ui.color.lineStroke
 import id.shiorilabs.commute.core.ui.components.CommuteCard
 import id.shiorilabs.commute.core.ui.components.CommuteEmptyState
 import id.shiorilabs.commute.core.ui.components.RoundelSize
@@ -204,7 +205,7 @@ private fun CorridorRows(rows: List<Frequency>, lineInfo: LineInfo?) {
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(CommuteIcons.ArrowCircleRight, contentDescription = null, modifier = Modifier.size(16.dp.textScaled()).arrowAura(), tint = lineColor)
+                        Icon(CommuteIcons.ArrowCircleRight, contentDescription = null, modifier = Modifier.size(16.dp.textScaled()).arrowAura(), tint = lineColor.lineStroke())
                         Text(
                             text = direction,
                             style = MaterialTheme.typography.bodyMedium,

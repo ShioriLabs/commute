@@ -447,7 +447,20 @@ decision here.
   #2, #6, #17, #23, #28, #45, #58, #61, #62, #63.
 - Dark mirrors and recipes: #1, #12, #18, #25, #29, #39, #54.
 
-1. **Dark theme.** The web has none. New colours get dark mirrors as settings
+1. **Dark theme.** *The web has had one since 2026-12-24, its palette taken
+   from this app's `DarkColors.kt` and `Palette.kt`, so it is now the
+   reference for dark too.* Matched to it that day: dark line colours are
+   lifted to lightness 0.5 as strokes, icons and text (`Color.lineStroke`),
+   home's cards are `Paper` with a white/8 rim, the map card's map is
+   inverted with its hues kept, the header's scrim (#12), and the map
+   sheet's tint (26% of the line over `Paper`, under a thinner wash).
+   Kept different on purpose: the white disc behind line arrows, the
+   lighter neutral greys on the black theme, and the fare chip's band.
+   The web leaves the branch ramp's curve and the loop's ring unlifted
+   beside a lifted rail; Android lifts them all. Still to decide: inside a
+   tinted map sheet the web's grey boxes and text turn white at an alpha on
+   dark, where Android's keep the plain dark shades.
+   Before that: the web had none. New colours get dark mirrors as settings
    did, but the scrim and tint recipes have no web dark version. Swept
    2026-12-23: the map card's wash, the map sheets with their floating
    headers and dock, and the chip ghost take the theme's ground instead of
@@ -485,9 +498,9 @@ decision here.
     line and hub pages and the map's sheets fade their list out over 24 dp
     under the bar (`Modifier.pageBarFade`), as settings does. Rows that pin
     under the bar (the jump bar, the timetable tabs) sit over the fade.
-12. **Dark page header.** It has no web design. The scrim keeps its
-    fields and hues but turns deep (lightness 0.4, chroma × 1.4) over the
-    page's ground; the pastel at 12%, used until 2026-12-24, came out grey.
+12. **Dark page header.** The scrim keeps its fields and hues but turns
+    deep, over a denser ground. The web's own values since 2026-12-24
+    (lightness 0.32, chroma × 0.8); before that Android's, 0.4 and × 1.4.
     The name uses plain text colour instead of `lineInk`.
 13. **Phase moves.** Recents `at` stamps and the fare origin path moved from
     P0 to P5/P2 (see P0).
@@ -594,8 +607,8 @@ decision here.
 53. **One sheet shell for all.** Restyling `CommuteBottomSheet` also changes
     the crowd badge, reminder and trip-upload sheets, which have no web
     counterpart.
-54. **Tile and band tints in dark** use `themedTint`; the web has no dark
-    recipe for them (see #1).
+54. **Tile and band tints in dark** use `themedTint`, which mixes into the
+    dark card surface, as the web's dark theme now does.
 55. **Walk-only recap line.** Dropped, as on the web.
 56. **Shadows ported mechanically.** Every shadow is now a Tailwind v4
     level from `core/ui/ext/TailwindShadow.kt` (`shadow2xs` to

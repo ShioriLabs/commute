@@ -52,9 +52,15 @@ private fun parseHex(hex: String): Triple<Int, Int, Int>? {
 /** sRGB hex to OKLCH (Björn Ottosson's OKLab, then polar). Null on a bad hex. */
 fun hexToOklch(hex: String): Oklch? {
     val (r8, g8, b8) = parseHex(hex) ?: return null
-    val r = srgbToLinear(r8 / 255.0)
-    val g = srgbToLinear(g8 / 255.0)
-    val b = srgbToLinear(b8 / 255.0)
+    return srgbToOklch(r8 / 255.0, g8 / 255.0, b8 / 255.0)
+}
+
+private fun Color.toOklch(): Oklch = srgbToOklch(red.toDouble(), green.toDouble(), blue.toDouble())
+
+private fun srgbToOklch(red: Double, green: Double, blue: Double): Oklch {
+    val r = srgbToLinear(red)
+    val g = srgbToLinear(green)
+    val b = srgbToLinear(blue)
 
     val l = cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
     val m = cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
@@ -68,6 +74,28 @@ fun hexToOklch(hex: String): Oklch? {
     // Achromatic colours have no meaningful hue; 0 keeps the output stable.
     val h = if (c < 1e-4) 0.0 else (atan2(bigB, bigA) * 180 / PI + 360) % 360
     return Oklch(bigL, c, h)
+}
+
+/** Below this a line's colour sinks into a dark page (Soekarno-Hatta's navy is about 0.3). */
+private const val DARK_STROKE_L = 0.5
+
+/** This colour mixed with white in OKLab up to [DARK_STROKE_L]; a lighter one is left as it is. */
+internal fun Color.strokeOnDark(): Color {
+    val own = toOklch()
+    if (own.l >= DARK_STROKE_L) return this
+    val lift = (DARK_STROKE_L - own.l) / (1 - own.l)
+    return own.copy(l = DARK_STROKE_L, c = own.c * (1 - lift)).toColor(alpha)
+}
+
+/**
+ * A line's colour as a stroke, icon or text on the page (the web's `lineStroke`): itself on the
+ * light theme, a dark one lifted on the dark ones. Not for roundels, filled chips or tints, which
+ * carry the line's real colour.
+ */
+@Composable
+fun Color.lineStroke(): Color {
+    if (!LocalDarkTheme.current) return this
+    return remember(this) { strokeOnDark() }
 }
 
 fun rotateHue(h: Double, degrees: Double): Double = ((h + degrees) % 360 + 360) % 360
@@ -158,28 +186,38 @@ fun lineScrim(hexes: List<String>, strength: ScrimStrength = ScrimStrength.HEADE
  */
 fun Modifier.lineScrim(scrim: LineScrim): Modifier = drawBehind { drawScrim(scrim) }
 
-/** A dark scrim's lightness: deep enough for white text over it, light enough to read as a glow. */
-internal const val DARK_SCRIM_LIGHTNESS = 0.4
+/** A dark header's field: its lightness, and its chroma as a multiple of the pastel's. The web's `DARK_FIELD`. */
+internal const val DARK_SCRIM_LIGHTNESS = 0.32
+internal const val DARK_SCRIM_CHROMA = 0.8
 
-/** How much more chroma a deep field takes than its pastel, to look as coloured. */
-private const val DARK_SCRIM_CHROMA = 1.4
+/** How far the ground under the fields closes toward solid on dark: the light map behind turns a thin one grey. */
+private const val DARK_GROUND_CLOSE = 0.7f
+
+private fun denser(alpha: Float): Float = alpha + (1f - alpha) * DARK_GROUND_CLOSE
 
 /**
- * This scrim for the dark themes, which have no web design: the same fields and hues, deep rather
- * than pastel. A pastel laid faintly over a dark page is nearly grey.
+ * This scrim for the dark themes: the same fields and hues, deep rather than pastel, over a denser
+ * ground. A pastel laid faintly over a dark page is nearly grey.
  */
-internal fun LineScrim.onDark(lightness: Double = DARK_SCRIM_LIGHTNESS): LineScrim =
-    copy(fields = fields.map { it.copy(colour = it.colour.copy(l = lightness, c = it.colour.c * DARK_SCRIM_CHROMA)) })
+internal fun LineScrim.onDark(lightness: Double = DARK_SCRIM_LIGHTNESS, chroma: Double = DARK_SCRIM_CHROMA): LineScrim = LineScrim(
+    fields = fields.map { it.copy(colour = it.colour.copy(l = lightness, c = it.colour.c * chroma)) },
+    baseTop = denser(baseTop),
+    baseBottom = denser(baseBottom),
+)
 
 /**
  * [lineScrim] on the theme's own ground: as the web on the light theme; on the dark ones deep
- * fields ([onDark], at [darkLightness]) over the page's ground.
+ * fields ([onDark], at [darkLightness] and [darkChroma]) over the page's ground.
  */
 @Composable
-fun Modifier.themedLineScrim(scrim: LineScrim, darkLightness: Double = DARK_SCRIM_LIGHTNESS): Modifier {
+fun Modifier.themedLineScrim(
+    scrim: LineScrim,
+    darkLightness: Double = DARK_SCRIM_LIGHTNESS,
+    darkChroma: Double = DARK_SCRIM_CHROMA,
+): Modifier {
     if (!LocalDarkTheme.current) return lineScrim(scrim)
     val ground = PageGround
-    val deep = remember(scrim, darkLightness) { scrim.onDark(darkLightness) }
+    val deep = remember(scrim, darkLightness, darkChroma) { scrim.onDark(darkLightness, darkChroma) }
     return drawBehind { drawScrim(deep, ground) }
 }
 
@@ -243,21 +281,29 @@ fun lineInk(hexes: List<String>): Oklch? {
 /** Line cards sit at 0.065; a map sheet under them a step deeper, so the cards read lighter on it. */
 private const val SHEET_TINT = 0.16f
 
+/** Extra on the dark themes, where the same share of a colour reads as grey. */
+private const val SHEET_TINT_DARK_EXTRA = 0.1f
+
 private val STRICT_HEX6 = Regex("^#[0-9a-f]{6}$")
 
 /**
  * The map sheet's pastel behind a floating header (the web's `sheetBackground`): the line cards'
- * flat tint, left to right in roundel order. A white wash from 0.6 at the top to clear at 60% goes
- * over it when drawn. Null without colours: the sheet stays white.
+ * flat tint over [paper], left to right in roundel order, a step stronger on the [dark] themes. A wash
+ * of the ground from [sheetWash] at the top to clear at 60% goes over it when drawn. Null without
+ * colours: the sheet stays plain.
  */
-fun sheetBackground(hexes: List<String>, ground: Color = Color.White): List<Color>? {
+fun sheetBackground(hexes: List<String>, paper: Color = Color.White, dark: Boolean = false): List<Color>? {
+    val share = if (dark) SHEET_TINT + SHEET_TINT_DARK_EXTRA else SHEET_TINT
     val tints = hexes.map { it.lowercase() }.distinct()
         .filter { STRICT_HEX6.matches(it) }
         .take(4)
-        .map { parseHexColor(it).tint(SHEET_TINT, ground) }
+        .map { parseHexColor(it).tint(share, paper) }
     if (tints.isEmpty()) return null
     return if (tints.size == 1) listOf(tints[0], tints[0]) else tints
 }
+
+/** The wash's alpha at the sheet's top. Thin on [dark], or the fade over the map there runs through grey. */
+fun sheetWash(dark: Boolean): Float = if (dark) 0.15f else 0.6f
 
 /** A line surface's header band (the web's `lineHeaderTint`): the card's pale tint over a 4 dp top rule. */
 fun lineHeaderTint(color: Color): Color = color.tint(0.065f)

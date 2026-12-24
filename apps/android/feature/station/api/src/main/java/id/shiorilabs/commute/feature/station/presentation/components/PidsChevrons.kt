@@ -31,6 +31,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.shiorilabs.commute.core.ui.color.lineStroke
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 
 /** One pulse, Tailwind's `animate-pulse` at 1.2 s: down to half opacity and back. */
@@ -49,6 +50,7 @@ fun PidsChevrons(
     modifier: Modifier = Modifier,
 ) {
     val transition = rememberInfiniteTransition(label = "pidsChevrons")
+    val stroke = color.lineStroke()
 
     Row(
         modifier = modifier.clearAndSetSemantics { },
@@ -64,7 +66,7 @@ fun PidsChevrons(
             Text(
                 text = "›",
                 modifier = Modifier.graphicsLayer { this.alpha = alpha },
-                color = color,
+                color = stroke,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Black,
                 lineHeight = 16.sp,

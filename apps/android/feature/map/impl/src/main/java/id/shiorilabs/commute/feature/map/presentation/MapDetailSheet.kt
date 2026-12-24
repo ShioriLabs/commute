@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import id.shiorilabs.commute.core.ui.color.lineScrim
 import id.shiorilabs.commute.core.ui.color.sheetBackground
+import id.shiorilabs.commute.core.ui.color.sheetWash
 import id.shiorilabs.commute.core.ui.color.themedLineScrim
 import id.shiorilabs.commute.core.ui.motion.IosSpringEasing
 import id.shiorilabs.commute.core.ui.motion.rememberReducedMotion
@@ -64,7 +65,9 @@ import id.shiorilabs.commute.core.ui.sheet.SheetChrome
 import id.shiorilabs.commute.core.ui.sheet.dockFade
 import id.shiorilabs.commute.core.ui.sheet.sheetPageTop
 import id.shiorilabs.commute.core.ui.sheet.swapped
+import id.shiorilabs.commute.core.ui.theme.LocalDarkTheme
 import id.shiorilabs.commute.core.ui.theme.PageGround
+import id.shiorilabs.commute.core.ui.theme.Paper
 import id.shiorilabs.commute.feature.map.domain.Viewport
 import kotlin.math.max
 import kotlin.math.min
@@ -323,7 +326,9 @@ private fun DockSlot(
 @Composable
 private fun BoxScope.SheetColour(tints: List<String>, progress: () -> Float) {
     val ground = PageGround
-    val pastel = remember(tints, ground) { sheetBackground(tints, ground) }
+    val paper = Paper
+    val dark = LocalDarkTheme.current
+    val pastel = remember(tints, paper, dark) { sheetBackground(tints, paper, dark) }
     Box(
         Modifier
             .matchParentSize()
@@ -337,10 +342,10 @@ private fun BoxScope.SheetColour(tints: List<String>, progress: () -> Float) {
                             drawRect(ground, size = Size(size.width, height))
                         } else {
                             drawRect(Brush.horizontalGradient(pastel), size = Size(size.width, height))
-                            // White from 0.6 at the top to clear at 60%.
+                            // The ground, thinning to clear at 60%.
                             drawRect(
                                 Brush.verticalGradient(
-                                    0f to ground.copy(alpha = 0.6f),
+                                    0f to ground.copy(alpha = sheetWash(dark)),
                                     0.6f to ground.copy(alpha = 0f),
                                     endY = height,
                                 ),

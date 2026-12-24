@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.shiorilabs.commute.core.constants.splitSponsor
+import id.shiorilabs.commute.core.ui.color.lineStroke
 import id.shiorilabs.commute.core.ui.ext.arrowAura
 import id.shiorilabs.commute.core.ui.ext.textScaled
 import id.shiorilabs.commute.core.ui.ext.lineColorOf
@@ -105,7 +106,7 @@ fun RouteTitle(
                     imageVector = CommuteIcons.ArrowCircleRight,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp.textScaled()).arrowAura(),
-                    tint = lineColorOf(arrowColor),
+                    tint = lineColorOf(arrowColor).lineStroke(),
                 )
                 PairEnd(to)
             }

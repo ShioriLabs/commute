@@ -138,7 +138,7 @@ internal fun MapFareChipBody(
             Modifier
                 .fillMaxWidth()
                 .height(6.dp)
-                .themedLineScrim(scrim, darkLightness = CHIP_BAND_DARK_LIGHTNESS),
+                .themedLineScrim(scrim, darkLightness = CHIP_BAND_DARK_LIGHTNESS, darkChroma = CHIP_BAND_DARK_CHROMA),
         )
         // px-4 pt-2 pb-3 flex flex-col gap-2
         Column(
@@ -287,6 +287,7 @@ private fun <T> tintedBoxes(read: @Composable () -> T): T {
 
 /** The chip's band on the dark themes: a mark of the lines, so lighter than a header's glow. */
 private const val CHIP_BAND_DARK_LIGHTNESS = 0.6
+private const val CHIP_BAND_DARK_CHROMA = 1.4
 
 /** The ghost's corners: the chip's rounded-3xl easing to the box's rounded-xl. */
 private fun ghostShape(q: Float) = RoundedCornerShape((24f - 12f * q).dp)

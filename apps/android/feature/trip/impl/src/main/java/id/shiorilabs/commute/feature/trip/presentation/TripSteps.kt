@@ -53,6 +53,7 @@ import id.shiorilabs.commute.core.trip.TripLeg
 import id.shiorilabs.commute.core.trip.TripPhase
 import id.shiorilabs.commute.core.trip.scheduledAtStop
 import id.shiorilabs.commute.core.trip.seenAt
+import id.shiorilabs.commute.core.ui.color.lineStroke
 import id.shiorilabs.commute.core.ui.components.ExitBadge
 import id.shiorilabs.commute.core.ui.components.RoundelSize
 import id.shiorilabs.commute.core.ui.components.TimelineNode
@@ -145,7 +146,7 @@ internal fun LazyListScope.tripSteps(trip: ActiveTrip, lines: Map<String, LineIn
         val arrived = marks.getValue(rideIndex).marks.last().reached
         DestinationStep(
             name = (legs.last() as? TripLeg.Transfer)?.to?.name ?: ride.stops.last().name,
-            rail = if (!endsOnRide) null else if (arrived) Behind else lineColorOf(lines[ride.line]?.colorCode),
+            rail = if (!endsOnRide) null else if (arrived) Behind else lineColorOf(lines[ride.line]?.colorCode).lineStroke(),
             modifier = inset,
         ) {
             // A walk at the end has no time of its own.
@@ -182,6 +183,7 @@ private fun RideStep(
 ) {
     val ride = trip.plan.ride(legIndex)
     val color = lineColorOf(line?.colorCode)
+    val stroke = color.lineStroke()
     val current = legIndex == trip.state.legIndex && trip.state.phase != TripPhase.ARRIVED
     val here = marks.marks.indexOf(StopMark.HERE).takeIf { it >= 0 }
     // The stop the board names: the next one riding; boarding while waiting, unless the rider is
@@ -195,8 +197,8 @@ private fun RideStep(
     var expanded by rememberSaveable { mutableStateOf(false) }
     val rows = timelineRows(ride.stops.size, focus = if (current) here ?: marks.betweenAfter ?: next else null, expanded = expanded)
     // The rail either side of stop i: grey once the rider is past it.
-    @Composable fun railBefore(i: Int) = if (marks.marks[i].reached) Behind else color
-    @Composable fun railAfter(i: Int) = if (marks.marks[i + 1].reached || marks.betweenAfter == i) Behind else color
+    @Composable fun railBefore(i: Int) = if (marks.marks[i].reached) Behind else stroke
+    @Composable fun railAfter(i: Int) = if (marks.marks[i + 1].reached || marks.betweenAfter == i) Behind else stroke
     val divider = color.themedTint(0.3f)
 
     Column(
@@ -205,7 +207,7 @@ private fun RideStep(
             .clip(ActionShape)
             .background(color.themedTint(0.16f)),
     ) {
-        RideHead(ride, line, name, color, rail = railBefore(0), first = first)
+        RideHead(ride, line, name, stroke, rail = railBefore(0), first = first)
         rows.forEach { row ->
             when (row) {
                 is TimelineRow.Stop -> {
@@ -218,7 +220,7 @@ private fun RideStep(
                         // Seen there, or still to come: a stop passed unseen keeps its timetable.
                         at = trip.state.seenAt(legIndex, i)
                             ?: trip.expectedAtStop(legIndex, i, now).takeIf { marks.marks[i] != StopMark.PASSED },
-                        color = color,
+                        color = stroke,
                         board = i == 0,
                         alight = i == ride.lastIndex,
                         platform = ride.platformCode.takeIf { i == 0 },
@@ -236,11 +238,11 @@ private fun RideStep(
                             Modifier
                         },
                     )
-                    if (marks.betweenAfter == i) OnTheWayStep(next = ride.stops[i + 1].name, color = color)
+                    if (marks.betweenAfter == i) OnTheWayStep(next = ride.stops[i + 1].name, color = stroke)
                 }
                 is TimelineRow.Folded -> FoldedStep(
                     text = stringResource(if (ride.isBus) R.string.trip_live_more_haltes else R.string.trip_live_more_stations, row.count),
-                    rail = if (marks.marks[row.last].reached) Behind else color,
+                    rail = if (marks.marks[row.last].reached) Behind else stroke,
                     onClick = { expanded = true },
                 )
             }

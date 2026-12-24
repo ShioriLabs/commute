@@ -1,5 +1,6 @@
 package id.shiorilabs.commute.feature.station.presentation.timetable
 
+import id.shiorilabs.commute.core.ui.color.lineStroke
 import id.shiorilabs.commute.core.ui.components.pageBarFade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -398,9 +399,10 @@ private fun DirectionTabs(
 @Composable
 private fun DirectionTab(group: GridDirection, selected: Boolean, onClick: () -> Unit) {
     val lineColor = lineColorOf(group.lineColor)
+    val stroke = lineColor.lineStroke()
     val spec = tween<Color>(200, easing = IosSpringEasing)
     val ground by animateColorAsState(if (selected) lineColor.copy(alpha = TINT_ALPHA) else Slate100, spec, label = "tabGround")
-    val ring by animateColorAsState(if (selected) lineColor else lineColor.copy(alpha = 0f), spec, label = "tabRing")
+    val ring by animateColorAsState(if (selected) stroke else stroke.copy(alpha = 0f), spec, label = "tabRing")
     val ink by animateColorAsState(if (selected) Slate900 else Slate600, spec, label = "tabInk")
     val label = stringResource(R.string.station_timetable_tab_description, group.lineName, group.name)
     Row(
@@ -457,7 +459,7 @@ private fun LazyListScope.directionPanel(
 
     item(key = "${Keys.PANEL}:${group.key}") { PanelHeader(group) }
     if (marks.marks.isNotEmpty()) {
-        item(key = "${Keys.MARKS}:${group.key}") { MarksLegend(marks, lineColorOf(group.lineColor)) }
+        item(key = "${Keys.MARKS}:${group.key}") { MarksLegend(marks, lineColorOf(group.lineColor).lineStroke()) }
     }
     if (pastHours > 0) {
         item(key = "${Keys.PAST}:${group.key}") { PastToggle(showPast, onTogglePast) }
@@ -511,7 +513,7 @@ private fun PanelHeader(group: GridDirection) {
                         imageVector = CommuteIcons.ArrowCircleRight,
                         contentDescription = null,
                         modifier = Modifier.size(20.dp.textScaled()).arrowAura(),
-                        tint = lineColor,
+                        tint = lineColor.lineStroke(),
                     )
                 }
                 Text(
@@ -679,7 +681,7 @@ private fun MinuteCell(
     val markInk = when {
         isPast -> Slate600
         isNext -> ink
-        else -> lineColor
+        else -> lineColor.lineStroke()
     }
     val label = stringResource(R.string.station_timetable_departure_description, formatHourMinute(row.minute), row.boundFor)
     val description = if (isNext) stringResource(R.string.station_timetable_next_description, label) else label

@@ -39,6 +39,8 @@ import id.shiorilabs.commute.core.ui.icons.KmtSun
 import id.shiorilabs.commute.core.ui.morph.NavCardFacePart
 import id.shiorilabs.commute.core.ui.morph.navCardFace
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
+import id.shiorilabs.commute.core.ui.theme.Paper
+import id.shiorilabs.commute.core.ui.theme.themed
 
 private val CardWidth = 168.dp
 private val CardHeight = 128.dp
@@ -217,18 +219,21 @@ private fun railCardColors(accent: Boolean, taiwan: Boolean): RailCardColors {
         container = when {
             taiwan -> TaiwanBlue
             accent -> colorScheme.primary
-            else -> colorScheme.surfaceContainerLowest
+            else -> Paper
         },
         content = if (filled) Color.White else colorScheme.onSurface,
         border = when {
             taiwan -> TaiwanBlue
             accent -> colorScheme.primary
-            else -> colorScheme.outlineVariant
+            else -> themed(colorScheme.outlineVariant, CardEdgeDark)
         },
         iconWash = if (filled) Color.White.copy(alpha = ACCENT_ICON_WASH_ALPHA) else colorScheme.secondaryContainer,
         icon = if (filled) Color.White else colorScheme.onSecondaryContainer,
     )
 }
+
+/** The card's rim on the dark themes: the web's `--color-card-edge`. */
+private val CardEdgeDark = Color.White.copy(alpha = 0.08f)
 
 /** The largest font scale at which "Mau ke mana?" keeps to one line of the card. */
 private const val MAX_FONT_SCALE = 1.15f

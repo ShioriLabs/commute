@@ -40,6 +40,7 @@ import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Fill
 import com.adamglin.phosphoricons.fill.NavigationArrow
 import id.shiorilabs.commute.core.constants.lineDirectionsAt
+import id.shiorilabs.commute.core.ui.color.lineStroke
 import id.shiorilabs.commute.core.ui.components.CommuteCard
 import id.shiorilabs.commute.core.ui.ext.Foreground
 import id.shiorilabs.commute.core.ui.ext.arrowAura
@@ -159,7 +160,7 @@ fun LineCard(
             Modifier
                 .fillMaxWidth()
                 .height(16.dp)
-                .background(lineColor),
+                .background(lineColor.lineStroke()),
         )
         LineCardHeader(lineName, onHeaderClick)
         HorizontalDivider(thickness = 2.dp, color = divider)
@@ -311,7 +312,7 @@ private fun CompactDepartureRow(
                     imageVector = CommuteIcons.ArrowCircleRight,
                     contentDescription = null,
                     modifier = Modifier.size((if (large) 20.dp else 16.dp).textScaled()).arrowAura(),
-                    tint = lineColor,
+                    tint = lineColor.lineStroke(),
                 )
             }
             Text(
@@ -434,7 +435,7 @@ private fun GroupHeader(group: UpcomingGroup, lineColor: Color) {
                 modifier = Modifier
                     .size(12.dp)
                     .rotate(90f),
-                tint = lineColor,
+                tint = lineColor.lineStroke(),
             )
         }
         Text(

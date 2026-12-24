@@ -60,6 +60,7 @@ import androidx.compose.ui.zIndex
 import id.shiorilabs.commute.core.constants.OPERATOR_APCGK
 import id.shiorilabs.commute.core.constants.OPERATOR_TJ
 import id.shiorilabs.commute.core.font.RoundelNarrowFontFamily
+import id.shiorilabs.commute.core.ui.color.lineStroke
 import id.shiorilabs.commute.core.ui.components.LineRoundel
 import id.shiorilabs.commute.core.ui.components.RoundelSize
 import id.shiorilabs.commute.core.ui.components.SkeletonBlock
@@ -235,6 +236,7 @@ private fun StationRow(
 ) {
     val railWidth = if (operator == OPERATOR_TJ) TjRailWidth else RailWidth
     val center = nodeCenter(stop.kind, compact = false)
+    val stroke = color.lineStroke()
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -245,9 +247,9 @@ private fun StationRow(
                 // Elsewhere 1px up into the row above, against a hairline seam at fractional pixels.
                 val top = if (stop.railCap == RailCap.START) node else -1f
                 val bottom = if (stop.railCap == RailCap.END) node else size.height
-                drawRect(color, Offset(x - half, top), Size(half * 2, bottom - top))
+                drawRect(stroke, Offset(x - half, top), Size(half * 2, bottom - top))
                 // The ends round off centred on the end stop.
-                if (stop.railCap != null) drawCircle(color, half, Offset(x, node))
+                if (stop.railCap != null) drawCircle(stroke, half, Offset(x, node))
             }
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = stop.station.name },
@@ -451,13 +453,14 @@ private fun BranchRamp(
 ) {
     val description = stringResource(R.string.line_branch_description, terminusName)
     val ink = Slate900
+    val stroke = color.lineStroke()
     Row(
         modifier = modifier
             .fillMaxWidth()
             .drawBehind {
                 val rail = RailWidth.toPx()
                 val center = RailCenter.toPx()
-                drawRect(color, Offset(center - rail / 2, 0f), Size(rail, size.height))
+                drawRect(stroke, Offset(center - rail / 2, 0f), Size(rail, size.height))
                 // The web's box: from the rail's left edge, 6px above the pill's py-1, 28px tall with
                 // its left and bottom borders in the rail's width and a rounded-bl-2xl corner,
                 // running 7px under the pill. Drawn as its borders' centreline.
@@ -475,7 +478,7 @@ private fun BranchRamp(
                     )
                     lineTo(right, bottom)
                 }
-                drawPath(curve, color, style = Stroke(width = rail))
+                drawPath(curve, stroke, style = Stroke(width = rail))
             },
     ) {
         Spacer(Modifier.width(Gutter))
@@ -524,10 +527,11 @@ private fun LoopSection(
     modifier: Modifier = Modifier,
 ) {
     val ringInset = RailCenter - RailWidth / 2
+    val stroke = color.lineStroke()
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .drawBehind { drawPath(ringPath(size, rise.toPx()), color, style = Stroke(width = RailWidth.toPx())) }
+            .drawBehind { drawPath(ringPath(size, rise.toPx()), stroke, style = Stroke(width = RailWidth.toPx())) }
             // Each column sits just inside the ring's side, which its nodes ride; py-5.
             .padding(horizontal = ringInset + RailWidth, vertical = 20.dp),
     ) {

@@ -101,11 +101,35 @@ class LineTintsTest {
             assertEquals(pale.fields.map { it.x to it.colour.h }, deep.fields.map { it.x to it.colour.h })
             deep.fields.map { it.colour.toColor() }.forEach { colour ->
                 val channels = listOf(colour.red, colour.green, colour.blue)
-                assertTrue(channels.max() - channels.min() > 0.1f)
+                assertTrue(channels.max() - channels.min() > 0.08f)
                 // WCAG AA against white is 4.5; the faded name's sponsor line needs more.
                 assertTrue(1.05f / (colour.luminance() + 0.05f) >= 7f)
             }
         }
+    }
+
+    @Test
+    fun `the dark header is the web's, over a ground closing toward solid`() {
+        val pale = lineScrim(listOf("#118f4a"))
+        val deep = pale.onDark()
+        assertEquals(0.32, deep.fields[0].colour.l, 1e-9)
+        assertEquals(pale.fields[0].colour.c * 0.8, deep.fields[0].colour.c, 1e-9)
+        assertEquals(0.991f, deep.baseTop, 1e-4f)
+        assertEquals(0.97f, deep.baseBottom, 1e-4f)
+    }
+
+    @Test
+    fun `lifts a dark line's stroke for a dark page and leaves a light one alone`() {
+        // Soekarno-Hatta's navy: `color-mix(in oklab, #262262, white 28.6%)`, and Lin Bogor's red.
+        val navy = parseHexColor("#262262")
+        val lifted = navy.strokeOnDark()
+        assertTrue(lifted.luminance() > navy.luminance())
+        assertTrue(lifted.blue > lifted.red && lifted.blue > lifted.green)
+        val red = parseHexColor("#EE3D43")
+        assertEquals(red, red.strokeOnDark())
+        // The threshold is lightness 0.5: the lifted colour lands on it.
+        val hex = "#%02x%02x%02x".format((lifted.red * 255).toInt(), (lifted.green * 255).toInt(), (lifted.blue * 255).toInt())
+        assertEquals(0.5, hexToOklch(hex)!!.l, 0.01)
     }
 
     @Test
@@ -163,6 +187,15 @@ class LineTintsTest {
     fun `the sheet uses the line cards' pastel, not a raw line colour`() {
         val bg = sheetBackground(listOf("#E2001A"))!!
         assertEquals(parseHexColor("#e2001a").tint(0.16f), bg[0])
+    }
+
+    @Test
+    fun `the sheet takes more of the line on dark, over the theme's paper`() {
+        val paper = parseHexColor("#14293F")
+        val bg = sheetBackground(listOf("#E2001A"), paper, dark = true)!!
+        assertEquals(parseHexColor("#e2001a").tint(0.26f, paper), bg[0])
+        assertEquals(0.15f, sheetWash(dark = true))
+        assertEquals(0.6f, sheetWash(dark = false))
     }
 
     @Test

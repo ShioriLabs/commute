@@ -3,6 +3,7 @@ package id.shiorilabs.commute.feature.journey.presentation.trip
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineBreak
+import id.shiorilabs.commute.core.ui.color.lineStroke
 import id.shiorilabs.commute.core.ui.ext.arrowAura
 import id.shiorilabs.commute.core.ui.ext.textScaled
 import id.shiorilabs.commute.core.ui.ext.parseHexColor
@@ -348,7 +349,7 @@ private fun RouteTitle(journey: Journey, lines: Map<String, LineInfo>) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // The arrow centred on the name's first line.
             Box(modifier = Modifier.height(30.dp.textScaled()), contentAlignment = Alignment.Center) {
-                Icon(imageVector = CommuteIcons.ArrowCircleRight, contentDescription = null, modifier = Modifier.size(24.dp.textScaled()).arrowAura(), tint = accent)
+                Icon(imageVector = CommuteIcons.ArrowCircleRight, contentDescription = null, modifier = Modifier.size(24.dp.textScaled()).arrowAura(), tint = accent.lineStroke())
             }
             Text(text = to, style = RouteTitleStyle, color = MaterialTheme.colorScheme.onBackground)
         }

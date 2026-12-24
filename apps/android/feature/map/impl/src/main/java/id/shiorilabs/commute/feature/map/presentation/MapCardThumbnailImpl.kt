@@ -15,6 +15,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import id.shiorilabs.commute.core.ui.theme.LocalDarkTheme
 import javax.inject.Inject
 
 /**
@@ -28,6 +29,7 @@ class MapCardThumbnailImpl @Inject constructor(private val standIn: MapStandIn) 
         // The map is drawn edge to edge, so its view is the window.
         val window = LocalWindowInfo.current.containerSize
         val density = LocalDensity.current.density
+        val dark = LocalDarkTheme.current
         LaunchedEffect(window, density) {
             standIn.prepare(window.width, window.height, density)
         }
@@ -41,17 +43,38 @@ class MapCardThumbnailImpl @Inject constructor(private val standIn: MapStandIn) 
                     modifier = Modifier.matchParentSize(),
                     alignment = Alignment.Center,
                     contentScale = ContentScale.Crop,
-                    colorFilter = CardWashSaturation,
+                    colorFilter = remember(dark) { cardWash(dark) },
                 )
             }
         }
     }
 }
 
-/** The card's wash mutes what's under it, the web's `backdrop-saturate-50`. */
-internal fun saturation(amount: Float): ColorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(amount) })
+/*
+ * What the map card's wash does to the map under it: the web's `backdrop-saturate-50`, and on the
+ * dark themes `invert(1) hue-rotate(180deg)` first, or the white map under a dark film is only grey.
+ * Rows of red, green, blue and an offset, as [ColorMatrix] has them.
+ */
 
-/** Under the card's wash, at the web's `backdrop-saturate-50`. */
-internal const val CARD_WASH_SATURATION = 0.5f
+private const val CARD_WASH_SATURATION = 0.5f
 
-private val CardWashSaturation = saturation(CARD_WASH_SATURATION)
+private val Luma = floatArrayOf(0.213f, 0.715f, 0.072f)
+
+/** The wash's matrix at [amount], from 0, the map as it is, to 1, as it sits in the card. */
+internal fun cardWashMatrix(dark: Boolean, amount: Float): ColorMatrix {
+    val matrix = ColorMatrix()
+    for (row in 0..2) {
+        for (column in 0..2) {
+            val identity = if (row == column) 1f else 0f
+            // Half a turn of hue makes a channel twice the luma less itself; inverting negates that.
+            val hue = if (dark) identity - 2 * Luma[column] else identity
+            val luma = if (dark) -Luma[column] else Luma[column]
+            val washed = luma + CARD_WASH_SATURATION * (hue - luma)
+            matrix[row, column] = identity + (washed - identity) * amount
+        }
+        matrix[row, 4] = if (dark) 255f * amount else 0f
+    }
+    return matrix
+}
+
+internal fun cardWash(dark: Boolean, amount: Float = 1f): ColorFilter = ColorFilter.colorMatrix(cardWashMatrix(dark, amount))

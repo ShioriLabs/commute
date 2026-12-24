@@ -1,6 +1,5 @@
 package id.shiorilabs.commute.core.ui.morph
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.ContentTransform
@@ -52,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation3.ui.NavDisplay
 import id.shiorilabs.commute.core.navigation.LocalNavigator
 import id.shiorilabs.commute.core.navigation.Route
+import id.shiorilabs.commute.core.ui.theme.Paper
 import kotlin.math.pow
 
 /*
@@ -213,8 +213,8 @@ fun NavCardMorphTarget(
         }
     }
     val morphing = if (closing) !covered else !opened
-    // The page it grows into, so the mask meets it rather than flashing white on the dark themes.
-    val maskColor = MaterialTheme.colorScheme.surfaceContainerLowest
+    // The card's own paper, which the page grows out of.
+    val maskColor = Paper
 
     // The layers read the panel's width as they draw. The shrink is only a layer scale, which
     // doesn't redraw the content, so this ticks a redraw on every frame the shared transition runs.

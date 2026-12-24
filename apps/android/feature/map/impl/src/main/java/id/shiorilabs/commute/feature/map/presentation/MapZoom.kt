@@ -49,7 +49,8 @@ import id.shiorilabs.commute.core.ui.morph.LocalNavAnimatedVisibilityScope
 import id.shiorilabs.commute.core.ui.morph.MapCardLink
 import id.shiorilabs.commute.core.ui.motion.IosSpringEasing
 import id.shiorilabs.commute.core.ui.motion.rememberReducedMotion
-import id.shiorilabs.commute.core.ui.theme.PageGround
+import id.shiorilabs.commute.core.ui.theme.LocalDarkTheme
+import id.shiorilabs.commute.core.ui.theme.Paper
 import id.shiorilabs.commute.feature.map.domain.CardRect
 import id.shiorilabs.commute.feature.map.domain.cardZoom
 import kotlin.math.roundToInt
@@ -244,7 +245,8 @@ private fun MapZoomLayer(
     fade: State<Float>,
 ) {
     val image = remember(frame) { frame?.asImageBitmap() }
-    val cardFace = PageGround
+    val cardFace = Paper
+    val dark = LocalDarkTheme.current
     Canvas(Modifier.fillMaxSize()) {
         val p = progress.value
         val o = origin()
@@ -273,8 +275,8 @@ private fun MapZoomLayer(
                                 image = image,
                                 dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
                                 filterQuality = FilterQuality.Low,
-                                // The wash's muting goes with the face.
-                                colorFilter = saturation(lerp(1f, CARD_WASH_SATURATION, face.value)),
+                                // The wash's muting, and the inversion under it on dark, go with the face.
+                                colorFilter = cardWash(dark, face.value),
                             )
                         }
                     }
