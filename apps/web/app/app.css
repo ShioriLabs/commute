@@ -100,8 +100,10 @@
 @theme static {
   /* Home, the splash and other tinted pages. */
   --color-canvas: #FFF8F8;
-  /* Pages, sheets, controls over the map, and the gaps between grouped rows. */
+  /* Pages, sheets and controls over the map. */
   --color-ground: #FFFFFF;
+  /* Between grouped rows. Its own name: home's pane moves the ground, not these. */
+  --color-gap: var(--color-ground);
   /* Cards and buttons on a page; what line tints mix into. */
   --color-paper: #FFFFFF;
   /* The selected thumb on a stone track. */

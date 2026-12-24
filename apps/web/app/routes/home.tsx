@@ -339,7 +339,7 @@ function PaneOrFeed({ children }: { children: ReactNode }) {
       >
         {children}
       </div>
-      {pane?.path ? <div className="flex-1 min-w-0"><DesktopPaneView /></div> : null}
+      {pane?.path ? <div className="flex-1 min-w-0 [--color-ground:var(--color-canvas)]"><DesktopPaneView /></div> : null}
     </>
   )
 }

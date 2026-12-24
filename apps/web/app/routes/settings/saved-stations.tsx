@@ -220,7 +220,7 @@ export default function SavedStationsSettingsPage() {
             : stations.length > 0
               ? (
                   <>
-                    <ul className="mx-4 rounded-2xl bg-stone-100 divide-y divide-ground">
+                    <ul className="mx-4 rounded-2xl bg-stone-100 divide-y divide-gap">
                       {stations.map((station, index) => {
                         const props = {
                           id: station.id,

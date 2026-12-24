@@ -25,7 +25,7 @@ export const SettingsListContext = createContext<{ select: (path: string) => voi
 export function SettingsGroup({ children }: { children: ReactNode }) {
   // Flush in the desktop panel, whose edges the rail cards already set.
   const inPanel = useContext(SettingsListContext) !== null
-  return <ul className={clsx('rounded-2xl bg-stone-100 divide-y divide-ground overflow-hidden', !inPanel && 'mx-4')}>{children}</ul>
+  return <ul className={clsx('rounded-2xl bg-stone-100 divide-y divide-gap overflow-hidden', !inPanel && 'mx-4')}>{children}</ul>
 }
 
 export default function SettingsItem(props: Props) {

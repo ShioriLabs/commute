@@ -138,7 +138,7 @@ export function HubContentSkeleton() {
             <div className="w-4 h-4 rounded bg-slate-200" />
             <div className={clsx(BAR, 'h-3 w-28')} />
           </div>
-          <div className="rounded-2xl bg-stone-100 divide-y divide-ground">
+          <div className="rounded-2xl bg-stone-100 divide-y divide-gap">
             {range(rows).map(i => (
               <div key={i} className="px-4 py-3 flex items-center gap-3">
                 <div className={clsx(BAR, 'h-4 w-36')} />

@@ -211,7 +211,7 @@ export default function StationPickerDialog({ open, title, stations, selectedId,
                 </div>
               )
             : null}
-          <ul className="mx-4 mb-8 max-w-3xl md:mx-auto rounded-xl bg-stone-100 divide-y-2 divide-ground overflow-hidden">
+          <ul className="mx-4 mb-8 max-w-3xl md:mx-auto rounded-xl bg-stone-100 divide-y-2 divide-gap overflow-hidden">
             {(ready ? (renderAll ? shownStations : shownStations.slice(0, INITIAL_ROWS)) : []).map((station, index) => (
               <StationRow
                 key={station.id}
