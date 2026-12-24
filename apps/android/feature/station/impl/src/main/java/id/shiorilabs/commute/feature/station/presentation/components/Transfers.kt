@@ -28,6 +28,7 @@ import id.shiorilabs.commute.core.constants.OPERATOR_NAMES
 import id.shiorilabs.commute.core.constants.OPERATOR_TJ
 import id.shiorilabs.commute.core.ui.components.RoundelSize
 import id.shiorilabs.commute.core.ui.components.exitBadgeInline
+import id.shiorilabs.commute.core.ui.ext.textScaled
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 import id.shiorilabs.commute.core.ui.theme.Gray600
@@ -71,14 +72,14 @@ fun TransferRow(
             // On the name's first line (h-lh), however it wraps.
             Row(
                 modifier = Modifier
-                    .height(24.dp)
+                    .height(24.dp.textScaled())
                     .semantics(mergeDescendants = true) { contentDescription = distanceDescription },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
                     imageVector = CommuteIcons.Walk,
                     contentDescription = null,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(16.dp.textScaled()),
                     tint = Gray600,
                 )
                 Text(

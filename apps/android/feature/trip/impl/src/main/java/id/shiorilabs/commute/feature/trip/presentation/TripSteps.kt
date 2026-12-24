@@ -65,6 +65,7 @@ import id.shiorilabs.commute.core.ui.ext.lineColorOf
 import id.shiorilabs.commute.core.ui.ext.themedTint
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
+import id.shiorilabs.commute.core.ui.theme.Emerald700
 import id.shiorilabs.commute.core.ui.theme.Fixed
 import id.shiorilabs.commute.core.ui.theme.PageGround
 import id.shiorilabs.commute.core.ui.theme.Slate200
@@ -99,9 +100,6 @@ private val StepNode = 24.dp
 
 /** The board's yellow for the stop it names. */
 private val NextStopYellow = Color(0xFFFBBF24)
-
-/** Ahead of the timetable: the rare train that's early. */
-private val OnTimeGreen = Color(0xFF059669)
 
 /** The rail behind the rider. */
 private val Behind: Color
@@ -388,7 +386,8 @@ private fun StopTime(scheduled: Instant?, at: Instant?, color: Color, weight: Fo
         color = color,
         struck = Slate500,
         late = MaterialTheme.colorScheme.primary,
-        early = OnTimeGreen,
+        // Ahead of the timetable: the rare train that's early.
+        early = Emerald700,
     )
 }
 

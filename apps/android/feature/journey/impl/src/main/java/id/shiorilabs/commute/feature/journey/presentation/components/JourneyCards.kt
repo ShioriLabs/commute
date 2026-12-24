@@ -687,7 +687,12 @@ private fun RideCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .drawBehind { drawRect(divider, size = Size(size.width, 2.dp.toPx())) }
+                    // The rail runs on over the rule.
+                    .drawBehind {
+                        val rule = 2.dp.toPx()
+                        drawRect(divider, size = Size(size.width, rule))
+                        rail(color, 0f, rule)
+                    }
                     .padding(top = 14.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {

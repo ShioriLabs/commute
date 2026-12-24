@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +30,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.shiorilabs.commute.core.ui.components.ExitBadge
+import id.shiorilabs.commute.core.ui.ext.textScaled
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 import id.shiorilabs.commute.core.ui.theme.ExitYellow
@@ -115,8 +117,9 @@ private fun ExitSignCard(exit: StationExit, onOpenStation: (String) -> Unit) {
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // Centred on the name's first line (h-lh), however the name wraps.
-            Box(modifier = Modifier.height(24.dp), contentAlignment = Alignment.Center) {
-                ExitBadge(code = exit.ref, inverse = true)
+            Box(modifier = Modifier.height(24.dp.textScaled()), contentAlignment = Alignment.Center) {
+                // Its own size whatever the line's: a small font's line is shorter than the badge.
+                ExitBadge(code = exit.ref, inverse = true, modifier = Modifier.wrapContentHeight(unbounded = true))
             }
             Text(
                 text = exit.name ?: stringResource(R.string.station_exit_default_name, exit.ref),
@@ -163,11 +166,11 @@ private fun Connection(sign: ExitSign, onOpenStation: (String) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         // On the first line (h-lh), however the text wraps.
-        Box(modifier = Modifier.height(20.dp), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.height(20.dp.textScaled()), contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = if (sign.kind == SignKind.BUS) CommuteIcons.Bus else CommuteIcons.Train,
                 contentDescription = null,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(16.dp.textScaled()),
                 tint = SignageNavy,
             )
         }

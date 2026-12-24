@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.shiorilabs.commute.core.ui.components.CommuteBottomSheet
 import id.shiorilabs.commute.core.ui.ext.shadowSm
+import id.shiorilabs.commute.core.ui.ext.textScaled
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 import id.shiorilabs.commute.core.ui.theme.LocalDarkTheme
@@ -212,11 +213,11 @@ internal fun CriteriaBar(
                 }
                 ChipSegment(modified = criteria.modes != defaults.modes, last = false) { tint ->
                     Icon(CommuteIcons.Bus, contentDescription = null, modifier = Modifier.size(16.dp), tint = tint)
-                    Row(Modifier.height(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.height(16.dp.textScaled()), verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = if (criteria.modes == Modes.ALL) CommuteIcons.Check else CommuteIcons.Excluded,
                             contentDescription = null,
-                            modifier = Modifier.size(14.dp),
+                            modifier = Modifier.size(14.dp.textScaled()),
                             tint = tint,
                         )
                     }
@@ -296,7 +297,7 @@ private fun androidx.compose.foundation.layout.RowScope.ChipSegment(
 
 @Composable
 private fun ValueText(text: String, tint: Color) {
-    Row(Modifier.height(16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.height(16.dp.textScaled()), verticalAlignment = Alignment.CenterVertically) {
         Text(text = text, style = ValueStyle, color = tint, maxLines = 1, softWrap = false)
     }
 }
