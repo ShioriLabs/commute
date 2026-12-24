@@ -296,6 +296,9 @@ function LineGroups({ searchables, className, flush = false }: { searchables: Se
   )
 }
 
+// Solid behind the card, fading out over the header's pb-4 so scrolled content isn't cut off.
+const HEADER_BACKDROP = 'bg-linear-to-t from-transparent to-ground to-[1rem]'
+
 interface Props {
   // Header slots so Dialog-bound components (DialogTitle, CloseButton) stay in
   // the sheet wrapper — this component must also render standalone on /search.
@@ -553,11 +556,11 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
           header at the same level loses to them on paint order. */}
       <div
         data-od-host
-        className={clsx('px-4 pb-4 sticky top-0 z-2 max-w-3xl mx-auto', inPane ? 'pt-6' : 'pt-8', showAnswer ? 'pointer-events-none' : 'bg-ground')}
+        className={clsx('px-4 pb-4 sticky top-0 z-2 max-w-3xl mx-auto', inPane ? 'pt-6' : 'pt-8', showAnswer ? 'pointer-events-none' : HEADER_BACKDROP)}
       >
         {/* Folding, the card keeps its layout height; the white stops where it visibly ends. */}
         {showAnswer
-          ? <div aria-hidden className="absolute inset-x-0 top-0 -z-10 bg-ground" style={{ height: 'calc(100% - var(--od-p, 0) * var(--od-delta, 0px))' }} />
+          ? <div aria-hidden className={`absolute inset-x-0 top-0 -z-10 ${HEADER_BACKDROP}`} style={{ height: 'calc(100% - var(--od-p, 0) * var(--od-delta, 0px))' }} />
           : null}
         {/* Boxes (the search bar, the Dari/Ke card, pinned chips) sit at the
             header's px-4; the title row is text, so it takes another px-4 to
