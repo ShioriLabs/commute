@@ -181,7 +181,7 @@ html:is([data-theme='dark'], [data-theme='black']) [data-raised-rose] {
 
 html[data-theme='dark'] {
   --color-canvas: #0C1B2A;
-  --color-map-paper: #0C1B2A;
+  --color-map-paper: #2A2C30;
   --color-ground: #08141F;
   --color-paper: #14293F;
   --color-raised: #213D5C;

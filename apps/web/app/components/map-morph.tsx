@@ -27,6 +27,7 @@ import {
   visibleTiles
 } from 'utils/map-morph-camera'
 import { MAP_PREVIEW_URL, mapTileUrl } from '~/lib/map-assets'
+import { MapRoundelFaces } from './map-dark-filter'
 import { useMapCamera } from '~/hooks/map-camera'
 import { useReducedMotion } from '~/hooks/reduced-motion'
 import { MapSkeleton, prefetchMapSkeleton, type SkeletonDoc } from './map-skeleton'
@@ -254,6 +255,7 @@ function MapTileLayers({ camera, tiers }: { camera: { tx: number, ty: number, sc
           style={{ left: c * tw, top: r * th, width: tw + 1, height: th + 1 }}
         />
       )))}
+      <MapRoundelFaces tiles={tiles} tier={tiers[tiers.length - 1]} />
     </div>
   )
 }

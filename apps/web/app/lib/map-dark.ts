@@ -10,7 +10,7 @@ const hex = (color: RGB) => `#${color.map(v => Math.round(v * 255).toString(16).
 
 export const MAP_LOOKS: Record<ThemeLook, MapLook | null> = {
   light: null,
-  dark: { paper: rgb(LOOK_COLORS.dark.canvas), ink: rgb('#E8EEF5') },
+  dark: { paper: rgb('#2A2C30'), ink: rgb('#ECEDEF') },
   black: { paper: rgb(LOOK_COLORS.black.canvas), ink: rgb('#E8EAED') }
 }
 

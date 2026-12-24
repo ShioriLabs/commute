@@ -11,6 +11,7 @@ import {
   tileKey
 } from './map-renderer'
 import { MAP_DARK_GLSL, mapInk, type MapLook } from './map-dark'
+import { ROUNDEL_SHAPES } from './map-roundels'
 import { createTileSource } from './map-renderer-tile-source'
 import { MAX_IMPULSES, PRESS_PULL, PRESS_SHADE, RIPPLE_AMPLITUDE_PX, RIPPLE_MAX_RADIUS_PX, RIPPLE_WIDTH_PX, type SurfaceImpulse } from './map-surface-impulse'
 
@@ -136,6 +137,7 @@ uniform float u_fade;
  */
 uniform sampler2D u_cutMask;
 uniform float u_cutMaskOn;
+uniform float u_roundelsOn;
 uniform vec2 u_viewportPx;
 in vec2 v_world;
 out vec4 outColor;
@@ -144,7 +146,10 @@ ${MAP_DARK_GLSL}
 void main() {
   vec4 c = texture(u_texture, v_texcoord);
   // Unpremultiplied around it: only the runtime-rasterized SVG tier has alpha.
-  if (u_dark > 0.0 && c.a > 0.0 && !inKeptRegion(v_world)) c.rgb = mapInk(c.rgb / c.a) * c.a;
+  if (u_dark > 0.0 && c.a > 0.0 && !inKeptRegion(v_world)) {
+    float drawn = u_roundelsOn > 0.0 ? texture(u_cutMask, gl_FragCoord.xy / u_viewportPx).g : 0.0;
+    c.rgb = mix(mapInk(c.rgb / c.a) * c.a, c.rgb, drawn);
+  }
   // 1 where the artwork keeps its full strength, 0 where the fade applies. The
   // mask is drawn at exactly the drawing-buffer size, so this is a 1:1 lookup.
   float keep = 1.0;
@@ -274,6 +279,8 @@ in float v_radius;
 in float v_cornerRadius;
 in float v_alpha;
 uniform float u_feather;
+// Red: cuts in the fade. Green: roundels a dark map leaves as drawn.
+uniform vec2 u_channel;
 out vec4 outColor;
 ${SHAPE_SDF_GLSL}
 void main() {
@@ -286,7 +293,7 @@ void main() {
   // half-width, so animating that would thin the line rather than fade it.
   float cover = (1.0 - smoothstep(0.0, u_feather, d)) * v_alpha;
   if (cover <= 0.0) discard;
-  outColor = vec4(cover, 0.0, 0.0, 1.0);
+  outColor = vec4(cover * u_channel, 0.0, 1.0);
 }
 `
 
@@ -359,6 +366,8 @@ void main() {
 const SCRIM_RGB = [0.06, 0.09, 0.16]
 
 const WHITE = [1, 1, 1]
+
+interface MaskGeometry { info: twgl.BufferInfo, vao: twgl.VertexArrayInfo }
 
 interface TileEntry {
   texture: WebGLTexture
@@ -490,8 +499,9 @@ export function createWebGLRenderer(
   let maskFramebuffer: WebGLFramebuffer | null = null
   let maskWidth = 0
   let maskHeight = 0
-  let maskBufferInfo: twgl.BufferInfo | null = null
-  let maskVao: twgl.VertexArrayInfo | null = null
+  let maskHasRoundels = false
+  let maskGeometry: MaskGeometry | null = null
+  let roundelGeometry: MaskGeometry | null = null
   let maskShapes: CutShape[] = []
   let maskShapesDirty = false
   const spotBufferInfo = twgl.createBufferInfoFromArrays(twglGl, {
@@ -637,17 +647,20 @@ export function createWebGLRenderer(
   }
 
   function rebuildMaskBuffers() {
-    if (maskBufferInfo) {
-      deleteBufferInfo(maskBufferInfo)
-      maskBufferInfo = null
-    }
-    if (maskVao && maskVao.vertexArrayObject) {
-      gl.deleteVertexArray(maskVao.vertexArrayObject)
-      maskVao = null
-    }
+    deleteMaskGeometry(maskGeometry)
+    maskGeometry = buildMaskGeometry(maskShapes)
     maskShapesDirty = false
-    const n = maskShapes.length
-    if (n === 0) return
+  }
+
+  function deleteMaskGeometry(geometry: MaskGeometry | null) {
+    if (!geometry) return
+    deleteBufferInfo(geometry.info)
+    if (geometry.vao.vertexArrayObject) gl.deleteVertexArray(geometry.vao.vertexArrayObject)
+  }
+
+  function buildMaskGeometry(shapes: readonly CutShape[]): MaskGeometry | null {
+    const n = shapes.length
+    if (n === 0) return null
     const quadData = new Float32Array(n * 4 * 2)
     const axisAData = new Float32Array(n * 4 * 2)
     const axisBData = new Float32Array(n * 4 * 2)
@@ -657,7 +670,7 @@ export function createWebGLRenderer(
     const indices = new Uint16Array(n * 6)
     const quadCorners = [-1, -1, 1, -1, -1, 1, 1, 1]
     for (let i = 0; i < n; i++) {
-      const shape = maskShapes[i]
+      const shape = shapes[i]
       for (let v = 0; v < 4; v++) {
         quadData[i * 8 + v * 2 + 0] = quadCorners[v * 2 + 0]
         quadData[i * 8 + v * 2 + 1] = quadCorners[v * 2 + 1]
@@ -678,7 +691,7 @@ export function createWebGLRenderer(
       indices[i * 6 + 4] = base + 1
       indices[i * 6 + 5] = base + 3
     }
-    maskBufferInfo = twgl.createBufferInfoFromArrays(twglGl, {
+    const info = twgl.createBufferInfoFromArrays(twglGl, {
       a_quad: { numComponents: 2, data: quadData },
       a_axisA: { numComponents: 2, data: axisAData },
       a_axisB: { numComponents: 2, data: axisBData },
@@ -687,7 +700,7 @@ export function createWebGLRenderer(
       a_alpha: { numComponents: 1, data: alphaData },
       indices: { numComponents: 3, data: indices }
     })
-    maskVao = twgl.createVertexArrayInfo(twglGl, maskProgramInfo, maskBufferInfo)
+    return { info, vao: twgl.createVertexArrayInfo(twglGl, maskProgramInfo, info) }
   }
 
   function releaseMaskTarget() {
@@ -708,12 +721,14 @@ export function createWebGLRenderer(
   // one channel and this is the largest thing the feature allocates.
   function ensureMaskTarget(w: number, h: number): boolean {
     if (gl.isContextLost()) return false
-    if (maskFramebuffer && maskWidth === w && maskHeight === h) return true
+    if (maskFramebuffer && maskWidth === w && maskHeight === h && maskHasRoundels === !!look) return true
     releaseMaskTarget()
     const texture = gl.createTexture()
     if (!texture) return false
     gl.bindTexture(gl.TEXTURE_2D, texture)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, null)
+    maskHasRoundels = !!look
+    if (look) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, w, h, 0, gl.RG, gl.UNSIGNED_BYTE, null)
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, null)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
@@ -751,9 +766,10 @@ export function createWebGLRenderer(
    * Returns false when the mask could not be produced, which makes the tile pass
    * fall back to fading everything rather than to a half-drawn cutout.
    */
-  function renderMask(mat: twgl.m4.Mat4 | number[], drawW: number, drawH: number, feather: number): boolean {
+  function renderMask(mat: twgl.m4.Mat4 | number[], drawW: number, drawH: number, feather: number, worldPerPx: number): boolean {
     if (maskShapesDirty) rebuildMaskBuffers()
-    if (!maskVao || maskShapes.length === 0) return false
+    if (look) roundelGeometry ??= buildMaskGeometry(ROUNDEL_SHAPES)
+    if (!maskGeometry && !look) return false
     if (!ensureMaskTarget(drawW, drawH)) return false
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, maskFramebuffer)
@@ -763,12 +779,13 @@ export function createWebGLRenderer(
     gl.enable(gl.BLEND)
     gl.blendEquation(gl.MAX)
     gl.useProgram(maskProgramInfo.program)
-    twgl.setBuffersAndAttributes(twglGl, maskProgramInfo, maskVao)
-    twgl.setUniforms(maskProgramInfo, {
-      u_transform: mat,
-      u_feather: feather
-    })
-    twgl.drawBufferInfo(twglGl, maskVao, gl.TRIANGLES)
+    const passes = [[maskGeometry, feather, [1, 0]], [look ? roundelGeometry : null, worldPerPx, [0, 1]]] as const
+    for (const [geometry, edge, channel] of passes) {
+      if (!geometry) continue
+      twgl.setBuffersAndAttributes(twglGl, maskProgramInfo, geometry.vao)
+      twgl.setUniforms(maskProgramInfo, { u_transform: mat, u_feather: edge, u_channel: channel })
+      twgl.drawBufferInfo(twglGl, geometry.vao, gl.TRIANGLES)
+    }
     gl.blendEquation(gl.FUNC_ADD)
     gl.bindFramebuffer(gl.FRAMEBUFFER, targetFramebuffer)
     gl.viewport(0, 0, drawW, drawH)
@@ -1183,6 +1200,7 @@ export function createWebGLRenderer(
     u_fade: 0,
     u_cutMask: null,
     u_cutMaskOn: 0,
+    u_roundelsOn: 0,
     u_viewportPx: [0, 0],
     u_dark: 0,
     u_paper: WHITE,
@@ -1338,15 +1356,17 @@ export function createWebGLRenderer(
       maskShapes = treatment.cuts
       maskShapesDirty = true
     }
-    const maskOn = treatment.cuts.length > 0 && (desat > 0 || fade > 0)
-      ? renderMask(mat, drawW, drawH, treatment.feather)
+    const cutting = treatment.cuts.length > 0 && (desat > 0 || fade > 0)
+    const maskOn = cutting || look
+      ? renderMask(mat, drawW, drawH, treatment.feather, 1 / (transform.scale * dpr))
       : false
 
     const tileTreatment = {
       u_desaturate: desat,
       u_fade: fade,
       u_cutMask: maskOn ? maskTexture : null,
-      u_cutMaskOn: maskOn ? 1 : 0,
+      u_cutMaskOn: maskOn && cutting ? 1 : 0,
+      u_roundelsOn: maskOn && look ? 1 : 0,
       u_viewportPx: [drawW, drawH],
       u_dark: look ? 1 : 0,
       u_paper: paper,
@@ -1708,14 +1728,10 @@ export function createWebGLRenderer(
     // coming back.
     releaseMaskTarget()
     releaseSceneTarget()
-    if (maskBufferInfo) {
-      deleteBufferInfo(maskBufferInfo)
-      maskBufferInfo = null
-    }
-    if (maskVao && maskVao.vertexArrayObject) {
-      gl.deleteVertexArray(maskVao.vertexArrayObject)
-      maskVao = null
-    }
+    deleteMaskGeometry(maskGeometry)
+    deleteMaskGeometry(roundelGeometry)
+    maskGeometry = null
+    roundelGeometry = null
     maskShapes = []
     tiles.clear()
     if (pillBufferInfo) {

@@ -27,7 +27,7 @@ const WEB_ROOT = path.resolve(SCRIPT_DIR, '..')
 const REPO_ROOT = path.resolve(WEB_ROOT, '..', '..')
 const TILE_DIR = path.join(WEB_ROOT, 'public', 'maps', 'fdtj')
 const DATA_DIR = path.join(WEB_ROOT, 'app', 'data')
-const DATA_FILES = ['map-skeleton.json', 'map-corridors.json', 'points.json', 'label-points.json', 'map-lines.json']
+const DATA_FILES = ['map-skeleton.json', 'map-corridors.json', 'map-roundels.json', 'points.json', 'label-points.json', 'map-lines.json']
 const MAP_TESTS = [
   'utils/map-skeleton-order.test.ts',
   'utils/label-points-geometry.test.ts',
@@ -35,7 +35,8 @@ const MAP_TESTS = [
   'app/lib/map-lines-data.test.ts',
   'app/lib/map-corridors.test.ts',
   'app/lib/map-corridor-colour.test.ts',
-  'app/lib/map-line-trace.test.ts'
+  'app/lib/map-line-trace.test.ts',
+  'app/lib/map-dark.test.ts'
 ]
 
 const STEPS = ['preflight', 'tiles', 'skeleton', 'palette', 'points', 'labels', 'lines', 'verify'] as const
@@ -160,6 +161,7 @@ async function main() {
         break
       case 'skeleton':
         run('pnpm', ['exec', 'tsx', 'scripts/build-map-skeleton.ts'])
+        run('pnpm', ['exec', 'tsx', 'scripts/build-map-roundels.ts'])
         break
       case 'palette': {
         const shift = pairPalette(readJson(path.join(beforeDir, 'map-corridors.json')).corridors, readJson(path.join(DATA_DIR, 'map-corridors.json')).corridors)

@@ -13,6 +13,7 @@ import {
   visibleTiles
 } from 'utils/map-morph-camera'
 import { MAP_PREVIEW_URL, mapTileUrl } from '~/lib/map-assets'
+import { MapRoundelFaces } from './map-dark-filter'
 
 const SHRINK_MS = 250
 const FACE_IN_MS = 100
@@ -88,6 +89,7 @@ function MapWorldLayer({ tiles, tiers }: { tiles: TileRef[], tiers: FdtjTier[] }
           style={{ left: c * tw, top: r * th, width: tw + 1, height: th + 1 }}
         />
       )))}
+      <MapRoundelFaces tiles={tiles} tier={tiers[tiers.length - 1]} />
     </>
   )
 }

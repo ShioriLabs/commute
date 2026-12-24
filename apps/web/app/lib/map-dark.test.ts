@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import lines from '../data/map-lines.json'
+import roundels from '../data/map-roundels.json'
+import skeleton from '../data/map-skeleton.json'
 import { MAP_LOOKS, mapInk, mapInkHex } from './map-dark'
 
 const luma = (hex: string) => [0.2126, 0.7152, 0.0722].reduce((sum, k, i) => sum + k * parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255, 0)
@@ -24,5 +26,13 @@ describe('mapInk', () => {
 
   it('leaves no line too dark to see', () => {
     for (const line of lines.lines) expect(luma(mapInkHex(line.color, MAP_LOOKS.dark)), line.key).toBeGreaterThan(0.28)
+  })
+})
+
+describe('map-roundels.json', () => {
+  it('matches the map edition and covers every rail station', () => {
+    expect(roundels.version).toBe(skeleton.version)
+    const missing = skeleton.stations.filter(s => !roundels.roundels.some(([x, y]) => Math.hypot(x - s.x, y - s.y) < 4))
+    expect(missing).toEqual([])
   })
 })
