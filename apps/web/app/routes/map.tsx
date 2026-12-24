@@ -80,7 +80,7 @@ import PaneStackProvider from '../components/pane-stack'
 import type { PaneDescriptor } from '../components/pane-stack/model'
 import { MapAsideCover, MapPreviewBackdrop, useMapMorph, useMapMorphAside, useMapMorphExiting } from '../components/map-morph'
 import { MAP_LOOKS } from '~/lib/map-dark'
-import { useThemeLook } from '~/lib/theme'
+import { useMapLook } from '~/lib/theme'
 import { prefetchMapSkeleton } from '../components/map-skeleton'
 import { DOCK_CENTRE_PX, PEEK_FRACTION, type DockTarget, type ExternalDrag } from '../components/bottom-sheet'
 import { RAIL_PILL_RESERVED_PX, RailYieldedContext, SIDE_PANE_OCCUPIED_PX } from '../components/side-pane'
@@ -1840,10 +1840,10 @@ export default function MapPage() {
     }
   }, [manifest, contextEpoch, recovery, markDirty])
 
-  const themeLook = useThemeLook()
+  const mapLook = useMapLook()
   useEffect(() => {
-    rendererRef.current?.setLook?.(MAP_LOOKS[themeLook])
-  }, [themeLook, manifest, contextEpoch])
+    rendererRef.current?.setLook?.(MAP_LOOKS[mapLook])
+  }, [mapLook, manifest, contextEpoch])
 
   // Push points + debug flag to the renderer. Depends on manifest and
   // contextEpoch so it re-fires whenever the renderer is (re-)created — covers

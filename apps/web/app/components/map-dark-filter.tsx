@@ -1,12 +1,12 @@
 import { MAP_LOOKS } from '~/lib/map-dark'
 import { mapTileUrl } from '~/lib/map-assets'
 import { ROUNDEL_CLIP } from '~/lib/map-roundels'
-import { useThemeLook } from '~/lib/theme'
+import { useMapLook } from '~/lib/theme'
 import { FDTJ_GRID, FDTJ_MAP_H, FDTJ_MAP_W } from 'utils/map-morph-camera'
 
 /** The roundels unfiltered again, over a dark map's tiles. Sits in a layer of world units. */
 export function MapRoundelFaces({ tiles, tier }: { tiles: readonly { r: number, c: number }[], tier: number | undefined }) {
-  if (useThemeLook() === 'light' || tier === undefined) return null
+  if (useMapLook() === 'light' || tier === undefined) return null
   const tw = FDTJ_MAP_W / FDTJ_GRID
   const th = FDTJ_MAP_H / FDTJ_GRID
   return (

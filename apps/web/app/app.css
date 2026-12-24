@@ -181,7 +181,6 @@ html:is([data-theme='dark'], [data-theme='black']) [data-raised-rose] {
 
 html[data-theme='dark'] {
   --color-canvas: #0C1B2A;
-  --color-map-paper: #2A2C30;
   --color-ground: #08141F;
   --color-paper: #14293F;
   --color-raised: #213D5C;
@@ -190,7 +189,6 @@ html[data-theme='dark'] {
 /* For OLED screens: the ground is off, and the layers above it lose the navy. */
 html[data-theme='black'] {
   --color-canvas: #000000;
-  --color-map-paper: #000000;
   --color-ground: #000000;
   --color-paper: #111111;
   --color-raised: #202020;
@@ -894,12 +892,34 @@ body {
    the overlay is still squashed to card size — so the paper tint arrives with
    the expansion rather than popping in place. The sheet morph's mask trick
    (sheet-button.tsx), same numbers. */
-/* The map as <img> on dark (components/map-dark-filter.tsx). */
-html[data-theme='dark'] [data-map-art] {
+/* Home's map card on dark while the map itself stays light: inverted with its hues kept, since under a
+   dark film it is only grey. The morphs drop the thumbnail and lay the film over the real map, so there
+   the film inverts. */
+html:is([data-theme='dark'], [data-theme='black']):not([data-map-look]) {
+  [data-map-card-thumb] {
+    filter: invert(1) hue-rotate(180deg);
+  }
+
+  :is([data-map-morph-face-slot], [data-map-return-face]) [data-map-card-film] {
+    backdrop-filter: invert(1) hue-rotate(180deg) saturate(0.5);
+  }
+}
+
+/* The dark map experiment (data-map-look, lib/theme.ts). */
+html[data-map-look='dark'] {
+  --color-map-paper: #2A2C30;
+}
+
+html[data-map-look='black'] {
+  --color-map-paper: #000000;
+}
+
+/* The map as <img> (components/map-dark-filter.tsx). */
+html[data-map-look='dark'] [data-map-art] {
   filter: url('#map-dark');
 }
 
-html[data-theme='black'] [data-map-art] {
+html[data-map-look='black'] [data-map-art] {
   filter: url('#map-black');
 }
 

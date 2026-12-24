@@ -1,5 +1,5 @@
 import { MAP_LOOKS, mapInkHex } from '~/lib/map-dark'
-import { useThemeLook } from '~/lib/theme'
+import { useMapLook } from '~/lib/theme'
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import clsx from 'clsx'
 import { FDTJ_ANCHOR_X, FDTJ_ANCHOR_Y, FDTJ_MAP_H, FDTJ_MAP_W } from 'utils/map-morph-camera'
@@ -185,7 +185,7 @@ export function MapSkeleton({ doc, phase, strokeMs, spanMs, settleMs, fadeMs, st
     })
   }, [stations, camera, wrapRef])
 
-  const look = MAP_LOOKS[useThemeLook()]
+  const look = MAP_LOOKS[useMapLook()]
 
   useEffect(() => {
     if (phase === 'settling') fastForwardDraw(svgRef.current, settleMs)

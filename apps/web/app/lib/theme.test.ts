@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  DARK_MAP_STORAGE_KEY,
   LOOK_COLORS,
   THEME_BOOT_SOURCE,
   THEME_STORAGE_KEY,
@@ -8,6 +9,7 @@ import {
   applyTheme,
   parseThemeMode,
   resolveTheme,
+  setDarkMap,
   setThemeMode,
   themeColor,
   watchTheme
@@ -141,6 +143,26 @@ describe('switching', () => {
     expect(attributes['data-theme']).toBeUndefined()
     handlers.storage!({ key: THEME_STORAGE_KEY })
     expect(attributes['data-theme']).toBe('dark')
+  })
+
+  it('darkens the map only when asked, and only on a dark theme', () => {
+    const { attributes, store } = install({ stored: 'dark' })
+    applyTheme()
+    expect(attributes['data-map-look']).toBeUndefined()
+    setDarkMap(true)
+    expect(store.get(DARK_MAP_STORAGE_KEY)).toBe('true')
+    expect(attributes['data-map-look']).toBe('dark')
+    setThemeMode('black')
+    expect(attributes['data-map-look']).toBe('black')
+    setThemeMode('light')
+    expect(attributes['data-map-look']).toBeUndefined()
+  })
+
+  it.each(['light', 'dark', 'black'])('has the inline script agree about the map on %s', (stored) => {
+    const early = fakeWindow({ stored })
+    early.store.set(DARK_MAP_STORAGE_KEY, 'true')
+    boot(early)
+    expect(early.attributes['data-map-look']).toBe(stored === 'light' ? undefined : stored)
   })
 
   // Last: with storage blocked the pick lives in the module.

@@ -7,6 +7,8 @@ export type ThemeMode = typeof THEME_MODES[number]
 export type ThemeLook = Exclude<ThemeMode, 'system'>
 
 export const THEME_STORAGE_KEY = 'commute:theme'
+/** 'true' lets the FDTJ map go dark with the theme. An experiment, off until picked. */
+export const DARK_MAP_STORAGE_KEY = 'commute:dark-map'
 // What someone who has never picked gets.
 export const UNSET_MODE: ThemeMode = 'system'
 
@@ -37,6 +39,9 @@ export const THEME_BOOT_SOURCE = `
   var look = mode
   if (mode === 'system') look = w.matchMedia && w.matchMedia(${JSON.stringify(DARK_QUERY)}).matches ? 'dark' : 'light'
   w.document.documentElement.setAttribute('data-theme', look)
+  try {
+    if (look !== 'light' && w.localStorage.getItem(${JSON.stringify(DARK_MAP_STORAGE_KEY)}) === 'true') w.document.documentElement.setAttribute('data-map-look', look)
+  } catch (err) { /* storage blocked: the map as drawn */ }
   var tag = w.document.createElement('meta')
   tag.setAttribute('name', 'theme-color')
   var colors = ${JSON.stringify(LOOK_COLORS)}[look]
@@ -63,6 +68,7 @@ export function themeColor(look: ThemeLook, pathname: string): string {
 
 // Holds the pick for this page's life when storage is blocked.
 let picked: ThemeMode | null = null
+let pickedDarkMap: boolean | null = null
 const listeners = new Set<() => void>()
 
 function getMode(): ThemeMode {
@@ -76,6 +82,15 @@ function getMode(): ThemeMode {
   }
 }
 
+function getDarkMap(): boolean {
+  if (pickedDarkMap !== null) return pickedDarkMap
+  try {
+    return window.localStorage.getItem(DARK_MAP_STORAGE_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
 /** Puts the current theme on <html> and the theme-color tag. Safe to call at any time. */
 export function applyTheme() {
   const root = document.documentElement
@@ -86,6 +101,8 @@ export function applyTheme() {
     root.dataset.theme = look
     requestAnimationFrame(() => requestAnimationFrame(() => root.removeAttribute('data-theme-switching')))
   }
+  if (look !== 'light' && getDarkMap()) root.setAttribute('data-map-look', look)
+  else root.removeAttribute('data-map-look')
   // Never in JSX: React would add a second one beside the tag the inline script had already recoloured.
   let tag = document.querySelector('meta[name="theme-color"]')
   if (!tag) {
@@ -106,12 +123,22 @@ export function setThemeMode(mode: ThemeMode) {
   listeners.forEach(listener => listener())
 }
 
+export function setDarkMap(on: boolean) {
+  pickedDarkMap = on
+  try {
+    window.localStorage.setItem(DARK_MAP_STORAGE_KEY, String(on))
+    pickedDarkMap = null
+  } catch { /* kept in `pickedDarkMap` */ }
+  applyTheme()
+  listeners.forEach(listener => listener())
+}
+
 /** Follows the system setting and other tabs. Returns the cleanup. */
 export function watchTheme(): () => void {
   const media = window.matchMedia(DARK_QUERY)
   const onStorage = (event: StorageEvent) => {
     // A null key is storage being cleared.
-    if (event.key !== null && event.key !== THEME_STORAGE_KEY) return
+    if (event.key !== null && event.key !== THEME_STORAGE_KEY && event.key !== DARK_MAP_STORAGE_KEY) return
     applyTheme()
     listeners.forEach(listener => listener())
   }
@@ -134,13 +161,17 @@ export function useThemeMode(): ThemeMode {
   return useSyncExternalStore(subscribe, getMode, () => UNSET_MODE)
 }
 
-function subscribeLook(listener: () => void) {
+export function useDarkMap(): boolean {
+  return useSyncExternalStore(subscribe, getDarkMap, () => false)
+}
+
+function subscribeMapLook(listener: () => void) {
   const observer = new MutationObserver(listener)
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-map-look'] })
   return () => observer.disconnect()
 }
 
-/** What the page wears now, for things CSS can't colour (the map canvas). */
-export function useThemeLook(): ThemeLook {
-  return useSyncExternalStore(subscribeLook, () => (document.documentElement.dataset.theme ?? 'light') as ThemeLook, () => 'light')
+/** What the FDTJ map wears now: light unless the experiment is on. */
+export function useMapLook(): ThemeLook {
+  return useSyncExternalStore(subscribeMapLook, () => (document.documentElement.dataset.mapLook ?? 'light') as ThemeLook, () => 'light')
 }
