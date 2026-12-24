@@ -7,7 +7,6 @@ import { deprioritizeLines } from '~/utils/lines'
 import FrequencyList from '~/components/frequency-card'
 import useSWR from 'swr'
 import { fetcher } from 'utils/fetcher'
-import { normalizeGroupedTimetable } from 'utils/timetable-shim'
 import { serviceDayOf } from 'utils/service-day'
 import { useNextDayTimetable } from '~/hooks/use-next-day-timetable'
 import SearchStationsButton from '~/components/nav-buttons/search-stations'
@@ -103,7 +102,7 @@ function StationCard({ stationId, index = 0 }: { stationId: string, index?: numb
   const headway = useSWR<StandardResponse<HeadwayRow[]>>(usesHeadway ? new URL(`/stations/${operator}/${code}/headway?day=${day}`, import.meta.env.VITE_API_BASE_URL).href : null, fetcher, swrConfig)
   const board = usesHeadway ? headway : timetable
   const frequencies = headway.data?.data ?? []
-  const timetableData = useMemo(() => normalizeGroupedTimetable(timetable.data?.data), [timetable.data])
+  const timetableData = timetable.data?.data
   const nextDayLine = useNextDayTimetable(operator, code)
   const networkStatus = useNetworkStatus()
 

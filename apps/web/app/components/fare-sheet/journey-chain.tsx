@@ -10,8 +10,8 @@ import { codeOfLineKey, useLines } from '~/hooks/use-lines'
  *
  * Legs carry keys; names and colours live in the dictionary from /operators.
  * On interlined track (the LRT Jabodebek trunk) several service lines run the
- * same leg — any train works, and the primary leads. A leg without
- * `serviceLines` predates the field, so it stands in as its own single service.
+ * same leg — any train works, and the primary leads. The API sends
+ * `serviceLines` only there; any other leg is its own single service.
  *
  * One resolver for the whole card: the timeline and the route bar were reading
  * the same dictionary through two different shapes, which is how they could

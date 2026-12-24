@@ -1,4 +1,4 @@
-import type { FareJourneyDeparture, FareJourney, FareJourneyLabel, FareResult, FareResultRideLeg, FareResultTransferLeg, TripResult } from '@commute/schemas'
+import type { FareJourneyDeparture, FareJourney, FareJourneyLabel, FareResultRideLeg, FareResultTransferLeg, TripResult } from '@commute/schemas'
 import { OPERATORS, type Operator } from '@commute/constants'
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from 'react'
 import { ArmchairIcon, ArrowRightIcon, CaretLeftIcon, CaretRightIcon, CoinsIcon, LightningIcon, MoonIcon, PersonSimpleWalkIcon } from '@phosphor-icons/react'
@@ -7,7 +7,7 @@ import { formatClock, formatDuration, formatKm, formatRupiah } from 'utils/forma
 import TransferIcon from '~/components/transfer-icon'
 import { useClock } from '~/hooks/clock'
 import { JOURNEY_LABELS } from './journey-labels'
-import { estimatedDurationOf, journeysOf, sortJourneyLabels } from './journeys'
+import { estimatedDurationOf, sortJourneyLabels } from './journeys'
 import { resolveTimedLegs, retimeJourney, type TimedLeg } from './leg-departures'
 import { useJourneyPager } from './journey-pager'
 import { JourneyCards, JourneySummary } from './journey-cards'
@@ -310,7 +310,7 @@ export default function FareResultCard({
   onSelectIndex,
   openOnDetail = false
 }: {
-  result: FareResult | TripResult
+  result: TripResult
   /*
    * Which option is open, lifted.
    *
@@ -335,11 +335,8 @@ export default function FareResultCard({
    * non-dominated journey gets one card, and the engine already declines to
    * label a lone journey — a badge is a comparison, and "paling murah" means
    * nothing beside no alternative. So the list needs no trimming here.
-   *
-   * A `/fares`-shaped body served from a warm cache also lands as one, promoted
-   * by journeysOf. See there for why that path outlives the endpoint switch.
    */
-  const journeys = useMemo(() => journeysOf(result), [result])
+  const journeys = result.journeys
 
   /*
    * The uncontrolled half. Declared unconditionally — hooks cannot be skipped —

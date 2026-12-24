@@ -8,7 +8,19 @@ import { createStore, set, keys as getAllKeys, del, get } from 'idb-keyval'
 
 // Lazy: createStore opens IndexedDB at once, which pre-rendering (node) has no access to.
 let lazyStore: ReturnType<typeof createStore> | null = null
-const store = () => (lazyStore ??= createStore('swr-db', 'cache-store'))
+// Entries never expire: bump this and API_CACHE (service-worker.js) when a response shape breaks.
+export const cacheStore = () => (lazyStore ??= createStore('swr-db-v2', 'cache-store'))
+
+const RETIRED_DATABASES = ['swr-db']
+
+// Not awaited: a tab on an older bundle can block the delete until it closes.
+function dropRetiredDatabases() {
+  try {
+    for (const name of RETIRED_DATABASES) indexedDB.deleteDatabase(name)
+  } catch {
+    // Storage is blocked, so there is nothing to drop.
+  }
+}
 
 export const idbCacheProvider = () => {
   const map = new Map()
@@ -27,17 +39,18 @@ export const idbCacheProvider = () => {
       const data = (value as { data?: unknown } | null | undefined)?.data
       if (data === undefined || persistedData.get(key) === data) return
       persistedData.set(key, data)
-      set(key, value, store())
+      set(key, value, cacheStore())
     },
     delete(key: string) {
       map.delete(key)
       persistedData.delete(key)
-      del(key, store())
+      del(key, cacheStore())
     },
     keys() {
       return map.keys()
     },
     async hydrate() {
+      dropRetiredDatabases()
       // IndexedDB is not always reachable — private browsing, blocked storage
       // and quota errors all reject here. A rejection must not escape: this is
       // called without an await, so an unhandled rejection is what the boot
@@ -46,7 +59,7 @@ export const idbCacheProvider = () => {
       // Losing the persisted cache is a cold start, not a failure.
       let keys: IDBValidKey[] = []
       try {
-        keys = await getAllKeys(store())
+        keys = await getAllKeys(cacheStore())
       } catch {
         return
       }
@@ -59,7 +72,7 @@ export const idbCacheProvider = () => {
         if (map.has(key)) continue
         let value: unknown
         try {
-          value = await get(key, store())
+          value = await get(key, cacheStore())
         } catch {
           // One unreadable entry shouldn't abandon the rest of the cache.
           continue

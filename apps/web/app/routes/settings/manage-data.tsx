@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback } from 'react'
-import { createStore, get, keys as getAllKeys, clear } from 'idb-keyval'
+import { get, keys as getAllKeys, clear } from 'idb-keyval'
 import { useMemo } from 'react'
 import { TrashIcon } from '@phosphor-icons/react'
 import { clearRecentRoutes, clearRecents, readRecentRoutes, readRecents } from 'utils/recents'
+import { cacheStore } from '~/lib/idb-cache-provider'
 import BackTitlePage from '~/components/back-title-page'
 import PageMain from '../../components/page-main'
 
@@ -45,7 +46,7 @@ function DataEntryItem({ title, subtitle, onClearButtonClick, showClearButton = 
 }
 
 async function getSWRCacheSize() {
-  const store = createStore('swr-db', 'cache-store')
+  const store = cacheStore()
   const keys = await getAllKeys(store)
   const entries = await Promise.all(keys.map(key => get(key, store)))
 
@@ -59,7 +60,7 @@ async function getSWRCacheSize() {
 }
 
 async function clearSWRCache() {
-  const store = createStore('swr-db', 'cache-store')
+  const store = cacheStore()
   await clear(store)
 }
 

@@ -58,7 +58,6 @@ import MapRailPill from '../components/map-rail-pill'
 import Wordmark from '../components/wordmark'
 import MapFareSheet from '../components/map-fare-sheet'
 import { useFareQuery } from '../components/fare-sheet/use-fare-query'
-import { journeysOf } from '../components/fare-sheet/journeys'
 import { journeyKey } from 'utils/journey-key'
 import {
   createRecoveryController,
@@ -705,14 +704,9 @@ export default function MapPage() {
 
   /*
    * The journey the map is currently about.
-   *
-   * journeysOf normalises both response shapes, so this is the selected option
-   * on `/_internal/trips` — and still the promoted primary of a `/fares` body
-   * served from a warm cache. The overlay and the chip read it without either
-   * knowing which shape answered.
    */
   const journeys = useMemo(
-    () => (fareResponse?.data ? journeysOf(fareResponse.data) : []),
+    () => (fareResponse?.data ? fareResponse.data.journeys : []),
     [fareResponse]
   )
   const activeJourney = journeys[selectedJourney] ?? journeys[0] ?? null

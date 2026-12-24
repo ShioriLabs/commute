@@ -382,20 +382,6 @@ export const CompactGroupedTimetableSchema = v.pipe(
   v.metadata({ ref: 'CompactGroupedTimetable' })
 )
 
-/*
- * Pre-direction-group response entry. No longer served, but still reachable from
- * stale service-worker caches, so the web app keeps normalising it into a
- * direction group.
- */
-export const LegacyTimetableEntrySchema = v.pipe(
-  v.object({
-    boundFor: v.string(),
-    via: v.nullable(v.string()),
-    schedules: v.union([v.array(ScheduleSchema), v.array(CompactScheduleSchema)])
-  }),
-  v.title('LegacyTimetableEntry')
-)
-
 export type Station = v.InferOutput<typeof StationSchema>
 export type StationRef = v.InferOutput<typeof StationRefSchema>
 export type ExitSign = v.InferOutput<typeof ExitSignSchema>
@@ -416,7 +402,6 @@ export type CompactGroupedTimetable = Omit<RawCompactGroupedTimetable, 'timetabl
     })[]
   })[]
 }
-export type LegacyTimetableEntry = v.InferOutput<typeof LegacyTimetableEntrySchema>
 export type TimetableDirectionGroup = GroupedTimetable['timetable'][number]
 export type CompactTimetableDirectionGroup = CompactGroupedTimetable['timetable'][number]
 export type TimetableDestination = TimetableDirectionGroup['destinations'][number]

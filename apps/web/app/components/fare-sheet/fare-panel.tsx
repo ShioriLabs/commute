@@ -4,7 +4,6 @@ import { ArrowsDownUpIcon, CaretDownIcon, MapPinIcon } from '@phosphor-icons/rea
 import { FetchError } from 'utils/fetcher'
 import { LINE_COLOR_FALLBACK } from '~/components/transit-geometry'
 import { useLines } from '~/hooks/use-lines'
-import { journeysOf } from './journeys'
 import CriteriaBar from './criteria/criteria-bar'
 import FareResultCard from './fare-result-card'
 import FoldedPairNames, { FoldedPairSettings } from './folded-pair-names'
@@ -215,7 +214,7 @@ export default function FarePanel({
   const [unfolded, setUnfolded] = useState(false)
   const { line: lookupLine } = useLines()
   const accent = useMemo(() => {
-    const journeys = fare?.data ? journeysOf(fare.data) : []
+    const journeys = fare?.data ? fare.data.journeys : []
     const ride = (journeys[selectedIndex ?? 0] ?? journeys[0])?.legs.find(leg => leg.type === 'RIDE')
     return (ride?.type === 'RIDE' ? lookupLine(ride.line)?.colorCode : undefined) ?? LINE_COLOR_FALLBACK
   }, [fare, selectedIndex, lookupLine])

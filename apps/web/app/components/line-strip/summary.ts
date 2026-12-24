@@ -26,8 +26,7 @@ export function lineTitle(operator: string, line: { name: string, lineCode: stri
 // Other lines here, split by mode: rail (same operator first) and TJ, so a TJ
 // line's parallel corridors land with TJ, not rail.
 export function stationTransfers(station: LineDetailStation): { rail: string[], tj: string[] } {
-  // transferLines is absent in responses cached before it existed.
-  const all = [...station.otherLines, ...(station.transferLines ?? [])]
+  const all = [...station.otherLines, ...station.transferLines]
   return {
     rail: all.filter(key => operatorOfLineKey(key) !== 'TJ'),
     tj: all.filter(key => operatorOfLineKey(key) === 'TJ')

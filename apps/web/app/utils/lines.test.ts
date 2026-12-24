@@ -27,43 +27,6 @@ describe('sortLineKeysForDisplay', () => {
   it('leaves other operators in their given order', () => {
     expect(sortLineKeysForDisplay(['KCI:C', 'KCI:B'], 'KCI')).toEqual(['KCI:C', 'KCI:B'])
   })
-
-  /*
-   * `/stations` used to carry whole Line objects and now carries bare keys, so
-   * a stale service-worker cache still serves the old shape into current code.
-   * It is typed `string`, so nothing catches it before runtime — this threw
-   * "key.split is not a function" and took the station sheet down.
-   */
-  describe('legacy payloads from a stale cache', () => {
-    const legacy = (lineCode: string, operator?: string) =>
-      ({ lineCode, name: `Koridor ${lineCode}`, colorCode: '#123456', ...(operator ? { operator } : {}) } as unknown as string)
-
-    it('re-keys Line objects instead of throwing', () => {
-      expect(sortLineKeysForDisplay([legacy('6A'), legacy('6')], 'TJ')).toEqual(['TJ:6', 'TJ:6A'])
-    })
-
-    it('prefers an object\'s own operator over the list\'s', () => {
-      expect(sortLineKeysForDisplay([legacy('C', 'KCI')], 'KCI')).toEqual(['KCI:C'])
-    })
-
-    it('keeps a legacy object that already carries a full key', () => {
-      expect(sortLineKeysForDisplay([legacy('TJ:6')], 'TJ')).toEqual(['TJ:6'])
-    })
-
-    it('filters hidden corridors arriving as objects', () => {
-      expect(sortLineKeysForDisplay([legacy('PRJ2'), legacy('6')], 'TJ')).toEqual(['TJ:6'])
-    })
-
-    it('drops entries too broken to re-key rather than crashing', () => {
-      const keys = [undefined, null, {}, '', 'TJ:6'] as unknown as string[]
-      expect(sortLineKeysForDisplay(keys, 'TJ')).toEqual(['TJ:6'])
-    })
-
-    it('survives a broken list for a non-TJ operator too', () => {
-      const keys = [undefined, 'KCI:C'] as unknown as string[]
-      expect(sortLineKeysForDisplay(keys, 'KCI')).toEqual(['KCI:C'])
-    })
-  })
 })
 
 describe('deprioritizeLines', () => {

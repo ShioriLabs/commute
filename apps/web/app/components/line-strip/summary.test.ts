@@ -59,10 +59,7 @@ describe('stationTransfers', () => {
     expect(hasRailTransfer({ ...s, transferLines: [] })).toBe(false)
   })
 
-  it('does not promote a stop for TJ alone, and tolerates a missing field', () => {
+  it('does not promote a stop for TJ alone', () => {
     expect(hasRailTransfer(st('BLM', { transferLines: ['TJ:1'] }))).toBe(false)
-    const legacy = { ...st('X') } as Partial<LineDetailStation>
-    delete legacy.transferLines
-    expect(stationTransfers(legacy as LineDetailStation)).toEqual({ rail: [], tj: [] })
   })
 })

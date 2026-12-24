@@ -41,7 +41,6 @@ import StationJumpBar, { type JumpSection } from '~/components/station-jump-bar'
 import StationActions from '~/components/station-actions'
 import { useSheetSnap } from '~/components/bottom-sheet'
 import { fetcher } from 'utils/fetcher'
-import { normalizeGroupedTimetable } from 'utils/timetable-shim'
 import { serviceDayOf } from 'utils/service-day'
 import { useNextDayTimetable } from '~/hooks/use-next-day-timetable'
 import { deprioritizeLines, sortLinesForDisplay } from '~/utils/lines'
@@ -267,7 +266,7 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
 
   const station = useSWR<StandardResponse<Station>>(unserved ? null : stationUrl, fetcher, swrConfig)
   const timetable = useSWR<StandardResponse<CompactLineGroupedTimetable>>(unserved ? null : timetableUrl, fetcher, swrConfig)
-  const timetableData = useMemo(() => normalizeGroupedTimetable(timetable.data?.data), [timetable.data])
+  const timetableData = timetable.data?.data
   // Thin service last (DEPRIORITIZED_LINES), for the boards and the last trains alike.
   const orderedLines = useMemo(() => deprioritizeLines(timetableData ?? [], line => line.line, operator, code), [timetableData, operator, code])
   const nextDayLine = useNextDayTimetable(operator, code)

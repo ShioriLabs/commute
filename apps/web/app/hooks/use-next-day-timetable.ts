@@ -4,7 +4,6 @@ import { useCallback, useMemo } from 'react'
 import useSWR from 'swr'
 import { fetcher } from 'utils/fetcher'
 import { nextServiceDayOf, serviceDayOf } from 'utils/service-day'
-import { normalizeGroupedTimetable } from 'utils/timetable-shim'
 
 const swrConfig = {
   dedupingInterval: import.meta.env.DEV ? 0 : 60 * 60 * 1000,
@@ -37,7 +36,7 @@ export function useNextDayTimetable(operator: string, code: string) {
     swrConfig
   )
   const byLine = useMemo(() => {
-    const lines = normalizeGroupedTimetable(next.data?.data)
+    const lines = next.data?.data
     return new Map(lines?.map(line => [line.line, line]))
   }, [next.data])
 

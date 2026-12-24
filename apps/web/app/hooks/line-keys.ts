@@ -5,16 +5,9 @@
  * utils/fetcher, and the vitest config resolves neither, so anything importing
  * it cannot be covered. Same reasoning as criteria/labels.ts.
  *
- * Both helpers tolerate a missing key rather than throwing. A line key can
- * genuinely be absent — SWR persists fare responses to IndexedDB
- * (app/lib/idb-cache-provider.ts), so a body cached under an older response
- * shape outlives the deploy that changed it, and a leg from one can reach the
- * renderer with no `line`. Stale service-worker caches do the same thing from
- * the other end, serving pre-direction-group payloads (see
- * LegacyTimetableEntrySchema) to code that expects the current shape.
- * Throwing there takes down the whole result view over
- * a single unlabelled roundel, which is far worse than rendering a blank badge.
- * Same instinct as the `?? '#888888'` colour fallbacks at the call sites.
+ * Both helpers tolerate a missing key rather than throwing: right after a deploy
+ * the app and the API can disagree on a shape, and a blank badge beats taking
+ * down the whole result view.
  */
 
 /** `KCI:C` -> `KCI`. Cheap enough to do inline; no dictionary needed. */

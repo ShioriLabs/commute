@@ -1,43 +1,8 @@
-import type { FareJourney, FareJourneyDeparture, FareJourneyLabel, FareResult, Line, TripResult } from '@commute/schemas'
+import type { FareJourney, FareJourneyDeparture, FareJourneyLabel, Line } from '@commute/schemas'
 import { formatEstimate } from 'utils/format'
 import { boardsAtOf } from 'utils/journey-key'
 
-// Bridges a fare answer to the list of alternatives it may or may not carry.
-// Kept in a `.ts` so it is testable — vitest collects `.test.ts` only, so
-// anything in a `.tsx` is uncoverable.
-
-/**
- * The journeys to render, from either endpoint's answer.
- *
- * `/_internal/trips` returns a `journeys` array; `/fares` returns a single route
- * with the fields at the top level. Normalising here means the card list does
- * not care which surface it is on — and a body cached under either shape still
- * renders, which matters because SWR persists them to IndexedDB and the API's
- * KV holds them for 20 hours.
- */
-export function journeysOf(result: FareResult | TripResult): FareJourney[] {
-  if ('journeys' in result && result.journeys?.length) return result.journeys
-  // Narrowed by elimination: only FareResult carries the flat fields.
-  const single = result as FareResult
-  return [{
-    legs: single.legs,
-    segments: single.segments,
-    totalFare: single.totalFare,
-    totalDistanceM: single.totalDistanceM,
-    transferCount: single.transferCount,
-    // A single route was never compared against anything, so it has won
-    // nothing. Empty is the honest answer, and the card renders no badge.
-    labels: [],
-    /*
-     * Neither figure exists in the /fares shape. `boardings` is recoverable —
-     * interchanges plus the first boarding — but walking distance is not, and
-     * guessing zero would render "jalan 0 m" over a journey that walks. -1 marks
-     * it unknown.
-     */
-    boardings: single.transferCount + 1,
-    walkDistanceM: -1
-  }]
-}
+// Kept in a `.ts` so it is testable: vitest collects `.test.ts` only.
 
 /**
  * A route's boardings that have not left yet, soonest first: the card's own
@@ -55,7 +20,6 @@ export function liveDeparturesOf(journey: FareJourney, now: number): FareJourney
     departureAt: boardsAt,
     ...(journey.arrivalAt === undefined ? {} : { arrivalAt: journey.arrivalAt })
   }
-  // Optional-chained against a body cached before the field existed.
   return [own, ...(journey.moreDepartures ?? [])]
     .filter(departure => Date.parse(departure.departureAt) >= now)
 }

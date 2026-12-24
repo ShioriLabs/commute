@@ -7,7 +7,6 @@ import type { CompactLineGroupedTimetable } from '@commute/schemas'
 import EmptyState from '~/components/empty-state'
 import LineRoundel from '~/components/line-roundel'
 import { fetcher } from 'utils/fetcher'
-import { normalizeGroupedTimetable } from 'utils/timetable-shim'
 import { useNetworkStatus } from '~/hooks/network'
 import { useLines } from '~/hooks/use-lines'
 import { useClock } from '~/hooks/clock'
@@ -43,7 +42,7 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
   )
 
   const timetable = useSWR<StandardResponse<CompactLineGroupedTimetable>>(timetableUrl, fetcher, swrConfig)
-  const timetableData = useMemo(() => normalizeGroupedTimetable(timetable.data?.data), [timetable.data])
+  const timetableData = timetable.data?.data
   const networkStatus = useNetworkStatus()
 
   // Rebuilt once per service day, not every 10s tick.

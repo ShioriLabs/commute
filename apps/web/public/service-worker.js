@@ -55,7 +55,8 @@ const versionedTileUrl = (pathname) => `${pathname}?v=${TILE_BUILD}`
 // would eventually take the tiles down with them.
 const SHELL_CACHE = 'commute-shell-v1'
 const ASSET_CACHE = 'commute-assets-v1'
-const API_CACHE = 'commute-api-v1'
+// Bump with the store in app/lib/idb-cache-provider.ts when a response shape breaks.
+const API_CACHE = 'commute-api-v2'
 const MAX_SHELL_ENTRIES = 20
 const MAX_ASSET_ENTRIES = 160
 const MAX_API_ENTRIES = 120
@@ -142,8 +143,7 @@ const FONT_FILE_HOSTNAME = 'fonts.gstatic.com'
 // How long a cached API payload may be served before the network becomes
 // authoritative. Deliberately short: the perceived-instant paint comes from
 // SWR's IndexedDB provider in app/layouts/default.tsx, not from here, so this
-// only bounds staleness and background traffic. An unbounded version of this
-// cache is what produced utils/timetable-shim.ts.
+// only bounds staleness and background traffic.
 const API_TTL_MS = 60 * 60 * 1000
 const CACHED_AT_HEADER = 'x-sw-cached-at'
 
@@ -265,9 +265,8 @@ const precacheTiles = async (cache, urls) => {
     if (!response.ok) throw new TypeError(`pre-cache failed for ${url} (${response.status})`)
     return [url, response]
   }))
-  // Stored under the bare path: one entry per asset, matching both the
-  // ignoreSearch lookup in cacheFirst and the IMMUTABLE_MAP_ASSETS allowlist
-  // that `activate` sweeps against. Sequential so the bodies drain one at a
+  // Stored under the bare path: one entry per asset, matching the
+  // ignoreSearch lookup in cacheFirst. Sequential so the bodies drain one at a
   // time rather than all being resident at once.
   for (const [url, response] of fetched) await cache.put(url, response)
 }
@@ -335,22 +334,6 @@ self.addEventListener('activate', (event) => {
     const managed = [CACHE_NAME, SHELL_CACHE, ASSET_CACHE, API_CACHE]
     const keys = await caches.keys()
     await Promise.all(keys.filter(k => !managed.includes(k)).map(k => caches.delete(k)))
-
-    // Migration out of the single-cache era. CACHE_NAME still holds the ~9 MB
-    // tile set, but it also holds whatever the old stale-while-revalidate
-    // branch swept in: HTML, JS chunks, API JSON. The stale index.html among
-    // them is what strands hydration — it points at /assets/<oldhash> files
-    // that no longer exist on the origin.
-    //
-    // Deleting the cache would take the tiles with it, so evict by key instead.
-    // The allowlist is IMMUTABLE_MAP_ASSETS rather than a /maps/fdtj/ prefix,
-    // so the old cached manifest.json goes too; it belongs in SHELL_CACHE now,
-    // where it gets revalidated.
-    const tiles = await caches.open(CACHE_NAME)
-    const tileKeys = await tiles.keys()
-    await Promise.all(tileKeys
-      .filter(request => !IMMUTABLE_MAP_ASSETS.has(new URL(request.url).pathname))
-      .map(request => tiles.delete(request)))
 
     await trimCache(SHELL_CACHE, MAX_SHELL_ENTRIES)
     await trimCache(ASSET_CACHE, MAX_ASSET_ENTRIES)

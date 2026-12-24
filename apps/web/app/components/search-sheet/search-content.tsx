@@ -17,7 +17,6 @@ import CriteriaBar from '~/components/fare-sheet/criteria/criteria-bar'
 import { resolveStationId } from '~/components/fare-sheet/pickable-station'
 import SaveRouteButton from '~/components/fare-sheet/save-route-button'
 import { useFareQuery } from '~/components/fare-sheet/use-fare-query'
-import { journeysOf } from '~/components/fare-sheet/journeys'
 import { useLines } from '~/hooks/use-lines'
 import SearchableItem, { SEARCH_BOX } from './searchable-item'
 import LineRoundel from '~/components/line-roundel'
@@ -389,7 +388,7 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
   const { line: lookupLine } = useLines()
   // The folded card's arrow: the answer's first ridden line, as FarePanel's folded box.
   const accent = useMemo(() => {
-    const ride = (fareQuery.fare?.data ? journeysOf(fareQuery.fare.data) : [])[0]?.legs.find(leg => leg.type === 'RIDE')
+    const ride = (fareQuery.fare?.data ? fareQuery.fare.data.journeys : [])[0]?.legs.find(leg => leg.type === 'RIDE')
     return (ride?.type === 'RIDE' ? lookupLine(ride.line)?.colorCode : undefined) ?? LINE_COLOR_FALLBACK
   }, [fareQuery.fare, lookupLine])
 
