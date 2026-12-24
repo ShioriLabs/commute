@@ -675,6 +675,8 @@ private fun RideCard(
                     FlowRow(
                         modifier = Modifier.heightIn(min = 24.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        // A FlowRow keeps its line at the top of a taller box; the slack would all go under the name.
+                        verticalArrangement = Arrangement.Center,
                         itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -901,6 +903,7 @@ private fun DoorTitle(door: ChangeStep.Door) {
     FlowRow(
         modifier = Modifier.heightIn(min = StepNode),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.Center,
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
