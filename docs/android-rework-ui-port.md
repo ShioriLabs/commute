@@ -283,6 +283,10 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
   - Exit rows, `CHANGE_HINT_COPY` and `continuesAs`.
 - **Station fields, picker and OTW shortcuts:** the reworked versions.
 - **Trip page:** Android's `TripScreen` checked against the web's trip detail.
+- **Live trip page** (no web counterpart; 2026-12-24): `TripSteps.kt` sets its
+  stops as the same step cards, keeping what's live: the rail grey behind the
+  rider, the chevron, the yellow next stop, times against the timetable, and
+  long rides folded.
 - **Outcome so far:**
   - Domain: `Ride.continuesAs`, `Ride.changeHint` (`ChangeHint`),
     `Transfer.fromExitName/toExit/toExitName` mapped from the API;

@@ -126,16 +126,20 @@
     <string name="trip_done_upload_empty">Catatan perjalanan ini udah gak ada di HP</string>
     <string name="trip_done_upload_failed">Gagal ngirim, coba lagi</string>
     <string name="trip_done_upload_thanks">Terkirim. Makasih udah bantu Commute!</string>
-    <string name="trip_live_board_here">Naik di sini</string>
-    <string name="trip_live_alight_here">Turun di sini</string>
+    <!-- A ride's step, as the trip details word it: the line to board, and the stop to get off at. -->
+    <string name="trip_live_board_line">Naik %1$s</string>
+    <string name="trip_live_alight_at">Turun di %1$s</string>
     <string name="trip_live_you_are_here">Kamu di sini</string>
     <string name="trip_live_on_the_way">Lagi menuju %1$s</string>
     <!-- A long ride's stops folded into one line of its timeline; tapping opens them. -->
     <string name="trip_live_more_stations">%1$d stasiun lainnya</string>
     <string name="trip_live_more_haltes">%1$d halte lainnya</string>
-    <!-- A walk between rides, as the trip details word it. %1$s is the station walked to. -->
-    <string name="trip_live_transfer_to">Transit ke %1$s</string>
+    <!-- A walk between rides, as the trip details word it. %1$s is the station walked to, said for the arrow before its name. -->
+    <string name="trip_live_toward">ke %1$s</string>
     <!-- %1$d is metres walked -->
+    <string name="trip_live_walk_metres">Jalan %1$d m</string>
+    <string name="trip_live_walk_unmeasured">Pindah</string>
+    <string name="trip_live_exit_out">keluar</string>
     <!-- Two rides through one station: a change on the spot, not a walk. -->
     <string name="trip_live_change_train">Pindah kereta</string>
     <string name="trip_live_change_bus">Pindah bus</string>
