@@ -25,6 +25,7 @@ import { DAY_MASK } from 'db/schemas/schedules'
 import { PLATFORM_CODES, SEPARATELY_GATED_LINES, type FareContext } from '@commute/constants'
 import { lineCodeOf } from 'utils/ids'
 import { hopsOf } from 'utils/merge-walks'
+import type { NotedRideLeg } from 'utils/journey-notes'
 import type { RuntimesMode } from 'utils/observedFlag'
 import { estimateTjLeg, type RuntimeStatistic, type TjEstimateInputs } from 'utils/observedRuntimes'
 import { carPositionAt, isUsefulMask } from 'utils/car-position'
@@ -190,6 +191,8 @@ function timeOnce(
       ...(timing.lastOfDay ? { lastService: true as const } : {}),
       // Per-request too: whether the crossing is open depends on the clock.
       ...(timing.crossing ? { crossingVia: timing.crossing.via } : {}),
+      ...(timing.crossing && (leg as NotedRideLeg).segment !== undefined ? { crossingWalkS: timing.crossing.walkS } : {}),
+      ...(timing.stationWalk && (leg as NotedRideLeg).segment !== undefined ? { stationWalk: timing.stationWalk } : {}),
       ...(upcoming === undefined ? {} : { upcomingDepartures: upcoming }),
       ...(earlier === undefined ? {} : { earlierDepartures: earlier })
     }

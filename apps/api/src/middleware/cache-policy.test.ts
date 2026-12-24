@@ -81,6 +81,7 @@ describe('never shared', () => {
   it.each([
     ['/stations/KCI/MRI/headway?day=WD', []],
     ['/_internal/trips/KCI-BKS/MRTJ-LBB', { journeys: [] }],
+    ['/_internal/otw/KCI-BKS/MRTJ-LBB', { journeys: [] }],
     ['/fares/KCI-BKS/MRTJ-LBB', { legs: [] }]
   ])('%s is private', async (path, body) => {
     expect(await policy(path, body)).toBe('private, max-age=600')
@@ -88,7 +89,7 @@ describe('never shared', () => {
 
   it('does not store a CLOSED answer, which would outlive the reopening', async () => {
     const env = envWith({ outcome: 'CLOSED', nextServiceAt: '2026-12-23T05:00:00+07:00' })
-    for (const path of ['/_internal/trips/KCI-BKS/MRTJ-LBB', '/fares/KCI-BKS/MRTJ-LBB']) {
+    for (const path of ['/_internal/trips/KCI-BKS/MRTJ-LBB', '/_internal/otw/KCI-BKS/MRTJ-LBB', '/fares/KCI-BKS/MRTJ-LBB']) {
       const res = await get(path, env)
       expect(res.status).toBe(404)
       expect(res.headers.get('Cache-Control')).toBe('no-store')

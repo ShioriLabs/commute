@@ -1,6 +1,9 @@
 # Trip steps (OTW v2)
 
-Status: design, not built. 2026-12-12.
+Status: step 1 (server) built 2026-12-24, not deployed; nothing calls it yet.
+Designed 2026-12-12, gaps settled 2026-12-24. Code: `apps/api/src/utils/otw-steps.ts`
+(steps), `journey-notes.ts` (what it needs from the cached legs),
+`apps/schemas/src/otw.ts` (shape), `apps/api/src/routes/otw.test.ts` (tests).
 
 ## Why
 
@@ -82,12 +85,13 @@ can go, which lets in answers that walk out (e.g. to a TJ halte next door).
 ## Shape
 
 ```ts
-TripStepsResult = {
-  endpoints, excluded,           // as v1
+OtwResult = {
+  from, to,                      // the stations asked for, as v1
   journeys: OtwJourney[]
 }
 
 OtwJourney = {
+  key: string                    // the route's `?j=` share key, as the web makes it
   steps: Step[]                  // the spine
   segments: FareSegment[]        // billing summary, as v1
   totalFare, totalDistanceM, transferCount, boardings,
@@ -96,8 +100,12 @@ OtwJourney = {
 }
 ```
 
+**Open:** whether the outer object needs more than `from`, `to` and `journeys`.
+This design first listed `endpoints` and `excluded`, which v1 never sent. Adding
+fields later breaks no client, so v2 starts with v1's three.
+
 Stations are `FareStation` refs as in v1. Every step has a stable `id`,
-derived from the route (leg position + step type, e.g. `r1.board`), so the same
+derived from the route (leg position + step type, e.g. `l1.board`, then `l1.walk2` for a second one), so the same
 route always yields the same ids and anything that refers to a step (departures,
 live patches) uses the id, never the array index. Moment times (`at`) are
 SCHEDULED times; live expectations are a separate overlay (see Live).
@@ -109,15 +117,16 @@ Steps:
 | `ENTER` | moment | `station`, `exit?`, `tap?` |
 | `EXIT` | moment | `station`, `exit?`, `tap?` |
 | `TAP` | moment | `station`, `tap` (a gate with no building change) |
-| `BOARD` | moment | `station`, `line`, `headsign`, `at?`, `tripId?`, `platform?`, `hint?` (`SAME_PLATFORM`/`ORIGIN_SEAT`), `lastService?` |
+| `BOARD` | moment | `station`, `line`, `headsign`, `at?`, `tripId?`, `platform?`, `hint?` (`SAME_PLATFORM`/`ORIGIN_SEAT`), `lastService?`, `carPosition?`, `carPositionFor?`, `carPositionWindows?` (as v1, see `best-car-position.md`) |
 | `RIDE` | span | `line`, `operator`, `serviceLines?`, `headsign`, `stops`, `stopTimes?`, `distanceM`, `durationS?` (timed or TJ estimate) |
 | `STAY` | moment | `station`, `continuesAs` (`tripId`, `headsign`): stay aboard, the train renumbers |
 | `ALIGHT` | moment | `station`, `at?` |
-| `WALK` | span | `from`, `to`, `distanceM?`, `durationS` (always; see Walk time), `via?`: corridor label / bridge between stations; `'CONCOURSE' \| 'CROSSING'` inside one |
+| `WALK` | span | `from`, `to`, `distanceM?`, `durationS` (always; see Walk time), `via?`: `'CONCOURSE' \| 'CROSSING'`, inside one station only |
 
-`Tap = { direction: 'IN' | 'OUT', operator, segment: number, fare? }`
-`segment` indexes `segments`. `fare` only where a gate debits something that is
-not a segment fare (see Fares).
+`Tap = { direction: 'IN' | 'OUT', operator, segment?, surcharge?: { fare, label } }`
+`segment` indexes `segments`; absent when the tap belongs to none (passing
+through a paid corridor, or tapping out after `inside=1`). `surcharge` only where
+a gate debits something that is not a segment fare (see Fares).
 
 ### Tap and leave matrix
 
@@ -137,20 +146,39 @@ Derivation, all from data the engine already has:
   walk is `TAP{OUT}`, `TAP{IN}`. Same rule `fare-summary.ts` splits segments on.
 - Every operator taps both in and out (TJ included: tap-out since the
   Covid era, it used to be tap-in only), so taps need no per-operator rule.
-- The journey opens with `ENTER{tap IN}` at the origin and closes with
-  `EXIT{tap OUT}` at the destination. Worked example:
+- A journey that opens on a ride starts with `ENTER{tap IN}`, and one that closes
+  on a ride ends with `EXIT{tap OUT}`. On foot, see below. Worked example:
   `docs/trip-events.example.jsonc` (Cakung to Rasuna Said, both journeys). `exit` is absent until origin/destination
   doors exist.
 - A surcharged corridor (`SURCHARGED_CORRIDORS`, LRT Dukuh Atas to MRT Dukuh
   Atas via KCI Sudirman) expands through its `gatedStationId`:
   `EXIT{tap OUT}` LRT, `WALK`, `ENTER{tap IN}` KCI-SUD, `WALK`,
-  `EXIT{tap OUT, fare: 1}` KCI-SUD, `WALK`, `ENTER{tap IN}` MRT.
-  `fare` is the corridor fare for the payment method (Rp1 card, Rp3000 QRIS
-  Tap). Split of the corridor distance across the walks: builder's call
-  (`internalWalkM` is the inside part).
+  `EXIT{tap OUT, surcharge}` KCI-SUD, `WALK`, `ENTER{tap IN}` MRT.
+  `surcharge` is the corridor's fare for the payment method (Rp1 card, Rp3000 QRIS
+  Tap) and its name. The middle walk has `from` = `to` (`internalWalkM`). The
+  engine charges one change for the whole corridor; the three walks share it by
+  distance and add up to it exactly.
 - When the corridor's gated-station neighbour is a `throughOperator` ride (no
   surcharge in v1), there is no passerby tap: emit what the rider does.
 - Same-line changes: `ALIGHT`, `BOARD{hint}`, no WALK (Cakung, Bekasi).
+
+### Starting or ending on foot
+
+The rider hasn't tapped in at the origin, or has already arrived at the end, so:
+
+| journey | steps |
+|---|---|
+| walk only (MRT Dukuh Atas to KCI Sudirman) | `EXIT`, `WALK` |
+| walk, then ride | `EXIT`, `WALK`, `ENTER{tap IN}`, `BOARD` |
+| ride, then walk | `ALIGHT`, `EXIT{tap OUT}`, `WALK` |
+
+- The opening `EXIT` has no tap; it carries the door to leave by. The trip ends
+  when the walk arrives: no `ENTER` at the destination, so v1's `toExit` there is
+  not sent.
+- Except where the rider does tap: a paid corridor ending or starting at KCI
+  Sudirman (`ENTER{tap IN}`, `EXIT{tap OUT, surcharge}`), and a paid bridge as the
+  first walk (`ENTER{tap IN}` at the origin first) or the last (`ENTER`,
+  `EXIT{tap OUT}` at the destination).
 
 ### Platform changes inside one station
 
@@ -166,9 +194,15 @@ A WALK with `from` = `to` is a platform-to-platform move without leaving.
   Same rule as KCI amenities: missing = unknown, not absent.
 - v1 `crossingVia` moves here as the in-station WALK's `via`; Sudirman's
   crossing timings keep their meaning.
-- `durationS` is the internal-platform walk the router already adds to the
-  change time, so it can be set even where `via` is not known.
-- v2 fills only what is known today (Sudirman crossing, same-line hints).
+- Manggarai C to/from B and Jatinegara 1/2 to/from 5/6 are walked over the
+  concourse. This comes from the engine's `STATION_ZONES`
+  (`libs/tsundere/src/planner/departures.ts`): add a station there and it gets the
+  same WALK. Right after `ALIGHT`, so its `durationS` *is* `minChangeS`.
+- Sudirman's crossing comes after `ENTER` instead, and its `durationS` is on top of `minChangeS`, which stops at the
+  approach; `connectBy` already allows for it. It has no `distanceM`: the
+  distances in `crossing.ts` are still placeholders.
+- v2 fills only what is known today (Sudirman crossing, Manggarai and Jatinegara,
+  same-line hints).
   The rest needs direction-keyed platform-change data, see Future.
 
 ### Walk time
@@ -178,8 +212,10 @@ Every WALK carries `durationS`, timed at the rider's walking-speed setting
 are timed. It is the engine's own change rule (`changeBeforeS` in
 `libs/tsundere/src/planner/departures.ts`: walks plus in-station allowances at
 the rider's pace), so on a timed change it equals v1 `minChangeS`. The engine
-already computes it for untimed changes, it just isn't published; the builder
-exposes it. A WALK is never untimed.
+publishes it as `transferSeconds`. A WALK is never untimed.
+
+`distanceM: 0` means unmeasured (Grogol), not "no walk". It is sent as it is; the
+client shows the time.
 
 A transfer WALK's `durationS` runs platform to platform: the walk from the
 alighting platform to the gate and from the gate to the boarding platform are
@@ -193,7 +229,7 @@ arrival, not when they're through the gate.
 ### Fares
 
 `segments` and `totalFare` stay authoritative. A tap names its `segment`; the
-client finds the segment fare there. `Tap.fare` is set only for corridor
+client finds the segment fare there. `Tap.surcharge` is set only for corridor
 surcharges for now. Why: under the JakLingko cap (code known-incorrect, on
 hold) the per-gate debit for an ordinary segment isn't known, and a per-tap
 number that doesn't sum to the total would mislead. Moving segment fares onto
@@ -207,22 +243,26 @@ move to one block, keyed to the BOARD step they are alternatives for:
 
 ```ts
 Departures = {
-  byBoard: { step: string /* BOARD step id */, upcoming: LegDeparture[], earlier?: LegDeparture[] }[]
+  byBoard: { step: string /* BOARD step id */, minChangeS?: number, upcoming: LegDeparture[], earlier?: LegDeparture[] }[]
   more?: JourneyDeparture[]
   resumesAt?: string
 }
 ```
 
 Same semantics and ordering rules as v1 (first `upcoming` is the planned one;
-`earlier` the 5-minute lookback for late trains).
+`earlier` the 5-minute lookback for late trains). `minChangeS` is v1's, the
+shortest change into this BOARD: a change with no WALK has it nowhere else, and a
+client needs it to tell which later trains still connect.
 
 ### Place-equivalent endpoints
 
 When the journey starts or ends at a station that is the same place as the one
 asked for (integrated hub, Arah pair; e.g. asked LRT Rasuna Said, arrives at TJ
 Rasuna Said), there is no extra WALK/EXIT to the asked station: the rider has
-arrived. `endpoints` already says which station the journey really ends at.
+arrived. The last step's station is where the journey really ends.
 Same at the origin: steps start at the equivalent station actually left from.
+With `inside=1`, a journey starting behind another operator's gates in the same
+place (inside LRT Rasuna Said, boarding TJ) first says `EXIT{tap OUT}`.
 
 ## Live and replan
 
@@ -275,7 +315,8 @@ totals, distances, stations ridden and clock times.
 
 - **Web.** OTW fetches the new path (`journeyApiUrl`), journey cards render
   `steps` directly. The `?j=` share key must stay stable across v1 and v2 for
-  the same route (it is computed from the route, not the shape); verify.
+  the same route: every journey carries it as `key`, from the same function
+  (`journeyKey` in `@commute/constants`).
 - **Android.** A new mapper from `steps` into the existing `TripPlan`
   (`Ride`/`Transfer`). The engine and stored plans are untouched in this
   project. Name clash: Android already has `TripEvent` (sensor inputs) and
@@ -283,7 +324,7 @@ totals, distances, stations ridden and clock times.
 
 ## Migration
 
-1. Server: builder + endpoint + golden/invariant tests. Deployable alone.
+1. Server: builder + endpoint + golden/invariant tests. Deployable alone. **Built 2026-12-24.**
 2. Web OTW on v2.
 3. Android mapper on v2, ship.
 4. Delete `/_internal/trips` once web is moved and installed Android builds
@@ -310,21 +351,21 @@ totals, distances, stations ridden and clock times.
   POI, when the rider asks to reach a place, not a station, and the last walk
   out starts to count.
 
-## Left to the builder
+## How it is built
 
-- Where the builder hooks in: build from engine `RouteLeg`s (they carry
-  `noTap`, gating, corridor merges) rather than from the v1 response, which has
-  already thrown that away. Sharing code with `fare-journey.ts` is encouraged.
-- Corridor distance split across its three walks.
-- Exact TS names beyond those above; schema descriptions in Indonesian like v1.
-- Whether `RIDE.durationS` for TJ comes from `estimate.rideS` directly.
+- Steps are made last, from the retimed v1 legs, not from engine legs as first
+  suggested: `retimeTrips` can split a ride, change its line and reorder the
+  answer, and a second copy of that would drift. What v1 throws away (fare
+  segment per ride, paid bridges, the corridor's parts) rides along on the cached
+  legs as private notes, written only for `/otw`.
+- `/trips` and `/otw` share one search, cache scope and timing pass
+  (`tripsOptions` in `routes/internal.ts`), so they can't disagree.
+- RIDE `durationS` is the timetable's, else `estimate.rideS`, else absent.
 
-## Calls made in this design (not discussed, check these)
+## Calls made in this design
 
-- Origin ENTER and destination EXIT always emitted, with taps.
-- `STAY` splits a through-running ride into two RIDE spans.
+- `STAY` splits a through-running ride into two RIDE spans; their distance is
+  shared by stops, as there is no per-hop distance here.
 - Gate-only change is two `TAP` steps, not one combined step.
-- `Tap.fare` only for corridor surcharges in v2; segment fares by reference.
-- WALK `durationS` uses the engine's change rule (walk + in-station allowances), not distance / pace alone.
+- The corridor's walks name their pinned doors, which v1's merged row can't.
 - Own KV prefix `otw` (double cache entries during migration accepted).
-- WALK `distanceM` optional: in-station walks often have no measured distance.
