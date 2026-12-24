@@ -27,7 +27,6 @@ const webDevDependencies = [
   { name: '@types/node', license: 'MIT', url: 'https://github.com/DefinitelyTyped/DefinitelyTyped' },
   { name: '@types/react', license: 'MIT', url: 'https://github.com/DefinitelyTyped/DefinitelyTyped' },
   { name: '@types/react-dom', license: 'MIT', url: 'https://github.com/DefinitelyTyped/DefinitelyTyped' },
-  { name: 'react-router-devtools', license: 'MIT', url: 'https://github.com/remix-run/react-router' },
   { name: 'tailwindcss', license: 'MIT', url: 'https://github.com/tailwindlabs/tailwindcss' },
   { name: 'typescript', license: 'Apache-2.0', url: 'https://github.com/microsoft/TypeScript' },
   { name: 'vite', license: 'MIT', url: 'https://github.com/vitejs/vite' },

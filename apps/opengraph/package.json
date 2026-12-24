@@ -20,9 +20,9 @@
     "@commute/schemas": "workspace:../schemas",
     "@resvg/resvg-wasm": "^2.6.2",
     "@types/node": "^26.1.1",
-    "hono": "^4.13.13",
+    "hono": "^4.13.26",
     "tsc-alias": "^1.8.16",
-    "wrangler": "^4.110.0"
+    "wrangler": "^4.176.1"
   },
   "devDependencies": {
     "typescript": "^7.1.2"
