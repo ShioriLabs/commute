@@ -54,9 +54,9 @@ export function rotateHue(h: number, degrees: number): number {
 }
 
 /** CSS `oklch()` value. */
-export function oklchCss({ l, c, h }: Oklch, alpha: number | string = 1): string {
+export function oklchCss({ l, c, h }: Oklch, alpha = 1): string {
   const body = `${(l * 100).toFixed(1)}% ${c.toFixed(4)} ${h.toFixed(1)}`
-  return alpha === 1 ? `oklch(${body})` : `oklch(${body} / ${alpha})`
+  return alpha >= 1 ? `oklch(${body})` : `oklch(${body} / ${alpha})`
 }
 
 /*
@@ -120,8 +120,22 @@ const CHROMA = {
   wash: { floor: 0.02, cap: 0.04 }
 } as const
 
-// On dark the pale fields only tint the ground, as Android's do.
-const FIELD_ALPHA = 'calc(1 - 0.88 * var(--dark, 0))'
+// On dark the fields go deep rather than faint: a pastel laid thinly over a dark page is nearly grey.
+// Chroma is a multiple of the pastel's. The aura's pastel is
+// far calmer than the header's, and that little chroma turns a deep red brown.
+const DARK_FIELD = {
+  header: { l: 0.32, c: 0.8 },
+  aura: { l: 0.29, c: 2.4 }
+} as const
+
+function fieldCss({ l, c, h }: Oklch, strength: keyof typeof CHROMA, alpha: 0 | 1): string {
+  // The wash multiplies over the map, which is light in every theme.
+  if (strength === 'wash') return oklchCss({ l, c, h }, alpha)
+  const dark = DARK_FIELD[strength]
+  const lightness = `calc(${(l * 100).toFixed(1)}% - ${((l - dark.l) * 100).toFixed(1)}% * var(--dark, 0))`
+  const chroma = `calc(${c.toFixed(4)} + ${(c * (dark.c - 1)).toFixed(4)} * var(--dark, 0))`
+  return `oklch(${lightness} ${chroma} ${h.toFixed(1)} / ${alpha})`
+}
 
 export function lineScrim(hexes: readonly string[], strength: keyof typeof CHROMA = 'header'): string {
   const colours = [...new Set(hexes.map(hex => hex.toLowerCase()))]
@@ -154,9 +168,6 @@ export function lineScrim(hexes: readonly string[], strength: keyof typeof CHROM
       ]
     : colours.map(colour => soften(colour, 0.93))
 
-  // The wash multiplies over the map, which is light in every theme.
-  const wash = strength === 'wash'
-
   // Spread evenly from the left edge to the right, wide enough to overlap.
   const radial = fields.map((field, index) => {
     const x = fields.length === 1 ? 50 : (index / (fields.length - 1)) * 100
@@ -165,14 +176,14 @@ export function lineScrim(hexes: readonly string[], strength: keyof typeof CHROM
     // whatever the gradient is interpolated in, and that compositing is where
     // overlapping fields went grey. Each colour is solid where it leads and
     // only mixes in its fade.
-    return `radial-gradient(ellipse ${width}% 130% at ${x.toFixed(0)}% 0% in oklch, ${oklchCss(field, wash ? 1 : FIELD_ALPHA)}, ${oklchCss(field, 0)})`
+    return `radial-gradient(ellipse ${width}% 130% at ${x.toFixed(0)}% 0% in oklch, ${fieldCss(field, strength, 1)}, ${fieldCss(field, strength, 0)})`
   })
 
   // A plain base. Tinting it with one line put that line under every
   // other field, muddying the rest.
   return [
     ...radial,
-    wash
+    strength === 'wash'
       ? 'linear-gradient(to bottom, oklch(100% 0 0 / 0.97), oklch(100% 0 0 / 0.9))'
       : `linear-gradient(to bottom, ${ground(97)}, ${ground(90)})`
   ].join(', ')

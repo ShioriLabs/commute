@@ -10,12 +10,12 @@ describe('sheetBackground', () => {
 
   it('uses the line cards\' pastel, not a raw line colour', () => {
     const bg = sheetBackground(['#E2001A'])!
-    expect(bg).toContain(getTintFromColor('#e2001a', 0.16))
-    expect(bg.replaceAll(getTintFromColor('#e2001a', 0.16), '')).not.toContain('#e2001a')
+    expect(bg).toContain(getTintFromColor('#e2001a', 0.16, 0.1))
+    expect(bg.replaceAll(getTintFromColor('#e2001a', 0.16, 0.1), '')).not.toContain('#e2001a')
   })
 
   it('blends an interchange left to right, once per line', () => {
     const bg = sheetBackground(['#26215c', '#e2001a', '#26215C'])!
-    expect(bg).toContain(`linear-gradient(to right, ${getTintFromColor('#26215c', 0.16)}, ${getTintFromColor('#e2001a', 0.16)})`)
+    expect(bg).toContain(`linear-gradient(to right, ${getTintFromColor('#26215c', 0.16, 0.1)}, ${getTintFromColor('#e2001a', 0.16, 0.1)})`)
   })
 })

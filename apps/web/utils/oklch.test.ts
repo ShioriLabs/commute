@@ -73,12 +73,13 @@ describe('lineScrim', () => {
 
   it('stays pale for dark lines, so header text keeps its contrast', () => {
     const scrim = lineScrim(['#2b2b6e', '#7a1f2b'])
-    const lightnesses = [...scrim.matchAll(/oklch\(([\d.]+)%/g)].map(m => Number(m[1]))
+    const lightnesses = [...scrim.matchAll(/oklch\((?:calc\()?([\d.]+)%/g)].map(m => Number(m[1]))
+    expect(lightnesses).toHaveLength(4)
     expect(Math.min(...lightnesses)).toBeGreaterThanOrEqual(88)
   })
 
   it('keeps the map wash far greyer than the header', () => {
-    const chromas = (scrim: string) => [...scrim.matchAll(/oklch\([\d.]+% ([\d.]+)/g)].map(m => Number(m[1]))
+    const chromas = (scrim: string) => [...scrim.matchAll(/oklch\((?:calc\([^)]*\)\)|[\d.]+%) (?:calc\()?([\d.]+)/g)].map(m => Number(m[1]))
     expect(Math.max(...chromas(lineScrim(['#e2001a'], 'wash')))).toBeLessThanOrEqual(0.04)
     expect(Math.max(...chromas(lineScrim(['#e2001a'])))).toBeGreaterThan(0.04)
   })

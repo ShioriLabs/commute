@@ -30,8 +30,9 @@ const WHITEN_SCROLL_PX = 160
 const WHITE_EDGE: [number, number] = [SIDE_PANE_OCCUPIED_PX - 16, SIDE_PANE_OCCUPIED_PX + 16]
 const COLOUR_EDGE: [number, number] = [SIDE_PANE_OCCUPIED_PX, SIDE_PANE_OCCUPIED_PX + SCRIM_RIGHT_FADE_PX]
 const colourMask = (progress: number) => {
-  const at = (i: 0 | 1) => COLOUR_EDGE[i] + (WHITE_EDGE[i] - COLOUR_EDGE[i]) * progress
-  return `linear-gradient(to right, black ${at(0)}px, transparent ${at(1)}px)`
+  // Always drawn in on dark: a long dark fade over the light map looks like a shadow.
+  const at = (i: 0 | 1) => `calc(${COLOUR_EDGE[i]}px + ${WHITE_EDGE[i] - COLOUR_EDGE[i]}px * max(${progress}, var(--dark, 0)))`
+  return `linear-gradient(to right, black ${at(0)}, transparent ${at(1)})`
 }
 const WHITE_MASK = `linear-gradient(to right, black ${WHITE_EDGE[0]}px, transparent ${WHITE_EDGE[1]}px)`
 // Slide duration, ms. Longer than a sheet snap because the travel is longer.
