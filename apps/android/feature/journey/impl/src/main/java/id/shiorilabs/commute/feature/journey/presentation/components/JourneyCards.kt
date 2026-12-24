@@ -442,7 +442,8 @@ private fun DepartureTile(
     Column(
         modifier = Modifier
             .fillMaxHeight()
-            .widthIn(min = 72.dp, max = 112.dp)
+            // By the lead's own growth: large font scales leave a size like 112 as it is.
+            .widthIn(min = 72.dp, max = 112.dp * (18.dp.textScaled() / 18.dp))
             .then(if (option.selected) Modifier.shadowMd(shape) else Modifier)
             .clip(shape)
             .background(if (option.selected) tileColor else tileColor.themedTint(0.25f))
