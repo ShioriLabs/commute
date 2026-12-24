@@ -1,9 +1,10 @@
 import clsx from 'clsx'
 import { CaretRightIcon } from '@phosphor-icons/react'
-import type { FareJourney, FareResultRideLeg } from '@commute/schemas'
+import type { OtwJourney } from '@commute/schemas'
 import LineRoundel from '~/components/line-roundel'
 import { LINE_COLOR_FALLBACK } from '~/components/transit-geometry'
 import { codeOfLineKey, useLines } from '~/hooks/use-lines'
+import { ridesOf, type Ride } from './steps'
 
 /*
  * A leg's lines, resolved to display identity.
@@ -19,7 +20,7 @@ import { codeOfLineKey, useLines } from '~/hooks/use-lines'
  */
 export function useLegLines() {
   const { line: lookupLine } = useLines()
-  return (leg: FareResultRideLeg) =>
+  return (leg: Pick<Ride, 'line' | 'headsign' | 'serviceLines'>) =>
     (leg.serviceLines ?? [{ line: leg.line, headsign: leg.headsign }]).map(ref => ({
       key: ref.line,
       code: codeOfLineKey(ref.line),
@@ -30,9 +31,9 @@ export function useLegLines() {
 }
 
 // The lines ridden, in order, chevron-joined; a shared trunk is one chip ("1 / 6B").
-export function RideChain({ journey }: { journey: FareJourney }) {
+export function RideChain({ journey }: { journey: OtwJourney }) {
   const legLines = useLegLines()
-  const rides = journey.legs.filter((leg): leg is FareResultRideLeg => leg.type === 'RIDE')
+  const rides = ridesOf(journey)
   return (
     <span className="flex items-center gap-1 flex-wrap justify-end">
       {rides.map((ride, index) => {

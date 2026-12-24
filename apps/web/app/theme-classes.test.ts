@@ -7,7 +7,7 @@ const FIXED: Record<string, number> = {
   // Roundels and station nodes
   'app/components/line-roundel.tsx': 1,
   'app/components/line-strip/station-row.tsx': 2,
-  'app/components/fare-sheet/journey-cards.tsx': 3,
+  'app/components/fare-sheet/journey-cards.tsx': 4,
   // A sign's own plate
   'app/components/station-exits.tsx': 1,
   // On the brand pink

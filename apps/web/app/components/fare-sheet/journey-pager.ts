@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { FareJourney } from '@commute/schemas'
+import type { OtwJourney } from '@commute/schemas'
 
 /*
  * Which of two pages a trip list is showing, and how to get back.
@@ -45,7 +45,7 @@ export interface JourneyPager {
  * against the response object.
  */
 export function useJourneyPager(
-  journeys: FareJourney[],
+  journeys: OtwJourney[],
   /*
    * Open straight on the detail for this answer, for a link that named a route.
    *

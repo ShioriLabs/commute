@@ -1,12 +1,9 @@
-import { journeyKey } from '@commute/constants'
-import type { FareJourney } from '@commute/schemas'
-
-export { journeyKey }
+import type { OtwJourney } from '@commute/schemas'
 
 /** The boarding time of a journey's first timed ride, or null when untimed. */
-export function boardsAtOf(journey: FareJourney): string | null {
-  for (const leg of journey.legs) {
-    if (leg.type === 'RIDE' && leg.departureAt) return leg.departureAt
+export function boardsAtOf(journey: Pick<OtwJourney, 'steps'>): string | null {
+  for (const step of journey.steps) {
+    if (step.type === 'BOARD' && step.at) return step.at
   }
   return null
 }
@@ -14,10 +11,10 @@ export function boardsAtOf(journey: FareJourney): string | null {
 /*
  * A boarding as `HHMM` wall-clock WIB, for `?jt=`.
  *
- * The key above deliberately names no time, which is right for a shared link
+ * A journey's `key` deliberately names no time, which is right for a shared link
  * but not for home's saved-route rows, which name the train a rider tapped.
- * `jt` is the extra fact those links carry. Since /trips answers one card per
- * route it often names a train riding along in `moreDepartures` rather than
+ * `jt` is the extra fact those links carry. Since the API answers one card per
+ * route it often names a train riding along in `departures.more` rather than
  * the card's own, and findJourneyByKey then lands on the route. Clock digits rather than an instant because it only has to tell
  * apart boardings of one route within one answer, and it stays legible in the
  * address bar like the key does. `?at=` can't do this job: it rounds down to a
@@ -47,15 +44,15 @@ export function boardingClock(isoInstant: string): string {
  * wins; if that train is no longer in the answer, the route's first boarding
  * still beats falling back to an unrelated row.
  */
-export function findJourneyByKey(journeys: FareJourney[], key: string | null, boardsAt: string | null = null): number | null {
+export function findJourneyByKey(journeys: readonly OtwJourney[], key: string | null, boardsAt: string | null = null): number | null {
   if (!key) return null
   if (boardsAt) {
     const exact = journeys.findIndex((journey) => {
       const at = boardsAtOf(journey)
-      return journeyKey(journey) === key && at !== null && boardingClock(at) === boardsAt
+      return journey.key === key && at !== null && boardingClock(at) === boardsAt
     })
     if (exact >= 0) return exact
   }
-  const index = journeys.findIndex(journey => journeyKey(journey) === key)
+  const index = journeys.findIndex(journey => journey.key === key)
   return index >= 0 ? index : null
 }

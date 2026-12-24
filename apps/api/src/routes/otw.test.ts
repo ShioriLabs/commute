@@ -158,6 +158,15 @@ describe('steps of a journey', () => {
     expect(stepsOf('KCI-TNG', 'KCI-SUD', 'T.TNG-DU~C.DU-SUD').slice(3, 5)).toEqual(['ALIGHT KCI-DU', 'BOARD KCI:C'])
   })
 
+  // Setiabudi's escalators switch at 10.00, so a later train can need another car.
+  it('says when the car position depends on the train, which /trips does not', () => {
+    const { otw, trips } = ask('LRTJBDB-DKA', 'LRTJBDB-SET')
+    const boards = otw.journeys.flatMap(j => j.steps.filter(s => s.type === 'BOARD' && s.at && s.carPosition !== undefined))
+    expect(boards.length).toBeGreaterThan(0)
+    for (const board of boards) expect(board).toHaveProperty('carPositionWindows')
+    for (const leg of trips.journeys.flatMap(j => j.legs)) if ('departureAt' in leg) expect(leg).not.toHaveProperty('carPositionWindows')
+  })
+
   it('estimates a TransJakarta ride and never gives it a clock time', () => {
     const journey = byKey(ask('LRTJBDB-SET', 'KCI-SUD').otw, '6.H00215P-H00118P~_SUD')
     const [board, ride] = [journey.steps.find(s => s.type === 'BOARD'), journey.steps.find(s => s.type === 'RIDE')]

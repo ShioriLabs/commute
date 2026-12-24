@@ -1,30 +1,10 @@
-import type { FareJourney } from '@commute/schemas'
+import type { OtwJourney } from '@commute/schemas'
 import { describe, expect, it } from 'vitest'
+import { ridesOf } from '~/components/fare-sheet/steps'
+import { otwJourney } from '~/components/fare-sheet/steps.fixture'
 import { resumeTimeOf, upcomingJourneys } from './upcoming'
 
-const station = (id: string) => ({ id, name: id })
-
-const journey = (line: string, departureAt?: string): FareJourney => ({
-  legs: [{
-    type: 'RIDE',
-    line,
-    operator: 'KCI',
-    from: station('KCI-A'),
-    to: station('KCI-B'),
-    stationCount: 2,
-    stops: [station('KCI-A'), station('KCI-B')],
-    headsign: null,
-    distanceM: 1000,
-    ...(departureAt ? { departureAt } : {})
-  }],
-  segments: [],
-  totalFare: 3000,
-  totalDistanceM: 1000,
-  transferCount: 0,
-  labels: [],
-  boardings: 1,
-  walkDistanceM: 0
-})
+const journey = (line: string, at?: string): OtwJourney => otwJourney([{ line, at }])
 
 const now = Date.parse('2026-10-01T08:00:00+07:00')
 
@@ -47,7 +27,7 @@ describe('upcomingJourneys', () => {
       journey('KCI:B', '2026-10-01T08:20:00+07:00'),
       journey('TJ:9')
     ], now, 3)
-    expect(rows.map(row => row.journey.legs[0]!.type === 'RIDE' && row.journey.legs[0]!.line)).toEqual(['KCI:B', 'TJ:1', 'TJ:9'])
+    expect(rows.map(row => ridesOf(row.journey)[0]!.line)).toEqual(['KCI:B', 'TJ:1', 'TJ:9'])
   })
 
   /*
@@ -56,7 +36,7 @@ describe('upcomingJourneys', () => {
    * with that one.
    */
   it('keeps a route whose own train has left while a later one has not', () => {
-    const stale = { ...journey('KCI:B', '2026-10-01T07:55:00+07:00'), moreDepartures: [{ departureAt: '2026-10-01T08:06:00+07:00' }, { departureAt: '2026-10-01T08:17:00+07:00' }] }
+    const stale = { ...journey('KCI:B', '2026-10-01T07:55:00+07:00'), departures: { byBoard: [], more: [{ departureAt: '2026-10-01T08:06:00+07:00' }, { departureAt: '2026-10-01T08:17:00+07:00' }] } }
     const [row] = upcomingJourneys([stale, journey('KCI:C', '2026-10-01T08:10:00+07:00')], now, 3)
     expect(row!.journey).toBe(stale)
     expect(row!.departures.map(d => d.departureAt)).toEqual(['2026-10-01T08:06:00+07:00', '2026-10-01T08:17:00+07:00'])
@@ -78,7 +58,7 @@ describe('upcomingJourneys', () => {
 })
 
 describe('ended routes', () => {
-  const ended = (resumesAt: string): FareJourney => ({ ...journey('KCI:C'), resumesAt })
+  const ended = (resumesAt: string): OtwJourney => ({ ...journey('KCI:C'), departures: { byBoard: [], resumesAt } })
 
   it('drops routes whose service has ended instead of listing them untimed', () => {
     expect(upcomingJourneys([ended('2026-10-02T04:28:00+07:00')], now, 3)).toEqual([])

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { FareLegDeparture, FareResultLeg } from '@commute/schemas'
-import type { FareJourney } from '@commute/schemas'
-import { changeAt, journeyClockOf, leaveInLabel, resolveTimedLegs, retimeJourney, tileLead } from './leg-departures'
+import type { FareLegDeparture, OtwJourney } from '@commute/schemas'
+import { changeBetween, journeyClockOf, leaveInLabel, resolveTimedLegs, retimeJourney, tileLead } from './leg-departures'
+import { ridesOf } from './steps'
+import { otwJourney, station, type LegFixture, type RideFixture } from './steps.fixture'
 
 const at = (hhmm: string) => `2026-10-16T${hhmm}:00+07:00`
 const train = (tripId: string, dep: string, arr: string): FareLegDeparture => ({
@@ -11,30 +12,13 @@ const train = (tripId: string, dep: string, arr: string): FareLegDeparture => ({
   line: 'KCI:BK'
 })
 
-const ride = (upcomingDepartures: FareLegDeparture[]): FareResultLeg => ({
-  type: 'RIDE',
-  line: 'KCI:BK',
-  operator: 'KCI',
-  from: { id: 'A', name: 'A' },
-  to: { id: 'B', name: 'B' },
-  stationCount: 3,
-  stops: [],
-  headsign: null,
-  distanceM: 1000,
-  upcomingDepartures
-})
-
-const walk = (distanceM: number): FareResultLeg => ({
-  type: 'TRANSFER',
-  from: { id: 'B', name: 'B' },
-  to: { id: 'B2', name: 'B2' },
-  distanceM
-})
+const ride = (upcoming: FareLegDeparture[], minChangeS?: number): RideFixture => ({ line: 'KCI:BK', upcoming, minChangeS })
 
 // Depok → Manggarai (07.12 and later), then Manggarai → Bekasi.
 const first = [train('a1', '07:12', '07:46'), train('a2', '07:20', '07:54'), train('a3', '07:28', '08:02'), train('a4', '07:36', '08:10')]
 const second = [train('b1', '07:52', '08:14'), train('b2', '08:00', '08:22'), train('b3', '08:10', '08:32')]
-const legs = [ride(first), ride(second)]
+const legs = otwJourney([ride(first), ride(second)])
+const [FIRST, SECOND] = ['l0.board', 'l1.board']
 
 describe('resolveTimedLegs', () => {
   it('chooses the first train on every leg by default', () => {
@@ -44,12 +28,12 @@ describe('resolveTimedLegs', () => {
 
   it('moves the later leg when an earlier pick lands after its train', () => {
     // a2 arrives 07.54, so b1 (07.52) is gone and b2 takes over.
-    const timed = resolveTimedLegs(legs, { 0: 'a2' })
+    const timed = resolveTimedLegs(legs, { [FIRST]: 'a2' })
     expect(timed.map(leg => leg.chosen.tripId)).toEqual(['a2', 'b2'])
   })
 
   it('starts a later leg at the first train it can make', () => {
-    const second = resolveTimedLegs(legs, { 0: 'a2' })[1]!
+    const second = resolveTimedLegs(legs, { [FIRST]: 'a2' })[1]!
     expect(second.options.map(option => [option.departure.tripId, option.blocked])).toEqual([['b2', null], ['b3', null]])
   })
 
@@ -76,23 +60,23 @@ describe('resolveTimedLegs', () => {
       { ...train('b2', '08:00', '08:22'), connectBy: at('07:53') },
       { ...train('b3', '08:10', '08:32'), connectBy: at('08:03') }
     ]
-    const crossingLegs = [ride(first), walk(60), ride(gated)]
+    const behind = otwJourney([ride(first), ride(gated)])
 
     it('misses a train the crossing shuts out, though the walk would make it', () => {
-      expect(resolveTimedLegs(crossingLegs, {}).map(leg => leg.chosen.tripId)).toEqual(['a1', 'b2'])
+      expect(resolveTimedLegs(behind, {}).map(leg => leg.chosen.tripId)).toEqual(['a1', 'b2'])
     })
 
     it('connects from an arrival right at the cutoff', () => {
       // a2 lands 07.54, one minute past b2's cutoff, so b3.
-      expect(resolveTimedLegs(crossingLegs, { 0: 'a2' }).map(leg => leg.chosen.tripId)).toEqual(['a2', 'b3'])
+      expect(resolveTimedLegs(behind, { [FIRST]: 'a2' }).map(leg => leg.chosen.tripId)).toEqual(['a2', 'b3'])
     })
 
     it('calls a change tight on the spare time before the cutoff', () => {
-      const timed = resolveTimedLegs(crossingLegs, {})
+      const timed = resolveTimedLegs(behind, {})
       // a1 lands 07.46, b2's cutoff 07.53: seven minutes spare, not tight.
-      expect(changeAt(crossingLegs, timed, 2)).toEqual({ gapS: 14 * 60, tight: false })
-      const late = resolveTimedLegs([ride(first), walk(60), ride([{ ...train('b2', '08:00', '08:22'), connectBy: at('07:47') }])], {})
-      expect(changeAt([ride(first), walk(60), ride(late[1]!.options.map(o => o.departure))], late, 2)?.tight).toBe(true)
+      expect(changeBetween(behind, timed, FIRST, SECOND)).toEqual({ gapS: 14 * 60, tight: false })
+      const close = otwJourney([ride(first), ride([{ ...train('b2', '08:00', '08:22'), connectBy: at('07:47') }])])
+      expect(changeBetween(close, resolveTimedLegs(close, {}), FIRST, SECOND)?.tight).toBe(true)
     })
   })
 
@@ -109,7 +93,7 @@ describe('resolveTimedLegs', () => {
       train('c1', '07:40', '08:00'), train('c2', '07:50', '08:10'), train('c3', '08:00', '08:20'),
       train('c4', '08:05', '08:25'), train('c5', '08:10', '08:30'), train('c6', '08:15', '08:35')
     ]
-    const second = resolveTimedLegs([ride(first), ride(many)], { 0: 'a2' })[1]!
+    const second = resolveTimedLegs(otwJourney([ride(first), ride(many)]), { [FIRST]: 'a2' })[1]!
     // a2 lands 07.54: c1 and c2 are missed, c3 is the first it makes.
     expect(second.options.map(option => option.departure.tripId)).toEqual(['c3', 'c4', 'c5', 'c6'])
   })
@@ -119,18 +103,18 @@ describe('resolveTimedLegs', () => {
       train('c1', '07:50', '08:00'), train('c2', '07:55', '08:05'), train('c3', '08:00', '08:10'),
       train('c4', '08:05', '08:15'), train('c5', '08:10', '08:20'), train('c6', '08:15', '08:25')
     ]
-    const second = resolveTimedLegs([ride(first), ride(many)], { 1: 'c6' })[1]!
+    const second = resolveTimedLegs(otwJourney([ride(first), ride(many)]), { [SECOND]: 'c6' })[1]!
     expect(second.options.map(option => option.departure.tripId)).toEqual(['c3', 'c4', 'c5', 'c6'])
   })
 
   it('keeps a pick on a later leg without touching the earlier one', () => {
-    const timed = resolveTimedLegs(legs, { 1: 'b3' })
+    const timed = resolveTimedLegs(legs, { [SECOND]: 'b3' })
     expect(timed.map(leg => leg.chosen.tripId)).toEqual(['a1', 'b3'])
   })
 
   it('ignores a pick that no longer connects', () => {
     // b1 is picked but a3 arrives at 08.02, after it left.
-    const timed = resolveTimedLegs(legs, { 0: 'a3', 1: 'b1' })
+    const timed = resolveTimedLegs(legs, { [FIRST]: 'a3', [SECOND]: 'b1' })
     expect(timed.map(leg => leg.chosen.tripId)).toEqual(['a3', 'b3'])
   })
 
@@ -146,37 +130,24 @@ describe('resolveTimedLegs', () => {
     expect(firstLeg!.options[3]!.blocked).toBe('NO_ONWARD')
   })
 
-  it('charges the transfer walk at average pace', () => {
-    // 600 m at 1.2 m/s is 500 s, so a 07.46 arrival cannot make a 07.52 train.
-    const withWalk = [ride(first), walk(600), ride(second)]
-    const timed = resolveTimedLegs(withWalk, {})
-    expect(timed[1]!.chosen.tripId).toBe('b2')
-  })
-
   it('skips untimed legs and yields nothing for an untimed journey', () => {
-    expect(resolveTimedLegs([ride([])], {})).toEqual([])
+    expect(resolveTimedLegs(otwJourney([ride([])]), {})).toEqual([])
   })
 
   it('re-times nothing when no train can finish the journey', () => {
     // Only reachable from a body whose lists disagree with themselves; the
     // caller then keeps the journey exactly as the API sent it.
-    const late = [ride([train('a1', '09:00', '09:30')]), ride([train('b1', '07:00', '07:20')])]
+    const late = otwJourney([ride([train('a1', '09:00', '09:30')]), ride([train('b1', '07:00', '07:20')])])
     expect(resolveTimedLegs(late, {})).toEqual([])
   })
 
   describe('with the engine\'s change allowance', () => {
-    // 600 m between the rides: the fallback would demand 500 s at average pace.
-    const withAllowance = (minChangeS: number) => [
-      ride(first),
-      walk(600),
-      { ...(ride(second) as FareResultLeg & { type: 'RIDE' }), minChangeS }
-    ]
+    const withAllowance = (minChangeS: number) => otwJourney([ride(first), ride(second, minChangeS)])
 
-    it('trusts the engine over its own fallback', () => {
-      // A brisk rider: the engine allows 300 s, so the 07.52 is made from a 07.46 arrival.
-      const timed = resolveTimedLegs(withAllowance(300), {})
-      expect(timed[1]!.chosen.tripId).toBe('b1')
-      expect(timed[1]!.options[0]!.blocked).toBeNull()
+    it('makes or misses a train by it', () => {
+      // a1 lands 07.46 and b1 leaves 07.52: 360 s between.
+      expect(resolveTimedLegs(withAllowance(300), {})[1]!.chosen.tripId).toBe('b1')
+      expect(resolveTimedLegs(withAllowance(400), {})[1]!.chosen.tripId).toBe('b2')
     })
 
     it('judges tight on the spare time beyond the allowance, not on the gap', () => {
@@ -189,7 +160,12 @@ describe('resolveTimedLegs', () => {
 
     it('reports the same verdict for the change row in the timeline', () => {
       const allowed = withAllowance(300)
-      expect(changeAt(allowed, resolveTimedLegs(allowed, {}), 1)).toEqual({ gapS: 360, tight: true })
+      expect(changeBetween(allowed, resolveTimedLegs(allowed, {}), FIRST, SECOND)).toEqual({ gapS: 360, tight: true })
+    })
+
+    it('has no change to report beside an untimed ride', () => {
+      const bus = otwJourney([ride(first), { line: 'TJ:1' }])
+      expect(changeBetween(bus, resolveTimedLegs(bus, {}), FIRST, SECOND)).toBeNull()
     })
   })
 
@@ -201,14 +177,14 @@ describe('resolveTimedLegs', () => {
     })
 
     it('ignores a pick of it rather than splitting the journey in two', () => {
-      const timed = resolveTimedLegs(legs, { 0: 'a4' })
+      const timed = resolveTimedLegs(legs, { [FIRST]: 'a4' })
       expect(timed.map(leg => leg.chosen.tripId)).toEqual(['a1', 'b1'])
     })
 
     it('looks past the next leg to the ones after it', () => {
       // c only runs early: b3 cannot finish, so neither can a3, which only connects to b3.
       const third = [train('c1', '08:20', '08:30'), train('c2', '08:30', '08:40')]
-      const timed = resolveTimedLegs([ride(first), ride(second), ride(third)], {})
+      const timed = resolveTimedLegs(otwJourney([ride(first), ride(second), ride(third)]), {})
       expect(timed[1]!.options.map(option => option.blocked)).toEqual([null, null, 'NO_ONWARD'])
       expect(timed[0]!.options.map(option => option.blocked)).toEqual([null, null, 'NO_ONWARD', 'NO_ONWARD'])
     })
@@ -217,7 +193,7 @@ describe('resolveTimedLegs', () => {
 
 describe('journeyClockOf', () => {
   it('spans the first boarding to the last alighting', () => {
-    expect(journeyClockOf(resolveTimedLegs(legs, { 0: 'a2' }))).toEqual({ departureAt: at('07:20'), arrivalAt: at('08:22') })
+    expect(journeyClockOf(resolveTimedLegs(legs, { [FIRST]: 'a2' }))).toEqual({ departureAt: at('07:20'), arrivalAt: at('08:22') })
   })
 
   it('is null with nothing timed', () => {
@@ -225,56 +201,78 @@ describe('journeyClockOf', () => {
   })
 })
 
-const journeyOf = (): FareJourney => ({
-  legs: [
-    { ...(ride(first) as FareResultLeg & { type: 'RIDE' }), tripId: 'a1', departureAt: at('07:12'), arrivalAt: at('07:46'), stopTimes: [at('07:12')], lastService: true },
-    { ...(ride(second) as FareResultLeg & { type: 'RIDE' }), tripId: 'b1', departureAt: at('07:52'), arrivalAt: at('08:14') }
-  ],
-  segments: [],
-  totalFare: 6000,
-  totalDistanceM: 1,
-  transferCount: 1,
-  labels: [],
-  boardings: 2,
-  walkDistanceM: 0,
-  arrivalAt: at('08:14')
-})
+const crossing = (via: 'CROSSING' | 'CONCOURSE') => [
+  { type: 'ENTER' as const, station: station('KCI-SUD') },
+  { type: 'WALK' as const, from: station('KCI-SUD'), to: station('KCI-SUD'), durationS: 21, via }
+]
+const journeyOf = (between: LegFixture[] = [], firstRide: RideFixture = {}) => otwJourney([
+  { ...ride(first), tripId: 'a1', at: at('07:12'), arrivesAt: at('07:46'), board: { lastService: true }, run: { stopTimes: [at('07:12'), at('07:46')] }, ...firstRide },
+  ...between,
+  { ...ride(second), tripId: 'b1', at: at('07:52'), arrivesAt: at('08:14') }
+], { arrivalAt: at('08:14') })
+const pickFirst = (journey: OtwJourney, tripId: string) => retimeJourney(journey, resolveTimedLegs(journey, { [FIRST]: tripId }))
 
 describe('retimeJourney', () => {
   it('returns the same object when nothing changed', () => {
     const base = journeyOf()
-    expect(retimeJourney(base, resolveTimedLegs(base.legs, {}))).toBe(base)
+    expect(retimeJourney(base, resolveTimedLegs(base, {}))).toBe(base)
   })
 
-  // b1 stays b1 here, but the rider now reaches the crossing on a later train.
-  it('forgets how to cross once any pick moves the clock', () => {
-    const base = journeyOf()
-    const crossing = { ...base, legs: [base.legs[0]!, { ...(base.legs[1] as FareResultLeg & { type: 'RIDE' }), crossingVia: 'CONCOURSE' as const }] }
-    expect(retimeJourney(crossing, resolveTimedLegs(crossing.legs, { 0: 'a2' })).legs[1]).not.toHaveProperty('crossingVia')
-    expect(retimeJourney(crossing, resolveTimedLegs(crossing.legs, {})).legs[1]).toHaveProperty('crossingVia', 'CONCOURSE')
-  })
-
-  it('moves every leg and the arrival, and drops what only the caught trip knew', () => {
-    const base = journeyOf()
-    const view = retimeJourney(base, resolveTimedLegs(base.legs, { 0: 'a2' }))
-    const [firstLeg, secondLeg] = view.legs
-    expect(firstLeg).toMatchObject({ tripId: 'a2', departureAt: at('07:20') })
-    expect(firstLeg).not.toHaveProperty('stopTimes')
-    expect(firstLeg).not.toHaveProperty('lastService')
-    expect(secondLeg).toMatchObject({ tripId: 'b2' })
+  it('moves every ride and the arrival, and drops what only the planned train knew', () => {
+    const view = pickFirst(journeyOf(), 'a2')
+    const [firstRide, secondRide] = ridesOf(view)
+    expect(firstRide!.board).toMatchObject({ tripId: 'a2', at: at('07:20') })
+    expect(firstRide!.board).not.toHaveProperty('lastService')
+    expect(firstRide!.alight.at).toBe(at('07:54'))
+    expect(firstRide).not.toHaveProperty('stopTimes')
+    expect(firstRide!.durationS).toBe(34 * 60)
+    expect(secondRide!.board.tripId).toBe('b2')
     expect(view.arrivalAt).toBe(at('08:22'))
   })
 
+  // Which way round depends on when the rider reaches the tracks.
+  it('forgets how to cross Sudirman once any pick moves the clock', () => {
+    for (const via of ['CROSSING', 'CONCOURSE'] as const) {
+      const base = journeyOf([crossing(via)])
+      const view = retimeJourney(base, resolveTimedLegs(base, { 'l0.board': 'a2' }))
+      expect(base.steps.some(step => step.type === 'WALK')).toBe(true)
+      expect(view.steps.some(step => step.type === 'WALK')).toBe(false)
+    }
+  })
+
+  it('keeps the walk across Manggarai, which every train there needs', () => {
+    const view = pickFirst(journeyOf([[{ type: 'WALK', from: station('KCI-MRI'), to: station('KCI-MRI'), durationS: 175, via: 'CONCOURSE' }]]), 'a2')
+    expect(view.steps.some(step => step.type === 'WALK' && step.via === 'CONCOURSE')).toBe(true)
+  })
+
+  it('stops promising the train renumbers on the way', () => {
+    const base = journeyOf([], { stops: ['KCI-A', 'KCI-KPB', 'KCI-B'], stayAt: 'KCI-KPB', run: {} })
+    expect(ridesOf(base)[0]!.stays).toHaveLength(1)
+    const [firstRide] = ridesOf(pickFirst(base, 'a2'))
+    expect(firstRide!.stays).toEqual([])
+    expect(firstRide!.stops.map(stop => stop.id)).toEqual(['KCI-A', 'KCI-KPB', 'KCI-B'])
+    expect(firstRide!.distanceM).toBe(2000)
+  })
+
+  it('keeps a car position that never changes, and drops one that depends on the hour', () => {
+    const board = { carPosition: 2, carPositionFor: 'KCI-B:A' }
+    expect(ridesOf(pickFirst(journeyOf([], { board }), 'a2'))[0]!.board).toMatchObject(board)
+    const timed = { ...board, carPositionWindows: [{ from: '03:00', to: '10:00', mask: 2 }] }
+    const after = ridesOf(pickFirst(journeyOf([], { board: timed }), 'a2'))[0]!.board
+    for (const key of ['carPosition', 'carPositionFor', 'carPositionWindows']) expect(after).not.toHaveProperty(key)
+  })
+
   it('drops the route-level later departures, which name the train just chosen', () => {
-    const base = { ...journeyOf(), moreDepartures: [{ departureAt: at('12:00') }] }
-    const view = retimeJourney(base, resolveTimedLegs(base.legs, { 0: 'a2' }))
-    expect(view).not.toHaveProperty('moreDepartures')
+    const base = journeyOf()
+    base.departures!.more = [{ departureAt: at('12:00') }]
+    expect(pickFirst(base, 'a2').departures).not.toHaveProperty('more')
   })
 
   it('does not mutate the journey it was given', () => {
     const base = journeyOf()
-    retimeJourney(base, resolveTimedLegs(base.legs, { 0: 'a2' }))
-    expect(base.arrivalAt).toBe(at('08:14'))
+    const before = structuredClone(base)
+    pickFirst(base, 'a2')
+    expect(base).toEqual(before)
   })
 })
 

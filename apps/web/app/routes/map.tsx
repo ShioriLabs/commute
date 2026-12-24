@@ -58,7 +58,7 @@ import MapRailPill from '../components/map-rail-pill'
 import Wordmark from '../components/wordmark'
 import MapFareSheet from '../components/map-fare-sheet'
 import { useFareQuery } from '../components/fare-sheet/use-fare-query'
-import { journeyKey } from 'utils/journey-key'
+import { drawnLegsOf } from '~/components/fare-sheet/steps'
 import {
   createRecoveryController,
   MAX_RECOVERY_ATTEMPTS,
@@ -662,7 +662,7 @@ export default function MapPage() {
    *
    * Selection lives here rather than inside the fare sheet's result card
    * because on this route it is not a detail of the card: the overlay draws the
-   * chosen journey's legs onto the canvas and the chip shows its total, both of
+   * chosen journey's rides and walks onto the canvas and the chip shows its total, both of
    * which are on screen with the sheet closed. Owning it here is what keeps the
    * corridor, the price and the open card describing one journey.
    */
@@ -820,7 +820,7 @@ export default function MapPage() {
     if (!routePair.fromId && !routePair.toId) return null
     if (workingPoints.length === 0) return null
     return buildRouteOverlayModel(
-      activeJourney,
+      activeJourney ? { legs: drawnLegsOf(activeJourney) } : null,
       routePair,
       workingPoints,
       resolveLine,
@@ -1511,9 +1511,9 @@ export default function MapPage() {
   // The fare sheet's: the selected journey's ridden lines, in order.
   const routeTints = useMemo(() => {
     const colours: string[] = []
-    for (const leg of activeJourney?.legs ?? []) {
-      if (leg.type !== 'RIDE') continue
-      const colour = resolveLine(leg.line)?.colorCode
+    for (const step of activeJourney?.steps ?? []) {
+      if (step.type !== 'BOARD') continue
+      const colour = resolveLine(step.line)?.colorCode
       if (colour && colours[colours.length - 1] !== colour) colours.push(colour)
     }
     return colours
@@ -3947,7 +3947,7 @@ export default function MapPage() {
             // Selection is the map's, not the card's: see where it is declared.
             selectedIndex={selectedJourney}
             onSelectIndex={setSelectedJourney}
-            shareKey={activeJourney ? journeyKey(activeJourney) : null}
+            shareKey={activeJourney?.key ?? null}
             floatingTints={routeTints}
             onFloatingHeaderHeight={setFloatingHeaderPx}
             onPickOnMap={setPickingEndpoint}

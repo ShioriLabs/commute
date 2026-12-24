@@ -1,4 +1,3 @@
-import type { FareResult } from '@commute/schemas'
 import { hexToRgb01 } from 'utils/colors'
 import type { Point, RouteOverlay, RouteSegment } from './map-renderer'
 import { colourMatches } from './map-corridor-colour'
@@ -108,14 +107,14 @@ function electLegCorridor(
   return picked !== undefined ? indices[picked] : pickLegCorridor(vertices, prepared)
 }
 
+/** What the map needs of a journey: the lines ridden and the walks between stations. */
+export type DrawnLeg =
+  | { type: 'RIDE', line: string, operator: string, from: { id: string }, to: { id: string }, stops: readonly { id: string }[] }
+  | { type: 'TRANSFER', from: { id: string }, to: { id: string } }
+
 export function buildRouteOverlayModel(
-  /*
-   * Only `legs` is read, so this takes the shape rather than either named type.
-   * A FareResult and one FareJourney out of a TripResult are both valid here —
-   * which is the point, since the map now draws whichever journey the rider
-   * selected rather than the only one on offer.
-   */
-  fare: Pick<FareResult, 'legs'> | null,
+  // The journey the rider selected; see drawnLegsOf (fare-sheet/steps.ts).
+  fare: { legs: readonly DrawnLeg[] } | null,
   routePair: { fromId: string | null, toId: string | null },
   points: Point[],
   // Line colours live on /operators, not on the leg — a ride leg only names its

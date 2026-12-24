@@ -215,8 +215,8 @@ export default function FarePanel({
   const { line: lookupLine } = useLines()
   const accent = useMemo(() => {
     const journeys = fare?.data ? fare.data.journeys : []
-    const ride = (journeys[selectedIndex ?? 0] ?? journeys[0])?.legs.find(leg => leg.type === 'RIDE')
-    return (ride?.type === 'RIDE' ? lookupLine(ride.line)?.colorCode : undefined) ?? LINE_COLOR_FALLBACK
+    const board = (journeys[selectedIndex ?? 0] ?? journeys[0])?.steps.find(step => step.type === 'BOARD')
+    return (board ? lookupLine(board.line)?.colorCode : undefined) ?? LINE_COLOR_FALLBACK
   }, [fare, selectedIndex, lookupLine])
   const paired = !!(origin && destination)
 

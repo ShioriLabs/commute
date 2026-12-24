@@ -1,6 +1,8 @@
 # Best car position
 
-**Status:** design note, not yet implemented. Companion to `platform-codes.md`
+**Status:** built. API 2026-12-14, web OTW 2026-12-24
+(`apps/web/app/components/fare-sheet/car-position-hint.tsx`); coverage is still
+sparse. Companion to `platform-codes.md`
 (same keying and curation model) and `points-of-interest.md` (exits are the
 usual target).
 
@@ -188,7 +190,9 @@ it's too late to move.
 API: an optional `carPosition` on the RIDE leg (the mask, omitted when `0` or
 `7`) plus `carPositionFor` (the target it was computed for), and, for untimed
 results only, `carPositionWindows` (the raw windows) so the client can render the
-"before/after" label. All in both
+"before/after" label. `/_internal/otw` sends the windows on timed answers too: the
+web hides the hint once the rider picks another train, and shows none on an untimed
+ride with windows (the "before/after" label isn't built). All in both
 `apps/api` models and `@commute/schemas`.
 
 ## KRL women-only cars

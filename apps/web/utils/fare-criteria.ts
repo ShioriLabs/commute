@@ -50,7 +50,7 @@ export interface FareCriteria {
    * An enum rather than a set of operators on purpose. TransJakarta is most of
    * the searchable network and the only way to reach LRT Jakarta, so rail-only
    * is one deliberate alternative product rather than one filter among many.
-   * Only `/_internal/trips` honours it; `/fares` ignores it, because that
+   * Only `/_internal/otw` honours it; `/fares` ignores it, because that
    * endpoint must keep answering the same thing for the embed and the OG card.
    */
   modes: 'all' | 'rail'
@@ -248,7 +248,7 @@ export function fareQueryParams(criteria: FareCriteria): URLSearchParams {
   if (criteria.fareTime !== 'now') params.set('at', criteria.fareTime)
   /*
    * Sent, unlike `operator`, because it changes the route rather than the
-   * picker. Only `/_internal/trips` reads it — `/fares` ignores an unknown
+   * picker. Only `/_internal/otw` reads it — `/fares` ignores an unknown
    * param, so a standard-router request is unaffected either way.
    */
   if (criteria.modes !== DEFAULT_FARE_CRITERIA.modes) params.set('modes', criteria.modes)

@@ -1,9 +1,10 @@
 # Trip steps (OTW v2)
 
-Status: step 1 (server) built 2026-12-24, not deployed; nothing calls it yet.
-Designed 2026-12-12, gaps settled 2026-12-24. Code: `apps/api/src/utils/otw-steps.ts`
-(steps), `journey-notes.ts` (what it needs from the cached legs),
-`apps/schemas/src/otw.ts` (shape), `apps/api/src/routes/otw.test.ts` (tests).
+Status: steps 1 (server) and 2 (web OTW) built 2026-12-24, not deployed. The API
+must deploy before the web. Designed 2026-12-12, gaps settled 2026-12-24. Server:
+`apps/api/src/utils/otw-steps.ts` (steps), `journey-notes.ts` (what it needs from the cached legs),
+`apps/schemas/src/otw.ts` (shape), `apps/api/src/routes/otw.test.ts` (tests). Web:
+`apps/web/app/components/fare-sheet/steps.ts`, the only place that regroups steps.
 
 ## Why
 
@@ -117,7 +118,7 @@ Steps:
 | `ENTER` | moment | `station`, `exit?`, `tap?` |
 | `EXIT` | moment | `station`, `exit?`, `tap?` |
 | `TAP` | moment | `station`, `tap` (a gate with no building change) |
-| `BOARD` | moment | `station`, `line`, `headsign`, `at?`, `tripId?`, `platform?`, `hint?` (`SAME_PLATFORM`/`ORIGIN_SEAT`), `lastService?`, `carPosition?`, `carPositionFor?`, `carPositionWindows?` (as v1, see `best-car-position.md`) |
+| `BOARD` | moment | `station`, `line`, `headsign`, `at?`, `tripId?`, `platform?`, `hint?` (`SAME_PLATFORM`/`ORIGIN_SEAT`), `lastService?`, `carPosition?`, `carPositionFor?`, `carPositionWindows?` (see `best-car-position.md`; unlike v1, also sent with a time, to say a later train may need another car) |
 | `RIDE` | span | `line`, `operator`, `serviceLines?`, `headsign`, `stops`, `stopTimes?`, `distanceM`, `durationS?` (timed or TJ estimate) |
 | `STAY` | moment | `station`, `continuesAs` (`tripId`, `headsign`): stay aboard, the train renumbers |
 | `ALIGHT` | moment | `station`, `at?` |
@@ -313,8 +314,15 @@ totals, distances, stations ridden and clock times.
 
 ## Clients
 
-- **Web.** OTW fetches the new path (`journeyApiUrl`), journey cards render
-  `steps` directly. The `?j=` share key must stay stable across v1 and v2 for
+- **Web.** Every OTW surface fetches the new path (`tripApiUrl`), and journey cards
+  render `steps` directly. A change between stations is its steps listed in order,
+  with a mark on the rail for every gate and one for setting off on foot. The EXIT
+  right after a ride sits in that ride's card. The rail is solid grey inside a
+  station and dotted outside. The opening ENTER and closing
+  EXIT show only with a door or a fee; a bridge with no taps says nothing about
+  tapping. Walks show metres, or time when unmeasured; the time to change trains
+  sits with the first walk. After a rider picks another train, whatever only the
+  planned one knew is dropped (`retimeJourney`). The `?j=` share key must stay stable across v1 and v2 for
   the same route: every journey carries it as `key`, from the same function
   (`journeyKey` in `@commute/constants`).
 - **Android.** A new mapper from `steps` into the existing `TripPlan`
@@ -325,7 +333,7 @@ totals, distances, stations ridden and clock times.
 ## Migration
 
 1. Server: builder + endpoint + golden/invariant tests. Deployable alone. **Built 2026-12-24.**
-2. Web OTW on v2.
+2. Web OTW on v2. **Built 2026-12-24.**
 3. Android mapper on v2, ship.
 4. Delete `/_internal/trips` once web is moved and installed Android builds
    older than step 3 are negligible. v1-only fields then come off the shared

@@ -1,4 +1,4 @@
-import type { FareJourney, FareJourneyDeparture } from '@commute/schemas'
+import type { FareJourneyDeparture, OtwJourney } from '@commute/schemas'
 import { boardsAtOf } from 'utils/journey-key'
 import { liveDeparturesOf } from '~/components/fare-sheet/journeys'
 
@@ -19,17 +19,17 @@ import { liveDeparturesOf } from '~/components/fare-sheet/journeys'
  * read as rideable.
  */
 export interface UpcomingRow {
-  journey: FareJourney
+  journey: OtwJourney
   /** Live boardings, soonest first; `[0]` is the one the row leads with. Empty when untimed. */
   departures: FareJourneyDeparture[]
 }
 
-export function upcomingJourneys(journeys: readonly FareJourney[], now: number, limit: number): UpcomingRow[] {
+export function upcomingJourneys(journeys: readonly OtwJourney[], now: number, limit: number): UpcomingRow[] {
   const timed: UpcomingRow[] = []
   const untimed: UpcomingRow[] = []
   for (const journey of journeys) {
     // Done for the night: not a row, see resumeTimeOf.
-    if (journey.resumesAt) continue
+    if (journey.departures?.resumesAt) continue
     if (boardsAtOf(journey) === null) {
       untimed.push({ journey, departures: [] })
       continue
@@ -46,12 +46,11 @@ export function upcomingJourneys(journeys: readonly FareJourney[], now: number, 
  * earliest restart among the routes that have ended. Null when none says, in
  * which case the card shows "Udahan" alone.
  */
-export function resumeTimeOf(journeys: readonly FareJourney[]): string | null {
+export function resumeTimeOf(journeys: readonly OtwJourney[]): string | null {
   let earliest: string | null = null
   for (const journey of journeys) {
-    if (journey.resumesAt && (earliest === null || Date.parse(journey.resumesAt) < Date.parse(earliest))) {
-      earliest = journey.resumesAt
-    }
+    const resumesAt = journey.departures?.resumesAt
+    if (resumesAt && (earliest === null || Date.parse(resumesAt) < Date.parse(earliest))) earliest = resumesAt
   }
   return earliest
 }

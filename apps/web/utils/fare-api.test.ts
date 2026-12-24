@@ -23,7 +23,7 @@ describe('tripApiUrl', () => {
     const withNoCriteria = tripApiUrl('KCI-SUD', 'MRTJ-BLA')
     expect(withDefaults).toBe(withNoCriteria)
     expect(withDefaults).not.toContain('?')
-    expect(withDefaults).toContain('/_internal/trips/KCI-SUD/MRTJ-BLA')
+    expect(withDefaults).toContain('/_internal/otw/KCI-SUD/MRTJ-BLA')
   })
 
   it('appends a non-default payment method', () => {

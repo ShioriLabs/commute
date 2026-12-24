@@ -22,7 +22,7 @@ export const FARE_SWR_CONFIG = {
 // the URL is what keeps the /fare route and the map overlay sharing one cache
 // entry instead of quietly showing two different numbers.
 //
-// `/_internal/trips` rather than the public `/fares`: that one answers a single
+// `/_internal/otw` rather than the public `/fares`: that one answers a single
 // route for the OG card and the TransportForJakarta embed, and must not move.
 export function tripApiUrl(
   fromId: string | null | undefined,
@@ -32,7 +32,7 @@ export function tripApiUrl(
   if (!fromId || !toId || fromId === toId) return null
   const query = criteria ? fareQueryParams(criteria).toString() : ''
   return new URL(
-    `/_internal/trips/${fromId}/${toId}${query ? `?${query}` : ''}`,
+    `/_internal/otw/${fromId}/${toId}${query ? `?${query}` : ''}`,
     import.meta.env.VITE_API_BASE_URL
   ).href
 }

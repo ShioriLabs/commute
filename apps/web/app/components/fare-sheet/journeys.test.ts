@@ -1,19 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { FareJourney, Line } from '@commute/schemas'
+import type { Line, OtwJourney } from '@commute/schemas'
 import { JOURNEY_LABELS, JOURNEY_LABEL_DESCRIPTIONS } from './journey-labels'
-import { ENDPOINT_ROUNDEL_MAX, endpointRoundelLines, estimatedDurationOf, liveDeparturesOf, sortJourneyLabels } from './journeys'
-
-const journey = (over: Partial<FareJourney> = {}): FareJourney => ({
-  legs: [],
-  segments: [],
-  totalFare: 10500,
-  totalDistanceM: 27463,
-  transferCount: 2,
-  labels: [],
-  boardings: 3,
-  walkDistanceM: 460,
-  ...over
-})
+import { ENDPOINT_ROUNDEL_MAX, endpointRoundelLines, estimatedDurationOf, liveDeparturesOf, sortJourneyLabels, walkOnlyLength } from './journeys'
+import { otwJourney, station } from './steps.fixture'
 
 describe('sortJourneyLabels', () => {
   it('puts price first, whatever order the engine assigned', () => {
@@ -142,34 +131,13 @@ describe('endpointRoundelLines cap', () => {
 
 describe('liveDeparturesOf', () => {
   const at = (hhmm: string) => `2026-10-05T${hhmm}:00+07:00`
-  const timed = (departureAt?: string, extra: Partial<FareJourney> = {}): FareJourney => ({
-    legs: [{
-      type: 'RIDE',
-      line: 'KCI:C',
-      operator: 'KCI',
-      from: { id: 'KCI-CUK', name: 'Cakung' },
-      to: { id: 'KCI-SUD', name: 'Sudirman' },
-      stationCount: 2,
-      stops: [],
-      headsign: null,
-      distanceM: 20000,
-      ...(departureAt ? { departureAt } : {})
-    }],
-    segments: [],
-    totalFare: 3000,
-    totalDistanceM: 20000,
-    transferCount: 0,
-    labels: [],
-    boardings: 1,
-    walkDistanceM: 0,
-    ...extra
-  })
+  const timed = (departureAt?: string, extra: Partial<OtwJourney> = {}) => otwJourney([{ at: departureAt }], extra)
   const now = Date.parse(at('08:00'))
 
   it('leads with the card\'s own train, then the ones riding along', () => {
     const journey = timed(at('08:11'), {
       arrivalAt: at('08:56'),
-      moreDepartures: [{ departureAt: at('08:22'), arrivalAt: at('09:07') }, { departureAt: at('08:33') }]
+      departures: { byBoard: [], more: [{ departureAt: at('08:22'), arrivalAt: at('09:07') }, { departureAt: at('08:33') }] }
     })
     expect(liveDeparturesOf(journey, now)).toEqual([
       { departureAt: at('08:11'), arrivalAt: at('08:56') },
@@ -180,7 +148,7 @@ describe('liveDeparturesOf', () => {
 
   // A body held for a whole slot: the card's own train has gone, the next has not.
   it('drops the trains that have already left', () => {
-    const journey = timed(at('07:55'), { moreDepartures: [{ departureAt: at('08:06') }] })
+    const journey = timed(at('07:55'), { departures: { byBoard: [], more: [{ departureAt: at('08:06') }] } })
     expect(liveDeparturesOf(journey, now).map(d => d.departureAt)).toEqual([at('08:06')])
   })
 
@@ -188,23 +156,34 @@ describe('liveDeparturesOf', () => {
     expect(liveDeparturesOf(timed(), now)).toEqual([])
   })
 
-  it('reads a body cached before more departures existed', () => {
+  it('leads with its own train alone when nothing rides along', () => {
     expect(liveDeparturesOf(timed(at('08:11')), now)).toEqual([{ departureAt: at('08:11') }])
   })
 })
 
 describe('estimatedDurationOf', () => {
   it('prints an estimated bus journey with its ± mark', () => {
-    expect(estimatedDurationOf(journey({ estimate: { durationS: 2700, fromS: 0, rideS: [1800] } }))).toBe('±45 mnt')
+    expect(estimatedDurationOf(otwJourney([{}], { estimate: { durationS: 2700, fromS: 0 } }))).toBe('±45 mnt')
   })
 
   // A train-then-bus card counts from boarding the train, like a timed card.
   it('counts from the first boarding when a timed ride opens the journey', () => {
-    expect(estimatedDurationOf(journey({ estimate: { durationS: 3000, fromS: 480, rideS: [null, 1200] } }))).toBe('±42 mnt')
+    expect(estimatedDurationOf(otwJourney([{}], { estimate: { durationS: 3000, fromS: 480 } }))).toBe('±42 mnt')
   })
 
   it('says nothing without an estimate, or with an impossible one', () => {
-    expect(estimatedDurationOf(journey())).toBeNull()
-    expect(estimatedDurationOf(journey({ estimate: { durationS: 300, fromS: 300, rideS: [] } }))).toBeNull()
+    expect(estimatedDurationOf(otwJourney([{}]))).toBeNull()
+    expect(estimatedDurationOf(otwJourney([{}], { estimate: { durationS: 300, fromS: 300 } }))).toBeNull()
+  })
+})
+
+describe('walkOnlyLength', () => {
+  const walk = (distanceM: number) => ({ type: 'WALK' as const, from: station('KCI-SUD'), to: station('MRTJ-DKA'), distanceM, durationS: 150 })
+  it('gives the metres, or the time where the distance is not measured', () => {
+    expect(walkOnlyLength(otwJourney([[walk(90)]]))).toBe('90 m')
+    expect(walkOnlyLength(otwJourney([[walk(0)]]))).toBe('±3 mnt')
+  })
+  it('is null once there is something to ride', () => {
+    expect(walkOnlyLength(otwJourney([[walk(90)], {}]))).toBeNull()
   })
 })

@@ -77,7 +77,10 @@ export const OtwBoardStepSchema = v.object({
   lastService: ride.lastService,
   carPosition: ride.carPosition,
   carPositionFor: ride.carPositionFor,
-  carPositionWindows: ride.carPositionWindows
+  carPositionWindows: v.pipe(
+    ride.carPositionWindows,
+    v.description('Posisi gerbong yang berubah tergantung jam tiba, misalnya karena arah eskalator diganti. Kalau ada, `carPosition` cuma berlaku buat kereta di langkah ini, bukan buat pilihan lain di `departures`.')
+  )
 })
 
 export const OtwRideStepSchema = v.object({

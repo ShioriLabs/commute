@@ -1,4 +1,4 @@
-import type { TripResult } from '@commute/schemas'
+import type { OtwResult } from '@commute/schemas'
 import type { StandardResponse } from '@schema/response'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useSWR from 'swr'
@@ -91,7 +91,7 @@ export interface FareQuery {
   pickableStations: PickableStation[]
   criteria: FareCriteria
   setCriteria: (criteria: FareCriteria) => void
-  fare: StandardResponse<TripResult> | undefined
+  fare: StandardResponse<OtwResult> | undefined
   error: unknown
   isLoading: boolean
 }
@@ -324,7 +324,7 @@ export function useFareQuery({
   const keyToId = controlled ? controlledPair?.toId ?? null : destination?.id ?? null
   const fareUrl = criteriaReady ? tripApiUrl(keyFromId, keyToId, criteria) : null
   const { data: fare, error, isLoading }
-    = useSWR<StandardResponse<TripResult>>(fareUrl, fetcher, FARE_SWR_CONFIG)
+    = useSWR<StandardResponse<OtwResult>>(fareUrl, fetcher, FARE_SWR_CONFIG)
 
   // A pair becomes a recent once it has actually answered, not on every pick:
   // a half-made selection or a failed lookup is not a trip worth offering back.

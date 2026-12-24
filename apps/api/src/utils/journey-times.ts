@@ -567,7 +567,9 @@ export function withCarPositions(journey: FareJourney): FareJourney {
       if (leg.type !== 'RIDE' || !leg.carPositionWindows || !leg.arrivalAt) return leg
       const { carPositionWindows, carPositionFor, ...rest } = leg
       const mask = carPositionAt(carPositionWindows, new Date(leg.arrivalAt))
-      return isUsefulMask(mask) ? { ...rest, carPosition: mask, ...(carPositionFor === undefined ? {} : { carPositionFor }) } : rest
+      // /otw keeps the windows: a later train the rider picks may land in another one.
+      const windows = (leg as NotedRideLeg).segment === undefined ? {} : { carPositionWindows }
+      return isUsefulMask(mask) ? { ...rest, ...windows, carPosition: mask, ...(carPositionFor === undefined ? {} : { carPositionFor }) } : rest
     })
   }
 }
