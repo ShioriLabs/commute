@@ -32,6 +32,8 @@ import io.ktor.http.isSuccess
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
@@ -76,23 +78,52 @@ class MapRepositoryImpl internal constructor(
         val labels = queries.observe(labelsQuery).first().data
         val lines = queries.observe(linesQuery).first().data
         val corridors = queries.observe(corridorsQuery).first().data
+        val data = resolved(manifest, points, labels, lines, corridors)
+        withContext(io) { storage.keepOnlyBuild(data.manifest.build) }
+        data
+    }.mapLeft(Throwable::toFailure)
+
+    /**
+     * The map from these deployed copies, resolved once for as long as they're the ones held: home's
+     * card asks twice at once (its frame and the skeleton), and the map again as it opens.
+     */
+    private suspend fun resolved(
+        manifest: MapManifest?,
+        points: MapPoints?,
+        labels: MapPoints?,
+        lines: MapLines?,
+        corridors: MapCorridors?,
+    ): MapData = resolving.withLock {
+        val deployed = listOf(manifest, points, labels, lines, corridors)
+        // The same instances, not equal ones: comparing the copies would cost what this saves.
+        last?.takeIf { held -> held.deployed.indices.all { held.deployed[it] === deployed[it] } }?.let { return it.data }
         val data = withContext(io) {
             resolveMapData(
                 deployedManifest = manifest,
                 deployedPoints = points,
                 deployedLabels = labels,
-                bundledManifest = json.decodeFromString(MapManifest.serializer(), storage.bundled(MANIFEST)),
-                bundledPoints = json.decodeFromString(MapPoints.serializer(), storage.bundled(POINTS)),
-                bundledLabels = json.decodeFromString(MapPoints.serializer(), storage.bundled(LABELS)),
+                bundledManifest = { bundled(MANIFEST, MapManifest.serializer()) },
+                bundledPoints = { bundled(POINTS, MapPoints.serializer()) },
+                bundledLabels = { bundled(LABELS, MapPoints.serializer()) },
                 deployedLines = lines,
-                bundledLines = json.decodeFromString(MapLines.serializer(), storage.bundled(LINES)),
+                bundledLines = { bundled(LINES, MapLines.serializer()) },
                 deployedCorridors = corridors,
-                bundledCorridors = json.decodeFromString(MapCorridors.serializer(), storage.bundled(CORRIDORS)),
+                bundledCorridors = { bundled(CORRIDORS, MapCorridors.serializer()) },
             )
         }
-        withContext(io) { storage.keepOnlyBuild(data.manifest.build) }
+        last = Resolved(deployed, data)
         data
-    }.mapLeft(Throwable::toFailure)
+    }
+
+    private fun <T> bundled(name: String, serializer: KSerializer<T>): T = json.decodeFromString(serializer, storage.bundled(name))
+
+    /** The map last resolved, and the deployed copies it came from. */
+    private class Resolved(val deployed: List<Any?>, val data: MapData)
+
+    private val resolving = Mutex()
+
+    /** Guarded by [resolving]. */
+    private var last: Resolved? = null
 
     override suspend fun tile(manifest: MapManifest, request: TileRequest): Either<Failure, ByteArray> =
         cached(manifest, "tile-${request.tile.row}-${request.tile.col}@${tierLabel(request.tier)}x.webp")

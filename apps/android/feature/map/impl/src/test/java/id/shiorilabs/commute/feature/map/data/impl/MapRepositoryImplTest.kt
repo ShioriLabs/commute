@@ -13,12 +13,15 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Test
 import java.time.Clock
 import java.time.Instant
@@ -38,12 +41,18 @@ class MapRepositoryImplTest {
         val tiles = mutableMapOf<String, ByteArray>()
         var keptBuild: String? = null
 
-        override fun bundled(name: String): String = when (name) {
-            "manifest.json" -> manifest("2026-08c", "bundled")
-            "points.json" -> points("2026-08c", "KCI-BUNDLED")
-            "map-lines.json" -> """{"version":"2026-08c","lines":[]}"""
-            "map-corridors.json" -> """{"version":"2026-08c","corridors":[]}"""
-            else -> """{"version":"2026-08c","points":[]}"""
+        /** The bundled files read, in order. */
+        val read = mutableListOf<String>()
+
+        override fun bundled(name: String): String {
+            read += name
+            return when (name) {
+                "manifest.json" -> manifest("2026-08c", "bundled")
+                "points.json" -> points("2026-08c", "KCI-BUNDLED")
+                "map-lines.json" -> """{"version":"2026-08c","lines":[]}"""
+                "map-corridors.json" -> """{"version":"2026-08c","corridors":[]}"""
+                else -> """{"version":"2026-08c","points":[]}"""
+            }
         }
 
         override fun readTile(build: String, name: String): ByteArray? = tiles["$build/$name"]
@@ -98,6 +107,28 @@ class MapRepositoryImplTest {
         assertEquals("deployed", next.manifest.build)
         assertEquals("KCI-DEPLOYED", next.points.single().id)
         assertEquals("deployed", storage.keptBuild)
+    }
+
+    @Test
+    fun `a bundled copy is read only where no deployed one will do`() = runTest {
+        served["manifest.json"] = manifest("2026-09", "deployed")
+        served["points.json"] = points("2026-09", "KCI-DEPLOYED")
+        val repository = repository()
+        repository.mapData()
+        advanceUntilIdle()
+        storage.read.clear()
+
+        repository.mapData()
+        assertEquals(setOf("label-points.json", "map-lines.json", "map-corridors.json"), storage.read.toSet())
+    }
+
+    @Test
+    fun `callers at once share one reading of the bundled map`() = runTest {
+        val repository = repository()
+        val (one, other) = listOf(async { repository.mapData() }, async { repository.mapData() }).awaitAll()
+
+        assertSame(one.getOrNull()!!, other.getOrNull()!!)
+        assertEquals(storage.read.distinct(), storage.read)
     }
 
     @Test
