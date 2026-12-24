@@ -43,6 +43,7 @@ import id.shiorilabs.commute.core.constants.lineDirectionsAt
 import id.shiorilabs.commute.core.ui.components.CommuteCard
 import id.shiorilabs.commute.core.ui.ext.Foreground
 import id.shiorilabs.commute.core.ui.ext.arrowAura
+import id.shiorilabs.commute.core.ui.ext.textScaled
 import id.shiorilabs.commute.core.ui.ext.foreground
 import id.shiorilabs.commute.core.ui.ext.lineColorOf
 import id.shiorilabs.commute.core.ui.ext.themedTint
@@ -309,7 +310,7 @@ private fun CompactDepartureRow(
                 Icon(
                     imageVector = CommuteIcons.ArrowCircleRight,
                     contentDescription = null,
-                    modifier = Modifier.size(if (large) 20.dp else 16.dp).arrowAura(),
+                    modifier = Modifier.size((if (large) 20.dp else 16.dp).textScaled()).arrowAura(),
                     tint = lineColor,
                 )
             }

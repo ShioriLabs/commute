@@ -59,6 +59,7 @@ import id.shiorilabs.commute.core.ui.components.LineRoundel
 import id.shiorilabs.commute.core.ui.components.RoundelSize
 import id.shiorilabs.commute.core.ui.components.SkeletonBlock
 import id.shiorilabs.commute.core.ui.ext.arrowAura
+import id.shiorilabs.commute.core.ui.ext.textScaled
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 import id.shiorilabs.commute.core.ui.theme.PageGround
@@ -279,7 +280,7 @@ private fun SavedRouteRowItem(
                 Icon(
                     imageVector = CommuteIcons.ArrowCircleRight,
                     contentDescription = null,
-                    modifier = Modifier.size(20.dp).arrowAura(),
+                    modifier = Modifier.size(20.dp.textScaled()).arrowAura(),
                     tint = RouteArrow,
                 )
                 Text(text = toName, style = NameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -89,6 +89,7 @@ import id.shiorilabs.commute.core.ui.components.TitleSkeletonShape
 import id.shiorilabs.commute.core.ui.components.rememberPageHeaderState
 import id.shiorilabs.commute.core.ui.ext.Foreground
 import id.shiorilabs.commute.core.ui.ext.arrowAura
+import id.shiorilabs.commute.core.ui.ext.textScaled
 import id.shiorilabs.commute.core.ui.ext.foreground
 import id.shiorilabs.commute.core.ui.ext.lineColorOf
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
@@ -500,11 +501,11 @@ private fun PanelHeader(group: GridDirection) {
                 verticalAlignment = Alignment.Top,
             ) {
                 // h-lh keeps the arrow on the first line when the name wraps.
-                Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.height(24.dp.textScaled()), contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = CommuteIcons.ArrowCircleRight,
                         contentDescription = null,
-                        modifier = Modifier.size(20.dp).arrowAura(),
+                        modifier = Modifier.size(20.dp.textScaled()).arrowAura(),
                         tint = lineColor,
                     )
                 }

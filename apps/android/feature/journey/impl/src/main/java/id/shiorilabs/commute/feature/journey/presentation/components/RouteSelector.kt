@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.zIndex
 import id.shiorilabs.commute.core.ui.ext.arrowAura
+import id.shiorilabs.commute.core.ui.ext.textScaled
 import id.shiorilabs.commute.core.ui.ext.shadowSm
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.theme.PageGround
@@ -559,7 +560,7 @@ private fun FoldedSummary(
                     imageVector = CommuteIcons.ArrowCircleRight,
                     contentDescription = null,
                     modifier = Modifier
-                        .size(20.dp)
+                        .size(20.dp.textScaled())
                         .onGloballyPositioned { pieces.arrow = it.windowCentre() }
                         .graphicsLayer {
                             val d = pieces.mark - pieces.arrow

@@ -60,6 +60,7 @@ import id.shiorilabs.commute.core.ui.components.TimelineRow
 import id.shiorilabs.commute.core.ui.components.TimelineStopName
 import id.shiorilabs.commute.core.ui.components.TransferIcon
 import id.shiorilabs.commute.core.ui.ext.arrowAura
+import id.shiorilabs.commute.core.ui.ext.textScaled
 import id.shiorilabs.commute.core.ui.ext.lineColorOf
 import id.shiorilabs.commute.core.ui.ext.themedTint
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
@@ -282,11 +283,11 @@ private fun Toward(name: String, spoken: String, tint: Color, aura: Boolean = fa
             .clearAndSetSemantics { contentDescription = spoken },
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Box(Modifier.height(20.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.height(20.dp.textScaled()), contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = CommuteIcons.ArrowCircleRight,
                 contentDescription = null,
-                modifier = Modifier.size(16.dp).then(if (aura) Modifier.arrowAura() else Modifier),
+                modifier = Modifier.size(16.dp.textScaled()).then(if (aura) Modifier.arrowAura() else Modifier),
                 tint = tint,
             )
         }
@@ -532,7 +533,7 @@ private fun DestinationStep(name: String, rail: Color?, modifier: Modifier = Mod
             topDotted = rail == null,
             node = {
                 StepMark(Color.White) {
-                    Icon(CommuteIcons.Location, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                    Icon(CommuteIcons.Location, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
                 }
             },
         ) {

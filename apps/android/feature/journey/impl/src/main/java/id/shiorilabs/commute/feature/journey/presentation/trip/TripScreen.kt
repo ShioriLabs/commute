@@ -4,6 +4,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineBreak
 import id.shiorilabs.commute.core.ui.ext.arrowAura
+import id.shiorilabs.commute.core.ui.ext.textScaled
 import id.shiorilabs.commute.core.ui.ext.parseHexColor
 import id.shiorilabs.commute.feature.journey.domain.LINE_COLOR_FALLBACK
 import id.shiorilabs.commute.feature.journey.domain.rides
@@ -321,7 +322,13 @@ private fun TripHeader(innerPadding: PaddingValues, state: TripUiState, onClose:
 }
 
 /** `text-2xl leading-tight font-bold`, the Cek Tarif title's size. */
-private val RouteTitleStyle = TextStyle(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, lineBreak = LineBreak.Heading)
+private val RouteTitleStyle: TextStyle
+    @Composable get() = MaterialTheme.typography.headlineSmall.copy(
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
+        fontWeight = FontWeight.Bold,
+        lineBreak = LineBreak.Heading,
+    )
 
 /** The journey's two ends, origin over the destination behind an arrow; names wrap, never truncate. */
 @Composable
@@ -340,8 +347,8 @@ private fun RouteTitle(journey: Journey, lines: Map<String, LineInfo>) {
         Text(text = from, style = RouteTitleStyle, color = MaterialTheme.colorScheme.onBackground)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // The arrow centred on the name's first line.
-            Box(modifier = Modifier.height(30.dp), contentAlignment = Alignment.Center) {
-                Icon(imageVector = CommuteIcons.ArrowCircleRight, contentDescription = null, modifier = Modifier.size(24.dp).arrowAura(), tint = accent)
+            Box(modifier = Modifier.height(30.dp.textScaled()), contentAlignment = Alignment.Center) {
+                Icon(imageVector = CommuteIcons.ArrowCircleRight, contentDescription = null, modifier = Modifier.size(24.dp.textScaled()).arrowAura(), tint = accent)
             }
             Text(text = to, style = RouteTitleStyle, color = MaterialTheme.colorScheme.onBackground)
         }

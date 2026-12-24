@@ -67,6 +67,7 @@ import id.shiorilabs.commute.core.ui.components.RoundelSize
 import id.shiorilabs.commute.core.ui.components.TransferIcon
 import id.shiorilabs.commute.core.ui.ext.Foreground
 import id.shiorilabs.commute.core.ui.ext.arrowAura
+import id.shiorilabs.commute.core.ui.ext.textScaled
 import id.shiorilabs.commute.core.ui.ext.foreground
 import id.shiorilabs.commute.core.ui.ext.parseHexColor
 import id.shiorilabs.commute.core.ui.ext.shadowMd
@@ -460,7 +461,7 @@ private fun DepartureTile(
                 horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(CommuteIcons.ArrowCircleRight, contentDescription = null, modifier = Modifier.size(12.dp), tint = ink)
+                Icon(CommuteIcons.ArrowCircleRight, contentDescription = null, modifier = Modifier.size(12.dp.textScaled()), tint = ink)
                 Text(
                     text = elsewhere?.let(::shortStationName) ?: "—",
                     fontSize = 10.sp,
@@ -556,8 +557,8 @@ private fun Toward(name: String) {
             .semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Box(Modifier.height(20.dp), contentAlignment = Alignment.Center) {
-            Icon(CommuteIcons.ArrowCircleRight, contentDescription = spoken, modifier = Modifier.size(16.dp), tint = Slate900)
+        Box(Modifier.height(20.dp.textScaled()), contentAlignment = Alignment.Center) {
+            Icon(CommuteIcons.ArrowCircleRight, contentDescription = spoken, modifier = Modifier.size(16.dp.textScaled()), tint = Slate900)
         }
         Text(name, style = Small, fontWeight = FontWeight.SemiBold, color = Slate900)
     }
@@ -662,7 +663,7 @@ private fun RideCard(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(CommuteIcons.ArrowCircleRight, contentDescription = arah, modifier = Modifier.size(16.dp).arrowAura(), tint = color)
+                        Icon(CommuteIcons.ArrowCircleRight, contentDescription = arah, modifier = Modifier.size(16.dp.textScaled()).arrowAura(), tint = color)
                         Text(
                             text = if (directions.isNotEmpty()) joinLabels(directions) else leg.to.name,
                             style = Small,
@@ -1030,7 +1031,7 @@ internal fun JourneyCards(
                         .align(Alignment.CenterStart)
                         .offset(x = RailCentre - StepNode / 2),
                 ) {
-                    Icon(CommuteIcons.Location, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                    Icon(CommuteIcons.Location, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
                 }
             }
         }

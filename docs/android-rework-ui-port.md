@@ -318,6 +318,9 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
     (OTW!, map, share, then the pin, apart once saved). Its header, on the
     user's call (2026-12-20), puts the route as the title: back, the pair's
     names at the page-title size with the first ride's arrow, close.
+  - Arrows set in text follow the font scale (`Dp.textScaled()`), as the web's
+    rem sizes do; in plain dp they outgrew small text. The destination pin is
+    16 dp in its 24 dp node, not the web's 20, which crowded it (2026-12-24).
   - 19 strings the old screens used removed.
   - Checked side by side at 412 px, light and dark: folded and unfolded
     pair, options list, trip detail, settings sheet, departure sheet, picker

@@ -19,6 +19,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.shiorilabs.commute.core.ui.ext.arrowAura
+import id.shiorilabs.commute.core.ui.ext.textScaled
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 
@@ -42,8 +43,8 @@ fun FoldedPairNames(from: String, to: String, accent: Color, modifier: Modifier 
         Text(text = from, style = PairNameStyle, color = MaterialTheme.colorScheme.onBackground)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             // `h-lh`: the arrow centred on the name's first line.
-            Box(modifier = Modifier.height(22.dp), contentAlignment = Alignment.Center) {
-                Icon(imageVector = CommuteIcons.ArrowCircleRight, contentDescription = null, modifier = Modifier.size(20.dp).arrowAura(), tint = accent)
+            Box(modifier = Modifier.height(22.dp.textScaled()), contentAlignment = Alignment.Center) {
+                Icon(imageVector = CommuteIcons.ArrowCircleRight, contentDescription = null, modifier = Modifier.size(20.dp.textScaled()).arrowAura(), tint = accent)
             }
             Text(text = to, style = PairNameStyle, color = MaterialTheme.colorScheme.onBackground)
         }
