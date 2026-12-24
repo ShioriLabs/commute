@@ -50,6 +50,9 @@ class JourneyScreenshotTest(private val look: ThemeLook, private val fontScale: 
     @Test
     fun onFoot() = draw(onFoot)
 
+    @Test
+    fun paidCorridor() = draw(paidCorridor)
+
     private fun draw(journey: Journey) = paparazzi.snapshot {
         CommuteTheme(look) {
             Column(Modifier.fillMaxWidth().background(PageGround).padding(16.dp)) {
@@ -122,6 +125,12 @@ class JourneyScreenshotTest(private val look: ThemeLook, private val fontScale: 
 
         private val onFoot = journey(
             JourneyLeg.Transfer(JourneyStop("MRTJ-DKA", "Dukuh Atas BNI"), sudirman, 90, fare = null, corridorLabel = null, fromExit = "D"),
+        )
+
+        /** Through Sudirman's gates, the fee after the corridor's name. */
+        private val paidCorridor = journey(
+            ride("LRTJBDB:BK", JourneyStop("LRTJBDB-RAS", "Rasuna Said"), dukuhAtas, 0, 6, "Dukuh Atas Bank Syariah Indonesia"),
+            JourneyLeg.Transfer(dukuhAtas, JourneyStop("MRTJ-DKA", "Dukuh Atas BNI"), 540, fare = 1, corridorLabel = "Transit berbayar via Peron Sudirman"),
         )
 
         private fun journey(vararg legs: JourneyLeg) = Journey(

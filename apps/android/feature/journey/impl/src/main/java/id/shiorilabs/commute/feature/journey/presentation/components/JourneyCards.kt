@@ -57,10 +57,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
@@ -1014,15 +1017,16 @@ private fun CorridorCard(leg: JourneyLeg.Transfer, corridor: String, fare: Int, 
                 }
             },
         ) {
-            Row(
-                modifier = Modifier.heightIn(min = StepNode),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(corridor, modifier = Modifier.weight(1f, fill = false), style = Small, fontWeight = FontWeight.Bold, color = Rose700)
+            Box(Modifier.heightIn(min = StepNode), contentAlignment = Alignment.CenterStart) {
+                val charged = stringResource(R.string.journey_corridor_fare, formatRupiah(fare))
                 Text(
-                    text = stringResource(R.string.journey_corridor_fare, formatRupiah(fare)),
-                    style = Small.merge(fontFeatureSettings = TABULAR),
+                    // One run of text, so the fare wraps along with a long name.
+                    text = buildAnnotatedString {
+                        append(corridor)
+                        append(' ')
+                        withStyle(SpanStyle(fontFeatureSettings = TABULAR)) { append(charged) }
+                    },
+                    style = Small,
                     fontWeight = FontWeight.Bold,
                     color = Rose700,
                 )
