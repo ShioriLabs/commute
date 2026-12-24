@@ -146,9 +146,11 @@ fun CommuteTheme(
 ) {
     val dark = look != ThemeLook.Light
     val view = LocalView.current
-    if (!view.isInEditMode) {
+    // No activity in a preview or a screenshot test, so no system bars to colour.
+    val activity = view.context as? Activity
+    if (activity != null) {
         SideEffect {
-            val window = (view.context as Activity).window
+            val window = activity.window
             val insetsController = WindowCompat.getInsetsController(window, view)
 
             insetsController.isAppearanceLightStatusBars = !dark

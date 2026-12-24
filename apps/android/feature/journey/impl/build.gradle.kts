@@ -2,6 +2,8 @@ plugins {
     alias(libs.plugins.commute.android.library.compose)
     // JourneyModule (@Binds), JourneyNavModule (@IntoSet) + @HiltViewModel → Hilt + KSP.
     alias(libs.plugins.commute.android.hilt)
+    // *ScreenshotTest: `recordPaparazziDebug` draws them into src/test/snapshots.
+    alias(libs.plugins.paparazzi)
 }
 
 android {

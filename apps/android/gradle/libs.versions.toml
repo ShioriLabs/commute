@@ -4,8 +4,12 @@ sentry = "8.59.0"
 sentryGradle = "6.23.0"
 # Build tools
 agp = "9.3.3"
+# The Android tools libraries AGP is built with: always agp's version plus 23 majors
+androidTools = "32.3.3"
 kotlin = "2.4.10"
 ksp = "2.3.6"
+# Paparazzi — screenshots of composables with no emulator
+paparazzi = "2.0.0-alpha06"
 # KotlinX
 coroutines = "1.11.0"
 coroutinesTest = "1.11.0"
@@ -150,5 +154,6 @@ kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+paparazzi = { id = "app.cash.paparazzi", version.ref = "paparazzi" }
 # Uploads R8 mappings so Sentry shows release crashes deobfuscated.
 sentry-android = { id = "io.sentry.android.gradle", version.ref = "sentryGradle" }

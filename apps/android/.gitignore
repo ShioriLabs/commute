@@ -31,6 +31,9 @@ commute-release.keystore
 *.aab
 /app/production/
 
+# Paparazzi screenshots, drawn to be looked at rather than compared against
+**/src/test/snapshots/
+
 # Heap dump
 *.hprof
 /.idea/
