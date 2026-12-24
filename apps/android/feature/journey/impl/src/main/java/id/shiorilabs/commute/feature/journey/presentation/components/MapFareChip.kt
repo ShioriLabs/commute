@@ -73,7 +73,9 @@ import id.shiorilabs.commute.feature.journey.domain.LINE_COLOR_FALLBACK
 import id.shiorilabs.commute.feature.journey.domain.estimatedDurationOf
 import id.shiorilabs.commute.feature.journey.domain.formatDuration
 import id.shiorilabs.commute.feature.journey.domain.formatRupiah
+import id.shiorilabs.commute.feature.journey.domain.isOnFoot
 import id.shiorilabs.commute.feature.journey.domain.rides
+import id.shiorilabs.commute.feature.journey.domain.walkOnlyLength
 import id.shiorilabs.commute.feature.station.domain.LineInfo
 import java.time.Duration
 import java.time.Instant
@@ -119,7 +121,7 @@ internal fun MapFareChipBody(
     val minutesAway = boardsAt?.let { Math.floorDiv(Duration.between(now, it).toMillis(), 60_000L) }
     val live = minutesAway != null && minutesAway < LIVE_MINUTES
     val lead = when {
-        boardsAt == null -> stringResource(R.string.journey_option_untimed)
+        boardsAt == null -> journey?.let(::walkOnlyLength) ?: stringResource(R.string.journey_option_untimed)
         minutesAway!! <= 0 -> stringResource(R.string.journey_option_now)
         live -> stringResource(R.string.journey_option_minutes_away, minutesAway.toInt())
         else -> formatClock(boardsAt)
@@ -128,6 +130,7 @@ internal fun MapFareChipBody(
     val duration = journey?.let {
         if (boardsAt != null && arrivalAt != null) formatDuration(boardsAt, arrivalAt).ifEmpty { null } else estimatedDurationOf(it)
     }
+    val detail = duration ?: if (journey?.isOnFoot == true) stringResource(R.string.journey_option_on_foot) else null
     val unavailable = hasError || (!isLoading && journey?.totalFare == null)
     val scrim = remember(tints, accentHex) { lineScrim(tints.ifEmpty { listOf(accentHex) }) }
     val small = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp, fontFeatureSettings = TABULAR)
@@ -233,8 +236,8 @@ internal fun MapFareChipBody(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }
-                            } else if (duration != null) {
-                                Text(duration, style = small, fontWeight = FontWeight.SemiBold, color = Slate600, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            } else if (detail != null) {
+                                Text(detail, style = small, fontWeight = FontWeight.SemiBold, color = Slate600, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                         if (journey != null) {

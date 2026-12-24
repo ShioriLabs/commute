@@ -321,6 +321,11 @@ the web's literal behaviour where possible; otherwise Android stays as it is.
   - Arrows set in text follow the font scale (`Dp.textScaled()`), as the web's
     rem sizes do; in plain dp they outgrew small text. The destination pin is
     16 dp in its 24 dp node, not the web's 20, which crowded it (2026-12-24).
+  - Synced with the web's OTW of 2026-12-24: the best car position
+    (`CarPositionHint.kt`, `CarPosition.kt`), a mark on the rail for every
+    door, the way out on the ride's own card, the rail solid grey inside a
+    station and dotted outside, nodes level with a name's first line, and
+    "Jalan kaki aja" for a journey with nothing to ride. See #84.
   - 19 strings the old screens used removed.
   - Checked side by side at 412 px, light and dark: folded and unfolded
     pair, options list, trip detail, settings sheet, departure sheet, picker
@@ -734,3 +739,14 @@ decision here.
     frame (120 fps on the S23) while one is on screen. Only the chevrons'
     layer alpha changes, with no recomposition; stopping the pulse would
     drift from the web.
+84. **OTW still reads `/trips` (2026-12-24).** The web reads
+    `/_internal/otw`, which isn't deployed yet; Android moves once it is
+    (step 3 of `trip-events.md`). Until then:
+    - A door reads "Keluar lewat" / "Masuk lewat", never "Tap keluar" /
+      "Tap masuk", as `/trips` doesn't say where the rider taps. A gate with
+      no door on record is left out.
+    - The paid Dukuh Atas corridor stays one ticket step, not its separate
+      gates and walks.
+    - Changing platforms over a concourse (Manggarai, Jatinegara) isn't said.
+    - The doors whose best car depends on the hour are listed by hand
+      (`HOURLY_CAR_POSITIONS`).

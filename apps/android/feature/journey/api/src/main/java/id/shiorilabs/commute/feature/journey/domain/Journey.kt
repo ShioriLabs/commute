@@ -143,6 +143,10 @@ sealed interface JourneyLeg {
         val continuesAs: JourneyStop? = null,
         /** Why a same-line change is made here: the second ride only. */
         val changeHint: ChangeHint? = null,
+        /** The thirds of the train to board for a short way at [to]: 1 front, 2 middle, 4 back, added up. */
+        val carPosition: Int? = null,
+        /** What [carPosition] is close to: a door (`LRTJBDB-SET:A`) or a change (`transfer:B`). */
+        val carPositionFor: String? = null,
     ) : JourneyLeg
 
     data class Transfer(

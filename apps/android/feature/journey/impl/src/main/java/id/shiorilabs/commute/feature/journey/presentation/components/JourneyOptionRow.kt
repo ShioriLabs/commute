@@ -54,8 +54,10 @@ import id.shiorilabs.commute.feature.journey.domain.estimatedDurationOf
 import id.shiorilabs.commute.feature.journey.domain.formatDuration
 import id.shiorilabs.commute.feature.journey.domain.formatRupiah
 import id.shiorilabs.commute.feature.journey.domain.isLastTrain
+import id.shiorilabs.commute.feature.journey.domain.isOnFoot
 import id.shiorilabs.commute.feature.journey.domain.rides
 import id.shiorilabs.commute.feature.journey.domain.sortJourneyLabels
+import id.shiorilabs.commute.feature.journey.domain.walkOnlyLength
 import id.shiorilabs.commute.feature.station.domain.LineInfo
 import java.time.Duration
 import java.time.Instant
@@ -117,7 +119,7 @@ internal fun JourneyOptionRow(
     val minutesAway = boardsAt?.let { Math.floorDiv(Duration.between(now, it).toMillis(), 60_000L) }
     val live = minutesAway != null && minutesAway < LIVE_MINUTES
     val lead = when {
-        boardsAt == null -> duration ?: stringResource(R.string.journey_option_untimed)
+        boardsAt == null -> duration ?: walkOnlyLength(journey) ?: stringResource(R.string.journey_option_untimed)
         minutesAway!! <= 0 -> stringResource(R.string.journey_option_now)
         live -> stringResource(R.string.journey_option_minutes_away, minutesAway.toInt())
         else -> formatClock(boardsAt)
@@ -170,6 +172,8 @@ internal fun JourneyOptionRow(
                         val text = if (boardsAt != null) {
                             // The lead is already the clock: say when it lands instead.
                             listOfNotNull(arrivalAt?.let { stringResource(R.string.journey_option_arrives, formatClock(it)) }, duration).joinToString(" · ")
+                        } else if (journey.isOnFoot) {
+                            stringResource(R.string.journey_option_on_foot)
                         } else if (duration != null) {
                             stringResource(R.string.journey_option_untimed_bus_estimate)
                         } else {

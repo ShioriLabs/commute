@@ -31,6 +31,15 @@ val Journey.rides: List<JourneyLeg.Ride> get() = legs.filterIsInstance<JourneyLe
 /** The first timed ride's departure: when the rider actually boards. */
 val Journey.boardsAt: Instant? get() = rides.firstNotNullOfOrNull { it.departureAt }
 
+/** Nothing to ride: the whole journey is a walk. */
+val Journey.isOnFoot: Boolean get() = legs.isNotEmpty() && legs.all { it is JourneyLeg.Transfer }
+
+/** How far a journey with nothing to ride is (`90 m`); `null` when it has a ride, or a walk nobody measured. */
+fun walkOnlyLength(journey: Journey): String? {
+    if (!journey.isOnFoot || journey.legs.any { it.distanceM <= 0 }) return null
+    return "${journey.legs.sumOf { it.distanceM }} m"
+}
+
 /** Whether any ride is the day's last service. */
 val Journey.isLastTrain: Boolean get() = rides.any { it.lastService }
 

@@ -84,6 +84,8 @@ private fun FareRideLeg.toRide(): JourneyLeg.Ride = JourneyLeg.Ride(
     crossingVia = CrossingVia.entries.firstOrNull { it.name == crossingVia },
     continuesAs = continuesAs?.station?.toStop(),
     changeHint = ChangeHint.entries.firstOrNull { it.name == changeHint },
+    carPosition = carPosition,
+    carPositionFor = carPositionFor,
 )
 
 private fun FareLegDeparture.toDeparture(): LegDeparture? {

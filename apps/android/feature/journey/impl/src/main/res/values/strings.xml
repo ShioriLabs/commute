@@ -90,6 +90,7 @@
     <string name="journey_option_arrives_spoken">sampai</string>
     <string name="journey_option_untimed_bus_estimate">Bus tanpa jadwal, perkiraan</string>
     <string name="journey_option_untimed_bus">Bus tanpa jadwal</string>
+    <string name="journey_option_on_foot">Jalan kaki aja</string>
     <string name="journey_option_from">dari %1$s</string>
     <string name="journey_option_direct">Langsung</string>
     <string name="journey_option_changes">%1$d× pindah</string>
@@ -121,8 +122,14 @@
     <string name="journey_board_any_bus">Naik salah satu bus</string>
     <string name="journey_change_train">Pindah kereta</string>
     <string name="journey_change_bus">Pindah bus</string>
-    <!-- Under a walk whose far side is a level crossing that will be shut for a train: go round by the concourse -->
-    <string name="journey_transfer_via_concourse">Perlintasan ditutup, lewat atas</string>
+    <!-- Across a station's tracks to the platform, over the level crossing or, while it is shut for a train, by the concourse; %1$s is the platform code -->
+    <string name="journey_cross_tracks">Nyebrang rel</string>
+    <string name="journey_cross_tracks_to">Nyebrang rel ke Peron %1$s</string>
+    <string name="journey_cross_above">Lewat atas</string>
+    <string name="journey_cross_above_to">Lewat atas ke Peron %1$s</string>
+    <string name="journey_crossing_shut">Perlintasan ditutup</string>
+    <!-- Before the time there is to change trains -->
+    <string name="journey_change_time">Waktu pindah</string>
     <!-- %1$d is metres walked -->
     <string name="journey_walk">Jalan kaki ±%1$d m</string>
     <!-- %1$s is a paid corridor's fare, after its name -->
@@ -217,9 +224,26 @@
     <string name="journey_alight_at">Turun di %1$s</string>
     <!-- %1$d is metres -->
     <string name="journey_walk_metres">Jalan %1$d m</string>
+    <!-- %1$s is an estimate like ±4 mnt, for a walk nobody measured -->
+    <string name="journey_walk_time">Jalan %1$s</string>
     <string name="journey_change_on_spot">Pindah</string>
-    <string name="journey_exit_out">keluar</string>
-    <string name="journey_exit_in">masuk</string>
+    <!-- Followed by the door's badge -->
+    <string name="journey_exit_out">Keluar lewat</string>
+    <string name="journey_exit_in">Masuk lewat</string>
+    <!-- Where on the train to board (the web's car-position-hint.tsx) -->
+    <string name="journey_car_front">Depan</string>
+    <string name="journey_car_middle">Tengah</string>
+    <string name="journey_car_back">Belakang</string>
+    <!-- Spoken for the drawing. %1$s is "depan" or "tengah atau belakang"; then what it is close to -->
+    <string name="journey_car_spoken">Naik di gerbong %1$s</string>
+    <string name="journey_car_or">" atau "</string>
+    <!-- %1$s is the door's signed name -->
+    <string name="journey_car_spoken_exit">, dekat pintu %1$s</string>
+    <!-- %1$s is the next line's name -->
+    <string name="journey_car_spoken_change">, buat pindah ke %1$s</string>
+    <string name="journey_car_spoken_change_train">, buat pindah kereta</string>
+    <string name="journey_car_women_ends">Gerbong paling ujung khusus wanita</string>
+    <string name="journey_car_women_back">Gerbong paling belakang khusus wanita</string>
     <string name="journey_change_hint_origin_seat">Keretanya berangkat dari sini</string>
     <string name="journey_change_hint_same_platform">Keretanya bakal berangkat dari peron kamu</string>
     <string name="journey_fold">Lipat</string>

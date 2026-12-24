@@ -171,7 +171,7 @@ class JourneyRepositoryImplTest {
         // The 2026-11-11 fields, spliced into the captured body after the second ride's allowance.
         val body = checkNotNull(javaClass.getResource("/trips_multi.json")).readText().replaceFirst(
             Regex("\"minChangeS\"\\s*:\\s*84"),
-            """"minChangeS":84,"crossingVia":"CONCOURSE","earlierDepartures":[""" +
+            """"minChangeS":84,"crossingVia":"CONCOURSE","carPosition":6,"carPositionFor":"transfer:B","earlierDepartures":[""" +
                 """{"departureAt":"2026-10-05T08:51:00+07:00","arrivalAt":"2026-10-05T09:20:00+07:00","tripId":"e1","line":"KCI:B","headsign":"Angke","connectBy":"2026-10-05T08:44:30+07:00"},""" +
                 """{"departureAt":"not a time","arrivalAt":"2026-10-05T09:25:00+07:00","tripId":"e2","line":"KCI:B"}]""",
         )
@@ -183,6 +183,8 @@ class JourneyRepositoryImplTest {
         val second = legs[1] as JourneyLeg.Ride
 
         assertEquals(CrossingVia.CONCOURSE, second.crossingVia)
+        assertEquals(6, second.carPosition)
+        assertEquals("transfer:B", second.carPositionFor)
         // A malformed time is dropped, as an untimed train would be.
         assertEquals(listOf("e1"), second.earlierDepartures.map { it.tripId })
         assertEquals(Instant.parse("2026-10-05T01:44:30Z"), second.earlierDepartures[0].connectBy)
@@ -191,6 +193,7 @@ class JourneyRepositoryImplTest {
         val first = legs[0] as JourneyLeg.Ride
         assertTrue(first.earlierDepartures.isEmpty())
         assertNull(first.crossingVia)
+        assertNull(first.carPosition)
         assertTrue(first.upcomingDepartures.all { it.connectBy == null })
     }
 

@@ -197,7 +197,8 @@ fun changeAt(legs: List<JourneyLeg>, timed: List<TimedLeg>, index: Int): Change?
  * with the train they chose rather than the one the API caught.
  *
  * A leg whose train changed loses `stopTimes` and `lastService`: both describe the boarded trip, and
- * the upcoming list carries neither for the others. Unchanged, as the same object, when nothing was
+ * the upcoming list carries neither for the others. A car position that depends on the hour
+ * goes too ([HOURLY_CAR_POSITIONS]). Unchanged, as the same object, when nothing was
  * picked or the picks could not be resolved for every timed leg.
  */
 fun retimeJourney(journey: Journey, timed: List<TimedLeg>): Journey {
@@ -223,6 +224,7 @@ fun retimeJourney(journey: Journey, timed: List<TimedLeg>): Journey {
                 tripId = chosen.tripId,
                 stopTimes = emptyList(),
                 lastService = false,
+                carPosition = leg.carPosition.takeUnless { leg.carPositionFor in HOURLY_CAR_POSITIONS },
             )
         }
     }
