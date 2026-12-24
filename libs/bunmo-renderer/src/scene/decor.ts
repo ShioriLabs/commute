@@ -27,10 +27,10 @@ export const stripWidth = (area: Area) => area.kind === 'border' ? BORDER_WIDTH 
 
 export function areaOutline(area: Area): Point[] {
   if (isRing(area)) {
-    const outline = roundOutline(area.points.slice(0, -1), AREA_RADIUS, true)
+    const outline = roundOutline(area.points.slice(0, -1), area.radius ?? AREA_RADIUS, true)
     return [...outline, outline[0]]
   }
-  return roundOutline(area.points, area.kind === 'connection' ? CONNECTION.radius : AREA_RADIUS, !isStrip(area.kind))
+  return roundOutline(area.points, area.radius ?? (area.kind === 'connection' ? CONNECTION.radius : AREA_RADIUS), !isStrip(area.kind))
 }
 
 export function drawArea(area: Area, outline: Point[]): Shape[] {
@@ -66,8 +66,14 @@ function stripes(outline: Point[]): Point[][] {
   return out
 }
 
-export function layoutMapText(t: MapText): { rect: Rect, rows: { text: string, at: Point }[] } {
+function styleOf(t: MapText) {
   const style = TEXT[t.style]
+  const size = t.size ?? style.size
+  return { ...style, font: t.font ?? style.font, size, leading: style.leading * size / style.size, color: t.color ?? style.color }
+}
+
+export function layoutMapText(t: MapText): { rect: Rect, rows: { text: string, at: Point }[] } {
+  const style = styleOf(t)
   const rows = t.text.split('\n').map(r => r.trim())
   const widths = rows.map(r => textWidth(r, style.font, style.size))
   const angle = -t.turn * Math.PI / 180
@@ -83,7 +89,7 @@ export function layoutMapText(t: MapText): { rect: Rect, rows: { text: string, a
 }
 
 export function drawText(t: MapText): Shape[] {
-  const { font, size, color, halo } = TEXT[t.style]
+  const { font, size, color, halo } = styleOf(t)
   const { rows } = layoutMapText(t)
   return rows.filter(r => r.text).map(({ text, at }) => ({ kind: 'text', at: { x: at.x, y: at.y }, text, font, size, color, halo, ...t.turn && { angle: -t.turn * Math.PI / 180 } }))
 }

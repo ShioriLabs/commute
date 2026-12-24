@@ -14,6 +14,8 @@ const WARNING = '#F59E0B'
 const DRAG_PX = 4
 /** The side panel and its margin, which cover the canvas's right. */
 const PANEL_PX = 348
+/** What the toolbar and the hints cover beyond the margin of a fitted map. */
+const BARS_PX = 40
 /** Close enough to see which dot is meant. */
 const SHOW_ZOOM = 1
 
@@ -56,9 +58,9 @@ function frame({ at, along, width, height }: Rect, color: string): Shape {
   return { kind: 'stroke', points, width: 4, color }
 }
 
-/** The whole map, in the middle of what the panel leaves free. */
+/** The whole map, in the middle of what the panel and the bars leave free. */
 function framed({ bounds }: Scene, size: Size): Camera {
-  const free = { ...size, width: Math.max(200, size.width - PANEL_PX) }
+  const free = { width: Math.max(200, size.width - PANEL_PX), height: Math.max(200, size.height - BARS_PX) }
   const camera = bounds && size.width ? fit(bounds, free) : { x: 0, y: 0, zoom: 0.6 }
   return { ...camera, x: camera.x + (size.width - free.width) / 2 / camera.zoom }
 }

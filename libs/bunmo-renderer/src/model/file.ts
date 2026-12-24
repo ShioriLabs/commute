@@ -1,5 +1,5 @@
 import { normalized } from './edit'
-import { AREA_KINDS, BADGES, ICON_NAMES, isStrip, LABEL_SIDES, LINE_TYPES, SECTION_STYLES, TEXT_STYLES, type Area, type Line, type Link, type MapDoc, type MapIcon, type MapNode, type MapText, type Point, type TrackOrder } from './types'
+import { AREA_KINDS, BADGES, ICON_NAMES, isStrip, LABEL_ALIGNS, LABEL_SIDES, LINE_TYPES, SECTION_STYLES, TEXT_FONTS, TEXT_STYLES, type Area, type LabelAlign, type Line, type LineCode, type Link, type MapDoc, type MapIcon, type MapNode, type MapText, type Point, type TextFont, type TrackOrder } from './types'
 
 type Raw = Record<string, unknown>
 
@@ -42,7 +42,7 @@ export function parseMap(raw: unknown): MapDoc {
   const nodes: Record<string, MapNode> = {}
   for (const [id, n] of Object.entries(raw.nodes)) {
     if (!/^[\w-]+$/.test(id) || id === '__proto__' || !isObject(n)) fail(`node ${id}`)
-    const node: MapNode = { id, ...point(n, `node ${id}`) }
+    const node: MapNode = { id, ...point(n, `node ${id}`), ...inReach(n.curve) && (n.curve as number) > 0 && { curve: n.curve as number } }
     if (isObject(n.station)) {
       node.station = {
         name: str(n.station.name, `station ${id}`),
@@ -50,6 +50,9 @@ export function parseMap(raw: unknown): MapDoc {
         // Older files didn't say. Leave their labels where they were.
         pinned: n.station.pinned !== false,
         ...typeof n.station.ref === 'string' && n.station.ref && { ref: n.station.ref },
+        ...LABEL_ALIGNS.some(a => a === (n.station as Raw).align) && { align: n.station.align as LabelAlign },
+        ...typeof n.station.numberAbove === 'boolean' && { numberAbove: n.station.numberAbove },
+        ...n.station.nudge !== undefined && { nudge: point(n.station.nudge, `station ${id}`) },
         ...n.station.closed === true && { closed: true },
         ...n.station.planned === true && { planned: true }
       }
@@ -91,6 +94,8 @@ export function parseMap(raw: unknown): MapDoc {
       besideAt: isObject(l.besideAt)
         ? Object.fromEntries(Object.entries(l.besideAt).filter((e): e is [string, string] => known(e[0]) && typeof e[1] === 'string'))
         : {},
+      ...isObject(l.badgeSpots) && { badgeSpots: Object.fromEntries(Object.entries(l.badgeSpots).flatMap(([node, at]) => known(node) && Array.isArray(at) && at.length ? [[node, at.map(p => point(p, `line ${i + 1} badge`))]] : [])) },
+      ...Array.isArray(l.codes) && { codes: list(l.codes, 'code', (c, name): LineCode => ({ ...point(c, name), text: str(c.text, name), turn: Number.isFinite(c.turn) ? c.turn as number : 0 })) },
       ...typeof l.branchOf === 'string' && { branchOf: l.branchOf }
     }
   })
@@ -120,7 +125,8 @@ export function parseMap(raw: unknown): MapDoc {
       id: str(a.id, name),
       kind,
       points: a.points.map(p => point(p, name)),
-      width: Number.isFinite(a.width) ? Math.max(1, a.width as number) : 40
+      width: Number.isFinite(a.width) ? Math.max(1, a.width as number) : 40,
+      ...inReach(a.radius) && (a.radius as number) >= 0 && { radius: a.radius as number }
     }
   })
   const texts = list(raw.texts, 'text', (t, name): MapText => ({
@@ -128,7 +134,10 @@ export function parseMap(raw: unknown): MapDoc {
     ...point(t, name),
     text: str(t.text, name),
     style: TEXT_STYLES.find(s => s === t.style) ?? 'place',
-    turn: t.turn === 45 || t.turn === 90 ? t.turn : 0
+    turn: t.turn === 45 || t.turn === 90 ? t.turn : 0,
+    ...inReach(t.size) && (t.size as number) > 0 && { size: t.size as number },
+    ...typeof t.color === 'string' && /^#[0-9a-f]{6}$/i.test(t.color) && { color: t.color },
+    ...TEXT_FONTS.some(f => f === t.font) && { font: t.font as TextFont }
   }))
   const icons = list(raw.icons, 'icon', (c, name): MapIcon => ({
     id: str(c.id, name),

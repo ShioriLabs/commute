@@ -5,6 +5,7 @@ import {
 } from '@phosphor-icons/react'
 import { emptyMap, ICON_LABELS, ICON_NAMES, parseMap, type MapDoc } from '@commute/bunmo-renderer/editor'
 import { exportPng, exportSize, exportVector, fitsCanvas } from '@commute/bunmo-renderer/export'
+import logo from '../assets/bunmo.svg'
 import type { CanvasHandle } from './canvas'
 import { MapGlyph } from './icons'
 import { FLOATING } from './ui'
@@ -191,22 +192,7 @@ export default function Toolbar({ canvas }: { canvas: React.RefObject<CanvasHand
 
   return (
     <div className="pointer-events-none absolute left-3 right-90 top-3 flex flex-wrap gap-2 *:pointer-events-auto">
-      <div className={GROUP} role="group" aria-label="Tools">
-        {TOOLS.map(t => (
-          <IconButton key={t.id} tool label={`${t.label} (${t.key})`} icon={t.icon} aria-pressed={tool === t.id} onClick={() => pickTool(t.id)} />
-        ))}
-        <AddMenu />
-      </div>
-      <div className={GROUP} role="group" aria-label="History">
-        <IconButton label="Undo (Ctrl+Z)" icon={ArrowUUpLeftIcon} disabled={!history.past.length} onClick={() => stepHistory('undo')} />
-        <IconButton label="Redo (Ctrl+Shift+Z)" icon={ArrowUUpRightIcon} disabled={!history.future.length} onClick={() => stepHistory('redo')} />
-      </div>
-      <div className={GROUP} role="group" aria-label="View">
-        <IconButton label="Zoom Out (-)" icon={MinusIcon} onClick={() => canvas.current?.zoom(1 / 1.3)} />
-        <IconButton label="Zoom In (+)" icon={PlusIcon} onClick={() => canvas.current?.zoom(1.3)} />
-        <IconButton label="Fit Map (0)" icon={CornersOutIcon} onClick={() => canvas.current?.fit()} />
-        <IconButton label="Toggle Grid (G)" icon={DotsNineIcon} aria-pressed={grid} onClick={() => set({ grid: !grid })} />
-      </div>
+      <div className={`${FLOATING} flex items-center px-4`}><img src={logo} alt="" width={250} height={66} className="h-7 w-auto" /></div>
       <div className={GROUP} role="group" aria-label="File">
         <IconButton label="Create Map" icon={FilePlusIcon} onClick={() => replaceMap(emptyMap())} />
         <IconButton label="Open Map File" icon={FolderOpenIcon} onClick={() => file.current!.click()} />
@@ -222,6 +208,22 @@ export default function Toolbar({ canvas }: { canvas: React.RefObject<CanvasHand
             e.target.value = ''
           }}
         />
+      </div>
+      <div className={GROUP} role="group" aria-label="Tools">
+        {TOOLS.map(t => (
+          <IconButton key={t.id} tool label={`${t.label} (${t.key})`} icon={t.icon} aria-pressed={tool === t.id} onClick={() => pickTool(t.id)} />
+        ))}
+        <AddMenu />
+      </div>
+      <div className={GROUP} role="group" aria-label="History">
+        <IconButton label="Undo (Ctrl+Z)" icon={ArrowUUpLeftIcon} disabled={!history.past.length} onClick={() => stepHistory('undo')} />
+        <IconButton label="Redo (Ctrl+Shift+Z)" icon={ArrowUUpRightIcon} disabled={!history.future.length} onClick={() => stepHistory('redo')} />
+      </div>
+      <div className={GROUP} role="group" aria-label="View">
+        <IconButton label="Zoom Out (-)" icon={MinusIcon} onClick={() => canvas.current?.zoom(1 / 1.3)} />
+        <IconButton label="Zoom In (+)" icon={PlusIcon} onClick={() => canvas.current?.zoom(1.3)} />
+        <IconButton label="Fit Map (0)" icon={CornersOutIcon} onClick={() => canvas.current?.fit()} />
+        <IconButton label="Toggle Grid (G)" icon={DotsNineIcon} aria-pressed={grid} onClick={() => set({ grid: !grid })} />
       </div>
     </div>
   )

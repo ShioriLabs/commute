@@ -3,9 +3,8 @@ import { ArrowDownIcon, ArrowUpIcon, CaretRightIcon, GitBranchIcon, TrashIcon, W
 import {
   BADGES, branchHosts, buildCorridors, clearTrackOrder, dukuhAtas, familyOf, ICON_LABELS, ICON_NAMES, isClosed, isLoop, isRail, isStrip, joins, mainId, numberStations, PALETTE, restackArea, restackLine, segmentKey, setBadgesAt, setBesideAt, setBranch, setNumber, setOneWay, setSection, setSkips, setTrackOrder, SIDE_VECTOR, stretchAround,
   unpinLabels, updateArea, updateIcon, updateLine, updateStation, updateText,
-  type Area, type AreaKind, type Badges, type Crossing, type LabelSide, type Line, type LineType, type MapDoc, type MapIcon, type MapText, type SectionStyle, type Sheet, type TextStyle
+  type Area, type AreaKind, type Badges, type Crossing, type LabelAlign, type LabelSide, type Line, type LineType, type MapDoc, type MapIcon, type MapText, type SectionStyle, type Sheet, type TextStyle
 } from '@commute/bunmo-renderer/editor'
-import logo from '../assets/bunmo.svg'
 import type { CanvasHandle } from './canvas'
 import { MapGlyph } from './icons'
 import { crossingsOf, deleteSelection, edit, lineLabel, replaceMap, set, startBranch, useEditor } from './store'
@@ -56,6 +55,7 @@ function TrackStyle({ doc, line, segment }: { doc: MapDoc, line: Line, segment?:
 const placeName = (doc: MapDoc, id: string, fallback: string) => doc.nodes[id].station?.name.replace(/\s+/g, ' ').trim() || fallback
 
 const SIDES = Object.keys(SIDE_VECTOR) as (keyof typeof SIDE_VECTOR)[]
+const ALIGNS: ['auto' | LabelAlign, string][] = [['auto', 'Auto'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right']]
 const SLANTS: [LabelSide, string][] = [['slant-n', 'Slanted above'], ['slant-s', 'Slanted below']]
 // Solid when chosen by hand, outlined when bunmo chose it.
 const CHOSEN = 'aria-pressed:bg-brand aria-pressed:text-slate-900'
@@ -280,6 +280,7 @@ function StationPanel({ doc, id, warnings }: { doc: MapDoc, id: string, warnings
   const station = doc.nodes[id].station!
   // A branch shares the stop of the line it leaves.
   const lines = doc.lines.filter(l => l.path.includes(id) && !joins(doc, l, id))
+  const numbers = new Set(lines.filter(l => !isRail(l.type) && l.numbers[id] && !l.skips.includes(id)).map(l => `${l.code}-${l.numbers[id]}`))
   return (
     <>
       <Header title={placeName(doc, id, 'Station')} kind="Station" lines={lines.filter(l => !l.skips.includes(id))} />
@@ -356,6 +357,17 @@ function StationPanel({ doc, id, warnings }: { doc: MapDoc, id: string, warnings
             ))}
           </div>
         </div>
+      </Section>
+      <Section title="Label text">
+        <Choice
+          label="Alignment"
+          options={ALIGNS}
+          value={station.align ?? 'auto'}
+          onChange={align => edit(d => updateStation(d, id, { align: align === 'auto' ? null : align }))}
+        />
+        {numbers.size === 1 && (
+          <Check label="Number on Its Own Row" checked={!!station.numberAbove} onChange={numberAbove => edit(d => updateStation(d, id, { numberAbove }))} />
+        )}
       </Section>
       <Section title="Lines">
         {!lines.length && <Hint>Draw a line through it to connect it</Hint>}
@@ -599,7 +611,7 @@ export default function Panel({ canvas }: { canvas: React.RefObject<CanvasHandle
   const warnings = (of?: string) => <Crossings doc={doc} crossings={of ? crossings.filter(c => c.line === of || c.node === of) : crossings} canvas={canvas} />
   return (
     <aside key={selection ? JSON.stringify([selection.kind, 'id' in selection && selection.id]) : 'map'} aria-label="Details" className={`${FLOATING} absolute right-3 top-3 grid max-h-[calc(100%-1.5rem)] w-84 content-start gap-6 overflow-y-auto p-5`} style={{ scrollbarWidth: 'thin' }}>
-      {!selection && <h2><img src={logo} alt="Bunmo" width={250} height={66} className="h-9 w-auto" /></h2>}
+      {!selection && <h2 className="sr-only">Map</h2>}
       {tool === 'line' && !line && !draft && (
         <Section title="New line">
           <TypePicker value={newType} onChange={type => set({ newType: type })} />

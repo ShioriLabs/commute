@@ -783,7 +783,7 @@
       "y": 0,
       "station": {
         "name": "2nd Market",
-        "label": "n",
+        "label": "s",
         "pinned": false
       }
     },
@@ -1223,7 +1223,7 @@
       "y": 0,
       "station": {
         "name": "Jingyi Hall",
-        "label": "n",
+        "label": "slant-s",
         "pinned": false
       }
     },

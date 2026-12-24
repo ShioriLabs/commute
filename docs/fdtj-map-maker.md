@@ -62,7 +62,7 @@ edition before relying on them.
 | White outline | rail 34 (the cyan C-line 32), BRT 20; drawn as outline+line PAIRS in document order, so a crossing line's outline cuts the lines under it |
 | Rail station marker | 44 coloured disc under a 40 white disc |
 | BRT halte marker | small white disc in a black ring (inner r ~8.9); stacks become capsules |
-| Interchange | black bar, 27 wide, spanning the stacked lines |
+| Interchange | black bar, 27 wide, spanning the stacked lines. Between stops it leaves each one across its track, meets in one rounded right angle and runs through the whole row of dots |
 | Station number | roundel: line letter over digits ("B" / "20"), see `LineRoundel` |
 | Corridor badge | "1-8" prefix before TJ halte names |
 | Labels | PT Sans Narrow / Narrow Bold, white text halo ~9; flush-left, centred or right-aligned; wrapped lines set tight (negative gap) |
@@ -105,11 +105,13 @@ Found while drawing Taichung, Kaohsiung and New York:
 
 Missing next to the 2026-12 integration map, most useful first:
 
-- Landmark drawings, and KAI and HSR versions of the train icon.
-- Smaller text within a station name, for sponsors and old names.
+- Landmark drawings.
+- KAI and HSR versions of the train icon. Skipped for now (2026-12-24).
 - Free angles, for the airport Skytrain.
 - On the sheet: grid references, both ends of each line, a compass, logos, credits,
   a QR code and a second language.
+- Smaller text within a station name. Only two names use it: Boulevard Utara, with Summarecon Mall's
+  logo lettering, and Stadhuis after Museum Sejarah Jakarta. Other sponsors are as big as the name.
 
 Before Commute's `/map` can use the renderer:
 

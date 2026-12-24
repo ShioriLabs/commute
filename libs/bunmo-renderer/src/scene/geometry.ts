@@ -2,12 +2,12 @@ import { buildCorridors, type Corridors } from '../layout/corridors'
 import { createObstacles, type Obstacles } from '../layout/obstacles'
 import { layoutLines, type LineLayout } from '../layout/offsets'
 import { SIDE_VECTOR, type LabelLayout } from '../layout/labels'
-import { add, cross, dist, dot, right, roundCorner } from '../layout/path'
+import { add, cross, dist, dot, right } from '../layout/path'
 import { isClosed, joins } from '../model/branches'
-import { bendBetween } from '../model/edit'
 import { isRail, segmentKey, type LabelSide, type Line, type MapDoc, type Point } from '../model/types'
-import { ARROW_MARKER, BRT_BADGE, BRT_MARKER, LINE, LINK_RADIUS, LINK_WIDTH, LOOSE_MARKER, RAIL_BADGE, RAIL_MARKER } from './style'
+import { ARROW_MARKER, BRT_BADGE, BRT_MARKER, LINE, LINK_WIDTH, LOOSE_MARKER, RAIL_BADGE, RAIL_MARKER } from './style'
 import { decorObstacles } from './decor'
+import { linkPath } from './links'
 import { textWidth } from './text'
 
 const SHARED_SPOT_SHIFT = 40
@@ -34,7 +34,7 @@ export interface MapGeometry {
   /** Stations no line stops at. */
   loose: { node: string, at: Point }[]
   /** Every station's markers, or its one dot. */
-  spots: Map<string, { at: Point, line?: Line }[]>
+  spots: Map<string, { at: Point, node: string, line?: Line, direction?: Point }[]>
   /** Where lines go past stations they don't stop at. */
   passing: Map<string, Point[]>
   /** `planned` when nothing serves one of its ends yet. */
@@ -50,7 +50,7 @@ function sameLayout(a: MapDoc, b: MapDoc): boolean {
   const ids = Object.keys(a.nodes)
   return ids.length === Object.keys(b.nodes).length && ids.every((id) => {
     const [m, n] = [a.nodes[id], b.nodes[id]]
-    return m === n || (!!n && m.x === n.x && m.y === n.y && !m.station === !n.station
+    return m === n || (!!n && m.x === n.x && m.y === n.y && m.curve === n.curve && !m.station === !n.station
       && m.station?.closed === n.station?.closed && m.station?.planned === n.station?.planned)
   })
 }
@@ -70,7 +70,7 @@ function layOut(doc: MapDoc): MapGeometry {
   const loose = Object.values(doc.nodes)
     .filter(n => n.station && !byNode.has(n.id))
     .map(n => ({ node: n.id, at: stops.get(n.id) ?? { x: n.x, y: n.y } }))
-  const spots = new Map<string, { at: Point, line?: Line }[]>(byNode)
+  const spots = new Map<string, { at: Point, node: string, line?: Line, direction?: Point }[]>(byNode)
   for (const l of loose) spots.set(l.node, [l])
 
   const passing = new Map<string, Point[]>()
@@ -86,15 +86,7 @@ function layOut(doc: MapDoc): MapGeometry {
   for (const link of doc.links) {
     const [from, to] = [spots.get(link.a), spots.get(link.b)]
     if (!from || !to) continue
-    let best = { a: from[0].at, b: to[0].at }
-    for (const m of from) {
-      for (const n of to) if (dist(m.at, n.at) < dist(best.a, best.b)) best = { a: m.at, b: n.at }
-    }
-    const bend = bendBetween(best.a, best.b, false)
-    const points = bend
-      ? [best.a, ...roundCorner(best.a, bend, best.b, Math.min(LINK_RADIUS, Math.min(dist(best.a, bend), dist(bend, best.b)) / Math.tan(Math.PI / 8) / 2)).points, best.b]
-      : [best.a, best.b]
-    links.push({ id: link.id, points, planned: unopened(link.a) || unopened(link.b) })
+    links.push({ id: link.id, points: linkPath(from, to), planned: unopened(link.a) || unopened(link.b) })
   }
   return { corridors, lines, markers, byNode, loose, spots, passing, links }
 }
@@ -183,6 +175,7 @@ export interface PlacedBadge { line: Line, code: string, node: string, at: Point
 export function placeBadges(doc: MapDoc, geometry: MapGeometry, names: Obstacles, labels = new Map<string, LabelLayout>()): PlacedBadge[] {
   const { lines: layouts, links, markers, spots } = geometry
   const byId = new Map(layouts.map(l => [l.id, l]))
+  const byHand: { line: Line, code: string, node: string, at: Point }[] = []
   const ends = new Map<string, { line: Line, code: string, node: string, at: Point, out: Point }[]>()
   for (const line of doc.lines) {
     const { stops } = byId.get(line.id)!
@@ -195,6 +188,11 @@ export function placeBadges(doc: MapDoc, geometry: MapGeometry, names: Obstacles
       const codes = line.badgesAt[stop.node]?.split(/\s+/).filter(Boolean)
       if (!codes?.length || line.skips.includes(stop.node) || seen.has(stop.node)) continue
       seen.add(stop.node)
+      const spots = line.badgeSpots?.[stop.node]
+      if (spots) {
+        codes.forEach((code, i) => byHand.push({ line, code, node: stop.node, at: add(doc.nodes[stop.node], spots[Math.min(i, spots.length - 1)]) }))
+        continue
+      }
       const { x, y } = stop.direction
       const end = !isClosed(line) && !joins(doc, line, stop.node) && (i === 0 ? -1 : i === stops.length - 1 ? 1 : 0)
       const out = end ? { x: x * end, y: y * end } : right(stop.direction)
@@ -210,6 +208,11 @@ export function placeBadges(doc: MapDoc, geometry: MapGeometry, names: Obstacles
     for (const [stop, sign, end] of [[first, -1, 'start'], [last, 1, 'end']] as const) {
       if (seen.has(stop.node) || joins(doc, line, stop.node)) continue
       if (line.badges !== 'both' && line.badges !== end) continue
+      const spot = line.badgeSpots?.[stop.node]?.[0]
+      if (spot) {
+        byHand.push({ line, code: line.code, node: stop.node, at: add(doc.nodes[stop.node], spot) })
+        continue
+      }
       const out = { x: stop.direction.x * sign, y: stop.direction.y * sign }
       put(`${stop.node}:${out.x.toFixed(2)},${out.y.toFixed(2)}`, [line.code], stop, out)
     }
@@ -228,7 +231,7 @@ export function placeBadges(doc: MapDoc, geometry: MapGeometry, names: Obstacles
   const badges: { minX: number, minY: number, maxX: number, maxY: number }[] = []
   const size = ({ line, code }: { line: Line, code: string }) => isRail(line.type)
     ? { w: RAIL_BADGE.radius * 2, h: RAIL_BADGE.radius * 2 }
-    : { w: Math.max(BRT_BADGE.width, textWidth(code, 'bold', BRT_BADGE.text) + 40), h: BRT_BADGE.height }
+    : { w: Math.max(BRT_BADGE.width, textWidth(code, 'narrow-bold', BRT_BADGE.text) + 40), h: BRT_BADGE.height }
   const keep = (placed: PlacedBadge[]) => {
     for (const p of placed) {
       badges.push({ minX: p.at.x - p.w / 2, maxX: p.at.x + p.w / 2, minY: p.at.y - p.h / 2, maxY: p.at.y + p.h / 2 })
@@ -241,6 +244,7 @@ export function placeBadges(doc: MapDoc, geometry: MapGeometry, names: Obstacles
     || (byPale && pale.hits({ at, along: LEVEL, width: w, height: h }))
     || badges.some(b => at.x - w / 2 < b.maxX + 6 && at.x + w / 2 > b.minX - 6 && at.y - h / 2 < b.maxY + 6 && at.y + h / 2 > b.minY - 6))
 
+  keep(byHand.map(b => ({ ...b, ...size(b) })))
   const beside = new Set<string>()
   const tips = new Map<string, PlacedBadge[]>()
   /** The station whose name stands for this one: itself, or one it's linked to when it has no name. */
@@ -375,7 +379,7 @@ function pastName({ rect }: LabelLayout, up: boolean, badges: Badge[]): PlacedBa
 }
 
 /** Every spot for a terminus's badges around its name, best first, the way FDTJ sets them. */
-function besideName(side: LabelSide, { rect, angle }: LabelLayout, dots: { at: Point, line?: Line }[], badges: Badge[]): PlacedBadge[][] {
+function besideName(side: LabelSide, { rect, angle, align }: LabelLayout, dots: { at: Point, line?: Line }[], badges: Badge[]): PlacedBadge[][] {
   const radius = ({ line }: { line?: Line }) => !line ? LOOSE_MARKER.radius : isRail(line.type) ? RAIL_MARKER.outer : BRT_MARKER.outer
   const hull = {
     left: Math.min(...dots.map(m => m.at.x - radius(m))), right: Math.max(...dots.map(m => m.at.x + radius(m))),
@@ -393,9 +397,10 @@ function besideName(side: LabelSide, { rect, angle }: LabelLayout, dots: { at: P
       : block(middle, sy < 0 ? hull.bottom + NAME_GAP.marker : hull.top - NAME_GAP.marker - height, 0)
     if (angle) return [across]
 
-    const edge = sx > 0 ? name.left : sx < 0 ? name.right : rect.at.x
-    const above = block(edge, name.top - NAME_GAP.above - height, -sx)
-    const below = block(edge, name.bottom + NAME_GAP.below, -sx)
+    const lean = sx ? -sx : align
+    const edge = lean < 0 ? name.left : lean > 0 ? name.right : rect.at.x
+    const above = block(edge, name.top - NAME_GAP.above - height, lean)
+    const below = block(edge, name.bottom + NAME_GAP.below, lean)
     const level = rect.at.y - height / 2
     const after = [block(name.right + NAME_GAP.beside, level, -1), block(name.left - NAME_GAP.beside, level, 1)]
     if (!sx) return [sy < 0 ? above : below, ...after, across]

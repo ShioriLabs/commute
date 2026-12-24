@@ -106,10 +106,8 @@ export function drawBadge({ line, code, node, at: c, w, h }: PlacedBadge): Shape
   const color = planned ? pale(line.color) : line.color
   const edge = planned ? null : edgeOf(line.color)
   if (isRail(line.type)) {
-    const short = code.length < 2
-    let text = short ? RAIL_BADGE.text : RAIL_BADGE.narrowText
-    const font = short ? 'bold' : 'narrow-bold'
-    text = Math.min(text, text * 58 / textWidth(code, font, text))
+    const font = 'narrow-bold'
+    const text = Math.min(RAIL_BADGE.text, RAIL_BADGE.text * 58 / textWidth(code, font, RAIL_BADGE.text))
     return [
       { kind: 'disc', at: c, radius: RAIL_BADGE.radius, inner: 0, color: WHITE },
       { kind: 'disc', at: c, radius: RAIL_BADGE.radius, inner: RAIL_BADGE.radius - RAIL_BADGE.ring, color: edge ?? color },
@@ -122,7 +120,7 @@ export function drawBadge({ line, code, node, at: c, w, h }: PlacedBadge): Shape
   return [
     { kind: 'stroke', points: pill, width: h, color: edge ?? color },
     ...edge ? [{ kind: 'stroke' as const, points: pill, width: h - EDGE.badge * 2, color }] : [],
-    centred(code, { x: c.x, y: c.y + BRT_BADGE.text * CAP_HEIGHT / 2 }, 'bold', BRT_BADGE.text, planned ? '#9A9A9A' : textOn(line.color))
+    centred(code, { x: c.x, y: c.y + BRT_BADGE.text * CAP_HEIGHT / 2 }, 'narrow-bold', BRT_BADGE.text, planned ? '#9A9A9A' : textOn(line.color))
   ]
 }
 

@@ -3,6 +3,8 @@ import type { Line, Point } from '../model/types'
 import type { LineLayout } from './offsets'
 import { add, dist, distanceToSegment, sub } from './path'
 
+const FINE_STEP = 4
+
 /** The points of a laid-out line, cut where it passes each node of its path: one piece per segment. */
 export function cutAtNodes(line: Line, { points, stops }: LineLayout): Point[][] {
   const ends = [0]
@@ -54,6 +56,24 @@ export function cutAtNodes(line: Line, { points, stops }: LineLayout): Point[][]
     if (from >= total) return between(from - total, to - total)
     return to <= total ? between(from, to) : [...between(from, total), ...between(0, to - total).slice(1)]
   })
+}
+
+/** What's left of a track without the part around `at` that is closer than `gap` to another one. */
+export function awayFrom(points: Point[], at: Point, other: Point[], gap: number): Point[][] {
+  const between = (p: Point, track: Point[]) => Math.min(...track.slice(1).map((q, i) => distanceToSegment(p, track[i], q).distance))
+  if (between(at, points) > 1) return [points]
+  const fine = points.flatMap((p, i) => {
+    if (!i) return [p]
+    const from = points[i - 1]
+    const steps = Math.max(1, Math.ceil(dist(from, p) / FINE_STEP))
+    return Array.from({ length: steps }, (_, k) => add(from, sub(p, from), (k + 1) / steps))
+  })
+  const near = (i: number) => between(fine[i], other) < gap
+  const middle = fine.reduce((best, p, i) => dist(p, at) < dist(fine[best], at) ? i : best, 0)
+  let [from, to] = [middle, middle]
+  while (from >= 0 && near(from)) from--
+  while (to < fine.length && near(to)) to++
+  return [fine.slice(0, from + 1), fine.slice(to)].filter(piece => piece.length > 1)
 }
 
 /** Evenly spaced dashes, starting and ending with a whole one where they fit. */

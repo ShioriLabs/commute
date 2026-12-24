@@ -15,11 +15,17 @@ export const isClosed = (line: Line) => !line.branchOf && isLoop(line.path)
 export const besideIn = (path: string[], node: string) =>
   path.flatMap((id, i) => id === node ? [path[i - 1], path[i + 1]] : []).filter(id => id !== undefined)
 
-/** Where a branch leaves its line, the part of the line that runs on there. */
+/** Whether `line` ends on `other` without a station, and both look the same. On the map they are one track there. */
+const merges = (doc: MapDoc, line: Line, other: Line, node: string) =>
+  line.id !== other.id && line.color === other.color && line.type === other.type
+  && !isClosed(line) && isEnd(line, node) && !doc.nodes[node].station && other.path.includes(node)
+
+/** Where a branch leaves its line, or a line merges into a similar one: the track that runs on there. */
 export function joins(doc: MapDoc, line: Line, node: string): Line | null {
-  if (!line.branchOf || !isEnd(line, node)) return null
-  const others = doc.lines.filter(l => l.id !== line.id && mainId(l) === line.branchOf && l.path.includes(node))
-  return others.find(l => !l.branchOf || !isEnd(l, node)) ?? null
+  if (!isEnd(line, node)) return null
+  const others = line.branchOf ? doc.lines.filter(l => l.id !== line.id && mainId(l) === line.branchOf && l.path.includes(node)) : []
+  return others.find(l => !l.branchOf || !isEnd(l, node))
+    ?? doc.lines.find(l => merges(doc, line, l, node) && (isClosed(l) || !isEnd(l, node))) ?? null
 }
 
 /**

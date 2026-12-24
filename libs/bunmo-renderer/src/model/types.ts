@@ -9,10 +9,18 @@ export const isRail = (type: LineType) => type !== 'brt' && type !== 'bus'
 /** The slanted ones rise at 45 degrees, from above the station or up to below it. */
 export const LABEL_SIDES = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw', 'slant-n', 'slant-s'] as const
 export type LabelSide = typeof LABEL_SIDES[number]
+export const LABEL_ALIGNS = ['left', 'center', 'right'] as const
+export type LabelAlign = typeof LABEL_ALIGNS[number]
 
 export interface Station {
   name: string
   label: LabelSide
+  /** The edge its rows share, which above or below the station also lines up with the dots. Follows `label` when left out. */
+  align?: LabelAlign
+  /** Whether BRT numbers get a row above the name or lead it. Left out, only two or more get a row. */
+  numberAbove?: boolean
+  /** How far the name is moved from where `label` puts it. */
+  nudge?: Point
   /** Chosen by hand, so it stays put. Others move to wherever is clearest. */
   pinned: boolean
   /** This station's ID in the app that shows the map. */
@@ -28,6 +36,8 @@ export interface MapNode {
   id: string
   x: number
   y: number
+  /** The radius of the curve where track bends here, for the line on the node. */
+  curve?: number
   station?: Station
 }
 
@@ -64,11 +74,24 @@ export interface Line {
   besideText: string
   /** What to write there from a station on, by node id, until the next one along `path` that says otherwise. */
   besideAt: Record<string, string>
+  /** Hand-placed badges by node id: the centre of each code's, from the node. */
+  badgeSpots?: Record<string, Point[]>
+  /** Hand-placed codes beside the track, instead of the automatic ones. */
+  codes?: LineCode[]
   /** The line this one splits off from, sharing its code, colour and type. Never a branch itself. */
   branchOf?: string
 }
 
 export type NewLine = Pick<Line, 'id' | 'code' | 'name' | 'color' | 'type' | 'badges' | 'branchOf'>
+
+export interface LineCode {
+  /** Its centre. */
+  x: number
+  y: number
+  text: string
+  /** Degrees it rises towards the right. */
+  turn: number
+}
 
 /** An interchange bar between two separate stations. */
 export interface Link {
@@ -99,10 +122,15 @@ export interface Area {
   points: Point[]
   /** Rivers only. */
   width: number
+  /** How round its corners are, instead of the usual. */
+  radius?: number
 }
 
 export const TEXT_STYLES = ['district', 'water', 'place', 'note'] as const
 export type TextStyle = typeof TEXT_STYLES[number]
+
+export const TEXT_FONTS = ['narrow', 'narrow-bold', 'bold', 'italic', 'bold-italic'] as const
+export type TextFont = typeof TEXT_FONTS[number]
 
 export interface MapText {
   id: string
@@ -113,6 +141,10 @@ export interface MapText {
   style: TextStyle
   /** Degrees it rises towards the right. */
   turn: 0 | 45 | 90
+  /** Instead of the style's own. */
+  size?: number
+  color?: string
+  font?: TextFont
 }
 
 export const ICON_NAMES = ['bus', 'train', 'airport', 'ferry', 'stadium', 'park', 'museum', 'monument', 'hospital', 'university', 'shopping', 'zoo'] as const

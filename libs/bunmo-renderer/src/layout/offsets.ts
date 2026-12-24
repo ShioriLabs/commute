@@ -108,7 +108,7 @@ export function layoutLines(doc: MapDoc, corridors: Corridors): LineLayout[] {
         corner: {
           key: [path[node], ...[before.key, after.key].sort(), set].join('~'),
           inner: Math.min(o1 * side, o2 * side),
-          minimum: middle + Math.max(RADIUS[line.type], SMALLEST_RADIUS + innermost - middle)
+          minimum: middle + Math.max(doc.nodes[path[node]].curve ?? RADIUS[line.type], SMALLEST_RADIUS + innermost - middle)
         }
       })
     }
@@ -210,11 +210,10 @@ function level(points: Point[], p: Point, along: Point) {
   return best
 }
 
-/** Joins each branch to where its line is really drawn, which beside other lines isn't on the grid. */
+/** Joins each branch, and each line that merges into another, to where its line is really drawn, which beside other lines isn't on the grid. */
 function attachBranches(doc: MapDoc, layouts: LineLayout[]) {
   const byId = new Map(layouts.map(l => [l.id, l]))
   for (const line of doc.lines) {
-    if (!line.branchOf) continue
     const own = byId.get(line.id)!
     const met = [0, line.path.length - 1].flatMap((end) => {
       const host = joins(doc, line, line.path[end])

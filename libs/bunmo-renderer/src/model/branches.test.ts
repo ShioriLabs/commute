@@ -116,3 +116,47 @@ it('offers the lines a line could really be a branch of', () => {
   }
   expect(offered).toBeGreaterThan(5)
 })
+
+describe('lines that merge', () => {
+  /** An express that ends on the bend of a line in the same colour, like 7F and 7. */
+  const merging = (color = '#EE2733', station = false) => {
+    const doc = mapOf(['7', 'brt', [[-6, -6], [0, 0], [0, 6]]])
+    const next = drawLine(doc, { id: '7F', code: '7F', name: '7F', color, type: 'brt', badges: 'none' }, [[0, -10], [0, 0]].map(([x, y]) => ({ x: x * 50, y: y * 50 })))
+    return station ? addStation(next, p([0, 0])).doc : next
+  }
+  /** Whether a white outline covers the line below where the express ends. */
+  const cut = (doc: MapDoc) => {
+    const { shapes, lines } = buildScene(doc)
+    const { points } = lines.find(l => l.id === '7F')!
+    const end = points[points.length - 1]
+    const near = shapes.filter(s => s.kind === 'stroke' && offTrack(end, s.points) < s.width / 2).map(s => s.color)
+    return near.lastIndexOf('#FFFFFF') > near.indexOf('#EE2733')
+  }
+
+  it('run into each other without a gap, and stay two lines', () => {
+    const doc = merging()
+    expect(line(doc, '7F')).toMatchObject({ code: '7F' })
+    expect(line(doc, '7F').branchOf).toBeUndefined()
+    expect(joins(doc, line(doc, '7F'), at(doc, 0, 0))!.id).toBe('7')
+    expect(cut(doc)).toBe(false)
+    const [main, express] = ['7', '7F'].map(id => buildScene(doc).lines.find(l => l.id === id)!.points)
+    expect(offTrack(express[express.length - 1], main)).toBeLessThan(0.5)
+  })
+
+  it('still cut each other where they only cross', () => {
+    const doc = drawLine(merging(), { id: 'x', code: 'x', name: 'x', color: '#EE2733', type: 'brt', badges: 'none' }, [[-9, -4], [9, -4]].map(([x, y]) => ({ x: x * 50, y: y * 50 })))
+    const whites = (d: MapDoc) => buildScene(d).shapes.filter(s => s.kind === 'stroke' && s.color === '#FFFFFF' && offTrack({ x: 0, y: -200 }, s.points) < 1)
+    expect(whites(doc)).toHaveLength(2)
+  })
+
+  it('stay apart in another colour, or with a station there', () => {
+    expect(cut(merging('#112233'))).toBe(true)
+    const stop = merging('#EE2733', true)
+    expect(joins(stop, line(stop, '7F'), at(stop, 0, 0))).toBeNull()
+  })
+  it('leaves loops alone, which have no ends', () => {
+    const doc = mapOf(['a', 'brt', [[0, 0], [20, 0]]], ['o', 'brt', [[5, 0], [5, 5], [10, 5], [10, 0], [5, 0]]])
+    expect(joins(doc, line(doc, 'o'), at(doc, 5, 0))).toBeNull()
+    expect(() => buildScene(doc)).not.toThrow()
+  })
+})

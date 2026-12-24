@@ -5,7 +5,7 @@ import schema from '../bunmofile.schema.json' with { type: 'json' }
 import { dukuhAtas } from './examples/dukuh-atas'
 import { normalized } from './model/edit'
 import { parseMap } from './model/file'
-import { AREA_KINDS, BADGES, ICON_NAMES, LABEL_SIDES, LINE_TYPES, SECTION_STYLES, TEXT_STYLES } from './model/types'
+import { AREA_KINDS, BADGES, ICON_NAMES, LABEL_ALIGNS, LABEL_SIDES, LINE_TYPES, SECTION_STYLES, TEXT_FONTS, TEXT_STYLES } from './model/types'
 import { buildScene } from './scene/build-scene'
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
@@ -54,11 +54,13 @@ it('allows the same values in the code, the schema and the document', () => {
   const { definitions: d } = schema
   const lists: [readonly string[], string[]][] = [
     [LABEL_SIDES, d.station.properties.label.enum],
+    [LABEL_ALIGNS, d.station.properties.align.enum],
     [LINE_TYPES, d.line.properties.type.enum],
     [BADGES, d.line.properties.badges.enum],
     [SECTION_STYLES, d.line.properties.sections.additionalProperties.enum],
     [AREA_KINDS, d.area.properties.kind.enum],
     [TEXT_STYLES, d.text.properties.style.enum],
+    [TEXT_FONTS, d.text.properties.font.enum],
     [ICON_NAMES, d.icon.properties.icon.enum]
   ]
   for (const [code, listed] of lists) {

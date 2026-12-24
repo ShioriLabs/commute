@@ -1,5 +1,5 @@
 import { familyOf, joins, mainId, tieBranches } from './branches'
-import { isLoop, isRail, newId, segmentKey, type LabelSide, type Line, type Link, type MapDoc, type NewLine, type Point, type SectionStyle, type Station, type TrackOrder } from './types'
+import { isLoop, isRail, newId, segmentKey, type LabelAlign, type LabelSide, type Line, type Link, type MapDoc, type NewLine, type Point, type SectionStyle, type Station, type TrackOrder } from './types'
 
 const EPS = 1e-6
 
@@ -98,6 +98,7 @@ function normalize(doc: MapDoc): MapDoc {
       line.path = line.path.map(to)
       line.numbers = Object.fromEntries(Object.entries(line.numbers).map(([id, n]) => [to(id), n]))
       line.badgesAt = Object.fromEntries(Object.entries(line.badgesAt).map(([id, codes]) => [to(id), codes]))
+      if (line.badgeSpots) line.badgeSpots = Object.fromEntries(Object.entries(line.badgeSpots).map(([id, spots]) => [to(id), spots]))
       line.besideAt = Object.fromEntries(Object.entries(line.besideAt).map(([id, codes]) => [to(id), codes]))
       line.skips = line.skips.map(to)
       line.oneWay = Object.fromEntries(Object.entries(line.oneWay).map(([id, way]) => [to(id), way]))
@@ -159,6 +160,10 @@ function normalize(doc: MapDoc): MapDoc {
     const stationHere = (id: string) => !!doc.nodes[id]?.station && line.path.includes(id)
     line.numbers = Object.fromEntries(Object.entries(line.numbers).filter(([id, n]) => stationHere(id) && n !== ''))
     line.badgesAt = Object.fromEntries(Object.entries(line.badgesAt).filter(([id, codes]) => stationHere(id) && codes.trim()))
+    if (line.badgeSpots) {
+      line.badgeSpots = Object.fromEntries(Object.entries(line.badgeSpots).filter(([id]) => line.path.includes(id)))
+      if (!Object.keys(line.badgeSpots).length) delete line.badgeSpots
+    }
     line.besideAt = Object.fromEntries(Object.entries(line.besideAt).filter(([id, codes]) => stationHere(id) && codes.trim()))
     line.skips = [...new Set(line.skips.filter(stationHere))]
     line.oneWay = Object.fromEntries(Object.entries(line.oneWay).filter(([id]) => stationHere(id)))
@@ -405,12 +410,17 @@ export function branchHosts(doc: MapDoc, line: Line): Line[] {
   })
 }
 
-export function updateStation(doc: MapDoc, id: string, change: { name?: string, label?: LabelSide, ref?: string, closed?: boolean, planned?: boolean }): MapDoc {
+export function updateStation(doc: MapDoc, id: string, change: { name?: string, label?: LabelSide, align?: LabelAlign | null, numberAbove?: boolean, ref?: string, closed?: boolean, planned?: boolean }): MapDoc {
   const node = doc.nodes[id]
   if (!node?.station) return doc
-  const { closed = node.station.closed, planned = node.station.planned, ...rest } = change
-  const station: Station = { ...node.station, ...rest, pinned: node.station.pinned || change.label !== undefined }
+  const { closed = node.station.closed, planned = node.station.planned, align = node.station.align, numberAbove, ...rest } = change
+  const station: Station = { ...node.station, ...rest, pinned: node.station.pinned || change.label !== undefined || change.align !== undefined || change.numberAbove !== undefined }
   if (!station.ref) delete station.ref
+  if (align) station.align = align
+  else delete station.align
+  if (numberAbove) station.numberAbove = true
+  else if (numberAbove === false) delete station.numberAbove
+  if (change.label !== undefined) delete station.nudge
   if (closed) station.closed = true
   else delete station.closed
   if (planned) station.planned = true

@@ -96,6 +96,7 @@ A node is a point that lines run through. With a `station` field it's a station,
 | `x`, `y` | number | **required** | The position of the node. |
 | `id` | ID | the key in `nodes` | If you include it, it must match the key. |
 | `station` | [station](#station) | none | Makes this node a station. |
+| `curve` | number, above 0 | by line type | The radius of the curve where track bends here, measured at the line that's on the grid. Lines beside it curve around the same center. |
 
 ### Station
 
@@ -103,6 +104,9 @@ A node is a point that lines run through. With a `station` field it's a station,
 | --- | --- | --- | --- |
 | `name` | string | **required** | Use `\n` to start a new row. |
 | `label` | string | `"e"` | Where the name goes. The values are listed below. |
+| `align` | string | see below | The edge the rows of the name share: `left`, `center` or `right`. |
+| `numberAbove` | boolean | see below | Whether BRT or bus numbers get their own row above the name (`true`), or start its first row (`false`). |
+| `nudge` | `{ x, y }` | none | Moves the name this far from where `label` and `align` put it. Use it with `pinned`, or an editor may move the name. |
 | `pinned` | boolean | `true` | `true` means a person chose the `label` position. When it's `false`, an editor can move the name. |
 | `ref` | string | none | The ID of this station in the app that shows the map. The format itself doesn't use it. It can't be empty. |
 | `closed` | boolean | `false` | Whether the station is closed, so every line passes without stopping. |
@@ -113,6 +117,10 @@ The values of `label` are:
 - `n`, `ne`, `e`, `se`, `s`, `sw`, `w` and `nw` put the name on that side of the station, with north at the top of the page.
 - `slant-n` starts the name just above the station, and slants it up to the right at 45 degrees.
 - `slant-s` slants the same way, but the name ends just below the station.
+
+Without `align`, names to the right of a station and `slant-n` names align left, names to the left and `slant-s` names align right, and names directly above or below are centered. When `label` is `n` or `s`, `align` also moves the whole name, so that its left or right edge lines up with the same edge of the station's markers.
+
+Without `numberAbove`, a single number starts the first row, and two or more get their own row.
 
 A station doesn't have to be on a line.
 
@@ -132,11 +140,13 @@ Use `closed` when passengers would expect a stop, but there isn't one. For a lin
 | `skips` | list of node IDs | `[]` | Stations the line runs through without stopping. |
 | `badges` | string | `"both"` | Which ends of the line show its code: `both`, `start`, `end` or `none`. The start is the first node in `path`. A loop has no ends, so anything but `none` shows it once, at the first station in `path` where the line stops. |
 | `badgesAt` | object | `{}` | Codes to show at a station, for routes that start or end there. Each key is a node ID. Each value is one or more codes with spaces between them, such as `"2 2A"`. At an end of the line, or a loop's first station, they replace the code that `badges` puts there. |
+| `badgeSpots` | object | `{}` | Badges placed by hand. Each key is a node ID. Each value is a list of `{ x, y }`, one for each code at that station, in order. They're the centers of the badges, measured from the node. |
 | `sections` | object | `{}` | Track that is `express`, or only `planned`. Each key is a segment key. |
 | `oneWay` | object | `{}` | Stations where the line stops in only one direction. Each key is a node ID. The value is `forward` for the direction of `path`, or `back` for the opposite one. |
 | `beside` | boolean | `false` | Whether to repeat the line's code beside the track. |
 | `besideText` | string | `""` | Text to write beside the track instead of the code. If it's empty, the code is used. |
 | `besideAt` | object | `{}` | Different text for part of the line, such as `"6 6A"`. Each key is a node ID. From that station on, following `path`, its value replaces `besideText` and the code, until the next station in `besideAt`. It has no effect while `beside` is `false`. |
+| `codes` | list of [codes](#code) | none | Text beside the track, placed by hand. When it's there, even as an empty list, it replaces everything that `beside` would write. |
 | `branchOf` | line ID | none | The main line, if this line is a branch. See [Branches](#branches). |
 
 The values of `type` are:
@@ -146,6 +156,16 @@ The values of `type` are:
 - `highspeed`, for high-speed trains.
 - `brt`, for bus rapid transit.
 - `bus`, for other buses. It looks like `brt`, and a legend can list the two together. Wherever this document describes `brt` lines, the same goes for `bus` lines.
+
+#### Code
+
+A code in `codes` has a fixed position, so it stays where it is when the line moves.
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x`, `y` | number | **required** | The center of the text. |
+| `text` | string | **required** | What to write, in the line's color. |
+| `turn` | number | `0` | How far the text is turned, in degrees. It rises towards the right. |
 
 #### Branches
 
@@ -159,6 +179,8 @@ A branch must follow these rules:
 - Its `code`, `color` and `type` must match the main line's.
 
 To passengers, the main line and its branches are one line. A legend should list them once, for example.
+
+Two separate lines can also share a junction, like an express that leaves the track of another route. If a line ends on a node of a line with the same `color` and `type`, and that node has no `station`, draw the two as joined tracks there. They are still two lines, each with its own `code`.
 
 ### Link
 
@@ -196,6 +218,7 @@ A track order applies to the whole stretch of connected segments that the same l
 | `kind` | string | **required** | What the area is. The values are listed below. |
 | `points` | list of `{ x, y }` | **required** | The corners in order, at least three. Don't repeat the first one at the end, except on a `river` or `border`. |
 | `width` | number, minimum 1 | `40` | The width of a `river`. Other areas ignore it. |
+| `radius` | number, minimum 0 | by kind | How round the corners are. |
 
 The values of `kind` are:
 
@@ -220,6 +243,9 @@ A `river` or `border` is a line, so its points run along its middle, and two are
 | `text` | string | **required** | Use `\n` to start a new row. |
 | `style` | string | `"place"` | `district`, `water`, `place` or `note`. |
 | `turn` | number | `0` | How far the text is turned, in degrees: `0`, `45` or `90`. It rises towards the right. |
+| `size` | number, above 0 | by style | The size of the text. |
+| `color` | string | by style | A `#` and six hex digits. |
+| `font` | string | by style | `narrow`, `narrow-bold`, `bold`, `italic` or `bold-italic`. |
 
 ### Icon
 
@@ -253,7 +279,7 @@ A file is **tidy** when it passes the schema and follows the rules below. The bu
 4. If a segment passes over a node, that node must be in the path. If it's a station where the line doesn't stop, add it to `skips` too.
 5. The same node must not appear twice in a row in a path.
 6. Every bend must have a purpose: a line ends there, turns there, or changes section there.
-7. `numbers`, `skips`, `badgesAt`, `besideAt` and `oneWay` must only refer to stations on their own line, and `sections` only to segments of that line.
+7. `numbers`, `skips`, `badgesAt`, `besideAt` and `oneWay` must only refer to stations on their own line, `badgeSpots` only to nodes in its path, and `sections` only to its segments.
 8. Two stations must not have more than one link between them.
 9. Every branch must follow the rules in [Branches](#branches).
 

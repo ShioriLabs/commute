@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { dukuhAtas, stressMap } from '../examples/dukuh-atas'
-import { addStation, moveNode, unpinLabels, updateStation } from '../model/edit'
+import { addStation, moveNode, setNumber, unpinLabels, updateStation } from '../model/edit'
 import type { LabelSide, MapDoc } from '../model/types'
 import { buildScene } from '../scene/build-scene'
 import { addTrack } from '../scene/geometry'
@@ -61,6 +61,42 @@ describe('automatic labels', () => {
         expect(rect(doc).y).toBeCloseTo(rect(named).y)
       }
     }
+  })
+
+  describe('where every plain side is taken', () => {
+    /** A halte on a level line, with an upright line either side and a level one below. */
+    const boxed = (west: number, east: number, name: string, number?: string) => {
+      const added = addStation(mapOf(
+        ['2', 'brt', [[-20, 0], [20, 0]]],
+        ['a', 'brt', [[west, -20], [west, 20]]],
+        ['b', 'brt', [[east, -20], [east, 20]]],
+        ['c', 'brt', [[-20, 2], [20, 2]]]
+      ), { x: 0, y: 0 })
+      const doc = updateStation(added.doc, added.id, { name })
+      return { id: added.id, doc: number ? setNumber(doc, '2', added.id, number) : doc }
+    }
+
+    it('lines the name up with an edge, until there is room again', () => {
+      const { doc, id } = boxed(-6, 1, 'Balai Kota')
+      const placed = placeLabels(doc)
+      expect(placed.nodes[id].station).toMatchObject({ align: 'right', pinned: false })
+      expect(clashes(placed)).toBe(0)
+      const roomy = placeLabels({ ...placed, lines: placed.lines.slice(0, 1) }).nodes[id].station!
+      expect(roomy.align).toBeUndefined()
+    })
+
+    it('gives a number its own row', () => {
+      const { doc, id } = boxed(-4, 2, 'Balai Kota', '22')
+      const placed = placeLabels(doc)
+      expect(placed.nodes[id].station!.numberAbove).toBe(true)
+      expect(clashes(placed)).toBe(0)
+    })
+
+    it('leaves names set by hand alone', () => {
+      const { doc, id } = boxed(-4, 2, 'Balai Kota', '22')
+      const byHand = updateStation(doc, id, { align: 'left' })
+      expect(placeLabels(byHand)).toBe(byHand)
+    })
   })
 
   it('asks a neighbour to move when that frees the only clear spot', () => {

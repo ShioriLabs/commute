@@ -124,6 +124,12 @@
         },
         "station": {
           "$ref": "#/definitions/station"
+        },
+        "curve": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000000,
+          "description": "The radius of the curve where track bends here."
         }
       }
     },
@@ -151,6 +157,21 @@
             "slant-s"
           ],
           "default": "e"
+        },
+        "align": {
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ],
+          "description": "The edge the rows of the name share."
+        },
+        "numberAbove": {
+          "type": "boolean",
+          "description": "Whether numbers get their own row above the name, or start its first row."
+        },
+        "nudge": {
+          "$ref": "#/definitions/point"
         },
         "pinned": {
           "type": "boolean",
@@ -252,6 +273,20 @@
           },
           "default": {}
         },
+        "badgeSpots": {
+          "type": "object",
+          "description": "Centers of badges placed by hand, from the node, by node ID.",
+          "propertyNames": {
+            "$ref": "#/definitions/id"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/definitions/point"
+            }
+          }
+        },
         "sections": {
           "type": "object",
           "description": "Track that isn't ordinary, by segment key.",
@@ -299,8 +334,38 @@
           },
           "default": {}
         },
+        "codes": {
+          "type": "array",
+          "description": "Text beside the track placed by hand, instead of what `beside` writes.",
+          "items": {
+            "$ref": "#/definitions/code"
+          }
+        },
         "branchOf": {
           "$ref": "#/definitions/id"
+        }
+      }
+    },
+    "code": {
+      "type": "object",
+      "required": [
+        "x",
+        "y",
+        "text"
+      ],
+      "properties": {
+        "x": {
+          "$ref": "#/definitions/coordinate"
+        },
+        "y": {
+          "$ref": "#/definitions/coordinate"
+        },
+        "text": {
+          "type": "string"
+        },
+        "turn": {
+          "type": "number",
+          "default": 0
         }
       }
     },
@@ -378,6 +443,12 @@
           "minimum": 1,
           "default": 40,
           "description": "Rivers only."
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000,
+          "description": "How round the corners are."
         }
       },
       "if": {
@@ -436,6 +507,24 @@
             90
           ],
           "default": 0
+        },
+        "size": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000000
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "font": {
+          "enum": [
+            "narrow",
+            "narrow-bold",
+            "bold",
+            "italic",
+            "bold-italic"
+          ]
         }
       }
     },

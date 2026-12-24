@@ -22,7 +22,7 @@ export function placeBeside(doc: MapDoc, corridors: Corridors, obstacles: Obstac
     const all = nodes.slice(1).map((id, i) => {
       const length = dist(at[i], at[i + 1])
       const key = segmentKey(nodes[i], id)
-      const words = users.filter(l => l.beside && l.sections[key] !== 'planned')
+      const words = users.filter(l => l.beside && !l.codes && l.sections[key] !== 'planned')
         .map(line => ({ line, text: texts.get(line.id)!.get(key)! }))
         .filter(w => w.text)
         .map(w => ({ ...w, width: textWidth(w.text, 'narrow-bold', BESIDE.size) }))

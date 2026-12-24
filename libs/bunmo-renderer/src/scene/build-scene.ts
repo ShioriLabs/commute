@@ -1,18 +1,18 @@
 import { layoutLabel, type LabelLayout } from '../layout/labels'
 import { placeBeside } from '../layout/beside'
 import { createObstacles, type Rect } from '../layout/obstacles'
-import { cutAtNodes, dashes } from '../layout/sections'
+import { awayFrom, cutAtNodes, dashes } from '../layout/sections'
 import type { LineLayout } from '../layout/offsets'
-import { add, dist, dot, sub, unit } from '../layout/path'
-import { familyOf } from '../model/branches'
+import { add, dist, dot, right, sub, unit } from '../layout/path'
+import { familyOf, joins, mainId } from '../model/branches'
 import { isRail, segmentKey, type Line, type MapDoc, type Point, type TextStyle } from '../model/types'
 import { areaOutline, drawArea, drawIcon, drawText, layoutMapText } from './decor'
-import { addTrack, layoutMap, placeBadges, type MapGeometry, type Marker } from './geometry'
+import { addTrack, layoutMap, placeBadges, plannedAt, type MapGeometry, type Marker } from './geometry'
 import { closedMarker, drawBadge, drawMarker, expressDashes, pale, trackEdge, trackFill } from './markers'
 import { edgeOf } from './pale'
 import { drawSheet } from './sheet'
 import { BAND, BESIDE, HALO, INK, LINE, LINK_WIDTH, LOOSE_MARKER, PLANNED, WHITE } from './style'
-import { textWidth, type FontName } from './text'
+import { CAP_HEIGHT, textWidth, type FontName } from './text'
 
 /** Everything the renderer draws, in painting order. */
 export type Shape =
@@ -70,23 +70,29 @@ export function buildScene(doc: MapDoc): Scene {
   }
   for (const { points, planned } of links) if (planned) shapes.push({ kind: 'stroke', points, width: LINK_WIDTH, color: PLANNED.ring })
   for (const marker of markers) if (marker.planned && !marker.running) shapes.push(...drawMarker(marker))
+  const merged = mergesOf(doc, byId)
   for (const rail of [false, true]) {
     for (const main of doc.lines) {
       const { type } = main
       if (isRail(type) !== rail || main.branchOf) continue
       const family = familyOf(doc, main)
-      const solid = family.flatMap(l => runs.get(l.id)!).filter(r => r.style !== 'planned')
-      const outline = (points: Point[]) => shapes.push({ kind: 'stroke', points, width: LINE[type].outline, color: WHITE })
+      const solid = family.flatMap(l => runs.get(l.id)!.map(r => ({ ...r, id: l.id }))).filter(r => r.style !== 'planned')
+      const outline = (points: Point[], id: string) => {
+        let pieces = [points]
+        // One that merges with this line would be cut in two there.
+        for (const { at, other } of merged.get(id) ?? []) pieces = pieces.flatMap(p => awayFrom(p, at, other, (LINE[type].outline + LINE[type].width) / 2 + 1))
+        for (const piece of pieces) shapes.push({ kind: 'stroke', points: piece, width: LINE[type].outline, color: WHITE })
+      }
       const edge = (points: Point[]) => shapes.push(...trackEdge(main, points))
       // Branches go on in one coat, or their outline would cut the line they leave.
       if (family.length > 1) {
-        for (const { points } of solid) outline(points)
+        for (const { points, id } of solid) outline(points, id)
         for (const { points } of solid) edge(points)
       }
-      for (const { points, express } of solid) {
+      for (const { points, express, id } of solid) {
         // Outline then colour, line by line: a crossing line cuts the ones below.
         if (family.length === 1) {
-          outline(points)
+          outline(points, id)
           edge(points)
         }
         shapes.push(...trackFill(main, points))
@@ -130,6 +136,14 @@ export function buildScene(doc: MapDoc): Scene {
       shapes.push({ kind: 'text', at, text, font: 'narrow-bold', size: BESIDE.size, color: edgeOf(line.color) ?? line.color, halo: HALO, angle })
     }
   }
+  for (const line of doc.lines) {
+    for (const { x, y, text, turn } of line.codes ?? []) {
+      const angle = -turn * Math.PI / 180
+      const along = { x: Math.cos(angle), y: Math.sin(angle) }
+      const at = add(add({ x, y }, along, -textWidth(text, 'narrow-bold', BESIDE.size) / 2), right(along), BESIDE.size * CAP_HEIGHT / 2)
+      shapes.push({ kind: 'text', at, text, font: 'narrow-bold', size: BESIDE.size, color: edgeOf(line.color) ?? line.color, halo: HALO, angle })
+    }
+  }
   for (const t of doc.texts) if (!underTrack(t.style)) shapes.push(...drawText(t))
   for (const icon of doc.icons) shapes.push(...drawIcon(icon))
   const texts = doc.texts.map(t => ({ id: t.id, rect: layoutMapText(t).rect }))
@@ -140,6 +154,22 @@ export function buildScene(doc: MapDoc): Scene {
   }
   const page = drawn && { minX: drawn.minX - MARGIN, minY: drawn.minY - MARGIN, maxX: drawn.maxX + MARGIN, maxY: drawn.maxY + MARGIN }
   return { ...geometry, shapes, ground, labels, areas, texts, bounds: drawn, page }
+}
+
+/** For each line, where it merges with one outside its own family while both are in service, and the track of that one. */
+function mergesOf(doc: MapDoc, byId: Map<string, LineLayout>) {
+  const found = new Map<string, { at: Point, other: Point[] }[]>()
+  const note = (id: string, at: Point, other: string) => found.set(id, [...found.get(id) ?? [], { at, other: byId.get(other)!.points }])
+  for (const line of doc.lines) {
+    const { points } = byId.get(line.id)!
+    for (const [node, at] of [[line.path[0], points[0]], [line.path[line.path.length - 1], points[points.length - 1]]] as const) {
+      const host = joins(doc, line, node)
+      if (!host || mainId(host) === mainId(line) || plannedAt(line, node) || plannedAt(host, node)) continue
+      note(line.id, at, host.id)
+      note(host.id, at, line.id)
+    }
+  }
+  return found
 }
 
 interface Run { style: 'planned' | 'solid', points: Point[], express: Point[][] }

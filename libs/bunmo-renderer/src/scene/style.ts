@@ -21,7 +21,7 @@ export const PLANNED = { on: 40, off: 10, tint: 0.18, text: '#C4C4C4', ring: '#D
 export const EXPRESS = { on: 11.5, off: 11.5, width: 4 }
 
 /** Line codes along the track; `every` is how far apart they repeat, `clear` the room kept at each end, `gapPast` the gap where they run past a station. */
-export const BESIDE = { size: 34, leading: 30, gap: 5, gapPast: 10, every: 1100, clear: 28 }
+export const BESIDE = { size: 35, leading: 30, gap: 5, gapPast: 10, every: 1100, clear: 28 }
 
 /** The dashes inside high-speed track. */
 export const HIGHSPEED = { width: 13, on: 50, off: 10, color: '#EEF0EE' }
@@ -44,11 +44,11 @@ export const LINK_RADIUS = 45
 /** Grey band behind rail markers that belong to one station. */
 export const BAND = { width: 38, color: '#8A9094' }
 
-export const MARKER_TEXT = { code: 12.5, number: 18.5, widest: 28, codeUp: 3.8, numberDown: 11.8 }
+export const MARKER_TEXT = { code: 12.7, number: 17.5, widest: 28, codeUp: 3.8, numberDown: 11.8 }
 
 export const LABEL: Record<'rail' | 'brt', { size: number, leading: number, gap: number }> = {
   rail: { size: 50, leading: 46, gap: 9 },
-  brt: { size: 39, leading: 36, gap: 10 }
+  brt: { size: 40, leading: 35, gap: 10 }
 }
 export const HALO = 4.5
 
@@ -92,8 +92,8 @@ export const ICON_LABELS: Record<IconName, string> = {
   zoo: 'Zoo'
 }
 
-export const RAIL_BADGE = { radius: 46, ring: 12.5, text: 62, narrowText: 56, gap: 14 }
-export const BRT_BADGE = { width: 85, height: 42, text: 32, gap: 10 }
+export const RAIL_BADGE = { radius: 46, ring: 12.5, text: 52.6, gap: 14 }
+export const BRT_BADGE = { width: 85, height: 42, text: 32.4, gap: 10 }
 
 export const PALETTE = [
   '#EE2733', '#50C5F0', '#272C62', '#CB1C52', '#F25929', '#E73A96', '#8CC63F', '#B5532B',

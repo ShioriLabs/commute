@@ -2028,7 +2028,7 @@
    "y": 3350,
    "station": {
     "name": "Mandiri Griya Mampang",
-    "label": "n",
+    "label": "s",
     "pinned": false
    }
   },
@@ -2408,7 +2408,7 @@
    "y": 4450,
    "station": {
     "name": "Simpang Kemang 1 / Plaza Adorama",
-    "label": "e",
+    "label": "w",
     "pinned": false
    }
   },
@@ -2418,7 +2418,7 @@
    "y": 4550,
    "station": {
     "name": "Kemang 4 / Jln. Kemang III",
-    "label": "e",
+    "label": "w",
     "pinned": false
    }
   },
@@ -2428,7 +2428,7 @@
    "y": 4650,
    "station": {
     "name": "LPPI",
-    "label": "e",
+    "label": "w",
     "pinned": false
    }
   },
@@ -2438,7 +2438,7 @@
    "y": 4750,
    "station": {
     "name": "Kemang Raya 40 / Jln. Kemang Selatan I",
-    "label": "e",
+    "label": "w",
     "pinned": false
    }
   },
@@ -2448,7 +2448,7 @@
    "y": 4850,
    "station": {
     "name": "Kemang 8 / Jln. Kemang Selatan VIII",
-    "label": "e",
+    "label": "w",
     "pinned": false
    }
   },
@@ -2458,7 +2458,7 @@
    "y": 4950,
    "station": {
     "name": "Plaza Kemang 88",
-    "label": "e",
+    "label": "w",
     "pinned": false
    }
   },
@@ -2468,7 +2468,7 @@
    "y": 5050,
    "station": {
     "name": "Jln. Kemang Raya Bangka",
-    "label": "e",
+    "label": "w",
     "pinned": false
    }
   },
@@ -2478,7 +2478,7 @@
    "y": 5150,
    "station": {
     "name": "Jln. Villa Ampera",
-    "label": "e",
+    "label": "w",
     "pinned": false
    }
   },
@@ -2648,7 +2648,7 @@
    "y": 5650,
    "station": {
     "name": "Puskesmas Cilandak Timur",
-    "label": "nw",
+    "label": "w",
     "pinned": false
    }
   },
@@ -2668,7 +2668,7 @@
    "y": 5650,
    "station": {
     "name": "Jln. Pangeran Antasari",
-    "label": "e",
+    "label": "w",
     "pinned": false
    }
   },
@@ -2678,7 +2678,7 @@
    "y": 5500,
    "station": {
     "name": "Asem / Puri Sakti",
-    "label": "e",
+    "label": "w",
     "pinned": false
    }
   },
@@ -2688,7 +2688,7 @@
    "y": 5350,
    "station": {
     "name": "Jln. H. Abdul Kodir",
-    "label": "e",
+    "label": "w",
     "pinned": false
    }
   },
@@ -2698,7 +2698,7 @@
    "y": 5250,
    "station": {
     "name": "Jln. Abdul Majid Raya",
-    "label": "e",
+    "label": "w",
     "pinned": false
    }
   },
@@ -2708,7 +2708,7 @@
    "y": 5100,
    "station": {
     "name": "Prapanca Apartment / Jln. Cempaka III",
-    "label": "e",
+    "label": "w",
     "pinned": false
    }
   },
@@ -2718,7 +2718,7 @@
    "y": 4950,
    "station": {
     "name": "TPU Koba",
-    "label": "e",
+    "label": "w",
     "pinned": false
    }
   },
@@ -2728,7 +2728,7 @@
    "y": 4800,
    "station": {
     "name": "Lippo Mall Kemang",
-    "label": "e",
+    "label": "w",
     "pinned": false
    }
   },
@@ -2738,7 +2738,7 @@
    "y": 4700,
    "station": {
     "name": "Jln. Pangeran Antasari III",
-    "label": "e",
+    "label": "w",
     "pinned": false
    }
   },
@@ -2748,7 +2748,7 @@
    "y": 4550,
    "station": {
     "name": "RSIA Brawijaya Jln. H. Jian",
-    "label": "e",
+    "label": "w",
     "pinned": false
    }
   },
@@ -2918,7 +2918,7 @@
    "y": 5900,
    "station": {
     "name": "Karang Pol / Koperasi",
-    "label": "n",
+    "label": "s",
     "pinned": false
    }
   },

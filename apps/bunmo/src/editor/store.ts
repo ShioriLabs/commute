@@ -274,7 +274,7 @@ function nextBranch({ id, code, name, color, type }: Line): NewLine {
 /** Whether a line started at `p` carries on the selected one. */
 export function isSelectedEnd({ selection, history: { present: doc } }: EditorState, p: Point): boolean {
   const line = selection?.kind === 'line' && doc.lines.find(l => l.id === selection.id)
-  return !!line && [line.path[0], line.path[line.path.length - 1]].some(id => !joins(doc, line, id) && doc.nodes[id].x === p.x && doc.nodes[id].y === p.y)
+  return !!line && [line.path[0], line.path[line.path.length - 1]].some(id => !(line.branchOf && joins(doc, line, id)) && doc.nodes[id].x === p.x && doc.nodes[id].y === p.y)
 }
 
 export function addDraftPoint(p: DraftPoint) {

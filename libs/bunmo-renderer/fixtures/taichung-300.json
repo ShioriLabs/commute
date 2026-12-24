@@ -293,7 +293,7 @@
       "y": -1050,
       "station": {
         "name": "Xiniupu",
-        "label": "n",
+        "label": "nw",
         "pinned": false
       }
     },
@@ -338,7 +338,7 @@
       "y": -500,
       "station": {
         "name": "Dingliao Cultural Square",
-        "label": "sw",
+        "label": "w",
         "pinned": false
       }
     },

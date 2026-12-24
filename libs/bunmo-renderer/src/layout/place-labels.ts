@@ -1,7 +1,7 @@
-import { LABEL_SIDES, type LabelSide, type MapDoc, type Point } from '../model/types'
+import { LABEL_SIDES, type LabelAlign, type LabelSide, type MapDoc, type Point, type Station } from '../model/types'
 import { addTrack, layoutMap, placeBadges } from '../scene/geometry'
 import { HALO } from '../scene/style'
-import { layoutLabel } from './labels'
+import { labelRows, layoutLabel } from './labels'
 import { createObstacles, type Rect } from './obstacles'
 import { cross, dist, dot, right, sub, unit } from './path'
 
@@ -26,6 +26,30 @@ const MOST_ROWS = 4
 /** How much better a row's move has to be, for each of its names. */
 const ROW_GAIN = 0.4
 const PASSES = 10
+const ROUNDS = 3
+/** For lining a name up with an edge, and for giving its number a row. More than SETTLED, so it's undone once there's room. */
+const VARIED = 3
+
+/** A side, then `:left`, `:center` or `:right` when lined up, then `:above` for a number on its own row. */
+type Place = LabelSide | `${LabelSide}:${string}`
+
+const placeOf = ({ label, align, numberAbove }: Pick<Station, 'label' | 'align' | 'numberAbove'>): Place =>
+  align || numberAbove ? `${label}:${[align, numberAbove && 'above'].filter(Boolean).join(':')}` : label
+
+const sideOf = (place: Place) => place.split(':')[0] as LabelSide
+
+/** The station with its name put there. */
+function placed(station: Station, place: Place): Station {
+  const [label, ...extra] = place.split(':')
+  const align = extra.find(e => e !== 'above') as LabelAlign | undefined
+  const moved: Station = { ...station, label: label as LabelSide }
+  delete moved.align
+  delete moved.numberAbove
+  return { ...moved, ...align && { align }, ...extra.includes('above') && { numberAbove: true } }
+}
+
+const ALIGNED = (['n', 's'] as const).flatMap(label => (['left', 'right'] as const).map(align => placeOf({ label, align })))
+const NUMBERED = [...LABEL_SIDES, ...ALIGNED].map((place): Place => `${place}:above`)
 
 /**
  * Moves every label that isn't pinned to its clearest side. Labels that are
@@ -42,17 +66,18 @@ export function placeLabels(doc: MapDoc): MapDoc {
   }
 
   const names = createObstacles()
-  const chosen = new Map<string, LabelSide>()
+  const chosen = new Map<string, Place>()
   // Halos need room from other names. Over a track's white edge they don't show.
   const padded = (r: Rect): Rect => ({ ...r, width: r.width + HALO, height: r.height + HALO })
-  const rectFor = (id: string, label: LabelSide) => {
-    const layout = layoutLabel({ ...doc.nodes[id].station!, label }, geometry.byNode.get(id) ?? [], geometry.spots.get(id)![0].at, geometry.passing.get(id))
+  const rectFor = (id: string, place: Place) => {
+    const layout = layoutLabel(placed(doc.nodes[id].station!, place), geometry.byNode.get(id) ?? [], geometry.spots.get(id)![0].at, geometry.passing.get(id))
     return layout?.rect ?? null
   }
   for (const { id, station } of Object.values(doc.nodes)) {
     if (!station) continue
-    chosen.set(id, station.label)
-    const rect = rectFor(id, station.label)
+    const place = placeOf(station)
+    chosen.set(id, place)
+    const rect = rectFor(id, place)
     if (rect) names.rect(padded(rect), id, NAME)
   }
 
@@ -66,15 +91,16 @@ export function placeLabels(doc: MapDoc): MapDoc {
     }
   }
 
-  interface Option { side: LabelSide, rect: Rect, fixed: number }
+  interface Option { place: Place, side: LabelSide, rect: Rect, fixed: number }
   const options = new Map<string, Option | null>()
-  /** A side's shape and its cost against everything but other names. */
-  const option = (id: string, side: LabelSide): Option | null => {
-    const key = `${id} ${side}`
+  /** A place's shape and its cost against everything but other names. */
+  const option = (id: string, place: Place): Option | null => {
+    const key = `${id} ${place}`
     let found = options.get(key)
     if (found === undefined) {
-      const rect = rectFor(id, side)
-      found = rect && { side, rect: padded(rect), fixed: TASTE[side] + obstacles.cost(rect, new Set([`station:${id}`])) }
+      const rect = rectFor(id, place)
+      const side = sideOf(place)
+      found = rect && { place, side, rect: padded(rect), fixed: TASTE[side] + VARIED * (place.split(':').length - 1) + obstacles.cost(rect, new Set([`station:${id}`])) }
       options.set(key, found)
     }
     return found
@@ -92,7 +118,7 @@ export function placeLabels(doc: MapDoc): MapDoc {
       let odd = 0
       for (const n of neighbours.get(ids[i]) ?? []) {
         const at = ids.indexOf(n)
-        const side = at >= 0 ? list[at].side : chosen.get(n)
+        const side = at >= 0 ? list[at].side : chosen.has(n) && sideOf(chosen.get(n)!)
         if (side !== o.side) odd += ODD_ONE_OUT
       }
       sum += Math.min(odd, MOST_ODD)
@@ -101,8 +127,8 @@ export function placeLabels(doc: MapDoc): MapDoc {
     }
     return sum
   }
-  const apply = (ids: string[], sides: Option[]) => sides.forEach(({ side, rect }, i) => {
-    chosen.set(ids[i], side)
+  const apply = (ids: string[], sides: Option[]) => sides.forEach(({ place, rect }, i) => {
+    chosen.set(ids[i], place)
     names.remove(ids[i])
     names.rect(rect, ids[i], NAME)
   })
@@ -161,6 +187,25 @@ export function placeLabels(doc: MapDoc): MapDoc {
     return best.ids.length > 0
   }
 
+  /** Lines a crowded name up with an edge, or gives its number a row, when that clears it. */
+  const vary = (id: string): boolean => {
+    const now = total([id], [option(id, chosen.get(id)!)!], Infinity)
+    if (now < CROWDED) return false
+    let best = { cost: now - SETTLED, to: null as Option | null }
+    for (const place of [...ALIGNED, ...oneNumber(id) ? NUMBERED : []]) {
+      const to = option(id, place)!
+      if (names.cost(to.rect, new Set([id])) > 0) continue
+      const cost = total([id], [to], best.cost)
+      if (cost < best.cost) best = { cost, to }
+    }
+    if (best.to) apply([id], [best.to])
+    return best.to !== null
+  }
+  const oneNumber = (id: string) => {
+    const rows = (place: Place) => labelRows(placed(doc.nodes[id].station!, place), geometry.byNode.get(id) ?? []).length
+    return rows('e') !== rows('e:above')
+  }
+
   const movable = free.map(n => n.id).filter(id => option(id, chosen.get(id)!))
   const canMove = new Set(movable)
   const rows = rowsOf(doc, canMove)
@@ -173,7 +218,7 @@ export function placeLabels(doc: MapDoc): MapDoc {
       const o = option(id, chosen.get(id)!)!
       sum += o.fixed + names.cost(o.rect, new Set([id]))
       let odd = 0
-      for (const n of neighbours.get(id) ?? []) if (chosen.get(n) !== o.side) odd += ODD_ONE_OUT
+      for (const n of neighbours.get(id) ?? []) if (sideOf(chosen.get(n)!) !== o.side) odd += ODD_ONE_OUT
       sum += Math.min(odd, MOST_ODD)
     }
     return sum
@@ -241,18 +286,34 @@ export function placeLabels(doc: MapDoc): MapDoc {
     apply(best.ids, best.sides)
     return best.ids.length > 0
   }
-  for (let pass = 0; pass < PASSES; pass++) {
-    let moved = false
-    for (const group of [...rows, ...movable.map(id => [id])]) if (settle(group)) moved = true
-    if (!moved) for (const row of rows) if (pushRow(row)) moved = true
-    if (!moved) for (const id of movable) if (push(id)) moved = true
-    if (!moved) break
+  /** Repeats a step until it moves nothing; true when it moved something. */
+  const repeat = (step: () => boolean): boolean => {
+    const seen = new Map<string, number>()
+    let pass = 0
+    while (pass < PASSES && step()) {
+      pass++
+      const state = movable.map(id => chosen.get(id)).join()
+      const before = seen.get(state)
+      // Names going round in circles end up where the last whole turn leaves them.
+      if (before !== undefined) pass = PASSES - (PASSES - pass) % (pass - before)
+      seen.set(state, pass)
+    }
+    return pass > 0
+  }
+  const each = (list: string[], move: (id: string) => boolean) => list.filter(move).length > 0
+  const settleAll = () => [...rows, ...movable.map(id => [id])].filter(settle).length > 0
+    || rows.filter(pushRow).length > 0
+    || each(movable, push)
+  // Varied names free up room, so the others get another look.
+  for (let round = 0; round < ROUNDS; round++) {
+    repeat(settleAll)
+    if (!repeat(() => each(movable, vary))) break
   }
 
-  const changed = free.filter(n => chosen.get(n.id) !== n.station!.label)
+  const changed = free.filter(n => chosen.get(n.id) !== placeOf(n.station!))
   if (!changed.length) return doc
   const nodes = { ...doc.nodes }
-  for (const n of changed) nodes[n.id] = { ...n, station: { ...n.station!, label: chosen.get(n.id)! } }
+  for (const n of changed) nodes[n.id] = { ...n, station: placed(n.station!, chosen.get(n.id)!) }
   return { ...doc, nodes }
 }
 
