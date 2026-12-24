@@ -16,10 +16,11 @@ import {
 } from './theme'
 
 // One window for both the inline script and the module: they have to agree.
-function fakeWindow({ stored = null, dark = false, path = '/', blocked = false }: {
+function fakeWindow({ stored = null, dark = false, path = '/', search = '', blocked = false }: {
   stored?: string | null
   dark?: boolean
   path?: string
+  search?: string
   blocked?: boolean
 } = {}) {
   const attributes: Record<string, string> = {}
@@ -63,7 +64,7 @@ function fakeWindow({ stored = null, dark = false, path = '/', blocked = false }
       }
     },
     matchMedia: () => media,
-    location: { pathname: path },
+    location: { pathname: path, search },
     document: { documentElement: root, querySelector: () => null, createElement: () => tag, head: { appendChild: () => {} } },
     addEventListener: (type: string, handler: (event: unknown) => void) => { handlers[type] = handler },
     removeEventListener: (type: string) => { delete handlers[type] }
@@ -163,6 +164,39 @@ describe('switching', () => {
     early.store.set(DARK_MAP_STORAGE_KEY, 'true')
     boot(early)
     expect(early.attributes['data-map-look']).toBe(stored === 'light' ? undefined : stored)
+  })
+
+  describe('the /map?dark=true link', () => {
+    const visit = async (options: Parameters<typeof fakeWindow>[0]) => {
+      const early = fakeWindow(options)
+      boot(early)
+      const late = install(options)
+      vi.resetModules()
+      const theme = await import('./theme')
+      theme.applyTheme()
+      expect(early.attributes).toEqual(late.attributes)
+      return { ...late, theme }
+    }
+
+    it.each([['light', 'dark'], [null, 'dark'], ['dark', 'dark'], ['black', 'black']])('shows the dark map over %s as %s, storing nothing', async (stored, look) => {
+      const { attributes, store } = await visit({ stored, path: '/map', search: '?station=KCI-MRI&dark=true' })
+      expect(attributes).toEqual({ 'data-theme': look, 'data-map-look': look })
+      expect([...store.keys()]).toEqual(stored === null ? [] : [THEME_STORAGE_KEY])
+    })
+
+    it.each([['/map', '?dark=false'], ['/map', '?dark=trueish'], ['/fare', '?dark=true']])('ignores %s%s', async (path, search) => {
+      const { attributes } = await visit({ stored: 'light', path, search })
+      expect(attributes).toEqual({ 'data-theme': 'light' })
+    })
+
+    it('lasts the visit, until a theme is picked', async () => {
+      const { w, attributes, theme } = await visit({ stored: 'light', path: '/map', search: '?dark=true' })
+      w.location = { pathname: '/', search: '' }
+      theme.applyTheme()
+      expect(attributes['data-theme']).toBe('dark')
+      theme.setThemeMode('light')
+      expect(attributes).toEqual({ 'data-theme': 'light' })
+    })
   })
 
   // Last: with storage blocked the pick lives in the module.

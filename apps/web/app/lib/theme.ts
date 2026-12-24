@@ -12,6 +12,10 @@ export const DARK_MAP_STORAGE_KEY = 'commute:dark-map'
 // What someone who has never picked gets.
 export const UNSET_MODE: ThemeMode = 'system'
 
+// /map?dark=true, for showing the dark map to someone without walking them through settings.
+const LINK_PATH = /^\/map\/?$/
+const LINK_QUERY = /[?&]dark=true(?:&|$)/
+
 const DARK_QUERY = '(prefers-color-scheme: dark)'
 
 /** Page grounds needed before (or without) the stylesheet. The same values as app.css: theme.test.ts compares them. */
@@ -38,9 +42,11 @@ export const THEME_BOOT_SOURCE = `
   } catch (err) { /* storage blocked: the default */ }
   var look = mode
   if (mode === 'system') look = w.matchMedia && w.matchMedia(${JSON.stringify(DARK_QUERY)}).matches ? 'dark' : 'light'
+  var linked = ${LINK_PATH}.test(w.location.pathname) && ${LINK_QUERY}.test(w.location.search)
+  if (linked && look === 'light') look = 'dark'
   w.document.documentElement.setAttribute('data-theme', look)
   try {
-    if (look !== 'light' && w.localStorage.getItem(${JSON.stringify(DARK_MAP_STORAGE_KEY)}) === 'true') w.document.documentElement.setAttribute('data-map-look', look)
+    if (look !== 'light' && (linked || w.localStorage.getItem(${JSON.stringify(DARK_MAP_STORAGE_KEY)}) === 'true')) w.document.documentElement.setAttribute('data-map-look', look)
   } catch (err) { /* storage blocked: the map as drawn */ }
   var tag = w.document.createElement('meta')
   tag.setAttribute('name', 'theme-color')
@@ -69,6 +75,8 @@ export function themeColor(look: ThemeLook, pathname: string): string {
 // Holds the pick for this page's life when storage is blocked.
 let picked: ThemeMode | null = null
 let pickedDarkMap: boolean | null = null
+// Whether this visit began at the link. Held until reload or a pick in settings, and never stored.
+let linked: boolean | null = null
 const listeners = new Set<() => void>()
 
 function getMode(): ThemeMode {
@@ -80,6 +88,11 @@ function getMode(): ThemeMode {
   } catch {
     return UNSET_MODE
   }
+}
+
+function isLinked(): boolean {
+  linked ??= !IS_LITE && LINK_PATH.test(window.location.pathname) && LINK_QUERY.test(window.location.search)
+  return linked
 }
 
 function getDarkMap(): boolean {
@@ -94,14 +107,15 @@ function getDarkMap(): boolean {
 /** Puts the current theme on <html> and the theme-color tag. Safe to call at any time. */
 export function applyTheme() {
   const root = document.documentElement
-  const look = resolveTheme(getMode(), window.matchMedia(DARK_QUERY).matches)
+  const set = resolveTheme(getMode(), window.matchMedia(DARK_QUERY).matches)
+  const look = isLinked() && set === 'light' ? 'dark' : set
   if (root.dataset.theme !== look) {
     // Without this every element with a colour transition fades on its own clock.
     root.setAttribute('data-theme-switching', '')
     root.dataset.theme = look
     requestAnimationFrame(() => requestAnimationFrame(() => root.removeAttribute('data-theme-switching')))
   }
-  if (look !== 'light' && getDarkMap()) root.setAttribute('data-map-look', look)
+  if (look !== 'light' && (isLinked() || getDarkMap())) root.setAttribute('data-map-look', look)
   else root.removeAttribute('data-map-look')
   // Never in JSX: React would add a second one beside the tag the inline script had already recoloured.
   let tag = document.querySelector('meta[name="theme-color"]')
@@ -114,6 +128,7 @@ export function applyTheme() {
 }
 
 export function setThemeMode(mode: ThemeMode) {
+  linked = false
   picked = mode
   try {
     window.localStorage.setItem(THEME_STORAGE_KEY, mode)
@@ -124,6 +139,7 @@ export function setThemeMode(mode: ThemeMode) {
 }
 
 export function setDarkMap(on: boolean) {
+  linked = false
   pickedDarkMap = on
   try {
     window.localStorage.setItem(DARK_MAP_STORAGE_KEY, String(on))
