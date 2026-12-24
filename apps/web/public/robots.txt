@@ -1,6 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /settings/saved-stations
+Disallow: /settings/appearance
 Disallow: /settings/manage-data
 Disallow: /settings/installation
 Disallow: /wp-admin

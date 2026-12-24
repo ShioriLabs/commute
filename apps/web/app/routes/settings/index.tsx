@@ -5,8 +5,7 @@ import { readDismissContext, resolveDismiss } from '~/lib/sheet-route-dismiss'
 
 export function meta() {
   return [
-    { title: 'Pengaturan - Commute' },
-    { name: 'theme-color', content: '#FFFFFF' }
+    { title: 'Pengaturan - Commute' }
   ]
 }
 

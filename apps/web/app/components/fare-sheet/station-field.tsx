@@ -66,7 +66,7 @@ export default function StationField({ label, station, onClick, armed = false, q
 
   if (armed) {
     return (
-      <label className={clsx('flex items-center gap-2 w-full px-4 py-2.5 bg-stone-100/80 focus-within:bg-white in-data-tinted-boxes:focus-within:bg-stone-100/80', wide ? 'pr-28' : 'pr-16')}>
+      <label className={clsx('flex items-center gap-2 w-full px-4 py-2.5 bg-stone-100/80 focus-within:bg-ground in-data-tinted-boxes:focus-within:bg-stone-100/80', wide ? 'pr-28' : 'pr-16')}>
         <span className="w-8 shrink-0 text-sm font-semibold text-slate-600">{ label }</span>
         <EndpointMark marks={marks} />
         <input

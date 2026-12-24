@@ -77,7 +77,7 @@ const HubContent = memo(function HubContent({ hub }: { hub: Hub }) {
               <Vehicle weight="fill" className="w-4 h-4" />
               {OPERATORS[group.operator as keyof typeof OPERATORS]?.name ?? group.operator}
             </h2>
-            <ul className="rounded-2xl bg-stone-100 divide-y divide-white overflow-hidden">
+            <ul className="rounded-2xl bg-stone-100 divide-y divide-gap overflow-hidden">
               {group.members.map((member) => {
                 const { name, sponsor } = splitSponsor(member.name)
                 const lines = resolveLines(sortLineKeysForDisplay(member.lines, member.operator))

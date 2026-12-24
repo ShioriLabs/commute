@@ -40,7 +40,7 @@ interface PageTitleBlockProps {
 }
 
 export function pageTitleBackdrop(tints: readonly string[]): string {
-  return `linear-gradient(to bottom, rgb(255 255 255 / 0) 55%, #fff), ${lineScrim(tints)}`
+  return `linear-gradient(to bottom, transparent 55%, var(--color-ground)), ${lineScrim(tints)}`
 }
 
 /** The tinted large title that scrolls away with the page. */
@@ -132,7 +132,7 @@ export default function PageHeader({ compactExtra, onClose, closeLabel, ...block
   return (
     <div ref={rootRef} className="contents" data-nosnippet>
       <div className="sticky top-0 z-20 -mb-20 h-20 pointer-events-none">
-        <div className="absolute inset-0 bg-white/90 backdrop-blur border-b border-slate-100 opacity-(--bar-p,0)" />
+        <div className="absolute inset-0 bg-ground/90 backdrop-blur border-b border-slate-100 opacity-(--bar-p,0)" />
         <div className="relative h-full max-w-3xl mx-auto px-8 pt-8 pb-4 flex items-start gap-4">
           <CompactTitle
             tints={block.tints}

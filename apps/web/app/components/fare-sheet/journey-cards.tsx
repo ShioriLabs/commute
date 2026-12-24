@@ -4,6 +4,7 @@ import { ArrowCircleRightIcon, CaretDownIcon, ClockIcon, MapPinIcon, PersonSimpl
 import { OPERATORS } from '@commute/constants'
 import type { FareJourney, FareResultLeg, FareResultRideLeg, FareResultTransferLeg } from '@commute/schemas'
 import { getForegroundColor, getTintFromColor } from 'utils/colors'
+import { lineStroke } from 'utils/oklch'
 import { formatClock, formatDuration, formatEstimate, formatKm, formatRupiah } from 'utils/format'
 import { formatPlatformCode, joinLabels, shortStationName } from 'utils/labels'
 import ExitBadge from '~/components/exit-badge'
@@ -63,7 +64,7 @@ function ProportionBar({ journey }: { journey: FareJourney }) {
           <span
             key={index}
             className="h-3 rounded-full"
-            style={{ flexGrow: Math.max(60, seconds), flexBasis: 0, background: legLines(leg)[0]?.color ?? LINE_COLOR_FALLBACK }}
+            style={{ flexGrow: Math.max(60, seconds), flexBasis: 0, background: lineStroke(legLines(leg)[0]?.color ?? LINE_COLOR_FALLBACK) }}
           />
         )
       })}
@@ -131,7 +132,7 @@ function DepartureTiles({ leg, timed, color, onPick }: {
         const blocked = option.blocked !== null
         const elsewhere = elsewhereOf(option.departure.headsign)
         const tileColor = colorOf(option.departure.line)
-        const onColor = getForegroundColor(tileColor) === 'LIGHT' ? 'text-white' : 'text-slate-900'
+        const onColor = getForegroundColor(tileColor) === 'LIGHT' ? 'text-white' : 'text-ink'
         return (
           <li key={option.departure.tripId} className="shrink-0 flex">
             <button
@@ -162,7 +163,7 @@ function DepartureTiles({ leg, timed, color, onPick }: {
               </span>
               {leg.platformCode
                 ? (
-                    <span className={clsx('mt-1 rounded-full px-1.5 text-[10px] font-black', option.selected ? 'bg-white text-slate-900' : 'bg-white/70')}>
+                    <span className={clsx('mt-1 rounded-full px-1.5 text-[10px] font-black', option.selected ? 'bg-white text-ink' : 'bg-paper/70')}>
                       {`PERON ${formatPlatformCode(leg.platformCode)}`}
                     </span>
                   )
@@ -221,7 +222,7 @@ function RideCard({ leg, timed, rideS, onPick }: {
             : null}
           {/* The filled arrow stands in for "arah". */}
           <p className="mt-0.5 flex items-center gap-1 text-sm font-semibold text-slate-900">
-            <ArrowCircleRightIcon weight="fill" aria-hidden className="w-4 h-4 shrink-0" style={{ color }} />
+            <ArrowCircleRightIcon weight="fill" aria-hidden className="w-4 h-4 shrink-0" style={{ color: lineStroke(color) }} />
             <span className="sr-only">arah</span>
             {directions.length ? joinLabels(directions) : leg.to.name}
           </p>
@@ -233,7 +234,7 @@ function RideCard({ leg, timed, rideS, onPick }: {
         {/* Board, ride, alight on the band: hollow where you get on, filled where you get off. */}
         <ol className="relative border-t-2 py-3 flex flex-col gap-2" style={{ borderColor: getTintFromColor(color, 0.3) }}>
           <li className="relative pl-11 pr-4 flex items-center gap-3">
-            <span aria-hidden className={clsx(node, 'w-4 h-4 rounded-full bg-white border-4')} style={{ ...nodeAt, borderColor: color }} />
+            <span aria-hidden className={clsx(node, 'w-4 h-4 rounded-full bg-white border-4')} style={{ ...nodeAt, borderColor: lineStroke(color) }} />
             <span className="flex-1 min-w-0 flex flex-wrap items-baseline gap-x-2">
               <span className="font-semibold">{leg.from.name}</span>
               {leg.platformCode
@@ -269,7 +270,7 @@ function RideCard({ leg, timed, rideS, onPick }: {
               ))
             : null}
           <li className="relative pl-11 pr-4 flex items-center gap-3">
-            <span aria-hidden className={clsx(node, 'w-4 h-4 rounded-full border-4')} style={{ ...nodeAt, borderColor: color, background: color }} />
+            <span aria-hidden className={clsx(node, 'w-4 h-4 rounded-full border-4')} style={{ ...nodeAt, borderColor: lineStroke(color), background: lineStroke(color) }} />
             <span className="flex-1 min-w-0 font-bold">{`Turun di ${leg.to.name}`}</span>
             <span className="figure shrink-0 text-sm font-semibold tabular-nums">{leg.arrivalAt ? formatClock(leg.arrivalAt) : ''}</span>
           </li>
@@ -318,7 +319,7 @@ function RailStretch({ color, dotted = false, end = false, top, bottom }: {
               backgroundSize: `${RAIL_PX}px 10px`,
               backgroundRepeat: 'repeat-y'
             }
-          : { background: color })
+          : { background: color && lineStroke(color) })
       }}
     />
   )
@@ -384,7 +385,7 @@ function WalkCard({ leg, gap, viaConcourse }: {
   }
   return (
     <div className="relative pl-11 pr-4 py-2 flex flex-col text-sm">
-      <RailNode top bordered={false} className="bg-slate-700 text-white"><PersonSimpleWalkIcon weight="fill" className="w-3.5 h-3.5" /></RailNode>
+      <RailNode top bordered={false} className="bg-slate-700 text-ground"><PersonSimpleWalkIcon weight="fill" className="w-3.5 h-3.5" /></RailNode>
       <p className="min-h-6 flex items-center font-bold text-slate-900">
         {leg.distanceM > 0 ? `Jalan ${leg.distanceM} m` : 'Pindah'}
       </p>
@@ -454,7 +455,7 @@ export function JourneyCards({ journey, timed, onPick }: {
                   <RailStretch dotted top={-ALIGHT_NODE_FROM_BOTTOM_PX} />
                   {/* A change on the spot, set like a walk: node on the rail, where to, how long. */}
                   <div className="relative pl-11 pr-4 py-2 flex flex-col text-sm">
-                    <RailNode top bordered={false} className="bg-slate-700 text-white">
+                    <RailNode top bordered={false} className="bg-slate-700 text-ground">
                       <TransferIcon mode={isTj(leg) ? 'bus' : 'train'} className="w-3.5 h-3.5" arrowsClassName="text-slate-900" />
                     </RailNode>
                     <p className="min-h-6 flex items-center font-bold text-slate-900">{isTj(leg) ? 'Pindah bus' : 'Pindah kereta'}</p>
@@ -493,7 +494,7 @@ export function JourneyCards({ journey, timed, onPick }: {
               {/* The rail ends on the pin. */}
               <RailStretch dotted={last.type === 'TRANSFER'} color={last.type === 'RIDE' ? legLines(last)[0]?.color ?? LINE_COLOR_FALLBACK : undefined} end />
               <div className={clsx(CARD, 'relative pl-11 pr-4 py-3 flex items-center gap-3')}>
-                <RailNode className="bg-white text-brand"><MapPinIcon weight="fill" className="w-5 h-5" /></RailNode>
+                <RailNode className="bg-paper text-brand"><MapPinIcon weight="fill" className="w-5 h-5" /></RailNode>
                 <span className="flex-1 min-w-0 font-bold">{last.to.name}</span>
                 <span className="figure font-bold tabular-nums">{journey.arrivalAt ? formatClock(journey.arrivalAt) : ''}</span>
               </div>

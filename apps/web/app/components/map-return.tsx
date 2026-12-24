@@ -162,7 +162,7 @@ export function ReturnShrinkOverlay({ camera, onDone }: { camera: PreviewCamera,
       ref={setRef}
       aria-hidden
       onTransitionEnd={handleTransitionEnd}
-      className="map-return-shrink fixed inset-0 z-map-morph overflow-hidden bg-[#FFF8F8] pointer-events-none"
+      className="map-return-shrink fixed inset-0 z-map-morph overflow-hidden bg-map-paper pointer-events-none"
     >
       <div data-map-return-content className="map-return-content absolute top-0 left-0 origin-top-left" style={{ transform: cameraTransform(camera) }}>
         <MapWorldLayer tiles={tiles} tiers={tiers} />
@@ -193,12 +193,12 @@ export function ReturnPaperOverlay({ camera, onDone }: { camera: PreviewCamera, 
   const tiers = [pickTier(camera.scale * dpr(), 1)]
 
   return (
-    <div aria-hidden className="fixed inset-0 z-map-morph overflow-hidden bg-[#FFF8F8] pointer-events-none">
+    <div aria-hidden className="fixed inset-0 z-map-morph overflow-hidden bg-map-paper pointer-events-none">
       <div className="absolute top-0 left-0 origin-top-left" style={{ transform: cameraTransform(camera) }}>
         <MapWorldLayer tiles={tiles} tiers={tiers} />
       </div>
       <div
-        className="map-paper-in absolute inset-0 bg-[#FFF8F8]"
+        className="map-paper-in absolute inset-0 bg-map-paper"
         onAnimationEnd={(event: AnimationEvent<HTMLDivElement>) => {
           if (event.target === event.currentTarget) finish()
         }}

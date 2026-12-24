@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hexToOklch, lineInk, lineScrim, oklchCss, rotateHue } from './oklch'
+import { hexToOklch, lineInk, lineScrim, lineStroke, oklchCss, rotateHue } from './oklch'
 
 describe('hexToOklch', () => {
   it('maps white and black to the ends of lightness with no chroma', () => {
@@ -49,7 +49,7 @@ describe('oklchCss', () => {
 
 describe('lineScrim', () => {
   it('is neutral white without colours', () => {
-    expect(lineScrim([])).toContain('oklch(100% 0 0')
+    expect(lineScrim([])).toContain('var(--color-ground)')
     expect(lineScrim([])).not.toContain('radial-gradient')
     expect(lineScrim(['nothex'])).not.toContain('radial-gradient')
   })
@@ -73,12 +73,13 @@ describe('lineScrim', () => {
 
   it('stays pale for dark lines, so header text keeps its contrast', () => {
     const scrim = lineScrim(['#2b2b6e', '#7a1f2b'])
-    const lightnesses = [...scrim.matchAll(/oklch\(([\d.]+)%/g)].map(m => Number(m[1]))
+    const lightnesses = [...scrim.matchAll(/oklch\((?:calc\()?([\d.]+)%/g)].map(m => Number(m[1]))
+    expect(lightnesses).toHaveLength(4)
     expect(Math.min(...lightnesses)).toBeGreaterThanOrEqual(88)
   })
 
   it('keeps the map wash far greyer than the header', () => {
-    const chromas = (scrim: string) => [...scrim.matchAll(/oklch\([\d.]+% ([\d.]+)/g)].map(m => Number(m[1]))
+    const chromas = (scrim: string) => [...scrim.matchAll(/oklch\((?:calc\([^)]*\)\)|[\d.]+%) (?:calc\()?([\d.]+)/g)].map(m => Number(m[1]))
     expect(Math.max(...chromas(lineScrim(['#e2001a'], 'wash')))).toBeLessThanOrEqual(0.04)
     expect(Math.max(...chromas(lineScrim(['#e2001a'])))).toBeGreaterThan(0.04)
   })
@@ -128,4 +129,20 @@ describe('lineInk', () => {
     expect(ink.l).toBe(50)
     expect(ink.h).toBeLessThan(yellow.h)
   })
+})
+
+describe('lineStroke', () => {
+  it('leaves a colour that already shows on dark alone', () => {
+    expect(lineStroke('#25b8eb')).toBe('#25b8eb')
+  })
+
+  it('lifts a dark line only through --dark, more the darker it is', () => {
+    const lift = (hex: string) => Number(lineStroke(hex).match(/var\(--dark, 0\) \* ([\d.]+)%/)![1])
+    expect(lift('#26215c')).toBeGreaterThan(lift('#89070e'))
+    expect(lineStroke('#26215c')).toContain('#26215c')
+  })
+})
+
+it('keeps the map wash light in every theme', () => {
+  expect(lineScrim(['#e2001a'], 'wash')).not.toContain('var(')
 })

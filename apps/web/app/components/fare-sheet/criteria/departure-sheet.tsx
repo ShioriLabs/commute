@@ -376,7 +376,7 @@ export default function DepartureSheet({ open, value, onSelect, onClose }: Props
         <div className="relative rounded-xl bg-stone-100 py-1 flex justify-center">
           <div
             aria-hidden
-            className="absolute inset-x-3 top-1/2 -translate-y-1/2 rounded-lg bg-white pointer-events-none"
+            className="absolute inset-x-3 top-1/2 -translate-y-1/2 rounded-lg bg-raised pointer-events-none"
             style={{ height: ROW_H }}
           />
           <div className="relative flex items-center gap-8 figure text-lg">

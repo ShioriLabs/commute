@@ -22,8 +22,7 @@ import { usePageClose } from '~/hooks/page-close'
 // Google indexed the generic site description. See station.tsx.
 export function meta({ params }: Route.MetaArgs) {
   return [
-    { title: `${params.slug} - Commute` },
-    { name: 'theme-color', content: '#FFFFFF' }
+    { title: `${params.slug} - Commute` }
   ]
 }
 
@@ -66,7 +65,7 @@ export default function HubPage({ params }: Route.ComponentProps) {
   const handleBackButton = usePageClose('/')
 
   return (
-    <main className="bg-white w-full min-h-screen" style={{ '--station-sticky-top': `${PAGE_BAR_PX}px` } as React.CSSProperties}>
+    <main className="bg-ground w-full min-h-screen" style={{ '--station-sticky-top': `${PAGE_BAR_PX}px` } as React.CSSProperties}>
       {hub?.name && <meta name="description" content={hubPageDescription(hub.name, hub.kind, hub.members.map(m => m.name).filter(Boolean).join(', '))} />}
       <PageHeader
         tints={tints}

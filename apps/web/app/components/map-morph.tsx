@@ -203,7 +203,7 @@ export function MapAsideCover({ withChrome = false }: { withChrome?: boolean }) 
     if (withChrome) notifyChromeShown()
   }, [withChrome, notifyChromeShown])
   const { exiting } = useContext(MapMorphStateContext)
-  if (exiting) return <div aria-hidden className="map-paper-in absolute inset-0 z-map-cover pointer-events-none bg-[#FFF8F8]" />
+  if (exiting) return <div aria-hidden className="map-paper-in absolute inset-0 z-map-cover pointer-events-none bg-map-paper" />
   if (!cover) return null
   return (
     <div
@@ -213,7 +213,7 @@ export function MapAsideCover({ withChrome = false }: { withChrome?: boolean }) 
     >
       {cover.tiles && <MapPreviewBackdrop blur={false} tiers={[pickTier(0.5 * dpr(), 1)]} />}
       <div
-        className="absolute inset-0 bg-[#FFF8F8]"
+        className="absolute inset-0 bg-map-paper"
         style={{ opacity: cover.paperUp ? 1 : 0, transition: `opacity ${ASIDE_PAPER_FADE_MS}ms ease-out` }}
       />
       {cover.skeleton}
@@ -825,7 +825,7 @@ export function MapMorphProvider({ children }: { children: ReactNode }) {
             // z-map-morph sits below the boot splash on purpose: a direct
             // /map entry mounts this overlay while the splash is still up, and
             // the splash fades out over the drawing rather than being cut off.
-              'fixed inset-0 z-map-morph overflow-hidden origin-top-left transform-gpu bg-[#FFF8F8] pointer-events-none',
+              'fixed inset-0 z-map-morph overflow-hidden origin-top-left transform-gpu bg-map-paper pointer-events-none',
               zoom ? 'map-morph-zoom' : 'map-morph-overlay',
               open && 'map-morph-open',
               phase === 'fading' && 'map-morph-fading'

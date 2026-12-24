@@ -8,8 +8,7 @@ import PageMain from '../../components/page-main'
 
 export function meta() {
   return [
-    { title: 'Atur Data - Commute' },
-    { name: 'theme-color', content: '#FFFFFF' }
+    { title: 'Atur Data - Commute' }
   ]
 }
 
@@ -128,10 +127,10 @@ export default function ManageDataSettingsPage() {
   }, [setCacheSize])
 
   return (
-    <PageMain className="bg-white w-full min-h-screen pb-8">
+    <PageMain className="bg-ground w-full min-h-screen pb-8">
       <BackTitlePage title="Atur Data" onBack={() => history.back()}>
         <div className="max-w-3xl mx-auto">
-          <ul className="mx-4 rounded-2xl bg-stone-100 divide-y divide-white overflow-hidden">
+          <ul className="mx-4 rounded-2xl bg-stone-100 divide-y divide-gap overflow-hidden">
             <DataEntryItem
               title="Riwayat Pencarian"
               subtitle={recentlySearchedCount > 0 ? `${recentlySearchedCount} item` : 'Riwayat pencarian kosong'}

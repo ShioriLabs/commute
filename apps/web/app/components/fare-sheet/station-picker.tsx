@@ -154,11 +154,11 @@ export default function StationPickerDialog({ open, title, stations, selectedId,
           //
           // dvh vs vh: see fare.tsx / use-is-embed.ts.
           className={clsx(
-            'bg-white w-screen overflow-y-auto [scrollbar-gutter:stable] rounded-t-3xl will-change-transform transition duration-300 ease-ios-spring data-closed:translate-y-full',
+            'bg-ground w-screen overflow-y-auto [scrollbar-gutter:stable] rounded-t-3xl will-change-transform transition duration-300 ease-ios-spring data-closed:translate-y-full',
             isEmbed ? 'h-[calc(100vh-0.75rem)]' : 'h-[calc(100dvh-0.75rem)]'
           )}
         >
-          <div className="sticky top-0 z-[1] max-w-3xl mx-auto bg-white rounded-t-3xl px-4 pb-3">
+          <div className="sticky top-0 z-[1] max-w-3xl mx-auto bg-ground rounded-t-3xl px-4 pb-3">
             <div className="flex justify-center pt-2" aria-hidden><span className="w-10 h-1 rounded-full bg-slate-300" /></div>
             <div className="px-2 pt-3 pb-4 flex gap-3 items-center justify-between">
               <h1 className="font-bold text-xl">{ title }</h1>
@@ -211,7 +211,7 @@ export default function StationPickerDialog({ open, title, stations, selectedId,
                 </div>
               )
             : null}
-          <ul className="mx-4 mb-8 max-w-3xl md:mx-auto rounded-xl bg-stone-100 divide-y-2 divide-white overflow-hidden">
+          <ul className="mx-4 mb-8 max-w-3xl md:mx-auto rounded-xl bg-stone-100 divide-y-2 divide-gap overflow-hidden">
             {(ready ? (renderAll ? shownStations : shownStations.slice(0, INITIAL_ROWS)) : []).map((station, index) => (
               <StationRow
                 key={station.id}

@@ -80,7 +80,7 @@ export function MapGlDebugPanel({ api }: PanelProps) {
     : stats.recovery
 
   return (
-    <div data-dev-only className="absolute bottom-20 left-4 z-detail-surface rounded-lg bg-slate-900/85 text-white text-xs font-mono p-3 backdrop-blur pointer-events-auto select-none">
+    <div data-dev-only className="absolute bottom-20 left-4 z-detail-surface rounded-lg bg-ink/85 text-white text-xs font-mono p-3 backdrop-blur pointer-events-auto select-none">
       <div className="flex gap-3">
         <span>{stats.kind ?? '—'}</span>
         <span>{`${stats.count} tiles`}</span>
@@ -116,7 +116,7 @@ function DebugButton({ onClick, children }: { onClick: () => void, children: Rea
     <button
       type="button"
       onClick={onClick}
-      className="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 cursor-pointer"
+      className="px-2 py-1 rounded bg-white/15 hover:bg-white/25 cursor-pointer"
     >
       {children}
     </button>

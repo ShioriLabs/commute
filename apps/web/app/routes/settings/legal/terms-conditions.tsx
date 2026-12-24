@@ -5,15 +5,14 @@ import PageMain from '../../../components/page-main'
 
 export function meta() {
   return [
-    { title: 'Syarat & Ketentuan - Commute' },
-    { name: 'theme-color', content: '#FFFFFF' }
+    { title: 'Syarat & Ketentuan - Commute' }
   ]
 }
 
 export default function TermsConditionsSettingsPage() {
   return (
     <PageMain className="overflow-x-clip">
-      <article className="bg-white w-full min-h-screen pb-8">
+      <article className="bg-ground w-full min-h-screen pb-8">
         <BackTitlePage title="Syarat & Ketentuan" onBack={() => history.back()}>
           <div className="mt-8 px-8 text-sm max-w-3xl mx-auto">
             <p className="text-sm font-semibold">

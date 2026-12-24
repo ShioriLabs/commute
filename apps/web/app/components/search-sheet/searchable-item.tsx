@@ -141,7 +141,7 @@ export default memo(function SearchableItem({
                 aria-label={`OTW dari atau ke ${searchable.title}`}
                 className={clsx(
                   'shrink-0 w-11 h-11 rounded-full flex items-center justify-center cursor-pointer transition-colors duration-150 ease',
-                  otwOpen ? 'text-[#F55875]' : 'text-slate-500 hover:text-slate-600'
+                  otwOpen ? 'text-brand' : 'text-slate-500 hover:text-slate-600'
                 )}
               >
                 <NavigationArrowIcon weight={otwOpen ? 'fill' : 'bold'} mirrored className="w-6 h-6" />
@@ -158,7 +158,7 @@ export default memo(function SearchableItem({
                 aria-label={saved ? `Hapus ${searchable.title} dari simpanan` : `Simpan ${searchable.title}`}
                 className={clsx(
                   'shrink-0 w-11 h-11 rounded-full flex items-center justify-center cursor-pointer transition-colors duration-150 ease',
-                  saved ? 'text-[#F55875]' : 'text-slate-500 hover:text-slate-600'
+                  saved ? 'text-brand' : 'text-slate-500 hover:text-slate-600'
                 )}
               >
                 <PushPinIcon weight={saved ? 'fill' : 'bold'} className="w-6 h-6" />
@@ -174,7 +174,7 @@ export default memo(function SearchableItem({
                 onClick={onOtwChoose}
                 data-station-id={stationId}
                 data-end="origin"
-                className="flex-1 py-2.5 rounded-xl bg-white border-2 border-stone-200/60 font-bold cursor-pointer"
+                className="flex-1 py-2.5 rounded-xl bg-paper border-2 border-stone-200/60 font-bold cursor-pointer"
               >
                 Dari Sini
               </button>
@@ -183,7 +183,7 @@ export default memo(function SearchableItem({
                 onClick={onOtwChoose}
                 data-station-id={stationId}
                 data-end="destination"
-                className="flex-1 py-2.5 rounded-xl bg-white border-2 border-stone-200/60 font-bold cursor-pointer"
+                className="flex-1 py-2.5 rounded-xl bg-paper border-2 border-stone-200/60 font-bold cursor-pointer"
               >
                 Ke Sini
               </button>

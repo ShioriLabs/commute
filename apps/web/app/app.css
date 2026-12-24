@@ -95,6 +95,113 @@
   --z-index-modal: 50;
 }
 
+/* Surface roles, so a theme can move each on its own. `static`: utils/ also reads
+   them by name, which Tailwind can't see. */
+@theme static {
+  /* Home, the splash and other tinted pages. */
+  --color-canvas: #FFF8F8;
+  /* Pages, sheets and controls over the map. */
+  --color-ground: #FFFFFF;
+  /* Between grouped rows. Its own name: home's pane moves the ground, not these. */
+  --color-gap: var(--color-ground);
+  /* Cards and buttons on a page; what line tints mix into. */
+  --color-paper: #FFFFFF;
+  /* The selected thumb on a stone track. */
+  --color-raised: #FFFFFF;
+  /* The rim of home's cards. */
+  --color-card-edge: var(--color-rose-50);
+  /* Hairlines and rings, always used at a low alpha. */
+  --color-edge: #000000;
+  /* The same in every theme: text on a line's own colour, and the map's backdrop. */
+  --color-ink: oklch(20.8% 0.042 265.755);
+  --color-map-paper: #FFF8F8;
+}
+
+/* 1 on the dark themes, for colours computed in utils/ (lineScrim, lineInk, lineStroke). */
+:root {
+  --dark: 0;
+}
+
+/* The dark themes, from the Android app's DarkColors.kt and Palette.kt: ink and fills swap
+   ends of their scale. Unlayered, so they beat Tailwind's theme layer. */
+html:is([data-theme='dark'], [data-theme='black']) {
+  --dark: 1;
+  --color-edge: #FFFFFF;
+  --color-card-edge: rgb(255 255 255 / 0.08);
+
+  --color-slate-100: #1E293B;
+  --color-slate-200: #334155;
+  --color-slate-300: #475569;
+  --color-slate-400: #64748B;
+  --color-slate-500: #94A3B8;
+  --color-slate-600: #CBD5E1;
+  --color-slate-700: #E2E8F0;
+  --color-slate-800: #F1F5F9;
+  --color-slate-900: #F1F5F9;
+
+  --color-gray-100: var(--color-slate-100);
+  --color-gray-600: var(--color-slate-600);
+  --color-gray-700: var(--color-slate-700);
+  --color-gray-900: var(--color-slate-900);
+
+  --color-stone-100: var(--color-paper);
+  /* Only used at /40 to /70, for hairlines. */
+  --color-stone-200: rgb(255 255 255 / 0.4);
+  --color-stone-300: rgb(255 255 255 / 0.5);
+
+  --color-rose-50: #3A1220;
+  --color-rose-100: #4C1527;
+  --color-rose-200: #6B1D36;
+  --color-rose-700: #FDA4AF;
+  --color-rose-800: #FECDD3;
+  --color-pink-700: #FDA4AF;
+  --color-pink-800: #FDA4AF;
+
+  --color-amber-50: #3A2A0C;
+  --color-amber-100: #4A3410;
+  --color-amber-700: #FCD34D;
+  --color-amber-800: #FDE68A;
+  --color-amber-900: #FEF3C7;
+  --color-amber-950: #FEF3C7;
+
+  --color-blue-700: #93C5FD;
+  --color-blue-800: #BFDBFE;
+  --color-green-600: #4ADE80;
+  --color-green-700: #4ADE80;
+  --color-green-800: #86EFAC;
+  --color-emerald-700: #6EE7B7;
+}
+
+/* A rose-50 button on a rose-100 box: the lighter one has to stay the button. */
+html:is([data-theme='dark'], [data-theme='black']) [data-raised-rose] {
+  --color-rose-50: #4C1527;
+  --color-rose-100: #3A1220;
+}
+
+html[data-theme='dark'] {
+  --color-canvas: #0C1B2A;
+  --color-ground: #08141F;
+  --color-paper: #14293F;
+  --color-raised: #213D5C;
+}
+
+/* For OLED screens: the ground is off, and the layers above it lose the navy. */
+html[data-theme='black'] {
+  --color-canvas: #000000;
+  --color-ground: #000000;
+  --color-paper: #111111;
+  --color-raised: #202020;
+  --color-slate-100: #1C1C1E;
+  --color-slate-200: #262626;
+}
+
+/* Set for a frame while the theme changes (lib/theme.ts). */
+html[data-theme-switching] *,
+html[data-theme-switching] *::before,
+html[data-theme-switching] *::after {
+  transition: none !important;
+}
+
 /* Classic scrollbars (Windows/Linux) steal ~15px of viewport when they appear,
    shifting the centered layout every time a route or content change crosses the
    one-screen threshold. Reserving the gutter keeps the layout grid identical
@@ -123,7 +230,7 @@ body {
      are listed because the UA stylesheet resets their text-shadow to none. */
   .text-halo,
   .text-halo :where(button, input, textarea, select) {
-    text-shadow: 2px 2px 12px #ffffff;
+    text-shadow: 2px 2px 12px var(--color-ground);
   }
 
   /* The data voice: every fare, distance and count is set in it.
@@ -298,7 +405,7 @@ body {
     border-radius: var(--cg-rs) var(--cg-re) var(--cg-re) var(--cg-rs);
     /* Per frame, no lag: the drag drives the corners. */
     transition: margin 300ms var(--ease-ios-spring);
-    --tw-inset-ring-color: rgb(0 0 0 / calc(0.05 + 0.05 * var(--sheet-progress, 0)));
+    --tw-inset-ring-color: color-mix(in srgb, var(--color-edge) calc(5% + 5% * var(--sheet-progress, 0)), transparent);
     /* shadow-lg over the map down to the row's shadow-sm. */
     --tw-shadow:
       0 calc(10px - 9px * var(--sheet-progress, 0)) calc(15px - 12px * var(--sheet-progress, 0)) calc(-3px + 3px * var(--sheet-progress, 0)) rgb(0 0 0 / 0.1),
@@ -456,14 +563,14 @@ body {
      stone-* utility inside follows, alpha modifiers included. */
   [data-tinted-boxes],
   [data-open-twin-tinted] [data-open-ghost-tint] {
-    --color-stone-100: oklch(0% 0 0 / 0.075);
-    --color-stone-200: oklch(0% 0 0 / 0.1);
+    --color-stone-100: color-mix(in srgb, var(--color-edge) 7.5%, transparent);
+    --color-stone-200: color-mix(in srgb, var(--color-edge) 10%, transparent);
     /* Same lightness as slate over white, but tint-coloured instead of blue-grey */
-    --color-slate-300: oklch(0% 0 0 / 0.17);
-    --color-slate-400: oklch(0% 0 0 / 0.47);
-    --color-slate-500: oklch(0% 0 0 / 0.55);
+    --color-slate-300: color-mix(in srgb, var(--color-edge) 17%, transparent);
+    --color-slate-400: color-mix(in srgb, var(--color-edge) 47%, transparent);
+    --color-slate-500: color-mix(in srgb, var(--color-edge) 55%, transparent);
     /* Small text's grey: APCA Lc ~75 over a pale pink glass tint (0.66 was ~67) */
-    --color-slate-600: oklch(0% 0 0 / 0.78);
+    --color-slate-600: color-mix(in srgb, var(--color-edge) 78%, transparent);
   }
 }
 
@@ -784,10 +891,25 @@ body {
    the overlay is still squashed to card size — so the paper tint arrives with
    the expansion rather than popping in place. The sheet morph's mask trick
    (sheet-button.tsx), same numbers. */
+/* Home's map card on dark: the white map inverted with its hues kept, since under a dark film it is
+   only grey. The thumbnail itself, or its white edges the card; the morphs drop the thumbnail and lay
+   the film over the real map, so there the film inverts. */
+html:is([data-theme='dark'], [data-theme='black']) {
+  [data-map-card-thumb] {
+    filter: invert(1) hue-rotate(180deg);
+    /* Inside the film's edge, or undimmed map leaks through the shared antialiased pixel. */
+    clip-path: inset(2px round var(--radius-lg));
+  }
+
+  :is([data-map-morph-face-slot], [data-map-return-face]) [data-map-card-film] {
+    backdrop-filter: invert(1) hue-rotate(180deg) saturate(0.5);
+  }
+}
+
 .map-morph-face {
   position: absolute;
   inset: 0;
-  background: white;
+  background: var(--color-paper);
   opacity: 1;
   pointer-events: none;
   transition: opacity var(--map-morph-face-ms, 100ms) ease-out var(--map-morph-face-delay-ms, 50ms);

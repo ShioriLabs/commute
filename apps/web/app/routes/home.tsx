@@ -43,8 +43,7 @@ const swrConfig = {
 export function meta() {
   return [
     { title: HOME_PAGE_TITLE },
-    { name: 'description', content: HOME_PAGE_DESCRIPTION },
-    { name: 'theme-color', content: '#FFF8F8' }
+    { name: 'description', content: HOME_PAGE_DESCRIPTION }
   ]
 }
 
@@ -340,7 +339,7 @@ function PaneOrFeed({ children }: { children: ReactNode }) {
       >
         {children}
       </div>
-      {pane?.path ? <div className="flex-1 min-w-0"><DesktopPaneView /></div> : null}
+      {pane?.path ? <div className="flex-1 min-w-0 [--color-ground:var(--color-canvas)]"><DesktopPaneView /></div> : null}
     </>
   )
 }
@@ -515,7 +514,7 @@ function HomePage({ outlet }: { outlet: ReactNode }) {
       )}
 
       {showInstallBanner && canInstall && (
-        <div className="text-amber-950 bg-rose-100 flex flex-col gap-3 rounded-xl p-4 font-semibold">
+        <div data-raised-rose className="text-amber-950 bg-rose-100 flex flex-col gap-3 rounded-xl p-4 font-semibold">
           { isInstallable && (
             <>
               Instal Commute ke perangkatmu biar tinggal tap kalo mau cek jadwal!
@@ -615,7 +614,7 @@ function HomePage({ outlet }: { outlet: ReactNode }) {
           center the rail 7.5px off the feed's grid on classic-scrollbar
           platforms (a fixed element's 100% resolves against the viewport minus
           the scrollbar, same as the flow content). */}
-      <nav className="fixed bottom-0 py-4 bg-gradient-to-t from-50% from-[#FFF8F8] to-transparent w-full z-20" aria-label="Navigasi utama">
+      <nav className="fixed bottom-0 py-4 bg-gradient-to-t from-50% from-canvas to-transparent w-full z-20" aria-label="Navigasi utama">
         {/* Three cards can't fit a phone (510px against ~380px usable at 412px
             wide), so the rail scrolls by design. The accent primary card is
             always the first thing in view, and the right-edge fade signals

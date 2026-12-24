@@ -481,10 +481,10 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
           ref={sheetRef}
           className={clsx(
             'fixed inset-x-0 bottom-0 z-detail-surface flex flex-col',
-            floatingHeader ? 'isolate' : 'bg-white rounded-t-2xl shadow-2xl'
+            floatingHeader ? 'isolate' : 'bg-ground rounded-t-2xl shadow-2xl'
           )}
           style={{
-            ...(floatingHeader ? { '--jump-bar-bg': 'oklch(100% 0 0 / 0.55)' } : {}),
+            ...(floatingHeader ? { '--jump-bar-bg': 'color-mix(in srgb, var(--color-ground) 55%, transparent)' } : {}),
             // Always full height and translated, so dragging never relayouts the body.
             height: fullPx,
             willChange: 'transform',

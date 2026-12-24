@@ -90,7 +90,7 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
   if (!canOtw && !canSave) return null
 
   // Docked they float over the map, so they cast the map pill's shadow (the slot pads for it).
-  const raised = dock ? 'inset-ring-1 inset-ring-black/5 shadow-lg' : 'inset-ring-1 inset-ring-black/10 shadow-sm'
+  const raised = dock ? 'inset-ring-1 inset-ring-edge/5 shadow-lg' : 'inset-ring-1 inset-ring-edge/10 shadow-sm'
   // The in-flow row is a connected group: its corners come from `[data-connected]` (app.css), not classes.
   // Docked, only the right-hand pair (Jadwal and the pin) is.
   const connected = pill
@@ -129,7 +129,7 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
           className={clsx(
             'inline-flex flex-row gap-2 justify-center items-center font-bold text-center text-sm cursor-pointer',
             'p-3',
-            saved ? 'bg-brand text-white' : 'bg-white text-brand',
+            saved ? 'bg-brand text-white' : 'bg-paper text-brand',
             raised
           )}
         >
@@ -185,7 +185,7 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
         type="button"
         onClick={() => setOtwOpen(false)}
         aria-label="Batal OTW"
-        className={clsx('flex items-center justify-center text-brand cursor-pointer', 'bg-white p-3', dock && 'rounded-full', raised)}
+        className={clsx('flex items-center justify-center text-brand cursor-pointer', 'bg-paper p-3', dock && 'rounded-full', raised)}
       >
         <XIcon weight="bold" className="w-6 h-6" />
       </button>

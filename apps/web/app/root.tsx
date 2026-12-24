@@ -4,9 +4,10 @@ import {
   Meta,
   Outlet,
   Scripts,
-  ScrollRestoration
+  ScrollRestoration,
+  useLocation
 } from 'react-router'
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
 import type { Route } from './+types/root'
 import './app.css'
@@ -21,6 +22,7 @@ import {
   BOOT_WATCHDOG_SOURCE
 } from './lib/boot-watchdog'
 import { createBrowserDeps, registerServiceWorker } from './lib/register-service-worker'
+import { THEME_BOOT_SOURCE, THEME_BOOT_STYLE, applyTheme, watchTheme } from './lib/theme'
 import { IS_LITE, OG_IMAGE_URL, SITE_DESCRIPTION, SITE_ORIGIN, SITE_TITLE } from './lib/build-mode'
 
 declare global {
@@ -96,6 +98,16 @@ function useDismissBootSplash() {
   }, [dismiss])
 }
 
+// The inline script did this before the first paint. Again here because React
+// drops <html>'s attributes when it falls back to a client render, and because
+// the browser chrome's colour depends on the page.
+function ThemeSync() {
+  const { pathname } = useLocation()
+  useLayoutEffect(applyTheme, [pathname])
+  useEffect(watchTheme, [])
+  return null
+}
+
 export function Layout({ children }: { children: React.ReactNode }) {
   // 'visible' initially so the first client render matches the prerendered
   // markup; the fade is only ever triggered from effects. Layout is never
@@ -148,7 +160,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   }, [splashPhase])
 
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -165,6 +177,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta property="og:type" content="website" />
         <meta property="og:url" content={SITE_ORIGIN} />
         <meta name="twitter:card" content="summary_large_image" />
+        <style dangerouslySetInnerHTML={{ __html: THEME_BOOT_STYLE }} />
+        {!IS_LITE && <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SOURCE }} />}
         <Meta />
         <Links />
         {/*
@@ -177,7 +191,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <script dangerouslySetInnerHTML={{ __html: BOOT_WATCHDOG_SOURCE }} />
         )}
       </head>
-      <body className="bg-rose-50/50 text-slate-900">
+      <body className="bg-canvas text-slate-900">
+        <ThemeSync />
         <InstallableProvider>
           <BootSplashDismissContext.Provider value={dismissSplash}>
             {children}
@@ -196,7 +211,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <div
                 ref={splashRef}
                 className={clsx(
-                  'fixed inset-0 z-boot-splash flex items-center justify-center bg-rose-50/50 pointer-events-none',
+                  'fixed inset-0 z-boot-splash flex items-center justify-center bg-canvas pointer-events-none',
                   splashPhase === 'leaving' && 'boot-splash-leave'
                 )}
                 aria-live="assertive"
@@ -261,8 +276,8 @@ export function HydrateFallback() {
           justifyContent: 'center',
           gap: '16px',
           padding: '24px',
-          background: '#fff8f8',
-          color: '#0f172a',
+          background: 'var(--boot-ground, #fff8f8)',
+          color: 'var(--boot-text, #0f172a)',
           textAlign: 'center',
           font: '600 16px/1.5 system-ui, sans-serif'
         }}

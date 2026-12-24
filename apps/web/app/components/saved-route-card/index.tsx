@@ -1,4 +1,5 @@
 import type { FareJourney, FareResult, FareResultRideLeg, TripResult } from '@commute/schemas'
+import { lineStroke } from 'utils/oklch'
 import type { StandardResponse } from '@schema/response'
 import { ArrowCircleRightIcon, CaretRightIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
@@ -159,7 +160,7 @@ export default function SavedRouteCard({ from, to, onSelect, flush = false }: { 
             <span className="flex-1 min-w-0 flex flex-col font-bold text-xl leading-6">
               <PairEnd name={result.from.name} />
               <span className="flex items-center gap-1.5 min-w-0">
-                <ArrowCircleRightIcon weight="fill" aria-hidden className="w-5 h-5 shrink-0" style={{ color: lineColor }} />
+                <ArrowCircleRightIcon weight="fill" aria-hidden className="w-5 h-5 shrink-0" style={{ color: lineStroke(lineColor) }} />
                 <PairEnd name={result.to.name} />
               </span>
             </span>

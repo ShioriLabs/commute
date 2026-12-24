@@ -5,6 +5,7 @@ import ExitLink from '~/components/exit-link'
 import PaneLink from '~/components/pane-stack/pane-link'
 import { usePaneStack } from '~/components/pane-stack/context'
 import { getForegroundColor, getTintFromColor } from 'utils/colors'
+import { lineStroke } from 'utils/oklch'
 import { departureSortKey, getRelativeDepartureLabel, isImminentDeparture, parseMinute } from 'utils/schedules'
 import { formatPlatformCode, joinLabels, shortStationName } from 'utils/labels'
 import { useClock } from '~/hooks/clock'
@@ -248,7 +249,7 @@ export default function LineCard({ line, operator, onIsolateLine, nextDayLine, c
   return (
     <li
       className="rounded-xl w-full min-h-8 shadow-lg border-t-16 border-gray-100"
-      style={{ borderTopColor: lineColor, backgroundColor: getTintFromColor(lineColor, 0.065) }}
+      style={{ borderTopColor: lineStroke(lineColor), backgroundColor: getTintFromColor(lineColor, 0.065) }}
       aria-label={`Jadwal untuk jalur ${lineName}`}
     >
       <article
@@ -351,7 +352,7 @@ function DirectionHeader({ label, platformCode, lineColor }: { label?: string[],
       style={{ backgroundColor: getTintFromColor(lineColor, 0.16) }}
     >
       {label && (
-        <NavigationArrowIcon weight="fill" className="w-3 h-3 rotate-90 shrink-0" style={{ color: lineColor }} />
+        <NavigationArrowIcon weight="fill" className="w-3 h-3 rotate-90 shrink-0" style={{ color: lineStroke(lineColor) }} />
       )}
       <span className="grow min-w-0 text-xs font-bold text-slate-700 uppercase tracking-wide truncate">
         {label ? joinLabels(label) : ''}
@@ -364,7 +365,7 @@ function DirectionHeader({ label, platformCode, lineColor }: { label?: string[],
 function PlatformPill({ platformCode, lineColor }: { platformCode: string, lineColor: string }) {
   return (
     <span
-      className={`self-start text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${getForegroundColor(lineColor) === 'LIGHT' ? 'text-white' : 'text-slate-900'}`}
+      className={`self-start text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${getForegroundColor(lineColor) === 'LIGHT' ? 'text-white' : 'text-ink'}`}
       style={{ backgroundColor: lineColor }}
       aria-label={`Berangkat dari peron ${platformCode}`}
     >
@@ -402,7 +403,7 @@ function CompactDepartureRow({ departure, direction, large, lineColor, now }: {
       <span className={`flex items-start gap-1.5 min-w-0 ${large ? 'text-base' : 'text-sm'}`}>
         {/* h-lh keeps the arrow on the first line when the name wraps */}
         <span className="h-lh flex items-center shrink-0">
-          <ArrowCircleRightIcon weight="fill" aria-hidden className={large ? 'w-5 h-5' : 'w-4 h-4'} style={{ color: lineColor }} />
+          <ArrowCircleRightIcon weight="fill" aria-hidden className={large ? 'w-5 h-5' : 'w-4 h-4'} style={{ color: lineStroke(lineColor) }} />
         </span>
         <span className={`min-w-0 ${large ? '' : 'truncate'}`}>
           <span className={`${large ? 'text-base' : 'text-sm'} font-semibold text-slate-800`} aria-hidden>{shortStationName(name)}</span>

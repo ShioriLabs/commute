@@ -20,8 +20,7 @@ import { usePageClose } from '~/hooks/page-close'
 // and quoted the header's line badges ("ALin Soekarno-Hatta…") as the snippet.
 export function meta({ params }: Route.MetaArgs) {
   return [
-    { title: timetablePageTitle(params.operator, null, params.code) },
-    { name: 'theme-color', content: '#FFFFFF' }
+    { title: timetablePageTitle(params.operator, null, params.code) }
   ]
 }
 
@@ -51,7 +50,7 @@ export default function TimetablePage({ params }: Route.ComponentProps) {
   )
 
   return (
-    <main className="bg-white w-full min-h-screen" style={{ '--timetable-sticky-top': `${PAGE_BAR_PX}px` } as React.CSSProperties}>
+    <main className="bg-ground w-full min-h-screen" style={{ '--timetable-sticky-top': `${PAGE_BAR_PX}px` } as React.CSSProperties}>
       {header.name && <meta name="description" content={stationPageDescription(params.operator, header.name)} />}
       <PageHeader
         tints={lines.map(line => line.colorCode)}
