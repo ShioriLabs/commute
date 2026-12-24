@@ -1,7 +1,5 @@
 import { useMemo, useRef, type MutableRefObject, type ReactNode } from 'react'
-import { ArrowSquareOutIcon, XIcon } from '@phosphor-icons/react'
-import { Link } from 'react-router'
-import { buildFarePath } from 'utils/fare-url'
+import { XIcon } from '@phosphor-icons/react'
 import { lineInk } from 'utils/oklch'
 import { useIsDesktop } from '~/hooks/is-desktop'
 import { useSheetSnap, type ExternalDrag } from './bottom-sheet'
@@ -112,8 +110,6 @@ export default function MapFareSheet({
   onPickOnMap
 }: MapFareSheetProps) {
   const { pairFromId, pairToId, criteria } = query
-  // Built from the fetched pair: TJ topology-only halte resolve to null.
-  const farePath = buildFarePath(pairFromId, pairToId, criteria)
   const isDesktop = useIsDesktop()
   const docked = !!floatingTints && !isDesktop
   const hasPair = !!(pairFromId && pairToId && pairFromId !== pairToId)
@@ -214,19 +210,6 @@ export default function MapFareSheet({
                 selectedIndex={selectedIndex}
                 onSelectIndex={onSelectIndex}
                 empty={floatingTints ? <OtwShortcuts query={query} onPickOnMap={pickOnMap} /> : undefined}
-                // Docked, dragging up is the page.
-                footer={farePath && !docked
-                  ? (
-                      <Link
-                        to={farePath}
-                        data-unroll-fade
-                        className="mt-4 flex items-center justify-center gap-2 text-sm font-semibold text-slate-600 cursor-pointer"
-                      >
-                        Buka halaman tarif
-                        <ArrowSquareOutIcon weight="bold" className="w-4 h-4" />
-                      </Link>
-                    )
-                  : null}
               />
             </div>
           )

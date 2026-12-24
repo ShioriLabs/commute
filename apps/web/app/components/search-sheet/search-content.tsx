@@ -5,16 +5,16 @@ import { getTintFromColor } from 'utils/colors'
 import { rankSearchables } from './rank-searchables'
 import type { Searchable } from '@commute/schemas'
 import { useSearchables } from '~/hooks/use-searchables'
-import { CaretRightIcon, MagnifyingGlassIcon, NavigationArrowIcon, PencilSimpleIcon, PushPinIcon, XCircleIcon } from '@phosphor-icons/react'
+import { MagnifyingGlassIcon, NavigationArrowIcon, PencilSimpleIcon, PushPinIcon, XCircleIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
 import { clearHistory, mergeHistory, readRecentRoutes, readRecents, recordRecent, type HistoryItem, type RecentEntry, type RecentRoute } from 'utils/recents'
 import { entryKey, isSavedRoute, readSavedEntries, readSavedStations, SAVED_ENTRIES_EVENT, toggleSavedRoute, toggleSavedStation } from 'utils/saved-stations'
-import { buildFarePath } from 'utils/fare-url'
 import { haptic } from 'utils/haptics'
 import { LIST_STAGGER, staggerDelay } from 'utils/stagger'
 import FarePanel from '~/components/fare-sheet/fare-panel'
 import CriteriaBar from '~/components/fare-sheet/criteria/criteria-bar'
 import { resolveStationId } from '~/components/fare-sheet/pickable-station'
+import FareShareButton from '~/components/fare-sheet/fare-share-button'
 import SaveRouteButton from '~/components/fare-sheet/save-route-button'
 import { useFareQuery } from '~/components/fare-sheet/use-fare-query'
 import { useLines } from '~/hooks/use-lines'
@@ -346,7 +346,10 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
     resetPair,
     setPair
   } = fareQuery
-  const fareSharePath = buildFarePath(origin?.id, destination?.id, fareQuery.criteria)
+
+  // Lifted out of the result card so a shared link names the route on screen.
+  const [selectedJourney, setSelectedJourney] = useState(0)
+  useEffect(() => setSelectedJourney(0), [fareQuery.fare])
 
   const routeMode = route !== null
   const pairComplete = !!pairFromId && !!pairToId
@@ -648,24 +651,25 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
               <FarePanel
                 query={fareQuery}
                 fields={false}
-                footer={fareSharePath
-                  ? (
-                      <div className="mt-4 flex gap-2">
-                        <Link
-                          to={fareSharePath}
-                          className="grow flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-stone-100/80 border-2 border-stone-200/40 font-bold cursor-pointer"
-                        >
-                          Buka halaman tarif
-                          <CaretRightIcon weight="bold" className="w-4 h-4" />
-                        </Link>
-                        <SaveRouteButton
-                          fromId={pairFromId}
-                          toId={pairToId}
-                          className="shrink-0 w-13 flex items-center justify-center rounded-xl bg-stone-100/80 border-2 border-stone-200/40 cursor-pointer"
-                        />
-                      </div>
-                    )
-                  : null}
+                selectedIndex={selectedJourney}
+                onSelectIndex={setSelectedJourney}
+                footer={(
+                  <div className="mt-4 flex gap-2">
+                    <SaveRouteButton
+                      fromId={pairFromId}
+                      toId={pairToId}
+                      labelled
+                      className="grow flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-stone-100/80 border-2 border-stone-200/40 font-bold cursor-pointer"
+                    />
+                    <FareShareButton
+                      fromId={pairFromId}
+                      toId={pairToId}
+                      criteria={fareQuery.criteria}
+                      journeyKey={fareQuery.fare?.data?.journeys[selectedJourney]?.key}
+                      className="shrink-0 w-13 flex items-center justify-center rounded-xl bg-stone-100/80 border-2 border-stone-200/40 cursor-pointer"
+                    />
+                  </div>
+                )}
               />
             </div>
           )

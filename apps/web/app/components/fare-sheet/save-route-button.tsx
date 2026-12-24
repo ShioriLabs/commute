@@ -8,6 +8,8 @@ interface Props {
   toId: string | null | undefined
   // Replaces the default round icon-button styling, for hosts with their own.
   className?: string
+  // Shows the text beside the pin.
+  labelled?: boolean
 }
 
 /*
@@ -20,7 +22,7 @@ interface Props {
  * Read in an effect rather than during render because the pair changes under
  * the button (picks, swaps, map taps) and storage is not reactive.
  */
-export default function SaveRouteButton({ fromId, toId, className }: Props) {
+export default function SaveRouteButton({ fromId, toId, className, labelled = false }: Props) {
   const [saved, setSaved] = useState(false)
 
   useEffect(() => {
@@ -34,11 +36,12 @@ export default function SaveRouteButton({ fromId, toId, className }: Props) {
     <button
       type="button"
       onClick={() => setSaved(toggleSavedRoute(fromId, toId))}
-      aria-label={saved ? 'Hapus rute ini dari beranda' : 'Simpan rute ini ke beranda'}
+      aria-label={labelled ? undefined : saved ? 'Hapus rute ini dari beranda' : 'Simpan rute ini ke beranda'}
       aria-pressed={saved}
       className={className ?? 'rounded-full leading-0 flex items-center justify-center w-8 h-8 cursor-pointer'}
     >
-      <PushPinIcon weight={saved ? 'fill' : 'bold'} className="w-6 h-6" />
+      <PushPinIcon weight={saved ? 'fill' : 'bold'} className={labelled ? 'w-5 h-5' : 'w-6 h-6'} />
+      {labelled ? (saved ? 'Tersimpan di beranda' : 'Simpan ke beranda') : null}
     </button>
   )
 }
