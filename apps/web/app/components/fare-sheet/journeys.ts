@@ -1,26 +1,27 @@
-import type { FareJourney, FareJourneyDeparture, FareJourneyLabel, Line } from '@commute/schemas'
+import type { FareJourneyDeparture, FareJourneyLabel, Line, OtwJourney } from '@commute/schemas'
 import { formatEstimate } from 'utils/format'
 import { boardsAtOf } from 'utils/journey-key'
+import type { WalkStep } from './steps'
 
 // Kept in a `.ts` so it is testable: vitest collects `.test.ts` only.
 
 /**
  * A route's boardings that have not left yet, soonest first: the card's own
- * train, then the later ones that ride along with it in `moreDepartures`.
+ * train, then the later ones that ride along with it in `departures.more`.
  *
  * Filtered against the clock rather than trusted as sent: home holds a body
  * for a whole departure slot, so the card's own train can be gone while the
  * next ones on the same route are still catchable. Empty for an untimed route,
  * which has no clock to show.
  */
-export function liveDeparturesOf(journey: FareJourney, now: number): FareJourneyDeparture[] {
+export function liveDeparturesOf(journey: OtwJourney, now: number): FareJourneyDeparture[] {
   const boardsAt = boardsAtOf(journey)
   if (boardsAt === null) return []
   const own: FareJourneyDeparture = {
     departureAt: boardsAt,
     ...(journey.arrivalAt === undefined ? {} : { arrivalAt: journey.arrivalAt })
   }
-  return [own, ...(journey.moreDepartures ?? [])]
+  return [own, ...(journey.departures?.more ?? [])]
     .filter(departure => Date.parse(departure.departureAt) >= now)
 }
 
@@ -32,11 +33,26 @@ export function liveDeparturesOf(journey: FareJourney, now: number): FareJourney
  * (`fromS`), so a train-then-bus card measures the same span as a fully timed
  * one beside it.
  */
-export function estimatedDurationOf(journey: FareJourney): string | null {
+export function estimatedDurationOf(journey: OtwJourney): string | null {
   const estimate = journey.estimate
   if (!estimate) return null
   const seconds = estimate.durationS - estimate.fromS
   return seconds > 0 ? formatEstimate(seconds) : null
+}
+
+/** A walk's length: metres, or minutes where the distance is not measured (0). */
+export const walkLength = (walk: Pick<WalkStep, 'distanceM' | 'durationS'>): string =>
+  walk.distanceM ? `${walk.distanceM} m` : formatEstimate(walk.durationS)
+
+/** How far a journey with nothing to ride is, or null when it has a ride. */
+export function walkOnlyLength(journey: Pick<OtwJourney, 'steps'>): string | null {
+  if (journey.steps.some(step => step.type === 'BOARD')) return null
+  const walks = journey.steps.filter((step): step is WalkStep => step.type === 'WALK')
+  if (walks.length === 0) return null
+  return walkLength({
+    distanceM: walks.every(walk => walk.distanceM) ? walks.reduce((sum, walk) => sum + walk.distanceM!, 0) : 0,
+    durationS: walks.reduce((sum, walk) => sum + walk.durationS, 0)
+  })
 }
 
 /*

@@ -388,8 +388,8 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
   const { line: lookupLine } = useLines()
   // The folded card's arrow: the answer's first ridden line, as FarePanel's folded box.
   const accent = useMemo(() => {
-    const ride = (fareQuery.fare?.data ? fareQuery.fare.data.journeys : [])[0]?.legs.find(leg => leg.type === 'RIDE')
-    return (ride?.type === 'RIDE' ? lookupLine(ride.line)?.colorCode : undefined) ?? LINE_COLOR_FALLBACK
+    const board = fareQuery.fare?.data?.journeys[0]?.steps.find(step => step.type === 'BOARD')
+    return (board ? lookupLine(board.line)?.colorCode : undefined) ?? LINE_COLOR_FALLBACK
   }, [fareQuery.fare, lookupLine])
 
   const filteredSearchables = useMemo(() => rankSearchables(searchables, deferredQuery), [deferredQuery, searchables])

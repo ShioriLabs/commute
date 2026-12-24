@@ -318,8 +318,8 @@ export interface FareContext {
  * and a date left here after the fact only ever under-promises service.
  *
  * NEEDS A YEARLY UPDATE, and nothing enforces that. The dates below are the
- * 2026 libur nasional; add the following year's when the government publishes
- * the SKB. Cuti bersama are deliberately excluded — they are leave days, not
+ * 2026 and 2027 libur nasional; add the following year's when the government
+ * publishes the SKB (mid-September, on setneg.go.id). Cuti bersama are deliberately excluded — they are leave days, not
  * reduced-service days, and operators run a normal timetable on them.
  */
 export const HOLIDAYS: ReadonlySet<string> = new Set([
@@ -338,7 +338,26 @@ export const HOLIDAYS: ReadonlySet<string> = new Set([
   '2026-06-16', // Tahun Baru Islam
   '2026-08-17', // Hari Kemerdekaan
   '2026-08-25', // Maulid Nabi
-  '2026-12-25' // Hari Raya Natal
+  '2026-12-25', // Hari Raya Natal
+  '2027-01-01', // Tahun Baru Masehi
+  '2027-01-05', // Isra Mikraj 1448 H
+  '2027-02-06', // Tahun Baru Imlek
+  '2027-03-08', // Hari Suci Nyepi
+  '2027-03-10', // Idulfitri
+  '2027-03-11', // Idulfitri
+  '2027-03-26', // Wafat Isa Almasih
+  '2027-03-28', // Paskah
+  '2027-05-01', // Hari Buruh
+  '2027-05-06', // Kenaikan Isa Almasih
+  '2027-05-17', // Iduladha
+  '2027-05-20', // Waisak
+  '2027-06-01', // Hari Lahir Pancasila
+  '2027-06-06', // Tahun Baru Islam
+  '2027-08-15', // Maulid Nabi
+  '2027-08-17', // Hari Kemerdekaan
+  '2027-12-25', // Hari Raya Natal
+  '2027-12-26', // Isra Mikraj 1449 H, a second one this year
+  '2028-01-01' // Tahun Baru Masehi, ahead of the 2028 SKB in case the update is late
 ])
 
 /**
@@ -1111,3 +1130,4 @@ export const THROUGH_RUNNING: Record<string, ThroughRunning> = {
 }
 
 export * from './honeypot'
+export * from './journey-key'

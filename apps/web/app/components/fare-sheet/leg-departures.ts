@@ -1,11 +1,11 @@
-import type { FareJourney, FareLegDeparture, FareResultLeg } from '@commute/schemas'
+import type { FareLegDeparture, OtwJourney, OtwStep } from '@commute/schemas'
 import { formatClock } from 'utils/format'
 
 /*
- * Choosing a different train on one leg, and what that does to the legs after
- * it. Pure and in a `.ts` so it is testable.
+ * Choosing a different train on one ride, and what that does to the rides after
+ * it. A ride goes by the id of its BOARD step, as in `departures.byBoard`. Pure and in a `.ts` so it is testable.
  *
- * The API anchors every leg's `upcomingDepartures` on the journey it timed, so
+ * The API anchors every ride's `upcoming` on the journey it timed, so
  * each list is "trains you can make if you caught the train before this one on
  * time". Picking a LATER train on one leg only pushes the legs after it later,
  * and the lists already contain everything they could move to. Nothing here
@@ -18,13 +18,8 @@ import { formatClock } from 'utils/format'
  * rider and accept one it would refuse for a slow one.
  */
 
-/*
- * A body from before `minChangeS` existed (KV, the app's own cache) still has
- * to resolve. A minute plus the walk at average pace is the engine's floor
- * for a change; it is only ever the stand-in, never the rule.
- */
+// `minChangeS` is optional in the schema; the engine never charges less than this.
 const FALLBACK_MIN_CHANGE_S = 60
-const FALLBACK_WALK_MS = 1.2
 
 /** Spare time under this, beyond the change itself, makes a connection tight. */
 const TIGHT_SLACK_S = 2 * 60
@@ -60,8 +55,8 @@ export interface LegOption {
 }
 
 export interface TimedLeg {
-  /** Index into the journey's `legs`. */
-  index: number
+  /** The ride's BOARD step id. */
+  id: string
   chosen: FareLegDeparture
   /**
    * The trains to show, at most CHIP_ROW_MAX: only ones the rider can make,
@@ -74,8 +69,11 @@ export interface TimedLeg {
 
 const seconds = (iso: string) => Date.parse(iso) / 1000
 
-const upcomingOf = (leg: FareResultLeg | undefined): readonly FareLegDeparture[] =>
-  leg?.type === 'RIDE' ? (leg.upcomingDepartures ?? []) : []
+type Choice = NonNullable<OtwJourney['departures']>['byBoard'][number]
+
+/** The rides with trains to choose from, in riding order. */
+const choicesOf = (journey: Pick<OtwJourney, 'departures'>): readonly Choice[] =>
+  (journey.departures?.byBoard ?? []).filter(choice => choice.upcoming.length > 0)
 
 /*
  * The part of options worth showing: from the first train the rider can make,
@@ -94,17 +92,7 @@ function windowOf(options: readonly LegOption[]): LegOption[] {
   return options.slice(start, start + CHIP_ROW_MAX)
 }
 
-/** The shortest change into leg `to` from the ride at `from`, by the engine's rule. */
-function minChangeS(legs: readonly FareResultLeg[], from: number, to: number): number {
-  const next = legs[to]
-  if (next?.type === 'RIDE' && next.minChangeS !== undefined) return next.minChangeS
-  let walkM = 0
-  for (let i = from + 1; i < to; i++) {
-    const leg = legs[i]
-    if (leg?.type === 'TRANSFER') walkM += leg.distanceM
-  }
-  return Math.max(FALLBACK_MIN_CHANGE_S, Math.ceil(walkM / FALLBACK_WALK_MS))
-}
+const minChangeS = (choice: Choice): number => choice.minChangeS ?? FALLBACK_MIN_CHANGE_S
 
 /*
  * Spare seconds when the previous ride lands at `arrivalS` and the rider goes
@@ -124,9 +112,9 @@ const connects = (arrivalS: number, next: FareLegDeparture, changeS: number) => 
 const isTight = (slack: number) => slack < TIGHT_SLACK_S
 
 /**
- * Every timed ride leg with its options, resolved against the rider's picks.
+ * Every timed ride with its options, resolved against the rider's picks.
  *
- * `picks` maps a leg index to a `tripId`. A pick that can no longer be made, or
+ * `picks` maps a BOARD step id to a `tripId`. A pick that can no longer be made, or
  * that no later train connects from, is ignored and the leg falls back to the
  * earliest train that works, so a stale pick never produces a connection that
  * runs backwards in time or a journey that stops halfway.
@@ -138,13 +126,13 @@ const isTight = (slack: number) => slack < TIGHT_SLACK_S
  * it came until the next answer arrives.
  */
 export function resolveTimedLegs(
-  legs: readonly FareResultLeg[],
-  picks: Readonly<Record<number, string>>,
+  journey: Pick<OtwJourney, 'departures'>,
+  picks: Readonly<Record<string, string>>,
   nowMs = Number.NEGATIVE_INFINITY
 ): TimedLeg[] {
   const goneBeforeS = nowMs / 1000 - DEPARTED_GRACE_S
-  const upcomingAt = (index: number) => upcomingOf(legs[index]).filter(departure => seconds(departure.departureAt) >= goneBeforeS)
-  const timedIndexes = legs.flatMap((leg, index) => (upcomingOf(leg).length > 0 ? [index] : []))
+  const choices = choicesOf(journey)
+  const upcomingAt = (choice: Choice) => choice.upcoming.filter(departure => seconds(departure.departureAt) >= goneBeforeS)
 
   /*
    * Which trains on each leg can still finish the journey, worked back from the
@@ -153,47 +141,45 @@ export function resolveTimedLegs(
    * Without this, picking the last train on a leg whose next leg's list ends
    * sooner left no onward train, and the view fell apart into two journeys.
    */
-  const finishing = new Map<number, ReadonlySet<string>>()
-  for (let position = timedIndexes.length - 1; position >= 0; position--) {
-    const index = timedIndexes[position]!
-    const nextIndex = timedIndexes[position + 1]
-    const upcoming = upcomingAt(index)
-    if (nextIndex === undefined) {
-      finishing.set(index, new Set(upcoming.map(departure => departure.tripId)))
+  const finishing = new Map<Choice, ReadonlySet<string>>()
+  for (let position = choices.length - 1; position >= 0; position--) {
+    const choice = choices[position]!
+    const next = choices[position + 1]
+    const upcoming = upcomingAt(choice)
+    if (next === undefined) {
+      finishing.set(choice, new Set(upcoming.map(departure => departure.tripId)))
       continue
     }
-    const change = minChangeS(legs, index, nextIndex)
-    const nextFinishing = upcomingAt(nextIndex).filter(next => finishing.get(nextIndex)!.has(next.tripId))
-    finishing.set(index, new Set(upcoming
-      .filter(departure => nextFinishing.some(next => connects(seconds(departure.arrivalAt), next, change)))
+    const nextFinishing = upcomingAt(next).filter(departure => finishing.get(next)!.has(departure.tripId))
+    finishing.set(choice, new Set(upcoming
+      .filter(departure => nextFinishing.some(onward => connects(seconds(departure.arrivalAt), onward, minChangeS(next))))
       .map(departure => departure.tripId)))
   }
 
   const resolved: TimedLeg[] = []
-  let previous: { index: number, arrivalS: number } | null = null
+  let previousArrivalS: number | null = null
 
-  for (const [position, index] of timedIndexes.entries()) {
-    const upcoming = upcomingAt(index)
-    const changeIn = previous ? minChangeS(legs, previous.index, index) : 0
+  for (const [position, choice] of choices.entries()) {
+    const upcoming = upcomingAt(choice)
+    const landedS: number | null = previousArrivalS
     const blockedOf = (departure: FareLegDeparture): Blocked | null => {
-      if (previous && !connects(previous.arrivalS, departure, changeIn)) return 'MISSED'
-      return finishing.get(index)!.has(departure.tripId) ? null : 'NO_ONWARD'
+      if (landedS !== null && !connects(landedS, departure, minChangeS(choice))) return 'MISSED'
+      return finishing.get(choice)!.has(departure.tripId) ? null : 'NO_ONWARD'
     }
 
-    const picked = upcoming.find(departure => departure.tripId === picks[index] && blockedOf(departure) === null)
+    const picked = upcoming.find(departure => departure.tripId === picks[choice.step] && blockedOf(departure) === null)
     const chosen = picked ?? upcoming.find(departure => blockedOf(departure) === null)
-    // Nothing usable: every train listed has left, or a body without
-    // `minChangeS` whose fallback disagrees with the engine. Stop rather than
-    // emit a connection that runs backwards; the caller keeps the legs it had.
+    // Nothing usable: every train listed has left. Stop rather than
+    // emit a connection that runs backwards; the caller keeps the trains it had.
     if (!chosen) break
 
-    const nextIndex = timedIndexes[position + 1]
-    const change = nextIndex === undefined ? 0 : minChangeS(legs, index, nextIndex)
-    const nextUpcoming = nextIndex === undefined
+    const next = choices[position + 1]
+    const change = next === undefined ? 0 : minChangeS(next)
+    const nextUpcoming = next === undefined
       ? []
-      : upcomingAt(nextIndex).filter(next => finishing.get(nextIndex)!.has(next.tripId))
+      : upcomingAt(next).filter(departure => finishing.get(next)!.has(departure.tripId))
     const options = upcoming.map((departure): LegOption => {
-      const nextTrain = nextUpcoming.find(next => connects(seconds(departure.arrivalAt), next, change))
+      const nextTrain = nextUpcoming.find(onward => connects(seconds(departure.arrivalAt), onward, change))
       const gapToNextS = nextTrain ? seconds(nextTrain.departureAt) - seconds(departure.arrivalAt) : null
       return {
         departure,
@@ -204,28 +190,29 @@ export function resolveTimedLegs(
       }
     })
 
-    resolved.push({ index, chosen, options: windowOf(options) })
-    previous = { index, arrivalS: seconds(chosen.arrivalAt) }
+    resolved.push({ id: choice.step, chosen, options: windowOf(options) })
+    previousArrivalS = seconds(chosen.arrivalAt)
   }
   return resolved
 }
 
 /**
- * The change at a point in the timeline: from the last timed ride before
- * `index` to the first one at or after it, with whether it is tight. Null when
- * either side is untimed, because a gap with one end unknown is not a number.
+ * The time between getting off one ride and boarding the next, with whether it
+ * is tight. Null when either is untimed: a gap with one end unknown is not a number.
  */
-export function changeAt(
-  legs: readonly FareResultLeg[],
+export function changeBetween(
+  journey: Pick<OtwJourney, 'departures'>,
   timed: readonly TimedLeg[],
-  index: number
+  beforeId: string,
+  afterId: string
 ): { gapS: number, tight: boolean } | null {
-  const before = timed.filter(leg => leg.index < index).at(-1)
-  const after = timed.find(leg => leg.index >= index)
-  if (!before || !after) return null
+  const before = timed.find(leg => leg.id === beforeId)
+  const after = timed.find(leg => leg.id === afterId)
+  const choice = choicesOf(journey).find(entry => entry.step === afterId)
+  if (!before || !after || !choice) return null
   const arrivalS = seconds(before.chosen.arrivalAt)
   const gapS = seconds(after.chosen.departureAt) - arrivalS
-  return { gapS, tight: isTight(slackS(arrivalS, after.chosen, minChangeS(legs, before.index, after.index))) }
+  return { gapS, tight: isTight(slackS(arrivalS, after.chosen, minChangeS(choice))) }
 }
 
 /**
@@ -243,57 +230,74 @@ export function journeyClockOf(timed: readonly TimedLeg[]): { departureAt: strin
  * reads a journey (the plate, the timeline, the clock line) agrees with the
  * train they chose rather than the one the API caught.
  *
- * A leg whose train changed loses `stopTimes` and `lastService`: both describe
- * the boarded trip, and the upcoming list carries neither for the others. Absent
- * means "unknown" and the UI omits it, which is the schema's own rule.
+ * A changed ride loses what only the planned train knew: stop times, whether it
+ * is the last one, where it renumbers, and a car position that depends on the
+ * hour. Absent means "unknown" and the UI omits it, the schema's own rule.
  *
  * Unchanged, as the same object, when nothing was picked or the picks could not
- * be resolved for every timed leg — a half re-timed journey would print an
- * arrival that skipped a leg.
+ * be resolved for every timed ride — a half re-timed journey would print an
+ * arrival that skipped one.
  */
-export function retimeJourney(journey: FareJourney, timed: readonly TimedLeg[]): FareJourney {
-  const timedCount = journey.legs.filter(leg => upcomingOf(leg).length > 0).length
-  const changed = timed.some(({ index, chosen }) => {
-    const leg = journey.legs[index]
-    return leg?.type === 'RIDE' && leg.tripId !== chosen.tripId
-  })
-  if (!changed || timed.length !== timedCount) return journey
+export function retimeJourney(journey: OtwJourney, timed: readonly TimedLeg[]): OtwJourney {
+  const planned = new Map(journey.steps.flatMap(step => (step.type === 'BOARD' ? [[step.id, step.tripId] as const] : [])))
+  const changed = new Map(timed.flatMap(({ id, chosen }) => (planned.has(id) && planned.get(id) !== chosen.tripId ? [[id, chosen] as const] : [])))
+  if (changed.size === 0 || timed.length !== choicesOf(journey).length) return journey
 
-  const byIndex = new Map(timed.map(leg => [leg.index, leg.chosen]))
-  const legs = journey.legs.map((leg, index): FareResultLeg => {
-    /*
-     * `crossingVia` answers for the trains the API caught on every leg before
-     * it too: a pick earlier on lands the rider at the crossing at a different
-     * time. Any change makes it unknown, and absent means the UI says nothing.
-     */
-    if (leg.type === 'RIDE' && leg.crossingVia !== undefined) {
-      leg = { ...leg }
-      delete leg.crossingVia
+  const steps: OtwStep[] = []
+  let riding: FareLegDeparture | undefined
+  for (const [index, step] of journey.steps.entries()) {
+    // How to cross Sudirman's tracks depends on when the rider gets there, so any pick makes it unknown.
+    if (step.type === 'WALK' && (step.via === 'CROSSING' || (step.via && journey.steps[index - 1]?.type === 'ENTER'))) continue
+    if (step.type === 'BOARD') riding = changed.get(step.id)
+    if (!riding) {
+      steps.push(step)
+      continue
     }
-    const chosen = byIndex.get(index)
-    if (leg.type !== 'RIDE' || !chosen || chosen.tripId === leg.tripId) return leg
-    const next = {
-      ...leg,
-      line: chosen.line,
-      headsign: chosen.headsign ?? leg.headsign,
-      departureAt: chosen.departureAt,
-      arrivalAt: chosen.arrivalAt,
-      tripId: chosen.tripId
+    if (step.type === 'BOARD') {
+      const board = {
+        ...step,
+        line: riding.line,
+        headsign: riding.headsign ?? step.headsign,
+        at: riding.departureAt,
+        tripId: riding.tripId
+      }
+      delete board.lastService
+      if (board.carPositionWindows) {
+        delete board.carPosition
+        delete board.carPositionFor
+        delete board.carPositionWindows
+      }
+      steps.push(board)
+    } else if (step.type === 'RIDE') {
+      const before = steps.at(-1)
+      // Past a STAY this train may not make: one run, not two.
+      if (before?.type === 'RIDE') {
+        steps[steps.length - 1] = { ...before, stops: [...before.stops, ...step.stops.slice(1)], distanceM: before.distanceM + step.distanceM }
+        continue
+      }
+      const run = {
+        ...step,
+        line: riding.line,
+        headsign: riding.headsign ?? step.headsign,
+        durationS: seconds(riding.arrivalAt) - seconds(riding.departureAt)
+      }
+      delete run.stopTimes
+      steps.push(run)
+    } else if (step.type === 'ALIGHT') {
+      steps.push({ ...step, at: riding.arrivalAt })
+      riding = undefined
     }
-    delete next.stopTimes
-    delete next.lastService
-    return next
-  })
+  }
+
   const clock = journeyClockOf(timed)
   /*
-   * `moreDepartures` is dropped: it lists the route's other boardings relative
-   * to the train the API caught, so after a pick it would name the train the
-   * rider just chose as a "later" one. The chips on each leg are the
-   * authority on alternatives once the rider is choosing among them.
+   * `more` is dropped: it lists the route's other boardings relative to the train
+   * the API caught, so after a pick it would name the train the rider just chose
+   * as a "later" one.
    */
-  const view: FareJourney = { ...journey, legs, ...(journey.arrivalAt && clock ? { arrivalAt: clock.arrivalAt } : {}) }
-  delete view.moreDepartures
-  return view
+  const departures = { ...journey.departures! }
+  delete departures.more
+  return { ...journey, steps, departures, ...(journey.arrivalAt && clock ? { arrivalAt: clock.arrivalAt } : {}) }
 }
 
 /**

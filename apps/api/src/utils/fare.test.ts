@@ -332,12 +332,14 @@ describe('serviceDay', () => {
     expect(on('2026-08-17T09:00:00+07:00')).toBe('SUN')
     // Christmas Day 2026 falls on a Friday.
     expect(on('2026-12-25T09:00:00+07:00')).toBe('SUN')
+    // New Year's Day 2027 falls on a Friday.
+    expect(on('2027-01-01T09:00:00+07:00')).toBe('SUN')
   })
 
   // A holiday nobody added degrades to the weekday it lands on, which is
   // exactly the behaviour before the list existed.
   it('treats an unlisted holiday as its ordinary weekday', () => {
-    expect(on('2027-08-17T09:00:00+07:00')).toBe('WD')
+    expect(on('2028-08-17T09:00:00+07:00')).toBe('WD')
   })
 })
 

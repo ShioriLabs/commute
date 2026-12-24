@@ -7,7 +7,7 @@ import FareShareButton from './fare-share-button'
 import SaveRouteButton from './save-route-button'
 import { fareQueryParams, readCriteriaFromUrl, type FareCriteria } from 'utils/fare-criteria'
 import { useFareQuery } from './use-fare-query'
-import { findJourneyByKey, journeyKey } from 'utils/journey-key'
+import { findJourneyByKey } from 'utils/journey-key'
 
 // Rendered inside a headlessui Dialog in both contexts: the homepage
 // SheetButton morph and the standalone /fare route (which wraps it in an
@@ -122,7 +122,7 @@ export default function FareSheet() {
    */
   useEffect(() => setSelectedJourney(sharedIndex ?? 0), [fare, sharedIndex])
 
-  const sharedKey = journeys[selectedJourney] ? journeyKey(journeys[selectedJourney]!) : null
+  const sharedKey = journeys[selectedJourney]?.key ?? null
 
   // A to-only deep link (station page's "Petunjuk Arah") lands here with the
   // destination set and no origin — open the origin picker so the next step is

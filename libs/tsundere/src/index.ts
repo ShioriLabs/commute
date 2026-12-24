@@ -61,7 +61,7 @@ export type { Trip, TripContinuation, TripPattern } from './planner/trips'
  * callers reach it through `Tsundere.timeJourney`. Only the shapes that cross
  * the boundary are exported here.
  */
-export { clockOf, platformKey, type JourneyEstimate, type LegDeparture, type LegTiming, type ResolveDeparturesOptions } from './planner/departures'
+export { clockOf, platformKey, transferSeconds, untimedStationWalk, type StationWalk, type JourneyEstimate, type LegDeparture, type LegTiming, type ResolveDeparturesOptions } from './planner/departures'
 
 /*
  * Graph inputs. Structural so apps/api can pass Kysely rows straight in; do not

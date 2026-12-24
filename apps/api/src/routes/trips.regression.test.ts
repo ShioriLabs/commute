@@ -1,12 +1,11 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import type { EdgeInput, RouteLeg, TransferInput } from '@commute/tsundere'
-import { estimateInputs, routerFromInputs } from 'routes/fares'
+import type { RouteLeg } from '@commute/tsundere'
+import { estimateInputs } from 'routes/fares'
 import { searchTrips } from 'routes/internal'
 import { TJ_RUNTIMES } from 'db/data/runtimes.planner'
 import { estimateTjLeg } from 'utils/observedRuntimes'
-import type { PlaceIndex } from 'utils/places'
 import { DEFAULT_AT, ROUTE_CASES, type RouteShape } from './trips.regression.cases'
+import { places, router, snapshot } from './trips.snapshot'
 
 /*
  * Route regression suite: real journeys, the real network, the question the
@@ -24,27 +23,6 @@ import { DEFAULT_AT, ROUTE_CASES, type RouteShape } from './trips.regression.cas
  * app's own. Not covered: the arrival-time re-sort applied after the search
  * (utils/journey-times.ts), which needs a clock.
  */
-
-interface NetworkSnapshot {
-  generatedAt: string
-  edges: EdgeInput[]
-  transfers: TransferInput[]
-  /** Groups of stations that are one place to a rider (utils/places.ts). */
-  places: string[][]
-}
-
-const snapshot = JSON.parse(
-  readFileSync(`${__dirname}/../db/data/network.snapshot.json`, 'utf-8')
-) as NetworkSnapshot
-
-const router = routerFromInputs(snapshot)
-
-const places: PlaceIndex = new Map(
-  snapshot.places.flatMap((group) => {
-    const members = new Set(group)
-    return group.map(id => [id, members] as const)
-  })
-)
 
 /** A journey as the lines it rides and the walks it takes, in the shapes RouteShape uses. */
 interface Summary {

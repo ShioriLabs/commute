@@ -116,10 +116,11 @@ app.use('/_internal/searchables', cacheControl(MAX_AGE.FARE))
  * more specific value wins, the same way timetables get theirs above.
  *
  * `observedFlag` refreshes the kill switch for the two surfaces that read
- * headways (the planner behind /_internal/trips and this endpoint).
+ * headways (the planner behind /_internal/trips and /_internal/otw, and this endpoint).
  */
 app.use('/stations/:operator/:stationCode/headway', observedFlag(), cacheControl(MAX_AGE.FARE, { shared: false }))
 app.use('/_internal/trips/*', observedFlag())
+app.use('/_internal/otw/*', observedFlag())
 /*
  * Compiled into the worker like lines.ts, so it changes only on a deploy: a
  * day at the edge, and the app revalidates with the ETag for a bodyless 304.

@@ -24,7 +24,7 @@ for p in "/operators?probe=$N" "/stations/KCI/MRI/timetable/grouped?compact=1&da
   check "second read is a HIT: ${p%%\?*} ($(hdr cf-cache-status))" "$(is "$(hdr cf-cache-status)" HIT)"
 done
 
-for p in "/_internal/trips/KCI-BOO/MRTJ-LBB?probe=$N" "/fares/KCI-BOO/MRTJ-LBB?probe=$N" \
+for p in "/_internal/trips/KCI-BOO/MRTJ-LBB?probe=$N" "/_internal/otw/KCI-BOO/MRTJ-LBB?probe=$N" "/fares/KCI-BOO/MRTJ-LBB?probe=$N" \
   "/stations/KCI/MRI/headway?day=WD&probe=$N" "/stations/KCI/ZZZZ?probe=$N"; do
   get "$p"; sleep 1; get "$p"; s=$(hdr cf-cache-status) cc=$(hdr cache-control)
   case "$s/$cc" in

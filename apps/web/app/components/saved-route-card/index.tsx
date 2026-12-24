@@ -1,4 +1,4 @@
-import type { FareJourney, FareResultRideLeg, TripResult } from '@commute/schemas'
+import type { OtwJourney, OtwResult } from '@commute/schemas'
 import { lineStroke } from 'utils/oklch'
 import type { StandardResponse } from '@schema/response'
 import { ArrowCircleRightIcon, CaretRightIcon } from '@phosphor-icons/react'
@@ -11,7 +11,7 @@ import { FARE_SWR_CONFIG, tripApiUrl } from 'utils/fare-api'
 import { readFareCriteria } from 'utils/fare-criteria'
 import { DEPARTURE_SLOT_MINUTES, formatDepartureLabel } from 'utils/departure-time'
 import { formatClock } from 'utils/format'
-import { boardingClock, journeyKey } from 'utils/journey-key'
+import { boardingClock } from 'utils/journey-key'
 import { LINE_COLOR_FALLBACK } from '~/components/transit-geometry'
 import { useLines } from '~/hooks/use-lines'
 import { useClock } from '~/hooks/clock'
@@ -48,10 +48,10 @@ const swrConfig = {
   refreshInterval: DEPARTURE_SLOT_MINUTES * 60 * 1000
 }
 
-function fareUrl(from: string, to: string, journey?: FareJourney, boardsAt?: string) {
+function fareUrl(from: string, to: string, journey?: OtwJourney, boardsAt?: string) {
   const params = new URLSearchParams({ from, to })
   if (journey) {
-    params.set('j', journeyKey(journey))
+    params.set('j', journey.key)
     // The train the row leads with, which may be later than the route's own
     // once that one has left. /fare falls back to the route when it differs.
     if (boardsAt) params.set('jt', boardingClock(boardsAt))
@@ -86,7 +86,7 @@ function Target({ to, className, children, ...rest }: { 'to': string, 'className
 // drops its own and the title stays on the text column, unstuck.
 export default function SavedRouteCard({ from, to, onSelect, flush = false }: { from: string, to: string, onSelect?: () => void, flush?: boolean }) {
   const url = tripApiUrl(from, to, { ...readFareCriteria(), fareTime: 'now' })
-  const trip = useSWR<StandardResponse<TripResult>>(url, fetcher, swrConfig)
+  const trip = useSWR<StandardResponse<OtwResult>>(url, fetcher, swrConfig)
   const { line: lookupLine } = useLines()
   const now = useClock()
   const networkStatus = useNetworkStatus()
@@ -101,7 +101,7 @@ export default function SavedRouteCard({ from, to, onSelect, flush = false }: { 
   const nextUrl = result && rows.length === 0 && resumesAt
     ? tripApiUrl(from, to, { ...readFareCriteria(), fareTime: resumesAt })
     : null
-  const nextTrip = useSWR<StandardResponse<TripResult>>(nextUrl, fetcher, swrConfig)
+  const nextTrip = useSWR<StandardResponse<OtwResult>>(nextUrl, fetcher, swrConfig)
   const nextRows = useMemo(
     () => (nextTrip.data?.data ? upcomingJourneys(nextTrip.data.data.journeys, now, MAX_ROWS) : []),
     [nextTrip.data, now]
@@ -109,9 +109,9 @@ export default function SavedRouteCard({ from, to, onSelect, flush = false }: { 
   const shownRows = rows.length > 0 ? rows : nextRows
   // Coloured by the soonest row, or once the night is over by the route that
   // starts again, so an ended card keeps its line's colour instead of greying.
-  const lead = shownRows[0]?.journey ?? (result ? result.journeys.find(journey => journey.resumesAt) : undefined)
-  const firstRide = lead?.legs.find((leg): leg is FareResultRideLeg => leg.type === 'RIDE')
-  const lineColor = (firstRide && lookupLine(firstRide.line)?.colorCode) ?? LINE_COLOR_FALLBACK
+  const lead = shownRows[0]?.journey ?? (result ? result.journeys.find(journey => journey.departures?.resumesAt) : undefined)
+  const firstBoard = lead?.steps.find(step => step.type === 'BOARD')
+  const lineColor = (firstBoard && lookupLine(firstBoard.line)?.colorCode) ?? LINE_COLOR_FALLBACK
   const navigate = useNavigate()
   const select = (row: UpcomingRow) => onSelect
     ? onSelect()
@@ -181,7 +181,7 @@ export default function SavedRouteCard({ from, to, onSelect, flush = false }: { 
                       : null}
                     <ul aria-label={`Keberangkatan berikutnya dari ${result.from.name} ke ${result.to.name}`}>
                       {shownRows.slice(0, ROWS_SHOWN).map(row => (
-                        <li key={`${journeyKey(row.journey)}@${row.departures[0]?.departureAt ?? ''}`}>
+                        <li key={`${row.journey.key}@${row.departures[0]?.departureAt ?? ''}`}>
                           <JourneyOptionRow journey={row.journey} departures={row.departures} onSelect={() => select(row)} />
                         </li>
                       ))}

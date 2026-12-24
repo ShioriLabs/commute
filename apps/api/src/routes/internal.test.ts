@@ -88,6 +88,19 @@ describe('/_internal/trips', () => {
   })
 })
 
+describe('/_internal/otw', () => {
+  it('rejects an identical origin and destination', async () => {
+    const res = await request('/_internal/otw/KCI-BKS/KCI-BKS', {})
+    expect(res.status).toBe(404)
+    expect(await res.json()).toMatchObject({ error: { code: 'SAME_STATION' } })
+  })
+
+  it('is behind the fare limiter', async () => {
+    const res = await request('/_internal/otw/KCI-BKS/MRTJ-LBB', { RATE_LIMIT_FARE: limiter(false) })
+    expect(res.status).toBe(429)
+  })
+})
+
 /*
  * `/searchables` is shared at the edge while the rest of `/_internal` is private.
  * The full policy per route is in middleware/cache-policy.test.ts.

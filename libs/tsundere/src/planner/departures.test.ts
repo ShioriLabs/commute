@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RouteLeg } from '../router'
-import { journeyArrivalS, resolveDepartures, clockOf, estimateJourney } from './departures'
+import { journeyArrivalS, resolveDepartures, clockOf, estimateJourney, transferSeconds } from './departures'
 import { buildTripIndex, type TripPattern } from './trips'
 
 const at = (h: number, m = 0) => h * 3600 + m * 60
@@ -66,7 +66,7 @@ describe('resolveDepartures', () => {
     it('crosses when nothing is due', () => {
       const timing = timeFrom(at(9, 50))
       expect(timing?.tripId).toBe('k1000')
-      expect(timing?.crossing).toEqual({ via: 'CROSSING' })
+      expect(timing?.crossing).toEqual({ via: 'CROSSING', walkS: 21 })
     })
 
     // At the approach 9:59:19, but the 10:00 shut the crossing at 9:57:30.
@@ -82,10 +82,10 @@ describe('resolveDepartures', () => {
         stationIds: ['KCI-MRI', 'KCI-SUDB'],
         trips: [{ id: 'a954', dayMask: ALL_DAYS, departuresS: [at(9, 54), at(9, 58)] }]
       }
-      expect(timeFrom(at(9, 51), bandara)?.crossing).toEqual({ via: 'CROSSING' })
+      expect(timeFrom(at(9, 51), bandara)?.crossing).toEqual({ via: 'CROSSING', walkS: 21 })
       const timing = timeFrom(at(9, 52), bandara)
       expect(timing?.tripId).toBe('k1000')
-      expect(timing?.crossing).toEqual({ via: 'CONCOURSE' })
+      expect(timing?.crossing).toEqual({ via: 'CONCOURSE', walkS: 209 })
     })
 
     it('publishes the latest arrival each train still connects from, and holds to it', () => {
@@ -834,6 +834,33 @@ describe('resolveDepartures', () => {
       expect(clockOf(at(24, 23))).toBe(at(0, 23))
       expect(clockOf(at(6))).toBe(at(6))
     })
+  })
+})
+
+describe('transferSeconds', () => {
+  const leg = { fromStationId: 'A', toStationId: 'B', distanceM: 600, noTap: false }
+
+  it('walks the distance at the rider\'s pace', () => {
+    expect(transferSeconds(leg)).toBe(500)
+    expect(transferSeconds(leg, 'BRISK')).toBe(400)
+    expect(transferSeconds(leg, 'SLOWEST')).toBe(858)
+  })
+
+  it('never goes below the in-station allowance, which is shorter inside the paid zone', () => {
+    const unmeasured = { ...leg, distanceM: 0 }
+    expect(transferSeconds(unmeasured)).toBeGreaterThan(60)
+    expect(transferSeconds({ ...unmeasured, noTap: true })).toBeLessThan(transferSeconds(unmeasured))
+  })
+
+  it('is the change resolveDepartures charges for the same walk', () => {
+    const trips = buildTripIndex([
+      { lineCode: 'X', stationIds: ['O', 'A'], trips: [{ id: 'x', dayMask: 7, departuresS: [0, 600] }] },
+      { lineCode: 'Y', stationIds: ['B', 'D'], trips: [{ id: 'y', dayMask: 7, departuresS: [7200, 7800] }] }
+    ])
+    const legs: RouteLeg[] = [ride('X', ['O', 'A']), { type: 'TRANSFER', ...leg }, ride('Y', ['B', 'D'])]
+    for (const walking of ['BRISK', 'AVERAGE', 'SLOW', 'SLOWEST'] as const) {
+      expect(resolveDepartures(legs, trips, { departureS: 0, dayMask: 7, walking })[2]?.changeBeforeS).toBe(transferSeconds(leg, walking))
+    }
   })
 })
 

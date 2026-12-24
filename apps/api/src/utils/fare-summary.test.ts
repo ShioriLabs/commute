@@ -69,6 +69,20 @@ describe('summarizeFares', () => {
   })
 })
 
+describe('summarizeFares legSegments', () => {
+  it('names the segment each ride is paid in, across walks and gates', () => {
+    const s = summarizeFares([
+      ride('KCI', 'C', 'KCI-BKS', 'KCI-MRI', 20000),
+      ride('KCI', 'B', 'KCI-MRI', 'KCI-CW', 5000),
+      ride('KCI', 'A', 'KCI-CW', 'KCI-BST', 30000),
+      walk('KCI-BST', 'KCI-X'),
+      ride('KCI', 'C', 'KCI-X', 'KCI-Y', 5000)
+    ], ctx)
+    expect(s.legSegments).toEqual([0, 0, 1, null, 2])
+    expect(s.segments).toHaveLength(3)
+  })
+})
+
 describe('summarizeFares — JakLingko journey cap', () => {
   const jaklingko: FareContext = { paymentMethod: 'JAKLINGKO', departureAt: ctx.departureAt }
 
