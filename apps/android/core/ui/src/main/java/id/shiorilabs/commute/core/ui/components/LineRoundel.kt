@@ -1,7 +1,6 @@
 package id.shiorilabs.commute.core.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +32,7 @@ import id.shiorilabs.commute.core.font.RoundelNarrowFontFamily
 import id.shiorilabs.commute.core.ui.ext.Foreground
 import id.shiorilabs.commute.core.ui.ext.foreground
 import id.shiorilabs.commute.core.ui.ext.parseHexColor
+import id.shiorilabs.commute.core.ui.ext.ringedCircle
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 import kotlin.math.roundToInt
@@ -114,9 +114,7 @@ fun LineRoundel(
                 if (filled) {
                     Modifier.background(lineColor, CircleShape)
                 } else {
-                    Modifier
-                        .background(Color.White, CircleShape)
-                        .border(size.ring, lineColor, CircleShape)
+                    Modifier.ringedCircle(Color.White, lineColor, size.ring)
                 },
             ),
         contentAlignment = Alignment.Center,

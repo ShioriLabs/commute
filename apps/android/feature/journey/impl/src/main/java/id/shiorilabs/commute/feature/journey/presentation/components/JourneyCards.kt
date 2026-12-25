@@ -48,8 +48,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
@@ -80,6 +78,7 @@ import id.shiorilabs.commute.core.ui.components.RoundelSize
 import id.shiorilabs.commute.core.ui.components.TransferIcon
 import id.shiorilabs.commute.core.ui.ext.Foreground
 import id.shiorilabs.commute.core.ui.ext.arrowAura
+import id.shiorilabs.commute.core.ui.ext.ringedCircle
 import id.shiorilabs.commute.core.ui.ext.textScaled
 import id.shiorilabs.commute.core.ui.ext.foreground
 import id.shiorilabs.commute.core.ui.ext.parseHexColor
@@ -551,22 +550,16 @@ private fun DrawScope.rail(color: Color, top: Float, bottom: Float, roundTop: Bo
 }
 
 /**
- * The rail outside a station, dotted, from [top] to [bottom] in px. [fromBottom] counts the dots up
- * from the foot, so the next stretch, counting down from there, carries on in step.
+ * The rail outside a station, dotted, from [top] to [bottom] in px: whole dots, evenly apart, so
+ * none shows half from under a mark. Stretches that meet carry on in step, half a space each side.
  */
-private fun DrawScope.dots(color: Color, top: Float, bottom: Float, fromBottom: Boolean = false) {
-    if (bottom <= top) return
-    // radial-gradient(circle, slate-400 2.5px, transparent 3px), 8 × 10 px tiles
-    val radius = 2.75.dp.toPx()
-    val step = 10.dp.toPx()
+private fun DrawScope.dots(color: Color, top: Float, bottom: Float) {
+    // The web's 5 px dots, 10 px apart.
+    val count = ((bottom - top) / 10.dp.toPx()).roundToInt()
+    if (count <= 0) return
+    val step = (bottom - top) / count
     val x = RailInset.toPx() + RailWidth.toPx() / 2
-    clipRect(top = top, bottom = bottom) {
-        var y = if (fromBottom) bottom - step / 2 else top + step / 2
-        while (y + radius > top && y - radius < bottom) {
-            drawCircle(color, radius, Offset(x, y))
-            y += if (fromBottom) -step else step
-        }
-    }
+    repeat(count) { drawCircle(color, 2.75.dp.toPx(), Offset(x, top + step * (it + 0.5f))) }
 }
 
 /** A step's mark on the rail: the walker, the ticket, the pin. */
@@ -764,7 +757,7 @@ private fun RideCard(
                         // Solid grey to the gate, dotted past it.
                         val gate = if (exit != null) ListTop.toPx() + exitTop + StepNode.toPx() / 2 else alight
                         rail(grey, alight, gate)
-                        dots(grey, gate, size.height, fromBottom = true)
+                        dots(grey, gate + (if (exit != null) StepNode else StopNode).toPx() / 2, size.height)
                     }
                     .padding(top = ListTop, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -870,8 +863,7 @@ private fun StopRow(node: DrawScope.() -> Unit, modifier: Modifier = Modifier, c
 private fun DrawScope.hollowNode(color: Color, firstLine: TextUnit) {
     val centre = Offset(RailCentre.toPx(), firstLine.toPx() / 2)
     val r = StopNode.toPx() / 2
-    drawCircle(Color.White, r, centre)
-    drawCircle(color, r - 2.dp.toPx(), centre, style = Stroke(4.dp.toPx()))
+    ringedCircle(Color.White, color, 4.dp, r, centre)
 }
 
 private fun DrawScope.filledNode(color: Color, firstLine: TextUnit) {
@@ -1004,11 +996,12 @@ private fun ChangeList(steps: List<ChangeStep>, gap: Change?, afterRide: Boolean
                 var from = if (afterRide) -StepGap.toPx() else FirstMark.toPx()
                 var inside = false
                 steps.forEachIndexed { index, step ->
-                    if (step !is ChangeStep.Gate) return@forEachIndexed
-                    val gate = ChangeTop.toPx() + tops[index] + StepNode.toPx() / 2
-                    if (inside) rail(grey, from, gate) else dots(grey, from, gate)
-                    from = gate
-                    inside = !step.out
+                    if (step !is ChangeStep.Gate && index != walkAt) return@forEachIndexed
+                    val mark = ChangeTop.toPx() + tops[index]
+                    // The solid rail runs on under a mark; the dots stop at its edges.
+                    if (inside) rail(grey, from, mark + StepNode.toPx() / 2) else dots(grey, from, mark)
+                    if (step is ChangeStep.Gate) inside = !step.out
+                    from = mark + if (inside) StepNode.toPx() / 2 else StepNode.toPx()
                 }
                 val bottom = size.height + StepGap.toPx()
                 // Past the step's end, under the next line's rounded top.
@@ -1199,7 +1192,7 @@ internal fun JourneyCards(
                         .matchParentSize()
                         .drawBehind {
                             val pin = 14.dp.toPx() + BodyLine.toPx() / 2
-                            if (endColor != null) rail(endColor, 0f, pin) else dots(grey, 0f, pin)
+                            if (endColor != null) rail(endColor, 0f, pin) else dots(grey, 0f, pin - StepNode.toPx() / 2)
                         },
                 )
                 RailNode(
