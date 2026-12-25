@@ -24,6 +24,7 @@ import {
 } from './lib/boot-watchdog'
 import { keepServedTitle } from './lib/boot-title'
 import { canonicalPath } from './lib/canonical'
+import { canonicalUrlFor } from './lib/exit-links'
 import { createBrowserDeps, registerServiceWorker } from './lib/register-service-worker'
 import { THEME_BOOT_SOURCE, THEME_BOOT_STYLE, applyTheme, watchTheme } from './lib/theme'
 import { IS_LITE, OG_IMAGE_URL, SITE_DESCRIPTION, SITE_ORIGIN, SITE_TITLE } from './lib/build-mode'
@@ -118,9 +119,13 @@ function ThemeSync() {
 // Reuses the crawler middleware's tag, so there is only ever one.
 function CanonicalLink() {
   const { pathname, search } = useLocation()
-  const href = `${SITE_ORIGIN}${canonicalPath(pathname, search)}`
+  const href = canonicalUrlFor(canonicalPath(pathname, search), IS_LITE)
   useEffect(() => {
     let link = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')
+    if (!href) {
+      link?.remove()
+      return
+    }
     if (!link) {
       link = document.createElement('link')
       link.rel = 'canonical'
@@ -218,7 +223,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </head>
       <body className="bg-canvas text-slate-900">
         <ThemeSync />
-        {!IS_LITE && <CanonicalLink />}
+        <CanonicalLink />
         <InstallableProvider>
           <BootSplashDismissContext.Provider value={dismissSplash}>
             {children}
