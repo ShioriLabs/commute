@@ -206,7 +206,32 @@ describe('fareCopy', () => {
   it('drops the mode word for a cross-operator pair', () => {
     const copy = fareCopy({ from: { name: 'Bogor', operator: 'KCI' }, to: { name: 'Bundaran HI', operator: 'MRTJ' } })
     expect(copy.title).toBe('Cek Tarif Bogor ke Bundaran HI - Commute')
-    expect(copy.description).toBe('Cek tarif dari Bogor ke Bundaran HI kagak pake ribet, biar pas tap out gak ada drama saldo kurang')
+    expect(copy.description).toBe('Cek tarif dari Bogor ke Bundaran HI kagak pake ribet, biar pas tap out kagak pake drama saldo kurang')
+  })
+})
+
+describe('fareCopy with a price', () => {
+  const cikini = { name: 'Cikini', operator: 'KCI' }
+
+  it('states the fare', () => {
+    const copy = fareCopy({ from: cikini, to: { name: 'Gondangdia', operator: 'KCI' }, price: { modes: ['KRL'], peak: 3000, offPeak: 3000 } })
+    expect(copy.description).toContain('Tarif KRL dari Cikini ke Gondangdia Rp3.000')
+    expect(copy.answer).toBe('Tarif dari Cikini ke Gondangdia naik KRL: Rp3.000, sekali jalan pake kartu uang elektronik.')
+    expect(buildFareBody(copy)).toContain('Rp3.000')
+  })
+
+  it('gives both fares when rush hour costs more', () => {
+    const lrt = (name: string) => ({ name, operator: 'LRTJBDB' })
+    const copy = fareCopy({ from: lrt('Dukuh Atas'), to: lrt('Jatimulya'), price: { modes: ['LRT'], peak: 20000, offPeak: 10000 } })
+    expect(copy.description).toContain('Rp20.000 pas jam sibuk dan Rp10.000 di luar jam sibuk')
+    expect(copy.answer).toContain('06.00-09.00 dan 16.00-20.00')
+  })
+
+  it('names what the rider boards, not the station operator', () => {
+    const copy = fareCopy({ from: cikini, to: { name: 'Bandara', operator: 'KCI' }, price: { modes: ['KA Bandara'], peak: 85000, offPeak: 85000 } })
+    expect(copy.title).toBe('Cek Tarif KA Bandara Cikini ke Bandara - Commute')
+    expect(fareCopy({ from: cikini, to: { name: 'Blok A', operator: 'MRTJ' }, price: { modes: ['KRL', 'TransJakarta', 'MRT'], peak: 1, offPeak: 1 } }).answer)
+      .toContain('naik KRL, TransJakarta lalu MRT')
   })
 })
 

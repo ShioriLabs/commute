@@ -1,5 +1,5 @@
 import { matchTrap, trapResponse } from '@commute/constants'
-import type { CompactGroupedTimetable, Hub, Line, LineDetail, OperatorWithLines, Station } from '@commute/schemas'
+import type { CompactGroupedTimetable, FareResult, Hub, Line, LineDetail, OperatorWithLines, Station } from '@commute/schemas'
 import {
   FARE_PAGE_DESCRIPTION,
   FARE_PAGE_TITLE,
@@ -17,6 +17,8 @@ import {
   vocabFor
 } from '../app/lib/page-titles'
 import { canonicalPath } from '../app/lib/canonical'
+import { fareEmbed } from '../app/lib/discord-embed'
+import { formatRupiah } from '../utils/format'
 import { timetableDestinations } from '../app/lib/timetable-directions'
 
 /**
@@ -56,7 +58,7 @@ const OG_WORKER_ORIGIN = 'https://og.commute.shiorilabs.id'
 const fareOgImage = (from: string, to: string) => `${OG_WORKER_ORIGIN}/fare/${encodeURIComponent(from)}/${encodeURIComponent(to)}`
 
 // Lowercased substrings matched against the User-Agent of known crawlers (link
-// previews + search engines). Humans never match, so they skip the API
+// previews, search engines, AI assistants). Humans never match, so they skip the API
 // subrequest entirely.
 const CRAWLER_UA = [
   'facebookexternalhit',
@@ -75,7 +77,18 @@ const CRAWLER_UA = [
   'applebot',
   'yandex',
   'duckduckbot',
-  'baiduspider'
+  'baiduspider',
+  // AI assistants: search, page opened for a user, and training. None run JS.
+  'oai-searchbot',
+  'chatgpt-user',
+  'gptbot',
+  'claude-searchbot',
+  'claude-user',
+  'claudebot',
+  'perplexitybot',
+  'perplexity-user',
+  'meta-externalagent',
+  'meta-externalfetcher'
 ]
 
 // Per-operator vocabulary ("KRL", "Stasiun", ...) and the page titles live in
@@ -89,6 +102,8 @@ interface OgData {
   // Optional extra HTML injected into <body> for search crawlers: an <h1> +
   // text content + JSON-LD. Absent for link-preview-only pages.
   bodyHtml?: string
+  /** Component embed JSON, sent to Discord only. */
+  discordEmbed?: string
 }
 
 /*
@@ -344,20 +359,71 @@ interface FarePairEnd {
   name: string
   operator: string
 }
-export function fareCopy(pair?: { from: FarePairEnd, to: FarePairEnd }) {
+interface FarePrice {
+  /** What the rider boards, in order: ["KRL", "MRT"]. */
+  modes: string[]
+  peak: number
+  offPeak: number
+  legs?: FareResult['legs']
+}
+export function fareCopy(pair?: { from: FarePairEnd, to: FarePairEnd, price?: FarePrice | null }) {
   if (!pair) {
     return {
       title: FARE_PAGE_TITLE,
       heading: 'Cek Tarif KRL Commuter Line, MRT, LRT, dan TransJakarta',
-      description: FARE_PAGE_DESCRIPTION
+      description: FARE_PAGE_DESCRIPTION,
+      answer: null
     }
   }
-  const { from, to } = pair
-  const mode = from.operator === to.operator ? `${vocabFor(from.operator).mode} ` : ''
-  return {
+  const { from, to, price } = pair
+  const only = price?.modes.length === 1
+    ? price.modes[0]
+    : from.operator === to.operator ? vocabFor(from.operator).mode : null
+  const mode = only ? `${only} ` : ''
+  const copy = {
     title: `Cek Tarif ${mode}${from.name} ke ${to.name} - Commute`,
     heading: `Tarif ${mode}${from.name} ke ${to.name}`,
-    description: `Cek tarif ${mode}dari ${from.name} ke ${to.name} kagak pake ribet, biar pas tap out gak ada drama saldo kurang`
+    description: `Cek tarif ${mode}dari ${from.name} ke ${to.name} kagak pake ribet, biar pas tap out kagak pake drama saldo kurang`,
+    answer: null
+  }
+  if (!price) return copy
+
+  const varies = price.peak !== price.offPeak
+  const amount = varies
+    ? `${formatRupiah(price.peak)} pas jam sibuk dan ${formatRupiah(price.offPeak)} di luar jam sibuk`
+    : formatRupiah(price.peak)
+  return {
+    ...copy,
+    description: `Tarif ${mode}dari ${from.name} ke ${to.name} ${amount}, jadi pas tap out kagak pake drama saldo kurang`,
+    answer: `Tarif dari ${from.name} ke ${to.name} naik ${listModes(price.modes)}: ${amount}, sekali jalan pake kartu uang elektronik.`
+      + (varies ? ' Jam sibuk LRT Jabodebek itu hari kerja jam 06.00-09.00 dan 16.00-20.00.' : '')
+  }
+}
+
+const listModes = (modes: string[]) => modes.length > 1
+  ? `${modes.slice(0, -1).join(', ')} lalu ${modes.at(-1)}`
+  : modes.join('')
+
+// An ordinary Tuesday, so the answer never depends on when a bot came by. Only
+// LRT Jabodebek's fare cap reads the clock.
+const PEAK_AT = '2026-12-08T08:00:00+07:00'
+const OFF_PEAK_AT = '2026-12-08T12:00:00+07:00'
+
+async function lookUpPrice(base: string, fromId: string, toId: string): Promise<FarePrice | null> {
+  const [peak, offPeak] = await Promise.all([PEAK_AT, OFF_PEAK_AT].map(at =>
+    fetchJson<FareResult>(`${base}/fares/${encodeURIComponent(fromId)}/${encodeURIComponent(toId)}?at=${encodeURIComponent(at)}`)
+  ))
+  if (peak?.totalFare == null || offPeak?.totalFare == null) return null
+  const modes = peak.legs.flatMap(leg => leg.type === 'RIDE'
+    ? [leg.line === 'KCI:A' ? 'KA Bandara' : vocabFor(leg.operator).mode]
+    : [])
+  // Walking distance: "Rp0" would read as a free train.
+  if (modes.length === 0) return null
+  return {
+    modes: modes.filter((mode, i) => mode !== modes[i - 1]),
+    peak: peak.totalFare,
+    offPeak: offPeak.totalFare,
+    legs: peak.legs
   }
 }
 
@@ -378,7 +444,7 @@ export function buildFareBody(copy: ReturnType<typeof fareCopy>): string {
   return (
     `<section aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">`
     + `<h1>${esc(copy.heading)}</h1>`
-    + `<p>${esc(copy.description)}</p>`
+    + `<p>${esc(copy.answer ?? copy.description)}</p>`
     + `<p>Hitung tarif antarstasiun KRL Commuter Line Jabodetabek, MRT Jakarta, LRT Jakarta, LRT Jabodebek, dan TransJakarta. Cek dulu saldo kartu cukup sebelum tap in. Gratis di Commute.</p>`
     + `</section>`
     // `<` escaped so a name can never close the script element early.
@@ -412,21 +478,36 @@ async function resolveOg(pathname: string, searchParams: URLSearchParams, env: E
       const [fromOp, fromCode] = fromId.split('-')
       const [toOp, toCode] = toId.split('-')
 
-      const [fromStation, toStation] = await Promise.all([
+      const [fromStation, toStation, price, operators] = await Promise.all([
         fetchJson<APIStation>(`${base}/stations/${encodeURIComponent(fromOp)}/${encodeURIComponent(fromCode)}`),
-        fetchJson<APIStation>(`${base}/stations/${encodeURIComponent(toOp)}/${encodeURIComponent(toCode)}`)
+        fetchJson<APIStation>(`${base}/stations/${encodeURIComponent(toOp)}/${encodeURIComponent(toCode)}`),
+        lookUpPrice(base, fromId, toId),
+        fetchJson<OperatorWithLines[]>(`${base}/operators`)
       ])
 
       if (fromStation && toStation) {
         const copy = fareCopy({
           from: { name: fromStation.name, operator: fromOp },
-          to: { name: toStation.name, operator: toOp }
+          to: { name: toStation.name, operator: toOp },
+          price
         })
+        const lineNames = Object.fromEntries((operators ?? []).flatMap(operator =>
+          operator.lines.map(line => [`${operator.code}:${line.lineCode}`, line.name])
+        ))
         return {
           title: copy.title,
           description: copy.description,
           image: fareOgImage(fromId, toId),
-          bodyHtml: buildFareBody(copy)
+          bodyHtml: buildFareBody(copy),
+          discordEmbed: price?.legs && fareEmbed({
+            from: { name: fromStation.name, url: `${SITE_ORIGIN}/stations/${encodeURIComponent(fromOp)}/${encodeURIComponent(fromCode)}` },
+            to: { name: toStation.name },
+            fareUrl: `${SITE_ORIGIN}${canonicalPath(pathname, searchParams.toString())}`,
+            peak: price.peak,
+            offPeak: price.offPeak,
+            legs: price.legs,
+            lineNames
+          })
         }
       }
     }
@@ -770,6 +851,12 @@ export const onRequest: PagesFunction<Env> = async (ctx) => {
 
   if (og.bodyHtml) {
     rewriter = rewriter.on('body', new HtmlAppender(og.bodyHtml))
+  }
+
+  // `<` escaped so a name can never close the script element early.
+  if (og.discordEmbed && request.headers.get('user-agent')?.toLowerCase().includes('discordbot')) {
+    const json = og.discordEmbed.replace(/</g, '\\u003c')
+    rewriter = rewriter.on('head', new HtmlAppender(`<script id="discord:component-embed" type="application/json">${json}</script>`))
   }
 
   // The shell's own ETag says nothing about what was written into it.
