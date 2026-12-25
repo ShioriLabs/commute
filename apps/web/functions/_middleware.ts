@@ -12,10 +12,12 @@ import {
   linePageTitle,
   stationPageDescription,
   stationPageTitle,
+  timetablePageDescription,
   timetablePageTitle,
   vocabFor
 } from '../app/lib/page-titles'
 import { canonicalPath } from '../app/lib/canonical'
+import { timetableDestinations } from '../app/lib/timetable-directions'
 
 /**
  * Pages Function middleware: crawler-facing SEO for the client-rendered SPA.
@@ -148,13 +150,10 @@ function lineLabel(key: string): string {
   return key.split(':')[1] ?? key
 }
 
-/*
- * The `?compact=1` grouped timetable. `label` is narrowed to a string because
- * this file joins it before rendering, unlike the app which keeps the array.
- */
+/* The `?compact=1` grouped timetable. */
 type GroupedLineTimetable = Pick<CompactGroupedTimetable, 'line'> & {
   timetable: {
-    label: string
+    label: string[]
     destinations: Pick<
       CompactGroupedTimetable['timetable'][number]['destinations'][number],
       'boundFor' | 'via' | 'schedules'
@@ -487,9 +486,10 @@ async function resolveOg(pathname: string, searchParams: URLSearchParams, env: E
     ])
     if (!station) return null
     const name = station.name
+    const destinations = full ? timetableDestinations(timetable ?? [], code) : []
     return {
-      title: full ? timetablePageTitle(operator, name, code) : stationPageTitle(operator, name, code),
-      description: stationPageDescription(operator, name),
+      title: full ? timetablePageTitle(operator, name, code, destinations) : stationPageTitle(operator, name, code),
+      description: full ? timetablePageDescription(operator, name, destinations) : stationPageDescription(operator, name),
       image: stationOgImage(station.id),
       bodyHtml: buildStationBody(station, operator, code, timetable, full)
     }

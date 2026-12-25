@@ -1,30 +1,19 @@
 import { memo, useMemo, useState } from 'react'
-import useSWR from 'swr'
 import clsx from 'clsx'
 import { ArrowCircleRightIcon, CaretDownIcon, CaretUpIcon, WarningIcon } from '@phosphor-icons/react'
-import type { StandardResponse } from '@schema/response'
-import type { CompactLineGroupedTimetable } from '@commute/schemas'
 import ReportIssueLink from '~/components/report-issue-link'
 import EmptyState from '~/components/empty-state'
 import LineRoundel from '~/components/line-roundel'
-import { fetcher } from 'utils/fetcher'
 import { useNetworkStatus } from '~/hooks/network'
 import { useLines } from '~/hooks/use-lines'
 import { useClock } from '~/hooks/clock'
 import { isImmediateDeparture } from 'utils/schedules'
-import { serviceDayOf } from 'utils/service-day'
 import { formatPlatformCode } from 'utils/labels'
 import { getForegroundColor } from 'utils/colors'
 import { lineStroke } from 'utils/oklch'
 import { deprioritizeLines } from '~/utils/lines'
 import { buildGroups, destinationMarks, formatHourMinute, hourBlocks, serviceDayMidnight } from './grid'
-
-const swrConfig = {
-  dedupingInterval: import.meta.env.DEV ? 0 : 60 * 60 * 1000,
-  focusThrottleInterval: import.meta.env.DEV ? 0 : 60 * 60 * 1000,
-  revalidateOnFocus: true,
-  shouldRetryOnError: false
-}
+import { useFullTimetable } from './use-full-timetable'
 
 interface Props {
   operator: string
@@ -35,14 +24,7 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
   const { line: resolveLine } = useLines()
   const nowMs = useClock()
   const now = useMemo(() => new Date(nowMs), [nowMs])
-  // Same URL as the station board, so the two share a cache entry.
-  const day = serviceDayOf(now, operator)
-  const timetableUrl = useMemo(() =>
-    new URL(`/stations/${operator}/${code}/timetable/grouped?compact=1&day=${day}`, import.meta.env.VITE_API_BASE_URL).href,
-  [operator, code, day]
-  )
-
-  const timetable = useSWR<StandardResponse<CompactLineGroupedTimetable>>(timetableUrl, fetcher, swrConfig)
+  const timetable = useFullTimetable(operator, code, now)
   const timetableData = timetable.data?.data
   const networkStatus = useNetworkStatus()
 

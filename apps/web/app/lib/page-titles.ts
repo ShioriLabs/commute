@@ -68,13 +68,18 @@ export function stationPageTitle(operator: string, name: string | null, code: st
 }
 
 /**
- * The station and timetable pages' description: "Cek jadwal lengkap KRL di
+ * The station page's description: "Cek jadwal lengkap KRL di
  * Stasiun Rawa Buaya kagak pake ribet dan gratis di Commute, aplikasi jadwal
  * kereta buat anak Jakarta". The user's wording, no trailing period.
  */
 export function stationPageDescription(operator: string, name: string): string {
   const { mode, stop } = vocabFor(operator)
   return `Cek jadwal lengkap ${mode} di ${stop} ${name} ${DESCRIPTION_RIFF}`
+}
+
+/** The station description with every direction: "…di Stasiun Daru arah Tanah Abang & Rangkasbitung kagak pake ribet…" */
+export function timetablePageDescription(operator: string, name: string, destinations: string[]): string {
+  return stationPageDescription(operator, destinations.length > 0 ? `${name} arah ${listDestinations(destinations)}` : name)
 }
 
 /** The station description's sign-off, reused by the line and hub descriptions. */
@@ -100,11 +105,21 @@ export function hubPageDescription(name: string, kind: HubTitleKind, memberNames
     : `Cek jadwal kereta di stasiun terintegrasi ${name} ${DESCRIPTION_RIFF}`
 }
 
-/** "Jadwal Lengkap KRL Stasiun Rawa Buaya - Commute" */
-export function timetablePageTitle(operator: string, name: string | null, code: string): string {
+/** "Tanah Abang & Rangkasbitung", or "Jakarta Kota, Bogor, Bekasi, dll" when there are more than `max`. */
+function listDestinations(names: string[], max = Infinity): string {
+  if (names.length > max) return `${names.slice(0, max).join(', ')}, dll`
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`
+}
+
+/**
+ * "Jadwal Lengkap KRL Stasiun Daru arah Tanah Abang & Rangkasbitung - Commute".
+ * People search a station with where they're going ("jadwal krl daru tanah abang").
+ */
+export function timetablePageTitle(operator: string, name: string | null, code: string, destinations: string[] = []): string {
   const { mode, stop } = vocabFor(operator)
+  const towards = destinations.length > 0 ? ` arah ${listDestinations(destinations, 3)}` : ''
   return name
-    ? `Jadwal Lengkap ${mode} ${stop} ${name}${SUFFIX}`
+    ? `Jadwal Lengkap ${mode} ${stop} ${name}${towards}${SUFFIX}`
     : `Jadwal Lengkap ${mode} ${code.toUpperCase()}${SUFFIX}`
 }
 
