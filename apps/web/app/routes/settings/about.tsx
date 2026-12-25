@@ -5,11 +5,11 @@ import CommuteLogotype from 'public/img/logotype.svg'
 import { useMapGlDebug } from '~/hooks/secret-features'
 import BackTitlePage from '~/components/back-title-page'
 import PageMain from '../../components/page-main'
+import { usePageClose } from '~/hooks/page-close'
 
 export function meta() {
   return [
-    { title: 'Tentang - Commute' },
-    { name: 'theme-color', content: '#FFFFFF' }
+    { title: 'Tentang - Commute' }
   ]
 }
 
@@ -22,6 +22,7 @@ const UNLOCK_TAP_COUNT = 7
 const TAPS_BEFORE_HINT = 4
 
 export default function AboutSettingsPage() {
+  const handleBack = usePageClose('/settings')
   const { isEnabled, setEnabled } = useMapGlDebug()
   const [tapCount, setTapCount] = useState(0)
 
@@ -40,9 +41,9 @@ export default function AboutSettingsPage() {
   const showTapHint = !isEnabled && tapCount >= TAPS_BEFORE_HINT
 
   return (
-    <PageMain className="bg-white w-full min-h-screen pb-8">
-      <BackTitlePage title="Tentang" onBack={() => history.back()}>
-        <div className="mt-4 max-w-3xl mx-auto bg-white px-8">
+    <PageMain className="bg-ground w-full min-h-screen pb-8">
+      <BackTitlePage title="Tentang" onBack={handleBack}>
+        <div className="mt-4 max-w-3xl mx-auto bg-ground px-8">
           <img src={CommuteLogotype} className="h-12" alt="Commute" />
           <h2 className="text-lg mt-4 font-bold text-brand">Aplikasi Jadwal Kereta Buat Anak Jakarta</h2>
           <p className="mt-4">

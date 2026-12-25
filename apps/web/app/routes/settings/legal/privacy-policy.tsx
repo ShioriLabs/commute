@@ -1,22 +1,23 @@
 import BackTitlePage from '~/components/back-title-page'
 import PageMain from '../../../components/page-main'
+import { usePageClose } from '~/hooks/page-close'
 /* eslint-disable @stylistic/jsx-one-expression-per-line */
 
 export function meta() {
   return [
-    { title: 'Kebijakan Privasi - Commute' },
-    { name: 'theme-color', content: '#FFFFFF' }
+    { title: 'Kebijakan Privasi - Commute' }
   ]
 }
 
 export default function PrivacyPolicySettingsPage() {
+  const handleBack = usePageClose('/settings/legal')
   return (
     <PageMain className="overflow-x-clip">
-      <article className="bg-white w-full min-h-screen pb-8">
-        <BackTitlePage title="Kebijakan Privasi" onBack={() => history.back()}>
+      <article className="bg-ground w-full min-h-screen pb-8">
+        <BackTitlePage title="Kebijakan Privasi" onBack={handleBack}>
           <div className="mt-8 px-8 text-sm max-w-3xl mx-auto">
             <p className="text-sm font-semibold">
-              Efektif Sejak 15 Juni 2025
+              Efektif Sejak 25 Desember 2026
             </p>
             <br />
             <br />
@@ -37,6 +38,11 @@ export default function PrivacyPolicySettingsPage() {
             </ul><br />
             <p>Data ini dikumpulkan secara anonim dan digunakan hanya untuk keperluan analisis lalu lintas dan performa situs.</p>
             <br />
+            <p>
+              Jika Anda memilih <b>Laporkan masalah</b>, Aplikasi membuka formulir dari <b>Tally</b>. Formulir tersebut menerima tautan halaman yang Anda laporkan, termasuk stasiun asal dan tujuan jika Anda melaporkan sebuah rute.
+              Isi laporan dan kontak (opsional) hanya Kami terima jika Anda mengirimkan formulirnya, dan hanya digunakan untuk menindaklanjuti laporan Anda.
+            </p>
+            <br />
             <h2 className="font-bold text-base">2. Penggunaan Data</h2>
             <p>Kami menggunakan data yang dikumpulkan oleh Mitra Kami untuk hal-hal seperti:</p>
             <ul className="list-disc ml-4 mt-1">
@@ -49,12 +55,14 @@ export default function PrivacyPolicySettingsPage() {
             <br />
             <h2 className="font-bold text-base">3. Penyimpanan dan Keamanan</h2>
             <p>
-              Semua data analitik disimpan oleh Cloudflare dan tunduk pada <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" className="text-blue-700 font-semibold">Kebijakan Privasi Cloudflare</a>. Kami tidak menyimpan data pengguna secara lokal di server Kami.
+              Semua data analitik disimpan oleh Cloudflare dan tunduk pada <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" className="text-blue-700 font-semibold">Kebijakan Privasi Cloudflare</a>. Kami tidak menyimpan data pengguna secara lokal di server Kami.<br />
+              Laporan yang Anda kirim lewat formulir disimpan oleh Tally dan tunduk pada <a href="https://tally.so/help/privacy-policy" target="_blank" className="text-blue-700 font-semibold">Kebijakan Privasi Tally</a>.
             </p><br />
             <h2 className="font-bold text-base">4. Hak Pengguna</h2>
             <p>
-              Karena data dikumpulkan secara anonim dan tidak dapat dikaitkan langsung dengan identitas individu,
-              Kami tidak menyimpan atau memproses data pribadi yang dapat diminta, diubah, atau dihapus oleh Pengguna.
+              Karena data analitik dikumpulkan secara anonim dan tidak dapat dikaitkan langsung dengan identitas individu,
+              Kami tidak menyimpan atau memproses data pribadi yang dapat diminta, diubah, atau dihapus oleh Pengguna.<br />
+              Pengecualiannya adalah laporan yang Anda kirim lewat formulir. Anda dapat meminta Kami menghapusnya melalui kontak di bawah.
             </p><br />
             <h2 className="font-bold text-base">5. Perubahan Kebijakan</h2>
             <p>

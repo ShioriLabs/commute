@@ -3,19 +3,23 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "lint": "eslint",
-    "lint:fix": "eslint --fix",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r --no-bail test",
     "dev:app": "pnpm --filter @commute/api --filter @commute/web --parallel dev"
   },
   "keywords": [],
   "author": "",
   "license": "MIT",
   "devDependencies": {
+    "@eslint/compat": "^2.1.1",
     "@eslint/js": "^9.2.0",
     "@stylistic/eslint-plugin": "^2.1.0",
     "eslint": "^9.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^15.2.0",
-    "typescript-eslint": "^8.34.0"
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.77.0"
   }
 }

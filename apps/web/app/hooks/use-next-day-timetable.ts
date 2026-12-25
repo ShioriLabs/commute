@@ -4,7 +4,6 @@ import { useCallback, useMemo } from 'react'
 import useSWR from 'swr'
 import { fetcher } from 'utils/fetcher'
 import { nextServiceDayOf, serviceDayOf } from 'utils/service-day'
-import { normalizeGroupedTimetable } from 'utils/timetable-shim'
 
 const swrConfig = {
   dedupingInterval: import.meta.env.DEV ? 0 : 60 * 60 * 1000,
@@ -23,8 +22,8 @@ const swrConfig = {
  */
 export function useNextDayTimetable(operator: string, code: string) {
   const now = new Date()
-  const day = serviceDayOf(now)
-  const nextDay = nextServiceDayOf(now)
+  const day = serviceDayOf(now, operator)
+  const nextDay = nextServiceDayOf(now, operator)
   // TransJakarta publishes no timetable, so there is no next board to ask for:
   // the request would only ever 404.
   const differs = nextDay !== day && operator !== 'TJ'
@@ -37,7 +36,7 @@ export function useNextDayTimetable(operator: string, code: string) {
     swrConfig
   )
   const byLine = useMemo(() => {
-    const lines = normalizeGroupedTimetable(next.data?.data)
+    const lines = next.data?.data
     return new Map(lines?.map(line => [line.line, line]))
   }, [next.data])
 

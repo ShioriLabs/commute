@@ -2,7 +2,7 @@ import { useCallback } from 'react'
 import { useNavigate } from 'react-router'
 
 /*
- * A standalone page's X: back to where the rider came from in this visit, else
+ * A page's X or back chevron: back to where the rider came from in this visit, else
  * to `fallback`, replacing this entry. Replacing matters: a pushed fallback
  * (timetable → station) would make the station's own X go back to the
  * timetable, round and round.

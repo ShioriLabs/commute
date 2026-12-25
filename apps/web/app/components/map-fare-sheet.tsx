@@ -1,8 +1,6 @@
 import { useMemo, useRef, type MutableRefObject, type ReactNode } from 'react'
-import { ArrowSquareOutIcon, XIcon } from '@phosphor-icons/react'
-import { Link } from 'react-router'
-import { buildFarePath } from 'utils/fare-url'
-import { lineInk } from 'utils/oklch'
+import { XIcon } from '@phosphor-icons/react'
+import clsx from 'clsx'
 import { useIsDesktop } from '~/hooks/is-desktop'
 import { useSheetSnap, type ExternalDrag } from './bottom-sheet'
 import DetailSurface from './detail-surface'
@@ -65,7 +63,9 @@ interface MapFareSheetProps {
 const BRAND_TINT = ['#F55875']
 
 const HEADER_BUTTON = 'rounded-full leading-0 flex items-center justify-center w-9 h-9 text-slate-700 cursor-pointer'
-const DOCK_PILL = 'rounded-full leading-0 flex items-center justify-center p-3 bg-white text-brand inset-ring-1 inset-ring-black/5 cursor-pointer'
+// The map's own floating buttons, their corners and transitions from `[data-connected]` (app.css).
+const BESIDE_BUTTON = 'leading-0 flex items-center justify-center w-11 h-11 bg-ground/90 backdrop-blur shadow-lg text-slate-700 cursor-pointer starting:opacity-0'
+const DOCK_PILL = 'rounded-full leading-0 flex items-center justify-center p-3 bg-paper text-brand inset-ring-1 inset-ring-edge/5 cursor-pointer'
 
 // The page's save/share, faded in over the second half of the rise as the dock
 // pills fade out over the first (BottomSheet), so the two never show together.
@@ -112,12 +112,12 @@ export default function MapFareSheet({
   onPickOnMap
 }: MapFareSheetProps) {
   const { pairFromId, pairToId, criteria } = query
-  // Built from the fetched pair: TJ topology-only halte resolve to null.
-  const farePath = buildFarePath(pairFromId, pairToId, criteria)
   const isDesktop = useIsDesktop()
   const docked = !!floatingTints && !isDesktop
   const hasPair = !!(pairFromId && pairToId && pairFromId !== pairToId)
   const hasDock = docked && hasPair
+  // Desktop has room beside the card: no header row, so the box sits exactly where the rail's search bar was.
+  const beside = isDesktop && !!floatingTints
 
   // The header render hands out the animated close; picking on the map uses it.
   const closeRef = useRef<() => void>(() => {})
@@ -154,22 +154,21 @@ export default function MapFareSheet({
             </div>
           )
         : undefined}
+      beside={beside
+        ? close => (
+          <div data-connected="column" className="flex flex-col gap-0.75">
+            <button type="button" onClick={close} aria-label="Tutup cek tarif" className={BESIDE_BUTTON}>
+              <XIcon weight="bold" className="w-5 h-5" />
+            </button>
+            {share(BESIDE_BUTTON)}
+            {/* Last, as in the station row: saved, it detaches from the group. */}
+            {save(clsx(BESIDE_BUTTON, 'data-saved:bg-brand data-saved:text-white'))}
+          </div>
+        )
+        : undefined}
       header={(close) => {
         closeRef.current = close
-        if (isDesktop && floatingTints) {
-          return (
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="flex-1 min-w-0 font-bold text-3xl truncate" style={{ color: lineInk(floatingTints.length ? floatingTints : BRAND_TINT) ?? undefined }}>OTW</h2>
-              <div className="flex gap-1 shrink-0 -mr-2">
-                {save(HEADER_BUTTON)}
-                {share(HEADER_BUTTON)}
-                <button type="button" onClick={close} aria-label="Tutup cek tarif" className={HEADER_BUTTON}>
-                  <XIcon weight="bold" className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-          )
-        }
+        if (beside) return null
         return docked
           ? (
               <div className="flex items-center justify-between gap-3">
@@ -208,25 +207,12 @@ export default function MapFareSheet({
         ? (
             // px-4, the box margin: FarePanel insets its own free text by
             // another px-4, so text lands at 32px as on /fare.
-            <div className="px-4 pb-8" data-tinted-boxes={docked || undefined}>
+            <div className={clsx('px-4 pb-8', beside && '-mt-1')} data-sheet-static data-tinted-boxes={docked || undefined}>
               <FarePanel
                 query={query}
                 selectedIndex={selectedIndex}
                 onSelectIndex={onSelectIndex}
                 empty={floatingTints ? <OtwShortcuts query={query} onPickOnMap={pickOnMap} /> : undefined}
-                // Docked, dragging up is the page.
-                footer={farePath && !docked
-                  ? (
-                      <Link
-                        to={farePath}
-                        data-unroll-fade
-                        className="mt-4 flex items-center justify-center gap-2 text-sm font-semibold text-slate-600 cursor-pointer"
-                      >
-                        Buka halaman tarif
-                        <ArrowSquareOutIcon weight="bold" className="w-4 h-4" />
-                      </Link>
-                    )
-                  : null}
               />
             </div>
           )

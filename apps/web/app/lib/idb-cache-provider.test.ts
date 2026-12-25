@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // idb-keyval talks to real IndexedDB, which doesn't exist under the node-only
 // vitest config. Mocking it is also what lets these tests drive the failure
@@ -8,11 +8,12 @@ const mocks = vi.hoisted(() => ({
   getAllKeys: vi.fn(),
   get: vi.fn(),
   set: vi.fn(),
-  del: vi.fn()
+  del: vi.fn(),
+  createStore: vi.fn((name: string) => ({ name }))
 }))
 
 vi.mock('idb-keyval', () => ({
-  createStore: () => ({}),
+  createStore: mocks.createStore,
   keys: mocks.getAllKeys,
   get: mocks.get,
   set: mocks.set,
@@ -76,5 +77,37 @@ describe('idbCacheProvider hydrate', () => {
     await provider.hydrate()
 
     expect(provider.get('/stations/C')).toEqual({ name: 'fresh' })
+  })
+})
+
+describe('retired databases', () => {
+  const deleteDatabase = vi.fn()
+  beforeEach(() => vi.stubGlobal('indexedDB', { deleteDatabase }))
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('drops the old store and reads only the current one', async () => {
+    await idbCacheProvider().hydrate()
+
+    expect(deleteDatabase.mock.calls).toEqual([['swr-db']])
+    expect(mocks.getAllKeys.mock.calls).toEqual([[{ name: 'swr-db-v2' }]])
+  })
+
+  it('still hydrates when the delete throws', async () => {
+    deleteDatabase.mockImplementationOnce(() => {
+      throw new Error('storage disabled')
+    })
+    mocks.getAllKeys.mockResolvedValue(['/stations/A'])
+    mocks.get.mockResolvedValue({ name: 'A' })
+
+    const provider = idbCacheProvider()
+    await expect(provider.hydrate()).resolves.toBeUndefined()
+
+    expect(provider.get('/stations/A')).toEqual({ name: 'A' })
+  })
+
+  it('still hydrates without indexedDB', async () => {
+    vi.stubGlobal('indexedDB', undefined)
+
+    await expect(idbCacheProvider().hydrate()).resolves.toBeUndefined()
   })
 })

@@ -27,6 +27,14 @@ describe('serviceDayOf', () => {
     // The small hours after it are still the holiday's service.
     expect(serviceDayOf(new Date('2026-05-02T00:30:00'))).toBe('SUN')
   })
+
+  it('runs cuti bersama as Sunday for LRT Jabodebek only', () => {
+    const at = new Date('2026-12-24T19:10:00')
+    expect(serviceDayOf(at, 'LRTJBDB')).toBe('SUN')
+    expect(serviceDayOf(at, 'KCI')).toBe('WD')
+    expect(serviceDayOf(at)).toBe('WD')
+    expect(nextServiceDayOf(new Date('2026-12-23T19:10:00'), 'LRTJBDB')).toBe('SUN')
+  })
 })
 
 describe('serviceStartMinute', () => {

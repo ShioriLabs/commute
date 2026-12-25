@@ -36,9 +36,9 @@ const shapes = new Map<string, Shape>()
   const lat0 = -6.2 * Math.PI / 180
   const pts = new Map<string, { seq: number, lat: number, lon: number }[]>()
   for (const r of load('shapes.txt')) {
-    const l = pts.get(r.shape_id) ?? []
+    const l = pts.get(r.shape_id!) ?? []
     l.push({ seq: Number(r.shape_pt_sequence), lat: Number(r.shape_pt_lat), lon: Number(r.shape_pt_lon) })
-    pts.set(r.shape_id, l)
+    pts.set(r.shape_id!, l)
   }
   for (const [id, l] of pts) {
     l.sort((a, b) => a.seq - b.seq)
@@ -138,9 +138,9 @@ const rows = parseCSV(text)
 
 const byTrip = new Map<string, Record<string, string>[]>()
 for (const r of rows) {
-  const l = byTrip.get(r.trip_id) ?? []
+  const l = byTrip.get(r.trip_id!) ?? []
   l.push(r)
-  byTrip.set(r.trip_id, l)
+  byTrip.set(r.trip_id!, l)
 }
 
 const tripIds = [...byTrip.keys()]
@@ -156,7 +156,7 @@ const snapAll = (priors?: Map<string, number>) => {
       const st = stops.get(r.stop_id)!
       return { x: px(Number(st.stop_lon)), y: py(Number(st.stop_lat)) }
     })
-    const key = (i: number) => `${parentOf(list[i - 1]!.stop_id)}>${parentOf(list[i]!.stop_id)}`
+    const key = (i: number) => `${parentOf(list[i - 1]!.stop_id!)}>${parentOf(list[i]!.stop_id!)}`
     const snap = snapTrip(sh, pts, priors ? i => priors.get(key(i)) : undefined)
     res.set(tripId, snap)
     for (let i = 1; i < snap.length; i++) {

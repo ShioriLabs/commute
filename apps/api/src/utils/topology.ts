@@ -113,9 +113,9 @@ function reverseOnlyBranches(
    * Anchoring to the following shared stop instead makes it what it is: a spur
    * the line runs out to and returns from.
    */
-  if (reverse.length > 1 && !forward.has(reverse[0].station)) {
+  if (reverse.length > 1 && !forward.has(reverse[0]!.station)) {
     let i = 0
-    while (i < reverse.length && !forward.has(reverse[i].station)) i++
+    while (i < reverse.length && !forward.has(reverse[i]!.station)) i++
     const junction = reverse[i]
     if (junction) {
       out.push({
@@ -164,12 +164,12 @@ function reverseOnlyBranches(
    */
   const adjacentInForward = new Set<string>()
   for (let i = 0; i < topology.path.length - 1; i++) {
-    adjacentInForward.add(pairKey(topology.path[i].station, topology.path[i + 1].station))
+    adjacentInForward.add(pairKey(topology.path[i]!.station, topology.path[i + 1]!.station))
   }
   const emitted = new Set<string>()
   for (let i = 0; i < reverse.length - 1; i++) {
-    const from = reverse[i]
-    const to = reverse[i + 1]
+    const from = reverse[i]!
+    const to = reverse[i + 1]!
     if (!forward.has(from.station) || !forward.has(to.station)) continue
     const key = pairKey(from.station, to.station)
     if (adjacentInForward.has(key) || emitted.has(key)) continue

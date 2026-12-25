@@ -5,6 +5,9 @@ import DensityBadge from '~/components/density-badge'
 import PageHeader, { PAGE_BAR_PX } from '~/components/page-header'
 import { StationRoundels, useStationLines } from '~/components/station-roundels'
 import { stationPageDescription, stationPageTitle } from '~/lib/page-titles'
+import StationPanes from '~/components/station-panes'
+import { useIsDesktop } from '~/hooks/is-desktop'
+import { servedTitleOr } from '~/lib/boot-title'
 import { usePageClose } from '~/hooks/page-close'
 
 // A route-param title rather than a "loading" placeholder: the SPA shell's
@@ -16,10 +19,9 @@ import { usePageClose } from '~/hooks/page-close'
 // of meta() returning one. The crawler middleware's description is replaced
 // on hydration, so without this Google indexed the generic site description
 // and quoted the header's line badges ("ALin Soekarno-Hatta…") as the snippet.
-export function meta({ params }: Route.MetaArgs) {
+export function meta({ params, location }: Route.MetaArgs) {
   return [
-    { title: stationPageTitle(params.operator, null, params.code) },
-    { name: 'theme-color', content: '#FFFFFF' }
+    { title: servedTitleOr(location.pathname, stationPageTitle(params.operator, null, params.code)) }
   ]
 }
 
@@ -39,9 +41,21 @@ export default function StationPage({ params }: Route.ComponentProps) {
 
   const lines = useStationLines(params.operator, params.code, header.lines)
 
+  const isDesktop = useIsDesktop()
+  const description = header.name && <meta name="description" content={stationPageDescription(params.operator, header.name)} />
+
+  if (isDesktop) {
+    return (
+      <main className="bg-ground w-full min-h-screen">
+        {description}
+        <StationPanes operator={params.operator} code={params.code} header={header} lines={lines} onClose={handleBackButton} />
+      </main>
+    )
+  }
+
   return (
-    <main className="bg-white w-full min-h-screen" style={{ '--station-sticky-top': `${PAGE_BAR_PX}px` } as React.CSSProperties}>
-      {header.name && <meta name="description" content={stationPageDescription(params.operator, header.name)} />}
+    <main className="bg-ground w-full min-h-screen" style={{ '--station-sticky-top': `${PAGE_BAR_PX}px` } as React.CSSProperties}>
+      {description}
       {/* data-nosnippet (in PageHeader): the line badges read as "ALin Soekarno-Hatta" in a snippet. */}
       <PageHeader
         tints={lines.map(line => line.colorCode)}

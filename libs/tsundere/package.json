@@ -18,11 +18,12 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "vitest run",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
     "lint": "eslint"
   },
   "devDependencies": {
-    "typescript": "^5.9.3",
-    "vitest": "^4.1.9"
+    "typescript": "^7.1.2",
+    "vitest": "^4.1.12"
   },
   "license": "ISC"
 }

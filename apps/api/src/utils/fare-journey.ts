@@ -1,4 +1,4 @@
-import { CAR_POSITIONS, DEFAULT_EXITS, PLATFORM_CODES, type Operator, type FareContext } from '@commute/constants'
+import { CAR_POSITIONS, DEFAULT_EXITS, PLATFORM_CODES, type Operator, type FareContext, type SurchargedCorridor } from '@commute/constants'
 import type { Criteria, JourneyLabel, RouteLeg } from '@commute/tsundere'
 import type { FareJourney, FareJourneyLabel, FareResultLeg, FareResultLineRef, FareResultStation, OperatorCode } from '@commute/schemas'
 import { calculateTransferFare, resolveCorridorMerges, type CorridorMerge } from 'utils/fare'
@@ -8,6 +8,7 @@ import { findInterliningLineCodes, mergeInterlinedLegs } from 'utils/interlining
 import { lineKey, stationCodeOf } from 'utils/ids'
 import { mergeConsecutiveWalks } from 'utils/merge-walks'
 import { isUsefulMask } from 'utils/car-position'
+import type { CorridorWalk, RideNotes, WalkNotes } from 'utils/journey-notes'
 import type { TransferExitResolver } from 'utils/transfer-exits'
 
 /*
@@ -162,7 +163,9 @@ export function assembleJourney(
    * The doors pinned on walks, for /_internal/trips only. Absent for /fares, the
    * public contract the OG card and the embed read, which keeps its shape.
    */
-  exitsOf?: TransferExitResolver
+  exitsOf?: TransferExitResolver,
+  /** Keep the facts /_internal/otw builds its steps from; see journey-notes.ts. */
+  { notes = false }: { notes?: boolean } = {}
 ): FareJourney {
   const { legs, summary, corridorMerges, legLines } = plan
   const { ref: stationRef, known } = namer
@@ -221,6 +224,34 @@ export function assembleJourney(
     return { carPositionWindows: value, ...forTarget }
   }
 
+  const corridorWalk = (leg: RouteLeg & { type: 'TRANSFER' }): CorridorWalk => ({
+    from: stationRef(leg.fromStationId),
+    to: stationRef(leg.toStationId),
+    distanceM: leg.distanceM,
+    ...exitsOf?.(leg.fromStationId, leg.toStationId)
+  })
+
+  /** The walks a paid corridor is made of, in order, with the free walk folded into it. */
+  const corridorNotes = (leg: RouteLeg & { type: 'TRANSFER' }, index: number, corridor: SurchargedCorridor): WalkNotes => {
+    if (!notes) return {}
+    const { gatedStationId, internalWalkM } = corridor
+    const walks = [corridorWalk(leg)]
+    if (corridorMerges.get(index)?.kind === 'MERGE_ANCHOR') {
+      const gated = stationRef(gatedStationId)
+      const inside = internalWalkM ? [{ from: gated, to: gated, distanceM: internalWalkM }] : []
+      const gatedIsTo = leg.toStationId === gatedStationId
+      const chained = corridorWalk(legs[gatedIsTo ? index + 1 : index - 1] as RouteLeg & { type: 'TRANSFER' })
+      if (gatedIsTo) walks.push(...inside, chained)
+      else walks.unshift(chained, ...inside)
+    }
+    return { corridor: { gatedStationId, walks } }
+  }
+
+  const rideNotes = (index: number): RideNotes => {
+    const segment = summary.legSegments[index]
+    return notes && segment != null ? { segment } : {}
+  }
+
   const builtLegs: FareResultLeg[] = legs.flatMap((leg, index): FareResultLeg[] => {
     if (leg.type === 'TRANSFER') {
       const merge = corridorMerges.get(index)
@@ -232,7 +263,8 @@ export function assembleJourney(
           to: stationRef(merge.toStationId),
           distanceM: merge.distanceM,
           fare: merge.fare,
-          corridorLabel: merge.corridor.label
+          corridorLabel: merge.corridor.label,
+          ...corridorNotes(leg, index, merge.corridor)
         }]
       }
       const surcharge = calculateTransferFare(leg.fromStationId, leg.toStationId, context, {
@@ -244,7 +276,8 @@ export function assembleJourney(
         from: stationRef(leg.fromStationId),
         to: stationRef(leg.toStationId),
         distanceM: leg.distanceM,
-        ...(surcharge ? { fare: surcharge.fare, corridorLabel: surcharge.corridor.label } : {}),
+        ...(surcharge ? { fare: surcharge.fare, corridorLabel: surcharge.corridor.label, ...corridorNotes(leg, index, surcharge.corridor) } : {}),
+        ...(notes && leg.noTap ? { noTap: true as const } : {}),
         // Only a plain walk names its doors: a surcharged corridor row is not one.
         ...(surcharge ? {} : exitsOf?.(leg.fromStationId, leg.toStationId))
       }]
@@ -277,7 +310,8 @@ export function assembleJourney(
       distanceM: leg.distanceM,
       ...(meta.interlined ? { serviceLines } : {}),
       ...(platform ? { platformCode: platform } : {}),
-      ...carPositionOf(leg, index)
+      ...carPositionOf(leg, index),
+      ...rideNotes(index)
     }]
   })
 

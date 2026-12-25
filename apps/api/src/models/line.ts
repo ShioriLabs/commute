@@ -13,6 +13,8 @@ export interface Line {
    * field cannot express.
    */
   mode?: TransitMode
+  /** Set on every entry of ALL_LINES (utils/line.ts): false means the line has no page. */
+  searchable?: boolean
 }
 
 // ── Line detail (GET /lines/:operator/:lineCode) ────────────────────────────

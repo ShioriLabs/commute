@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { lineStroke } from 'utils/oklch'
 import { ArrowCircleRightIcon, ArrowsDownUpIcon, CaretDownIcon, XIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
 import type { FareCriteria } from 'utils/fare-criteria'
@@ -50,7 +51,7 @@ export default function RouteSelector({ collapse, ...props }: Props) {
 
 function Card({ origin, destination, armed, query, onQueryChange, onArm, onCancel, onSwap, onClose, footer, morph = false }: Omit<Props, 'collapse'> & { morph?: boolean }) {
   return (
-    <div data-od-card={morph ? '' : undefined} className={clsx('text-halo flex flex-col rounded-xl border-2 divide-y-2 divide-stone-200/60 overflow-hidden', morph ? 'border-transparent' : 'border-stone-200/40')}>
+    <div data-od-card={morph ? '' : undefined} data-swap-box={morph ? undefined : ''} className={clsx('text-halo flex flex-col rounded-xl border-2 divide-y-2 divide-stone-200/60 overflow-hidden', morph ? 'border-transparent' : 'border-stone-200/40')}>
       <div data-od-rows className="relative flex flex-col divide-y divide-stone-200/60">
         <StationField
           label="Dari"
@@ -82,7 +83,7 @@ function Card({ origin, destination, armed, query, onQueryChange, onArm, onCance
             type="button"
             onClick={onSwap}
             aria-label="Tukar stasiun asal dan tujuan"
-            className="rounded-full bg-white border-2 border-stone-200/60 shadow-sm p-3 cursor-pointer"
+            className="rounded-full bg-paper border-2 border-stone-200/60 shadow-sm p-3 cursor-pointer"
           >
             <ArrowsDownUpIcon weight="bold" className="w-5 h-5" />
           </button>
@@ -188,6 +189,7 @@ function Collapsible({ collapse, ...props }: Omit<Props, 'collapse' | 'origin' |
     <div
       ref={rootRef}
       data-od-collapsible
+      data-swap-box
       data-flip-root
       className="relative pointer-events-auto"
       style={{ clipPath: 'inset(0 0 calc(var(--od-p, 0) * var(--od-delta, 0px)) 0 round 12px)' }}
@@ -217,7 +219,7 @@ function Collapsible({ collapse, ...props }: Omit<Props, 'collapse' | 'origin' |
             <span data-od-twin="from" data-flip-to className="block w-fit max-w-full font-bold truncate">{props.origin.name}</span>
             <span className="flex items-center gap-1.5 font-bold">
               <span data-od-arrow className="shrink-0 flex">
-                <ArrowCircleRightIcon weight="fill" aria-hidden className="w-5 h-5" style={{ color: accent }} />
+                <ArrowCircleRightIcon weight="fill" aria-hidden className="w-5 h-5" style={{ color: lineStroke(accent) }} />
               </span>
               <span data-od-twin="to" data-flip-to className="min-w-0 truncate">{props.destination.name}</span>
             </span>

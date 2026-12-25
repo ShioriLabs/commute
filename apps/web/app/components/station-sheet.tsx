@@ -295,7 +295,7 @@ function DesktopStationHeader({ operator, code, onClose, onBack, isLoading, line
         <ExitLink
           to={`/stations/${operator}/${code}`}
           aria-label="Buka halaman stasiun lengkap"
-          className="shrink-0 rounded-full flex items-center justify-center w-9 h-9 text-slate-700 hover:bg-white/60"
+          className="shrink-0 rounded-full flex items-center justify-center w-9 h-9 text-slate-700 hover:bg-paper/60"
         >
           <ArrowSquareOutIcon weight="bold" className="w-5 h-5" />
         </ExitLink>

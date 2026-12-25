@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { assignDirections } from '~/lib/timetable-directions'
 import { compactDirections, type UpcomingGroup } from './compact'
 
 const identity = (minute: number) => minute
@@ -139,12 +140,12 @@ describe('curated directions', () => {
       { name: 'Jakarta Kota', termini: ['Jakarta Kota', 'Manggarai'] },
       { name: 'Depok, Bogor & Nambo', termini: ['Depok', 'Bogor', 'Nambo'] }
     ]
-    const result = compactDirections([
+    const result = compactDirections(assignDirections<UpcomingGroup>([
       { key: 'a', label: ['Depok'], platformCode: '11', destinations: [{ boundFor: 'Bogor', via: null, schedules: [[null, 1]], over: false }] },
       { key: 'b', label: ['Depok'], platformCode: null, destinations: [{ boundFor: 'Nambo', via: null, schedules: [[null, 2]], over: false }] },
       { key: 'c', label: ['Kota'], platformCode: '9', destinations: [{ boundFor: 'Jakarta Kota', via: null, schedules: [[null, 3]], over: false }] }
-    ], identity, directions)
-    expect(result.map(d => d.label)).toEqual(['Depok, Bogor & Nambo', 'Jakarta Kota'])
+    ], directions), identity)
+    expect(result.map(d => d.label)).toEqual(['Bogor & Nambo', 'Jakarta Kota'])
     expect(result[0].departures).toHaveLength(2)
   })
 })
@@ -161,13 +162,13 @@ describe('Cikarang loop sections', () => {
   it('splits Jatinegara by route and merges the stick', async () => {
     const { lineDirectionsAt } = await import('@commute/constants')
     const jng: UpcomingGroup[] = [
-      { key: 'e', label: ['Bekasi', 'Cikarang'], platformCode: null, destinations: [{ boundFor: 'Cikarang', via: null, schedules: [[null, 1]], over: false }] },
+      { key: 'e', label: ['Bekasi', 'Cikarang'], platformCode: null, destinations: [{ boundFor: 'Cikarang', via: null, schedules: [[null, 1]], over: false }, { boundFor: 'Bekasi', via: null, schedules: [[null, 4]], over: false }] },
       { key: 'm', label: ['Manggarai', 'BNI City', 'Kampung Bandan'], platformCode: '2', destinations: [{ boundFor: 'Kampung Bandan', via: 'Manggarai', schedules: [[null, 2]], over: false }] },
       { key: 's', label: ['Kramat', 'Pasar Senen', 'Kampung Bandan'], platformCode: '5', destinations: [{ boundFor: 'Jakarta Kota', via: null, schedules: [[null, 3]], over: false }] }
     ]
-    expect(compactDirections(jng, identity, lineDirectionsAt('KCI:C', 'JNG')).map(d => d.label))
+    expect(compactDirections(assignDirections(jng, lineDirectionsAt('KCI:C', 'JNG')), identity).map(d => d.label))
       .toEqual(['Bekasi & Cikarang', 'Manggarai & Kampung Bandan', 'Pasar Senen & Kampung Bandan'])
-    expect(compactDirections(jng.slice(1), identity, lineDirectionsAt('KCI:C', 'CUK')).map(d => d.label))
+    expect(compactDirections(assignDirections(jng.slice(1), lineDirectionsAt('KCI:C', 'CUK')), identity).map(d => d.label))
       .toEqual(['Kampung Bandan'])
   })
 })
@@ -180,12 +181,12 @@ describe('occasional directions', () => {
   const until = (now: number) => (minute: number) => minute - now
 
   it('shows only within the window', () => {
-    expect(compactDirections(group(100), identity, directions, until(50))).toHaveLength(1)
-    expect(compactDirections(group(200), identity, directions, until(50))).toHaveLength(0)
+    expect(compactDirections(assignDirections(group(100), directions), identity, until(50))).toHaveLength(1)
+    expect(compactDirections(assignDirections(group(200), directions), identity, until(50))).toHaveLength(0)
   })
 
   it('never shows an ended row', () => {
-    expect(compactDirections(group(100, true), identity, directions, until(50))).toHaveLength(0)
+    expect(compactDirections(assignDirections(group(100, true), directions), identity, until(50))).toHaveLength(0)
   })
 })
 
@@ -193,11 +194,11 @@ describe('Angke to Rajawali after through-running', () => {
   it('files onward Full Racket trains by their real side and keeps turnbacks apart', async () => {
     const { lineDirectionsAt } = await import('@commute/constants')
     const ak: UpcomingGroup[] = [
-      { key: 'p', label: ['Kampung Bandan', 'Pasar Senen', 'Cikarang'], platformCode: null, destinations: [{ boundFor: 'Cikarang', via: null, schedules: [['5506', 1]], over: false }] },
-      { key: 'd', label: ['Duri', 'Tanah Abang', 'Cikarang'], platformCode: null, destinations: [{ boundFor: 'Bekasi', via: null, schedules: [['6002', 2]], over: false }] },
+      { key: 'p', label: ['Kampung Bandan', 'Pasar Senen', 'Cikarang'], platformCode: null, destinations: [{ boundFor: 'Cikarang', via: null, schedules: [['5506', 1]], over: false }, { boundFor: 'Bekasi', via: null, schedules: [['5508', 4]], over: false }] },
+      { key: 'd', label: ['Duri', 'Tanah Abang', 'Cikarang'], platformCode: null, destinations: [{ boundFor: 'Bekasi', via: null, schedules: [['6002', 2]], over: false }, { boundFor: 'Cikarang', via: null, schedules: [['6004', 5]], over: false }] },
       { key: 'k', label: ['Kampung Bandan'], platformCode: null, destinations: [{ boundFor: 'Kampung Bandan', via: null, schedules: [['5037', 3]], over: false }] }
     ]
-    expect(compactDirections(ak, identity, lineDirectionsAt('KCI:C', 'AK')).map(d => d.label))
+    expect(compactDirections(assignDirections(ak, lineDirectionsAt('KCI:C', 'AK')), identity).map(d => d.label))
       .toEqual(['Pasar Senen, Bekasi & Cikarang', 'Manggarai, Bekasi & Cikarang', 'Kampung Bandan'])
   })
 })
@@ -205,9 +206,9 @@ describe('Angke to Rajawali after through-running', () => {
 describe('short-turns', () => {
   it('keep the header when the next train stops short of the named place', () => {
     const directions = [{ name: 'Kampung Bandan', termini: ['Kampung Bandan', 'Manggarai'] }]
-    const [direction] = compactDirections([
+    const [direction] = compactDirections(assignDirections<UpcomingGroup>([
       { key: 'w', label: ['Manggarai'], platformCode: '3/4', destinations: [{ boundFor: 'Manggarai', via: null, schedules: [['5179', 1], ['5181', 2]], over: false }] }
-    ], identity, directions)
+    ], directions), identity)
     expect(direction).toMatchObject({ label: 'Kampung Bandan', multi: true })
     expect(direction!.departures.map(d => d.boundFor)).toEqual(['Manggarai'])
   })

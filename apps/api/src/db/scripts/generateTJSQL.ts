@@ -85,7 +85,7 @@ const stops = load('stops.txt')
 const transfers = load('transfers.txt')
 
 // ── scope: routes + trips ────────────────────────────────────────────────────
-const scopeRoutes = routes.filter(r => SCOPE_DESC.has(r.route_desc))
+const scopeRoutes = routes.filter(r => SCOPE_DESC.has(r.route_desc!))
 const scopeRouteIds = new Set(scopeRoutes.map(r => r.route_id))
 const scopeTrips = trips.filter(t => scopeRouteIds.has(t.route_id))
 const scopeTripIds = new Set(scopeTrips.map(t => t.trip_id))
@@ -107,13 +107,13 @@ const patterns = new Map<string, StopTimeRow[]>()
   for (const row of stopTimes) {
     if (!scopeTripIds.has(row.trip_id)) continue
     const distRaw = row.shape_dist_traveled
-    const list = patterns.get(row.trip_id) ?? []
+    const list = patterns.get(row.trip_id!) ?? []
     list.push({
       seq: Number(row.stop_sequence),
-      stop: collapse(row.stop_id),
+      stop: collapse(row.stop_id!),
       dist: distRaw === '' ? null : Number(distRaw)
     })
-    patterns.set(row.trip_id, list)
+    patterns.set(row.trip_id!, list)
   }
   for (const list of patterns.values()) list.sort((a, b) => a.seq - b.seq)
 }
@@ -168,7 +168,7 @@ for (const collapsedId of stationStops) {
   } else {
     hiddenCount++
   }
-  const name = esc(s.stop_name)
+  const name = esc(s.stop_name!)
   stationRows.push(
     `INSERT INTO stations (${STATIONS_COLS}) VALUES `
     + `('${stationId(collapsedId)}', '${name}', '${esc(collapsedId)}', '${name}', '${REGION}', '${REGION_CODE}', '${OPERATOR}', FALSE, ${searchable}, ${s.stop_lat}, ${s.stop_lon}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`
@@ -180,10 +180,10 @@ fs.writeFileSync(`${SCRIPTS_DIR}/tj_stations_insert.sql`, stationRows.join('\n')
 // ── lines.ts (100 corridor lines) ────────────────────────────────────────────
 const lineEntries = scopeRoutes
   .slice()
-  .sort((a, b) => a.route_short_name.localeCompare(b.route_short_name))
+  .sort((a, b) => a.route_short_name!.localeCompare(b.route_short_name!))
   .map((r) => {
-    const name = r.route_long_name.replace(/'/g, '\\\'')
-    return `  { name: '${name}', lineCode: '${r.route_short_name.replace(/'/g, '\\\'')}', colorCode: '#${TJ_COLOR_OVERRIDES[r.route_short_name] ?? r.route_color}' }`
+    const name = r.route_long_name!.replace(/'/g, '\\\'')
+    return `  { name: '${name}', lineCode: '${r.route_short_name!.replace(/'/g, '\\\'')}', colorCode: '#${TJ_COLOR_OVERRIDES[r.route_short_name!] ?? r.route_color}' }`
   })
 
 const linesTS
@@ -276,8 +276,8 @@ fs.writeFileSync(`${SCRIPTS_DIR}/tj_edges_insert.sql`, edgeRows.join('\n') + '\n
 const transferRows: string[] = []
 const seenTransfer = new Set<string>()
 for (const t of transfers) {
-  const fromCollapsed = collapse(t.from_stop_id)
-  const toCollapsed = collapse(t.to_stop_id)
+  const fromCollapsed = collapse(t.from_stop_id!)
+  const toCollapsed = collapse(t.to_stop_id!)
   const from = stationId(fromCollapsed)
   const to = stationId(toCollapsed)
   if (!referenced.has(fromCollapsed) || !referenced.has(toCollapsed)) continue

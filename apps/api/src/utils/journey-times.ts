@@ -20,17 +20,18 @@
 
 import { platformKey, type ChangeHint, type LegDeparture, type LegTiming, type RouteLeg, type Tsundere, type WalkingPreference } from '@commute/tsundere'
 import type { FareJourney, FareJourneyDeparture, FareResultLeg, TripResult } from '@commute/schemas'
-import { atSecondsOfDay, serviceDay, secondsSinceLocalMidnight, wibIsoString } from 'utils/fare'
-import { DAY_MASK } from 'db/schemas/schedules'
+import { atSecondsOfDay, isCutiBersama, serviceDay, secondsSinceLocalMidnight, wibIsoString } from 'utils/fare'
+import { DAY_MASK, DAY_MASK_CUTI_BERSAMA } from 'db/schemas/schedules'
 import { PLATFORM_CODES, SEPARATELY_GATED_LINES, type FareContext } from '@commute/constants'
 import { lineCodeOf } from 'utils/ids'
 import { hopsOf } from 'utils/merge-walks'
+import type { NotedRideLeg } from 'utils/journey-notes'
 import type { RuntimesMode } from 'utils/observedFlag'
 import { estimateTjLeg, type RuntimeStatistic, type TjEstimateInputs } from 'utils/observedRuntimes'
 import { carPositionAt, isUsefulMask } from 'utils/car-position'
 
 /** The 3-bit mask the trips carry, for the day the rider is travelling. */
-const dayMaskFor = (at: Date): number => DAY_MASK[serviceDay(at)]
+const dayMaskFor = (at: Date): number => isCutiBersama(at) ? DAY_MASK_CUTI_BERSAMA : DAY_MASK[serviceDay(at)]
 
 // The engine keys lines by bare code; SEPARATELY_GATED_LINES is `operator:code`.
 const GATED_LINE_CODES: ReadonlySet<string> = new Set([...SEPARATELY_GATED_LINES].map(key => key.split(':')[1]!))
@@ -190,6 +191,8 @@ function timeOnce(
       ...(timing.lastOfDay ? { lastService: true as const } : {}),
       // Per-request too: whether the crossing is open depends on the clock.
       ...(timing.crossing ? { crossingVia: timing.crossing.via } : {}),
+      ...(timing.crossing && (leg as NotedRideLeg).segment !== undefined ? { crossingWalkS: timing.crossing.walkS } : {}),
+      ...(timing.stationWalk && (leg as NotedRideLeg).segment !== undefined ? { stationWalk: timing.stationWalk } : {}),
       ...(upcoming === undefined ? {} : { upcomingDepartures: upcoming }),
       ...(earlier === undefined ? {} : { earlierDepartures: earlier })
     }
@@ -564,7 +567,9 @@ export function withCarPositions(journey: FareJourney): FareJourney {
       if (leg.type !== 'RIDE' || !leg.carPositionWindows || !leg.arrivalAt) return leg
       const { carPositionWindows, carPositionFor, ...rest } = leg
       const mask = carPositionAt(carPositionWindows, new Date(leg.arrivalAt))
-      return isUsefulMask(mask) ? { ...rest, carPosition: mask, ...(carPositionFor === undefined ? {} : { carPositionFor }) } : rest
+      // /otw keeps the windows: a later train the rider picks may land in another one.
+      const windows = (leg as NotedRideLeg).segment === undefined ? {} : { carPositionWindows }
+      return isUsefulMask(mask) ? { ...rest, ...windows, carPosition: mask, ...(carPositionFor === undefined ? {} : { carPositionFor }) } : rest
     })
   }
 }

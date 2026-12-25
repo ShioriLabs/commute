@@ -1,4 +1,4 @@
-import { HOLIDAYS } from '@commute/constants'
+import { CUTI_BERSAMA, CUTI_BERSAMA_WEEKEND_OPERATORS, HOLIDAYS } from '@commute/constants'
 import type { CompactSchedule } from '@commute/schemas'
 
 /*
@@ -34,11 +34,14 @@ export type ServiceDayName = 'WD' | 'SAT' | 'SUN'
  * Device-local time, like parseMinute: the app already assumes the rider's
  * clock is on WIB. Holidays run a Sunday service, mirroring the API's own
  * `serviceDay`, and read from the same list.
+ *
+ * Pass `operator` wherever one is known: cuti bersama is SUN for some only.
  */
-export function serviceDayOf(now: Date): ServiceDayName {
+export function serviceDayOf(now: Date, operator?: string | null): ServiceDayName {
   const day = new Date(now.getTime() - ROLLOVER_HOUR * 3600_000)
   const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
   if (HOLIDAYS.has(iso)) return 'SUN'
+  if (operator && CUTI_BERSAMA_WEEKEND_OPERATORS.has(operator.toUpperCase()) && CUTI_BERSAMA.has(iso)) return 'SUN'
   const weekday = day.getDay()
   if (weekday === 0) return 'SUN'
   if (weekday === 6) return 'SAT'
@@ -50,8 +53,8 @@ export function serviceDayOf(now: Date): ServiceDayName {
  * first trains. A day later on the clock is always the next service day, since
  * both sides of the shift sit the same distance from the rollover.
  */
-export function nextServiceDayOf(now: Date): ServiceDayName {
-  return serviceDayOf(new Date(now.getTime() + 24 * 3600_000))
+export function nextServiceDayOf(now: Date, operator?: string | null): ServiceDayName {
+  return serviceDayOf(new Date(now.getTime() + 24 * 3600_000), operator)
 }
 
 /**

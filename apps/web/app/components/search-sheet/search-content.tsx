@@ -1,23 +1,22 @@
 import type { ReactNode } from 'react'
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { getTintFromColor } from 'utils/colors'
 import { rankSearchables } from './rank-searchables'
 import type { Searchable } from '@commute/schemas'
 import { useSearchables } from '~/hooks/use-searchables'
-import { CaretRightIcon, MagnifyingGlassIcon, NavigationArrowIcon, PencilSimpleIcon, PushPinIcon, XCircleIcon } from '@phosphor-icons/react'
+import { MagnifyingGlassIcon, NavigationArrowIcon, PencilSimpleIcon, PushPinIcon, XCircleIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
 import { clearHistory, mergeHistory, readRecentRoutes, readRecents, recordRecent, type HistoryItem, type RecentEntry, type RecentRoute } from 'utils/recents'
 import { entryKey, isSavedRoute, readSavedEntries, readSavedStations, SAVED_ENTRIES_EVENT, toggleSavedRoute, toggleSavedStation } from 'utils/saved-stations'
-import { buildFarePath } from 'utils/fare-url'
 import { haptic } from 'utils/haptics'
 import { LIST_STAGGER, staggerDelay } from 'utils/stagger'
 import FarePanel from '~/components/fare-sheet/fare-panel'
 import CriteriaBar from '~/components/fare-sheet/criteria/criteria-bar'
 import { resolveStationId } from '~/components/fare-sheet/pickable-station'
+import FareShareButton from '~/components/fare-sheet/fare-share-button'
 import SaveRouteButton from '~/components/fare-sheet/save-route-button'
 import { useFareQuery } from '~/components/fare-sheet/use-fare-query'
-import { journeysOf } from '~/components/fare-sheet/journeys'
 import { useLines } from '~/hooks/use-lines'
 import SearchableItem, { SEARCH_BOX } from './searchable-item'
 import LineRoundel from '~/components/line-roundel'
@@ -26,6 +25,8 @@ import FoldedPairNames from '~/components/fare-sheet/folded-pair-names'
 import { LINE_COLOR_FALLBACK } from '~/components/transit-geometry'
 import RouteSelector, { type RouteEnd } from './route-selector'
 import { usePane } from '~/components/desktop-pane'
+import { useReducedMotion } from '~/hooks/reduced-motion'
+import { SwapBoxMorph } from '~/lib/swap-box-morph'
 
 // Resolves mixed station/hub entries against the prebuilt index (already
 // fetched by the parent, so SWR serves this from cache), preserving the given
@@ -81,7 +82,7 @@ function PinnedRail({ ids, searchables, onClick, grid = false }: { ids: string[]
                 onClick={onClick}
                 data-station-id={searchable.data?.['station-id']}
                 className={clsx('h-24 rounded-xl p-3 flex flex-col justify-between', grid ? 'w-full' : 'w-36')}
-                style={{ backgroundColor: lines[0] ? getTintFromColor(lines[0].colorCode, 0.15, 'light') : 'var(--color-stone-100)' }}
+                style={{ backgroundColor: lines[0] ? getTintFromColor(lines[0].colorCode, 0.15) : 'var(--color-stone-100)' }}
                 replace={!pane}
               >
                 <span className="font-bold leading-tight line-clamp-2">{searchable.title}</span>
@@ -184,7 +185,7 @@ function HistoryList({
   const picking = pickableIds !== null
 
   return (
-    <article className="mt-6 max-w-3xl mx-auto">
+    <article data-swap-anchor className="mt-6 max-w-3xl mx-auto">
       <SectionHeading title="Terakhir Dicari">
         <button type="button" onClick={onClear} className="text-sm font-bold text-brand cursor-pointer">
           Hapus
@@ -297,6 +298,9 @@ function LineGroups({ searchables, className, flush = false }: { searchables: Se
   )
 }
 
+// Solid behind the card, fading out over the header's pb-4 so scrolled content isn't cut off.
+const HEADER_BACKDROP = 'bg-linear-to-t from-transparent to-ground to-[1rem]'
+
 interface Props {
   // Header slots so Dialog-bound components (DialogTitle, CloseButton) stay in
   // the sheet wrapper — this component must also render standalone on /search.
@@ -344,7 +348,10 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
     resetPair,
     setPair
   } = fareQuery
-  const fareSharePath = buildFarePath(origin?.id, destination?.id, fareQuery.criteria)
+
+  // Lifted out of the result card so a shared link names the route on screen.
+  const [selectedJourney, setSelectedJourney] = useState(0)
+  useEffect(() => setSelectedJourney(0), [fareQuery.fare])
 
   const routeMode = route !== null
   const pairComplete = !!pairFromId && !!pairToId
@@ -386,11 +393,23 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
 
   const searchInputRef = useRef<HTMLInputElement>(null)
   const scrollRef = useRef<HTMLElement>(null)
+  const [boxMorph] = useState(() => new SwapBoxMorph())
+  const reducedMotion = useReducedMotion()
+  // Called right before whatever swaps the search bar and the Dari/Ke card.
+  const captureBox = useCallback(() => {
+    if (scrollRef.current) boxMorph.capture(scrollRef.current)
+  }, [boxMorph])
+  const reducedMotionRef = useRef(reducedMotion)
+  reducedMotionRef.current = reducedMotion
+  useLayoutEffect(() => {
+    if (scrollRef.current) boxMorph.play(scrollRef.current, reducedMotionRef.current)
+  }, [boxMorph, routeMode])
+  useEffect(() => () => boxMorph.stop(), [boxMorph])
   const { line: lookupLine } = useLines()
   // The folded card's arrow: the answer's first ridden line, as FarePanel's folded box.
   const accent = useMemo(() => {
-    const ride = (fareQuery.fare?.data ? journeysOf(fareQuery.fare.data) : [])[0]?.legs.find(leg => leg.type === 'RIDE')
-    return (ride?.type === 'RIDE' ? lookupLine(ride.line)?.colorCode : undefined) ?? LINE_COLOR_FALLBACK
+    const board = fareQuery.fare?.data?.journeys[0]?.steps.find(step => step.type === 'BOARD')
+    return (board ? lookupLine(board.line)?.colorCode : undefined) ?? LINE_COLOR_FALLBACK
   }, [fareQuery.fare, lookupLine])
 
   const filteredSearchables = useMemo(() => rankSearchables(searchables, deferredQuery), [deferredQuery, searchables])
@@ -494,9 +513,10 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
     const { stationId, end } = e.currentTarget.dataset
     if (!stationId || (end !== 'origin' && end !== 'destination')) return
     haptic()
+    captureBox()
     setOtwOpenId(null)
     fillEnd(stationId, end)
-  }, [fillEnd])
+  }, [fillEnd, captureBox])
 
   const handlePick = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
     const { stationId } = e.currentTarget.dataset
@@ -510,25 +530,28 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
     const to = resolveStationId(pickableStations, recent.to)
     if (!from || !to) return
     haptic()
+    captureBox()
     setPair(from, to)
     setOtwOpenId(null)
     setRoute({ armed: null })
     setSearchQuery('')
-  }, [pickableStations, setPair])
+  }, [pickableStations, setPair, captureBox])
 
   // Carries whatever was typed into Dari: the rider may have been looking for
   // the station they are starting from.
   const handleStartRoute = useCallback(() => {
     haptic()
+    captureBox()
     setOtwOpenId(null)
     setRoute({ armed: 'origin' })
-  }, [])
+  }, [captureBox])
 
   const handleExitRoute = useCallback(() => {
+    captureBox()
     resetPair()
     setRoute(null)
     setSearchQuery('')
-  }, [resetPair])
+  }, [resetPair, captureBox])
 
   const handleArm = useCallback((end: RouteEnd) => {
     setRoute({ armed: end })
@@ -546,7 +569,7 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
   // reserved gutter the whole sheet shifts sideways each time the list
   // crosses one screen tall on classic-scrollbar platforms.
   return (
-    <section ref={scrollRef} className={clsx('bg-white overflow-y-auto pb-4 scrollbar-gutter-stable', inPane ? 'w-full h-dvh no-row-entrance' : 'w-screen h-full')}>
+    <section ref={scrollRef} className={clsx('bg-ground overflow-y-auto pb-4 scrollbar-gutter-stable', inPane ? 'w-full h-dvh no-row-entrance' : 'w-screen h-full')}>
       {/* z-index matters twice here. `sticky` alone does not raise an element
           above later siblings, so without one the content below scrolls
           *through* this header. And it has to beat z-[1], not merely have one:
@@ -554,11 +577,12 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
           header at the same level loses to them on paint order. */}
       <div
         data-od-host
-        className={clsx('px-4 pb-4 sticky top-0 z-2 max-w-3xl mx-auto', inPane ? 'pt-6' : 'pt-8', showAnswer ? 'pointer-events-none' : 'bg-white')}
+        data-swap-host
+        className={clsx('px-4 pb-4 sticky top-0 z-2 max-w-3xl mx-auto', inPane ? 'pt-6' : 'pt-8', showAnswer ? 'pointer-events-none' : HEADER_BACKDROP)}
       >
         {/* Folding, the card keeps its layout height; the white stops where it visibly ends. */}
         {showAnswer
-          ? <div aria-hidden className="absolute inset-x-0 top-0 -z-10 bg-white" style={{ height: 'calc(100% - var(--od-p, 0) * var(--od-delta, 0px))' }} />
+          ? <div aria-hidden className={`absolute inset-x-0 top-0 -z-10 ${HEADER_BACKDROP}`} style={{ height: 'calc(100% - var(--od-p, 0) * var(--od-delta, 0px))' }} />
           : null}
         {/* Boxes (the search bar, the Dari/Ke card, pinned chips) sit at the
             header's px-4; the title row is text, so it takes another px-4 to
@@ -572,7 +596,7 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
                 { closeButton }
               </div>
             )}
-        <div className={clsx(!inPane && 'mt-4')}>
+        <div data-swap-stage className={clsx('relative', !inPane && 'mt-4')}>
           {routeMode
             ? (
                 <RouteSelector
@@ -598,6 +622,7 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
                     <MagnifyingGlassIcon weight="bold" className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500 pointer-events-none" />
                     <input
                       id="search-input"
+                      data-swap-box
                       className={clsx(
                         'w-full ps-11 py-2.5 rounded-full bg-stone-100/80 border-2 border-stone-200/40 focus:outline-stone-300/60',
                         searchQuery.length > 0 ? 'pe-11' : 'pe-4'
@@ -642,34 +667,35 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
       {showAnswer
         ? (
             // The sticky header's padding already spaces the answer from the card.
-            <div className="px-4 pb-4 max-w-3xl mx-auto *:first:mt-0">
+            <div data-swap-below className="px-4 pb-4 max-w-3xl mx-auto *:first:mt-0">
               <FarePanel
                 query={fareQuery}
                 fields={false}
-                footer={fareSharePath
-                  ? (
-                      <div className="mt-4 flex gap-2">
-                        <Link
-                          to={fareSharePath}
-                          className="grow flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-stone-100/80 border-2 border-stone-200/40 font-bold cursor-pointer"
-                        >
-                          Buka halaman tarif
-                          <CaretRightIcon weight="bold" className="w-4 h-4" />
-                        </Link>
-                        <SaveRouteButton
-                          fromId={pairFromId}
-                          toId={pairToId}
-                          className="shrink-0 w-13 flex items-center justify-center rounded-xl bg-stone-100/80 border-2 border-stone-200/40 cursor-pointer"
-                        />
-                      </div>
-                    )
-                  : null}
+                selectedIndex={selectedJourney}
+                onSelectIndex={setSelectedJourney}
+                footer={(
+                  <div className="mt-4 flex gap-2">
+                    <SaveRouteButton
+                      fromId={pairFromId}
+                      toId={pairToId}
+                      labelled
+                      className="grow flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-stone-100/80 border-2 border-stone-200/40 font-bold cursor-pointer"
+                    />
+                    <FareShareButton
+                      fromId={pairFromId}
+                      toId={pairToId}
+                      criteria={fareQuery.criteria}
+                      journeyKey={fareQuery.fare?.data?.journeys[selectedJourney]?.key}
+                      className="shrink-0 w-13 flex items-center justify-center rounded-xl bg-stone-100/80 border-2 border-stone-200/40 cursor-pointer"
+                    />
+                  </div>
+                )}
               />
             </div>
           )
         : (
             // Same as the answer: the sticky header's padding spaces the first section.
-            <div className="*:first:mt-0">
+            <div data-swap-below className="*:first:mt-0">
               {idle && railsMounted
                 ? (
                     <>

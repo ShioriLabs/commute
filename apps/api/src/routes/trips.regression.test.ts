@@ -1,12 +1,12 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import type { EdgeInput, RouteLeg, TransferInput } from '@commute/tsundere'
-import { estimateInputs, routerFromInputs } from 'routes/fares'
+import type { RouteLeg } from '@commute/tsundere'
+import { estimateInputs } from 'routes/fares'
 import { searchTrips } from 'routes/internal'
 import { TJ_RUNTIMES } from 'db/data/runtimes.planner'
 import { estimateTjLeg } from 'utils/observedRuntimes'
-import type { PlaceIndex } from 'utils/places'
+import { DAY_MASK, DAY_MASK_CUTI_BERSAMA } from 'db/schemas/schedules'
 import { DEFAULT_AT, ROUTE_CASES, type RouteShape } from './trips.regression.cases'
+import { places, router, snapshot } from './trips.snapshot'
 
 /*
  * Route regression suite: real journeys, the real network, the question the
@@ -24,27 +24,6 @@ import { DEFAULT_AT, ROUTE_CASES, type RouteShape } from './trips.regression.cas
  * app's own. Not covered: the arrival-time re-sort applied after the search
  * (utils/journey-times.ts), which needs a clock.
  */
-
-interface NetworkSnapshot {
-  generatedAt: string
-  edges: EdgeInput[]
-  transfers: TransferInput[]
-  /** Groups of stations that are one place to a rider (utils/places.ts). */
-  places: string[][]
-}
-
-const snapshot = JSON.parse(
-  readFileSync(`${__dirname}/../db/data/network.snapshot.json`, 'utf-8')
-) as NetworkSnapshot
-
-const router = routerFromInputs(snapshot)
-
-const places: PlaceIndex = new Map(
-  snapshot.places.flatMap((group) => {
-    const members = new Set(group)
-    return group.map(id => [id, members] as const)
-  })
-)
 
 /** A journey as the lines it rides and the walks it takes, in the shapes RouteShape uses. */
 interface Summary {
@@ -171,5 +150,27 @@ describe('TransJakarta estimates on real journeys', () => {
       estimateUntimed: (leg, s) => estimateTjLeg(leg, s, inputs)
     }) !== null)
     expect(estimated.length, 'journeys with an estimate').toBeGreaterThan(0)
+  })
+})
+
+describe('cuti bersama', () => {
+  const rideTimes = (from: string, to: string, dayMask: number) => {
+    const context = { paymentMethod: 'STORED_VALUE' as const, departureAt: new Date('2026-12-24T18:00:00+07:00') }
+    const { journeys } = searchTrips(router, from, to, { places, context, observed: true, modes: 'rail' })
+    const direct = journeys.find(j => j.legs.length === 1)!
+    return Array.from({ length: 12 }, (_, i) => router.timeJourney(direct.legs, { departureS: 18 * 3600 + i * 600, dayMask })[0])
+  }
+
+  it('times LRT Jabodebek off its weekend board', () => {
+    const cuti = rideTimes('LRTJBDB-JTM', 'LRTJBDB-HAL', DAY_MASK_CUTI_BERSAMA)
+    expect(cuti[0]).toBeTruthy()
+    expect(cuti).toEqual(rideTimes('LRTJBDB-JTM', 'LRTJBDB-HAL', DAY_MASK.SUN))
+    expect(cuti).not.toEqual(rideTimes('LRTJBDB-JTM', 'LRTJBDB-HAL', DAY_MASK.WD))
+  })
+
+  it('keeps KRL on its weekday board', () => {
+    const cuti = rideTimes('KCI-BOO', 'KCI-DP', DAY_MASK_CUTI_BERSAMA)
+    expect(cuti[0]).toBeTruthy()
+    expect(cuti).toEqual(rideTimes('KCI-BOO', 'KCI-DP', DAY_MASK.WD))
   })
 })

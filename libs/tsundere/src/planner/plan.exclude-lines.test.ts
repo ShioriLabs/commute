@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildGraph } from '../router'
+import { buildGraph, type RouteLeg } from '../router'
 import { plan } from './plan'
 import type { ServiceWindow } from './service-hours'
 
@@ -27,8 +27,8 @@ const edges = [
 ]
 const graph = buildGraph(edges, [])
 
-const linesOf = (journey: { legs: readonly { type: string }[] }) =>
-  journey.legs.filter(l => l.type === 'RIDE').map(l => (l as { lineCode: string }).lineCode)
+const linesOf = (journey: { legs: readonly RouteLeg[] }) =>
+  journey.legs.flatMap(l => l.type === 'RIDE' ? [l.lineCode] : [])
 
 describe('plan with excludeLines', () => {
   it('rides the excluded line when nothing is excluded', () => {

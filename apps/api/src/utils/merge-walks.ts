@@ -1,4 +1,5 @@
 import type { FareResultLeg, FareResultTransferLeg } from '@commute/schemas'
+import type { WalkNotes } from 'utils/journey-notes'
 
 /*
  * Back-to-back walks, as one.
@@ -46,7 +47,7 @@ const isPlainWalk = (leg: FareResultLeg): leg is FareResultTransferLeg =>
   leg.type === 'TRANSFER' && leg.fare === undefined && leg.corridorLabel === undefined
 
 /** A merged walk as cached: the wire leg plus each original hop's distance. */
-export type CachedWalkLeg = FareResultTransferLeg & { hopsM?: readonly number[] }
+export type CachedWalkLeg = FareResultTransferLeg & WalkNotes & { hopsM?: readonly number[] }
 
 /** The original hops of a merged walk, or undefined for any other leg. */
 export const hopsOf = (leg: FareResultLeg): readonly number[] | undefined =>
@@ -91,6 +92,7 @@ export function mergeConsecutiveWalks(legs: readonly FareResultLeg[]): MergedWal
       // no field on a merged walk to carry them.
       ...(run[0]!.fromExit && { fromExit: run[0]!.fromExit }),
       ...(run.at(-1)!.toExit && { toExit: run.at(-1)!.toExit }),
+      ...(run.every(hop => (hop as CachedWalkLeg).noTap) && { noTap: true as const }),
       hopsM
     }
     merged.push(walk)

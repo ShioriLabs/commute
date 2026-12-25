@@ -1,13 +1,13 @@
 import { XIcon } from '@phosphor-icons/react'
 import SearchContent from '~/components/search-sheet/search-content'
 import { usePane } from '~/components/desktop-pane'
+import { usePageClose } from '~/hooks/page-close'
 import { SITE_DESCRIPTION } from '~/lib/build-mode'
 
 export function meta() {
   return [
     { title: 'Cari Stasiun - Commute' },
-    { name: 'description', content: SITE_DESCRIPTION },
-    { name: 'theme-color', content: '#FFFFFF' }
+    { name: 'description', content: SITE_DESCRIPTION }
   ]
 }
 
@@ -15,13 +15,14 @@ export function meta() {
 // the phone home opens the same content inside the morphing sheet (see nav-buttons/search-stations).
 export default function SearchPage() {
   const pane = usePane()
+  const close = usePageClose('/')
   const content = (
     <SearchContent
       inPane={!!pane}
       title={<h1 className="font-bold text-2xl leading-tight">Temukan</h1>}
       closeButton={(
         <button
-          onClick={pane ? pane.close : () => history.back()}
+          onClick={pane ? pane.close : close}
           aria-label="Tutup halaman pencarian"
           className="rounded-full leading-0 flex items-center justify-center w-8 h-8 cursor-pointer"
           aria-expanded="false"
@@ -32,5 +33,5 @@ export default function SearchPage() {
       )}
     />
   )
-  return pane ? content : <main className="h-dvh bg-white">{content}</main>
+  return pane ? content : <main className="h-dvh bg-ground">{content}</main>
 }

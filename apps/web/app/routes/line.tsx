@@ -1,3 +1,4 @@
+import ReportIssueLink from '~/components/report-issue-link'
 import type { Route } from './+types/line'
 import { useEffect, useMemo } from 'react'
 import useSWR from 'swr'
@@ -11,6 +12,7 @@ import LineRoundel from '~/components/line-roundel'
 import EmptyState from '~/components/empty-state'
 import { useNetworkStatus } from '~/hooks/network'
 import { linePageDescription, linePageTitle } from '~/lib/page-titles'
+import { servedTitleOr } from '~/lib/boot-title'
 import { usePageClose } from '~/hooks/page-close'
 import { LineStripSkeleton } from '~/components/skeletons'
 
@@ -29,10 +31,9 @@ const swrConfig = {
 // (React 19 hoists it into <head>) instead of meta() returning one. The
 // middleware's crawler description is replaced on hydration, so without this
 // Google indexed the generic site description. See station.tsx.
-export function meta({ params }: Route.MetaArgs) {
+export function meta({ params, location }: Route.MetaArgs) {
   return [
-    { title: linePageTitle(params.operator, params.lineCode, null) },
-    { name: 'theme-color', content: '#FFFFFF' }
+    { title: servedTitleOr(location.pathname, linePageTitle(params.operator, params.lineCode, null)) }
   ]
 }
 
@@ -54,7 +55,7 @@ export default function LinePage({ params }: Route.ComponentProps) {
   const handleBackButton = usePageClose('/')
 
   return (
-    <main className="bg-white w-full min-h-screen">
+    <main className="bg-ground w-full min-h-screen">
       {detail && <meta name="description" content={linePageDescription(detail.line.name, detail.operator.name, detail.segments.reduce((n, s) => n + s.stations.length, 0))} />}
       <PageHeader
         tints={detail ? [detail.line.colorCode] : []}
@@ -81,6 +82,7 @@ export default function LinePage({ params }: Route.ComponentProps) {
         )}
         {/* Keyed per line so branch-view state resets when navigating between lines. */}
         {!isLoading && detail && <LineStrip key={`${params.operator}-${params.lineCode}`} detail={detail} />}
+        {!isLoading && <ReportIssueLink page={`/lines/${params.operator}/${params.lineCode}`} className="mt-8 mx-4" />}
       </div>
     </main>
   )

@@ -17,9 +17,8 @@ describe('resolveDismiss', () => {
     expect(resolveDismiss({ historyLength: 1, embedded: false })).toBe('stay')
   })
 
-  // The normal in-app path: sheet-button.tsx pushState'd the URL in, so there
-  // is a real entry to return to.
-  it('goes back when opened as a sheet from within the app', () => {
+  // The normal in-app path: there is a real entry to return to.
+  it('goes back when opened from within the app', () => {
     expect(resolveDismiss({ historyLength: 2, embedded: false })).toBe('back')
     expect(resolveDismiss({ historyLength: 9, embedded: false })).toBe('back')
   })

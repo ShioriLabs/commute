@@ -291,3 +291,12 @@ describe('rateLimit', () => {
     expect(RATE_LIMITS.FARE).toBeLessThan(RATE_LIMITS.DEFAULT)
   })
 })
+
+describe('a path with an encoded line break', () => {
+  // Hono before 4.13.16 skipped every '*' middleware here (GHSA-h7mg-cq63-vhpq).
+  it.each(['%0A', '%0D', '%E2%80%A8'])('still gets the wildcard middleware: %s', async (lineBreak) => {
+    const res = await app(noStoreByDefault()).request(`${DEPLOYED}/nope${lineBreak}`)
+    expect(res.status).toBe(404)
+    expect(res.headers.get('Cache-Control')).toBe('no-store')
+  })
+})

@@ -16,6 +16,7 @@ const homeChildren = [
   route('search', 'routes/search.tsx'),
   route('settings', 'routes/settings/index.tsx'),
   route('settings/saved-stations', 'routes/settings/saved-stations.tsx'),
+  route('settings/appearance', 'routes/settings/appearance.tsx'),
   route('settings/manage-data', 'routes/settings/manage-data.tsx'),
   route('settings/installation', 'routes/settings/installation/index.tsx'),
   route('settings/legal', 'routes/settings/legal/index.tsx'),

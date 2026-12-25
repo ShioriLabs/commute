@@ -21,7 +21,7 @@ export function roundelList(count: number, size: 'SM' | 'MD') {
   return {
     list: clsx('flex flex-row items-center', deck ? 'shrink-0' : 'gap-1 flex-wrap'),
     item: (index: number): { className: string, style?: CSSProperties } => deck
-      ? { className: clsx('relative flex rounded-full ring-2 ring-white', index > 0 && (size === 'SM' ? '-ml-2' : '-ml-3')), style: { zIndex: count - index } }
+      ? { className: clsx('relative flex rounded-full ring-2 ring-paper', index > 0 && (size === 'SM' ? '-ml-2' : '-ml-3')), style: { zIndex: count - index } }
       : { className: 'flex' }
   }
 }

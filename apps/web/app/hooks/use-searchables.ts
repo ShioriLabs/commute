@@ -1,8 +1,4 @@
 import type {
-  RawSearchable,
-  RawSearchableHub,
-  RawSearchableLine,
-  RawSearchableStation,
   Searchable,
   SearchableIndex,
   SearchableLine
@@ -60,32 +56,6 @@ export interface UseSearchablesResult {
   isLoading: boolean
 }
 
-/*
- * Entries as they were shaped before the discriminated union: one `body` field
- * holding line keys, meaning "the lines here" on a station or hub and "the line
- * this IS" (array-wrapped) on a line.
- *
- * Still reachable — a service-worker or SWR cache outlives a deploy — so the
- * old shape is migrated on read rather than left to reach components that no
- * longer expect it.
- */
-type LegacySearchable =
-  | (Omit<RawSearchableStation, 'lineKeys'> & { body?: string[] })
-  | (Omit<RawSearchableHub, 'lineKeys'> & { body?: string[] })
-  | (Omit<RawSearchableLine, 'lineKey'> & { body?: string[] })
-
-export function migrateLegacy(item: RawSearchable | LegacySearchable): RawSearchable | null {
-  if (!('body' in item) || item.body === undefined) return item as RawSearchable
-
-  const { body, ...rest } = item
-  if (rest.type === 'LINE') {
-    const [lineKey] = body
-    // A line entry with no key can't be rendered — `line` is not optional.
-    return lineKey ? { ...rest, lineKey } : null
-  }
-  return { ...rest, lineKeys: body }
-}
-
 export function useSearchables(): UseSearchablesResult {
   const { data, isLoading } = useSWR<StandardResponse<SearchableIndex>>(
     searchablesUrl(),
@@ -105,10 +75,7 @@ export function useSearchables(): UseSearchablesResult {
     const resolve = (key: string): SearchableLine | undefined => index.lines[key]
 
     const resolved: Searchable[] = []
-    for (const raw of index.items) {
-      const item = migrateLegacy(raw)
-      if (!item) continue
-
+    for (const item of index.items) {
       if (item.type === 'LINE') {
         const { lineKey, ...rest } = item
         const line = resolve(lineKey)

@@ -4,9 +4,10 @@ import {
   Meta,
   Outlet,
   Scripts,
-  ScrollRestoration
+  ScrollRestoration,
+  useLocation
 } from 'react-router'
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
 import type { Route } from './+types/root'
 import './app.css'
@@ -20,14 +21,29 @@ import {
   BOOT_FALLBACK_RETRY_ID,
   BOOT_WATCHDOG_SOURCE
 } from './lib/boot-watchdog'
+import { keepServedTitle } from './lib/boot-title'
+import { canonicalPath } from './lib/canonical'
 import { createBrowserDeps, registerServiceWorker } from './lib/register-service-worker'
+import { THEME_BOOT_SOURCE, THEME_BOOT_STYLE, applyTheme, watchTheme } from './lib/theme'
 import { IS_LITE, OG_IMAGE_URL, SITE_DESCRIPTION, SITE_ORIGIN, SITE_TITLE } from './lib/build-mode'
+
+keepServedTitle()
 
 declare global {
   interface Window {
     __commuteBoot?: { ok: () => void, retry: () => void }
   }
 }
+
+// The name Google shows above our results, else it uses the parent domain. Read
+// from "/" only, which the crawler middleware never sees, so it's in the shell.
+const SITE_NAME_LD = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  'name': SITE_TITLE,
+  'alternateName': ['Commute, oleh Shiori Labs', 'commute.shiorilabs.id'],
+  'url': `${SITE_ORIGIN}/`
+})
 
 /*
  * Shell defaults. Title and description live here, not as static tags in
@@ -96,6 +112,33 @@ function useDismissBootSplash() {
   }, [dismiss])
 }
 
+// The inline script did this before the first paint. Again here because React
+// drops <html>'s attributes when it falls back to a client render, and because
+// the browser chrome's colour depends on the page.
+function ThemeSync() {
+  const { pathname } = useLocation()
+  useLayoutEffect(applyTheme, [pathname])
+  useEffect(watchTheme, [])
+  return null
+}
+
+// An effect, not a tag in <head>: the shell is prerendered once for every path, and would claim to be the home page.
+// Reuses the crawler middleware's tag, so there is only ever one.
+function CanonicalLink() {
+  const { pathname, search } = useLocation()
+  const href = `${SITE_ORIGIN}${canonicalPath(pathname, search)}`
+  useEffect(() => {
+    let link = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')
+    if (!link) {
+      link = document.createElement('link')
+      link.rel = 'canonical'
+      document.head.append(link)
+    }
+    link.href = href
+  }, [href])
+  return null
+}
+
 export function Layout({ children }: { children: React.ReactNode }) {
   // 'visible' initially so the first client render matches the prerendered
   // markup; the fade is only ever triggered from effects. Layout is never
@@ -148,7 +191,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   }, [splashPhase])
 
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -162,9 +205,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="twitter:title" content={SITE_TITLE} />
         <meta name="twitter:description" content={SITE_DESCRIPTION} />
         <meta name="twitter:image" content={OG_IMAGE_URL} />
+        {!IS_LITE && <meta property="og:site_name" content={SITE_TITLE} />}
         <meta property="og:type" content="website" />
         <meta property="og:url" content={SITE_ORIGIN} />
         <meta name="twitter:card" content="summary_large_image" />
+        {!IS_LITE && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: SITE_NAME_LD }} />}
+        <style dangerouslySetInnerHTML={{ __html: THEME_BOOT_STYLE }} />
+        {!IS_LITE && <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SOURCE }} />}
         <Meta />
         <Links />
         {/*
@@ -177,7 +224,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <script dangerouslySetInnerHTML={{ __html: BOOT_WATCHDOG_SOURCE }} />
         )}
       </head>
-      <body className="bg-rose-50/50 text-slate-900">
+      <body className="bg-canvas text-slate-900">
+        <ThemeSync />
+        {!IS_LITE && <CanonicalLink />}
         <InstallableProvider>
           <BootSplashDismissContext.Provider value={dismissSplash}>
             {children}
@@ -196,7 +245,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <div
                 ref={splashRef}
                 className={clsx(
-                  'fixed inset-0 z-boot-splash flex items-center justify-center bg-rose-50/50 pointer-events-none',
+                  'fixed inset-0 z-boot-splash flex items-center justify-center bg-canvas pointer-events-none',
                   splashPhase === 'leaving' && 'boot-splash-leave'
                 )}
                 aria-live="assertive"
@@ -261,8 +310,8 @@ export function HydrateFallback() {
           justifyContent: 'center',
           gap: '16px',
           padding: '24px',
-          background: '#fff8f8',
-          color: '#0f172a',
+          background: 'var(--boot-ground, #fff8f8)',
+          color: 'var(--boot-text, #0f172a)',
           textAlign: 'center',
           font: '600 16px/1.5 system-ui, sans-serif'
         }}

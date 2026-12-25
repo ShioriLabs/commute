@@ -20,6 +20,8 @@ describe('page titles', () => {
 
   it('titles the full timetable', () => {
     expect(timetablePageTitle('KCI', 'Duri', 'DU')).toBe('Jadwal Lengkap KRL Stasiun Duri - Commute')
+    expect(timetablePageTitle('KCI', 'Daru', 'DAR', ['Tanah Abang', 'Rangkasbitung'])).toBe('Jadwal Lengkap KRL Stasiun Daru arah Tanah Abang & Rangkasbitung - Commute')
+    expect(timetablePageTitle('KCI', 'Manggarai', 'MRI', ['Jakarta Kota', 'Bogor', 'Bekasi', 'Cikarang'])).toBe('Jadwal Lengkap KRL Stasiun Manggarai arah Jakarta Kota, Bogor, Bekasi, dll - Commute')
   })
 
   it('puts the route number ahead of TransJakarta termini', () => {

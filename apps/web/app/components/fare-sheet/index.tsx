@@ -7,12 +7,10 @@ import FareShareButton from './fare-share-button'
 import SaveRouteButton from './save-route-button'
 import { fareQueryParams, readCriteriaFromUrl, type FareCriteria } from 'utils/fare-criteria'
 import { useFareQuery } from './use-fare-query'
-import { journeysOf } from './journeys'
-import { findJourneyByKey, journeyKey } from 'utils/journey-key'
+import { findJourneyByKey } from 'utils/journey-key'
 
-// Rendered inside a headlessui Dialog in both contexts: the homepage
-// SheetButton morph and the standalone /fare route (which wraps it in an
-// always-open Dialog, same as the /settings route) — so CloseButton works.
+// Rendered by the standalone /fare route inside an always-open headlessui
+// Dialog, so CloseButton works.
 //
 // This is the canonical home of fare deep links: functions/_middleware.ts only
 // SEO-decorates `/fare`, the OG image worker is keyed on it, and the sitemap
@@ -24,11 +22,8 @@ const TITLE = 'Cek Tarif'
 export default function FareSheet() {
   const [searchParams] = useSearchParams()
 
-  // On the homepage the sheet lives behind a faked URL (SheetButton pushStates
-  // '/fare' while the router still thinks it's on '/'), so setSearchParams
-  // would resolve against '/' and stomp the pathname. Write the query string
-  // directly instead; window.location.pathname is '/fare' in both contexts,
-  // and keeping history.state intact preserves SheetButton's modalOpen flag.
+  // Written past the router, so a pick doesn't re-render the route. Keep
+  // history.state as is: the router's own `idx` lives there.
   //
   // One writer for the pair AND the criteria: they share a query string, so
   // writing either on its own wipes the other. Never rebuild the params from
@@ -75,7 +70,7 @@ export default function FareSheet() {
    * reason — its canvas overlay draws the chosen journey.
    */
   const [selectedJourney, setSelectedJourney] = useState(0)
-  const journeys = useMemo(() => (fare?.data ? journeysOf(fare.data) : []), [fare])
+  const journeys = useMemo(() => (fare?.data ? fare.data.journeys : []), [fare])
   /*
    * The route a shared link named, applied once.
    *
@@ -123,7 +118,7 @@ export default function FareSheet() {
    */
   useEffect(() => setSelectedJourney(sharedIndex ?? 0), [fare, sharedIndex])
 
-  const sharedKey = journeys[selectedJourney] ? journeyKey(journeys[selectedJourney]!) : null
+  const sharedKey = journeys[selectedJourney]?.key ?? null
 
   // A to-only deep link (station page's "Petunjuk Arah") lands here with the
   // destination set and no origin — open the origin picker so the next step is
@@ -149,7 +144,7 @@ export default function FareSheet() {
   }, [destination, origin, openPickerFor])
 
   return (
-    <section className="bg-white w-screen h-full overflow-y-auto [scrollbar-gutter:stable]">
+    <section className="bg-ground w-screen h-full overflow-y-auto [scrollbar-gutter:stable]">
       {/* Boxes sit at px-4 and FarePanel insets its own text by another px-4,
           so the title row, being text, takes both. */}
       <div className="px-4 pt-8 pb-4 max-w-3xl mx-auto">

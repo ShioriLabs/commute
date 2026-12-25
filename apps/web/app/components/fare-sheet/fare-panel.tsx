@@ -1,10 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import ReportIssueLink from '~/components/report-issue-link'
 import { useIsDesktop } from '~/hooks/is-desktop'
 import { ArrowsDownUpIcon, CaretDownIcon, MapPinIcon } from '@phosphor-icons/react'
+import { buildFarePath } from 'utils/fare-url'
 import { FetchError } from 'utils/fetcher'
 import { LINE_COLOR_FALLBACK } from '~/components/transit-geometry'
 import { useLines } from '~/hooks/use-lines'
-import { journeysOf } from './journeys'
 import CriteriaBar from './criteria/criteria-bar'
 import FareResultCard from './fare-result-card'
 import FoldedPairNames, { FoldedPairSettings } from './folded-pair-names'
@@ -80,7 +81,7 @@ function FareFields({ query, arming, boxRef }: { query: FareQuery, arming?: Armi
           type="button"
           onClick={handleSwap}
           aria-label="Tukar stasiun asal dan tujuan"
-          className="absolute right-2 top-1/2 -translate-y-1/2 z-[1] rounded-full bg-white border-2 border-stone-200/60 shadow-sm p-3 cursor-pointer"
+          className="absolute right-2 top-1/2 -translate-y-1/2 z-[1] rounded-full bg-paper border-2 border-stone-200/60 shadow-sm p-3 cursor-pointer"
         >
           <ArrowsDownUpIcon weight="bold" className="w-5 h-5" />
         </button>
@@ -215,9 +216,9 @@ export default function FarePanel({
   const [unfolded, setUnfolded] = useState(false)
   const { line: lookupLine } = useLines()
   const accent = useMemo(() => {
-    const journeys = fare?.data ? journeysOf(fare.data) : []
-    const ride = (journeys[selectedIndex ?? 0] ?? journeys[0])?.legs.find(leg => leg.type === 'RIDE')
-    return (ride?.type === 'RIDE' ? lookupLine(ride.line)?.colorCode : undefined) ?? LINE_COLOR_FALLBACK
+    const journeys = fare?.data ? fare.data.journeys : []
+    const board = (journeys[selectedIndex ?? 0] ?? journeys[0])?.steps.find(step => step.type === 'BOARD')
+    return (board ? lookupLine(board.line)?.colorCode : undefined) ?? LINE_COLOR_FALLBACK
   }, [fare, selectedIndex, lookupLine])
   const paired = !!(origin && destination)
 
@@ -285,6 +286,10 @@ export default function FarePanel({
           )
         : null}
       {!picking && fare?.data ? footer : null}
+      {/* A route that wasn't found is worth reporting too. */}
+      {!picking && !isLoading && (fare?.data || error)
+        ? <ReportIssueLink page={buildFarePath(origin?.id, destination?.id, query.criteria, fare?.data?.journeys[selectedIndex ?? 0]?.key)} className="mt-6 mx-4" />
+        : null}
 
       <StationPickerDialog
         open={pickerOpen && !inline}

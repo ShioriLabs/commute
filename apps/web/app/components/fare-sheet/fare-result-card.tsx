@@ -1,17 +1,19 @@
-import type { FareJourneyDeparture, FareJourney, FareJourneyLabel, FareResult, FareResultRideLeg, FareResultTransferLeg, TripResult } from '@commute/schemas'
+import type { FareJourneyDeparture, FareJourneyLabel, OtwJourney, OtwResult } from '@commute/schemas'
 import { OPERATORS, type Operator } from '@commute/constants'
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from 'react'
 import { ArmchairIcon, ArrowRightIcon, CaretLeftIcon, CaretRightIcon, CoinsIcon, LightningIcon, MoonIcon, PersonSimpleWalkIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
 import { formatClock, formatDuration, formatKm, formatRupiah } from 'utils/format'
+import { boardsAtOf } from 'utils/journey-key'
 import TransferIcon from '~/components/transfer-icon'
 import { useClock } from '~/hooks/clock'
 import { JOURNEY_LABELS } from './journey-labels'
-import { estimatedDurationOf, journeysOf, sortJourneyLabels } from './journeys'
+import { estimatedDurationOf, sortJourneyLabels, walkOnlyLength } from './journeys'
 import { resolveTimedLegs, retimeJourney, type TimedLeg } from './leg-departures'
 import { useJourneyPager } from './journey-pager'
 import { JourneyCards, JourneySummary } from './journey-cards'
 import { RideChain } from './journey-chain'
+import { feesOf, ridesOf } from './steps'
 
 const operatorName = (code: string) => (OPERATORS as Record<string, { name: string }>)[code as Operator]?.name ?? code
 
@@ -25,7 +27,7 @@ const LABEL_TOKENS: Record<FareJourneyLabel, { icon: ReactNode, bg: string }> = 
   LEAST_WALKING: { icon: <PersonSimpleWalkIcon weight="fill" />, bg: 'bg-sky-500' },
   SHORTEST_WAIT: { icon: <LightningIcon weight="fill" />, bg: 'bg-violet-500' }
 }
-const LAST_TRAIN_TOKEN = { icon: <MoonIcon weight="fill" />, bg: 'bg-amber-700', name: 'Kereta terakhir' }
+const LAST_TRAIN_TOKEN = { icon: <MoonIcon weight="fill" />, bg: 'bg-[oklch(55.5%_0.163_48.998)]', name: 'Kereta terakhir' }
 
 function Token({ icon, bg, name, small = false }: { icon: ReactNode, bg: string, name?: string, small?: boolean }) {
   return (
@@ -44,10 +46,10 @@ function Token({ icon, bg, name, small = false }: { icon: ReactNode, bg: string,
   )
 }
 
-const isLastTrain = (journey: FareJourney) => journey.legs.some(leg => leg.type === 'RIDE' && leg.lastService)
+const isLastTrain = (journey: OtwJourney) => journey.steps.some(step => step.type === 'BOARD' && step.lastService)
 
 // Names only the tokens this answer uses, once, above the list.
-export function TokenLegend({ journeys }: { journeys: FareJourney[] }) {
+export function TokenLegend({ journeys }: { journeys: OtwJourney[] }) {
   const used = new Set(journeys.flatMap(journey => journey.labels))
   const lastTrain = journeys.some(isLastTrain)
   const labels = (Object.keys(LABEL_TOKENS) as FareJourneyLabel[]).filter(label => used.has(label))
@@ -79,7 +81,7 @@ export function TokenLegend({ journeys }: { journeys: FareJourney[] }) {
  * tokens at the foot. Counts and the route bar live on the detail page.
  */
 export function JourneyOptionRow({ journey, onSelect, departures }: {
-  journey: FareJourney
+  journey: OtwJourney
   onSelect: () => void
   // Live boardings, soonest first (home's saved routes): the answer is cached per
   // slot, so the journey's own train may have left; lead with [0] instead.
@@ -88,21 +90,21 @@ export function JourneyOptionRow({ journey, onSelect, departures }: {
   const now = useClock()
   const labels = sortJourneyLabels(journey.labels)
   const lastTrain = isLastTrain(journey)
-  const rides = journey.legs.filter((leg): leg is FareResultRideLeg => leg.type === 'RIDE')
   const live0 = departures?.[0]
-  const boardsAt = live0?.departureAt ?? rides.find(leg => leg.departureAt)?.departureAt
+  const boardsAt = live0?.departureAt ?? boardsAtOf(journey)
   const arrivalAt = live0 ? live0.arrivalAt : journey.arrivalAt
   const duration = boardsAt && arrivalAt
     ? formatDuration(boardsAt, arrivalAt)
     : estimatedDurationOf(journey)
+  const onFoot = walkOnlyLength(journey)
   const fareText = journey.totalFare !== null ? formatRupiah(journey.totalFare) : null
   const minutesAway = boardsAt ? Math.floor((Date.parse(boardsAt) - now) / 60000) : null
   const live = minutesAway !== null && minutesAway < 60
   const lead = boardsAt
     ? (minutesAway! <= 0 ? 'Sekarang' : live ? `${minutesAway} mnt lagi` : formatClock(boardsAt))
-    : duration ?? 'Tanpa jadwal'
-  const later = (departures ? departures.slice(1) : journey.moreDepartures ?? []).slice(0, 2).map(departure => formatClock(departure.departureAt))
-  const from = rides[0]?.from.name
+    : duration ?? onFoot ?? 'Tanpa jadwal'
+  const later = (departures ? departures.slice(1) : journey.departures?.more ?? []).slice(0, 2).map(departure => formatClock(departure.departureAt))
+  const from = ridesOf(journey)[0]?.board.station.name
 
   return (
     <button
@@ -137,7 +139,7 @@ export function JourneyOptionRow({ journey, onSelect, departures }: {
               : boardsAt
                 // The lead is already the clock: say when it lands instead.
                 ? [arrivalAt ? `tiba ${formatClock(arrivalAt)}` : null, duration].filter(Boolean).join(' · ')
-                : duration ? 'Bus tanpa jadwal, perkiraan' : 'Bus tanpa jadwal'}
+                : onFoot ? 'Jalan kaki aja' : duration ? 'Bus tanpa jadwal, perkiraan' : 'Bus tanpa jadwal'}
           </p>
         </div>
         <div className="shrink-0 flex flex-col items-end gap-1">
@@ -149,7 +151,7 @@ export function JourneyOptionRow({ journey, onSelect, departures }: {
         ? <p className="mt-1 text-sm font-semibold text-slate-600 truncate">{`${later.length ? `berikutnya ${later.join(', ')} ` : ''}dari ${from}`}</p>
         : null}
       <div className="mt-2 flex items-center gap-2">
-        <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 text-white px-2 py-0.5 text-[11px] font-bold">
+        <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 text-ground px-2 py-0.5 text-[11px] font-bold">
           {/* White badge on the dark chip: the arrows take the chip's colour. */}
           <TransferIcon className="w-3 h-3" arrowsClassName="text-slate-800" />
           {journey.transferCount === 0 ? 'Langsung' : `${journey.transferCount}× pindah`}
@@ -165,30 +167,25 @@ export function JourneyOptionRow({ journey, onSelect, departures }: {
 
 /** The chosen option in full: itinerary, fare breakdown, disclaimer. */
 function JourneyDetail({ journey, timed, onPick }: {
-  journey: FareJourney
+  journey: OtwJourney
   timed: TimedLeg[]
-  onPick: (legIndex: number, tripId: string) => void
+  onPick: (rideId: string, tripId: string) => void
 }) {
-  // Surcharged transfers (e.g. the Dukuh Atas corridor) aren't ride segments but
-  // do contribute to totalFare, so they need their own breakdown rows for the
-  // line items to reconcile with the total.
-  const surchargedTransfers = journey.legs.filter(
-    (leg): leg is FareResultTransferLeg & { fare: number, corridorLabel: string } =>
-      leg.type === 'TRANSFER' && leg.fare != null && leg.corridorLabel != null
-  )
+  // Corridor fees (Dukuh Atas) aren't ride segments but are in totalFare, so they
+  // need their own rows for the items to add up.
+  const fees = feesOf(journey)
 
   /*
    * The whole journey's clock, shown only when every ride leg is timed.
    *
-   * The API omits `arrivalAt` the moment one leg cannot be timed, so this is
+   * The API omits `arrivalAt` the moment one ride cannot be timed, so this is
    * all-or-nothing by construction rather than by a check here — a total that
    * skipped an untimed leg would read as more certain than the legs it came
    * from.
    */
-  const rides = journey.legs.filter(leg => leg.type === 'RIDE')
-  const start = rides[0]
-  const recapDuration = start?.type === 'RIDE' && start.departureAt && journey.arrivalAt
-    ? formatDuration(start.departureAt, journey.arrivalAt)
+  const boardsAt = ridesOf(journey)[0]?.board.at
+  const recapDuration = boardsAt && journey.arrivalAt
+    ? formatDuration(boardsAt, journey.arrivalAt)
     : estimatedDurationOf(journey)
 
   return (
@@ -197,11 +194,11 @@ function JourneyDetail({ journey, timed, onPick }: {
         * Tonight's service is over: say so, and when it starts again, rather
         * than leave a timeline that looks like a journey someone can take.
         */}
-      {journey.resumesAt
+      {journey.departures?.resumesAt
         ? (
             <p data-unroll-fade className="mt-4 rounded-sm bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">
               {'Layanan hari ini sudah selesai. Berangkat pertama '}
-              <span className="figure">{ formatClock(journey.resumesAt) }</span>
+              <span className="figure">{ formatClock(journey.departures.resumesAt) }</span>
             </p>
           )
         : null}
@@ -234,7 +231,7 @@ function JourneyDetail({ journey, timed, onPick }: {
         <span>{ formatKm(journey.totalDistanceM) }</span>
       </div>
 
-      {journey.segments.length + surchargedTransfers.length > 1
+      {journey.segments.length + fees.length > 1
         ? (
             <div data-unroll-fade className="mt-2">
               <h2 className="px-4 font-bold text-lg">Rincian Tarif</h2>
@@ -252,17 +249,17 @@ function JourneyDetail({ journey, timed, onPick }: {
                     <b className="shrink-0 figure">{ segment.fare !== null ? formatRupiah(segment.fare) : 'N/A' }</b>
                   </li>
                 ))}
-                {surchargedTransfers.map((leg, index) => (
-                  <li key={`transfer-${index}`} className="flex flex-row justify-between gap-4 bg-stone-100/80 rounded-sm px-4 py-3">
+                {fees.map(fee => (
+                  <li key={fee.id} className="flex flex-row justify-between gap-4 bg-stone-100/80 rounded-sm px-4 py-3">
                     <div className="flex flex-col">
-                      <b>{ leg.corridorLabel }</b>
+                      <b>{ fee.label }</b>
                       <span className="text-sm text-slate-600 flex flex-row flex-wrap items-center gap-1">
-                        { leg.from.name }
+                        { fee.from.name }
                         <CaretRightIcon weight="bold" className="w-3 h-3 shrink-0" />
-                        { leg.to.name }
+                        { fee.to.name }
                       </span>
                     </div>
-                    <b className="shrink-0 figure">{ formatRupiah(leg.fare) }</b>
+                    <b className="shrink-0 figure">{ formatRupiah(fee.fare) }</b>
                   </li>
                 ))}
               </ul>
@@ -287,10 +284,10 @@ function JourneyDetail({ journey, timed, onPick }: {
  * train (a fresh answer arrived) is ignored by resolveTimedLegs rather than
  * applied. The clock drops trains that have left while the page was open.
  */
-export function JourneyPage({ journey }: { journey: FareJourney }) {
-  const [picks, setPicks] = useState<Record<number, string>>({})
+export function JourneyPage({ journey }: { journey: OtwJourney }) {
+  const [picks, setPicks] = useState<Record<string, string>>({})
   const now = useClock()
-  const timed = useMemo(() => resolveTimedLegs(journey.legs, picks, now), [journey, picks, now])
+  const timed = useMemo(() => resolveTimedLegs(journey, picks, now), [journey, picks, now])
   const view = useMemo(() => retimeJourney(journey, timed), [journey, timed])
   return (
     <>
@@ -298,7 +295,7 @@ export function JourneyPage({ journey }: { journey: FareJourney }) {
       <JourneyDetail
         journey={view}
         timed={timed}
-        onPick={(legIndex, tripId) => setPicks(current => ({ ...current, [legIndex]: tripId }))}
+        onPick={(rideId, tripId) => setPicks(current => ({ ...current, [rideId]: tripId }))}
       />
     </>
   )
@@ -310,7 +307,7 @@ export default function FareResultCard({
   onSelectIndex,
   openOnDetail = false
 }: {
-  result: FareResult | TripResult
+  result: OtwResult
   /*
    * Which option is open, lifted.
    *
@@ -335,11 +332,8 @@ export default function FareResultCard({
    * non-dominated journey gets one card, and the engine already declines to
    * label a lone journey — a badge is a comparison, and "paling murah" means
    * nothing beside no alternative. So the list needs no trimming here.
-   *
-   * A `/fares`-shaped body served from a warm cache also lands as one, promoted
-   * by journeysOf. See there for why that path outlives the endpoint switch.
    */
-  const journeys = useMemo(() => journeysOf(result), [result])
+  const journeys = result.journeys
 
   /*
    * The uncontrolled half. Declared unconditionally — hooks cannot be skipped —

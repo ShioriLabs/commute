@@ -1,19 +1,20 @@
 import BackTitlePage from '~/components/back-title-page'
 import PageMain from '../../../components/page-main'
+import { usePageClose } from '~/hooks/page-close'
 /* eslint-disable @stylistic/jsx-one-expression-per-line */
 
 export function meta() {
   return [
-    { title: 'Atribusi Data - Commute' },
-    { name: 'theme-color', content: '#FFFFFF' }
+    { title: 'Atribusi Data - Commute' }
   ]
 }
 
 export default function DataAttributionsSettingsPage() {
+  const handleBack = usePageClose('/settings/legal')
   return (
     <PageMain className="overflow-x-clip">
-      <article className="bg-white w-full min-h-screen pb-8">
-        <BackTitlePage title="Atribusi Data" onBack={() => history.back()}>
+      <article className="bg-ground w-full min-h-screen pb-8">
+        <BackTitlePage title="Atribusi Data" onBack={handleBack}>
           <div className="mt-8 px-8 text-sm max-w-3xl mx-auto">
             <p>
               <b>Commute</b> menggunakan data dari berbagai sumber resmi untuk tujuan agregasi dan informasi. Kami berharap para operator transportasi berikut dapat mempertimbangkan untuk menyediakan akses data yang lebih terbuka dan terstruktur bagi publik di masa mendatang.<br />

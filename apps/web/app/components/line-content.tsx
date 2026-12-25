@@ -3,6 +3,7 @@ import useSWR from 'swr'
 import type { StandardResponse } from '@schema/response'
 import type { LineDetail } from '@commute/schemas'
 import { fetcher } from 'utils/fetcher'
+import ReportIssueLink from '~/components/report-issue-link'
 import EmptyState from '~/components/empty-state'
 import LineStrip from '~/components/line-strip'
 import { useNetworkStatus } from '~/hooks/network'
@@ -111,6 +112,7 @@ const LineContent = memo(function LineContent({ operator, code }: LineContentPro
   return (
     <div className="max-w-3xl mx-auto px-4 py-6 pb-12">
       <LineStrip key={`${operator}-${code}`} detail={detail} />
+      <ReportIssueLink page={`/lines/${operator}/${code}`} className="mt-8 mx-4" />
     </div>
   )
 })

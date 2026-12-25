@@ -14,8 +14,8 @@ describe('buildFareShareUrl', () => {
   })
 
   it('is unaffected by the surface it is called from', () => {
-    // The same pair must produce the same URL whether the user is on /fare, in
-    // the search sheet at /search, or on the homepage behind a faked URL.
+    // The same pair must produce the same URL whether the user is on /fare or in
+    // the search sheet at /search.
     const pair = ['KCI-MRI', 'MRTJ-DKA'] as const
     const fromFare = buildFareShareUrl(...pair, 'https://commute.shiorilabs.id')
     const fromSearch = buildFareShareUrl(...pair, 'https://commute.shiorilabs.id')

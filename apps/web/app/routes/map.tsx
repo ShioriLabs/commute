@@ -58,8 +58,7 @@ import MapRailPill from '../components/map-rail-pill'
 import Wordmark from '../components/wordmark'
 import MapFareSheet from '../components/map-fare-sheet'
 import { useFareQuery } from '../components/fare-sheet/use-fare-query'
-import { journeysOf } from '../components/fare-sheet/journeys'
-import { journeyKey } from 'utils/journey-key'
+import { drawnLegsOf } from '~/components/fare-sheet/steps'
 import {
   createRecoveryController,
   MAX_RECOVERY_ATTEMPTS,
@@ -163,10 +162,6 @@ export function meta() {
   const image = 'https://commute.shiorilabs.id/img/og-map.png'
   return [
     { title },
-    // Matches the loading/error background, which is what's on screen while the
-    // manifest loads — and the rest of the app's pages, so the browser chrome
-    // doesn't shift colour on the way in.
-    { name: 'theme-color', content: '#FFF8F8' },
     { name: 'description', content: description },
     { property: 'og:title', content: title },
     { property: 'og:description', content: description },
@@ -211,13 +206,11 @@ const SHEET_SETTLE_MS = 240
 
 // One spec for all four floating buttons. 44px is the tap-target minimum.
 const MAP_BUTTON_CLASS
-  = 'rounded-full bg-white/90 backdrop-blur shadow-lg w-11 h-11 flex items-center justify-center cursor-pointer'
+  = 'rounded-full bg-ground/90 backdrop-blur shadow-lg w-11 h-11 flex items-center justify-center cursor-pointer'
 
-// The same button inside the desktop bottom-right group, where the surface and
-// shadow belong to the container: only the target size and the press feedback
-// are the button's own.
+// The same button in the bottom-right group: its corners and transitions come from `[data-connected]` (app.css).
 const MAP_GROUP_BUTTON_CLASS
-  = 'w-11 h-11 flex items-center justify-center cursor-pointer hover:bg-slate-100/70 transition-colors duration-150'
+  = 'bg-ground/90 backdrop-blur shadow-lg w-11 h-11 flex items-center justify-center cursor-pointer'
 
 // Chrome entrance stagger: title pill, then the buttons, fare before
 // attribution — the primary action should not arrive last, which is the slot it
@@ -667,7 +660,7 @@ export default function MapPage() {
    *
    * Selection lives here rather than inside the fare sheet's result card
    * because on this route it is not a detail of the card: the overlay draws the
-   * chosen journey's legs onto the canvas and the chip shows its total, both of
+   * chosen journey's rides and walks onto the canvas and the chip shows its total, both of
    * which are on screen with the sheet closed. Owning it here is what keeps the
    * corridor, the price and the open card describing one journey.
    */
@@ -709,14 +702,9 @@ export default function MapPage() {
 
   /*
    * The journey the map is currently about.
-   *
-   * journeysOf normalises both response shapes, so this is the selected option
-   * on `/_internal/trips` — and still the promoted primary of a `/fares` body
-   * served from a warm cache. The overlay and the chip read it without either
-   * knowing which shape answered.
    */
   const journeys = useMemo(
-    () => (fareResponse?.data ? journeysOf(fareResponse.data) : []),
+    () => (fareResponse?.data ? fareResponse.data.journeys : []),
     [fareResponse]
   )
   const activeJourney = journeys[selectedJourney] ?? journeys[0] ?? null
@@ -830,7 +818,7 @@ export default function MapPage() {
     if (!routePair.fromId && !routePair.toId) return null
     if (workingPoints.length === 0) return null
     return buildRouteOverlayModel(
-      activeJourney,
+      activeJourney ? { legs: drawnLegsOf(activeJourney) } : null,
       routePair,
       workingPoints,
       resolveLine,
@@ -1504,7 +1492,7 @@ export default function MapPage() {
     if (pointStationId(spot.point) !== `${selectedStation.operator}-${selectedStation.code}`) return
     spot.color = hexToRgb01(color)
     markDirty()
-  }, [spotlightStation, selectedStation, markDirty])
+  }, [spotlightStation, selectedStation, resolveLine, markDirty])
 
   /*
    * The colours washing the phone's floating header scrim: every line of the
@@ -1521,9 +1509,9 @@ export default function MapPage() {
   // The fare sheet's: the selected journey's ridden lines, in order.
   const routeTints = useMemo(() => {
     const colours: string[] = []
-    for (const leg of activeJourney?.legs ?? []) {
-      if (leg.type !== 'RIDE') continue
-      const colour = resolveLine(leg.line)?.colorCode
+    for (const step of activeJourney?.steps ?? []) {
+      if (step.type !== 'BOARD') continue
+      const colour = resolveLine(step.line)?.colorCode
       if (colour && colours[colours.length - 1] !== colour) colours.push(colour)
     }
     return colours
@@ -3199,7 +3187,7 @@ export default function MapPage() {
   // different structure.
   if (error) {
     return (
-      <main className="w-screen h-screen flex items-center justify-center flex-col p-4 bg-[#FFF8F8]" aria-live="polite">
+      <main className="w-screen h-screen flex items-center justify-center flex-col p-4 bg-canvas" aria-live="polite">
         <p className="text-center text-lg font-semibold text-slate-800">Gagal memuat peta integrasi</p>
         <p className="mt-1 text-center text-sm text-slate-600">
           Periksa koneksimu, lalu coba lagi
@@ -3222,9 +3210,9 @@ export default function MapPage() {
     // overlay so its fade never reveals a blank page. `fixed inset-0` matches
     // the real main below so there's no layout jump when it swaps in.
     return (
-      <main className="fixed inset-0 overflow-hidden bg-[#FFF8F8]" aria-live="assertive">
+      <main className="fixed inset-0 overflow-hidden bg-map-paper" aria-live="assertive">
         <MapPreviewBackdrop />
-        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 rounded-full bg-white/90 backdrop-blur shadow-lg p-2.5">
+        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 rounded-full bg-ground/90 backdrop-blur shadow-lg p-2.5">
           <div className="rounded-full border-3 border-slate-600 border-t-transparent w-6 h-6 animate-spin" aria-label="Memuat peta..." />
         </div>
         <MapAsideCover />
@@ -3279,7 +3267,7 @@ export default function MapPage() {
         {recoveryState === 'fatal' && (
           <div
             role="alert"
-            className="absolute inset-0 z-detail-surface bg-[#FFF8F8] flex flex-col items-center justify-center p-4"
+            className="absolute inset-0 z-detail-surface bg-canvas flex flex-col items-center justify-center p-4"
           >
             <p className="text-center text-lg font-semibold text-slate-800">Peta terputus</p>
             <p className="mt-1 text-center text-sm text-slate-600">
@@ -3332,7 +3320,7 @@ export default function MapPage() {
           >
             <h1
               className={clsx(
-                'rounded-full bg-white/90 backdrop-blur shadow-lg px-4 py-2.5 font-bold text-base text-slate-800 truncate transition-opacity duration-200',
+                'rounded-full bg-ground/90 backdrop-blur shadow-lg px-4 py-2.5 font-bold text-base text-slate-800 truncate transition-opacity duration-200',
                 // A floating station header takes this corner: it names what is
                 // selected, which is the pill's job while one is up.
                 pillVisible && !floatingHeaderOpen ? 'opacity-100' : 'opacity-0'
@@ -3365,7 +3353,7 @@ export default function MapPage() {
                 'flex flex-col',
                 // Morphing, the bar is the card's box: the rest of the row dissolves in place instead of lifting away.
                 // Coming back, it waits for the box to be nearly home, or the route chip lands on the leaving card.
-                railMorph ? clsx('transition-opacity duration-90 ease-linear', !railYields && 'delay-140') : 'transition-[opacity,translate] duration-240 ease-ios-spring',
+                railMorph ? clsx('transition-opacity duration-90 ease-linear', !railYields && 'delay-80') : 'transition-[opacity,translate] duration-240 ease-ios-spring',
                 railYields ? (railMorph ? 'opacity-0' : 'opacity-0 -translate-y-2') : 'opacity-100'
               )}
             >
@@ -3441,7 +3429,7 @@ export default function MapPage() {
           different state and have a way out of it. */}
         {pickingEndpoint && (
           <div className={clsx(chromeExiting && 'map-chrome-exit', 'map-chrome-enter absolute inset-x-4 top-16 z-map-chrome flex justify-center pointer-events-none')}>
-            <div className="pointer-events-auto rounded-full bg-white/90 backdrop-blur shadow-lg pl-4 pr-1.5 py-1.5 flex items-center gap-2">
+            <div className="pointer-events-auto rounded-full bg-ground/90 backdrop-blur shadow-lg pl-4 pr-1.5 py-1.5 flex items-center gap-2">
               <span className="font-bold text-sm text-slate-800 truncate">
                 {pickingEndpoint === 'from' ? 'Pilih stasiun keberangkatan' : 'Pilih stasiun tujuan'}
               </span>
@@ -3500,153 +3488,113 @@ export default function MapPage() {
         * summary appears where the control that produced it was.
         *
         * Desktop: the rail owns the left column (pill, then pane), the wordmark
-        * sits bottom centre, and recenter and attribution join into one
-        * bottom-right group. Close keeps its own corner on both — it is the
-        * page's way out and must never be buried under lesser controls.
+        * sits bottom centre, and the bottom-right pair stands on end. Close keeps
+        * its own corner on both — it is the page's way out and must never be
+        * buried under lesser controls.
         */}
-        {isDesktop
-          ? (
-              <div
-                className={clsx(chromeExiting && 'map-chrome-exit', 'map-chrome-enter absolute bottom-4 right-4 z-map-chrome flex flex-col rounded-2xl bg-white/90 backdrop-blur shadow-lg overflow-hidden')}
-                style={{ ...chromeEnter(2) }}
-              >
-                {/*
-                * Unmounted rather than faded when the map is already at full
-                * extent, so the group shrinks to the single remaining button
-                * instead of keeping a dead slot above it. The phone build fades
-                * in place because there the button holds a corner of its own,
-                * with nothing below to slide.
-                */}
-                {isZoomedIn && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      haptic()
-                      flyTo(
-                        clampTransform({ tx: 0, ty: 0, scale: minScale }, viewportSize.w, viewportSize.h, mapW, mapH, minScale, clampInsetL, clampInsetB, clampInsetT),
-                        FLY_POINT_MS
-                      )
-                    }}
-                    aria-label="Kembali ke tampilan penuh"
-                    className={`${MAP_GROUP_BUTTON_CLASS} border-b border-slate-200/70`}
-                  >
-                    <CornersInIcon weight="bold" className="w-5 h-5 text-slate-700" />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setAttributionOpen(o => !o)}
-                  aria-label="Lihat atribusi peta"
-                  aria-expanded={attributionOpen}
-                  className={MAP_GROUP_BUTTON_CLASS}
-                >
-                  <InfoIcon weight="bold" className="w-5 h-5 text-slate-700" />
-                </button>
-              </div>
-            )
-          : (
-              <>
-                <div
-                  className={clsx(chromeExiting && 'map-chrome-exit', 'map-chrome-enter absolute bottom-4 right-16 z-map-chrome')}
-                  style={{ ...chromeEnter(2), ...cornerLift, ...cornerKnock }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      haptic()
-                      flyTo(
-                        clampTransform({ tx: 0, ty: 0, scale: minScale }, viewportSize.w, viewportSize.h, mapW, mapH, minScale, clampInsetL, clampInsetB, clampInsetT),
-                        FLY_POINT_MS
-                      )
-                    }}
-                    aria-label="Kembali ke tampilan penuh"
-                    tabIndex={isZoomedIn ? 0 : -1}
-                    className={`${MAP_BUTTON_CLASS} transition-opacity duration-200 ${isZoomedIn ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
-                  >
-                    <CornersInIcon weight="bold" className="w-5 h-5 text-slate-700" />
-                  </button>
-                </div>
+        <div
+          ref={isDesktop ? undefined : cornerRef}
+          data-connected={isDesktop ? 'column' : ''}
+          className={clsx(
+            chromeExiting && 'map-chrome-exit',
+            'map-chrome-enter absolute bottom-4 right-4 z-map-chrome flex gap-0.75',
+            isDesktop && 'flex-col',
+            // Taps on the buttons only: at full extent the first one's slot is empty.
+            'pointer-events-none',
+            !cornerKnocked && '*:pointer-events-auto'
+          )}
+          style={{ ...chromeEnter(2), ...cornerLift, ...cornerKnock }}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              haptic()
+              flyTo(
+                clampTransform({ tx: 0, ty: 0, scale: minScale }, viewportSize.w, viewportSize.h, mapW, mapH, minScale, clampInsetL, clampInsetB, clampInsetT),
+                FLY_POINT_MS
+              )
+            }}
+            aria-label="Kembali ke tampilan penuh"
+            // Nothing to go back to at full extent: it fades and the info button rounds off (app.css).
+            inert={!isZoomedIn}
+            className={clsx(MAP_GROUP_BUTTON_CLASS, !isZoomedIn && 'opacity-0')}
+            style={{ transitionProperty: 'border-radius, opacity' }}
+          >
+            <CornersInIcon weight="bold" className="w-5 h-5 text-slate-700" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setAttributionOpen(o => !o)}
+            aria-label="Lihat atribusi peta"
+            aria-expanded={attributionOpen}
+            className={MAP_GROUP_BUTTON_CLASS}
+          >
+            <InfoIcon weight="bold" className="w-5 h-5 text-slate-700" />
+          </button>
+        </div>
 
-                {/*
-                * The map's primary action, and the only piece of phone chrome that
-                * is not a white circle.
-                *
-                * It used to wear MAP_BUTTON_CLASS like the other three, which made
-                * the reason the page exists look exactly like the attribution
-                * button — an unlabelled glyph a rider had to tap to identify. The
-                * accent fill is the same argument SheetButton's `accent` prop makes
-                * for the home rail: the one action most people came for has to be
-                * visibly the primary one rather than one of several identical
-                * surfaces. It reads OTW, the same word as a station's OTW, which
-                * it becomes when a station opens (RoutePill); desktop's rail pill
-                * keeps "Cek rute dan tarif".
-                *
-                * Opaque, so no backdrop-blur: there is nothing to see through.
-                *
-                * Hidden once a pair is drawn — MapFareChip takes the bottom edge
-                * from there, the way the desktop rail pill becomes the route's
-                * summary rather than sitting beside it.
-                */}
-                {!(routePair.fromId && routePair.toId) && (
-                  <div
-                    ref={pillWrapRef}
-                    // Taps only on the pill itself (RoutePill): this box stays in
-                    // the pill's slot while it slides out for the Dari Sini /
-                    // Ke Sini row, sitting above the sheet over that row's first
-                    // button, and swallowed taps on its left half.
-                    className={clsx(chromeExiting && 'map-chrome-exit', 'map-chrome-enter absolute bottom-4 left-4 pointer-events-none', !riding && 'z-map-chrome')}
-                    style={{
-                      ...chromeEnter(3),
-                      // Above the sheet while it rides on one; `translate` (set per
-                      // frame) is its own property, so it composes with the
-                      // entrance's transform instead of fighting it.
-                      ...(riding ? { zIndex: 'calc(var(--z-index-detail-surface) + 1)' } : {})
-                    }}
-                  >
-                    <RoutePill
-                      otw={dockActive}
-                      hidden={otwOpen}
-                      onClick={() => {
-                        haptic()
-                        if (dockActive) {
-                        // The station's OTW: its choices open in the dock.
-                          setOtwOpen(true)
-                          return
-                        }
-                        // Cancel a half-finished origin pick: the sheet is a second way to
-                        // set the same pair, and leaving the mode armed behind it would make
-                        // the next station tap do something the rider no longer expects.
-                        setPickingEndpoint(null)
-                        // Peek: the map stays visible behind the empty fields.
-                        openFareSheet('peek')
-                      }}
-                    />
-                  </div>
-                )}
-
-                <div
-                  ref={cornerRef}
-                  className={clsx(chromeExiting && 'map-chrome-exit', 'map-chrome-enter absolute bottom-4 right-4 z-map-chrome')}
-                  style={{ ...chromeEnter(4), ...cornerLift, ...cornerKnock }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setAttributionOpen(o => !o)}
-                    aria-label="Lihat atribusi peta"
-                    aria-expanded={attributionOpen}
-                    className={MAP_BUTTON_CLASS}
-                  >
-                    <InfoIcon weight="bold" className="w-5 h-5 text-slate-700" />
-                  </button>
-                </div>
-              </>
-            )}
+        {/*
+        * The map's primary action, and the only piece of phone chrome that
+        * is not a white circle.
+        *
+        * It used to wear MAP_BUTTON_CLASS like the other three, which made
+        * the reason the page exists look exactly like the attribution
+        * button — an unlabelled glyph a rider had to tap to identify. The
+        * accent fill is the same argument SheetButton's `accent` prop makes
+        * for the home rail: the one action most people came for has to be
+        * visibly the primary one rather than one of several identical
+        * surfaces. It reads OTW, the same word as a station's OTW, which
+        * it becomes when a station opens (RoutePill); desktop's rail pill
+        * keeps "Cek rute dan tarif".
+        *
+        * Opaque, so no backdrop-blur: there is nothing to see through.
+        *
+        * Hidden once a pair is drawn — MapFareChip takes the bottom edge
+        * from there, the way the desktop rail pill becomes the route's
+        * summary rather than sitting beside it.
+        */}
+        {!isDesktop && !(routePair.fromId && routePair.toId) && (
+          <div
+            ref={pillWrapRef}
+            // Taps only on the pill itself (RoutePill): this box stays in
+            // the pill's slot while it slides out for the Dari Sini /
+            // Ke Sini row, sitting above the sheet over that row's first
+            // button, and swallowed taps on its left half.
+            className={clsx(chromeExiting && 'map-chrome-exit', 'map-chrome-enter absolute bottom-4 left-4 pointer-events-none', !riding && 'z-map-chrome')}
+            style={{
+              ...chromeEnter(3),
+              // Above the sheet while it rides on one; `translate` (set per
+              // frame) is its own property, so it composes with the
+              // entrance's transform instead of fighting it.
+              ...(riding ? { zIndex: 'calc(var(--z-index-detail-surface) + 1)' } : {})
+            }}
+          >
+            <RoutePill
+              otw={dockActive}
+              hidden={otwOpen}
+              onClick={() => {
+                haptic()
+                if (dockActive) {
+                // The station's OTW: its choices open in the dock.
+                  setOtwOpen(true)
+                  return
+                }
+                // Cancel a half-finished origin pick: the sheet is a second way to
+                // set the same pair, and leaving the mode armed behind it would make
+                // the next station tap do something the rider no longer expects.
+                setPickingEndpoint(null)
+                // Peek: the map stays visible behind the empty fields.
+                openFareSheet('peek')
+              }}
+            />
+          </div>
+        )}
 
         {lineChoices && lineChoices.length > 0 && (
           <div
             role="dialog"
             aria-label="Pilih lin"
-            className="map-popover-enter absolute bottom-24 left-1/2 -translate-x-1/2 z-map-chrome bg-white rounded-xl shadow-xl border border-slate-200 p-3 max-w-xs"
+            className="map-popover-enter absolute bottom-24 left-1/2 -translate-x-1/2 z-map-chrome bg-ground rounded-xl shadow-xl border border-slate-200 p-3 max-w-xs"
             onPointerDown={e => e.stopPropagation()}
           >
             <div className="text-xs text-slate-600 mb-2">Ada beberapa lin di sini</div>
@@ -3684,7 +3632,7 @@ export default function MapPage() {
           <div
             role="dialog"
             aria-label="Atribusi peta"
-            className="map-popover-enter absolute bottom-16 right-4 z-map-chrome bg-white rounded-xl shadow-xl border border-slate-200 p-4 max-w-xs text-sm text-slate-700 origin-bottom-right"
+            className="map-popover-enter absolute bottom-16 right-4 z-map-chrome bg-ground rounded-xl shadow-xl border border-slate-200 p-4 max-w-xs text-sm text-slate-700 origin-bottom-right"
             onPointerDown={e => e.stopPropagation()}
           >
             <div className="font-semibold mb-1">Peta Integrasi Jakarta</div>
@@ -3730,7 +3678,7 @@ export default function MapPage() {
           top-4 right-4 candidates, but the close button is the page's way out
           and this is a dev-only debug toggle. */}
         {debugTrace && (
-          <div className="absolute top-16 right-4 z-map-chrome bg-white/95 backdrop-blur rounded-lg shadow-lg px-3 py-2 flex flex-col gap-2 text-sm max-w-[16rem]">
+          <div className="absolute top-16 right-4 z-map-chrome bg-ground/95 backdrop-blur rounded-lg shadow-lg px-3 py-2 flex flex-col gap-2 text-sm max-w-[16rem]">
             <div className="flex items-center gap-2 whitespace-nowrap">
               <span className="font-mono text-slate-700">trace</span>
               <button
@@ -3787,7 +3735,7 @@ export default function MapPage() {
                       })}
                       className={clsx(
                         'px-2 py-1 rounded font-mono text-xs border',
-                        hidden ? 'border-slate-200 text-slate-400 bg-white' : 'border-transparent text-white'
+                        hidden ? 'border-slate-200 text-slate-400 bg-ground' : 'border-transparent text-white'
                       )}
                       style={hidden
                         ? undefined
@@ -3957,7 +3905,7 @@ export default function MapPage() {
             // Selection is the map's, not the card's: see where it is declared.
             selectedIndex={selectedJourney}
             onSelectIndex={setSelectedJourney}
-            shareKey={activeJourney ? journeyKey(activeJourney) : null}
+            shareKey={activeJourney?.key ?? null}
             floatingTints={routeTints}
             onFloatingHeaderHeight={setFloatingHeaderPx}
             onPickOnMap={setPickingEndpoint}

@@ -11,11 +11,11 @@ import BackTitlePage from '~/components/back-title-page'
 import { StationRoundels, useStationLines } from '~/components/station-roundels'
 import { splitSponsor } from 'utils/labels'
 import PageMain from '../../components/page-main'
+import { usePageClose } from '~/hooks/page-close'
 
 export function meta() {
   return [
-    { title: 'Stasiun & Rute Disimpan - Commute' },
-    { name: 'theme-color', content: '#FFFFFF' }
+    { title: 'Stasiun & Rute Disimpan - Commute' }
   ]
 }
 
@@ -159,7 +159,7 @@ function SavedRouteItem({ route, ...props }: ItemProps & { route: SavedRoute }) 
       <div className="flex-1 min-w-0 flex flex-col">
         <span className="font-bold text-base leading-5 truncate">{fromName}</span>
         <span className="flex items-center gap-1.5 font-bold text-base leading-5 min-w-0">
-          <ArrowCircleRightIcon weight="fill" aria-hidden className="w-5 h-5 shrink-0 text-[#F55875]" />
+          <ArrowCircleRightIcon weight="fill" aria-hidden className="w-5 h-5 shrink-0 text-brand" />
           <span className="truncate">{toName}</span>
         </span>
         <span className="text-xs font-semibold text-slate-600">Rute</span>
@@ -169,6 +169,7 @@ function SavedRouteItem({ route, ...props }: ItemProps & { route: SavedRoute }) 
 }
 
 export default function SavedStationsSettingsPage() {
+  const handleBack = usePageClose('/settings')
   const [stations, setStations] = useState<SavedStationObject[]>([])
   const [isReady, setIsReady] = useState(false)
   const [isDirty, setIsDirty] = useState(false)
@@ -209,8 +210,8 @@ export default function SavedStationsSettingsPage() {
   }
 
   return (
-    <PageMain className="bg-white w-full min-h-screen pb-8">
-      <BackTitlePage title="Disimpan" onBack={() => history.back()}>
+    <PageMain className="bg-ground w-full min-h-screen pb-8">
+      <BackTitlePage title="Disimpan" onBack={handleBack}>
         <div className="max-w-3xl mx-auto">
           {!isReady
             ? (
@@ -221,7 +222,7 @@ export default function SavedStationsSettingsPage() {
             : stations.length > 0
               ? (
                   <>
-                    <ul className="mx-4 rounded-2xl bg-stone-100 divide-y divide-white">
+                    <ul className="mx-4 rounded-2xl bg-stone-100 divide-y divide-gap">
                       {stations.map((station, index) => {
                         const props = {
                           id: station.id,

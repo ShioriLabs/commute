@@ -1,16 +1,18 @@
 import { useLayoutEffect, useRef, type CSSProperties, type Ref } from 'react'
 import { ArrowRightIcon, CaretDownIcon, CaretUpIcon, XIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
-import type { FareJourney, FareResultRideLeg } from '@commute/schemas'
+import type { OtwJourney } from '@commute/schemas'
 import type { FareCriteria } from 'utils/fare-criteria'
 import { formatClock, formatDuration, formatRupiah } from 'utils/format'
+import { boardsAtOf } from 'utils/journey-key'
 import { lineScrim } from 'utils/oklch'
 import { useClock } from '~/hooks/clock'
 import { LINE_COLOR_FALLBACK } from './transit-geometry'
 import type { PickableStation } from './fare-sheet/pickable-station'
 import FoldedPairNames, { FoldedPairSettings } from './fare-sheet/folded-pair-names'
 import { RideChain, useLegLines } from './fare-sheet/journey-chain'
-import { estimatedDurationOf } from './fare-sheet/journeys'
+import { estimatedDurationOf, walkOnlyLength } from './fare-sheet/journeys'
+import { ridesOf } from './fare-sheet/steps'
 
 export interface ChipRect { x: number, y: number, w: number, h: number }
 // Where the chip's card and its folded pair sit on screen, for the sheet's open morph.
@@ -18,7 +20,7 @@ export interface ChipRects { card: ChipRect, pair: ChipRect }
 
 interface BodyProps {
   endpoints: { from: PickableStation | null, to: PickableStation | null }
-  journey: FareJourney | null
+  journey: OtwJourney | null
   hasError: boolean
   isLoading: boolean
   onOpen?: () => void
@@ -30,22 +32,23 @@ interface BodyProps {
   opensDown?: boolean
 }
 
-function useAccent(journey: FareJourney | null) {
+function useAccent(journey: OtwJourney | null) {
   const legLines = useLegLines()
-  const rides = journey?.legs.filter((leg): leg is FareResultRideLeg => leg.type === 'RIDE') ?? []
+  const rides = journey ? ridesOf(journey) : []
   const tints = rides.map(ride => legLines(ride)[0]?.color ?? LINE_COLOR_FALLBACK)
-  return { rides, tints, accent: tints[0] ?? '#F55875' }
+  return { tints, accent: tints[0] ?? '#F55875' }
 }
 
 function ChipBody({ endpoints, journey, hasError, isLoading, onOpen, onClear, pairRef, hidePair = false, opensDown = false }: BodyProps) {
   const now = useClock()
-  const { rides, tints, accent } = useAccent(journey)
-  const boardsAt = rides.find(leg => leg.departureAt)?.departureAt
+  const { tints, accent } = useAccent(journey)
+  const boardsAt = journey ? boardsAtOf(journey) : null
   const minutesAway = boardsAt ? Math.floor((Date.parse(boardsAt) - now) / 60000) : null
   const live = minutesAway !== null && minutesAway < 60
+  const onFoot = journey ? walkOnlyLength(journey) : null
   const lead = boardsAt
     ? (minutesAway! <= 0 ? 'Sekarang' : live ? `${minutesAway} mnt lagi` : formatClock(boardsAt))
-    : 'Tanpa jadwal'
+    : onFoot ?? 'Tanpa jadwal'
   const duration = journey && (boardsAt && journey.arrivalAt ? formatDuration(boardsAt, journey.arrivalAt) : estimatedDurationOf(journey))
   const unavailable = hasError || (!isLoading && journey?.totalFare == null)
 
@@ -93,7 +96,7 @@ function ChipBody({ endpoints, journey, hasError, isLoading, onOpen, onClear, pa
                                 {duration ? ` · ${duration}` : ''}
                               </>
                             )
-                          : duration}
+                          : duration ?? (onFoot ? 'Jalan kaki aja' : null)}
                       </span>
                     </span>
                     {journey && (
@@ -218,7 +221,7 @@ export default function MapFareChip({ onOpen, onHeight, instant = false, onDragS
         event.stopPropagation()
       }}
       className={clsx(
-        'z-map-chrome bg-white overflow-hidden touch-none',
+        'z-map-chrome bg-ground overflow-hidden touch-none',
         // Desktop: the search bar's corners and shadow, the column it sits in.
         docked === 'desktop' ? 'relative mt-3 rounded-2xl shadow-lg' : 'absolute inset-x-3 bottom-3 rounded-3xl shadow-xl',
         !instant && 'map-chrome-enter',
@@ -257,7 +260,7 @@ export function MapFareChipGhost({ rects, criteria, ...body }: Omit<BodyProps, '
     translate: `calc(${Q} * (var(--twin-card-x, ${card.x}px) - ${card.x}px)) calc(${Q} * (${liveY('card', card.y)} - ${card.y}px))`,
     borderRadius: `calc(24px - ${Q} * 12px)`,
     // Late, as the box is see-through: early on the card is still over the map, not the sheet.
-    backgroundColor: `color-mix(in srgb, var(--twin-card-bg, white) calc(${Q} * ${Q} * ${Q} * ${Q} * 100%), white)`,
+    backgroundColor: `color-mix(in srgb, var(--twin-card-bg, var(--color-ground)) calc(${Q} * ${Q} * ${Q} * ${Q} * 100%), var(--color-ground))`,
     // The chip floats, the folded box sits flat.
     boxShadow: [
       `inset 0 0 0 calc(${Q} * 2px) color-mix(in srgb, var(--twin-card-border, transparent) calc(${Q} * 100%), transparent)`,

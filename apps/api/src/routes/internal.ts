@@ -1,4 +1,4 @@
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import type { FareContext } from '@commute/constants'
 import { Bindings } from 'app'
 import { HubRepository } from 'db/repositories/hubs'
@@ -8,8 +8,9 @@ import { weightsForWalking, type RankWeights, type Tsundere, type WalkingPrefere
 import { estimateInputs, getRouter, linesOf, nextServiceAt, parseFareContext, timeOptions } from 'routes/fares'
 import { wibIsoString } from 'utils/fare'
 import { assembleJourney, planJourney } from 'utils/fare-journey'
-import { handleJourneyRequest, journeyCacheKey } from 'utils/journey-endpoint'
+import { handleJourneyRequest, journeyCacheKey, type JourneyEndpointOptions } from 'utils/journey-endpoint'
 import { retimeTrips } from 'utils/journey-times'
+import { toOtwResult } from 'utils/otw-steps'
 import { observedHeadwaysEnabledFor, observedRuntimesModeFor } from 'utils/observedFlag'
 import { summarizeFares } from 'utils/fare-summary'
 import { ridesAirportPairsOnly, withAirportExclusion } from 'utils/airport'
@@ -203,8 +204,14 @@ export function searchTrips(
   return { endpoints, excluded, journeys }
 }
 
-app.get('/trips/:from/:to', async c => handleJourneyRequest<TripResult>(c, getRouter, parseFareContext, {
-  keyPrefix: 'trips',
+type JourneyContext = Context<{ Bindings: Bindings }>
+
+/*
+ * How /trips and /otw answer, the same but for the shape sent: one search, one
+ * cache scope and one timing pass, so the two can never disagree about a trip.
+ * `notes` keeps what the steps are built from on the cached legs.
+ */
+const tripsOptions = (c: JourneyContext, { notes }: { notes: boolean }): Omit<JourneyEndpointOptions<TripResult>, 'keyPrefix'> => ({
   /*
    * Both params change the ANSWER — one excludes lines, the other reorders the
    * front — so both join the key, or a rider is served someone else's route
@@ -315,9 +322,28 @@ app.get('/trips/:from/:to', async c => handleJourneyRequest<TripResult>(c, getRo
     return timing.measureSync('assemble', () => ({
       from: namer.ref(fromId),
       to: namer.ref(toId),
-      journeys: plans.map(plan => assembleJourney(plan, namer, context, exitsOf))
+      journeys: plans.map(plan => assembleJourney(plan, namer, context, exitsOf, { notes }))
     }))
   }
+})
+
+app.get('/trips/:from/:to', async c => handleJourneyRequest<TripResult>(c, getRouter, parseFareContext, {
+  keyPrefix: 'trips',
+  ...tripsOptions(c, { notes: false })
+}))
+
+/*
+ * The same journeys as the steps a rider takes, for OTW on the web and Android.
+ * See docs/trip-events.md. `inside=1` (already past the origin's gates) only
+ * changes the opening steps, so it is read here and never joins the cache key.
+ */
+app.get('/otw/:from/:to', async c => handleJourneyRequest<TripResult>(c, getRouter, parseFareContext, {
+  keyPrefix: 'otw',
+  ...tripsOptions(c, { notes: true }),
+  render: (result, c) => toOtwResult(result, {
+    inside: c.req.query('inside') === '1',
+    walking: walkingPreference(c.req.query('walking'))
+  })
 }))
 
 export default app

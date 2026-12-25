@@ -25,7 +25,7 @@
   "license": "SEE LICENSE IN LICENSE.md",
   "dependencies": {
     "@protomaps/basemaps": "5.7.2",
-    "hono": "^4.13.13",
+    "hono": "^4.13.26",
     "pmtiles": "^4.5.0"
   },
   "devDependencies": {
@@ -34,8 +34,8 @@
     "@maplibre/maplibre-gl-style-spec": "^24.10.0",
     "@resvg/resvg-js": "^2.6.2",
     "clipper-lib": "6.4.2",
-    "typescript": "^5.8.0",
-    "vitest": "^4.1.9",
-    "wrangler": "^4.110.0"
+    "typescript": "^7.1.2",
+    "vitest": "^4.1.12",
+    "wrangler": "^4.176.1"
   }
 }

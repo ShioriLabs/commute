@@ -1,17 +1,18 @@
 import clsx from 'clsx'
 import { CaretRightIcon } from '@phosphor-icons/react'
-import type { FareJourney, FareResultRideLeg } from '@commute/schemas'
+import type { OtwJourney } from '@commute/schemas'
 import LineRoundel from '~/components/line-roundel'
 import { LINE_COLOR_FALLBACK } from '~/components/transit-geometry'
 import { codeOfLineKey, useLines } from '~/hooks/use-lines'
+import { ridesOf, type Ride } from './steps'
 
 /*
  * A leg's lines, resolved to display identity.
  *
  * Legs carry keys; names and colours live in the dictionary from /operators.
  * On interlined track (the LRT Jabodebek trunk) several service lines run the
- * same leg — any train works, and the primary leads. A leg without
- * `serviceLines` predates the field, so it stands in as its own single service.
+ * same leg — any train works, and the primary leads. The API sends
+ * `serviceLines` only there; any other leg is its own single service.
  *
  * One resolver for the whole card: the timeline and the route bar were reading
  * the same dictionary through two different shapes, which is how they could
@@ -19,7 +20,7 @@ import { codeOfLineKey, useLines } from '~/hooks/use-lines'
  */
 export function useLegLines() {
   const { line: lookupLine } = useLines()
-  return (leg: FareResultRideLeg) =>
+  return (leg: Pick<Ride, 'line' | 'headsign' | 'serviceLines'>) =>
     (leg.serviceLines ?? [{ line: leg.line, headsign: leg.headsign }]).map(ref => ({
       key: ref.line,
       code: codeOfLineKey(ref.line),
@@ -30,9 +31,9 @@ export function useLegLines() {
 }
 
 // The lines ridden, in order, chevron-joined; a shared trunk is one chip ("1 / 6B").
-export function RideChain({ journey }: { journey: FareJourney }) {
+export function RideChain({ journey }: { journey: OtwJourney }) {
   const legLines = useLegLines()
-  const rides = journey.legs.filter((leg): leg is FareResultRideLeg => leg.type === 'RIDE')
+  const rides = ridesOf(journey)
   return (
     <span className="flex items-center gap-1 flex-wrap justify-end">
       {rides.map((ride, index) => {
@@ -40,7 +41,7 @@ export function RideChain({ journey }: { journey: FareJourney }) {
         return (
           <span key={index} className="inline-flex items-center gap-1">
             {index > 0 ? <CaretRightIcon weight="bold" aria-hidden className="w-3 h-3 text-slate-500" /> : null}
-            <span className={clsx('inline-flex items-center gap-0.5', lines.length > 1 && 'rounded-full bg-white/80 px-0.5 py-0.5 ring-1 ring-black/5')}>
+            <span className={clsx('inline-flex items-center gap-0.5', lines.length > 1 && 'rounded-full bg-paper/80 px-0.5 py-0.5 ring-1 ring-edge/5')}>
               {lines.map((line, i) => (
                 <span key={line.key} className="inline-flex items-center gap-0.5">
                   {i > 0 ? <span className="text-xs font-bold text-slate-400">/</span> : null}

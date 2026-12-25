@@ -4,7 +4,7 @@ import type { Tsundere } from '@commute/tsundere'
 import type { Bindings } from 'app'
 import { KVRepository } from 'db/repositories/kv'
 import { StationRepository } from 'db/repositories/stations'
-import { departureSlot, serviceDay } from 'utils/fare'
+import { departureSlot, isCutiBersama, serviceDay } from 'utils/fare'
 import { stationNamer, type StationNamer, type StationNamerOptions } from 'utils/fare-journey'
 import { Internal, NotFound, Ok } from 'utils/response'
 import { ServerTiming } from 'utils/server-timing'
@@ -48,7 +48,7 @@ import { stripWalkHops } from 'utils/merge-walks'
  * only narrows what the cache calls the same question.
  */
 export function journeyCacheKey(
-  prefix: 'fares' | 'trips',
+  prefix: 'fares' | 'trips' | 'otw',
   fromId: string,
   toId: string,
   context: FareContext,
@@ -65,7 +65,7 @@ export function journeyCacheKey(
    */
   scope?: string
 ): string {
-  const day = serviceDay(context.departureAt)
+  const day = isCutiBersama(context.departureAt) ? 'CB' : serviceDay(context.departureAt)
   const base = `${prefix}:${fromId}:${toId}:${context.paymentMethod}:${day}:${departureSlot(context.departureAt)}:${apiVersion}`
   return scope ? `${base}:${scope}` : base
 }
@@ -130,7 +130,7 @@ export function isClosed<T>(result: JourneyOutcome<T>): result is ClosedOutcome 
 }
 
 export interface JourneyEndpointOptions<T> {
-  keyPrefix: 'fares' | 'trips'
+  keyPrefix: 'fares' | 'trips' | 'otw'
   /**
    * Extra key component for a request whose answer depends on something beyond
    * the pair and the fare context. See journeyCacheKey's `scope`.
@@ -155,6 +155,8 @@ export interface JourneyEndpointOptions<T> {
    * fact rather than an assumption.
    */
   retime?: (body: T, c: Context<{ Bindings: Bindings }>) => Promise<T>
+  /** The retimed body as sent, never cached. Defaults to stripWalkHops, which only knows bodies made of legs. */
+  render?: (body: T, c: Context<{ Bindings: Bindings }>) => unknown
   /*
    * Build the response body, return null for "no route", or a ClosedOutcome
    * when a path exists but nothing serving it is running yet.
@@ -170,7 +172,7 @@ export async function handleJourneyRequest<T>(
   c: Context<{ Bindings: Bindings }>,
   getRouter: (db: D1Database) => Promise<Tsundere>,
   parseContext: (paymentMethodRaw?: string, atRaw?: string) => FareContext,
-  { keyPrefix, scope, retime, build }: JourneyEndpointOptions<T>
+  { keyPrefix, scope, retime, render = stripWalkHops, build }: JourneyEndpointOptions<T>
 ) {
   const fromId = c.req.param('from')!
   const toId = c.req.param('to')!
@@ -214,7 +216,7 @@ export async function handleJourneyRequest<T>(
       )
     }
     // Timed on the way out, never on the way in — see `retime`.
-    return c.json(Ok(stripWalkHops(retime ? await retime(cached, c) : cached)), 200)
+    return c.json(Ok(render(retime ? await retime(cached, c) : cached, c)), 200)
   }
 
   const stationRepository = new StationRepository(c.env.DB)
@@ -285,7 +287,7 @@ export async function handleJourneyRequest<T>(
     c.executionCtx.waitUntil(degraded ? kvRepository.set(kvKey, result, DEGRADED_CACHE_TTL_S) : kvRepository.set(kvKey, result))
 
     c.header('Server-Timing', timing.header())
-    return c.json(Ok(stripWalkHops(retime ? await retime(result, c) : result)), 200)
+    return c.json(Ok(render(retime ? await retime(result, c) : result, c)), 200)
   } catch (error) {
     console.error(error)
     return c.json(Internal('DATABASE_ERROR', 'Can\'t connect to database, please try again later.'), 500)

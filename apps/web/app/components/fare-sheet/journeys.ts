@@ -1,81 +1,27 @@
-import type { FareJourney, FareJourneyDeparture, FareJourneyLabel, FareResult, Line, TripResult } from '@commute/schemas'
+import type { FareJourneyDeparture, FareJourneyLabel, Line, OtwJourney } from '@commute/schemas'
 import { formatEstimate } from 'utils/format'
 import { boardsAtOf } from 'utils/journey-key'
+import type { WalkStep } from './steps'
 
-// Bridges a fare answer to the list of alternatives it may or may not carry.
-// Kept in a `.ts` so it is testable — vitest collects `.test.ts` only, so
-// anything in a `.tsx` is uncoverable.
-
-/**
- * The journeys to render, from either endpoint's answer.
- *
- * `/_internal/trips` returns a `journeys` array; `/fares` returns a single route
- * with the fields at the top level. Normalising here means the card list does
- * not care which surface it is on — and a body cached under either shape still
- * renders, which matters because SWR persists them to IndexedDB and the API's
- * KV holds them for 20 hours.
- */
-export function journeysOf(result: FareResult | TripResult): FareJourney[] {
-  if ('journeys' in result && result.journeys?.length) return result.journeys
-  // Narrowed by elimination: only FareResult carries the flat fields.
-  const single = result as FareResult
-  return [{
-    legs: single.legs,
-    segments: single.segments,
-    totalFare: single.totalFare,
-    totalDistanceM: single.totalDistanceM,
-    transferCount: single.transferCount,
-    // A single route was never compared against anything, so it has won
-    // nothing. Empty is the honest answer, and the card renders no badge.
-    labels: [],
-    /*
-     * Neither figure exists in the /fares shape. `boardings` is recoverable —
-     * interchanges plus the first boarding — but walking distance is not, and
-     * guessing zero would render "jalan 0 m" over a journey that walks. The
-     * card omits the figure instead; see walkDistanceOf.
-     */
-    boardings: single.transferCount + 1,
-    walkDistanceM: -1
-  }]
-}
-
-/**
- * A journey's walking distance as the rider reads it, or null when the response
- * could not say.
- *
- * The sum of the walk legs rather than `walkDistanceM`: the API merges
- * back-to-back walks into one rounded-up leg, while `walkDistanceM` stays raw
- * because routes are compared on it. Summing the legs is what keeps the plate
- * reading the same figure as the rows under it. A journey with no legs to sum
- * (a test fixture, an old cached body) keeps the total it was sent.
- *
- * Only ever null for a promoted legacy primary. Callers must render nothing
- * rather than a zero, which would claim a walk-free journey.
- */
-export function walkDistanceOf(journey: FareJourney): number | null {
-  if (journey.walkDistanceM < 0) return null
-  if (journey.legs.length === 0) return journey.walkDistanceM
-  return journey.legs.reduce((sum, leg) => sum + (leg.type === 'TRANSFER' ? leg.distanceM : 0), 0)
-}
+// Kept in a `.ts` so it is testable: vitest collects `.test.ts` only.
 
 /**
  * A route's boardings that have not left yet, soonest first: the card's own
- * train, then the later ones that ride along with it in `moreDepartures`.
+ * train, then the later ones that ride along with it in `departures.more`.
  *
  * Filtered against the clock rather than trusted as sent: home holds a body
  * for a whole departure slot, so the card's own train can be gone while the
  * next ones on the same route are still catchable. Empty for an untimed route,
  * which has no clock to show.
  */
-export function liveDeparturesOf(journey: FareJourney, now: number): FareJourneyDeparture[] {
+export function liveDeparturesOf(journey: OtwJourney, now: number): FareJourneyDeparture[] {
   const boardsAt = boardsAtOf(journey)
   if (boardsAt === null) return []
   const own: FareJourneyDeparture = {
     departureAt: boardsAt,
     ...(journey.arrivalAt === undefined ? {} : { arrivalAt: journey.arrivalAt })
   }
-  // Optional-chained against a body cached before the field existed.
-  return [own, ...(journey.moreDepartures ?? [])]
+  return [own, ...(journey.departures?.more ?? [])]
     .filter(departure => Date.parse(departure.departureAt) >= now)
 }
 
@@ -87,11 +33,26 @@ export function liveDeparturesOf(journey: FareJourney, now: number): FareJourney
  * (`fromS`), so a train-then-bus card measures the same span as a fully timed
  * one beside it.
  */
-export function estimatedDurationOf(journey: FareJourney): string | null {
+export function estimatedDurationOf(journey: OtwJourney): string | null {
   const estimate = journey.estimate
   if (!estimate) return null
   const seconds = estimate.durationS - estimate.fromS
   return seconds > 0 ? formatEstimate(seconds) : null
+}
+
+/** A walk's length: metres, or minutes where the distance is not measured (0). */
+export const walkLength = (walk: Pick<WalkStep, 'distanceM' | 'durationS'>): string =>
+  walk.distanceM ? `${walk.distanceM} m` : formatEstimate(walk.durationS)
+
+/** How far a journey with nothing to ride is, or null when it has a ride. */
+export function walkOnlyLength(journey: Pick<OtwJourney, 'steps'>): string | null {
+  if (journey.steps.some(step => step.type === 'BOARD')) return null
+  const walks = journey.steps.filter((step): step is WalkStep => step.type === 'WALK')
+  if (walks.length === 0) return null
+  return walkLength({
+    distanceM: walks.every(walk => walk.distanceM) ? walks.reduce((sum, walk) => sum + walk.distanceM!, 0) : 0,
+    durationS: walks.reduce((sum, walk) => sum + walk.durationS, 0)
+  })
 }
 
 /*

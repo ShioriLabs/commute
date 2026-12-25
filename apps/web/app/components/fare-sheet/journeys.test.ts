@@ -1,134 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { FareJourney, FareResult, FareResultTransferLeg, Line, TripResult } from '@commute/schemas'
+import type { Line, OtwJourney } from '@commute/schemas'
 import { JOURNEY_LABELS, JOURNEY_LABEL_DESCRIPTIONS } from './journey-labels'
-import { ENDPOINT_ROUNDEL_MAX, endpointRoundelLines, estimatedDurationOf, journeysOf, liveDeparturesOf, sortJourneyLabels, walkDistanceOf } from './journeys'
-
-const legacy: FareResult = {
-  from: { id: 'KCI-SUD', name: 'Sudirman' },
-  to: { id: 'MRTJ-LBB', name: 'Stasiun Lebak Bulus' },
-  legs: [],
-  segments: [],
-  totalFare: 14000,
-  totalDistanceM: 13388,
-  transferCount: 1
-}
-
-const journey = (over: Partial<FareJourney> = {}): FareJourney => ({
-  legs: [],
-  segments: [],
-  totalFare: 10500,
-  totalDistanceM: 27463,
-  transferCount: 2,
-  labels: [],
-  boardings: 3,
-  walkDistanceM: 460,
-  ...over
-})
-
-describe('journeysOf', () => {
-  it('returns the alternatives when the response carries them', () => {
-    const cheap = journey({ labels: ['CHEAPEST'] })
-    expect(journeysOf({ from: legacy.from, to: legacy.to, journeys: [journey(), cheap] })).toHaveLength(2)
-  })
-
-  /*
-   * The API's KV holds pre-change bodies for 20 hours and the app caches
-   * responses itself, so a fare answer with no `journeys` is a real thing to
-   * render, not a defensive hypothetical.
-   */
-  it('promotes the primary when the response predates alternatives', () => {
-    const [only] = journeysOf(legacy)
-    expect(journeysOf(legacy)).toHaveLength(1)
-    expect(only!.totalFare).toBe(14000)
-    expect(only!.transferCount).toBe(1)
-  })
-
-  it('gives a promoted primary no labels', () => {
-    // It was never compared against anything, so it has won nothing.
-    expect(journeysOf(legacy)[0]!.labels).toEqual([])
-  })
-
-  it('treats an empty journeys array as absent', () => {
-    // Should never happen — the endpoint 404s rather than returning an empty
-    // front — but falling through to the flat fields beats rendering nothing.
-    expect(journeysOf({ ...legacy, journeys: [] } as FareResult & TripResult)).toHaveLength(1)
-  })
-
-  it('derives boardings from the interchange count', () => {
-    expect(journeysOf(legacy)[0]!.boardings).toBe(2)
-    expect(journeysOf({ ...legacy, transferCount: 0 })[0]!.boardings).toBe(1)
-  })
-})
-
-/*
- * What FareResultCard renders, as data.
- *
- * Asserted on the shape rather than the DOM (vitest collects `.test.ts` only,
- * so the component itself is uncoverable) — but this IS what it renders: the
- * card does `journeysOf(result)` and maps the result. If this shape is right,
- * /fare is right.
- *
- * There is no longer a gate to test. The card used to slice the list to one and
- * strip its badges when the rider was on the standard router; now every answer
- * is a trip answer and the list is shown as it arrives.
- */
-describe('what the card is handed', () => {
-  const twoOptions: TripResult = {
-    from: legacy.from,
-    to: legacy.to,
-    journeys: [
-      journey({ totalFare: 11000, labels: ['FEWEST_CHANGES', 'LEAST_WALKING'] }),
-      journey({ totalFare: 10500, labels: ['CHEAPEST'] })
-    ]
-  }
-
-  it('offers every option the answer carries', () => {
-    expect(journeysOf(twoOptions)).toHaveLength(2)
-  })
-
-  it('keeps each option its badges', () => {
-    const [first, second] = journeysOf(twoOptions)
-    expect(first!.labels).toEqual(['FEWEST_CHANGES', 'LEAST_WALKING'])
-    expect(second!.labels).toEqual(['CHEAPEST'])
-  })
-
-  /*
-   * The case that outlived the router toggle.
-   *
-   * The app only asks /_internal/trips now, but a /fares-shaped body still
-   * reaches the card from a warm cache — the API's KV holds one for 20 hours,
-   * and SWR and the service worker keep their own copies. It must render the
-   * one journey it has, unbadged, rather than empty. A badge is a comparison,
-   * and a promoted primary was never compared against anything.
-   */
-  it('renders a cached single-route body unbadged', () => {
-    const shown = journeysOf(legacy)
-    expect(shown).toHaveLength(1)
-    expect(shown[0]!.totalFare).toBe(14000)
-    expect(shown[0]!.labels).toEqual([])
-  })
-})
-
-describe('walkDistanceOf', () => {
-  it('reports a real distance', () => {
-    expect(walkDistanceOf(journey({ walkDistanceM: 460 }))).toBe(460)
-    // A genuine zero is a claim the response actually made.
-    expect(walkDistanceOf(journey({ walkDistanceM: 0 }))).toBe(0)
-  })
-
-  it('reads the walk legs, so the plate matches the rows under it', () => {
-    // The API sends one merged walk rounded up to 700 m, while walkDistanceM
-    // stays the raw 650 that routes are compared on.
-    const walk: FareResultTransferLeg = { type: 'TRANSFER', from: { id: 'A', name: 'A' }, to: { id: 'B', name: 'B' }, distanceM: 700 }
-    expect(walkDistanceOf(journey({ walkDistanceM: 650, legs: [walk] }))).toBe(700)
-  })
-
-  it('reports null for a promoted primary, which never knew', () => {
-    // Rendering 0 here would tell a rider a journey involves no walking when
-    // the old response simply never said.
-    expect(walkDistanceOf(journeysOf(legacy)[0]!)).toBeNull()
-  })
-})
+import { ENDPOINT_ROUNDEL_MAX, endpointRoundelLines, estimatedDurationOf, liveDeparturesOf, sortJourneyLabels, walkOnlyLength } from './journeys'
+import { otwJourney, station } from './steps.fixture'
 
 describe('sortJourneyLabels', () => {
   it('puts price first, whatever order the engine assigned', () => {
@@ -257,34 +131,13 @@ describe('endpointRoundelLines cap', () => {
 
 describe('liveDeparturesOf', () => {
   const at = (hhmm: string) => `2026-10-05T${hhmm}:00+07:00`
-  const timed = (departureAt?: string, extra: Partial<FareJourney> = {}): FareJourney => ({
-    legs: [{
-      type: 'RIDE',
-      line: 'KCI:C',
-      operator: 'KCI',
-      from: { id: 'KCI-CUK', name: 'Cakung' },
-      to: { id: 'KCI-SUD', name: 'Sudirman' },
-      stationCount: 2,
-      stops: [],
-      headsign: null,
-      distanceM: 20000,
-      ...(departureAt ? { departureAt } : {})
-    }],
-    segments: [],
-    totalFare: 3000,
-    totalDistanceM: 20000,
-    transferCount: 0,
-    labels: [],
-    boardings: 1,
-    walkDistanceM: 0,
-    ...extra
-  })
+  const timed = (departureAt?: string, extra: Partial<OtwJourney> = {}) => otwJourney([{ at: departureAt }], extra)
   const now = Date.parse(at('08:00'))
 
   it('leads with the card\'s own train, then the ones riding along', () => {
     const journey = timed(at('08:11'), {
       arrivalAt: at('08:56'),
-      moreDepartures: [{ departureAt: at('08:22'), arrivalAt: at('09:07') }, { departureAt: at('08:33') }]
+      departures: { byBoard: [], more: [{ departureAt: at('08:22'), arrivalAt: at('09:07') }, { departureAt: at('08:33') }] }
     })
     expect(liveDeparturesOf(journey, now)).toEqual([
       { departureAt: at('08:11'), arrivalAt: at('08:56') },
@@ -295,7 +148,7 @@ describe('liveDeparturesOf', () => {
 
   // A body held for a whole slot: the card's own train has gone, the next has not.
   it('drops the trains that have already left', () => {
-    const journey = timed(at('07:55'), { moreDepartures: [{ departureAt: at('08:06') }] })
+    const journey = timed(at('07:55'), { departures: { byBoard: [], more: [{ departureAt: at('08:06') }] } })
     expect(liveDeparturesOf(journey, now).map(d => d.departureAt)).toEqual([at('08:06')])
   })
 
@@ -303,23 +156,34 @@ describe('liveDeparturesOf', () => {
     expect(liveDeparturesOf(timed(), now)).toEqual([])
   })
 
-  it('reads a body cached before more departures existed', () => {
+  it('leads with its own train alone when nothing rides along', () => {
     expect(liveDeparturesOf(timed(at('08:11')), now)).toEqual([{ departureAt: at('08:11') }])
   })
 })
 
 describe('estimatedDurationOf', () => {
   it('prints an estimated bus journey with its ± mark', () => {
-    expect(estimatedDurationOf(journey({ estimate: { durationS: 2700, fromS: 0, rideS: [1800] } }))).toBe('±45 mnt')
+    expect(estimatedDurationOf(otwJourney([{}], { estimate: { durationS: 2700, fromS: 0 } }))).toBe('±45 mnt')
   })
 
   // A train-then-bus card counts from boarding the train, like a timed card.
   it('counts from the first boarding when a timed ride opens the journey', () => {
-    expect(estimatedDurationOf(journey({ estimate: { durationS: 3000, fromS: 480, rideS: [null, 1200] } }))).toBe('±42 mnt')
+    expect(estimatedDurationOf(otwJourney([{}], { estimate: { durationS: 3000, fromS: 480 } }))).toBe('±42 mnt')
   })
 
   it('says nothing without an estimate, or with an impossible one', () => {
-    expect(estimatedDurationOf(journey())).toBeNull()
-    expect(estimatedDurationOf(journey({ estimate: { durationS: 300, fromS: 300, rideS: [] } }))).toBeNull()
+    expect(estimatedDurationOf(otwJourney([{}]))).toBeNull()
+    expect(estimatedDurationOf(otwJourney([{}], { estimate: { durationS: 300, fromS: 300 } }))).toBeNull()
+  })
+})
+
+describe('walkOnlyLength', () => {
+  const walk = (distanceM: number) => ({ type: 'WALK' as const, from: station('KCI-SUD'), to: station('MRTJ-DKA'), distanceM, durationS: 150 })
+  it('gives the metres, or the time where the distance is not measured', () => {
+    expect(walkOnlyLength(otwJourney([[walk(90)]]))).toBe('90 m')
+    expect(walkOnlyLength(otwJourney([[walk(0)]]))).toBe('±3 mnt')
+  })
+  it('is null once there is something to ride', () => {
+    expect(walkOnlyLength(otwJourney([[walk(90)], {}]))).toBeNull()
   })
 })

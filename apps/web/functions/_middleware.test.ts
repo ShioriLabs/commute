@@ -93,6 +93,18 @@ describe('sitemapUrls', () => {
     expect(urls).toContain(`${ORIGIN}/stations/TJ/B-01-P`)
   })
 
+  it('lists timetables only where there is one to show', () => {
+    const served = { ...station('KCI-DAR', true), lines: ['KCI:R'] }
+    const unserved = station('KCI-YK', true)
+    const urls = sitemapUrls(operator('KCI', []), [[served, unserved]], [])
+    expect(urls).toContain(`${ORIGIN}/stations/KCI/DAR/timetable`)
+    expect(urls).toContain(`${ORIGIN}/stations/KCI/YK`)
+    expect(urls).not.toContain(`${ORIGIN}/stations/KCI/YK/timetable`)
+
+    const halte = { ...station('TJ-BLOKM', true), lines: ['TJ:1'] }
+    expect(sitemapUrls(operator('TJ', []), [[halte]], [])).not.toContain(`${ORIGIN}/stations/TJ/BLOKM/timetable`)
+  })
+
   it('includes hubs by slug and skips slugless ones', () => {
     const urls = sitemapUrls([], [], [{ slug: 'dukuh-atas' }, { name: 'no slug' }])
     expect(urls).toContain(`${ORIGIN}/hubs/dukuh-atas`)
@@ -137,7 +149,7 @@ describe('crawlerOgCacheKey', () => {
   it('is namespaced away from a plain URL, so it cannot collide with an unrelated cache entry for the same page', () => {
     const key = crawlerOgCacheKey('/stations/KCI/BOO', '')
     expect(key.url).not.toBe('https://commute.shiorilabs.id/stations/KCI/BOO')
-    expect(key.url).toContain('/__crawler-og/stations/KCI/BOO')
+    expect(key.url).toContain('/__crawler-data/stations/KCI/BOO')
   })
 })
 

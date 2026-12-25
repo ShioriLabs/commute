@@ -1,8 +1,8 @@
 // GET /_internal/otw/KCI-CUK/LRTJBDB-RAS?at=2026-12-14T07:30:00+07:00
-// Hand-built from the real /_internal/trips answer for the same request
-// (local D1, 2026-12-12). Station refs trimmed to {id, name}; v2 keeps
+// Checked against the endpoint's real answer on 2026-12-24 (local D1); lists
+// shortened where marked. Station refs trimmed to {id, name}; v2 keeps
 // latitude/longitude like v1. Step ids are `l<leg>.<type>` (leg = v1 leg
-// position); illustrative, the exact scheme is the builder's. Exits are v1's ExitRef, signs trimmed.
+// position). Exits are v1's ExitRef, signs trimmed.
 {
   "status": 200,
   "data": {
@@ -11,12 +11,14 @@
     "journeys": [
       {
         // KRL C to Sudirman, walk through JPM, LRT Jabodebek to Rasuna Said
+        "key": "C.CUK-SUD~_DKA~BK.DKA-RAS",
         "steps": [
           /* 0 */ { "id": "l0.enter", "type": "ENTER", "station": { "id": "KCI-CUK", "name": "Cakung" },
                     "tap": { "direction": "IN", "operator": "KCI", "segment": 0 } },
           /* 1 */ { "id": "l0.board", "type": "BOARD", "station": { "id": "KCI-CUK", "name": "Cakung" },
                     "line": "KCI:C", "headsign": "Angke", "platform": "3/4",
-                    "at": "2026-12-14T07:33:00+07:00", "tripId": "5047" },
+                    "at": "2026-12-14T07:33:00+07:00", "tripId": "5047",
+                    "carPosition": 6, "carPositionFor": "KCI-SUD:C" },
           /* 2 */ { "id": "l0.ride", "type": "RIDE", "line": "KCI:C", "operator": "KCI", "headsign": "Angke",
                     "distanceM": 14987, "durationS": 1560,
                     "stops": [
@@ -104,7 +106,7 @@
                 { "departureAt": "2026-12-14T07:27:00+07:00", "arrivalAt": "2026-12-14T07:54:00+07:00",
                   "tripId": "5045", "line": "KCI:C", "headsign": "Angke" }
               ] },
-            { "step": "l2.board",
+            { "step": "l2.board", "minChangeS": 480,
               "upcoming": [
                 { "departureAt": "2026-12-14T08:08:00+07:00", "arrivalAt": "2026-12-14T08:14:00+07:00",
                   "tripId": "LRTJBDB-1031", "line": "LRTJBDB:BK", "headsign": "Jatimulya" },
@@ -129,12 +131,14 @@
       },
       {
         // KRL C to Matraman, walk to TJ Matraman Baru, TJ 5 then 4D (same-halte change, no walk)
+        "key": "C.CUK-MTR~_H00104P~5.H00104P-H00217P~4D.H00217P-H00069P",
         "steps": [
           /* 0 */ { "id": "l0.enter", "type": "ENTER", "station": { "id": "KCI-CUK", "name": "Cakung" },
                     "tap": { "direction": "IN", "operator": "KCI", "segment": 0 } },
           /* 1 */ { "id": "l0.board", "type": "BOARD", "station": { "id": "KCI-CUK", "name": "Cakung" },
                     "line": "KCI:C", "headsign": "Angke", "platform": "3/4",
-                    "at": "2026-12-14T07:33:00+07:00", "tripId": "5047" },
+                    "at": "2026-12-14T07:33:00+07:00", "tripId": "5047",
+                    "carPosition": 2, "carPositionFor": "transfer:TJ-H00104P" },
           /* 2 */ { "id": "l0.ride", "type": "RIDE", "line": "KCI:C", "operator": "KCI", "headsign": "Angke",
                     "distanceM": 10440, "durationS": 1140,
                     "stops": [ /* Cakung … Matraman, 6 stops */ ],
@@ -144,11 +148,10 @@
           /* 4 */ { "id": "l1.exit", "type": "EXIT", "station": { "id": "KCI-MTR", "name": "Matraman" },
                     "tap": { "direction": "OUT", "operator": "KCI", "segment": 0 } },
           // Timed at the walking setting even though the next ride is untimed.
-          // Illustrative value: v1 never published it here (no minChangeS)
           /* 5 */ { "id": "l1.walk", "type": "WALK",
                     "from": { "id": "KCI-MTR", "name": "Matraman" },
                     "to": { "id": "TJ-H00104P", "name": "Matraman Baru" },
-                    "distanceM": 180, "durationS": 300 },
+                    "distanceM": 180, "durationS": 209 },
           /* 6 */ { "id": "l1.enter", "type": "ENTER", "station": { "id": "TJ-H00104P", "name": "Matraman Baru" },
                     "tap": { "direction": "IN", "operator": "TJ", "segment": 1 } },
           // Untimed: no at / tripId

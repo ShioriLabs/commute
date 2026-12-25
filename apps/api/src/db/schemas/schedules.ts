@@ -11,6 +11,8 @@ import type { Line } from 'models/line'
 export const DAY_MASK = { WD: 0b100, SAT: 0b010, SUN: 0b001 } as const
 export const DAY_MASK_ALL = DAY_MASK.WD | DAY_MASK.SAT | DAY_MASK.SUN
 export const DAY_MASK_WEEKEND = DAY_MASK.SAT | DAY_MASK.SUN
+/** Router only, never stored: set on the trips each operator runs on cuti bersama. */
+export const DAY_MASK_CUTI_BERSAMA = 0b1000
 
 export interface ScheduleSchema {
   id: string

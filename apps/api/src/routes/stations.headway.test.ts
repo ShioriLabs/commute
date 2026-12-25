@@ -31,7 +31,7 @@ function makeBuilder(): unknown {
 vi.mock('db', () => ({ db: () => makeBuilder() }))
 
 const app = (await import('app')).default
-type Bindings = (typeof import('app'))['Bindings']
+type Bindings = import('app').Bindings
 
 /*
  * `/stations/:operator/:code/headway`.
@@ -461,7 +461,7 @@ describe('/stations/:operator/:code/headway with observed values', () => {
       puts.push({ key, value })
     }
     const env = (row: Record<string, unknown> | undefined) => {
-      const e = envFor(row) as { KV: Record<string, unknown> }
+      const e = envFor(row) as unknown as { KV: Record<string, unknown> }
       e.KV = { get: async () => null, put: record }
       return e as unknown as Partial<Bindings>
     }

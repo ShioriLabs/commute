@@ -44,6 +44,7 @@ function schedules(count: number, tripPrefix = '9'): Schedule[] {
     estimatedDeparture: new Date(),
     estimatedArrival: new Date(),
     boundFor: '',
+    dayMask: 0b111,
     lineCode: 'C',
     createdAt: new Date(),
     updatedAt: new Date()

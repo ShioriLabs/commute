@@ -7,7 +7,6 @@ import { deprioritizeLines } from '~/utils/lines'
 import FrequencyList from '~/components/frequency-card'
 import useSWR from 'swr'
 import { fetcher } from 'utils/fetcher'
-import { normalizeGroupedTimetable } from 'utils/timetable-shim'
 import { serviceDayOf } from 'utils/service-day'
 import { useNextDayTimetable } from '~/hooks/use-next-day-timetable'
 import SearchStationsButton from '~/components/nav-buttons/search-stations'
@@ -15,6 +14,7 @@ import { CaretLeftIcon, CaretRightIcon, DownloadSimpleIcon, GearSixIcon, InfoIco
 import { Link, useLocation, useOutlet } from 'react-router'
 import SettingsButton from '~/components/nav-buttons/settings'
 import MapButton from '~/components/nav-buttons/map'
+import { isSheetEntry } from '~/components/nav-buttons/sheet-entry'
 import { useNetworkStatus } from '~/hooks/network'
 import { useInstall } from '~/contexts/installable'
 import { CARD_STAGGER, NAV_STAGGER, staggerDelay } from 'utils/stagger'
@@ -43,8 +43,7 @@ const swrConfig = {
 export function meta() {
   return [
     { title: HOME_PAGE_TITLE },
-    { name: 'description', content: HOME_PAGE_DESCRIPTION },
-    { name: 'theme-color', content: '#FFF8F8' }
+    { name: 'description', content: HOME_PAGE_DESCRIPTION }
   ]
 }
 
@@ -96,7 +95,7 @@ function StationCard({ stationId, index = 0 }: { stationId: string, index?: numb
   const [operator, code] = stationId.split(/-/g)
   const station = useSWR<StandardResponse<Station>>(new URL(`/stations/${operator}/${code}`, import.meta.env.VITE_API_BASE_URL).href, fetcher, swrConfig)
   // The service day, not the calendar one; see station-content's timetableUrl.
-  const day = serviceDayOf(new Date())
+  const day = serviceDayOf(new Date(), operator)
   // TransJakarta publishes no timetable, only headways, as on the station page:
   // asking a TJ halte for a timetable could only 404.
   const usesHeadway = operator === 'TJ'
@@ -104,7 +103,7 @@ function StationCard({ stationId, index = 0 }: { stationId: string, index?: numb
   const headway = useSWR<StandardResponse<HeadwayRow[]>>(usesHeadway ? new URL(`/stations/${operator}/${code}/headway?day=${day}`, import.meta.env.VITE_API_BASE_URL).href : null, fetcher, swrConfig)
   const board = usesHeadway ? headway : timetable
   const frequencies = headway.data?.data ?? []
-  const timetableData = useMemo(() => normalizeGroupedTimetable(timetable.data?.data), [timetable.data])
+  const timetableData = timetable.data?.data
   const nextDayLine = useNextDayTimetable(operator, code)
   const networkStatus = useNetworkStatus()
 
@@ -340,7 +339,7 @@ function PaneOrFeed({ children }: { children: ReactNode }) {
       >
         {children}
       </div>
-      {pane?.path ? <div className="flex-1 min-w-0"><DesktopPaneView /></div> : null}
+      {pane?.path ? <div className="flex-1 min-w-0 [--color-ground:var(--color-canvas)]"><DesktopPaneView /></div> : null}
     </>
   )
 }
@@ -449,14 +448,16 @@ function DesktopPanel({ rail }: { rail: ReactNode }) {
 /*
  * Home's route, which Temukan and Settings are children of. On desktop an entry
  * opened from home (pane state) shows the feed with the child in its right
- * pane; otherwise a child is its own page.
+ * pane; on phone (sheet state) the feed with the child's sheet over it, which its
+ * rail card draws (nav-buttons/sheet-button.tsx). Otherwise a child is its own page.
  */
 export default function Home() {
   const location = useLocation()
   const outlet = useOutlet()
   const isDesktop = useIsDesktop()
   const inPane = isDesktop && paneStateOf(location) !== null
-  if (location.pathname !== '/' && !inPane) return outlet
+  const inSheet = !isDesktop && isSheetEntry(location)
+  if (location.pathname !== '/' && !inPane && !inSheet) return outlet
   return <HomePage outlet={inPane ? outlet : null} />
 }
 
@@ -515,7 +516,7 @@ function HomePage({ outlet }: { outlet: ReactNode }) {
       )}
 
       {showInstallBanner && canInstall && (
-        <div className="text-amber-950 bg-rose-100 flex flex-col gap-3 rounded-xl p-4 font-semibold">
+        <div data-raised-rose className="text-amber-950 bg-rose-100 flex flex-col gap-3 rounded-xl p-4 font-semibold">
           { isInstallable && (
             <>
               Instal Commute ke perangkatmu biar tinggal tap kalo mau cek jadwal!
@@ -615,7 +616,7 @@ function HomePage({ outlet }: { outlet: ReactNode }) {
           center the rail 7.5px off the feed's grid on classic-scrollbar
           platforms (a fixed element's 100% resolves against the viewport minus
           the scrollbar, same as the flow content). */}
-      <nav className="fixed bottom-0 py-4 bg-gradient-to-t from-50% from-[#FFF8F8] to-transparent w-full z-20" aria-label="Navigasi utama">
+      <nav className="fixed bottom-0 py-4 bg-gradient-to-t from-50% from-canvas to-transparent w-full z-20" aria-label="Navigasi utama">
         {/* Three cards can't fit a phone (510px against ~380px usable at 412px
             wide), so the rail scrolls by design. The accent primary card is
             always the first thing in view, and the right-edge fade signals

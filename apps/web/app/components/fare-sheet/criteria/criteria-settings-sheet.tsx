@@ -48,7 +48,7 @@ function Segmented<T extends string>({ label, options, value, onChange }: {
           onClick={() => onChange(option.value)}
           className={clsx(
             'flex-1 min-w-0 rounded-lg px-2 py-2 text-sm font-bold cursor-pointer transition-colors duration-150',
-            option.value === value ? 'bg-white text-pink-700 shadow-sm' : 'text-slate-600'
+            option.value === value ? 'bg-raised text-pink-700 shadow-sm' : 'text-slate-600'
           )}
         >
           { option.label }

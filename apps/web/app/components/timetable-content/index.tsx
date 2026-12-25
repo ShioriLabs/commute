@@ -1,29 +1,19 @@
 import { memo, useMemo, useState } from 'react'
-import useSWR from 'swr'
 import clsx from 'clsx'
 import { ArrowCircleRightIcon, CaretDownIcon, CaretUpIcon, WarningIcon } from '@phosphor-icons/react'
-import type { StandardResponse } from '@schema/response'
-import type { CompactLineGroupedTimetable } from '@commute/schemas'
+import ReportIssueLink from '~/components/report-issue-link'
 import EmptyState from '~/components/empty-state'
 import LineRoundel from '~/components/line-roundel'
-import { fetcher } from 'utils/fetcher'
-import { normalizeGroupedTimetable } from 'utils/timetable-shim'
 import { useNetworkStatus } from '~/hooks/network'
 import { useLines } from '~/hooks/use-lines'
 import { useClock } from '~/hooks/clock'
 import { isImmediateDeparture } from 'utils/schedules'
-import { serviceDayOf } from 'utils/service-day'
 import { formatPlatformCode } from 'utils/labels'
 import { getForegroundColor } from 'utils/colors'
+import { lineStroke } from 'utils/oklch'
 import { deprioritizeLines } from '~/utils/lines'
 import { buildGroups, destinationMarks, formatHourMinute, hourBlocks, serviceDayMidnight } from './grid'
-
-const swrConfig = {
-  dedupingInterval: import.meta.env.DEV ? 0 : 60 * 60 * 1000,
-  focusThrottleInterval: import.meta.env.DEV ? 0 : 60 * 60 * 1000,
-  revalidateOnFocus: true,
-  shouldRetryOnError: false
-}
+import { useFullTimetable } from './use-full-timetable'
 
 interface Props {
   operator: string
@@ -34,15 +24,8 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
   const { line: resolveLine } = useLines()
   const nowMs = useClock()
   const now = useMemo(() => new Date(nowMs), [nowMs])
-  // Same URL as the station board, so the two share a cache entry.
-  const day = serviceDayOf(now)
-  const timetableUrl = useMemo(() =>
-    new URL(`/stations/${operator}/${code}/timetable/grouped?compact=1&day=${day}`, import.meta.env.VITE_API_BASE_URL).href,
-  [operator, code, day]
-  )
-
-  const timetable = useSWR<StandardResponse<CompactLineGroupedTimetable>>(timetableUrl, fetcher, swrConfig)
-  const timetableData = useMemo(() => normalizeGroupedTimetable(timetable.data?.data), [timetable.data])
+  const timetable = useFullTimetable(operator, code, now)
+  const timetableData = timetable.data?.data
   const networkStatus = useNetworkStatus()
 
   // Rebuilt once per service day, not every 10s tick.
@@ -84,8 +67,8 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
     }
   }
   const shownBlocks = showPast ? blocks : blocks.slice(pastHours)
-  const { primary, marks } = destinationMarks(group.rows)
-  const nextInk = getForegroundColor(group.lineColor) === 'LIGHT' ? 'text-white' : 'text-slate-900'
+  const { primary, marks } = destinationMarks(group.rows, group.name)
+  const nextInk = getForegroundColor(group.lineColor) === 'LIGHT' ? 'text-white' : 'text-ink'
   const panelId = `timetable-panel-${group.key}`
 
   return (
@@ -99,7 +82,7 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
 
       {/* 6rem clears the standalone page's sticky header; the pushed pane sets the var to 0. */}
       {/* --jump-bar-bg: the desktop map card clears it over its wash, like the station jump bar */}
-      <div className="sticky top-[var(--timetable-sticky-top,6rem)] z-[9] bg-(--jump-bar-bg,rgb(255_255_255/0.9)) backdrop-blur-[var(--jump-bar-blur,var(--blur-sm))] border-b border-slate-100">
+      <div className="sticky top-[var(--timetable-sticky-top,6rem)] z-[9] bg-(--jump-bar-bg,color-mix(in_srgb,var(--color-ground)_90%,transparent)) backdrop-blur-[var(--jump-bar-blur,var(--blur-sm))] border-b border-slate-100">
         <div role="tablist" aria-label="Pilih arah" className="flex gap-2 overflow-x-auto px-4 py-2 no-scrollbar">
           {groups.map((g) => {
             const isActive = g.key === group.key
@@ -119,7 +102,7 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
                   'flex items-center gap-2 pl-1 pr-3 py-1 rounded-full text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors duration-200 ease-ios-spring',
                   isActive ? 'text-slate-900' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 )}
-                style={isActive ? { backgroundColor: `${g.lineColor}26`, boxShadow: `inset 0 0 0 1.5px ${g.lineColor}` } : undefined}
+                style={isActive ? { backgroundColor: `${g.lineColor}26`, boxShadow: `inset 0 0 0 1.5px ${lineStroke(g.lineColor)}` } : undefined}
               >
                 <LineRoundel code={g.lineCode} color={g.lineColor} operator={operator} size="SM" />
                 {g.name}
@@ -137,7 +120,7 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
               <span className="sr-only">Arah</span>
               {/* h-lh keeps the arrow on the first line when the name wraps */}
               <span className="h-lh flex items-center shrink-0">
-                <ArrowCircleRightIcon weight="fill" aria-hidden className="w-5 h-5" style={{ color: group.lineColor }} />
+                <ArrowCircleRightIcon weight="fill" aria-hidden className="w-5 h-5" style={{ color: lineStroke(group.lineColor) }} />
               </span>
               <span className="min-w-0">{group.name}</span>
             </h2>
@@ -162,7 +145,7 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
             </span>
             {[...marks].map(([name, mark]) => (
               <span key={name}>
-                <b style={{ color: group.lineColor }}>{mark}</b>
+                <b style={{ color: lineStroke(group.lineColor) }}>{mark}</b>
                 {' '}
                 {name}
               </span>
@@ -190,7 +173,7 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
               <li
                 key={`${block.hour}:${block.rows[0].key}`}
                 aria-label={`Jam ${hourText}`}
-                className={clsx('flex border-b border-black/5', isNowHour && 'bg-black/3')}
+                className={clsx('flex border-b border-edge/5', isNowHour && 'bg-edge/3')}
               >
                 <span className="w-12 shrink-0 pt-2 text-center text-lg font-bold tabular-nums text-slate-900" aria-hidden>
                   {hourText}
@@ -218,7 +201,7 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
                         {mark && (
                           <sup
                             className={clsx('ml-px text-[12px] font-bold', isPast && 'text-slate-600')}
-                            style={!isNext && !isPast ? { color: group.lineColor } : undefined}
+                            style={!isNext && !isPast ? { color: lineStroke(group.lineColor) } : undefined}
                           >
                             {mark}
                           </sup>
@@ -232,6 +215,7 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
           })}
         </ol>
       </div>
+      <ReportIssueLink page={`/stations/${operator}/${code}/timetable`} className="mt-6 mx-4" />
     </div>
   )
 })

@@ -131,13 +131,13 @@ function OperatorTile({ member, selected, onSelect }: { member: HubMember, selec
       onClick={onSelect}
       className={clsx(
         'relative min-w-12 h-12 px-1.5 shrink-0 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors',
-        selected ? 'bg-gray-900 text-white' : 'bg-slate-100 text-gray-600'
+        selected ? 'bg-gray-900 text-ground' : 'bg-slate-100 text-gray-600'
       )}
     >
       <Vehicle weight="fill" className="w-5 h-5" />
       <span className="text-[10px] font-bold leading-none">{tileLabel(member)}</span>
       {Arrow && selected && (
-        <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center ring-2 ring-white bg-amber-400 text-gray-900">
+        <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center ring-2 ring-ground bg-amber-400 text-ink">
           <Arrow weight="bold" className="w-3 h-3" />
         </span>
       )}
@@ -195,7 +195,7 @@ function DirectionPill({ member, selected, onSelect }: { member: HubMember, sele
   // Signage rule: a right-pointing arrow trails its text, every other leads.
   const trailing = heading === 'right'
   const badge = Arrow && (
-    <span className={clsx('w-5 h-5 rounded-full flex items-center justify-center', selected ? 'bg-gray-900 text-amber-400' : 'bg-slate-300 text-white')}>
+    <span className={clsx('w-5 h-5 rounded-full flex items-center justify-center', selected ? 'bg-ink text-amber-400' : 'bg-slate-300 text-white')}>
       <Arrow weight="bold" className="w-3 h-3" />
     </span>
   )
@@ -208,7 +208,7 @@ function DirectionPill({ member, selected, onSelect }: { member: HubMember, sele
       className={clsx(
         'inline-flex items-center gap-1 rounded-full py-0.5 text-sm font-bold cursor-pointer transition-colors',
         trailing ? 'pl-2.5 pr-0.5' : 'pl-0.5 pr-2.5',
-        selected ? 'bg-amber-400 text-gray-900' : 'bg-slate-100 text-gray-600'
+        selected ? 'bg-amber-400 text-ink' : 'bg-slate-100 text-gray-600'
       )}
     >
       {!trailing && badge}

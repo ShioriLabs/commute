@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildGraph } from '../router'
+import { buildGraph, type RouteLeg } from '../router'
 import { plan } from './plan'
 import type { ServiceWindow } from './service-hours'
 
@@ -33,8 +33,8 @@ const serviceHours = new Map<string, ServiceWindow>([
   ['NIGHT', ROUND_THE_CLOCK]
 ])
 
-const linesOf = (journey: { legs: readonly { type: string }[] }) =>
-  journey.legs.filter(l => l.type === 'RIDE').map(l => (l as { lineCode: string }).lineCode)
+const linesOf = (journey: { legs: readonly RouteLeg[] }) =>
+  journey.legs.flatMap(l => l.type === 'RIDE' ? [l.lineCode] : [])
 
 describe('plan with service hours', () => {
   it('takes the direct corridor during the day', () => {

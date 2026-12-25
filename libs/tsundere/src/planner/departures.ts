@@ -113,17 +113,27 @@ interface StationZones {
   byLine?: Readonly<Record<string, string>>
   byPlatform?: Readonly<Record<string, string>>
   crossM: number
+  via: StationWalk['via']
+}
+
+/** A change across one station, long enough to tell the rider about. */
+export interface StationWalk {
+  via: 'CONCOURSE'
+  /** The whole change, in-station allowance included: the same seconds `changeBeforeS` charges. */
+  walkS: number
 }
 const STATION_ZONES: Readonly<Record<string, StationZones>> = {
   // Platforms 1/2 and 5/6: 120 m centre to centre, up to the concourse and down.
   'KCI-JNG': {
     byPlatform: { 1: 'MANGGARAI', 2: 'MANGGARAI', 5: 'SENEN', 6: 'SENEN' },
-    crossM: 120 + 2 * STAIR_FLIGHT_M
+    crossM: 120 + 2 * STAIR_FLIGHT_M,
+    via: 'CONCOURSE'
   },
   // C on floor 1, B on floor 3. Horizontal distance PLACEHOLDER (the in-station 100 m).
   'KCI-MRI': {
     byLine: { C: 'FLOOR_1', B: 'FLOOR_3' },
-    crossM: PAID_ZONE_TRANSFER_WALK_M + 2 * STAIR_FLIGHT_M
+    crossM: PAID_ZONE_TRANSFER_WALK_M + 2 * STAIR_FLIGHT_M,
+    via: 'CONCOURSE'
   }
 }
 
@@ -177,6 +187,38 @@ const changeSecondsAt = (paceMs: number, gated: boolean) =>
     walkSecondsAt(gated ? GATED_TRANSFER_WALK_M : PAID_ZONE_TRANSFER_WALK_M, paceMs),
     MIN_CHANGE_S
   )
+
+/** The walk between two zones of a station, or undefined when they are the same or either is unknown. */
+const zoneWalk = (stationId: string, from: string | undefined, to: string | undefined, changeS: number, paceMs: number): StationWalk | undefined => {
+  if (from === undefined || to === undefined || from === to) return undefined
+  const { crossM, via } = STATION_ZONES[stationId]!
+  return { via, walkS: Math.max(changeS, walkSecondsAt(crossM, paceMs)) }
+}
+
+/**
+ * `LegTiming.stationWalk` for a change with no train times to tell its platforms
+ * by: only where the lines alone say it (Manggarai C to B).
+ */
+export function untimedStationWalk(stationId: string, fromLine: string, toLine: string, walking: WalkingPreference = 'AVERAGE'): StationWalk | undefined {
+  const paceMs = WALK_PACE_MS[walking]
+  return zoneWalk(stationId, zoneOf(stationId, fromLine, undefined), zoneOf(stationId, toLine, undefined), changeSecondsAt(paceMs, false), paceMs)
+}
+
+/**
+ * Seconds a transfer leg takes, platform to platform: the measured walk, or the
+ * in-station allowance where the measurement is too small to be real. `noTap`
+ * stays inside the paid zone, so it skips the gate line the allowance includes.
+ */
+export function transferSeconds(
+  leg: Pick<Extract<RouteLeg, { type: 'TRANSFER' }>, 'fromStationId' | 'toStationId' | 'distanceM' | 'noTap'>,
+  walking: WalkingPreference = 'AVERAGE'
+): number {
+  const paceMs = WALK_PACE_MS[walking]
+  return Math.max(
+    walkSecondsAt(TIMED_CHANGE_WALK_M[`${leg.fromStationId}>${leg.toStationId}`] ?? leg.distanceM, paceMs),
+    changeSecondsAt(paceMs, !leg.noTap)
+  )
+}
 
 /**
  * When one leg is boarded and left, or null when the timetable cannot say.
@@ -257,9 +299,12 @@ export interface LegTiming {
   /**
    * Boarded across a level crossing (see crossing.ts), and which way round the
    * rider makes it: over the tracks, or by the concourse because the crossing
-   * will be shut. Present only on a leg behind one.
+   * will be shut. Present only on a leg behind one. `walkS` is that walk alone,
+   * on top of `changeBeforeS`, which stops at the approach.
    */
-  crossing?: { via: 'CROSSING' | 'CONCOURSE' }
+  crossing?: { via: 'CROSSING' | 'CONCOURSE', walkS: number }
+  /** The change into this leg goes across the station (STATION_ZONES). Absent when it is easy or unknown. */
+  stationWalk?: StationWalk
 }
 
 /** One train that serves a leg's whole run, boarding to alighting. */
@@ -584,6 +629,10 @@ function crossingGate(
   }
 }
 
+const crossingWalk = (crossing: LevelCrossing, open: boolean, paceMs: number): NonNullable<LegTiming['crossing']> => open
+  ? { via: 'CROSSING', walkS: walkSecondsAt(crossing.crossWalkM, paceMs) }
+  : { via: 'CONCOURSE', walkS: walkSecondsAt(crossing.concourseDetourM, paceMs) }
+
 function firstCatchable(
   pattern: IndexedPattern,
   boardIndex: number,
@@ -682,17 +731,7 @@ export function resolveDepartures(
     if (leg.type === 'TRANSFER') {
       crossingAhead = crossingForTransfer(leg.fromStationId, leg.toStationId) ?? null
       timings.push(null)
-      if (clockS !== null) {
-        /*
-         * The measured walk, or the in-station allowance where the measurement
-         * is too small to be real. `noTap` stays inside the paid zone, so it
-         * skips the gate line the allowance otherwise includes.
-         */
-        clockS += Math.max(
-          walkSecondsAt(TIMED_CHANGE_WALK_M[`${leg.fromStationId}>${leg.toStationId}`] ?? leg.distanceM, paceMs),
-          changeSecondsAt(paceMs, !leg.noTap)
-        )
-      }
+      if (clockS !== null) clockS += transferSeconds(leg, walking)
       rodePrevious = false
       continue
     }
@@ -716,15 +755,14 @@ export function resolveDepartures(
      * charged, and without it the rider "catches" a train leaving the instant
      * they step off the last one.
      */
+    let stationWalk: StationWalk | undefined
     if (rodePrevious) {
       const change = changeSecondsAt(paceMs, crossesGate)
       // Changing zones costs the walk across the station, if longer.
       const station = leg.stationIds[0]!
       const boardZone = zoneOf(station, leg.lineCode, platformOf(platforms, station, leg.lineCode, leg.stationIds[1]))
-      const crossS = arrivedZone !== undefined && boardZone !== undefined && arrivedZone !== boardZone
-        ? walkSecondsAt(STATION_ZONES[station]!.crossM, paceMs)
-        : 0
-      clockS += Math.max(change, crossS)
+      stationWalk = zoneWalk(station, arrivedZone, boardZone, change, paceMs)
+      clockS += stationWalk?.walkS ?? change
     }
     // A plain number for the closures below, which TypeScript cannot narrow the loop's `clockS` into.
     const readyS: number = clockS
@@ -838,7 +876,8 @@ export function resolveDepartures(
       ...(hasLaterTrip(trips, leg, departure.departureS, dayMask, gatedLines) ? {} : { lastOfDay: true as const }),
       ...(upcoming === undefined ? {} : { upcoming }),
       ...(earlier.length === 0 ? {} : { earlier }),
-      ...(cutoff ? { crossing: { via: clockS <= cutoff.crossingCutoffS ? 'CROSSING' as const : 'CONCOURSE' as const } } : {})
+      ...(cutoff && crossing ? { crossing: crossingWalk(crossing, clockS <= cutoff.crossingCutoffS, paceMs) } : {}),
+      ...(stationWalk ? { stationWalk } : {})
     })
     previousLine = departure.lineCode
     clockS = departure.arrivalS

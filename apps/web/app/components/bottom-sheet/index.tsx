@@ -49,6 +49,8 @@ export interface BottomSheetProps {
   morphFrom?: ReactNode
   // Desktop only (SidePane): a control the card grows out of and shrinks back into, as a box morph.
   openFrom?: MorphOrigin
+  // Desktop only (SidePane): buttons floated on the map beside the card, in a column.
+  beside?: (close: () => void) => ReactNode
   // Lets a drag that starts on the collapsed state drive the sheet's height.
   externalDragRef?: MutableRefObject<ExternalDrag | null>
   headerDivider?: boolean
@@ -225,22 +227,25 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
   const otwTargetRef = useRef<DockTarget | null>(null)
   // Read through a ref: the lerp loop keeps the applyHeight it started with,
   // and a stale fullPx would jump when the floating header resizes mid-slide.
-  const geometryRef = useRef({ peekPx, fullPx, viewportH, floatingPx, open })
-  geometryRef.current = { peekPx, fullPx, viewportH, floatingPx, open }
+  const geometryRef = useRef({ peekPx, fullPx, viewportH, floatingPx, open, morphActive })
+  geometryRef.current = { peekPx, fullPx, viewportH, floatingPx, open, morphActive }
   // Writes to the DOM directly, never through React state, so frames don't
   // re-render the body.
   const applyHeight = (h: number) => {
     heightRef.current = h
-    const { peekPx, fullPx, viewportH, open } = geometryRef.current
+    const { peekPx, fullPx, viewportH, open, morphActive } = geometryRef.current
     const p = Math.max(0, Math.min(1, (h - peekPx) / Math.max(1, fullPx - peekPx)))
     if (sheetRef.current) sheetRef.current.style.transform = `translateY(${fullPx - h}px)`
     const layers = layersRef.current?.style
+    // Each of these restyles everything that inherits it, every frame: app.css cuts them off
+    // at content that reads none, and a new one has to be added there.
     layers?.setProperty('--sheet-progress', String(p))
-    layers?.setProperty('--sheet-h', `${h}px`)
-    layers?.setProperty('--vh', `${viewportH}px`)
-    layers?.setProperty('--peek-h', `${peekPx}px`)
-    layers?.setProperty('--chip-q', String(Math.max(0, Math.min(1, h / Math.max(1, peekPx)))))
     layers?.setProperty('--sheet-top', `${Math.max(0, viewportH - h)}px`)
+    if (morphActive) {
+      layers?.setProperty('--vh', `${viewportH}px`)
+      layers?.setProperty('--peek-h', `${peekPx}px`)
+      layers?.setProperty('--chip-q', String(Math.max(0, Math.min(1, h / Math.max(1, peekPx)))))
+    }
     // Closed sheets stay mounted and re-apply 0 on render; only the open one reports.
     if (open && onFrameRef.current) {
       const dock = dockSlotRef.current?.getBoundingClientRect()
@@ -481,10 +486,10 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
           ref={sheetRef}
           className={clsx(
             'fixed inset-x-0 bottom-0 z-detail-surface flex flex-col',
-            floatingHeader ? 'isolate' : 'bg-white rounded-t-2xl shadow-2xl'
+            floatingHeader ? 'isolate' : 'bg-ground rounded-t-2xl shadow-2xl'
           )}
           style={{
-            ...(floatingHeader ? { '--jump-bar-bg': 'oklch(100% 0 0 / 0.55)' } : {}),
+            ...(floatingHeader ? { '--jump-bar-bg': 'color-mix(in srgb, var(--color-ground) 55%, transparent)' } : {}),
             // Always full height and translated, so dragging never relayouts the body.
             height: fullPx,
             willChange: 'transform',
@@ -550,7 +555,7 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
               touchAction: 'none',
               // Rises over the drag strip as the sheet fills; reaches as far past
               // the foot so at full it still ends at the screen's bottom edge.
-              ...(floatingHeader ? { translate: `0 calc(var(--sheet-progress, 0) * -${SHEET_FADE_PX}px)`, marginBottom: -SHEET_FADE_PX } : {})
+              ...(floatingHeader ? { translate: `0 calc(var(--sheet-progress, 0) * -${SHEET_FADE_PX}px)`, willChange: 'translate', marginBottom: -SHEET_FADE_PX } : {})
             }}
           >
             {pageMode
@@ -560,6 +565,8 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
                     style={{
                       // Translated, not collapsed, so the rise never reflows: at peek the title sits above the body's top.
                       'translate': '0 calc((var(--sheet-progress, 0) - 1) * var(--page-title-h, 0px))',
+                      // Its own layer, or every frame repaints the whole body to move it.
+                      'willChange': 'translate',
                       '--station-sticky-top': `${PAGE_BAR_PX}px`
                     } as React.CSSProperties}
                   >

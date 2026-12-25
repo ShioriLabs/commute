@@ -15,6 +15,7 @@ import { secondsSinceLocalMidnight, serviceDay } from 'utils/fare'
 import { doc, pathParam, queryParam } from 'schemas/describe'
 import { FareResultSchema, type FareResult } from '@commute/schemas'
 import { memoize } from 'utils/memo'
+import { withCutiBersama } from 'utils/service-days'
 import { plannerHeadways } from 'utils/observedHeadways'
 import { observedHeadwaysEnabled } from 'utils/observedFlag'
 import { DEFAULT_HEADWAY_S, expectedWaitS } from 'utils/tjWaits'
@@ -76,7 +77,7 @@ export function routerFromInputs({ edges, transfers }: Pick<LoadGraphInput, 'edg
       stationIds: pattern.stations,
       trips: pattern.trips.map(trip => ({
         id: trip.t,
-        dayMask: trip.d,
+        dayMask: withCutiBersama(trip.d, pattern.stations[0]!.split('-')[0]!),
         // Where the train is signed. A line code is not a service — from Cakung
         // line C runs trains to Kampung Bandan, to Angke and out to Cikarang —
         // and this is the only thing that tells two of its departures apart.

@@ -32,6 +32,8 @@ export interface SurchargedTransfer {
 
 export interface FareSummary {
   segments: FareSegment[]
+  /** Index-aligned with the legs: the segment each ride is paid in, null on walks. */
+  legSegments: (number | null)[]
   surchargedTransfers: SurchargedTransfer[]
   totalFare: number | null
   totalDistanceM: number
@@ -81,6 +83,7 @@ function applyJakLingkoCap(segments: FareSegment[], rawTotal: number, context: F
 
 export function summarizeFares(legs: RouteLeg[], context: FareContext): FareSummary {
   const runs: RideLeg[][] = []
+  const legSegments: (number | null)[] = []
   const surchargedTransfers: SurchargedTransfer[] = []
   let transferCount = 0
   let previousWasRide = false
@@ -88,6 +91,7 @@ export function summarizeFares(legs: RouteLeg[], context: FareContext): FareSumm
     const leg = legs[i]!
     if (leg.type === 'TRANSFER') {
       transferCount++
+      legSegments.push(null)
       if (!leg.noTap) previousWasRide = false
       const surcharge = calculateTransferFare(leg.fromStationId, leg.toStationId, context, {
         prev: legs[i - 1],
@@ -112,6 +116,7 @@ export function summarizeFares(legs: RouteLeg[], context: FareContext): FareSumm
     } else {
       runs.push([leg])
     }
+    legSegments.push(runs.length - 1)
     previousWasRide = true
   }
 
@@ -144,6 +149,7 @@ export function summarizeFares(legs: RouteLeg[], context: FareContext): FareSumm
   const totalFare = rawTotal === null ? null : applyJakLingkoCap(segments, rawTotal, context)
   return {
     segments,
+    legSegments,
     surchargedTransfers,
     totalFare,
     totalDistanceM: legs.reduce((sum, leg) => sum + leg.distanceM, 0),

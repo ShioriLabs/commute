@@ -29,7 +29,7 @@ export default function NotFound() {
 
   return (
     <main
-      className="min-h-dvh flex flex-col items-center justify-center px-8 py-6 bg-[#FFF8F8] text-center"
+      className="min-h-dvh flex flex-col items-center justify-center px-8 py-6 bg-canvas text-center"
       aria-live="polite"
     >
       {/* max-h caps the art on short viewports (landscape phones) so the
