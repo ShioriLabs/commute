@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { useReducedMotion } from '~/hooks/reduced-motion'
-import { BoxGhost } from '~/lib/box-morph'
+import { BoxGhost, CHIP_TIMING, SEARCH_TIMING, type MorphOrigin } from '~/lib/box-morph'
 import type { BottomSheetProps } from './bottom-sheet'
 import { useDeckSlot } from './pane-stack/context'
 import { deckGeometry, deckZ } from './pane-stack/model'
@@ -37,11 +37,9 @@ const colourMask = (progress: number) => {
 const WHITE_MASK = `linear-gradient(to right, black ${WHITE_EDGE[0]}px, transparent ${WHITE_EDGE[1]}px)`
 // Slide duration, ms. Longer than a sheet snap because the travel is longer.
 const DURATION = 250
-// Opening out of a control (openFrom): the box's travel, and when the rest of the card fades in around it.
-const MORPH_MS = 240
-const MORPH_CONTENT_DELAY_MS = 60
-const MORPH_CONTENT_MS = 160
-const MORPH_OUT_MS = 100
+// Unrolling from the route chip, the header arrives after the box sets off.
+const UNROLL_HEADER_DELAY_MS = 60
+const timingOf = (origin?: MorphOrigin) => origin?.reveal === 'unroll' ? CHIP_TIMING : SEARCH_TIMING
 // Over the card and its floating header.
 const GHOST_Z = 'calc(var(--z-index-detail-surface) + 3)'
 
@@ -136,6 +134,8 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
     closingRef.current = false
     hasOpenedRef.current = true
     setScrolled(false)
+    // Already fading in with the box (the morph's layout effect ran first).
+    if (ghostRef.current && timingOf(openFromRef.current) === SEARCH_TIMING) return
     setVisible(false)
     // Two frames, not one: effects run before paint, so a single rAF would
     // apply the open styles in the same frame that first painted the closed
@@ -161,13 +161,13 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
     if (!ghost) {
       const twin = body.querySelector<HTMLElement>('[data-open-twin]')
       if (!twin) return false
-      ghost = new BoxGhost(source.end, source.surface, GHOST_Z)
+      ghost = new BoxGhost(source.end, source.surface, timingOf(origin), GHOST_Z)
       // Already landed: stands on the twin from the first frame, then travels back.
-      void ghost.open({ rect: twin.getBoundingClientRect(), el: twin }, 0)
+      void ghost.open({ rect: twin.getBoundingClientRect(), el: twin }, true)
       ghostRef.current = ghost
     }
     setMorphPhase('closing')
-    void ghost.back(source.end.rect, MORPH_MS).then((landed) => {
+    void ghost.back(source.end.rect).then((landed) => {
       if (!landed) return
       hasOpenedRef.current = false
       // The ghost goes in the commit that unmounts the card and shows the control again.
@@ -214,10 +214,12 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
       card.style.transition = 'none'
       card.style.transform = 'none'
       const at = twin.getBoundingClientRect()
-      const ghost = new BoxGhost(source.end, source.surface, GHOST_Z)
+      const ghost = new BoxGhost(source.end, source.surface, timingOf(openFromRef.current), GHOST_Z)
       ghostRef.current = ghost
       setUnroll(openFromRef.current?.reveal === 'unroll')
       setMorphPhase('opening')
+      // The measuring above flushed the hidden styles, so this transitions without waiting for a paint.
+      if (timingOf(openFromRef.current) === SEARCH_TIMING) setVisible(true)
       // Fields can still settle after mount (their marks render): the ghost follows.
       const follow = new ResizeObserver(() => {
         // Aimed where the card lands, wherever its top is this frame.
@@ -226,7 +228,7 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
       })
       follow.observe(twin)
       followRef.current = follow
-      void ghost.open({ rect: new DOMRect(at.x, at.y + dy, at.width, at.height), el: twin }, MORPH_MS).then((landed) => {
+      void ghost.open({ rect: new DOMRect(at.x, at.y + dy, at.width, at.height), el: twin }).then((landed) => {
         follow.disconnect()
         if (landed) setMorphPhase(phase => (phase === 'opening' ? null : phase))
       })
@@ -314,8 +316,7 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
           )}
           style={{
             zIndex: `calc(var(--z-index-detail-surface) + ${deckZ(slot.above)})`,
-            // Opening out of a control, the header arrives with the rest of the card, after the box sets off.
-            transitionDelay: morphPhase && morphPhase !== 'closing' ? `${MORPH_CONTENT_DELAY_MS}ms` : undefined
+            transitionDelay: morphPhase === 'opening' && unroll ? `${UNROLL_HEADER_DELAY_MS}ms` : undefined
           }}
           inert={slot.above > 0}
         >
@@ -381,9 +382,9 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
               // Opaque at once: the content's own unroll is the entrance (and the exit).
               ? undefined
               : morphPhase === 'closing'
-                ? `opacity ${MORPH_OUT_MS}ms linear`
+                ? `opacity ${SEARCH_TIMING.out.duration}ms ${SEARCH_TIMING.out.easing}`
                 : morphPhase
-                  ? `opacity ${MORPH_CONTENT_MS}ms linear ${MORPH_CONTENT_DELAY_MS}ms`
+                  ? `opacity ${SEARCH_TIMING.in.duration}ms ${SEARCH_TIMING.in.easing}`
                   : `transform ${duration}ms cubic-bezier(0.32, 0.72, 0, 1), opacity ${duration}ms ease-out, top 240ms var(--ease-ios-spring)`,
           willChange: 'transform'
         }}

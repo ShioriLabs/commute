@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { getTintFromColor } from 'utils/colors'
 import { rankSearchables } from './rank-searchables'
@@ -25,6 +25,8 @@ import FoldedPairNames from '~/components/fare-sheet/folded-pair-names'
 import { LINE_COLOR_FALLBACK } from '~/components/transit-geometry'
 import RouteSelector, { type RouteEnd } from './route-selector'
 import { usePane } from '~/components/desktop-pane'
+import { useReducedMotion } from '~/hooks/reduced-motion'
+import { SwapBoxMorph } from '~/lib/swap-box-morph'
 
 // Resolves mixed station/hub entries against the prebuilt index (already
 // fetched by the parent, so SWR serves this from cache), preserving the given
@@ -183,7 +185,7 @@ function HistoryList({
   const picking = pickableIds !== null
 
   return (
-    <article className="mt-6 max-w-3xl mx-auto">
+    <article data-swap-anchor className="mt-6 max-w-3xl mx-auto">
       <SectionHeading title="Terakhir Dicari">
         <button type="button" onClick={onClear} className="text-sm font-bold text-brand cursor-pointer">
           Hapus
@@ -391,6 +393,18 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
 
   const searchInputRef = useRef<HTMLInputElement>(null)
   const scrollRef = useRef<HTMLElement>(null)
+  const [boxMorph] = useState(() => new SwapBoxMorph())
+  const reducedMotion = useReducedMotion()
+  // Called right before whatever swaps the search bar and the Dari/Ke card.
+  const captureBox = useCallback(() => {
+    if (scrollRef.current) boxMorph.capture(scrollRef.current)
+  }, [boxMorph])
+  const reducedMotionRef = useRef(reducedMotion)
+  reducedMotionRef.current = reducedMotion
+  useLayoutEffect(() => {
+    if (scrollRef.current) boxMorph.play(scrollRef.current, reducedMotionRef.current)
+  }, [boxMorph, routeMode])
+  useEffect(() => () => boxMorph.stop(), [boxMorph])
   const { line: lookupLine } = useLines()
   // The folded card's arrow: the answer's first ridden line, as FarePanel's folded box.
   const accent = useMemo(() => {
@@ -499,9 +513,10 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
     const { stationId, end } = e.currentTarget.dataset
     if (!stationId || (end !== 'origin' && end !== 'destination')) return
     haptic()
+    captureBox()
     setOtwOpenId(null)
     fillEnd(stationId, end)
-  }, [fillEnd])
+  }, [fillEnd, captureBox])
 
   const handlePick = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
     const { stationId } = e.currentTarget.dataset
@@ -515,25 +530,28 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
     const to = resolveStationId(pickableStations, recent.to)
     if (!from || !to) return
     haptic()
+    captureBox()
     setPair(from, to)
     setOtwOpenId(null)
     setRoute({ armed: null })
     setSearchQuery('')
-  }, [pickableStations, setPair])
+  }, [pickableStations, setPair, captureBox])
 
   // Carries whatever was typed into Dari: the rider may have been looking for
   // the station they are starting from.
   const handleStartRoute = useCallback(() => {
     haptic()
+    captureBox()
     setOtwOpenId(null)
     setRoute({ armed: 'origin' })
-  }, [])
+  }, [captureBox])
 
   const handleExitRoute = useCallback(() => {
+    captureBox()
     resetPair()
     setRoute(null)
     setSearchQuery('')
-  }, [resetPair])
+  }, [resetPair, captureBox])
 
   const handleArm = useCallback((end: RouteEnd) => {
     setRoute({ armed: end })
@@ -559,6 +577,7 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
           header at the same level loses to them on paint order. */}
       <div
         data-od-host
+        data-swap-host
         className={clsx('px-4 pb-4 sticky top-0 z-2 max-w-3xl mx-auto', inPane ? 'pt-6' : 'pt-8', showAnswer ? 'pointer-events-none' : HEADER_BACKDROP)}
       >
         {/* Folding, the card keeps its layout height; the white stops where it visibly ends. */}
@@ -577,7 +596,7 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
                 { closeButton }
               </div>
             )}
-        <div className={clsx(!inPane && 'mt-4')}>
+        <div data-swap-stage className={clsx('relative', !inPane && 'mt-4')}>
           {routeMode
             ? (
                 <RouteSelector
@@ -603,6 +622,7 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
                     <MagnifyingGlassIcon weight="bold" className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500 pointer-events-none" />
                     <input
                       id="search-input"
+                      data-swap-box
                       className={clsx(
                         'w-full ps-11 py-2.5 rounded-full bg-stone-100/80 border-2 border-stone-200/40 focus:outline-stone-300/60',
                         searchQuery.length > 0 ? 'pe-11' : 'pe-4'
@@ -647,7 +667,7 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
       {showAnswer
         ? (
             // The sticky header's padding already spaces the answer from the card.
-            <div className="px-4 pb-4 max-w-3xl mx-auto *:first:mt-0">
+            <div data-swap-below className="px-4 pb-4 max-w-3xl mx-auto *:first:mt-0">
               <FarePanel
                 query={fareQuery}
                 fields={false}
@@ -675,7 +695,7 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
           )
         : (
             // Same as the answer: the sticky header's padding spaces the first section.
-            <div className="*:first:mt-0">
+            <div data-swap-below className="*:first:mt-0">
               {idle && railsMounted
                 ? (
                     <>

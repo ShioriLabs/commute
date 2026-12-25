@@ -51,7 +51,7 @@ export default function RouteSelector({ collapse, ...props }: Props) {
 
 function Card({ origin, destination, armed, query, onQueryChange, onArm, onCancel, onSwap, onClose, footer, morph = false }: Omit<Props, 'collapse'> & { morph?: boolean }) {
   return (
-    <div data-od-card={morph ? '' : undefined} className={clsx('text-halo flex flex-col rounded-xl border-2 divide-y-2 divide-stone-200/60 overflow-hidden', morph ? 'border-transparent' : 'border-stone-200/40')}>
+    <div data-od-card={morph ? '' : undefined} data-swap-box={morph ? undefined : ''} className={clsx('text-halo flex flex-col rounded-xl border-2 divide-y-2 divide-stone-200/60 overflow-hidden', morph ? 'border-transparent' : 'border-stone-200/40')}>
       <div data-od-rows className="relative flex flex-col divide-y divide-stone-200/60">
         <StationField
           label="Dari"
@@ -189,6 +189,7 @@ function Collapsible({ collapse, ...props }: Omit<Props, 'collapse' | 'origin' |
     <div
       ref={rootRef}
       data-od-collapsible
+      data-swap-box
       data-flip-root
       className="relative pointer-events-auto"
       style={{ clipPath: 'inset(0 0 calc(var(--od-p, 0) * var(--od-delta, 0px)) 0 round 12px)' }}
