@@ -459,13 +459,6 @@ describe('requests the worker must not touch', () => {
     ).toBe(false)
   })
 
-  it('ignores the opaque Google Fonts stylesheet', () => {
-    const dispatch = harness.dispatchFetch(
-      createRequest('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans')
-    )
-    expect(dispatch.respondWithCalled).toBe(false)
-  })
-
   it('ignores unrelated cross-origin requests', () => {
     expect(
       harness.dispatchFetch(createRequest('https://example.com/tracker.js')).respondWithCalled
@@ -518,15 +511,15 @@ describe('requests the worker must not touch', () => {
     expect(await response.text()).toBe('cached art')
   })
 
-  it('still caches Google Fonts woff2 files', async () => {
-    const fontUrl = 'https://fonts.gstatic.com/s/plusjakartasans/v8/abc.woff2'
+  it('caches the bundled font for offline', async () => {
+    const fontUrl = '/assets/plus-jakarta-sans-latin-abc12345.woff2'
     harness.route(fontUrl, () => new Response('font', { headers: { 'content-type': 'font/woff2' } }))
 
     const dispatch = harness.dispatchFetch(createRequest(fontUrl, { destination: 'font' }))
     await expectResponse(dispatch)
     await dispatch.drain()
 
-    expect(await harness.cached('commute-assets-v1')).toEqual([fontUrl])
+    expect(await harness.cached('commute-assets-v1')).toEqual([`${ORIGIN}${fontUrl}`])
   })
 })
 
