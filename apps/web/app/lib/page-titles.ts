@@ -51,7 +51,7 @@ export const HOME_PAGE_DESCRIPTION = 'Cek jadwal kereta, tarif, dan peta integra
 
 /** /fare before a pair is picked. */
 export const FARE_PAGE_TITLE = `Cek Tarif KRL, MRT, LRT & TransJakarta${SUFFIX}`
-export const FARE_PAGE_DESCRIPTION = 'Cek tarif KRL Commuter Line, MRT, LRT, dan TransJakarta se-Jabodetabek kagak pake ribet, biar pas tap out gak ada drama saldo kurang'
+export const FARE_PAGE_DESCRIPTION = 'Cek tarif KRL Commuter Line, MRT, LRT, dan TransJakarta se-Jabodetabek kagak pake ribet, biar pas tap out kagak pake drama saldo kurang'
 
 export const MAP_PAGE_TITLE = `Peta Integrasi KRL, MRT & LRT Jabodetabek${SUFFIX}`
 export const MAP_PAGE_DESCRIPTION = 'Cek peta integrasi KRL, MRT, LRT, dan Transjakarta se-Jabodetabek, kagak pake ribet'
