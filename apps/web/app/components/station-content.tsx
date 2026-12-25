@@ -37,6 +37,7 @@ import { currentHourRange } from '~/components/density-badge/format'
 import ExitLink from '~/components/exit-link'
 import ExitBadge from '~/components/exit-badge'
 import StationExits from '~/components/station-exits'
+import { sectionTitle } from '~/components/section-title'
 import StationJumpBar, { type JumpSection } from '~/components/station-jump-bar'
 import StationActions from '~/components/station-actions'
 import { useSheetSnap } from '~/components/bottom-sheet'
@@ -67,7 +68,7 @@ const swrConfig = {
  * around ninety injured. Basarnas confirmed every one of the dead was a woman.
  * May their memories lives.
  */
-function BekasiTimurMemorial() {
+export function BekasiTimurMemorial() {
   return (
     <section className="mt-8 border-t border-slate-200 pt-6">
       <h2 className="font-semibold text-lg px-4">In Memoriam</h2>
@@ -224,7 +225,8 @@ export function useStationDensity(operator: string | null, code: string | null):
   return currentHourRange(density.data?.data, new Date())
 }
 
-const StationContent = memo(function StationContent({ operator, code, onSelectDeparture, onIsolateLine, dockedActions, densityInHeader, actionsElsewhere }: StationContentProps) {
+// Everything a station's page reads, for the stacked content and the desktop page (station-panes.tsx).
+export function useStationData(operator: string, code: string) {
   const unserved = getUnservedStation(operator, code)
   const retired = getRetiredStation(operator, code)
 
@@ -273,9 +275,212 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
   const transfers = useSWR<StandardResponse<Transfer[]>>(unserved ? null : transfersUrl, fetcher, swrConfig)
   const exits = useSWR<StandardResponse<StationExit[]>>(unserved ? null : exitsUrl, fetcher, swrConfig)
   const headway = useSWR<StandardResponse<HeadwayRow[]>>(unserved ? null : headwayUrl, fetcher, swrConfig)
-  const densityRange = useStationDensity(operator, code)
-  // Line keys on stations and transfers resolve through the dictionary.
+  return { unserved, retired, station, timetable, orderedLines, nextDayLine, transfers, exits, headway, usesHeadway, isBekasiTimur }
+}
+
+export function Facilities({ amenities, flush }: { amenities: Station['amenities'] | undefined, flush?: boolean }) {
+  const amenityGroups = groupAmenities(amenities ?? [])
+  return (
+    <>
+      <h2 className={sectionTitle(flush)}>Fasilitas</h2>
+      {amenityGroups.length
+        ? (
+          /* Icon over name, two columns to fit twice the list on screen.
+             Variants fold into one tile (Toilet + Aksesibel, Lift + its
+             areas; see utils/amenity-groups.ts). "Tersedia" is dropped,
+             since being listed already says so.
+
+             One bordered block rather than separate tiles: the 1px gap over
+             the container's colour draws the inner lines, and an odd count
+             gets a blank cell so the last row doesn't show a grey hole. */
+            <ul className={clsx('grid grid-cols-2 gap-px rounded-xl overflow-hidden border border-slate-200 bg-slate-200', flush ? 'mt-2' : 'mt-4')}>
+              {amenityGroups.map(group => (
+              /* min-h: a cell with one line of description, measured
+                 (110px), so a row of bare names doesn't sit squatter than
+                 its neighbours and the grid keeps an even rhythm. */
+                <li key={group.key} className="flex flex-col gap-2 p-4 min-h-[6.875rem] bg-paper">
+                  {AMENITY_ICONS[group.iconType]}
+                  <span className="flex flex-col gap-0.5">
+                    <span className="font-bold leading-tight">{group.name}</span>
+                    {/* Each variant as key over value: its label in the
+                      heavier weight (with the wheelchair mark when
+                      accessible), its own qualifier under it. Separate
+                      lines, so a long qualifier wraps on its own instead
+                      of breaking up the label. The plain variant has no
+                      label, so only its qualifier shows, if any. */}
+                    {group.variants.map((variant, index) => (variant.label || variant.text
+                      ? (
+                          <span key={index} className="flex flex-col text-sm mt-1 first:mt-0.5">
+                            {variant.label
+                              ? (
+                                  <span className="font-semibold text-slate-700">
+                                    {variant.accessible
+                                      ? <WheelchairIcon weight="bold" className="inline w-3.5 h-3.5 me-1 align-[-2px] text-blue-700" aria-hidden />
+                                      : null}
+                                    {variant.label}
+                                  </span>
+                                )
+                              : null}
+                            {variant.text ? <span className="text-slate-600">{variant.text}</span> : null}
+                          </span>
+                        )
+                      : null))}
+                  </span>
+                </li>
+              ))}
+              {amenityGroups.length % 2 === 1
+                ? <li aria-hidden className="bg-paper" />
+                : null}
+            </ul>
+          )
+        : (
+            <p className={clsx('text-gray-600', flush ? 'mt-2' : 'mt-4 px-4')}>Tidak ada data fasilitas untuk stasiun ini</p>
+          )}
+    </>
+  )
+}
+
+export function GoogleMapsLink({ station, className }: { station: Station | undefined, className?: string }) {
+  if (!station?.latitude || !station.longitude) return null
+  return (
+    <section className={className}>
+      <a
+        href={`https://maps.google.com/maps?q=${station.latitude},${station.longitude}(${encodeURIComponent(station.name)})`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex flex-row gap-2 justify-center bg-slate-200 text-brand font-bold p-4 rounded-xl text-center w-full text-sm"
+      >
+        Buka di Google Maps
+        <ArrowSquareOutIcon className="w-5 h-5" weight="bold" aria-label="Link eksternal, akan membuka Google Maps" />
+      </a>
+    </section>
+  )
+}
+
+export function Integration({ transfers, flush }: { transfers: Transfer[], flush?: boolean }) {
+  // Line keys on transfers resolve through the dictionary.
   const { lines: resolveLines } = useLines()
+  return (
+    <>
+      <h2 className={sectionTitle(flush)}>Integrasi</h2>
+      <ul className={clsx('flex flex-col gap-4', flush ? 'mt-2' : 'mt-4')}>
+        {transfers.map(transfer => (
+          <li key={transfer.id} className={clsx('flex flex-col', !flush && 'px-4')}>
+            <div className={clsx('flex', flush ? 'flex-row flex-wrap items-center gap-x-2' : 'flex-col')}>
+              <span className={clsx('font-semibold flex items-start justify-between gap-3', flush && 'w-full')}>
+                <span className="min-w-0">{transfer.toStation.name}</span>
+                <span className="text-gray-600 flex flex-row items-center h-lh shrink-0">
+                  <PersonSimpleWalkIcon weight="bold" className="w-4 h-4" aria-label="Jarak transit" />
+                  &nbsp;
+                  {transfer.distanceM}
+                  m
+                </span>
+              </span>
+              <span className={clsx('font-semibold text-gray-600 flex items-center', flush && 'text-sm')}>
+                {/* INTERNAL transfers carry an operator code; EXTERNAL ones
+                    only a free-text operator name. */}
+                {transfer.dataType === 'INTERNAL'
+                  ? OPERATORS[transfer.toStation.operator]?.name ?? transfer.toStation.operator
+                  : transfer.toStation.operatorName}
+              </span>
+              {transfer.dataType === 'INTERNAL' && (() => {
+                const transferOperator = transfer.toStation.operator
+                // TJ has no line-detail (topology) pages yet, so render its
+                // roundels non-clickable rather than linking to a 404.
+                const linkable = transferOperator !== 'TJ'
+                return (
+                  <ul className="flex gap-2 items-center">
+                    {sortLinesForDisplay(resolveLines(transfer.toStation.lines), transferOperator).map(line => (
+                      <li key={line.lineCode}>
+                        {linkable
+                          ? (
+                              <ExitLink
+                                to={`/lines/${transferOperator}/${line.lineCode}`}
+                                className="block"
+                                aria-label={`Lihat rute ${line.name}`}
+                              >
+                                <LineRoundel size="SM" code={line.lineCode} color={line.colorCode} operator={transferOperator} />
+                              </ExitLink>
+                            )
+                          : (
+                              <>
+                                <LineRoundel size="SM" code={line.lineCode} color={line.colorCode} operator={transferOperator} />
+                                <span className="sr-only">{line.name}</span>
+                              </>
+                            )}
+                      </li>
+                    ))}
+                  </ul>
+                )
+              })()}
+            </div>
+            {transfer.fromExit || (transfer.dataType === 'INTERNAL' && transfer.toExit)
+              ? (
+                  <p className={clsx('text-gray-600 mt-1', flush && 'text-sm')}>
+                    {transfer.fromExit
+                      ? (
+                          <>
+                            {'Keluar lewat pintu '}
+                            <ExitBadge code={transfer.fromExit.ref} className="align-middle" />
+                          </>
+                        )
+                      : null}
+                    {transfer.dataType === 'INTERNAL' && transfer.toExit
+                      ? (
+                          <>
+                            {transfer.fromExit ? ', lalu masuk lewat pintu ' : 'Masuk lewat pintu '}
+                            <ExitBadge code={transfer.toExit.ref} className="align-middle" />
+                          </>
+                        )
+                      : null}
+                  </p>
+                )
+              : null}
+            {transfer.notes
+              ? (
+                  <p className={clsx('text-gray-600 mt-1', flush && 'text-sm')}>{transfer.notes}</p>
+                )
+              : null}
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+export function RetiredNotice({ retired }: { retired: ReturnType<typeof getRetiredStation> }) {
+  if (!retired) return null
+  return (
+    <div className="text-amber-950 bg-amber-100 flex flex-col gap-2 rounded-xl p-4 mb-4">
+      <div className="flex flex-row gap-2 font-semibold">
+        <WarningIcon weight="duotone" className="w-6 h-6 shrink-0" />
+        <span>{retired.message}</span>
+      </div>
+      {retired.redirect && (
+        <Link
+          to={retired.redirect.to}
+          className="font-bold underline underline-offset-2 self-start ml-8"
+        >
+          {retired.redirect.label}
+        </Link>
+      )}
+    </div>
+  )
+}
+
+export function OfflineNotice() {
+  return (
+    <div className="text-amber-950 bg-amber-100 flex flex-row gap-2 rounded-xl p-4 font-semibold mb-4">
+      <WarningIcon weight="duotone" className="w-6 h-6" />
+      Kamu sedang offline, data mungkin tidak up-to-date
+    </div>
+  )
+}
+
+const StationContent = memo(function StationContent({ operator, code, onSelectDeparture, onIsolateLine, dockedActions, densityInHeader, actionsElsewhere }: StationContentProps) {
+  const { unserved, retired, station, timetable, orderedLines, nextDayLine, transfers, exits, headway, usesHeadway, isBekasiTimur } = useStationData(operator, code)
+  const timetableData = timetable.data?.data
+  const densityRange = useStationDensity(operator, code)
   const networkStatus = useNetworkStatus()
   // The reference sections the jump bar scrolls to. Refs rather than ids: a
   // pane stack can mount two of these at once.
@@ -331,8 +536,6 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
     )
   }
 
-  const amenityGroups = groupAmenities(station.data?.data?.amenities ?? [])
-
   // Only the sections that render: exits and transfers are absent at most
   // stations, and a chip that scrolls nowhere is worse than none.
   const jumpSections: JumpSection[] = [
@@ -350,32 +553,12 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
         * offline banner, which is the established "this page needs a caveat"
         * shape here.
         */}
-      {retired && (
-        <div className="text-amber-950 bg-amber-100 flex flex-col gap-2 rounded-xl p-4 mb-4">
-          <div className="flex flex-row gap-2 font-semibold">
-            <WarningIcon weight="duotone" className="w-6 h-6 shrink-0" />
-            <span>{retired.message}</span>
-          </div>
-          {retired.redirect && (
-            <Link
-              to={retired.redirect.to}
-              className="font-bold underline underline-offset-2 self-start ml-8"
-            >
-              {retired.redirect.label}
-            </Link>
-          )}
-        </div>
-      )}
+      <RetiredNotice retired={retired} />
       {(() => {
         if (timetableData?.length) {
           return (
             <>
-              {networkStatus === 'OFFLINE' && (
-                <div className="text-amber-950 bg-amber-100 flex flex-row gap-2 rounded-xl p-4 font-semibold mb-4">
-                  <WarningIcon weight="duotone" className="w-6 h-6" />
-                  Kamu sedang offline, data mungkin tidak up-to-date
-                </div>
-              )}
+              {networkStatus === 'OFFLINE' && <OfflineNotice />}
               {/* Docked on the phone map and on the station page, the badge
                   lives under the station's name in the header instead. */}
               {dockedActions || densityInHeader ? null : <DensityBadge range={densityRange} />}
@@ -420,60 +603,7 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
           4-unit gap as heading to grid below. Without a bar it keeps the
           ordinary section spacing. */}
       <section ref={facilitiesRef} className={clsx(jumpSections.length < 2 ? 'mt-8' : 'mt-2', JUMP_TARGET)}>
-        <h2 className="font-semibold text-lg px-4">Fasilitas</h2>
-        {amenityGroups.length
-          ? (
-              /* Icon over name, two columns to fit twice the list on screen.
-                 Variants fold into one tile (Toilet + Aksesibel, Lift + its
-                 areas; see utils/amenity-groups.ts). "Tersedia" is dropped,
-                 since being listed already says so.
-
-                 One bordered block rather than separate tiles: the 1px gap over
-                 the container's colour draws the inner lines, and an odd count
-                 gets a blank cell so the last row doesn't show a grey hole. */
-              <ul className="grid grid-cols-2 gap-px mt-4 rounded-xl overflow-hidden border border-slate-200 bg-slate-200">
-                {amenityGroups.map(group => (
-                  /* min-h: a cell with one line of description, measured
-                     (110px), so a row of bare names doesn't sit squatter than
-                     its neighbours and the grid keeps an even rhythm. */
-                  <li key={group.key} className="flex flex-col gap-2 p-4 min-h-[6.875rem] bg-paper">
-                    {AMENITY_ICONS[group.iconType]}
-                    <span className="flex flex-col gap-0.5">
-                      <span className="font-bold leading-tight">{group.name}</span>
-                      {/* Each variant as key over value: its label in the
-                          heavier weight (with the wheelchair mark when
-                          accessible), its own qualifier under it. Separate
-                          lines, so a long qualifier wraps on its own instead
-                          of breaking up the label. The plain variant has no
-                          label, so only its qualifier shows, if any. */}
-                      {group.variants.map((variant, index) => (variant.label || variant.text
-                        ? (
-                            <span key={index} className="flex flex-col text-sm mt-1 first:mt-0.5">
-                              {variant.label
-                                ? (
-                                    <span className="font-semibold text-slate-700">
-                                      {variant.accessible
-                                        ? <WheelchairIcon weight="bold" className="inline w-3.5 h-3.5 me-1 align-[-2px] text-blue-700" aria-hidden />
-                                        : null}
-                                      {variant.label}
-                                    </span>
-                                  )
-                                : null}
-                              {variant.text ? <span className="text-slate-600">{variant.text}</span> : null}
-                            </span>
-                          )
-                        : null))}
-                    </span>
-                  </li>
-                ))}
-                {amenityGroups.length % 2 === 1
-                  ? <li aria-hidden className="bg-paper" />
-                  : null}
-              </ul>
-            )
-          : (
-              <p className="mt-4 px-4 text-gray-600">Tidak ada data fasilitas untuk stasiun ini</p>
-            )}
+        <Facilities amenities={station.data?.data?.amenities} />
       </section>
       {/* The wrapper is the jump target, but StationExits' own section carries
           mt-8 inside it, so it lands 2rem shorter to put that heading where
@@ -483,106 +613,11 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
       </div>
       {/* Outside the timetable branch on purpose: TJ stops have no timetable
           but still deserve a way to the physical halte. */}
-      {station.data?.data?.latitude && station.data.data.longitude
-        ? (
-            <section className="mt-8">
-              <a
-                href={`https://maps.google.com/maps?q=${station.data.data.latitude},${station.data.data.longitude}(${encodeURIComponent(station.data.data.name)})`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex flex-row gap-2 justify-center bg-slate-200 text-brand font-bold p-4 rounded-xl text-center w-full text-sm"
-              >
-                Buka di Google Maps
-                <ArrowSquareOutIcon className="w-5 h-5" weight="bold" aria-label="Link eksternal, akan membuka Google Maps" />
-              </a>
-            </section>
-          )
-        : null}
+      <GoogleMapsLink station={station.data?.data} className="mt-8" />
       {transfers.data?.data?.length
         ? (
             <section ref={integrationRef} className={clsx('mt-8', JUMP_TARGET)}>
-              <h2 className="font-semibold text-lg px-4">Integrasi</h2>
-              <ul className="flex flex-col gap-4 mt-4">
-                {transfers.data.data.map(transfer => (
-                  <li key={transfer.id} className="flex flex-col px-4">
-                    <div className="flex flex-col">
-                      <span className="font-semibold flex items-start justify-between gap-3">
-                        <span className="min-w-0">{transfer.toStation.name}</span>
-                        <span className="text-gray-600 flex flex-row items-center h-lh shrink-0">
-                          <PersonSimpleWalkIcon weight="bold" className="w-4 h-4" aria-label="Jarak transit" />
-                          &nbsp;
-                          {transfer.distanceM}
-                          m
-                        </span>
-                      </span>
-                      <span className="font-semibold text-gray-600 flex items-center">
-                        {/* INTERNAL transfers carry an operator code; EXTERNAL ones
-                            only a free-text operator name. */}
-                        {transfer.dataType === 'INTERNAL'
-                          ? OPERATORS[transfer.toStation.operator]?.name ?? transfer.toStation.operator
-                          : transfer.toStation.operatorName}
-                      </span>
-                      {transfer.dataType === 'INTERNAL' && (() => {
-                        const transferOperator = transfer.toStation.operator
-                        // TJ has no line-detail (topology) pages yet, so render its
-                        // roundels non-clickable rather than linking to a 404.
-                        const linkable = transferOperator !== 'TJ'
-                        return (
-                          <ul className="flex gap-2 items-center">
-                            {sortLinesForDisplay(resolveLines(transfer.toStation.lines), transferOperator).map(line => (
-                              <li key={line.lineCode}>
-                                {linkable
-                                  ? (
-                                      <ExitLink
-                                        to={`/lines/${transferOperator}/${line.lineCode}`}
-                                        className="block"
-                                        aria-label={`Lihat rute ${line.name}`}
-                                      >
-                                        <LineRoundel size="SM" code={line.lineCode} color={line.colorCode} operator={transferOperator} />
-                                      </ExitLink>
-                                    )
-                                  : (
-                                      <>
-                                        <LineRoundel size="SM" code={line.lineCode} color={line.colorCode} operator={transferOperator} />
-                                        <span className="sr-only">{line.name}</span>
-                                      </>
-                                    )}
-                              </li>
-                            ))}
-                          </ul>
-                        )
-                      })()}
-                    </div>
-                    {transfer.fromExit || (transfer.dataType === 'INTERNAL' && transfer.toExit)
-                      ? (
-                          <p className="text-gray-600 mt-1">
-                            {transfer.fromExit
-                              ? (
-                                  <>
-                                    {'Keluar lewat pintu '}
-                                    <ExitBadge code={transfer.fromExit.ref} className="align-middle" />
-                                  </>
-                                )
-                              : null}
-                            {transfer.dataType === 'INTERNAL' && transfer.toExit
-                              ? (
-                                  <>
-                                    {transfer.fromExit ? ', lalu masuk lewat pintu ' : 'Masuk lewat pintu '}
-                                    <ExitBadge code={transfer.toExit.ref} className="align-middle" />
-                                  </>
-                                )
-                              : null}
-                          </p>
-                        )
-                      : null}
-                    {transfer.notes
-                      ? (
-                          <p className="text-gray-600 mt-1">{transfer.notes}</p>
-                        )
-                      : null}
-                  </li>
-                ))}
-              </ul>
+              <Integration transfers={transfers.data.data} />
             </section>
           )
         : null}

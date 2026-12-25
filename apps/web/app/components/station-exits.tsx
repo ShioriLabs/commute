@@ -3,6 +3,8 @@ import type { ExitSign, StationExit } from '@commute/schemas'
 import ExitBadge from '~/components/exit-badge'
 import PaneLink from '~/components/pane-stack/pane-link'
 import { useMemo } from 'react'
+import clsx from 'clsx'
+import { sectionTitle } from '~/components/section-title'
 import { groupExitSigns } from 'utils/exit-signs'
 import { Link } from 'react-router'
 
@@ -48,19 +50,23 @@ function Connection({ sign }: { sign: ExitSign }) {
  * the list is backfilled station by station, so an empty one is "not yet", and
  * a section saying so would only advertise the gap.
  */
-export default function StationExits({ exits }: { exits: StationExit[] | undefined }) {
+export default function StationExits({ exits, flush }: { exits: StationExit[] | undefined, flush?: boolean }) {
   const HAS_OSM_DATA = useMemo(() => exits?.some(exit => exit.source === 'OSM') ?? false, [exits])
 
   if (!exits?.length) return null
 
+  // Nothing recorded but the letter (all of MRT): those share one board.
+  const isBare = (exit: StationExit) => !exit.name && !exit.signs?.length
+  const bare = exits.filter(isBare)
+
   return (
-    <section className="mt-8">
-      <h2 className="font-semibold text-lg px-4">Pintu Keluar</h2>
+    <section className={flush ? undefined : 'mt-8'}>
+      <h2 className={sectionTitle(flush)}>Pintu Keluar</h2>
       {/* Each exit as its board is printed: yellow, dark text, the code up
           front. Then the lines grouped as a rider reads them (see
           utils/exit-signs.ts): streets, nearby places, connections. */}
-      <ul className="flex flex-col gap-3 mt-4">
-        {exits.map((exit) => {
+      <ul className={clsx('flex flex-col gap-3', flush ? 'mt-2' : 'mt-4')}>
+        {exits.filter(exit => !isBare(exit)).map((exit) => {
           const { streets, landmarks, connections } = groupExitSigns(exit.signs ?? [])
           return (
             <li key={exit.id} className="flex flex-col gap-2 p-4 rounded-xl bg-exit text-signage">
@@ -86,10 +92,18 @@ export default function StationExits({ exits }: { exits: StationExit[] | undefin
             </li>
           )
         })}
+        {bare.length > 0 && (
+          <li className="flex items-start gap-3 p-4 rounded-xl bg-exit text-signage">
+            <span className="font-bold">Pintu</span>
+            <ul className="flex flex-wrap gap-1.5">
+              {bare.map(exit => <li key={exit.id} className="flex items-center h-lh"><ExitBadge code={exit.ref} tone="inverse" /></li>)}
+            </ul>
+          </li>
+        )}
       </ul>
       {HAS_OSM_DATA
         ? (
-            <p className="px-4 font-semibold text-gray-600 text-sm mt-4">
+            <p className={clsx(!flush && 'px-4', 'font-semibold text-gray-600 text-sm mt-4')}>
               Sebagian atau semua data pintu keluar di atas bersumber dari OpenStreetMap
               <br />
               © OpenStreetMap contributors

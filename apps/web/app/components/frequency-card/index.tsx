@@ -119,11 +119,44 @@ function CorridorRows({ rows }: { rows: readonly HeadwayRow[] }) {
   )
 }
 
-interface Props {
-  rows: readonly HeadwayRow[]
+function CorridorBox({ groups }: { groups: readonly HeadwayRow[][] }) {
+  return (
+    <ul className="rounded-xl overflow-hidden shadow-lg">
+      {groups.map(group => <CorridorRows key={group[0]!.line} rows={group} />)}
+    </ul>
+  )
 }
 
-export default function FrequencyList({ rows }: Props) {
+interface Props {
+  rows: readonly HeadwayRow[]
+  // Two boxes side by side once the halte has enough corridors to fill them.
+  split?: boolean
+}
+
+// Fewest corridors worth two boxes.
+const SPLIT_FROM = 4
+
+// In order, so the corridors still read top to bottom; cut where the two sides come out closest in rows.
+function columnsOf(groups: HeadwayRow[][]): HeadwayRow[][][] {
+  if (groups.length < SPLIT_FROM) return [groups]
+  // A corridor's own row, plus one per direction under it.
+  const heights = groups.map(group => (group.length > 1 || group[0]!.boundFor ? 1 + group.length : 1))
+  const total = heights.reduce((sum, height) => sum + height, 0)
+  let cut = 1
+  let left = 0
+  let closest = Infinity
+  heights.slice(0, -1).forEach((height, index) => {
+    left += height
+    const gap = Math.abs(total - 2 * left)
+    if (gap < closest) {
+      closest = gap
+      cut = index + 1
+    }
+  })
+  return [groups.slice(0, cut), groups.slice(cut)]
+}
+
+export default function FrequencyList({ rows, split }: Props) {
   if (rows.length === 0) return null
 
   // A corridor's direction rows arrive adjacent and share a `line`.
@@ -136,9 +169,13 @@ export default function FrequencyList({ rows }: Props) {
 
   return (
     <section aria-label="Frekuensi kendaraan di halte ini">
-      <ul className="rounded-xl overflow-hidden shadow-lg">
-        {byLine.map(group => <CorridorRows key={group[0]!.line} rows={group} />)}
-      </ul>
+      {split
+        ? (
+            <div className="grid grid-cols-2 gap-4 items-start">
+              {columnsOf(byLine).map(column => <CorridorBox key={column[0]![0]!.line} groups={column} />)}
+            </div>
+          )
+        : <CorridorBox groups={byLine} />}
       <p className="mt-3 px-1 text-sm text-gray-600">
         Hanya perkiraan. Harap cek layar halte atau tanyakan pramusapa
       </p>

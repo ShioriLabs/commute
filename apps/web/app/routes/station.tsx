@@ -5,6 +5,8 @@ import DensityBadge from '~/components/density-badge'
 import PageHeader, { PAGE_BAR_PX } from '~/components/page-header'
 import { StationRoundels, useStationLines } from '~/components/station-roundels'
 import { stationPageDescription, stationPageTitle } from '~/lib/page-titles'
+import StationPanes from '~/components/station-panes'
+import { useIsDesktop } from '~/hooks/is-desktop'
 import { usePageClose } from '~/hooks/page-close'
 
 // A route-param title rather than a "loading" placeholder: the SPA shell's
@@ -38,9 +40,21 @@ export default function StationPage({ params }: Route.ComponentProps) {
 
   const lines = useStationLines(params.operator, params.code, header.lines)
 
+  const isDesktop = useIsDesktop()
+  const description = header.name && <meta name="description" content={stationPageDescription(params.operator, header.name)} />
+
+  if (isDesktop) {
+    return (
+      <main className="bg-ground w-full min-h-screen">
+        {description}
+        <StationPanes operator={params.operator} code={params.code} header={header} lines={lines} onClose={handleBackButton} />
+      </main>
+    )
+  }
+
   return (
     <main className="bg-ground w-full min-h-screen" style={{ '--station-sticky-top': `${PAGE_BAR_PX}px` } as React.CSSProperties}>
-      {header.name && <meta name="description" content={stationPageDescription(params.operator, header.name)} />}
+      {description}
       {/* data-nosnippet (in PageHeader): the line badges read as "ALin Soekarno-Hatta" in a snippet. */}
       <PageHeader
         tints={lines.map(line => line.colorCode)}
