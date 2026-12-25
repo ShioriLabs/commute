@@ -11,6 +11,7 @@ import BackTitlePage from '~/components/back-title-page'
 import { StationRoundels, useStationLines } from '~/components/station-roundels'
 import { splitSponsor } from 'utils/labels'
 import PageMain from '../../components/page-main'
+import { usePageClose } from '~/hooks/page-close'
 
 export function meta() {
   return [
@@ -168,6 +169,7 @@ function SavedRouteItem({ route, ...props }: ItemProps & { route: SavedRoute }) 
 }
 
 export default function SavedStationsSettingsPage() {
+  const handleBack = usePageClose('/settings')
   const [stations, setStations] = useState<SavedStationObject[]>([])
   const [isReady, setIsReady] = useState(false)
   const [isDirty, setIsDirty] = useState(false)
@@ -209,7 +211,7 @@ export default function SavedStationsSettingsPage() {
 
   return (
     <PageMain className="bg-ground w-full min-h-screen pb-8">
-      <BackTitlePage title="Disimpan" onBack={() => history.back()}>
+      <BackTitlePage title="Disimpan" onBack={handleBack}>
         <div className="max-w-3xl mx-auto">
           {!isReady
             ? (

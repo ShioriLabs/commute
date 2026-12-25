@@ -4,6 +4,7 @@ import CommuteLogotype from 'public/img/logotype.svg'
 import { useInstall } from '~/contexts/installable'
 import BackTitlePage from '~/components/back-title-page'
 import PageMain from '../../../components/page-main'
+import { usePageClose } from '~/hooks/page-close'
 
 export function meta() {
   return [
@@ -14,6 +15,7 @@ export function meta() {
 declare const __APP_VERSION__: string
 
 export default function InstallationSettingsPage() {
+  const handleBack = usePageClose('/settings')
   const { isInstallable, promptInstall, showIOSInstructions, isStandalone } = useInstall()
 
   const handleInstallBannerButton = async () => {
@@ -25,7 +27,7 @@ export default function InstallationSettingsPage() {
 
   return (
     <PageMain className="bg-ground w-full min-h-screen pb-8">
-      <BackTitlePage title="Instalasi" onBack={() => history.back()}>
+      <BackTitlePage title="Instalasi" onBack={handleBack}>
         <div className="mt-4 max-w-3xl mx-auto bg-ground px-8">
           <img src={CommuteLogotype} className="h-12" alt="Commute" />
           <span className="block mt-4 font-mono text-slate-600">

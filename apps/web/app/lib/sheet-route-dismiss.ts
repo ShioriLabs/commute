@@ -1,10 +1,9 @@
-// Where a standalone sheet route (`/fare`, `/settings`) should go when it closes.
+// Where the standalone `/fare` route should go when it closes.
 //
-// These routes are reachable two ways, and the right dismissal differs:
+// It is reachable two ways, and the right dismissal differs:
 //
-//   1. Opened as a sheet from the home rail. sheet-button.tsx swaps the URL in
-//      with pushState while the sheet animates open, so there IS history to go
-//      back to and going home is correct.
+//   1. Opened from inside the app (a saved route, a station's Dari Sini), so
+//      there IS history to go back to.
 //   2. Loaded directly — a deep link, a bookmark, a shared `/fare?from=&to=`,
 //      or an <iframe src>. There is no history entry behind it. `/fare` is a
 //      canonical URL, not a modal over `/`, so redirecting home throws away the

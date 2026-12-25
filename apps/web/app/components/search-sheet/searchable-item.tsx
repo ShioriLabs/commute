@@ -124,7 +124,7 @@ export default memo(function SearchableItem({
                 to={searchable.to}
                 className="flex flex-1 min-w-0 items-center py-2.5 min-h-14"
                 onClick={onClick}
-                // The phone sheet's faked /search entry is swapped out; desktop's pane is a real entry to come back to.
+                // On phone the station takes the sheet's entry, so back lands on the feed; desktop's pane stays to come back to.
                 replace={!pane}
                 {...dataset}
               >

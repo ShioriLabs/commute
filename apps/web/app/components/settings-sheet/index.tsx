@@ -5,8 +5,8 @@ import BackTitlePage from '~/components/back-title-page'
 
 const CLOSE_CLASS = 'rounded-full leading-0 flex items-center justify-center w-8 h-8 shrink-0 cursor-pointer'
 
-// `onClose`: shown in desktop home's pane, which scrolls the page; without it this
-// is the sheet's own scroller and closes through the Dialog.
+// `onClose`: the standalone page, which scrolls the window; without it this is the
+// sheet's own scroller and closes through the Dialog.
 export default function SettingsSheet({ onClose }: { onClose?: () => void }) {
   return (
     <section className={onClose ? 'bg-ground w-full min-h-screen pb-8' : 'bg-ground w-screen h-full overflow-y-auto pb-8 [scrollbar-gutter:stable]'}>

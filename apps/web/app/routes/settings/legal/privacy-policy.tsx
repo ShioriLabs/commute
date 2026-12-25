@@ -1,5 +1,6 @@
 import BackTitlePage from '~/components/back-title-page'
 import PageMain from '../../../components/page-main'
+import { usePageClose } from '~/hooks/page-close'
 /* eslint-disable @stylistic/jsx-one-expression-per-line */
 
 export function meta() {
@@ -9,10 +10,11 @@ export function meta() {
 }
 
 export default function PrivacyPolicySettingsPage() {
+  const handleBack = usePageClose('/settings/legal')
   return (
     <PageMain className="overflow-x-clip">
       <article className="bg-ground w-full min-h-screen pb-8">
-        <BackTitlePage title="Kebijakan Privasi" onBack={() => history.back()}>
+        <BackTitlePage title="Kebijakan Privasi" onBack={handleBack}>
           <div className="mt-8 px-8 text-sm max-w-3xl mx-auto">
             <p className="text-sm font-semibold">
               Efektif Sejak 15 Juni 2025

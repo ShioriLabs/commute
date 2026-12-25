@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react'
 import { ArrowSquareOutIcon, ShareNetworkIcon } from '@phosphor-icons/react'
 import BackTitlePage from '~/components/back-title-page'
 import PageMain from '../../components/page-main'
+import { usePageClose } from '~/hooks/page-close'
 
 export function meta() {
   return [
@@ -14,6 +15,7 @@ const SAWERIA_URL = 'https://saweria.co/shiorilabs'
 const BUTTON_CLASS_NAME = 'mt-4 inline-flex items-center gap-2 rounded-full bg-brand px-5 py-3 font-semibold text-white cursor-pointer'
 
 export default function SupportSettingsPage() {
+  const handleBack = usePageClose('/settings')
   const [copied, setCopied] = useState(false)
 
   /*
@@ -39,7 +41,7 @@ export default function SupportSettingsPage() {
 
   return (
     <PageMain className="bg-ground w-full min-h-screen pb-8">
-      <BackTitlePage title="Dukung Commute" onBack={() => history.back()}>
+      <BackTitlePage title="Dukung Commute" onBack={handleBack}>
         <div className="mt-4 max-w-3xl mx-auto bg-ground px-8">
           <h2 className="text-lg font-bold text-brand">Commute gratis, dan bakal tetep gratis</h2>
           <p className="mt-4">

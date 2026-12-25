@@ -8,6 +8,7 @@
     "dev": "react-router dev",
     "test": "vitest run",
     "test:morphs": "tsx scripts/morph-regression.ts",
+    "test:nav": "tsx scripts/navigation-regression.ts",
     "test:theme": "tsx scripts/theme-regression.ts",
     "test:a11y": "tsx scripts/a11y-audit.ts",
     "start": "react-router-serve ./build/server/index.js",

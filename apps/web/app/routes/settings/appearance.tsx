@@ -4,6 +4,7 @@ import BackTitlePage from '~/components/back-title-page'
 import PageMain from '~/components/page-main'
 import { SettingsGroup } from '~/components/settings-sheet/settings-item'
 import { setThemeMode, useThemeMode, type ThemeMode } from '~/lib/theme'
+import { usePageClose } from '~/hooks/page-close'
 
 export function meta() {
   return [
@@ -19,11 +20,12 @@ const OPTIONS: { mode: ThemeMode, label: string, detail?: string }[] = [
 ]
 
 export default function AppearanceSettingsPage() {
+  const handleBack = usePageClose('/settings')
   const current = useThemeMode()
 
   return (
     <PageMain className="bg-ground w-full min-h-screen pb-8">
-      <BackTitlePage title="Tema" onBack={() => history.back()}>
+      <BackTitlePage title="Tema" onBack={handleBack}>
         <fieldset className="max-w-3xl mx-auto flex flex-col gap-4">
           <legend className="sr-only">Tema</legend>
           <SettingsGroup>

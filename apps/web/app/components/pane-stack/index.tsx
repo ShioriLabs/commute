@@ -5,8 +5,7 @@ import PaneCard from './pane-content'
 import { canPush, MAX_PANE_STACK_DEPTH, paneKey, paneUrl, type PaneDescriptor } from './model'
 
 // Identifies a history entry as one of ours. Module scope so ids stay unique
-// across remounts — the same reason sheet-button.tsx keeps its sheetEntrySeq
-// here rather than in a ref.
+// across remounts.
 let paneEntrySeq = 0
 
 interface PaneEntry {
@@ -54,9 +53,8 @@ export default function PaneStackProvider({ baseKey, onEntriesChange, children }
   const [entries, setEntries] = useState<PaneEntry[]>([])
 
   // Mirror of `entries` that is correct *during* an event handler. React batches,
-  // so two clicks in one frame would both read a stale `entries` and push twice —
-  // the same failure sheet-button.tsx's isOpenRef guard documents, except here it
-  // would strand a duplicate history entry as well as a duplicate card.
+  // so two clicks in one frame would both read a stale `entries` and push twice,
+  // stranding a duplicate history entry as well as a duplicate card.
   const entriesRef = useRef<PaneEntry[]>(entries)
   const commit = useCallback((next: PaneEntry[]) => {
     entriesRef.current = next
@@ -87,7 +85,7 @@ export default function PaneStackProvider({ baseKey, onEntriesChange, children }
     if (id === null) return
     pendingBackRef.current = null
 
-    // Ownership check, lifted from sheet-button.tsx's runPendingBack. A
+    // Ownership check: a
     // react-router navigation from inside the card (the "open full page" link,
     // or a departure pick heading to /fare) rewrites the entry we pushed. Popping
     // blind would then take a step that belongs to someone else.

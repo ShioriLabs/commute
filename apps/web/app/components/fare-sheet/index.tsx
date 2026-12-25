@@ -9,9 +9,8 @@ import { fareQueryParams, readCriteriaFromUrl, type FareCriteria } from 'utils/f
 import { useFareQuery } from './use-fare-query'
 import { findJourneyByKey } from 'utils/journey-key'
 
-// Rendered inside a headlessui Dialog in both contexts: the homepage
-// SheetButton morph and the standalone /fare route (which wraps it in an
-// always-open Dialog, same as the /settings route) — so CloseButton works.
+// Rendered by the standalone /fare route inside an always-open headlessui
+// Dialog, so CloseButton works.
 //
 // This is the canonical home of fare deep links: functions/_middleware.ts only
 // SEO-decorates `/fare`, the OG image worker is keyed on it, and the sitemap
@@ -23,11 +22,8 @@ const TITLE = 'Cek Tarif'
 export default function FareSheet() {
   const [searchParams] = useSearchParams()
 
-  // On the homepage the sheet lives behind a faked URL (SheetButton pushStates
-  // '/fare' while the router still thinks it's on '/'), so setSearchParams
-  // would resolve against '/' and stomp the pathname. Write the query string
-  // directly instead; window.location.pathname is '/fare' in both contexts,
-  // and keeping history.state intact preserves SheetButton's modalOpen flag.
+  // Written past the router, so a pick doesn't re-render the route. Keep
+  // history.state as is: the router's own `idx` lives there.
   //
   // One writer for the pair AND the criteria: they share a query string, so
   // writing either on its own wipes the other. Never rebuild the params from

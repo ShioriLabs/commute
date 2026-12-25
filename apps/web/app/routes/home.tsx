@@ -14,6 +14,7 @@ import { CaretLeftIcon, CaretRightIcon, DownloadSimpleIcon, GearSixIcon, InfoIco
 import { Link, useLocation, useOutlet } from 'react-router'
 import SettingsButton from '~/components/nav-buttons/settings'
 import MapButton from '~/components/nav-buttons/map'
+import { isSheetEntry } from '~/components/nav-buttons/sheet-entry'
 import { useNetworkStatus } from '~/hooks/network'
 import { useInstall } from '~/contexts/installable'
 import { CARD_STAGGER, NAV_STAGGER, staggerDelay } from 'utils/stagger'
@@ -447,14 +448,16 @@ function DesktopPanel({ rail }: { rail: ReactNode }) {
 /*
  * Home's route, which Temukan and Settings are children of. On desktop an entry
  * opened from home (pane state) shows the feed with the child in its right
- * pane; otherwise a child is its own page.
+ * pane; on phone (sheet state) the feed with the child's sheet over it, which its
+ * rail card draws (nav-buttons/sheet-button.tsx). Otherwise a child is its own page.
  */
 export default function Home() {
   const location = useLocation()
   const outlet = useOutlet()
   const isDesktop = useIsDesktop()
   const inPane = isDesktop && paneStateOf(location) !== null
-  if (location.pathname !== '/' && !inPane) return outlet
+  const inSheet = !isDesktop && isSheetEntry(location)
+  if (location.pathname !== '/' && !inPane && !inSheet) return outlet
   return <HomePage outlet={inPane ? outlet : null} />
 }
 
