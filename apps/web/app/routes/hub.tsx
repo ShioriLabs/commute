@@ -12,6 +12,7 @@ import { sortLineKeysForDisplay } from '~/utils/lines'
 import { hubPageDescription, hubPageTitle } from '~/lib/page-titles'
 import HubPanes from '~/components/hub-panes'
 import { useIsDesktop } from '~/hooks/is-desktop'
+import { servedTitleOr } from '~/lib/boot-title'
 import { usePageClose } from '~/hooks/page-close'
 
 // A route-param title rather than a "loading" placeholder: the SPA shell's
@@ -22,9 +23,9 @@ import { usePageClose } from '~/hooks/page-close'
 // (React 19 hoists it into <head>) instead of meta() returning one. The
 // middleware's crawler description is replaced on hydration, so without this
 // Google indexed the generic site description. See station.tsx.
-export function meta({ params }: Route.MetaArgs) {
+export function meta({ params, location }: Route.MetaArgs) {
   return [
-    { title: `${params.slug} - Commute` }
+    { title: servedTitleOr(location.pathname, `${params.slug} - Commute`) }
   ]
 }
 

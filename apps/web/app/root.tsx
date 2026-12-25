@@ -21,9 +21,13 @@ import {
   BOOT_FALLBACK_RETRY_ID,
   BOOT_WATCHDOG_SOURCE
 } from './lib/boot-watchdog'
+import { keepServedTitle } from './lib/boot-title'
+import { canonicalPath } from './lib/canonical'
 import { createBrowserDeps, registerServiceWorker } from './lib/register-service-worker'
 import { THEME_BOOT_SOURCE, THEME_BOOT_STYLE, applyTheme, watchTheme } from './lib/theme'
 import { IS_LITE, OG_IMAGE_URL, SITE_DESCRIPTION, SITE_ORIGIN, SITE_TITLE } from './lib/build-mode'
+
+keepServedTitle()
 
 declare global {
   interface Window {
@@ -105,6 +109,23 @@ function ThemeSync() {
   const { pathname } = useLocation()
   useLayoutEffect(applyTheme, [pathname])
   useEffect(watchTheme, [])
+  return null
+}
+
+// An effect, not a tag in <head>: the shell is prerendered once for every path, and would claim to be the home page.
+// Reuses the crawler middleware's tag, so there is only ever one.
+function CanonicalLink() {
+  const { pathname, search } = useLocation()
+  const href = `${SITE_ORIGIN}${canonicalPath(pathname, search)}`
+  useEffect(() => {
+    let link = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')
+    if (!link) {
+      link = document.createElement('link')
+      link.rel = 'canonical'
+      document.head.append(link)
+    }
+    link.href = href
+  }, [href])
   return null
 }
 
@@ -193,6 +214,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </head>
       <body className="bg-canvas text-slate-900">
         <ThemeSync />
+        {!IS_LITE && <CanonicalLink />}
         <InstallableProvider>
           <BootSplashDismissContext.Provider value={dismissSplash}>
             {children}

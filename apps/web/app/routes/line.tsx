@@ -12,6 +12,7 @@ import LineRoundel from '~/components/line-roundel'
 import EmptyState from '~/components/empty-state'
 import { useNetworkStatus } from '~/hooks/network'
 import { linePageDescription, linePageTitle } from '~/lib/page-titles'
+import { servedTitleOr } from '~/lib/boot-title'
 import { usePageClose } from '~/hooks/page-close'
 import { LineStripSkeleton } from '~/components/skeletons'
 
@@ -30,9 +31,9 @@ const swrConfig = {
 // (React 19 hoists it into <head>) instead of meta() returning one. The
 // middleware's crawler description is replaced on hydration, so without this
 // Google indexed the generic site description. See station.tsx.
-export function meta({ params }: Route.MetaArgs) {
+export function meta({ params, location }: Route.MetaArgs) {
   return [
-    { title: linePageTitle(params.operator, params.lineCode, null) }
+    { title: servedTitleOr(location.pathname, linePageTitle(params.operator, params.lineCode, null)) }
   ]
 }
 

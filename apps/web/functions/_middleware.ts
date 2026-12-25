@@ -12,8 +12,10 @@ import {
   linePageTitle,
   stationPageDescription,
   stationPageTitle,
+  timetablePageTitle,
   vocabFor
 } from '../app/lib/page-titles'
+import { canonicalPath } from '../app/lib/canonical'
 
 /**
  * Pages Function middleware: crawler-facing SEO for the client-rendered SPA.
@@ -199,7 +201,9 @@ function buildStationBody(
   station: APIStation,
   operator: string,
   code: string,
-  timetable: GroupedLineTimetable[] | null
+  timetable: GroupedLineTimetable[] | null,
+  // The full timetable page: every departure, under its own heading and URL.
+  full = false
 ): string {
   const name = station.name
   const vocab = vocabFor(operator)
@@ -226,7 +230,7 @@ function buildStationBody(
           if (times.length === 0) continue
           const via = dest.via ? ` (via ${esc(dest.via)})` : ''
           rows.push(
-            `<li>Arah ${esc(dest.boundFor)}${via}: ${esc(times.slice(0, 8).join(', '))}</li>`
+            `<li>Arah ${esc(dest.boundFor)}${via}: ${esc((full ? times : times.slice(0, 8)).join(', '))}</li>`
           )
           for (const t of times.slice(0, 4)) {
             scheduleLd.push({
@@ -243,7 +247,7 @@ function buildStationBody(
       }
     }
     if (blocks.length > 0) {
-      departuresSection = `<h2>Jadwal keberangkatan berikutnya</h2>${blocks.join('')}`
+      departuresSection = `<h2>${full ? 'Jam keberangkatan' : 'Jadwal keberangkatan berikutnya'}</h2>${blocks.join('')}`
     }
   }
 
@@ -252,14 +256,14 @@ function buildStationBody(
     '@type': operator === 'TJ' ? 'BusStation' : 'TrainStation',
     'name': `${vocab.stop} ${name}`,
     'identifier': `${operator}-${code}`,
-    'url': `${SITE_ORIGIN}/stations/${operator}/${code}`,
+    'url': `${SITE_ORIGIN}/stations/${operator}/${code}${full ? '/timetable' : ''}`,
     'address': { '@type': 'PostalAddress', 'addressRegion': 'Jabodetabek', 'addressCountry': 'ID' },
     ...(scheduleLd.length > 0 ? { event: scheduleLd } : {})
   }
 
   return (
     `<section aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">`
-    + `<h1>Jadwal ${vocab.mode} ${vocab.stop} ${esc(name)} (${esc(code)})</h1>`
+    + `<h1>Jadwal ${full ? 'Lengkap ' : ''}${vocab.mode} ${vocab.stop} ${esc(name)} (${esc(code)})</h1>`
     + `<p>Lihat jadwal dan jam keberangkatan ${vocab.vehicle} di ${vocab.stop} ${esc(name)} kagak pake ribet dan gratis di Commute.</p>`
     + linesSection
     + departuresSection
@@ -472,10 +476,11 @@ async function resolveOg(pathname: string, searchParams: URLSearchParams, env: E
     }
   }
 
-  const stationMatch = pathname.match(/^\/stations\/([^/]+)\/([^/]+)$/)
+  const stationMatch = pathname.match(/^\/stations\/([^/]+)\/([^/]+)(\/timetable)?$/)
   if (stationMatch) {
     const operator = decodeURIComponent(stationMatch[1])
     const code = decodeURIComponent(stationMatch[2])
+    const full = !!stationMatch[3]
     const [station, timetable] = await Promise.all([
       fetchJson<APIStation>(`${base}/stations/${encodeURIComponent(operator)}/${encodeURIComponent(code)}`),
       fetchJson<GroupedLineTimetable[]>(`${base}/stations/${encodeURIComponent(operator)}/${encodeURIComponent(code)}/timetable/grouped?compact=1`)
@@ -483,10 +488,10 @@ async function resolveOg(pathname: string, searchParams: URLSearchParams, env: E
     if (!station) return null
     const name = station.name
     return {
-      title: stationPageTitle(operator, name, code),
+      title: full ? timetablePageTitle(operator, name, code) : stationPageTitle(operator, name, code),
       description: stationPageDescription(operator, name),
       image: stationOgImage(station.id),
-      bodyHtml: buildStationBody(station, operator, code, timetable)
+      bodyHtml: buildStationBody(station, operator, code, timetable, full)
     }
   }
 
@@ -552,6 +557,10 @@ export function sitemapUrls(
       // TJ halte codes contain hyphens, so only the first segment is dropped.
       const code = station.id.split('-').slice(1).join('-')
       urls.add(`${SITE_ORIGIN}/stations/${op.code}/${code}`)
+      // TransJakarta runs on headways, and a station no line serves has an empty timetable.
+      if (op.code !== 'TJ' && station.lines.length > 0) {
+        urls.add(`${SITE_ORIGIN}/stations/${op.code}/${code}/timetable`)
+      }
     }
   })
 
@@ -621,9 +630,9 @@ export function isFallbackForAsset(pathname: string, contentType: string | null)
 // handler itself needs caches.default/HTMLRewriter (wrangler pages dev only),
 // but the cache key and TTL it picks are plain functions worth pinning.
 
-/** caches.default key for a crawler page's rewritten HTML, namespaced so it can never collide with a shell cached under the same URL. */
+/** caches.default key for a crawler page's looked-up data, namespaced so it can never collide with a shell cached under the same URL. */
 export function crawlerOgCacheKey(pathname: string, search: string): Request {
-  return new Request(`${SITE_ORIGIN}/__crawler-og${pathname}${search}`)
+  return new Request(`${SITE_ORIGIN}/__crawler-data${pathname}${search}`)
 }
 
 /** Edge-cache TTL (seconds) for a crawler page, mirroring the API's own freshness classes (middleware/cache-control.ts MAX_AGE). */
@@ -716,34 +725,39 @@ export const onRequest: PagesFunction<Env> = async (ctx) => {
   }
 
   /*
-   * Crawler responses are edge-cached on the final rewritten HTML, keyed on
-   * the URL. Without this, every crawl of the same station/line/hub/fare page
-   * re-runs resolveOg()'s fetch()es into the API worker - and unlike a human's
-   * one-off page load, a crawler re-hits the same URLs constantly, so this was
-   * the actual source of a KV read spike (the API has no cache ahead of its
-   * own KV reads; see middleware/cache-control.ts on the API side, which only
-   * shapes *downstream* caching, not this worker-to-worker call). Same
-   * caches.default read-through pattern as /sitemap.xml above.
+   * What a page looks up is edge-cached, keyed on the URL. Without this, every
+   * crawl of the same station/line/hub/fare page re-runs resolveOg()'s fetch()es
+   * into the API worker, which was the actual source of a KV read spike (the API
+   * has no cache ahead of its own KV reads).
    *
-   * Keyed on the crawler-og namespace rather than the bare request so this can
-   * never collide with any other cache entry keyed on the same URL (e.g. a
-   * human-facing cache of the plain SPA shell, if one is ever added).
+   * The looked-up data only, never the finished HTML: that names the build's
+   * hashed assets, so for an hour after a deploy crawlers got a page whose
+   * scripts were gone, stuck on the boot splash.
    */
   const ogCache = caches.default
   const ogCacheKey = crawlerOgCacheKey(url.pathname, url.search)
   const cachedOg = await ogCache.match(ogCacheKey)
-  if (cachedOg) return cachedOg
+  const og = cachedOg
+    ? await cachedOg.json<OgData>()
+    : await resolveOg(url.pathname, url.searchParams, env)
+  if (og && !cachedOg) {
+    ctx.waitUntil(ogCache.put(ogCacheKey, Response.json(og, {
+      headers: { 'cache-control': `public, max-age=${crawlerOgMaxAge(url.pathname)}` }
+    })))
+  }
 
-  const og = await resolveOg(url.pathname, url.searchParams, env)
-
-  // Not a handled path, or the lookup failed - serve defaults, no rewrite.
   const res = await next()
-  if (!og) return res
-
   const contentType = res.headers.get('content-type') ?? ''
   if (!contentType.includes('text/html')) return res
 
-  let rewriter = new HTMLRewriter()
+  const canonical = `${SITE_ORIGIN}${canonicalPath(url.pathname, url.search)}`
+  const head = new HTMLRewriter()
+    .on('head', new HtmlAppender(`<link rel="canonical" href="${esc(canonical)}">`))
+
+  // Not a handled path, or the lookup failed - serve the defaults.
+  if (!og) return head.transform(res)
+
+  let rewriter = head
     .on('title', new TextSetter(og.title))
     .on('meta[name="description"]', new AttrSetter(og.description))
     .on('meta[property="og:title"]', new AttrSetter(og.title))
@@ -758,16 +772,8 @@ export const onRequest: PagesFunction<Env> = async (ctx) => {
     rewriter = rewriter.on('body', new HtmlAppender(og.bodyHtml))
   }
 
-  const rewritten = rewriter.transform(res)
-
-  const maxAge = crawlerOgMaxAge(url.pathname)
-  const cachedRes = new Response(await rewritten.clone().arrayBuffer(), {
-    headers: {
-      'content-type': 'text/html; charset=utf-8',
-      'cache-control': `public, max-age=${maxAge}`
-    }
-  })
-  ctx.waitUntil(ogCache.put(ogCacheKey, cachedRes))
-
+  // The shell's own ETag says nothing about what was written into it.
+  const rewritten = new Response(rewriter.transform(res).body, res)
+  rewritten.headers.delete('etag')
   return rewritten
 }

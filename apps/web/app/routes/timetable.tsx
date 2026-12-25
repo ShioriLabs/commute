@@ -7,6 +7,7 @@ import LineRoundel from '~/components/line-roundel'
 import { useLines } from '~/hooks/use-lines'
 import { deprioritizeLines, sortLineKeysForDisplay } from '~/utils/lines'
 import { stationPageDescription, timetablePageTitle } from '~/lib/page-titles'
+import { servedTitleOr } from '~/lib/boot-title'
 import { usePageClose } from '~/hooks/page-close'
 
 // A route-param title rather than a "loading" placeholder: the SPA shell's
@@ -18,9 +19,9 @@ import { usePageClose } from '~/hooks/page-close'
 // of meta() returning one. The crawler middleware's description is replaced
 // on hydration, so without this Google indexed the generic site description
 // and quoted the header's line badges ("ALin Soekarno-Hatta…") as the snippet.
-export function meta({ params }: Route.MetaArgs) {
+export function meta({ params, location }: Route.MetaArgs) {
   return [
-    { title: timetablePageTitle(params.operator, null, params.code) }
+    { title: servedTitleOr(location.pathname, timetablePageTitle(params.operator, null, params.code)) }
   ]
 }
 
