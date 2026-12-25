@@ -38,6 +38,7 @@ export default function SaveRouteButton({ fromId, toId, className, labelled = fa
       onClick={() => setSaved(toggleSavedRoute(fromId, toId))}
       aria-label={labelled ? undefined : saved ? 'Hapus rute ini dari beranda' : 'Simpan rute ini ke beranda'}
       aria-pressed={saved}
+      data-saved={saved ? '' : undefined}
       className={className ?? 'rounded-full leading-0 flex items-center justify-center w-8 h-8 cursor-pointer'}
     >
       <PushPinIcon weight={saved ? 'fill' : 'bold'} className={labelled ? 'w-5 h-5' : 'w-6 h-6'} />

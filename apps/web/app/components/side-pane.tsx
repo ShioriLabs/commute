@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { useReducedMotion } from '~/hooks/reduced-motion'
-import { BoxGhost, CHIP_TIMING, SEARCH_TIMING, type MorphOrigin } from '~/lib/box-morph'
+import { BoxGhost, MORPH_TIMING } from '~/lib/box-morph'
 import type { BottomSheetProps } from './bottom-sheet'
 import { useDeckSlot } from './pane-stack/context'
 import { deckGeometry, deckZ } from './pane-stack/model'
@@ -37,9 +37,6 @@ const colourMask = (progress: number) => {
 const WHITE_MASK = `linear-gradient(to right, black ${WHITE_EDGE[0]}px, transparent ${WHITE_EDGE[1]}px)`
 // Slide duration, ms. Longer than a sheet snap because the travel is longer.
 const DURATION = 250
-// Unrolling from the route chip, the header arrives after the box sets off.
-const UNROLL_HEADER_DELAY_MS = 60
-const timingOf = (origin?: MorphOrigin) => origin?.reveal === 'unroll' ? CHIP_TIMING : SEARCH_TIMING
 // Over the card and its floating header.
 const GHOST_Z = 'calc(var(--z-index-detail-surface) + 3)'
 
@@ -51,7 +48,7 @@ const GHOST_Z = 'calc(var(--z-index-detail-surface) + 3)'
 // `initialSnap` is deliberately not destructured: this pane has exactly one
 // open state, and the props contract is shared with BottomSheet, so accepting
 // and ignoring the prop is the whole implementation.
-export default function SidePane({ open, onClose, onDismissStart, ariaLabel, header, children, headerDivider = true, headerTint, floatingHeader, dock, openFrom }: BottomSheetProps) {
+export default function SidePane({ open, onClose, onDismissStart, ariaLabel, header, children, headerDivider = true, headerTint, floatingHeader, dock, openFrom, beside }: BottomSheetProps) {
   // Where this card sits in the deck. Defaults to the top of a stack of one, so
   // a pane rendered without a PaneStackProvider behaves exactly as it did before
   // the deck existed.
@@ -135,7 +132,7 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
     hasOpenedRef.current = true
     setScrolled(false)
     // Already fading in with the box (the morph's layout effect ran first).
-    if (ghostRef.current && timingOf(openFromRef.current) === SEARCH_TIMING) return
+    if (ghostRef.current) return
     setVisible(false)
     // Two frames, not one: effects run before paint, so a single rAF would
     // apply the open styles in the same frame that first painted the closed
@@ -161,7 +158,7 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
     if (!ghost) {
       const twin = body.querySelector<HTMLElement>('[data-open-twin]')
       if (!twin) return false
-      ghost = new BoxGhost(source.end, source.surface, timingOf(origin), GHOST_Z)
+      ghost = new BoxGhost(source.end, source.surface, GHOST_Z)
       // Already landed: stands on the twin from the first frame, then travels back.
       void ghost.open({ rect: twin.getBoundingClientRect(), el: twin }, true)
       ghostRef.current = ghost
@@ -214,12 +211,12 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
       card.style.transition = 'none'
       card.style.transform = 'none'
       const at = twin.getBoundingClientRect()
-      const ghost = new BoxGhost(source.end, source.surface, timingOf(openFromRef.current), GHOST_Z)
+      const ghost = new BoxGhost(source.end, source.surface, GHOST_Z)
       ghostRef.current = ghost
       setUnroll(openFromRef.current?.reveal === 'unroll')
       setMorphPhase('opening')
       // The measuring above flushed the hidden styles, so this transitions without waiting for a paint.
-      if (timingOf(openFromRef.current) === SEARCH_TIMING) setVisible(true)
+      setVisible(true)
       // Fields can still settle after mount (their marks render): the ghost follows.
       const follow = new ResizeObserver(() => {
         // Aimed where the card lands, wherever its top is this frame.
@@ -305,6 +302,8 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
   const scrim = floatingHeader ? lineScrim(floatingHeader.tints, 'aura') : undefined
   const top = floating ? floatingHeaderPx : railYielded ? SIDE_PANE_TOP_PX : RAIL_PILL_RESERVED_PX
   const headerShown = visible && slot.above === 0
+  // A header with nothing in it takes no room: the body starts at the top.
+  const headerContent = header(close)
 
   return (
     <>
@@ -315,8 +314,7 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
             headerShown ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2'
           )}
           style={{
-            zIndex: `calc(var(--z-index-detail-surface) + ${deckZ(slot.above)})`,
-            transitionDelay: morphPhase === 'opening' && unroll ? `${UNROLL_HEADER_DELAY_MS}ms` : undefined
+            zIndex: `calc(var(--z-index-detail-surface) + ${deckZ(slot.above)})`
           }}
           inert={slot.above > 0}
         >
@@ -330,12 +328,24 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
             <div ref={whiteRef} className="absolute inset-0 bg-ground" style={{ opacity: 0, maskImage: WHITE_MASK }} />
           </div>
           {/* Text on the rows' text inset (card left-4, body px-4, row px-4); the pills on the rows' edges. */}
-          <div ref={floatingHeaderRef} className="relative w-[calc(var(--spacing)*108+var(--spacing)*4)] pl-12 pt-6 pb-4 pointer-events-auto" style={{ paddingRight: 32 + gutterPx }}>
+          <div ref={floatingHeaderRef} className={clsx('relative w-[calc(var(--spacing)*108+var(--spacing)*4)] pl-12 pointer-events-auto', headerContent && 'pt-6 pb-4')} style={{ paddingRight: 32 + gutterPx }}>
             <FloatingPaneHeaderContext value>
-              {header(close)}
+              {headerContent}
             </FloatingPaneHeaderContext>
             {dock ? <div className="mt-4 -mx-4">{dock}</div> : null}
           </div>
+        </div>
+      )}
+      {beside && (
+        <div
+          className={clsx(
+            'fixed transition-opacity duration-240 ease-ios-spring motion-reduce:transition-none',
+            headerShown ? 'opacity-100' : 'opacity-0'
+          )}
+          style={{ left: SIDE_PANE_OCCUPIED_PX, top: SIDE_PANE_TOP_PX, zIndex: `calc(var(--z-index-detail-surface) + ${deckZ(slot.above)})` }}
+          inert={!headerShown}
+        >
+          {beside(close)}
         </div>
       )}
       <div
@@ -382,21 +392,21 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
               // Opaque at once: the content's own unroll is the entrance (and the exit).
               ? undefined
               : morphPhase === 'closing'
-                ? `opacity ${SEARCH_TIMING.out.duration}ms ${SEARCH_TIMING.out.easing}`
+                ? `opacity ${MORPH_TIMING.out.duration}ms ${MORPH_TIMING.out.easing}`
                 : morphPhase
-                  ? `opacity ${SEARCH_TIMING.in.duration}ms ${SEARCH_TIMING.in.easing}`
+                  ? `opacity ${MORPH_TIMING.in.duration}ms ${MORPH_TIMING.in.easing}`
                   : `transform ${duration}ms cubic-bezier(0.32, 0.72, 0, 1), opacity ${duration}ms ease-out, top 240ms var(--ease-ios-spring)`,
           willChange: 'transform'
         }}
         role="dialog"
         aria-label={ariaLabel}
       >
-        {!floating && (
+        {!floating && headerContent && (
           <div
             className={clsx('shrink-0 px-6 py-4', headerDivider && 'border-b', headerDivider && !headerTint && 'border-slate-100')}
             style={headerTint ? { ...lineHeaderTint(headerTint), borderBottomColor: lineHeaderDivider(headerTint) } : undefined}
           >
-            {header(close)}
+            {headerContent}
           </div>
         )}
         {/* Thin always, so showing it never reflows the body; only its colour comes and goes. */}

@@ -49,6 +49,8 @@ export interface BottomSheetProps {
   morphFrom?: ReactNode
   // Desktop only (SidePane): a control the card grows out of and shrinks back into, as a box morph.
   openFrom?: MorphOrigin
+  // Desktop only (SidePane): buttons floated on the map beside the card, in a column.
+  beside?: (close: () => void) => ReactNode
   // Lets a drag that starts on the collapsed state drive the sheet's height.
   externalDragRef?: MutableRefObject<ExternalDrag | null>
   headerDivider?: boolean

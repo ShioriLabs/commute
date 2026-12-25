@@ -3355,7 +3355,7 @@ export default function MapPage() {
                 'flex flex-col',
                 // Morphing, the bar is the card's box: the rest of the row dissolves in place instead of lifting away.
                 // Coming back, it waits for the box to be nearly home, or the route chip lands on the leaving card.
-                railMorph ? clsx('transition-opacity duration-90 ease-linear', !railYields && (railMorph === 'chip' ? 'delay-140' : 'delay-80')) : 'transition-[opacity,translate] duration-240 ease-ios-spring',
+                railMorph ? clsx('transition-opacity duration-90 ease-linear', !railYields && 'delay-80') : 'transition-[opacity,translate] duration-240 ease-ios-spring',
                 railYields ? (railMorph ? 'opacity-0' : 'opacity-0 -translate-y-2') : 'opacity-100'
               )}
             >

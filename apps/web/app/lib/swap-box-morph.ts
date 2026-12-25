@@ -1,4 +1,4 @@
-import { EASE, SEARCH_TIMING } from './box-morph'
+import { EASE, MORPH_TIMING } from './box-morph'
 
 /*
  * Temukan's search bar growing into the Dari/Ke card, and back. React swaps the
@@ -13,7 +13,7 @@ import { EASE, SEARCH_TIMING } from './box-morph'
  *   data-swap-anchor  the piece of it that is there on both sides
  */
 
-const { travel: TRAVEL_MS, in: IN, out: OUT } = SEARCH_TIMING
+const { travel: TRAVEL_MS, in: IN, out: OUT } = MORPH_TIMING
 // Past this the content below is somewhere else entirely: it fades instead of flying.
 const MAX_SHIFT = 320
 

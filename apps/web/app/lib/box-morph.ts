@@ -34,24 +34,12 @@ export interface MorphOrigin {
 // --ease-ios-spring, for WAAPI.
 export const EASE = 'cubic-bezier(0.36, 0.66, 0.04, 1)'
 
-export interface MorphTiming {
-  travel: number
-  // The contents' fades. They overlap so the box is never empty.
-  out: { duration: number, easing: string }
-  in: { delay?: number, duration: number, easing: string }
-}
-
-// A search bar and its Dari/Ke box. No delay: the rows have to be readable before the box lands, or the rider waits on it.
-export const SEARCH_TIMING: MorphTiming = {
+// Every box morph's: the travel, and the contents' fades, which overlap so the box is never empty.
+// No delay: the rows have to be readable before the box lands, or the rider waits on it.
+export const MORPH_TIMING = {
   travel: 180,
   out: { duration: 80, easing: EASE },
   in: { duration: 140, easing: EASE }
-}
-// The route chip: in step with the route unrolling under the box (app.css).
-export const CHIP_TIMING: MorphTiming = {
-  travel: 240,
-  out: { duration: 60, easing: 'linear' },
-  in: { delay: 66, duration: 108, easing: 'linear' }
 }
 // Fractions of the travel. The source's glass holds until the target's copy is in, so nothing behind it smears through.
 const FILL_OUT: [number, number] = [0.7, 1]
@@ -96,7 +84,7 @@ export class BoxGhost {
   private running: Animation[] = []
   private travel: { animation: Animation, from: Keyframe, to: Keyframe } | null = null
 
-  constructor(private readonly source: MorphEnd, private readonly surface: MorphSurface, private readonly timing: MorphTiming, zIndex: string) {
+  constructor(private readonly source: MorphEnd, private readonly surface: MorphSurface, zIndex: string) {
     this.root = document.createElement('div')
     this.root.setAttribute('aria-hidden', 'true')
     this.root.dataset.boxGhost = ''
@@ -151,7 +139,7 @@ export class BoxGhost {
   /** Source to target, or straight onto it when `instant`. Resolves true on landing, false if interrupted. */
   open(target: MorphEnd, instant = false): Promise<boolean> {
     this.stop()
-    const duration = instant ? 0 : this.timing.travel
+    const duration = instant ? 0 : MORPH_TIMING.travel
     // Tinted boxes take their translucent greys from an ancestor rule; carry it over.
     if (target.el.closest('[data-tinted-boxes]')) this.root.setAttribute('data-tinted-boxes', '')
     this.targetCopy = copyOf(target.el, target.rect)
@@ -165,8 +153,8 @@ export class BoxGhost {
     ]
     const landed = this.play(this.root, keyframes, { duration, easing: EASE })
     this.travel = { animation: this.running[this.running.length - 1]!, from: keyframes[0], to: keyframes[1] }
-    void this.play(this.sourceCopy, [{ opacity: '1' }, { opacity: '0' }], instant ? {} : this.timing.out)
-    void this.play(this.targetCopy, [{ opacity: '0' }, { opacity: '1' }], instant ? {} : this.timing.in)
+    void this.play(this.sourceCopy, [{ opacity: '1' }, { opacity: '0' }], instant ? {} : MORPH_TIMING.out)
+    void this.play(this.targetCopy, [{ opacity: '0' }, { opacity: '1' }], instant ? {} : MORPH_TIMING.in)
     this.fade(this.fill, '1', '0', FILL_OUT, duration)
     return landed
   }
@@ -182,7 +170,7 @@ export class BoxGhost {
 
   /** Back onto the source, from wherever the clip is. Resolves true on landing. */
   back(to: DOMRect): Promise<boolean> {
-    const duration = this.timing.travel
+    const duration = MORPH_TIMING.travel
     const from = this.current()
     // Mid-open the copies are part-faded: start each from where it is.
     const sourceAt = getComputedStyle(this.sourceCopy).opacity
@@ -196,9 +184,9 @@ export class BoxGhost {
       { ...box(from), borderRadius: radiusAt, boxShadow: shadowAt },
       { ...box(to), borderRadius: this.surface.radius, boxShadow: this.surface.shadow }
     ], { duration, easing: EASE })
-    if (this.targetCopy) void this.play(this.targetCopy, [{ opacity: targetAt }, { opacity: '0' }], this.timing.out)
+    if (this.targetCopy) void this.play(this.targetCopy, [{ opacity: targetAt }, { opacity: '0' }], MORPH_TIMING.out)
     this.fade(this.fill, fillAt, '1', FILL_IN, duration)
-    void this.play(this.sourceCopy, [{ opacity: sourceAt }, { opacity: '1' }], this.timing.in)
+    void this.play(this.sourceCopy, [{ opacity: sourceAt }, { opacity: '1' }], MORPH_TIMING.in)
     return landed
   }
 

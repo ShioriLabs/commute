@@ -383,6 +383,17 @@ body {
     margin-inline-start: 0.3125rem;
   }
 
+  /* Stacked: the same group turned on its side (the desktop OTW card's buttons). */
+  [data-connected='column'] > * {
+    border-radius: var(--cg-start) var(--cg-start) var(--cg-end) var(--cg-end);
+    transition-property: border-radius, margin, opacity;
+  }
+
+  [data-connected='column'] > [data-saved] {
+    margin-inline-start: 0;
+    margin-block-start: 0.3125rem;
+  }
+
   /* The docked pills (the dock's own, or the map's OTW pill, placed by the
      map) grow into the page row's OTW and pin and swap with them at full;
      Jadwal slides up to arrive with them. Without a row to land on, or with
@@ -496,12 +507,12 @@ body {
 
   /* Opened from the route chip: the route's blocks slide down from under the box in turn, the small print only fades. */
   [data-box-morphing='unroll-in'] [data-unroll] {
-    animation: box-unroll 240ms var(--ease-ios-spring) calc(60ms + var(--unroll-i, 0) * 40ms) backwards;
+    animation: box-unroll 180ms var(--ease-ios-spring) calc(var(--unroll-i, 0) * 25ms) backwards;
   }
 
   /* Anything after the box with no tagged blocks (loading, errors, the options list) fades whole. */
   [data-box-morphing='unroll-in'] :is([data-unroll-fade], :is([data-open-twin='card'], [data-open-twin='fields']) ~ :not(:has([data-unroll], [data-unroll-fade]))) {
-    animation: box-fade 160ms linear 160ms backwards;
+    animation: box-fade 140ms var(--ease-ios-spring) 40ms backwards;
   }
 
   [data-box-morphing='unroll-out'] [data-unroll] {
