@@ -133,12 +133,6 @@ const IMMUTABLE_MAP_ASSETS = new Set([...MAP_PRECACHE_URLS, ...buildSvgAssetList
 // through to the default-bypass branch and go straight to the network, which is
 // the safe failure.
 const API_HOSTNAME = `api.${self.location.hostname}`
-// Only the woff2 files, not the stylesheet. The <link> in root.tsx carries no
-// crossorigin, so the stylesheet request is no-cors and its response is opaque:
-// `response.ok` is false, which means the old code's `response.ok && put(...)`
-// guard never cached it anyway. Font *file* fetches are always CORS, so those
-// are cacheable and worth keeping.
-const FONT_FILE_HOSTNAME = 'fonts.gstatic.com'
 
 // How long a cached API payload may be served before the network becomes
 // authoritative. Deliberately short: the perceived-instant paint comes from
@@ -390,7 +384,7 @@ const cacheFirst = async (request) => {
 }
 
 /**
- * Cache-first for content-addressed build output: /assets/* and font files.
+ * Cache-first for content-addressed build output: /assets/*.
  *
  * A new build emits a new hash, which is a new URL, so a cache hit here is
  * correct by construction and revalidation buys nothing. The old code ran these
@@ -654,7 +648,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Content-hashed build output. Covers the JS/CSS chunks, the map renderer
-  // worker bundle, and points.json — everything Vite emits with a hash.
+  // worker bundle, the app font, and points.json — everything Vite emits with a hash.
   if (sameOrigin && url.pathname.startsWith('/assets/')) {
     event.respondWith(assetCacheFirst(event, ASSET_CACHE, MAX_ASSET_ENTRIES))
     return
@@ -672,11 +666,6 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  if (url.hostname === FONT_FILE_HOSTNAME) {
-    event.respondWith(assetCacheFirst(event, ASSET_CACHE, MAX_ASSET_ENTRIES))
-    return
-  }
-
   // In-app illustrations (empty states, OG images): cached for offline and
   // instant repeat paint, refreshed in the background since these URLs are
   // not content-hashed.
@@ -685,6 +674,5 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  // Everything else — the font stylesheet, /manifest.json, and anything
-  // unforeseen — goes to the network untouched.
+  // Everything else — /manifest.json, and anything unforeseen — goes to the network untouched.
 })

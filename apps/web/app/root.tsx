@@ -11,6 +11,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import clsx from 'clsx'
 import type { Route } from './+types/root'
 import './app.css'
+import fontLatin from './fonts/plus-jakarta-sans-latin.woff2?url'
 import { InstallableProvider } from './contexts/installable'
 import Wordmark from './components/wordmark'
 import NotFound from './components/not-found'
@@ -61,16 +62,7 @@ export function meta() {
 }
 
 export const links: Route.LinksFunction = () => [
-  { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
-  {
-    rel: 'preconnect',
-    href: 'https://fonts.gstatic.com',
-    crossOrigin: 'anonymous'
-  },
-  {
-    rel: 'stylesheet',
-    href: 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap'
-  },
+  { rel: 'preload', href: fontLatin, as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' },
   {
     rel: 'manifest',
     href: '/manifest.json'
