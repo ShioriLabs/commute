@@ -49,6 +49,15 @@ export function resolveExitFor(to: string, isLite: boolean): ExitTarget {
   return { kind: 'external', href: new URL(to, FULL_APP_ORIGIN).href }
 }
 
+/**
+ * The canonical URL for `path`, or null to claim none. Lite still serves every
+ * page, so Google saw two of each and guessed; all but FDTJ's own surfaces
+ * point at the full app.
+ */
+export function canonicalUrlFor(path: string, isLite: boolean): string | null {
+  return isLite && isLiteSurface(path) ? null : `${FULL_APP_ORIGIN}${path}`
+}
+
 /** `resolveExitFor` against the current build. */
 export function resolveExit(to: string): ExitTarget {
   return resolveExitFor(to, IS_LITE)
