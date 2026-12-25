@@ -383,6 +383,11 @@ body {
     margin-inline-start: 0.3125rem;
   }
 
+  /* The button before it has faded out: this one leads the group now (the map's bottom-right pair). */
+  [data-connected] > [inert]:first-child + * {
+    --cg-start: var(--cg-outer);
+  }
+
   /* Stacked: the same group turned on its side (the desktop OTW card's buttons). */
   [data-connected='column'] > * {
     border-radius: var(--cg-start) var(--cg-start) var(--cg-end) var(--cg-end);

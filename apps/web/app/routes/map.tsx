@@ -208,11 +208,9 @@ const SHEET_SETTLE_MS = 240
 const MAP_BUTTON_CLASS
   = 'rounded-full bg-ground/90 backdrop-blur shadow-lg w-11 h-11 flex items-center justify-center cursor-pointer'
 
-// The same button inside the desktop bottom-right group, where the surface and
-// shadow belong to the container: only the target size and the press feedback
-// are the button's own.
+// The same button in the bottom-right group: its corners and transitions come from `[data-connected]` (app.css).
 const MAP_GROUP_BUTTON_CLASS
-  = 'w-11 h-11 flex items-center justify-center cursor-pointer hover:bg-slate-100/70 transition-colors duration-150'
+  = 'bg-ground/90 backdrop-blur shadow-lg w-11 h-11 flex items-center justify-center cursor-pointer'
 
 // Chrome entrance stagger: title pill, then the buttons, fare before
 // attribution — the primary action should not arrive last, which is the slot it
@@ -3490,147 +3488,107 @@ export default function MapPage() {
         * summary appears where the control that produced it was.
         *
         * Desktop: the rail owns the left column (pill, then pane), the wordmark
-        * sits bottom centre, and recenter and attribution join into one
-        * bottom-right group. Close keeps its own corner on both — it is the
-        * page's way out and must never be buried under lesser controls.
+        * sits bottom centre, and the bottom-right pair stands on end. Close keeps
+        * its own corner on both — it is the page's way out and must never be
+        * buried under lesser controls.
         */}
-        {isDesktop
-          ? (
-              <div
-                className={clsx(chromeExiting && 'map-chrome-exit', 'map-chrome-enter absolute bottom-4 right-4 z-map-chrome flex flex-col rounded-2xl bg-ground/90 backdrop-blur shadow-lg overflow-hidden')}
-                style={{ ...chromeEnter(2) }}
-              >
-                {/*
-                * Unmounted rather than faded when the map is already at full
-                * extent, so the group shrinks to the single remaining button
-                * instead of keeping a dead slot above it. The phone build fades
-                * in place because there the button holds a corner of its own,
-                * with nothing below to slide.
-                */}
-                {isZoomedIn && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      haptic()
-                      flyTo(
-                        clampTransform({ tx: 0, ty: 0, scale: minScale }, viewportSize.w, viewportSize.h, mapW, mapH, minScale, clampInsetL, clampInsetB, clampInsetT),
-                        FLY_POINT_MS
-                      )
-                    }}
-                    aria-label="Kembali ke tampilan penuh"
-                    className={`${MAP_GROUP_BUTTON_CLASS} border-b border-slate-200/70`}
-                  >
-                    <CornersInIcon weight="bold" className="w-5 h-5 text-slate-700" />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setAttributionOpen(o => !o)}
-                  aria-label="Lihat atribusi peta"
-                  aria-expanded={attributionOpen}
-                  className={MAP_GROUP_BUTTON_CLASS}
-                >
-                  <InfoIcon weight="bold" className="w-5 h-5 text-slate-700" />
-                </button>
-              </div>
-            )
-          : (
-              <>
-                <div
-                  className={clsx(chromeExiting && 'map-chrome-exit', 'map-chrome-enter absolute bottom-4 right-16 z-map-chrome')}
-                  style={{ ...chromeEnter(2), ...cornerLift, ...cornerKnock }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      haptic()
-                      flyTo(
-                        clampTransform({ tx: 0, ty: 0, scale: minScale }, viewportSize.w, viewportSize.h, mapW, mapH, minScale, clampInsetL, clampInsetB, clampInsetT),
-                        FLY_POINT_MS
-                      )
-                    }}
-                    aria-label="Kembali ke tampilan penuh"
-                    tabIndex={isZoomedIn ? 0 : -1}
-                    className={`${MAP_BUTTON_CLASS} transition-opacity duration-200 ${isZoomedIn ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
-                  >
-                    <CornersInIcon weight="bold" className="w-5 h-5 text-slate-700" />
-                  </button>
-                </div>
+        <div
+          ref={isDesktop ? undefined : cornerRef}
+          data-connected={isDesktop ? 'column' : ''}
+          className={clsx(
+            chromeExiting && 'map-chrome-exit',
+            'map-chrome-enter absolute bottom-4 right-4 z-map-chrome flex gap-0.75',
+            isDesktop && 'flex-col',
+            // Taps on the buttons only: at full extent the first one's slot is empty.
+            'pointer-events-none',
+            !cornerKnocked && '*:pointer-events-auto'
+          )}
+          style={{ ...chromeEnter(2), ...cornerLift, ...cornerKnock }}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              haptic()
+              flyTo(
+                clampTransform({ tx: 0, ty: 0, scale: minScale }, viewportSize.w, viewportSize.h, mapW, mapH, minScale, clampInsetL, clampInsetB, clampInsetT),
+                FLY_POINT_MS
+              )
+            }}
+            aria-label="Kembali ke tampilan penuh"
+            // Nothing to go back to at full extent: it fades and the info button rounds off (app.css).
+            inert={!isZoomedIn}
+            className={clsx(MAP_GROUP_BUTTON_CLASS, !isZoomedIn && 'opacity-0')}
+            style={{ transitionProperty: 'border-radius, opacity' }}
+          >
+            <CornersInIcon weight="bold" className="w-5 h-5 text-slate-700" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setAttributionOpen(o => !o)}
+            aria-label="Lihat atribusi peta"
+            aria-expanded={attributionOpen}
+            className={MAP_GROUP_BUTTON_CLASS}
+          >
+            <InfoIcon weight="bold" className="w-5 h-5 text-slate-700" />
+          </button>
+        </div>
 
-                {/*
-                * The map's primary action, and the only piece of phone chrome that
-                * is not a white circle.
-                *
-                * It used to wear MAP_BUTTON_CLASS like the other three, which made
-                * the reason the page exists look exactly like the attribution
-                * button — an unlabelled glyph a rider had to tap to identify. The
-                * accent fill is the same argument SheetButton's `accent` prop makes
-                * for the home rail: the one action most people came for has to be
-                * visibly the primary one rather than one of several identical
-                * surfaces. It reads OTW, the same word as a station's OTW, which
-                * it becomes when a station opens (RoutePill); desktop's rail pill
-                * keeps "Cek rute dan tarif".
-                *
-                * Opaque, so no backdrop-blur: there is nothing to see through.
-                *
-                * Hidden once a pair is drawn — MapFareChip takes the bottom edge
-                * from there, the way the desktop rail pill becomes the route's
-                * summary rather than sitting beside it.
-                */}
-                {!(routePair.fromId && routePair.toId) && (
-                  <div
-                    ref={pillWrapRef}
-                    // Taps only on the pill itself (RoutePill): this box stays in
-                    // the pill's slot while it slides out for the Dari Sini /
-                    // Ke Sini row, sitting above the sheet over that row's first
-                    // button, and swallowed taps on its left half.
-                    className={clsx(chromeExiting && 'map-chrome-exit', 'map-chrome-enter absolute bottom-4 left-4 pointer-events-none', !riding && 'z-map-chrome')}
-                    style={{
-                      ...chromeEnter(3),
-                      // Above the sheet while it rides on one; `translate` (set per
-                      // frame) is its own property, so it composes with the
-                      // entrance's transform instead of fighting it.
-                      ...(riding ? { zIndex: 'calc(var(--z-index-detail-surface) + 1)' } : {})
-                    }}
-                  >
-                    <RoutePill
-                      otw={dockActive}
-                      hidden={otwOpen}
-                      onClick={() => {
-                        haptic()
-                        if (dockActive) {
-                        // The station's OTW: its choices open in the dock.
-                          setOtwOpen(true)
-                          return
-                        }
-                        // Cancel a half-finished origin pick: the sheet is a second way to
-                        // set the same pair, and leaving the mode armed behind it would make
-                        // the next station tap do something the rider no longer expects.
-                        setPickingEndpoint(null)
-                        // Peek: the map stays visible behind the empty fields.
-                        openFareSheet('peek')
-                      }}
-                    />
-                  </div>
-                )}
-
-                <div
-                  ref={cornerRef}
-                  className={clsx(chromeExiting && 'map-chrome-exit', 'map-chrome-enter absolute bottom-4 right-4 z-map-chrome')}
-                  style={{ ...chromeEnter(4), ...cornerLift, ...cornerKnock }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setAttributionOpen(o => !o)}
-                    aria-label="Lihat atribusi peta"
-                    aria-expanded={attributionOpen}
-                    className={MAP_BUTTON_CLASS}
-                  >
-                    <InfoIcon weight="bold" className="w-5 h-5 text-slate-700" />
-                  </button>
-                </div>
-              </>
-            )}
+        {/*
+        * The map's primary action, and the only piece of phone chrome that
+        * is not a white circle.
+        *
+        * It used to wear MAP_BUTTON_CLASS like the other three, which made
+        * the reason the page exists look exactly like the attribution
+        * button — an unlabelled glyph a rider had to tap to identify. The
+        * accent fill is the same argument SheetButton's `accent` prop makes
+        * for the home rail: the one action most people came for has to be
+        * visibly the primary one rather than one of several identical
+        * surfaces. It reads OTW, the same word as a station's OTW, which
+        * it becomes when a station opens (RoutePill); desktop's rail pill
+        * keeps "Cek rute dan tarif".
+        *
+        * Opaque, so no backdrop-blur: there is nothing to see through.
+        *
+        * Hidden once a pair is drawn — MapFareChip takes the bottom edge
+        * from there, the way the desktop rail pill becomes the route's
+        * summary rather than sitting beside it.
+        */}
+        {!isDesktop && !(routePair.fromId && routePair.toId) && (
+          <div
+            ref={pillWrapRef}
+            // Taps only on the pill itself (RoutePill): this box stays in
+            // the pill's slot while it slides out for the Dari Sini /
+            // Ke Sini row, sitting above the sheet over that row's first
+            // button, and swallowed taps on its left half.
+            className={clsx(chromeExiting && 'map-chrome-exit', 'map-chrome-enter absolute bottom-4 left-4 pointer-events-none', !riding && 'z-map-chrome')}
+            style={{
+              ...chromeEnter(3),
+              // Above the sheet while it rides on one; `translate` (set per
+              // frame) is its own property, so it composes with the
+              // entrance's transform instead of fighting it.
+              ...(riding ? { zIndex: 'calc(var(--z-index-detail-surface) + 1)' } : {})
+            }}
+          >
+            <RoutePill
+              otw={dockActive}
+              hidden={otwOpen}
+              onClick={() => {
+                haptic()
+                if (dockActive) {
+                // The station's OTW: its choices open in the dock.
+                  setOtwOpen(true)
+                  return
+                }
+                // Cancel a half-finished origin pick: the sheet is a second way to
+                // set the same pair, and leaving the mode armed behind it would make
+                // the next station tap do something the rider no longer expects.
+                setPickingEndpoint(null)
+                // Peek: the map stays visible behind the empty fields.
+                openFareSheet('peek')
+              }}
+            />
+          </div>
+        )}
 
         {lineChoices && lineChoices.length > 0 && (
           <div
