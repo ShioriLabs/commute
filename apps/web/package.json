@@ -21,8 +21,7 @@
     "build:map-skeleton": "tsx scripts/build-map-skeleton.ts",
     "build:map-lines": "tsx scripts/build-map-lines.ts",
     "build:label-points": "tsx scripts/build-label-points.ts",
-    "map:update": "tsx scripts/map-update.ts",
-    "build:og": "tsx scripts/build-og-images.ts"
+    "map:update": "tsx scripts/map-update.ts"
   },
   "dependencies": {
     "@cloudflare/vite-plugin": "^1.72.4",

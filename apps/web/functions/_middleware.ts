@@ -46,19 +46,15 @@ interface Env {
 }
 
 const SITE_ORIGIN = 'https://commute.shiorilabs.id'
-// Prerendered per-item cards (see scripts/build-og-images.ts). Station files are
-// keyed by station id (OPERATOR-CODE); hubs by slug.
-const stationOgImage = (id: string) => `${SITE_ORIGIN}/img/og/stations/${id}.png`
-const hubOgImage = (slug: string) => `${SITE_ORIGIN}/img/og/hubs/${slug}.png`
-// Line files are keyed OPERATOR-LINECODE (e.g. KCI-C).
-const lineOgImage = (operator: string, lineCode: string) => `${SITE_ORIGIN}/img/og/lines/${operator}-${lineCode}.png`
 const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/img/og-image.png`
-// Fare cards can't be prerendered (arbitrary station pairs); the commute-og
-// worker generates them on demand from the two full station ids.
+// apps/opengraph draws these on demand.
 const OG_WORKER_ORIGIN = 'https://og.commute.shiorilabs.id'
+const stationOgImage = (id: string) => `${OG_WORKER_ORIGIN}/station/${encodeURIComponent(id)}?v=1`
+const hubOgImage = (slug: string) => `${OG_WORKER_ORIGIN}/hub/${encodeURIComponent(slug)}?v=1`
+const lineOgImage = (operator: string, lineCode: string) => `${OG_WORKER_ORIGIN}/line/${encodeURIComponent(operator)}/${encodeURIComponent(lineCode)}?v=1`
 // `v` goes up with the design: the picture is cached at the edge and by chat apps.
 const fareOgImage = (from: string, to: string, search: URLSearchParams) =>
-  `${OG_WORKER_ORIGIN}/fare/${encodeURIComponent(from)}/${encodeURIComponent(to)}?${new URLSearchParams([['v', '2'], ...sharedFareParams(search)])}`
+  `${OG_WORKER_ORIGIN}/fare/${encodeURIComponent(from)}/${encodeURIComponent(to)}?${new URLSearchParams([['v', '3'], ...sharedFareParams(search)])}`
 
 // Lowercased substrings matched against the User-Agent of known crawlers (link
 // previews, search engines, AI assistants). Humans never match, so they skip the API
