@@ -6,6 +6,7 @@ import useSWR from 'swr'
 import type { StandardResponse } from '@schema/response'
 import type { Hub } from '@commute/schemas'
 import { fetcher } from 'utils/fetcher'
+import ReportIssueLink from '~/components/report-issue-link'
 import LineRoundel from '~/components/line-roundel'
 import StationContent from '~/components/station-content'
 import { sortLineKeysForDisplay } from '~/utils/lines'
@@ -133,6 +134,7 @@ const HubContent = memo(function HubContent({ hub, selectedId, onSelect }: { hub
           </section>
         )
       })}
+      <ReportIssueLink page={`/hubs/${hub.slug}${selectedId ? `?m=${selectedId}` : ''}`} className="mt-4 mx-4" />
     </div>
   )
 })

@@ -27,6 +27,7 @@ import type { HeadwayRow } from '@commute/schemas'
 import type { DensityRange, StationDensity } from '@commute/schemas'
 import { directionalBaseName } from 'utils/directional-stations'
 import { groupAmenities } from 'utils/amenity-groups'
+import ReportIssueLink from '~/components/report-issue-link'
 import LineCard from '~/components/line-card'
 import LastDepartures from '~/components/last-departures'
 import LineRoundel from '~/components/line-roundel'
@@ -492,6 +493,7 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
     return (
       <div className="flex flex-col max-w-3xl mx-auto pb-8 px-4 mt-4">
         <EmptyState mode="NO_DATA" title={unserved.title} message={unserved.message} />
+        <ReportIssueLink page={`/stations/${operator}/${code}`} className="mt-8 mx-4" />
       </div>
     )
   }
@@ -621,6 +623,7 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
             </section>
           )
         : null}
+      <ReportIssueLink page={`/stations/${operator}/${code}`} className="mt-8 mx-4" />
     </>
   )
 

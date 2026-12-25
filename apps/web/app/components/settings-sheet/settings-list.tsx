@@ -1,8 +1,9 @@
-import { PushPinSimpleIcon, ArchiveIcon, FilesIcon, InfoIcon, DownloadSimpleIcon, GearIcon, DatabaseIcon, HandHeartIcon, AndroidLogoIcon, PaletteIcon } from '@phosphor-icons/react'
+import { PushPinSimpleIcon, ArchiveIcon, FilesIcon, InfoIcon, DownloadSimpleIcon, GearIcon, DatabaseIcon, HandHeartIcon, AndroidLogoIcon, PaletteIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { useContext } from 'react'
 import clsx from 'clsx'
 import SettingsItem, { SettingsGroup, SettingsListContext } from './settings-item'
 import { useInstall } from '~/contexts/installable'
+import { reportIssueUrl } from '~/lib/report-issue'
 
 declare const __APP_VERSION__: string
 
@@ -56,6 +57,10 @@ export default function SettingsList() {
         <SettingsItem href="https://data.commute.shiorilabs.id">
           <DatabaseIcon weight="fill" className={ICON} />
           Commute Data Platform
+        </SettingsItem>
+        <SettingsItem href={reportIssueUrl()}>
+          <WarningCircleIcon weight="fill" className={ICON} />
+          Laporkan Masalah
         </SettingsItem>
       </SettingsGroup>
       <SettingsGroup>

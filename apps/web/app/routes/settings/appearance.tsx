@@ -1,6 +1,7 @@
 import { FlaskIcon } from '@phosphor-icons/react'
 import { haptic } from 'utils/haptics'
 import BackTitlePage from '~/components/back-title-page'
+import { reportIssueUrl } from '~/lib/report-issue'
 import PageMain from '~/components/page-main'
 import { SettingsGroup } from '~/components/settings-sheet/settings-item'
 import { setThemeMode, useThemeMode, type ThemeMode } from '~/lib/theme'
@@ -56,7 +57,7 @@ export default function AppearanceSettingsPage() {
             <p>
               <span className="mr-1.5 rounded-full bg-amber-400 text-ink px-2 py-0.5 text-xs font-bold">BETA</span>
               Beberapa tampilan di mode gelap/hitam masih belum oke banget
-              <a href="https://tally.so/r/68BvJe?halaman=Tema" target="_blank" rel="noreferrer" className="block w-fit underline">Berikan Masukan</a>
+              <a href={reportIssueUrl('Tema')} target="_blank" rel="noreferrer" className="block w-fit underline">Berikan Masukan</a>
             </p>
           </div>
         </fieldset>

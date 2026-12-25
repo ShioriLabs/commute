@@ -4,6 +4,7 @@ import clsx from 'clsx'
 import { ArrowCircleRightIcon, CaretDownIcon, CaretUpIcon, WarningIcon } from '@phosphor-icons/react'
 import type { StandardResponse } from '@schema/response'
 import type { CompactLineGroupedTimetable } from '@commute/schemas'
+import ReportIssueLink from '~/components/report-issue-link'
 import EmptyState from '~/components/empty-state'
 import LineRoundel from '~/components/line-roundel'
 import { fetcher } from 'utils/fetcher'
@@ -232,6 +233,7 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
           })}
         </ol>
       </div>
+      <ReportIssueLink page={`/stations/${operator}/${code}/timetable`} className="mt-6 mx-4" />
     </div>
   )
 })

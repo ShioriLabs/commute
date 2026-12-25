@@ -1,6 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import ReportIssueLink from '~/components/report-issue-link'
 import { useIsDesktop } from '~/hooks/is-desktop'
 import { ArrowsDownUpIcon, CaretDownIcon, MapPinIcon } from '@phosphor-icons/react'
+import { buildFarePath } from 'utils/fare-url'
 import { FetchError } from 'utils/fetcher'
 import { LINE_COLOR_FALLBACK } from '~/components/transit-geometry'
 import { useLines } from '~/hooks/use-lines'
@@ -284,6 +286,10 @@ export default function FarePanel({
           )
         : null}
       {!picking && fare?.data ? footer : null}
+      {/* A route that wasn't found is worth reporting too. */}
+      {!picking && !isLoading && (fare?.data || error)
+        ? <ReportIssueLink page={buildFarePath(origin?.id, destination?.id, query.criteria, fare?.data?.journeys[selectedIndex ?? 0]?.key)} className="mt-6 mx-4" />
+        : null}
 
       <StationPickerDialog
         open={pickerOpen && !inline}

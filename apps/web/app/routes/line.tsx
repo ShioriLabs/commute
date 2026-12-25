@@ -1,3 +1,4 @@
+import ReportIssueLink from '~/components/report-issue-link'
 import type { Route } from './+types/line'
 import { useEffect, useMemo } from 'react'
 import useSWR from 'swr'
@@ -80,6 +81,7 @@ export default function LinePage({ params }: Route.ComponentProps) {
         )}
         {/* Keyed per line so branch-view state resets when navigating between lines. */}
         {!isLoading && detail && <LineStrip key={`${params.operator}-${params.lineCode}`} detail={detail} />}
+        {!isLoading && <ReportIssueLink page={`/lines/${params.operator}/${params.lineCode}`} className="mt-8 mx-4" />}
       </div>
     </main>
   )

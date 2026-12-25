@@ -1,5 +1,6 @@
 import { splitSponsor } from 'utils/labels'
 import { lineInk } from 'utils/oklch'
+import ReportIssueLink from '~/components/report-issue-link'
 import DensityBadge from '~/components/density-badge'
 import EmptyState from '~/components/empty-state'
 import FrequencyList from '~/components/frequency-card'
@@ -80,10 +81,11 @@ export default function StationPanes({ operator, code, header, lines, onClose }:
   )
 }
 
-/** The panel under the title: actions, transfers, exits, facilities. */
+/** The panel under the title: actions, transfers, exits, facilities, the report link. */
 export function StationInfo({ operator, code, data }: { operator: string, code: string, data: StationData }) {
   const { station, transfers, exits, unserved } = data
-  if (unserved) return null
+  const report = <ReportIssueLink page={`/stations/${operator}/${code}`} />
+  if (unserved) return report
   return (
     <>
       <PaneActions operator={operator} code={code} data={data} className="pb-7" />
@@ -93,6 +95,7 @@ export function StationInfo({ operator, code, data }: { operator: string, code: 
           <StationExits exits={exits.data?.data} flush />
           <section><Facilities amenities={station.data?.data?.amenities} flush /></section>
           <GoogleMapsLink station={station.data?.data} />
+          {report}
         </div>
       )}
     </>
