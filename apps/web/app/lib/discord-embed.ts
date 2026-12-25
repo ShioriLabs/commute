@@ -41,7 +41,7 @@ function routeSteps(legs: FareResult['legs'], lineNames: Record<string, string>)
     if (leg.type !== 'RIDE') continue
     const walk = at && at !== leg.from.name ? `Jalan ke ${leg.from.name}, naik` : 'Naik'
     const towards = leg.headsign && leg.headsign !== leg.to.name ? ` arah ${leg.headsign}` : ''
-    steps.push(`${walk} ${serviceName(leg.line, leg.operator, lineNames)}${towards}, turun di ${leg.to.name}`)
+    steps.push(`${walk} ${serviceName(leg.line, leg.operator, lineNames)}${towards}, turun di **${leg.to.name}**`)
     at = leg.to.name
   }
   return steps

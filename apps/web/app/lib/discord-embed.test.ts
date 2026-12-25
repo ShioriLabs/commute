@@ -20,7 +20,7 @@ const texts = (over: object = {}) => JSON.parse(fareEmbed(input(over))).componen
 
 describe('fareEmbed', () => {
   it('shows the pair, the fare and the ride', () => {
-    expect(texts()).toEqual(['**Cikini ➜ Gondangdia**\n# Rp3.000', 'Naik KRL Lin Bogor arah Jakarta Kota, turun di Gondangdia'])
+    expect(texts()).toEqual(['**Cikini ➜ Gondangdia**\n# Rp3.000', 'Naik KRL Lin Bogor arah Jakarta Kota, turun di **Gondangdia**'])
   })
 
   it('shows both fares when rush hour costs more', () => {
@@ -29,11 +29,11 @@ describe('fareEmbed', () => {
 
   it('numbers the rides, with the walk between them', () => {
     const legs = [ride('KCI:B', 'Bogor', 'Cawang', 'Jakarta Kota'), { type: 'TRANSFER', from: station('Cawang'), to: station('Cikoko') }, ride('TJ:9', 'Cikoko', 'Pancoran', 'Pluit')]
-    expect(texts({ legs })[1]).toBe('1. Naik KRL Lin Bogor arah Jakarta Kota, turun di Cawang\n2. Jalan ke Cikoko, naik TransJakarta Koridor 9 arah Pluit, turun di Pancoran')
+    expect(texts({ legs })[1]).toBe('1. Naik KRL Lin Bogor arah Jakarta Kota, turun di **Cawang**\n2. Jalan ke Cikoko, naik TransJakarta Koridor 9 arah Pluit, turun di **Pancoran**')
   })
 
   it('leaves out the direction when the ride ends there', () => {
-    expect(texts({ legs: [ride('LRTJBDB:BK', 'Cikoko', 'Jatimulya', 'Jatimulya')] })[1]).toBe('Naik LRT Lin Bekasi, turun di Jatimulya')
+    expect(texts({ legs: [ride('LRTJBDB:BK', 'Cikoko', 'Jatimulya', 'Jatimulya')] })[1]).toBe('Naik LRT Lin Bekasi, turun di **Jatimulya**')
   })
 
   // Discord rejects the whole card over any other button key.
