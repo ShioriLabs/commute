@@ -18,13 +18,6 @@ object CarThird {
     const val BACK = 4
 }
 
-/**
- * The doors whose best car changes with the hour: those with windows in `CAR_POSITIONS`
- * (apps/constants), by hand because `/trips` leaves the windows out of a timed answer. Goes once the
- * app reads `/_internal/otw`, which sends them.
- */
-internal val HOURLY_CAR_POSITIONS = setOf("LRTJBDB-SET:A")
-
 private class WomenOnlyRule(
     val ends: Int,
     /** How much of its third of the train one car is. */

@@ -1,6 +1,6 @@
 package id.shiorilabs.commute.feature.journey.data.impl
 
-import id.shiorilabs.commute.core.model.models.TripResult
+import id.shiorilabs.commute.core.model.models.OtwResult
 import id.shiorilabs.commute.core.network.service.CommuteService
 import id.shiorilabs.commute.core.query.QueryClient
 import id.shiorilabs.commute.core.query.QueryPolicy
@@ -40,7 +40,7 @@ class JourneyRepositoryImpl @Inject constructor(
     private val queries: QueryClient,
 ) : JourneyRepository {
 
-    private fun tripsQuery(fromId: String, toId: String, criteria: JourneyCriteria): QuerySpec<TripResult> {
+    private fun tripsQuery(fromId: String, toId: String, criteria: JourneyCriteria): QuerySpec<OtwResult> {
         val params = tripQueryParams(criteria)
         val sent = listOfNotNull(
             params.paymentMethod?.let { "pay=$it" },
@@ -49,14 +49,14 @@ class JourneyRepositoryImpl @Inject constructor(
             params.walking?.let { "walk=$it" },
         ).joinToString("&").ifEmpty { "default" }
         return QuerySpec(
-            key = queryKey(TRIPS, fromId, toId, sent),
-            serializer = TripResult.serializer(),
+            key = queryKey(OTW, fromId, toId, sent),
+            serializer = OtwResult.serializer(),
             policy = when (criteria.departure) {
                 Departure.Now -> UntilSlotEnds
                 is Departure.At -> QueryPolicy.Fare
             },
         ) { etag ->
-            suspend fun ask(at: String?) = service.getTrips(
+            suspend fun ask(at: String?) = service.getOtw(
                 fromId = fromId,
                 toId = toId,
                 paymentMethod = params.paymentMethod,
@@ -79,11 +79,11 @@ class JourneyRepositoryImpl @Inject constructor(
         queries.resource(tripsQuery(fromId, toId, criteria)) { it.toTripAnswer() }
 
     override suspend fun refresh(fromId: String, toId: String): Refetched =
-        queries.refetch(queryKey(TRIPS, fromId, toId))
+        queries.refetch(queryKey(OTW, fromId, toId))
 
     private companion object {
 
-        const val TRIPS = "trips"
+        const val OTW = "otw"
 
         const val CLOSED = "CLOSED"
 

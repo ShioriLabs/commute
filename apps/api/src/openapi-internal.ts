@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { generateSpecs } from 'hono-openapi'
-import { SearchableIndexSchema, TrackShapesSchema, TripResultSchema } from '@commute/schemas'
+import { OtwResultSchema, SearchableIndexSchema, TrackShapesSchema, TripResultSchema } from '@commute/schemas'
 import app, { documentation } from './app'
 import { doc, pathParam, queryParam } from './schemas/describe'
 
@@ -72,6 +72,31 @@ export async function buildInternalDocument() {
         queryParam('at', 'Timestamp ISO 8601 buat perjalanannya. Default-nya waktu sekarang.', '2026-07-28T08:00:00Z'),
         queryParam('modes', '`rail` buat rute tanpa TransJakarta. Default-nya semua moda.', 'rail'),
         queryParam('walking', 'Kecepatan jalan kaki: `BRISK`, `AVERAGE`, `SLOW`, atau `SLOWEST`. Default-nya `AVERAGE`.', 'SLOW')
+      ],
+      errors: {
+        404: 'Salah satu stasiunnya tidak ditemukan, tidak ada rute di antara keduanya (`NO_ROUTE`), layanannya sudah tutup (`CLOSED`), atau asal dan tujuannya sama (`SAME_STATION`).',
+        500: 'Perhitungan tarif gagal (`DATABASE_ERROR`).'
+      }
+    }),
+    c => c.body(null)
+  )
+
+  // Described, never called: the real handler is routes/internal.ts.
+  described.get(
+    '/_internal/otw/:from/:to',
+    doc({
+      summary: 'Beberapa pilihan rute sebagai urutan langkah',
+      description: 'Rute yang sama dengan `/_internal/trips/{from}/{to}`, tapi tiap `journeys` berisi yang dilakukan penumpang satu per satu: tap, keluar, jalan, naik, turun.',
+      tag: 'Internal',
+      data: OtwResultSchema,
+      parameters: [
+        pathParam('from', 'Station id asal, `{operator}-{code}`.', 'KCI-SUD'),
+        pathParam('to', 'Station id tujuan.', 'MRTJ-LBB'),
+        queryParam('paymentMethod', 'Menentukan tarif mana yang dipakai. Default-nya tarif kartu uang elektronik biasa.'),
+        queryParam('at', 'Timestamp ISO 8601 buat perjalanannya. Default-nya waktu sekarang.', '2026-07-28T08:00:00Z'),
+        queryParam('modes', '`rail` buat rute tanpa TransJakarta. Default-nya semua moda.', 'rail'),
+        queryParam('walking', 'Kecepatan jalan kaki: `BRISK`, `AVERAGE`, `SLOW`, atau `SLOWEST`. Default-nya `AVERAGE`.', 'SLOW'),
+        queryParam('inside', '`1` kalau penumpangnya sudah di dalam gerbang stasiun asal.', '1')
       ],
       errors: {
         404: 'Salah satu stasiunnya tidak ditemukan, tidak ada rute di antara keduanya (`NO_ROUTE`), layanannya sudah tutup (`CLOSED`), atau asal dan tujuannya sama (`SAME_STATION`).',

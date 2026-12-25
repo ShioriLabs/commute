@@ -7,37 +7,34 @@ import org.junit.Test
 
 class ChangeStepsTest {
 
-    private val doors = walk("LRTJBDB-DKA", "KCI-SUD", distanceM = 90).copy(fromExit = "C", fromExitName = "JPM", toExit = "B")
-    private val next = ride("KCI:C", "KCI-SUD", "KCI-MRI").copy(minChangeS = 300, platformCode = "2")
+    private val out = ChangeStep.Gate(out = true, tap = true, door = ExitDoor("C", "JPM"))
+    private val onFoot = ChangeStep.Walk(stop("LRTJBDB-DKA"), stop("KCI-SUD"), 90, 300)
+    private val walk = walk("LRTJBDB-DKA", "KCI-SUD", distanceM = 90).copy(steps = listOf(out, onFoot))
+    private val next = ride("KCI:C", "KCI-SUD", "KCI-MRI").copy(platformCode = "2")
 
     @Test
-    fun `a walk is out, on foot, in, then over the tracks`() {
+    fun `crossing the tracks comes last, to the platform of the train picked`() {
+        assertEquals(listOf(out, onFoot), changeStepsOf(walk, next))
         assertEquals(
-            listOf(
-                ChangeStep.Door(out = true, "C", "JPM"),
-                ChangeStep.Walk(stop("KCI-SUD"), 90, 300),
-                ChangeStep.Door(out = false, "B", null),
-                ChangeStep.Cross(CrossingVia.CONCOURSE, "2"),
-            ),
-            changeStepsOf(doors, next.copy(crossingVia = CrossingVia.CONCOURSE)),
+            listOf(out, onFoot, ChangeStep.Cross(CrossingVia.CONCOURSE, "2")),
+            changeStepsOf(walk, next.copy(crossingVia = CrossingVia.CONCOURSE)),
         )
     }
 
     @Test
-    fun `a trip ending on foot never goes in at the far end`() {
-        assertEquals(listOf(ChangeStep.Door(out = true, "C", "JPM"), ChangeStep.Walk(stop("KCI-SUD"), 90, null)), changeStepsOf(doors, null))
+    fun `the ride before shows the way out, but not one with a fee or a way in`() {
+        assertEquals(out, exitAfterRide(walk))
+        assertNull(exitAfterRide(walk.copy(steps = listOf(onFoot))))
+        assertNull(exitAfterRide(walk.copy(steps = listOf(out.copy(out = false)))))
+        assertNull(exitAfterRide(walk.copy(steps = listOf(out.copy(fee = Fee(1, "Koridor"))))))
     }
 
     @Test
-    fun `a walk with no doors on record is only the walk`() {
-        assertEquals(listOf(ChangeStep.Walk(stop("B"), 100, 300)), changeStepsOf(walk("A", "B"), next))
-    }
-
-    @Test
-    fun `a journey with nothing to ride gives its length`() {
-        assertEquals("190 m", walkOnlyLength(journey(doors, walk("KCI-SUD", "B"))))
-        assertNull(walkOnlyLength(journey(doors, next)))
+    fun `a journey with nothing to ride gives its length, or its time where unmeasured`() {
+        assertEquals("190 m", walkOnlyLength(journey(walk, walk("KCI-SUD", "B"))))
+        assertNull(walkOnlyLength(journey(walk, next)))
+        assertEquals("±5 mnt", walkOnlyLength(journey(walk.copy(distanceM = 0))))
         assertNull(walkOnlyLength(journey(walk("A", "B", distanceM = 0))))
-        assertFalse(journey(doors, next).isOnFoot)
+        assertFalse(journey(walk, next).isOnFoot)
     }
 }

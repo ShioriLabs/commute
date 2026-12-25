@@ -40,101 +40,133 @@ export const OtwTapSchema = v.pipe(
 
 const door = v.optional(ExitRefSchema)
 
-export const OtwEnterStepSchema = v.object({
-  id: stepId,
-  type: v.literal('ENTER'),
-  station: FareStationSchema,
-  exit: door,
-  tap: v.optional(OtwTapSchema)
-})
+export const OtwEnterStepSchema = v.pipe(
+  v.object({
+    id: stepId,
+    type: v.literal('ENTER'),
+    station: FareStationSchema,
+    exit: door,
+    tap: v.optional(OtwTapSchema)
+  }),
+  v.title('OtwEnterStep'),
+  v.metadata({ ref: 'OtwEnterStep' })
+)
 
-export const OtwExitStepSchema = v.object({
-  id: stepId,
-  type: v.literal('EXIT'),
-  station: FareStationSchema,
-  exit: door,
-  tap: v.optional(OtwTapSchema)
-})
+export const OtwExitStepSchema = v.pipe(
+  v.object({
+    id: stepId,
+    type: v.literal('EXIT'),
+    station: FareStationSchema,
+    exit: door,
+    tap: v.optional(OtwTapSchema)
+  }),
+  v.title('OtwExitStep'),
+  v.metadata({ ref: 'OtwExitStep' })
+)
 
 /** A gate crossed without leaving the building (KRL to KA Bandara at Manggarai). */
-export const OtwTapStepSchema = v.object({
-  id: stepId,
-  type: v.literal('TAP'),
-  station: FareStationSchema,
-  tap: OtwTapSchema
-})
+export const OtwTapStepSchema = v.pipe(
+  v.object({
+    id: stepId,
+    type: v.literal('TAP'),
+    station: FareStationSchema,
+    tap: OtwTapSchema
+  }),
+  v.title('OtwTapStep'),
+  v.metadata({ ref: 'OtwTapStep' })
+)
 
-export const OtwBoardStepSchema = v.object({
-  id: stepId,
-  type: v.literal('BOARD'),
-  station: FareStationSchema,
-  line: LineKeySchema,
-  headsign: ride.headsign,
-  at: ride.departureAt,
-  tripId: ride.tripId,
-  platform: ride.platformCode,
-  hint: ride.changeHint,
-  lastService: ride.lastService,
-  carPosition: ride.carPosition,
-  carPositionFor: ride.carPositionFor,
-  carPositionWindows: v.pipe(
-    ride.carPositionWindows,
-    v.description('Posisi gerbong yang berubah tergantung jam tiba, misalnya karena arah eskalator diganti. Kalau ada, `carPosition` cuma berlaku buat kereta di langkah ini, bukan buat pilihan lain di `departures`.')
-  )
-})
+export const OtwBoardStepSchema = v.pipe(
+  v.object({
+    id: stepId,
+    type: v.literal('BOARD'),
+    station: FareStationSchema,
+    line: LineKeySchema,
+    headsign: ride.headsign,
+    at: ride.departureAt,
+    tripId: ride.tripId,
+    platform: ride.platformCode,
+    hint: ride.changeHint,
+    lastService: ride.lastService,
+    carPosition: ride.carPosition,
+    carPositionFor: ride.carPositionFor,
+    carPositionWindows: v.pipe(
+      ride.carPositionWindows,
+      v.description('Posisi gerbong yang berubah tergantung jam tiba, misalnya karena arah eskalator diganti. Kalau ada, `carPosition` cuma berlaku buat kereta di langkah ini, bukan buat pilihan lain di `departures`.')
+    )
+  }),
+  v.title('OtwBoardStep'),
+  v.metadata({ ref: 'OtwBoardStep' })
+)
 
-export const OtwRideStepSchema = v.object({
-  id: stepId,
-  type: v.literal('RIDE'),
-  line: LineKeySchema,
-  operator: OperatorCodeSchema,
-  serviceLines: v.optional(v.array(LineRefSchema)),
-  headsign: ride.headsign,
-  stops: ride.stops,
-  stopTimes: ride.stopTimes,
-  distanceM: ride.distanceM,
-  durationS: v.pipe(
-    v.optional(v.number()),
-    v.description('Lama naik dalam detik: dari jadwal kalau `stopTimes` ada, kalau tidak dari perkiraan TransJakarta. Tidak ada kalau dua-duanya tidak ada.')
-  )
-})
+export const OtwRideStepSchema = v.pipe(
+  v.object({
+    id: stepId,
+    type: v.literal('RIDE'),
+    line: LineKeySchema,
+    operator: OperatorCodeSchema,
+    serviceLines: v.optional(v.array(LineRefSchema)),
+    headsign: ride.headsign,
+    stops: ride.stops,
+    stopTimes: ride.stopTimes,
+    distanceM: ride.distanceM,
+    durationS: v.pipe(
+      v.optional(v.number()),
+      v.description('Lama naik dalam detik: dari jadwal kalau `stopTimes` ada, kalau tidak dari perkiraan TransJakarta. Tidak ada kalau dua-duanya tidak ada.')
+    )
+  }),
+  v.title('OtwRideStep'),
+  v.metadata({ ref: 'OtwRideStep' })
+)
 
 /** The train renumbers and runs on; the rider stays in their seat. */
-export const OtwStayStepSchema = v.object({
-  id: stepId,
-  type: v.literal('STAY'),
-  station: FareStationSchema,
-  continuesAs: v.object({
-    tripId: v.pipe(v.string(), v.description('Penanda perjalanan setelah ganti nomor.')),
-    headsign: ride.headsign
-  })
-})
+export const OtwStayStepSchema = v.pipe(
+  v.object({
+    id: stepId,
+    type: v.literal('STAY'),
+    station: FareStationSchema,
+    continuesAs: v.object({
+      tripId: v.pipe(v.string(), v.description('Penanda perjalanan setelah ganti nomor.')),
+      headsign: ride.headsign
+    })
+  }),
+  v.title('OtwStayStep'),
+  v.metadata({ ref: 'OtwStayStep' })
+)
 
-export const OtwAlightStepSchema = v.object({
-  id: stepId,
-  type: v.literal('ALIGHT'),
-  station: FareStationSchema,
-  at: ride.arrivalAt
-})
+export const OtwAlightStepSchema = v.pipe(
+  v.object({
+    id: stepId,
+    type: v.literal('ALIGHT'),
+    station: FareStationSchema,
+    at: ride.arrivalAt
+  }),
+  v.title('OtwAlightStep'),
+  v.metadata({ ref: 'OtwAlightStep' })
+)
 
-export const OtwWalkStepSchema = v.object({
-  id: stepId,
-  type: v.literal('WALK'),
-  from: FareStationSchema,
-  to: FareStationSchema,
-  distanceM: v.pipe(
-    v.optional(v.number()),
-    v.description('Jarak jalan kaki dalam meter. 0 artinya belum diukur, jadi pakai `durationS`. Tidak ada kalau jaraknya memang tidak kami punya.')
-  ),
-  durationS: v.pipe(
-    v.number(),
-    v.description('Lama jalan kaki dalam detik, dari peron ke peron, sesuai kecepatan jalan penumpang. Selalu ada. Sudah termasuk di `minChangeS`, kecuali jalan di dalam stasiun yang langsung setelah `ENTER` (perlintasan rel di Sudirman): itu ditambahkan di luarnya, dan sudah dihitung di `connectBy`.')
-  ),
-  via: v.pipe(
-    v.optional(v.picklist(['CROSSING', 'CONCOURSE'])),
-    v.description('Cara pindah peron di dalam satu stasiun: `CROSSING` lewat perlintasan rel, `CONCOURSE` naik ke concourse lalu turun lagi.')
-  )
-})
+export const OtwWalkStepSchema = v.pipe(
+  v.object({
+    id: stepId,
+    type: v.literal('WALK'),
+    from: FareStationSchema,
+    to: FareStationSchema,
+    distanceM: v.pipe(
+      v.optional(v.number()),
+      v.description('Jarak jalan kaki dalam meter. 0 artinya belum diukur, jadi pakai `durationS`. Tidak ada kalau jaraknya memang tidak kami punya.')
+    ),
+    durationS: v.pipe(
+      v.number(),
+      v.description('Lama jalan kaki dalam detik, dari peron ke peron, sesuai kecepatan jalan penumpang. Selalu ada. Sudah termasuk di `minChangeS`, kecuali jalan di dalam stasiun yang langsung setelah `ENTER` (perlintasan rel di Sudirman): itu ditambahkan di luarnya, dan sudah dihitung di `connectBy`.')
+    ),
+    via: v.pipe(
+      v.optional(v.picklist(['CROSSING', 'CONCOURSE'])),
+      v.description('Cara pindah peron di dalam satu stasiun: `CROSSING` lewat perlintasan rel, `CONCOURSE` naik ke concourse lalu turun lagi.')
+    )
+  }),
+  v.title('OtwWalkStep'),
+  v.metadata({ ref: 'OtwWalkStep' })
+)
 
 export const OtwStepSchema = v.pipe(
   v.variant('type', [

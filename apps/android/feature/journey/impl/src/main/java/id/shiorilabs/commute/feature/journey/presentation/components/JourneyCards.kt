@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -91,7 +92,6 @@ import id.shiorilabs.commute.core.ui.theme.Amber800
 import id.shiorilabs.commute.core.ui.theme.Emerald700
 import id.shiorilabs.commute.core.ui.theme.Fixed
 import id.shiorilabs.commute.core.ui.theme.PageGround
-import id.shiorilabs.commute.core.ui.theme.Rose500
 import id.shiorilabs.commute.core.ui.theme.Rose700
 import id.shiorilabs.commute.core.ui.theme.Slate400
 import id.shiorilabs.commute.core.ui.theme.Slate500
@@ -106,6 +106,7 @@ import id.shiorilabs.commute.feature.journey.domain.Change
 import id.shiorilabs.commute.feature.journey.domain.ChangeHint
 import id.shiorilabs.commute.feature.journey.domain.ChangeStep
 import id.shiorilabs.commute.feature.journey.domain.CrossingVia
+import id.shiorilabs.commute.feature.journey.domain.Fee
 import id.shiorilabs.commute.feature.journey.domain.Journey
 import id.shiorilabs.commute.feature.journey.domain.JourneyLeg
 import id.shiorilabs.commute.feature.journey.domain.LINE_COLOR_FALLBACK
@@ -117,6 +118,7 @@ import id.shiorilabs.commute.feature.journey.domain.TimedLeg
 import id.shiorilabs.commute.feature.journey.domain.changeAt
 import id.shiorilabs.commute.feature.journey.domain.changeStepsOf
 import id.shiorilabs.commute.feature.journey.domain.estimatedDurationOf
+import id.shiorilabs.commute.feature.journey.domain.exitAfterRide
 import id.shiorilabs.commute.feature.journey.domain.formatDuration
 import id.shiorilabs.commute.feature.journey.domain.formatEstimate
 import id.shiorilabs.commute.feature.journey.domain.formatKm
@@ -618,7 +620,7 @@ private fun RideCard(
     now: Instant,
     next: JourneyLeg.Ride?,
     /** Out of the station it ends at: still inside it, so still on this card. */
-    exit: ChangeStep.Door?,
+    exit: ChangeStep.Gate?,
     after: AfterRide,
     onPick: (tripId: String) -> Unit,
 ) {
@@ -845,7 +847,7 @@ private fun RideCard(
                     ChangeRow(
                         mark = { GateMark(out = true) },
                         modifier = Modifier.onPlaced { exitTop = it.positionInParent().y },
-                    ) { DoorTitle(exit) }
+                    ) { GateTitle(exit) }
                 }
             }
         }
@@ -899,7 +901,7 @@ private fun ChangeTitle(text: String) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DoorTitle(door: ChangeStep.Door) {
+private fun GateTitle(gate: ChangeStep.Gate) {
     FlowRow(
         modifier = Modifier.heightIn(min = StepNode),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -907,13 +909,45 @@ private fun DoorTitle(door: ChangeStep.Door) {
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = stringResource(if (door.out) R.string.journey_exit_out else R.string.journey_exit_in),
+            text = stringResource(
+                when {
+                    gate.tap && gate.out -> R.string.journey_tap_out
+                    gate.tap -> R.string.journey_tap_in
+                    gate.out -> R.string.journey_exit_out
+                    else -> R.string.journey_exit_in
+                },
+            ),
             style = Small,
             fontWeight = FontWeight.Bold,
             color = Slate900,
         )
-        ExitBadge(code = door.ref)
-        door.name?.let { Text(it, style = Small, fontWeight = FontWeight.SemiBold, color = Slate600) }
+        gate.door?.let { door ->
+            ExitBadge(code = door.ref)
+            door.name?.let { Text(it, style = Small, fontWeight = FontWeight.SemiBold, color = Slate600) }
+        }
+    }
+}
+
+/** What going through these gates costs, under them. */
+@Composable
+private fun FeeRow(fee: Fee) {
+    Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        // Level with the first line, however far the name wraps.
+        Box(Modifier.height(20.dp.textScaled()), contentAlignment = Alignment.Center) {
+            Icon(CommuteIcons.Ticket, contentDescription = null, modifier = Modifier.size(16.dp.textScaled()), tint = Rose700)
+        }
+        val charged = stringResource(R.string.journey_corridor_fare, formatRupiah(fee.fare))
+        Text(
+            // One run of text, so the fare wraps along with a long name.
+            text = buildAnnotatedString {
+                append(fee.label)
+                append(' ')
+                withStyle(SpanStyle(fontFeatureSettings = TABULAR)) { append(charged) }
+            },
+            style = Small,
+            fontWeight = FontWeight.SemiBold,
+            color = Rose700,
+        )
     }
 }
 
@@ -936,11 +970,12 @@ private fun WalkMark() = RailNode(Slate700) {
 }
 
 @Composable
-private fun walkTitle(walk: ChangeStep.Walk): String = when {
-    walk.distanceM > 0 -> stringResource(R.string.journey_walk_metres, walk.distanceM)
-    walk.durationS != null -> stringResource(R.string.journey_walk_time, formatEstimate(walk.durationS))
-    else -> stringResource(R.string.journey_change_on_spot)
-}
+private fun walkTitle(walk: ChangeStep.Walk): String =
+    if (walk.distanceM > 0) {
+        stringResource(R.string.journey_walk_metres, walk.distanceM)
+    } else {
+        stringResource(R.string.journey_walk_time, formatEstimate(walk.durationS))
+    }
 
 @Composable
 private fun crossTitle(cross: ChangeStep.Cross): String {
@@ -952,92 +987,69 @@ private fun crossTitle(cross: ChangeStep.Cross): String {
 
 /**
  * Changing stations, in order: a mark for every gate and one for setting off on foot. The rail is
- * dotted outside a station and solid grey once in the next one.
+ * dotted outside a station and solid grey while in one, switching at each gate.
  */
 @Composable
 private fun ChangeList(steps: List<ChangeStep>, gap: Change?, afterRide: Boolean) {
     val grey = Slate400
-    var enterTop by remember { mutableFloatStateOf(0f) }
-    val enters = steps.any { it is ChangeStep.Door && !it.out }
+    // Tops of the steps inside the list's padding, read while drawing.
+    val tops = remember(steps) { mutableStateListOf<Float>().apply { repeat(steps.size) { add(0f) } } }
+    // The change's time belongs to its walk; a paid corridor has three, so the first.
+    val walkAt = steps.indexOfFirst { it is ChangeStep.Walk }
     Column(
         modifier = Modifier
             .padding(bottom = StepGap)
             .fillMaxWidth()
             .drawBehind {
-                val top = if (afterRide) -StepGap.toPx() else FirstMark.toPx()
-                val bottom = size.height + StepGap.toPx()
-                if (enters) {
-                    val gate = ChangeTop.toPx() + enterTop + StepNode.toPx() / 2
-                    dots(grey, top, gate)
-                    // Past the step's end, under the next line's rounded top.
-                    rail(grey, gate, bottom + RailWidth.toPx() / 2)
-                } else {
-                    dots(grey, top, bottom)
+                var from = if (afterRide) -StepGap.toPx() else FirstMark.toPx()
+                var inside = false
+                steps.forEachIndexed { index, step ->
+                    if (step !is ChangeStep.Gate) return@forEachIndexed
+                    val gate = ChangeTop.toPx() + tops[index] + StepNode.toPx() / 2
+                    if (inside) rail(grey, from, gate) else dots(grey, from, gate)
+                    from = gate
+                    inside = !step.out
                 }
+                val bottom = size.height + StepGap.toPx()
+                // Past the step's end, under the next line's rounded top.
+                if (inside) rail(grey, from, bottom + RailWidth.toPx() / 2) else dots(grey, from, bottom)
             }
             .padding(vertical = ChangeTop),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        steps.forEach { step ->
+        steps.forEachIndexed { index, step ->
+            val placed = Modifier.onPlaced { tops[index] = it.positionInParent().y }
             when (step) {
-                is ChangeStep.Door -> ChangeRow(
-                    mark = { GateMark(step.out) },
-                    modifier = if (step.out) Modifier else Modifier.onPlaced { enterTop = it.positionInParent().y },
-                ) { DoorTitle(step) }
-
-                is ChangeStep.Walk -> ChangeRow(mark = { WalkMark() }) {
-                    ChangeTitle(walkTitle(step))
-                    Toward(step.to.name)
-                    // The change's time belongs to its walk.
-                    gap?.let { GapRow(it) }
+                is ChangeStep.Gate -> ChangeRow(mark = { GateMark(step.out) }, modifier = placed) {
+                    GateTitle(step)
+                    step.fee?.let { FeeRow(it) }
                 }
 
-                is ChangeStep.Cross -> ChangeRow(mark = null) {
+                is ChangeStep.Walk -> {
+                    val mark: (@Composable () -> Unit)? = if (index == walkAt) ({ WalkMark() }) else null
+                    ChangeRow(mark = mark, modifier = placed) {
+                        ChangeTitle(walkTitle(step))
+                        if (step.from.id == step.to.id) {
+                            Text(
+                                text = stringResource(R.string.journey_walk_inside, step.to.name),
+                                modifier = Modifier.padding(top = 2.dp),
+                                style = Small,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Slate900,
+                            )
+                        } else {
+                            Toward(step.to.name)
+                        }
+                        if (index == walkAt) gap?.let { GapRow(it) }
+                    }
+                }
+
+                is ChangeStep.Cross -> ChangeRow(mark = null, modifier = placed) {
                     ChangeTitle(crossTitle(step))
                     if (step.via == CrossingVia.CONCOURSE) {
                         Text(stringResource(R.string.journey_crossing_shut), modifier = Modifier.padding(top = 2.dp), style = Small, color = Amber700)
                     }
                 }
-            }
-        }
-    }
-}
-
-/** A paid corridor (Dukuh Atas via KCI Sudirman): a ticketed step, not a free walk. */
-@Composable
-private fun CorridorCard(leg: JourneyLeg.Transfer, corridor: String, fare: Int, afterRide: Boolean) {
-    val grey = Slate400
-    Column(
-        modifier = Modifier
-            .padding(bottom = StepGap)
-            .fillMaxWidth()
-            .drawBehind { dots(grey, if (afterRide) -StepGap.toPx() else FirstMark.toPx(), size.height + StepGap.toPx()) }
-            .padding(vertical = ChangeTop),
-    ) {
-        ChangeRow(
-            mark = {
-                RailNode(Rose500) {
-                    Icon(CommuteIcons.Ticket, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.White)
-                }
-            },
-        ) {
-            Box(Modifier.heightIn(min = StepNode), contentAlignment = Alignment.CenterStart) {
-                val charged = stringResource(R.string.journey_corridor_fare, formatRupiah(fare))
-                Text(
-                    // One run of text, so the fare wraps along with a long name.
-                    text = buildAnnotatedString {
-                        append(corridor)
-                        append(' ')
-                        withStyle(SpanStyle(fontFeatureSettings = TABULAR)) { append(charged) }
-                    },
-                    style = Small,
-                    fontWeight = FontWeight.Bold,
-                    color = Rose700,
-                )
-            }
-            Toward(leg.to.name)
-            if (leg.distanceM > 0) {
-                Text(stringResource(R.string.journey_walk, leg.distanceM), modifier = Modifier.padding(top = 2.dp), style = Small, color = Slate900)
             }
         }
     }
@@ -1063,6 +1075,23 @@ private fun SpotChange(leg: JourneyLeg.Ride, gap: Change?) {
         ) {
             ChangeTitle(stringResource(if (leg.isTj()) R.string.journey_change_bus else R.string.journey_change_train))
             leg.platformCode?.let { Toward(stringResource(R.string.journey_platform, formatPlatformCode(it))) }
+            if (leg.regates) {
+                Text(
+                    text = stringResource(R.string.journey_regate),
+                    modifier = Modifier.padding(top = 4.dp),
+                    style = Small,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Slate900,
+                )
+            }
+            leg.spotWalk?.let { walk ->
+                Text(
+                    text = stringResource(R.string.journey_walk_concourse, formatEstimate(walk.durationS)),
+                    modifier = Modifier.padding(top = 4.dp),
+                    style = Small,
+                    color = Slate900,
+                )
+            }
             gap?.let { GapRow(it) }
             leg.changeHint?.let { hint ->
                 Text(
@@ -1101,19 +1130,13 @@ internal fun JourneyCards(
             when (leg) {
                 is JourneyLeg.Transfer -> {
                     val afterRide = legs.getOrNull(index - 1) is JourneyLeg.Ride
-                    val corridor = leg.corridorLabel
-                    val fare = leg.fare
-                    if (corridor != null && fare != null) {
-                        CorridorCard(leg, corridor, fare, afterRide)
-                    } else {
-                        val steps = changeStepsOf(leg, legs.getOrNull(index + 1) as? JourneyLeg.Ride)
-                        ChangeList(
-                            // The ride before shows the way out on its own card.
-                            steps = if (afterRide) steps - setOfNotNull(doorOutOf(leg)) else steps,
-                            gap = changeAt(legs, timed, index),
-                            afterRide = afterRide,
-                        )
-                    }
+                    val steps = changeStepsOf(leg, legs.getOrNull(index + 1) as? JourneyLeg.Ride)
+                    ChangeList(
+                        // The ride before shows the way out on its own card.
+                        steps = if (afterRide && exitAfterRide(leg) != null) steps.drop(1) else steps,
+                        gap = changeAt(legs, timed, index),
+                        afterRide = afterRide,
+                    )
                 }
 
                 is JourneyLeg.Ride -> {
@@ -1141,7 +1164,7 @@ internal fun JourneyCards(
                             lines = lines,
                             now = now,
                             next = legs.drop(index + 1).firstNotNullOfOrNull { it as? JourneyLeg.Ride },
-                            exit = (legs.getOrNull(index + 1) as? JourneyLeg.Transfer)?.let(::doorOutOf),
+                            exit = (legs.getOrNull(index + 1) as? JourneyLeg.Transfer)?.let(::exitAfterRide),
                             after = after,
                             onPick = { tripId -> onPick(index, tripId) },
                         )
@@ -1201,7 +1224,3 @@ private fun changesOnSpot(legs: List<JourneyLeg>, index: Int): Boolean {
     val ride = legs.getOrNull(index) as? JourneyLeg.Ride ?: return false
     return previous.to.id == ride.from.id
 }
-
-/** The door a plain walk leaves by. */
-private fun doorOutOf(walk: JourneyLeg.Transfer): ChangeStep.Door? =
-    if (walk.corridorLabel != null && walk.fare != null) null else changeStepsOf(walk, null).firstOrNull() as? ChangeStep.Door

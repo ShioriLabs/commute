@@ -125,8 +125,8 @@ function normalizeForCodegen(document: JsonObject): JsonObject {
  */
 const APP_PATHS = [
   '/_internal/searchables',
+  '/_internal/otw/{from}/{to}',
   '/_internal/track-shapes',
-  '/_internal/trips/{from}/{to}',
   '/hubs',
   '/hubs/{slug}',
   '/lines/{operator}/{lineCode}',

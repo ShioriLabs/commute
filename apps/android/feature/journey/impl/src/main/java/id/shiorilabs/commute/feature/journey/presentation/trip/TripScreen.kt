@@ -97,6 +97,7 @@ import id.shiorilabs.commute.core.ui.time.updatedAgoText
 import id.shiorilabs.commute.feature.card.api.CardFareCheck
 import id.shiorilabs.commute.feature.journey.R
 import id.shiorilabs.commute.feature.journey.domain.FareSegment
+import id.shiorilabs.commute.feature.journey.domain.ChangeStep
 import id.shiorilabs.commute.feature.journey.domain.Journey
 import id.shiorilabs.commute.feature.journey.domain.JourneyLabel
 import id.shiorilabs.commute.feature.journey.domain.JourneyLeg
@@ -601,7 +602,10 @@ private val previewJourney = run {
     val lebakBulus = JourneyStop("MRTJ-LBB", "Lebak Bulus Grab")
     Journey(
         legs = listOf(
-            JourneyLeg.Transfer(sudirman, dukuhAtas, distanceM = 90, fare = null, corridorLabel = null),
+            JourneyLeg.Transfer(
+                sudirman, dukuhAtas, distanceM = 90, fare = null, corridorLabel = null,
+                steps = listOf(ChangeStep.Walk(sudirman, dukuhAtas, distanceM = 90, durationS = 209), ChangeStep.Gate(out = false, tap = true)),
+            ),
             JourneyLeg.Ride(
                 line = "MRTJ:M",
                 operator = "MRTJ",

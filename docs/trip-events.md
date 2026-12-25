@@ -1,10 +1,11 @@
 # Trip steps (OTW v2)
 
-Status: steps 1 (server) and 2 (web OTW) built 2026-12-24, not deployed. The API
-must deploy before the web. Designed 2026-12-12, gaps settled 2026-12-24. Server:
+Status: steps 1 (server) and 2 (web OTW) built 2026-12-24, API live 2026-12-25; step 3
+(Android) built 2026-12-25, not shipped. Designed 2026-12-12, gaps settled 2026-12-24. Server:
 `apps/api/src/utils/otw-steps.ts` (steps), `journey-notes.ts` (what it needs from the cached legs),
 `apps/schemas/src/otw.ts` (shape), `apps/api/src/routes/otw.test.ts` (tests). Web:
-`apps/web/app/components/fare-sheet/steps.ts`, the only place that regroups steps.
+`apps/web/app/components/fare-sheet/steps.ts`, the only place that regroups steps. Android:
+`JourneyMapper.kt` in `feature/journey/impl`, likewise.
 
 ## Why
 
@@ -325,16 +326,18 @@ totals, distances, stations ridden and clock times.
   planned one knew is dropped (`retimeJourney`). The `?j=` share key must stay stable across v1 and v2 for
   the same route: every journey carries it as `key`, from the same function
   (`journeyKey` in `@commute/constants`).
-- **Android.** A new mapper from `steps` into the existing `TripPlan`
-  (`Ride`/`Transfer`). The engine and stored plans are untouched in this
-  project. Name clash: Android already has `TripEvent` (sensor inputs) and
+- **Android.** A mapper from `steps` into the existing `Journey` legs: a ride per
+  time on board, one transfer for everything between two rides, which keeps its
+  steps for the timeline. `TripPlan`, the engine and stored plans are untouched.
+  The replan does not send `inside=1` yet, so it still only takes answers that
+  open on a ride from where the rider stands. Name clash: Android already has `TripEvent` (sensor inputs) and
   `TripStep`; the Kotlin DTO for this is `OtwStep` (or similar), never those.
 
 ## Migration
 
 1. Server: builder + endpoint + golden/invariant tests. Deployable alone. **Built 2026-12-24.**
 2. Web OTW on v2. **Built 2026-12-24.**
-3. Android mapper on v2, ship.
+3. Android mapper on v2. **Built 2026-12-25**, not shipped.
 4. Delete `/_internal/trips` once web is moved and installed Android builds
    older than step 3 are negligible. v1-only fields then come off the shared
    `RideLeg` schema; `/fares` keeps its own.

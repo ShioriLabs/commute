@@ -5,13 +5,13 @@ import id.shiorilabs.commute.core.model.models.HeadwayRow
 import id.shiorilabs.commute.core.model.models.Hub
 import id.shiorilabs.commute.core.model.models.LineDetail
 import id.shiorilabs.commute.core.model.models.OperatorWithLines
+import id.shiorilabs.commute.core.model.models.OtwResult
 import id.shiorilabs.commute.core.model.models.SearchableIndex
 import id.shiorilabs.commute.core.model.models.Station
 import id.shiorilabs.commute.core.model.models.StationDensity
 import id.shiorilabs.commute.core.model.models.StationExit
 import id.shiorilabs.commute.core.model.models.TrackShapes
 import id.shiorilabs.commute.core.model.models.Transfer
-import id.shiorilabs.commute.core.model.models.TripResult
 import id.shiorilabs.commute.core.type.Fetched
 
 /**
@@ -119,14 +119,15 @@ interface CommuteService {
 
     /**
      * Several priced route options from station [fromId] to [toId] (full ids, `KCI-SUD`), each with
-     * its legs, fare segments and labels, and clock times on the legs whose schedule is known.
+     * what the rider does in order (tap, walk, board, ride), fare segments and labels, and clock
+     * times where the schedule is known. See docs/trip-events.md.
      *
      * Every criterion is optional and is sent only when non-null: an absent one is the server's
      * default, which keeps a default search on the same cache entry the web warms.
      * [paymentMethod] is `STORED_VALUE` or `QRIS_TAP`; [at] an ISO-8601 instant; [modes] `rail` to
      * leave TransJakarta out; [walking] `BRISK`, `SLOW` or `SLOWEST`.
      */
-    suspend fun getTrips(
+    suspend fun getOtw(
         fromId: String,
         toId: String,
         paymentMethod: String? = null,
@@ -134,7 +135,7 @@ interface CommuteService {
         modes: String? = null,
         walking: String? = null,
         ifNoneMatch: String? = null,
-    ): Fetched<TripResult>
+    ): Fetched<OtwResult>
 
     /**
      * Hands one trip mode log ([body]: zstd-compressed NDJSON) to the API's anonymous

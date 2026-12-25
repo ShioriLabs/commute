@@ -198,7 +198,7 @@ fun changeAt(legs: List<JourneyLeg>, timed: List<TimedLeg>, index: Int): Change?
  *
  * A leg whose train changed loses `stopTimes` and `lastService`: both describe the boarded trip, and
  * the upcoming list carries neither for the others. A car position that depends on the hour
- * goes too ([HOURLY_CAR_POSITIONS]). Unchanged, as the same object, when nothing was
+ * goes too ([JourneyLeg.Ride.carPositionVaries]). Unchanged, as the same object, when nothing was
  * picked or the picks could not be resolved for every timed leg.
  */
 fun retimeJourney(journey: Journey, timed: List<TimedLeg>): Journey {
@@ -212,7 +212,7 @@ fun retimeJourney(journey: Journey, timed: List<TimedLeg>): Journey {
         // `crossingVia` answers for the trains the API caught on every leg before it too: a pick
         // earlier on lands the rider at the crossing at another time. Any change makes it unknown,
         // and absent the timeline says nothing.
-        val ride = (leg as? JourneyLeg.Ride)?.copy(crossingVia = null)
+        val ride = (leg as? JourneyLeg.Ride)?.let { it.copy(crossingVia = null, spotWalk = it.spotWalk?.takeIf { walk -> walk.via != CrossingVia.CROSSING }) }
         if (ride == null || chosen == null || chosen.tripId == ride.tripId) {
             ride ?: leg
         } else {
@@ -224,7 +224,9 @@ fun retimeJourney(journey: Journey, timed: List<TimedLeg>): Journey {
                 tripId = chosen.tripId,
                 stopTimes = emptyList(),
                 lastService = false,
-                carPosition = leg.carPosition.takeUnless { leg.carPositionFor in HOURLY_CAR_POSITIONS },
+                carPosition = leg.carPosition.takeUnless { leg.carPositionVaries },
+                carPositionFor = leg.carPositionFor.takeUnless { leg.carPositionVaries },
+                carPositionVaries = false,
             )
         }
     }

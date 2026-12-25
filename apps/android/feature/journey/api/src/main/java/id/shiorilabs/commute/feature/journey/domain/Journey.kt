@@ -51,6 +51,8 @@ data class Journey(
     val moreDepartures: List<JourneyDeparture> = emptyList(),
     /** Only on a journey with TransJakarta in it, which has no published times to read a duration off. */
     val estimate: JourneyEstimate? = null,
+    /** The route's share key, as the API and the web's `?j=` name it; `null` on a journey not from the API. */
+    val key: String? = null,
 )
 
 /** How long a TransJakarta journey probably takes, from observed bus run times, not from a timetable. */
@@ -88,6 +90,9 @@ data class LegDeparture(
 
 /** How the rider reaches a ride's platform across a station's tracks: over the level crossing, or round by the concourse while it is shut. */
 enum class CrossingVia { CROSSING, CONCOURSE }
+
+/** A change of platform inside one station. */
+data class SpotWalk(val via: CrossingVia, val durationS: Int)
 
 /** `ORIGIN_SEAT`: the next train starts here, so a seat is likelier. `SAME_PLATFORM`: it comes in where the rider stands. */
 enum class ChangeHint { ORIGIN_SEAT, SAME_PLATFORM }
@@ -147,6 +152,12 @@ sealed interface JourneyLeg {
         val carPosition: Int? = null,
         /** What [carPosition] is close to: a door (`LRTJBDB-SET:A`) or a change (`transfer:B`). */
         val carPositionFor: String? = null,
+        /** [carPosition] is for this train alone: the best car here changes with the hour. */
+        val carPositionVaries: Boolean = false,
+        /** Out of one set of gates and into the next to change here, without leaving the station (KRL to KA Bandara). */
+        val regates: Boolean = false,
+        /** The walk between platforms to change here, where it is known. */
+        val spotWalk: SpotWalk? = null,
     ) : JourneyLeg
 
     data class Transfer(
@@ -160,11 +171,8 @@ sealed interface JourneyLeg {
         val fromExit: String? = null,
         /** That exit's board, its entries as printed; empty until transcribed. */
         val fromExitSigns: List<ExitSignLine> = emptyList(),
-        /** The street or landmark [fromExit] opens onto, where recorded. */
-        val fromExitName: String? = null,
-        /** The exit the walk goes in by at its far end, as the board prints it. */
-        val toExit: String? = null,
-        val toExitName: String? = null,
+        /** Everything done on the way, gates included, in order. */
+        val steps: List<ChangeStep> = emptyList(),
     ) : JourneyLeg
 }
 

@@ -212,13 +212,13 @@ class LegDeparturesTest {
 
     @Test
     fun `retimeJourney keeps a car position on another train, unless it depends on the hour`() {
-        fun moved(target: String): JourneyLeg.Ride {
-            val planned = journey((legs[0] as JourneyLeg.Ride).copy(carPosition = 4, carPositionFor = target), legs[1])
+        fun moved(varies: Boolean): JourneyLeg.Ride {
+            val planned = journey((legs[0] as JourneyLeg.Ride).copy(carPosition = 4, carPositionFor = "LRTJBDB-SET:A", carPositionVaries = varies), legs[1])
             return retimeJourney(planned, resolveTimedLegs(planned.legs, mapOf(0 to "a2"))).legs[0] as JourneyLeg.Ride
         }
 
-        assertEquals(4, moved("transfer:C").carPosition)
-        assertNull(moved("LRTJBDB-SET:A").carPosition)
+        assertEquals(4, moved(varies = false).carPosition)
+        assertNull(moved(varies = true).carPosition)
     }
 
     @Test

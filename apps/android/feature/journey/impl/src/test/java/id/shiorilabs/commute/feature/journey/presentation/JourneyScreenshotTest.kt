@@ -12,12 +12,16 @@ import com.android.ide.common.rendering.api.SessionParams.RenderingMode
 import id.shiorilabs.commute.core.ui.theme.CommuteTheme
 import id.shiorilabs.commute.core.ui.theme.PageGround
 import id.shiorilabs.commute.core.ui.theme.ThemeLook
+import id.shiorilabs.commute.feature.journey.domain.ChangeStep
 import id.shiorilabs.commute.feature.journey.domain.CrossingVia
+import id.shiorilabs.commute.feature.journey.domain.ExitDoor
+import id.shiorilabs.commute.feature.journey.domain.Fee
 import id.shiorilabs.commute.feature.journey.domain.Journey
 import id.shiorilabs.commute.feature.journey.domain.JourneyLeg
 import id.shiorilabs.commute.feature.journey.domain.JourneyStop
 import id.shiorilabs.commute.feature.journey.domain.LegDeparture
 import id.shiorilabs.commute.feature.journey.domain.ServiceLine
+import id.shiorilabs.commute.feature.journey.domain.SpotWalk
 import id.shiorilabs.commute.feature.journey.domain.resolveTimedLegs
 import id.shiorilabs.commute.feature.journey.presentation.components.JourneyCards
 import id.shiorilabs.commute.feature.journey.presentation.components.JourneyOptionRow
@@ -71,6 +75,8 @@ class JourneyScreenshotTest(private val look: ThemeLook, private val fontScale: 
 
     companion object {
 
+        private const val CORRIDOR = "Transit berbayar via Peron Sudirman"
+
         @JvmStatic
         @Parameterized.Parameters(name = "{0}-{1}")
         fun cases(): List<Array<Any>> =
@@ -84,12 +90,14 @@ class JourneyScreenshotTest(private val look: ThemeLook, private val fontScale: 
         private val lines = mapOf(
             "KCI:C" to LineInfo("Lin Cikarang", "C", "#25B8EB", "KCI"),
             "LRTJBDB:BK" to LineInfo("Lin Bekasi", "BK", "#006838", "LRTJBDB"),
+            "MRTJ:M" to LineInfo("Lin Utara Selatan", "M", "#CB2C51", "MRTJ"),
             "KCI:A" to LineInfo("Lin Soekarno-Hatta", "A", "#1B2A6B", "KCI"),
         )
 
         private val cakung = JourneyStop("KCI-CUK", "Cakung")
         private val sudirman = JourneyStop("KCI-SUD", "Sudirman")
         private val dukuhAtas = JourneyStop("LRTJBDB-DKA", "Dukuh Atas Bank Syariah Indonesia")
+        private val mrtDukuhAtas = JourneyStop("MRTJ-DKA", "Dukuh Atas BNI")
         private val duri = JourneyStop("KCI-DU", "Duri")
         private val airport = JourneyStop("KCI-BST", "Bandara Soekarno-Hatta")
 
@@ -118,19 +126,41 @@ class JourneyScreenshotTest(private val look: ThemeLook, private val fontScale: 
         /** Every kind of step: a door out and in, a shut crossing, a change on the spot, names that wrap. */
         private val trip = journey(
             ride("LRTJBDB:BK", cakung, dukuhAtas, 4, 20, "Dukuh Atas Bank Syariah Indonesia").copy(carPosition = 4, carPositionFor = "LRTJBDB-DKA:B"),
-            JourneyLeg.Transfer(dukuhAtas, sudirman, 310, fare = null, corridorLabel = null, fromExit = "B", fromExitName = "JPM Dukuh Atas", toExit = "C"),
+            JourneyLeg.Transfer(
+                dukuhAtas, sudirman, 310, fare = null, corridorLabel = null,
+                steps = listOf(
+                    ChangeStep.Gate(out = true, tap = true, door = ExitDoor("B", "JPM Dukuh Atas")),
+                    ChangeStep.Walk(dukuhAtas, sudirman, 310, 259),
+                    ChangeStep.Gate(out = false, tap = true, door = ExitDoor("C")),
+                ),
+            ),
             ride("KCI:C", sudirman, duri, 32, 12, "Angke").copy(platformCode = "2", crossingVia = CrossingVia.CONCOURSE, carPosition = 3, carPositionFor = "transfer:A"),
-            ride("KCI:A", duri, airport, 52, 30, "Bandara Soekarno-Hatta").copy(platformCode = "5", lastService = true),
+            ride("KCI:A", duri, airport, 52, 30, "Bandara Soekarno-Hatta").copy(platformCode = "5", lastService = true, regates = true, spotWalk = SpotWalk(CrossingVia.CONCOURSE, 175)),
         )
 
         private val onFoot = journey(
-            JourneyLeg.Transfer(JourneyStop("MRTJ-DKA", "Dukuh Atas BNI"), sudirman, 90, fare = null, corridorLabel = null, fromExit = "D"),
+            JourneyLeg.Transfer(
+                mrtDukuhAtas, sudirman, 90, fare = null, corridorLabel = null,
+                steps = listOf(ChangeStep.Gate(out = true, tap = false, door = ExitDoor("D")), ChangeStep.Walk(mrtDukuhAtas, sudirman, 90, 209)),
+            ),
         )
 
         /** Through Sudirman's gates, the fee after the corridor's name. */
         private val paidCorridor = journey(
             ride("LRTJBDB:BK", JourneyStop("LRTJBDB-RAS", "Rasuna Said"), dukuhAtas, 0, 6, "Dukuh Atas Bank Syariah Indonesia"),
-            JourneyLeg.Transfer(dukuhAtas, JourneyStop("MRTJ-DKA", "Dukuh Atas BNI"), 540, fare = 1, corridorLabel = "Transit berbayar via Peron Sudirman"),
+            JourneyLeg.Transfer(
+                dukuhAtas, mrtDukuhAtas, 540, fare = 1, corridorLabel = CORRIDOR,
+                steps = listOf(
+                    ChangeStep.Gate(out = true, tap = true, door = ExitDoor("B")),
+                    ChangeStep.Walk(dukuhAtas, sudirman, 310, 258),
+                    ChangeStep.Gate(out = false, tap = true),
+                    ChangeStep.Walk(sudirman, sudirman, 140, 117),
+                    ChangeStep.Gate(out = true, tap = true, door = ExitDoor("B"), fee = Fee(1, CORRIDOR)),
+                    ChangeStep.Walk(sudirman, mrtDukuhAtas, 90, 75),
+                    ChangeStep.Gate(out = false, tap = true),
+                ),
+            ),
+            ride("MRTJ:M", mrtDukuhAtas, JourneyStop("MRTJ-BHI", "Bundaran HI Bank Jakarta"), 24, 3, "Bundaran HI Bank Jakarta"),
         )
 
         private fun journey(vararg legs: JourneyLeg) = Journey(

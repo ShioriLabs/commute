@@ -118,7 +118,7 @@ class CommuteServiceImplTest {
         val body = """{"status":404,"error":{"code":"CLOSED","message":"No service on this route at that time.","nextServiceAt":"2026-10-18T04:12:00+07:00"}}"""
         val service = service { respond(content = body, status = HttpStatusCode.NotFound, headers = headersOf(HttpHeaders.ContentType, "application/json")) }
 
-        val thrown = runCatching { service.getTrips("KCI-CUK", "LRTJBDB-SET", null, null, null, null, null) }.exceptionOrNull() as ApiException
+        val thrown = runCatching { service.getOtw("KCI-CUK", "LRTJBDB-SET", null, null, null, null, null) }.exceptionOrNull() as ApiException
 
         assertEquals(404, thrown.status)
         assertEquals("CLOSED", thrown.code)
@@ -129,7 +129,7 @@ class CommuteServiceImplTest {
     fun `an error body that isn't the envelope has no code`() = runTest {
         val service = service { respond(content = "<html>bad gateway</html>", status = HttpStatusCode.BadGateway) }
 
-        val thrown = runCatching { service.getTrips("KCI-CUK", "LRTJBDB-SET", null, null, null, null, null) }.exceptionOrNull() as ApiException
+        val thrown = runCatching { service.getOtw("KCI-CUK", "LRTJBDB-SET", null, null, null, null, null) }.exceptionOrNull() as ApiException
 
         assertNull(thrown.code)
         assertNull(thrown.nextServiceAt)

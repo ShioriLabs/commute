@@ -20,7 +20,8 @@ import java.time.format.DateTimeFormatter
 /** `KCI-CUK` to `CUK`: the operator is implied by the line beside it. */
 private fun bare(stationId: String): String = stationId.substring(stationId.indexOf('-') + 1)
 
-fun journeyKey(journey: Journey): String = journey.legs.joinToString("~") { leg ->
+/** The API's own key; worked out from the legs only for a journey that came without one. */
+fun journeyKey(journey: Journey): String = journey.key ?: journey.legs.joinToString("~") { leg ->
     when (leg) {
         is JourneyLeg.Ride -> leg.line.substring(leg.line.indexOf(':') + 1) + "." + bare(leg.from.id) + "-" + bare(leg.to.id)
         is JourneyLeg.Transfer -> "_" + bare(leg.to.id)

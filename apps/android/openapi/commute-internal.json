@@ -1267,296 +1267,6 @@
         "title": "FareLegDeparture",
         "description": "Satu kendaraan yang melayani seluruh tahap, dari stasiun naik sampai stasiun turun, sesuai jadwal resmi."
       },
-      "FareRideLeg": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "enum": [
-              "RIDE"
-            ]
-          },
-          "line": {
-            "type": "string",
-            "title": "Line key",
-            "description": "`OPERATOR:CODE`, dicocokkan ke kamus lin dari `/operators`.",
-            "examples": [
-              "KCI:C",
-              "MRTJ:M"
-            ]
-          },
-          "operator": {
-            "type": "string",
-            "title": "Operator code",
-            "description": "Operator transit. `KCI`: Commuter Line · `MRTJ`: MRT Jakarta · `LRTJ`: LRT Jakarta · `LRTJBDB`: LRT Jabodebek · `TJ`: TransJakarta · `APCGK`: Kalayang Bandara. `NUL` cuma placeholder internal dan tidak pernah muncul di response. Nilai yang dikenal saat ini: `KCI`, `MRTJ`, `LRTJ`, `LRTJBDB`, `TJ`, `APCGK`. Bisa bertambah.",
-            "examples": [
-              "KCI",
-              "MRTJ"
-            ]
-          },
-          "from": {
-            "$ref": "#/components/schemas/FareStation"
-          },
-          "to": {
-            "$ref": "#/components/schemas/FareStation"
-          },
-          "stationCount": {
-            "type": "number",
-            "description": "Jumlah stasiun yang dilewati, termasuk stasiun awal dan akhir.",
-            "format": "double"
-          },
-          "stops": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FareStation"
-            },
-            "description": "Daftar stasiun lengkap dan urut, dari tempat naik sampai tempat turun."
-          },
-          "headsign": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Stasiun akhir yang dituju. Null kalau tidak bisa ditentukan."
-          },
-          "distanceM": {
-            "type": "number",
-            "description": "Jarak tempuh tahap ini dalam meter.",
-            "format": "double"
-          },
-          "serviceLines": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FareLineRef"
-            },
-            "description": "Cuma muncul di jalur yang dipakai bersama beberapa lin, jadi naik yang mana pun tetap sampai. Lin utamanya ditaruh paling depan."
-          },
-          "departureAt": {
-            "type": "string",
-            "description": "Jam berangkat dari stasiun naik, sesuai jadwal resmi. Cuma ada di tahap yang jadwalnya kami punya.",
-            "examples": [
-              "2026-09-07T07:14:00+07:00"
-            ]
-          },
-          "arrivalAt": {
-            "type": "string",
-            "description": "Jam tiba di stasiun turun, sesuai jadwal resmi. Cuma ada di tahap yang jadwalnya kami punya.",
-            "examples": [
-              "2026-09-07T07:31:00+07:00"
-            ]
-          },
-          "lastService": {
-            "description": "Ada dan bernilai `true` kalau ini kendaraan terakhir hari ini yang bisa dinaiki dari stasiun naik sampai stasiun turun tahap ini. Ketinggalan berarti tahap ini baru bisa dinaiki besok. Cuma ada di tahap yang jadwalnya kami punya.",
-            "type": "boolean"
-          },
-          "stopTimes": {
-            "type": "array",
-            "items": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "description": "Jam kendaraan ada di tiap stasiun, urut sama dengan `stops`. Null kalau jamnya tidak tercatat. Cuma ada di tahap yang jadwalnya kami punya.",
-            "examples": [
-              [
-                "2026-09-07T07:14:00+07:00",
-                "2026-09-07T07:17:00+07:00",
-                "2026-09-07T07:31:00+07:00"
-              ]
-            ]
-          },
-          "tripId": {
-            "type": "string",
-            "description": "Penanda perjalanan kendaraan yang dinaiki. Jangan diurai, cuma buat membandingkan. Cuma ada di tahap yang jadwalnya kami punya."
-          },
-          "minChangeS": {
-            "type": "number",
-            "description": "Waktu pindah paling singkat dalam detik, dari turun di tahap naik sebelumnya sampai bisa naik di tahap ini, termasuk jalan kaki, sesuai kecepatan jalan penumpang. Tidak ada di tahap naik pertama atau tahap yang tidak punya jadwal.",
-            "format": "double"
-          },
-          "crossingVia": {
-            "type": "string",
-            "description": "Cara pindah ke peron tahap ini kalau harus menyeberang rel di dalam stasiun. `CROSSING` lewat perlintasan, `CONCOURSE` naik ke concourse lalu turun lagi karena perlintasannya bakal ditutup buat kereta yang lewat. Nilai yang dikenal saat ini: `CROSSING`, `CONCOURSE`. Bisa bertambah."
-          },
-          "upcomingDepartures": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FareLegDeparture"
-            },
-            "description": "Kendaraan yang bisa dinaiki di tahap ini, urut dari yang paling cepat. Yang pertama selalu kendaraan yang dipakai di `departureAt`. Cuma ada di tahap yang jadwalnya kami punya."
-          },
-          "earlierDepartures": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FareLegDeparture"
-            },
-            "description": "Kendaraan yang jadwalnya sudah lewat sedikit sebelum `departureAt` tapi mungkin masih di peron kalau telat, urut dari yang paling awal. Cuma ada kalau memang ada."
-          },
-          "platformCode": {
-            "type": "string",
-            "description": "Peron tempat naik, kalau datanya sudah diverifikasi. Bisa berupa rentang kalau peronnya pulau.",
-            "examples": [
-              "1/2"
-            ]
-          },
-          "continuesAs": {
-            "type": "object",
-            "properties": {
-              "tripId": {
-                "type": "string"
-              },
-              "station": {
-                "$ref": "#/components/schemas/FareStation"
-              }
-            },
-            "required": [
-              "tripId",
-              "station"
-            ],
-            "description": "Ada kalau keretanya ganti nomor di tengah jalan dan jalan terus (misalnya Full Racket di Kampung Bandan). Penumpang tetap di kereta."
-          },
-          "carPosition": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 6,
-            "description": "Posisi gerbong paling pas buat naik supaya turunnya dekat tujuan di stasiun turun. Bitmask: 1 depan, 2 tengah, 4 belakang, bisa digabung (3 = depan atau tengah). Depan = ujung yang jalan duluan. Cuma ada kalau datanya sudah dicek.",
-            "examples": [
-              4
-            ]
-          },
-          "carPositionFor": {
-            "type": "string",
-            "description": "Tujuan yang dipakai buat `carPosition`: id pintu keluar (`LRTJBDB-SET:A`), `transfer:<kode lin>` buat ganti lin di stasiun yang sama, atau `transfer:<id stasiun>` buat jalan kaki ke stasiun lain. Tidak ada kalau sarannya berlaku ke mana pun tujuannya.",
-            "examples": [
-              "LRTJBDB-SET:A"
-            ]
-          },
-          "carPositionWindows": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "from": {
-                  "type": "string",
-                  "description": "Jam mulai (HH:mm), inklusif."
-                },
-                "to": {
-                  "type": "string",
-                  "description": "Jam selesai (HH:mm), eksklusif. `03:00` artinya sampai akhir hari layanan."
-                },
-                "days": {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "description": "Nilai yang dikenal saat ini: `WD`, `SAT`, `SUN`. Bisa bertambah."
-                  }
-                },
-                "mask": {
-                  "type": "number",
-                  "description": "Sama dengan `carPosition`. 0 artinya tidak ada saran di jam itu.",
-                  "format": "double"
-                }
-              },
-              "required": [
-                "from",
-                "to",
-                "mask"
-              ]
-            },
-            "description": "Posisi gerbong yang berubah tergantung jam tiba, misalnya karena arah eskalator diganti. Cuma ada kalau jawabannya tidak punya jam."
-          },
-          "changeHint": {
-            "type": "string",
-            "description": "Cuma ada di tahap kedua kalau ganti kereta di lin yang sama. `ORIGIN_SEAT` artinya kereta berikutnya berangkat dari stasiun ini, jadi lebih gampang dapat duduk. `SAME_PLATFORM` artinya keretanya datang di peron yang sama. Nilai yang dikenal saat ini: `ORIGIN_SEAT`, `SAME_PLATFORM`. Bisa bertambah."
-          }
-        },
-        "required": [
-          "type",
-          "line",
-          "operator",
-          "from",
-          "to",
-          "stationCount",
-          "stops",
-          "headsign",
-          "distanceM"
-        ],
-        "title": "FareRideLeg",
-        "description": "Tahap perjalanan naik kendaraan, dari stasiun naik sampai stasiun turun."
-      },
-      "FareTransferLeg": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "enum": [
-              "TRANSFER"
-            ]
-          },
-          "from": {
-            "$ref": "#/components/schemas/FareStation"
-          },
-          "to": {
-            "$ref": "#/components/schemas/FareStation"
-          },
-          "distanceM": {
-            "type": "number",
-            "description": "Jarak jalan kaki dalam meter. Jalan kaki yang berurutan digabung jadi satu tahap, jaraknya dibulatkan ke atas: kelipatan 50 m kalau di bawah 500 m, selebihnya kelipatan 100 m.",
-            "format": "double"
-          },
-          "fare": {
-            "type": "number",
-            "description": "Cuma ada di koridor berbayar. Transfer jalan kaki biasa gratis, jadi tidak punya ini.",
-            "format": "double"
-          },
-          "corridorLabel": {
-            "type": "string",
-            "description": "Nama koridor yang dilewati waktu pindah, kalau ada."
-          },
-          "fromExit": {
-            "$ref": "#/components/schemas/ExitRef"
-          },
-          "toExit": {
-            "$ref": "#/components/schemas/ExitRef"
-          }
-        },
-        "required": [
-          "type",
-          "from",
-          "to",
-          "distanceM"
-        ],
-        "title": "FareTransferLeg",
-        "description": "Tahap pindah kendaraan, biasanya jalan kaki antar peron atau antar stasiun."
-      },
-      "FareLeg": {
-        "oneOf": [
-          {
-            "$ref": "#/components/schemas/FareRideLeg"
-          },
-          {
-            "$ref": "#/components/schemas/FareTransferLeg"
-          }
-        ],
-        "title": "FareLeg",
-        "description": "Satu tahap perjalanan. Dibedakan lewat `type`.",
-        "discriminator": {
-          "propertyName": "type",
-          "mapping": {
-            "RIDE": "#/components/schemas/FareRideLeg",
-            "TRANSFER": "#/components/schemas/FareTransferLeg"
-          }
-        }
-      },
       "FareSegment": {
         "type": "object",
         "properties": {
@@ -2007,15 +1717,625 @@
         "title": "FareJourneyDeparture",
         "description": "Keberangkatan lain dari rute yang sama."
       },
-      "FareJourney": {
+      "OtwTap": {
         "type": "object",
         "properties": {
-          "legs": {
+          "direction": {
+            "type": "string",
+            "description": "`IN` tap masuk, `OUT` tap keluar. Nilai yang dikenal saat ini: `IN`, `OUT`. Bisa bertambah."
+          },
+          "operator": {
+            "type": "string",
+            "title": "Operator code",
+            "description": "Operator transit. `KCI`: Commuter Line · `MRTJ`: MRT Jakarta · `LRTJ`: LRT Jakarta · `LRTJBDB`: LRT Jabodebek · `TJ`: TransJakarta · `APCGK`: Kalayang Bandara. `NUL` cuma placeholder internal dan tidak pernah muncul di response. Nilai yang dikenal saat ini: `KCI`, `MRTJ`, `LRTJ`, `LRTJBDB`, `TJ`, `APCGK`. Bisa bertambah.",
+            "examples": [
+              "KCI",
+              "MRTJ"
+            ]
+          },
+          "segment": {
+            "type": "number",
+            "description": "Urutan di `segments` yang dibayar lewat tap ini. Tidak ada kalau tap-nya bukan bagian dari segmen mana pun, misalnya cuma numpang lewat koridor berbayar.",
+            "format": "double"
+          },
+          "surcharge": {
+            "type": "object",
+            "properties": {
+              "fare": {
+                "type": "number",
+                "description": "Biaya dalam rupiah.",
+                "format": "double"
+              },
+              "label": {
+                "type": "string",
+                "description": "Nama koridornya."
+              }
+            },
+            "required": [
+              "fare",
+              "label"
+            ],
+            "description": "Biaya numpang lewat koridor berbayar, di luar tarif segmen. Tarif segmen biasa dilihat di `segments`."
+          }
+        },
+        "required": [
+          "direction",
+          "operator"
+        ],
+        "title": "OtwTap",
+        "description": "Tap di gerbang tiket. Langkah yang tidak punya ini berarti tidak perlu tap."
+      },
+      "OtwEnterStep": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Penanda langkah, tetap sama selama rutenya sama. Pakai ini buat menunjuk langkah, bukan urutannya.",
+            "examples": [
+              "l0.board"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "ENTER"
+            ]
+          },
+          "station": {
+            "$ref": "#/components/schemas/FareStation"
+          },
+          "exit": {
+            "$ref": "#/components/schemas/ExitRef"
+          },
+          "tap": {
+            "$ref": "#/components/schemas/OtwTap"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "station"
+        ],
+        "title": "OtwEnterStep"
+      },
+      "OtwExitStep": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Penanda langkah, tetap sama selama rutenya sama. Pakai ini buat menunjuk langkah, bukan urutannya.",
+            "examples": [
+              "l0.board"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "EXIT"
+            ]
+          },
+          "station": {
+            "$ref": "#/components/schemas/FareStation"
+          },
+          "exit": {
+            "$ref": "#/components/schemas/ExitRef"
+          },
+          "tap": {
+            "$ref": "#/components/schemas/OtwTap"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "station"
+        ],
+        "title": "OtwExitStep"
+      },
+      "OtwTapStep": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Penanda langkah, tetap sama selama rutenya sama. Pakai ini buat menunjuk langkah, bukan urutannya.",
+            "examples": [
+              "l0.board"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "TAP"
+            ]
+          },
+          "station": {
+            "$ref": "#/components/schemas/FareStation"
+          },
+          "tap": {
+            "$ref": "#/components/schemas/OtwTap"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "station",
+          "tap"
+        ],
+        "title": "OtwTapStep"
+      },
+      "OtwBoardStep": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Penanda langkah, tetap sama selama rutenya sama. Pakai ini buat menunjuk langkah, bukan urutannya.",
+            "examples": [
+              "l0.board"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "BOARD"
+            ]
+          },
+          "station": {
+            "$ref": "#/components/schemas/FareStation"
+          },
+          "line": {
+            "type": "string",
+            "title": "Line key",
+            "description": "`OPERATOR:CODE`, dicocokkan ke kamus lin dari `/operators`.",
+            "examples": [
+              "KCI:C",
+              "MRTJ:M"
+            ]
+          },
+          "headsign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Stasiun akhir yang dituju. Null kalau tidak bisa ditentukan."
+          },
+          "at": {
+            "type": "string",
+            "description": "Jam berangkat dari stasiun naik, sesuai jadwal resmi. Cuma ada di tahap yang jadwalnya kami punya.",
+            "examples": [
+              "2026-09-07T07:14:00+07:00"
+            ]
+          },
+          "tripId": {
+            "type": "string",
+            "description": "Penanda perjalanan kendaraan yang dinaiki. Jangan diurai, cuma buat membandingkan. Cuma ada di tahap yang jadwalnya kami punya."
+          },
+          "platform": {
+            "type": "string",
+            "description": "Peron tempat naik, kalau datanya sudah diverifikasi. Bisa berupa rentang kalau peronnya pulau.",
+            "examples": [
+              "1/2"
+            ]
+          },
+          "hint": {
+            "type": "string",
+            "description": "Cuma ada di tahap kedua kalau ganti kereta di lin yang sama. `ORIGIN_SEAT` artinya kereta berikutnya berangkat dari stasiun ini, jadi lebih gampang dapat duduk. `SAME_PLATFORM` artinya keretanya datang di peron yang sama. Nilai yang dikenal saat ini: `ORIGIN_SEAT`, `SAME_PLATFORM`. Bisa bertambah."
+          },
+          "lastService": {
+            "description": "Ada dan bernilai `true` kalau ini kendaraan terakhir hari ini yang bisa dinaiki dari stasiun naik sampai stasiun turun tahap ini. Ketinggalan berarti tahap ini baru bisa dinaiki besok. Cuma ada di tahap yang jadwalnya kami punya.",
+            "type": "boolean"
+          },
+          "carPosition": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6,
+            "description": "Posisi gerbong paling pas buat naik supaya turunnya dekat tujuan di stasiun turun. Bitmask: 1 depan, 2 tengah, 4 belakang, bisa digabung (3 = depan atau tengah). Depan = ujung yang jalan duluan. Cuma ada kalau datanya sudah dicek.",
+            "examples": [
+              4
+            ]
+          },
+          "carPositionFor": {
+            "type": "string",
+            "description": "Tujuan yang dipakai buat `carPosition`: id pintu keluar (`LRTJBDB-SET:A`), `transfer:<kode lin>` buat ganti lin di stasiun yang sama, atau `transfer:<id stasiun>` buat jalan kaki ke stasiun lain. Tidak ada kalau sarannya berlaku ke mana pun tujuannya.",
+            "examples": [
+              "LRTJBDB-SET:A"
+            ]
+          },
+          "carPositionWindows": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/FareLeg"
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "description": "Jam mulai (HH:mm), inklusif."
+                },
+                "to": {
+                  "type": "string",
+                  "description": "Jam selesai (HH:mm), eksklusif. `03:00` artinya sampai akhir hari layanan."
+                },
+                "days": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "Nilai yang dikenal saat ini: `WD`, `SAT`, `SUN`. Bisa bertambah."
+                  }
+                },
+                "mask": {
+                  "type": "number",
+                  "description": "Sama dengan `carPosition`. 0 artinya tidak ada saran di jam itu.",
+                  "format": "double"
+                }
+              },
+              "required": [
+                "from",
+                "to",
+                "mask"
+              ]
             },
-            "description": "Perjalanan dari sisi penumpang: naik apa saja dan transfer di mana saja."
+            "description": "Posisi gerbong yang berubah tergantung jam tiba, misalnya karena arah eskalator diganti. Kalau ada, `carPosition` cuma berlaku buat kereta di langkah ini, bukan buat pilihan lain di `departures`."
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "station",
+          "line",
+          "headsign"
+        ],
+        "title": "OtwBoardStep"
+      },
+      "OtwRideStep": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Penanda langkah, tetap sama selama rutenya sama. Pakai ini buat menunjuk langkah, bukan urutannya.",
+            "examples": [
+              "l0.board"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "RIDE"
+            ]
+          },
+          "line": {
+            "type": "string",
+            "title": "Line key",
+            "description": "`OPERATOR:CODE`, dicocokkan ke kamus lin dari `/operators`.",
+            "examples": [
+              "KCI:C",
+              "MRTJ:M"
+            ]
+          },
+          "operator": {
+            "type": "string",
+            "title": "Operator code",
+            "description": "Operator transit. `KCI`: Commuter Line · `MRTJ`: MRT Jakarta · `LRTJ`: LRT Jakarta · `LRTJBDB`: LRT Jabodebek · `TJ`: TransJakarta · `APCGK`: Kalayang Bandara. `NUL` cuma placeholder internal dan tidak pernah muncul di response. Nilai yang dikenal saat ini: `KCI`, `MRTJ`, `LRTJ`, `LRTJBDB`, `TJ`, `APCGK`. Bisa bertambah.",
+            "examples": [
+              "KCI",
+              "MRTJ"
+            ]
+          },
+          "serviceLines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FareLineRef"
+            }
+          },
+          "headsign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Stasiun akhir yang dituju. Null kalau tidak bisa ditentukan."
+          },
+          "stops": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FareStation"
+            },
+            "description": "Daftar stasiun lengkap dan urut, dari tempat naik sampai tempat turun."
+          },
+          "stopTimes": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "Jam kendaraan ada di tiap stasiun, urut sama dengan `stops`. Null kalau jamnya tidak tercatat. Cuma ada di tahap yang jadwalnya kami punya.",
+            "examples": [
+              [
+                "2026-09-07T07:14:00+07:00",
+                "2026-09-07T07:17:00+07:00",
+                "2026-09-07T07:31:00+07:00"
+              ]
+            ]
+          },
+          "distanceM": {
+            "type": "number",
+            "description": "Jarak tempuh tahap ini dalam meter.",
+            "format": "double"
+          },
+          "durationS": {
+            "type": "number",
+            "description": "Lama naik dalam detik: dari jadwal kalau `stopTimes` ada, kalau tidak dari perkiraan TransJakarta. Tidak ada kalau dua-duanya tidak ada.",
+            "format": "double"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "line",
+          "operator",
+          "headsign",
+          "stops",
+          "distanceM"
+        ],
+        "title": "OtwRideStep"
+      },
+      "OtwStayStep": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Penanda langkah, tetap sama selama rutenya sama. Pakai ini buat menunjuk langkah, bukan urutannya.",
+            "examples": [
+              "l0.board"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "STAY"
+            ]
+          },
+          "station": {
+            "$ref": "#/components/schemas/FareStation"
+          },
+          "continuesAs": {
+            "type": "object",
+            "properties": {
+              "tripId": {
+                "type": "string",
+                "description": "Penanda perjalanan setelah ganti nomor."
+              },
+              "headsign": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Stasiun akhir yang dituju. Null kalau tidak bisa ditentukan."
+              }
+            },
+            "required": [
+              "tripId",
+              "headsign"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "station",
+          "continuesAs"
+        ],
+        "title": "OtwStayStep"
+      },
+      "OtwAlightStep": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Penanda langkah, tetap sama selama rutenya sama. Pakai ini buat menunjuk langkah, bukan urutannya.",
+            "examples": [
+              "l0.board"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "ALIGHT"
+            ]
+          },
+          "station": {
+            "$ref": "#/components/schemas/FareStation"
+          },
+          "at": {
+            "type": "string",
+            "description": "Jam tiba di stasiun turun, sesuai jadwal resmi. Cuma ada di tahap yang jadwalnya kami punya.",
+            "examples": [
+              "2026-09-07T07:31:00+07:00"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "station"
+        ],
+        "title": "OtwAlightStep"
+      },
+      "OtwWalkStep": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Penanda langkah, tetap sama selama rutenya sama. Pakai ini buat menunjuk langkah, bukan urutannya.",
+            "examples": [
+              "l0.board"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "WALK"
+            ]
+          },
+          "from": {
+            "$ref": "#/components/schemas/FareStation"
+          },
+          "to": {
+            "$ref": "#/components/schemas/FareStation"
+          },
+          "distanceM": {
+            "type": "number",
+            "description": "Jarak jalan kaki dalam meter. 0 artinya belum diukur, jadi pakai `durationS`. Tidak ada kalau jaraknya memang tidak kami punya.",
+            "format": "double"
+          },
+          "durationS": {
+            "type": "number",
+            "description": "Lama jalan kaki dalam detik, dari peron ke peron, sesuai kecepatan jalan penumpang. Selalu ada. Sudah termasuk di `minChangeS`, kecuali jalan di dalam stasiun yang langsung setelah `ENTER` (perlintasan rel di Sudirman): itu ditambahkan di luarnya, dan sudah dihitung di `connectBy`.",
+            "format": "double"
+          },
+          "via": {
+            "type": "string",
+            "description": "Cara pindah peron di dalam satu stasiun: `CROSSING` lewat perlintasan rel, `CONCOURSE` naik ke concourse lalu turun lagi. Nilai yang dikenal saat ini: `CROSSING`, `CONCOURSE`. Bisa bertambah."
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "from",
+          "to",
+          "durationS"
+        ],
+        "title": "OtwWalkStep"
+      },
+      "OtwStep": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/OtwEnterStep"
+          },
+          {
+            "$ref": "#/components/schemas/OtwExitStep"
+          },
+          {
+            "$ref": "#/components/schemas/OtwTapStep"
+          },
+          {
+            "$ref": "#/components/schemas/OtwBoardStep"
+          },
+          {
+            "$ref": "#/components/schemas/OtwRideStep"
+          },
+          {
+            "$ref": "#/components/schemas/OtwStayStep"
+          },
+          {
+            "$ref": "#/components/schemas/OtwAlightStep"
+          },
+          {
+            "$ref": "#/components/schemas/OtwWalkStep"
+          }
+        ],
+        "title": "OtwStep",
+        "description": "Satu hal yang dilakukan penumpang. Cuma `RIDE` dan `WALK` yang punya durasi, sisanya kejadian sesaat.",
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "ENTER": "#/components/schemas/OtwEnterStep",
+            "EXIT": "#/components/schemas/OtwExitStep",
+            "TAP": "#/components/schemas/OtwTapStep",
+            "BOARD": "#/components/schemas/OtwBoardStep",
+            "RIDE": "#/components/schemas/OtwRideStep",
+            "STAY": "#/components/schemas/OtwStayStep",
+            "ALIGHT": "#/components/schemas/OtwAlightStep",
+            "WALK": "#/components/schemas/OtwWalkStep"
+          }
+        }
+      },
+      "OtwDepartures": {
+        "type": "object",
+        "properties": {
+          "byBoard": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "step": {
+                  "type": "string",
+                  "description": "`id` langkah `BOARD` yang punya pilihan ini."
+                },
+                "minChangeS": {
+                  "type": "number",
+                  "description": "Waktu pindah paling singkat dalam detik, dari turun di tahap naik sebelumnya sampai bisa naik di tahap ini, termasuk jalan kaki, sesuai kecepatan jalan penumpang. Tidak ada di tahap naik pertama atau tahap yang tidak punya jadwal.",
+                  "format": "double"
+                },
+                "upcoming": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FareLegDeparture"
+                  },
+                  "description": "Kendaraan yang bisa dinaiki, urut dari yang paling cepat. Yang pertama selalu yang dipakai di langkah `BOARD`-nya."
+                },
+                "earlier": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FareLegDeparture"
+                  },
+                  "description": "Kendaraan yang jadwalnya sudah lewat sedikit sebelum `departureAt` tapi mungkin masih di peron kalau telat, urut dari yang paling awal. Cuma ada kalau memang ada."
+                }
+              },
+              "required": [
+                "step",
+                "upcoming"
+              ]
+            },
+            "description": "Pilihan kendaraan lain per langkah naik. Cuma langkah yang jadwalnya kami punya."
+          },
+          "more": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FareJourneyDeparture"
+            },
+            "description": "Keberangkatan lain rute ini dalam satu jam ke depan, urut dari yang paling cepat, tidak termasuk yang ditampilkan di tahap-tahapnya. Cuma ada di rute yang jadwalnya kami punya."
+          },
+          "resumesAt": {
+            "type": "string",
+            "description": "Jam berangkat pertama rute ini di hari layanan berikutnya. Cuma ada kalau rutenya punya jadwal tapi layanan hari ini sudah selesai.",
+            "examples": [
+              "2026-09-08T04:05:00+07:00"
+            ]
+          }
+        },
+        "required": [
+          "byBoard"
+        ],
+        "title": "OtwDepartures",
+        "description": "Pilihan keberangkatan lain di rute yang sama."
+      },
+      "OtwJourney": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Nama rute ini buat dibagikan, sama dengan `?j=` di web."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OtwStep"
+            },
+            "description": "Yang dilakukan penumpang, urut dari awal sampai tujuan."
           },
           "segments": {
             "type": "array",
@@ -2049,13 +2369,6 @@
             "description": "Berapa kali harus pindah kendaraan, dihitung dari sisi penumpang.",
             "format": "double"
           },
-          "labels": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FareJourneyLabel"
-            },
-            "description": "Boleh kosong, dan itu wajar: rute yang tidak menang sendirian di kriteria mana pun memang tidak punya kelebihan khusus buat disebut."
-          },
           "boardings": {
             "type": "number",
             "description": "Berapa kali naik kendaraan. Beda tipis dari `transferCount`: ganti kereta di peron yang sama tetap dihitung naik, tapi tidak dihitung transit.",
@@ -2066,6 +2379,13 @@
             "description": "Total jarak jalan kaki di pilihan rute ini dalam meter, apa adanya tanpa pembulatan, buat membandingkan rute. Buat ditampilkan, jumlahkan `distanceM` tahap jalan kakinya supaya sama dengan yang tertulis di tiap tahap.",
             "format": "double"
           },
+          "labels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FareJourneyLabel"
+            },
+            "description": "Boleh kosong, dan itu wajar: rute yang tidak menang sendirian di kriteria mana pun memang tidak punya kelebihan khusus buat disebut."
+          },
           "arrivalAt": {
             "type": "string",
             "description": "Jam sampai tujuan. Cuma ada kalau semua tahap naik kendaraannya punya jadwal, jadi kalau ada tahap yang pakai TransJakarta memang tidak muncul.",
@@ -2073,77 +2393,45 @@
               "2026-09-07T08:02:00+07:00"
             ]
           },
-          "resumesAt": {
-            "type": "string",
-            "description": "Jam berangkat pertama rute ini di hari layanan berikutnya. Cuma ada kalau rutenya punya jadwal tapi layanan hari ini sudah selesai.",
-            "examples": [
-              "2026-09-08T04:05:00+07:00"
-            ]
-          },
-          "moreDepartures": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FareJourneyDeparture"
-            },
-            "description": "Keberangkatan lain rute ini dalam satu jam ke depan, urut dari yang paling cepat, tidak termasuk yang ditampilkan di tahap-tahapnya. Cuma ada di rute yang jadwalnya kami punya."
-          },
           "estimate": {
             "type": "object",
             "properties": {
               "durationS": {
                 "type": "number",
-                "description": "Perkiraan lama perjalanan dalam detik, dihitung dari jam yang diminta (`at`) sampai tiba, termasuk jalan kaki dan rata-rata waktu tunggu. Perkiraan dari pengamatan bus, bukan jadwal. Lama dari naik kendaraan pertama: `durationS - fromS`.",
-                "examples": [
-                  3420
-                ],
+                "description": "Perkiraan lama perjalanan dalam detik, dihitung dari jam yang diminta (`at`) sampai tiba.",
                 "format": "double"
               },
               "fromS": {
                 "type": "number",
-                "description": "Detik dari `at` sampai naik kendaraan pertama kalau tahap itu terjadwal (`departureAt` ada), selain itu 0. Biar lama perjalanannya bisa dihitung dari naik, sama seperti rute yang jadwalnya lengkap.",
-                "examples": [
-                  480
-                ],
+                "description": "Detik dari `at` sampai naik kendaraan pertama kalau itu terjadwal, selain itu 0.",
                 "format": "double"
-              },
-              "rideS": {
-                "type": "array",
-                "items": {
-                  "anyOf": [
-                    {
-                      "type": "number",
-                      "format": "double"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "description": "Sejajar dengan `legs`: perkiraan lama naik bus (detik) di tahap TransJakarta, null di tahap lain."
               }
             },
             "required": [
               "durationS",
-              "fromS",
-              "rideS"
+              "fromS"
             ],
-            "description": "Perkiraan waktu tempuh buat rute yang ada TransJakarta-nya, dari waktu tempuh bus yang teramati. Bukan jadwal: jangan ditampilkan sebagai jam berangkat atau jam tiba. Tidak ada kalau tidak bisa diperkirakan dengan jujur."
+            "description": "Perkiraan waktu tempuh buat rute yang ada TransJakarta-nya. Bukan jadwal: jangan ditampilkan sebagai jam."
+          },
+          "departures": {
+            "$ref": "#/components/schemas/OtwDepartures"
           }
         },
         "required": [
-          "legs",
+          "key",
+          "steps",
           "segments",
           "totalFare",
           "totalDistanceM",
           "transferCount",
-          "labels",
           "boardings",
-          "walkDistanceM"
+          "walkDistanceM",
+          "labels"
         ],
-        "title": "FareJourney",
-        "description": "Satu pilihan rute lengkap dengan tarifnya. Rutenya dicari dengan membandingkan jumlah naik kendaraan, jarak jalan kaki, rata-rata lama nunggu, dan tarif. Lama nunggu TransJakarta ikut menghitung bus yang datang bergerombol, dan di ruas yang dilewati beberapa rute dihitung dari bus rute mana pun yang datang duluan. Jam berangkat dan tiba ikut ditampilkan di tahap yang jadwalnya kami punya."
+        "title": "OtwJourney",
+        "description": "Satu pilihan rute sebagai urutan langkah."
       },
-      "TripResult": {
+      "OtwResult": {
         "type": "object",
         "properties": {
           "from": {
@@ -2155,9 +2443,9 @@
           "journeys": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/FareJourney"
+              "$ref": "#/components/schemas/OtwJourney"
             },
-            "description": "Pilihan rute buat pasangan stasiun ini, diurutkan dari yang paling cepat sampai: jam tiba dari jadwal kalau ada, kalau tidak dari perkiraan TransJakarta (`estimate`). Kalau ada perkiraan yang ikut dibandingkan, rute baru dipindah ke depan kalau sampainya paling tidak 3 menit lebih cepat; selisih yang lebih kecil ikut urutan yang paling masuk akal. Rute yang tidak punya keduanya ada di belakang. Selalu ada isinya kalau rutenya ketemu."
+            "description": "Pilihan rute, urutannya sama dengan `/_internal/trips`."
           }
         },
         "required": [
@@ -2165,8 +2453,8 @@
           "to",
           "journeys"
         ],
-        "title": "TripResult",
-        "description": "Beberapa pilihan rute sekaligus buat satu pasangan stasiun, masing-masing lengkap dengan tarifnya."
+        "title": "OtwResult",
+        "description": "Beberapa pilihan rute buat satu pasangan stasiun, masing-masing sebagai urutan langkah."
       }
     }
   },
@@ -2210,50 +2498,11 @@
         }
       }
     },
-    "/_internal/track-shapes": {
+    "/_internal/otw/{from}/{to}": {
       "get": {
-        "operationId": "getInternalTrackShapes",
-        "summary": "Bentuk jalur antarstasiun",
-        "description": "Bentuk jalur fisik tiap pasangan stasiun berurutan, buat mode perjalanan di aplikasi Android. Satu file untuk seluruh jaringan; jarang berubah, jadi simpan dan validasi ulang dengan ETag.",
-        "tags": [
-          "Internal"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "status": {
-                      "type": "number",
-                      "description": "Sama dengan HTTP status code-nya.",
-                      "examples": [
-                        200
-                      ],
-                      "format": "double"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/TrackShapes"
-                    }
-                  },
-                  "required": [
-                    "status",
-                    "data"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/_internal/trips/{from}/{to}": {
-      "get": {
-        "operationId": "getInternalTripsByFromByTo",
-        "summary": "Beberapa pilihan rute antara dua stasiun",
-        "description": "Sama seperti `/fares/{from}/{to}`, tapi menjawab dengan beberapa `journeys`, masing-masing dengan tarif, label, dan jam berangkat/tiba tiap kaki perjalanan kalau jadwalnya ada.",
+        "operationId": "getInternalOtwByFromByTo",
+        "summary": "Beberapa pilihan rute sebagai urutan langkah",
+        "description": "Rute yang sama dengan `/_internal/trips/{from}/{to}`, tapi tiap `journeys` berisi yang dilakukan penumpang satu per satu: tap, keluar, jalan, naik, turun.",
         "tags": [
           "Internal"
         ],
@@ -2326,6 +2575,18 @@
               ]
             },
             "description": "Kecepatan jalan kaki: `BRISK`, `AVERAGE`, `SLOW`, atau `SLOWEST`. Default-nya `AVERAGE`."
+          },
+          {
+            "in": "query",
+            "name": "inside",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "examples": [
+                "1"
+              ]
+            },
+            "description": "`1` kalau penumpangnya sudah di dalam gerbang stasiun asal."
           }
         ],
         "responses": {
@@ -2345,7 +2606,7 @@
                       "format": "double"
                     },
                     "data": {
-                      "$ref": "#/components/schemas/TripResult"
+                      "$ref": "#/components/schemas/OtwResult"
                     }
                   },
                   "required": [
@@ -2406,6 +2667,45 @@
                     "error"
                   ],
                   "title": "ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/_internal/track-shapes": {
+      "get": {
+        "operationId": "getInternalTrackShapes",
+        "summary": "Bentuk jalur antarstasiun",
+        "description": "Bentuk jalur fisik tiap pasangan stasiun berurutan, buat mode perjalanan di aplikasi Android. Satu file untuk seluruh jaringan; jarang berubah, jadi simpan dan validasi ulang dengan ETag.",
+        "tags": [
+          "Internal"
+        ],
+        "responses": {
+          "200": {
+            "description": "Berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "number",
+                      "description": "Sama dengan HTTP status code-nya.",
+                      "examples": [
+                        200
+                      ],
+                      "format": "double"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TrackShapes"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "data"
+                  ]
                 }
               }
             }

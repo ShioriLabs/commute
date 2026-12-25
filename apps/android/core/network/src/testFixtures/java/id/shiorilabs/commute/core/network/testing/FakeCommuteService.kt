@@ -5,13 +5,13 @@ import id.shiorilabs.commute.core.model.models.HeadwayRow
 import id.shiorilabs.commute.core.model.models.Hub
 import id.shiorilabs.commute.core.model.models.LineDetail
 import id.shiorilabs.commute.core.model.models.OperatorWithLines
+import id.shiorilabs.commute.core.model.models.OtwResult
 import id.shiorilabs.commute.core.model.models.SearchableIndex
 import id.shiorilabs.commute.core.model.models.Station
 import id.shiorilabs.commute.core.model.models.StationDensity
 import id.shiorilabs.commute.core.model.models.StationExit
 import id.shiorilabs.commute.core.model.models.TrackShapes
 import id.shiorilabs.commute.core.model.models.Transfer
-import id.shiorilabs.commute.core.model.models.TripResult
 import id.shiorilabs.commute.core.network.service.CommuteService
 import id.shiorilabs.commute.core.type.Fetched
 
@@ -198,14 +198,14 @@ class FakeCommuteService : CommuteService {
         return answer(ifNoneMatch) { line(operator, lineCode) }
     }
 
-    var trips: suspend (fromId: String, toId: String, criteria: TripCriteria) -> TripResult =
-        { _, _, _ -> error("getTrips was not stubbed") }
+    var trips: suspend (fromId: String, toId: String, criteria: TripCriteria) -> OtwResult =
+        { _, _, _ -> error("getOtw was not stubbed") }
 
-    /** How many times [getTrips] was called — for asserting that a repository caches. */
+    /** How many times [getOtw] was called — for asserting that a repository caches. */
     var tripsCalls: Int = 0
         private set
 
-    override suspend fun getTrips(
+    override suspend fun getOtw(
         fromId: String,
         toId: String,
         paymentMethod: String?,
@@ -213,7 +213,7 @@ class FakeCommuteService : CommuteService {
         modes: String?,
         walking: String?,
         ifNoneMatch: String?,
-    ): Fetched<TripResult> {
+    ): Fetched<OtwResult> {
         tripsCalls++
         return answer(ifNoneMatch) { trips(fromId, toId, TripCriteria(paymentMethod, at, modes, walking)) }
     }
@@ -232,7 +232,7 @@ class FakeCommuteService : CommuteService {
         }
     }
 
-    /** The optional query params of one [getTrips] call, as sent. */
+    /** The optional query params of one [getOtw] call, as sent. */
     data class TripCriteria(
         val paymentMethod: String?,
         val at: String?,

@@ -1,6 +1,7 @@
 package id.shiorilabs.commute.feature.journey.presentation
 
 import id.shiorilabs.commute.feature.journey.domain.FareSegment
+import id.shiorilabs.commute.feature.journey.domain.ChangeStep
 import id.shiorilabs.commute.feature.journey.domain.Journey
 import id.shiorilabs.commute.feature.journey.domain.JourneyLabel
 import id.shiorilabs.commute.feature.journey.domain.JourneyLeg
@@ -66,7 +67,10 @@ internal object JourneyPreviewData {
                 tripId = firstRide[0].tripId,
                 upcomingDepartures = firstRide,
             ),
-            JourneyLeg.Transfer(manggarai, manggarai, distanceM = 80, fare = null, corridorLabel = null),
+            JourneyLeg.Transfer(
+                manggarai, manggarai, distanceM = 80, fare = null, corridorLabel = null,
+                steps = listOf(ChangeStep.Walk(manggarai, manggarai, distanceM = 80, durationS = 180)),
+            ),
             JourneyLeg.Ride(
                 line = "KCI:CKR",
                 operator = "KCI",

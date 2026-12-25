@@ -5,13 +5,13 @@ import id.shiorilabs.commute.core.model.models.HeadwayRow
 import id.shiorilabs.commute.core.model.models.Hub
 import id.shiorilabs.commute.core.model.models.LineDetail
 import id.shiorilabs.commute.core.model.models.OperatorWithLines
+import id.shiorilabs.commute.core.model.models.OtwResult
 import id.shiorilabs.commute.core.model.models.SearchableIndex
 import id.shiorilabs.commute.core.model.models.Station
 import id.shiorilabs.commute.core.model.models.StationDensity
 import id.shiorilabs.commute.core.model.models.StationExit
 import id.shiorilabs.commute.core.model.models.TrackShapes
 import id.shiorilabs.commute.core.model.models.Transfer
-import id.shiorilabs.commute.core.model.models.TripResult
 import id.shiorilabs.commute.core.network.ext.decodeFetched
 import id.shiorilabs.commute.core.network.ext.throwUnlessSuccess
 import id.shiorilabs.commute.core.network.service.CommuteService
@@ -109,7 +109,7 @@ class CommuteServiceImpl @Inject constructor(
     override suspend fun getOperators(ifNoneMatch: String?): Fetched<List<OperatorWithLines>> =
         client.get("operators") { validator(ifNoneMatch) }.decodeFetched()
 
-    override suspend fun getTrips(
+    override suspend fun getOtw(
         fromId: String,
         toId: String,
         paymentMethod: String?,
@@ -117,8 +117,8 @@ class CommuteServiceImpl @Inject constructor(
         modes: String?,
         walking: String?,
         ifNoneMatch: String?,
-    ): Fetched<TripResult> =
-        client.get("_internal/trips/${fromId.encodeURLPathPart()}/${toId.encodeURLPathPart()}") {
+    ): Fetched<OtwResult> =
+        client.get("_internal/otw/${fromId.encodeURLPathPart()}/${toId.encodeURLPathPart()}") {
             // Ktor drops a null parameter, so an unset criterion never reaches the query string.
             parameter("paymentMethod", paymentMethod)
             parameter("at", at)
