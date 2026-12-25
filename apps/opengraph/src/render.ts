@@ -2,7 +2,7 @@ import { initWasm, Resvg } from '@resvg/resvg-wasm'
 // Bundled as a WebAssembly.Module via the wrangler CompiledWasm rule (see wrangler.toml).
 import resvgWasm from '@resvg/resvg-wasm/index_bg.wasm'
 import { FONT_BYTES } from './assets/font'
-import { FARE_TEMPLATE } from './assets/og-fare-template'
+import { CARD_TEMPLATE } from './assets/og-template'
 import { ROUNDEL_FONTS } from './assets/roundel-fonts'
 import { getForegroundColor } from '../../web/utils/colors'
 
@@ -17,7 +17,6 @@ function ensureWasm(): Promise<void> {
   return wasmReady
 }
 
-// Ported from apps/web/scripts/build-og-images.ts.
 function xmlEscape(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -138,7 +137,7 @@ export interface FareCard {
   detail: string | null
 }
 
-export function buildSvg({ from, to, chain, price, detail }: FareCard): string {
+function fareSvg({ from, to, chain, price, detail }: FareCard): string {
   const content = [
     stationName(LEFT, 98, from),
     // The icon's circle has a 24px margin in its 256px box.
@@ -147,12 +146,65 @@ export function buildSvg({ from, to, chain, price, detail }: FareCard): string {
     price ? text(LEFT - 6, 342, 144, price, -6) : text(LEFT, 320, 64, 'Cek Tarif Kagak Pake Ribet'),
     price ? detailRow(chain, detail) : ''
   ].join('\n')
-  return FARE_TEMPLATE.replace('__CONTENT__', () => content)
+  return cardSvg(content)
 }
 
-// Render the fare card PNG for a station pair. Returns raw PNG bytes.
-export async function renderFareCard(card: FareCard): Promise<Uint8Array> {
-  await ensureWasm()
-  const resvg = new Resvg(buildSvg(card), { font: FONT, fitTo: { mode: 'width', value: 1200 } })
-  return resvg.render().asPng()
+const riff = (y: number) => text(LEFT, y, 64, 'Kagak Pake Ribet')
+
+export interface StopCard {
+  /** "Cek Jadwal Stasiun" */
+  heading: string
+  name: string
+  lines: ChainLine[]
 }
+
+function stopSvg({ heading, name, lines }: StopCard): string {
+  const step = ROUNDEL + 4 * UNIT
+  const most = Math.floor((WIDTH + 4 * UNIT) / step)
+  const shown = lines.length > most ? lines.slice(0, most - 1) : lines
+  const more = lines.length - shown.length
+  return cardSvg([
+    text(LEFT, 98, 64, heading),
+    stationName(LEFT, 180, name),
+    riff(262),
+    ...shown.map((line, i) => roundel(LEFT + i * step, 350, line)),
+    more > 0 ? text(LEFT + shown.length * step, 363, 36, `+${more}`) : ''
+  ].join('\n'))
+}
+
+export interface LineCard {
+  line: ChainLine
+  name: string
+}
+
+function lineSvg({ line, name }: LineCard): string {
+  const size = 144
+  const x = LEFT + size + 28
+  // A corridor is named after its two ends, so it reads as the app's folded pair.
+  const [from = '', to] = name.split(' - ')
+  const names = to
+    ? stationName(x, 186, from)
+    + `<path transform="translate(${x - 7} 208) scale(0.29)" fill="${line.color}" d="${ARROW}"/>`
+    + stationName(x + 78, 268, to)
+    : stationName(x, 227, name)
+  return cardSvg([
+    text(LEFT, 98, 64, 'Cek Rute'),
+    `<g transform="translate(${LEFT} 204) scale(${size / ROUNDEL})">${roundel(0, 0, line)}</g>`,
+    names,
+    riff(364),
+    `<rect y="598" width="1200" height="32" fill="${line.color}"/>`
+  ].join('\n'), 0)
+}
+
+function cardSvg(content: string, logoY = 22): string {
+  return CARD_TEMPLATE.replace('__LOGO_Y__', String(logoY)).replace('__CONTENT__', () => content)
+}
+
+async function render(svg: () => string): Promise<Uint8Array> {
+  await ensureWasm()
+  return new Resvg(svg(), { font: FONT, fitTo: { mode: 'width', value: 1200 } }).render().asPng()
+}
+
+export const renderFareCard = (card: FareCard) => render(() => fareSvg(card))
+export const renderStopCard = (card: StopCard) => render(() => stopSvg(card))
+export const renderLineCard = (card: LineCard) => render(() => lineSvg(card))

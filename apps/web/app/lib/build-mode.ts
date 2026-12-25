@@ -62,9 +62,5 @@ export const SITE_TITLE = 'Commute'
 
 export const SITE_DESCRIPTION = 'Aplikasi Jadwal Kereta Buat Anak Jakarta'
 
-/**
- * The share card. The lite bundle keeps Commute's, since dropping public/img/og/
- * (the per-station cards, which only the Cloudflare crawler middleware reads)
- * does not touch this one file.
- */
+/** The share card. The lite bundle keeps Commute's. */
 export const OG_IMAGE_URL = `${SITE_ORIGIN}/img/og-image.png`

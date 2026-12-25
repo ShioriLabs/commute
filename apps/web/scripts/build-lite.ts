@@ -82,10 +82,7 @@ const PRUNE_ALWAYS = [
   // registration could still find. True on Pages too for now - see the plan's
   // deferred follow-up; when the SW comes back for Pages this moves into
   // PRUNE_APACHE and the root.tsx gate moves onto the host axis.
-  'service-worker.js',
-  // ~5 MB of prerendered per-station OG cards, read only by the crawler
-  // middleware, which no lite bundle runs. Nothing in app/ references them.
-  path.join('img', 'og')
+  'service-worker.js'
 ]
 
 // Cloudflare deploy config. Inert on Apache, and leaving it in the archive

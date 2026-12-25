@@ -1,7 +1,9 @@
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import { cors } from 'hono/cors'
-import { renderFareCard } from './render'
+import { renderFareCard, renderLineCard, renderStopCard, type ChainLine } from './render'
 import type { OperatorWithLines, Station } from '@commute/schemas'
+import { vocabFor } from '../../web/app/lib/page-titles'
+import { sortLineKeysForDisplay } from '../../web/app/utils/lines'
 import { fetchSharedFare } from '../../web/app/lib/shared-fare'
 import { formatFare, formatRupiah } from '../../web/utils/format'
 
@@ -122,53 +124,26 @@ function fallback(): Response {
   })
 }
 
-app.get('/fare/:from/:to', async (ctx) => {
-  const from = ctx.req.param('from')
-  const to = ctx.req.param('to')
+type Ctx = Context<{ Bindings: Bindings }>
+type Get = <T>(path: string) => Promise<T | null>
 
-  if (!STATION_ID.test(from) || !STATION_ID.test(to) || from === to) {
-    return fallback()
-  }
+const DAY = 86400
 
-  // Edge-cache read-through: repeat crawler hits for the same pair skip the
-  // wasm rasterization entirely. Same pattern as the sitemap in the web middleware.
+/** Draws once per URL, then serves it from the edge; `draw` returns null when there is nothing to draw. */
+async function picture(ctx: Ctx, draw: (get: Get) => Promise<{ png: Uint8Array, maxAge: number } | null>): Promise<Response> {
   const cache = caches.default
   const cacheKey = new Request(ctx.req.url)
   const hit = await cache.match(cacheKey)
   if (hit) return hit
 
   try {
-    const get = async <T>(path: string): Promise<T | null> => {
+    const drawn = await draw(async <T>(path: string) => {
       const res = await fetch(new URL(path, ctx.env.API_URL), { headers: { Origin: 'https://commute.shiorilabs.id' } })
       return res.ok ? (await res.json<StandardResponse<T>>()).data ?? null : null
-    }
-    const [fromStation, toStation, fare, operators] = await Promise.all([
-      get<Station>(stationPath(from)),
-      get<Station>(stationPath(to)),
-      fetchSharedFare(ctx.env.API_URL, from, to, new URL(ctx.req.url).searchParams),
-      get<OperatorWithLines[]>('/operators')
-    ])
-    if (!fromStation || !toStation) return fallback()
-
-    const colors = new Map((operators ?? []).flatMap(({ code, lines }) => lines.map(line => [`${code}:${line.lineCode}`, line.colorCode])))
-    const png = await renderFareCard({
-      from: fromStation.name,
-      to: toStation.name,
-      chain: (fare?.rides ?? []).map(ride => ride.lines.map((key) => {
-        const [operator = '', code = ''] = key.split(':')
-        // The app's own fallback for a line it doesn't know.
-        return { operator, code, color: colors.get(key) ?? '#888888' }
-      })),
-      price: fare && formatFare(fare.fare),
-      detail: fare && fare.peakFare !== null ? `${formatRupiah(fare.peakFare)} pas jam sibuk` : null
     })
-
-    const image = new Response(png, {
-      headers: {
-        'content-type': 'image/png',
-        // A day, as the fare can change; minutes when it couldn't be looked up.
-        'cache-control': `public, max-age=${fare ? 86400 : 300}`
-      }
+    if (!drawn) return fallback()
+    const image = new Response(drawn.png, {
+      headers: { 'content-type': 'image/png', 'cache-control': `public, max-age=${drawn.maxAge}` }
     })
     ctx.executionCtx.waitUntil(cache.put(cacheKey, image.clone()))
     return image
@@ -176,6 +151,80 @@ app.get('/fare/:from/:to', async (ctx) => {
     console.error(error)
     return fallback()
   }
+}
+
+async function lineResolver(get: Get): Promise<(key: string) => ChainLine> {
+  const operators = await get<OperatorWithLines[]>('/operators')
+  const colors = new Map((operators ?? []).flatMap(({ code, lines }) => lines.map(line => [`${code}:${line.lineCode}`, line.colorCode])))
+  return (key) => {
+    const [operator = '', code = ''] = key.split(':')
+    // The app's own fallback for a line it doesn't know.
+    return { operator, code, color: colors.get(key) ?? '#888888' }
+  }
+}
+
+app.get('/fare/:from/:to', (ctx) => {
+  const { from, to } = ctx.req.param()
+  if (!STATION_ID.test(from) || !STATION_ID.test(to) || from === to) return fallback()
+
+  return picture(ctx, async (get) => {
+    const [fromStation, toStation, fare, line] = await Promise.all([
+      get<Station>(stationPath(from)),
+      get<Station>(stationPath(to)),
+      fetchSharedFare(ctx.env.API_URL, from, to, new URL(ctx.req.url).searchParams),
+      lineResolver(get)
+    ])
+    if (!fromStation || !toStation) return null
+    const png = await renderFareCard({
+      from: fromStation.name,
+      to: toStation.name,
+      chain: (fare?.rides ?? []).map(ride => ride.lines.map(line)),
+      price: fare && formatFare(fare.fare),
+      detail: fare && fare.peakFare !== null ? `${formatRupiah(fare.peakFare)} pas jam sibuk` : null
+    })
+    // A day, as the fare can change; minutes when it couldn't be looked up.
+    return { png, maxAge: fare ? DAY : 300 }
+  })
 })
+
+app.get('/station/:id', (ctx) => {
+  const id = ctx.req.param('id')
+  if (!STATION_ID.test(id)) return fallback()
+
+  return picture(ctx, async (get) => {
+    const [station, line] = await Promise.all([get<{ name: string, operator: string | { code: string }, lines: string[] }>(stationPath(id)), lineResolver(get)])
+    if (!station) return null
+    const operator = id.split('-')[0] ?? ''
+    const png = await renderStopCard({
+      heading: `Cek Jadwal ${vocabFor(operator).stop}`,
+      name: station.name,
+      lines: sortLineKeysForDisplay(station.lines, operator).map(line)
+    })
+    return { png, maxAge: 7 * DAY }
+  })
+})
+
+app.get('/hub/:slug', ctx => picture(ctx, async (get) => {
+  const [hub, line] = await Promise.all([
+    get<{ name: string, kind: string, lines: string[] }>(`/hubs/${encodeURIComponent(ctx.req.param('slug'))}`),
+    lineResolver(get)
+  ])
+  if (!hub) return null
+  const isBus = (key: string) => key.startsWith('TJ:')
+  const png = await renderStopCard({
+    heading: `Cek Jadwal ${hub.kind === 'directional' ? 'Halte' : 'Stasiun'}`,
+    name: hub.name,
+    lines: [...hub.lines.filter(key => !isBus(key)), ...sortLineKeysForDisplay(hub.lines.filter(isBus), 'TJ')].map(line)
+  })
+  return { png, maxAge: 7 * DAY }
+}))
+
+app.get('/line/:operator/:code', ctx => picture(ctx, async (get) => {
+  const { operator, code } = ctx.req.param()
+  const detail = await get<{ line: { name: string, colorCode: string } }>(`/lines/${encodeURIComponent(operator)}/${encodeURIComponent(code)}`)
+  if (!detail) return null
+  const png = await renderLineCard({ line: { operator, code, color: detail.line.colorCode }, name: operator === 'APCGK' ? 'Kalayang Soetta' : detail.line.name })
+  return { png, maxAge: 7 * DAY }
+}))
 
 export default app
