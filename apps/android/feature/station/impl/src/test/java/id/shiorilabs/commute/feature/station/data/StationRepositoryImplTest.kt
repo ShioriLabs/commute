@@ -1,5 +1,6 @@
 package id.shiorilabs.commute.feature.station.data
 
+import id.shiorilabs.commute.core.ext.sunda
 import id.shiorilabs.commute.core.model.models.GroupedTimetable
 import id.shiorilabs.commute.core.model.models.HeadwayRow
 import id.shiorilabs.commute.core.model.models.OperatorWithLines
@@ -53,7 +54,7 @@ class StationRepositoryImplTest {
     private val json = Json { ignoreUnknownKeys = true }
 
     private inline fun <reified T> fixture(name: String): T {
-        val body = checkNotNull(javaClass.getResource("/$name")).readText()
+        val body = checkNotNull(this::class.sunda.getResource("/$name")).readText()
         return json.decodeFromJsonElement(json.parseToJsonElement(body).jsonObject.getValue("data"))
     }
 

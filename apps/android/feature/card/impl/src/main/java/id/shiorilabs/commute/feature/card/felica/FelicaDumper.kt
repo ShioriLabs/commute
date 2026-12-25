@@ -1,5 +1,6 @@
 package id.shiorilabs.commute.feature.card.felica
 
+import id.shiorilabs.commute.core.ext.sunda
 import id.shiorilabs.commute.feature.card.dump.CardDump
 import java.io.IOException
 
@@ -52,7 +53,7 @@ internal class FelicaDumper(
             systems.forEach { shape(it) }
             for (code in UNLISTED_SYSTEMS - codes.toSet()) probes += probe(code)
         } catch (e: IOException) {
-            failure = e.message ?: e.javaClass.simpleName
+            failure = e.message ?: e::class.sunda.simpleName
         }
         return CardDump(
             tag = CardDump.Tag(tagIdm.hex(), tagPmm.hex(), tagSystemCode.hex4()),
@@ -161,7 +162,7 @@ internal class FelicaDumper(
         val answer = try {
             transport.transceive(frame)
         } catch (e: IOException) {
-            transcript += CardDump.Exchange(tx = frame.hex(), ms = at, error = e.message ?: e.javaClass.simpleName)
+            transcript += CardDump.Exchange(tx = frame.hex(), ms = at, error = e.message ?: e::class.sunda.simpleName)
             throw e
         }
         transcript += CardDump.Exchange(tx = frame.hex(), rx = answer.hex(), ms = at)

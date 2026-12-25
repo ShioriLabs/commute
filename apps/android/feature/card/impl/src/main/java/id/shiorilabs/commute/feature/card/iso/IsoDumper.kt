@@ -1,5 +1,6 @@
 package id.shiorilabs.commute.feature.card.iso
 
+import id.shiorilabs.commute.core.ext.sunda
 import id.shiorilabs.commute.feature.card.dump.CardDump
 import id.shiorilabs.commute.feature.card.felica.hex
 import java.io.IOException
@@ -37,7 +38,7 @@ internal class IsoDumper(
                 pse = readPse(transport) { pse = it }
                 probes.forEach { probe -> probe.run { apdu -> send(transport, apdu) } }
             } catch (e: IOException) {
-                failure = e.message ?: e.javaClass.simpleName
+                failure = e.message ?: e::class.sunda.simpleName
             }
         }
         return CardDump(
@@ -81,7 +82,7 @@ internal class IsoDumper(
         val answer = try {
             transport.transceive(apdu)
         } catch (e: IOException) {
-            transcript += CardDump.Exchange(tx = apdu.hex(), ms = at, error = e.message ?: e.javaClass.simpleName)
+            transcript += CardDump.Exchange(tx = apdu.hex(), ms = at, error = e.message ?: e::class.sunda.simpleName)
             throw e
         }
         transcript += CardDump.Exchange(tx = apdu.hex(), rx = answer.hex(), ms = at)

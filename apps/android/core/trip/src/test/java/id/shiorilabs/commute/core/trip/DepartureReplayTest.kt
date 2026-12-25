@@ -1,5 +1,6 @@
 package id.shiorilabs.commute.core.trip
 
+import id.shiorilabs.commute.core.ext.sunda
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.util.zip.GZIPInputStream
@@ -27,7 +28,7 @@ class DepartureReplayTest {
     private class Sample(val us: Long, val gyro: Boolean, val v: FloatArray)
 
     private fun dwells(resource: String): List<Dwell> {
-        val stream = requireNotNull(javaClass.getResourceAsStream("/departures/$resource")) { resource }
+        val stream = requireNotNull(this::class.sunda.getResourceAsStream("/departures/$resource")) { resource }
         val dwells = mutableListOf<Dwell>()
         GZIPInputStream(stream).bufferedReader().forEachLine { line ->
             val parts = line.split(' ')

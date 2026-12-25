@@ -1,5 +1,6 @@
 package id.shiorilabs.commute.feature.line
 
+import id.shiorilabs.commute.core.ext.sunda
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
@@ -15,6 +16,6 @@ private val json = Json { ignoreUnknownKeys = true }
  * trunk's end, ramps elsewhere).
  */
 internal fun lineFixture(name: String): LineDetailDto {
-    val body = checkNotNull(object {}.javaClass.getResource("/$name")).readText()
+    val body = checkNotNull(object {}::class.sunda.getResource("/$name")).readText()
     return json.decodeFromJsonElement(json.parseToJsonElement(body).jsonObject.getValue("data"))
 }

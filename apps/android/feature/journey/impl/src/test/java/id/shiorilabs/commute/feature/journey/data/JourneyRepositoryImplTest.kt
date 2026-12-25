@@ -1,5 +1,6 @@
 package id.shiorilabs.commute.feature.journey.data
 
+import id.shiorilabs.commute.core.ext.sunda
 import id.shiorilabs.commute.core.model.models.TripResult
 import id.shiorilabs.commute.core.network.testing.FakeCommuteService
 import id.shiorilabs.commute.core.query.testing.testQueryClient
@@ -42,7 +43,7 @@ class JourneyRepositoryImplTest {
     private val json = Json { ignoreUnknownKeys = true }
 
     private val fixture: TripResult by lazy {
-        val body = checkNotNull(javaClass.getResource("/trips_multi.json")).readText()
+        val body = checkNotNull(this::class.sunda.getResource("/trips_multi.json")).readText()
         json.decodeFromJsonElement(json.parseToJsonElement(body).jsonObject.getValue("data"))
     }
 
@@ -58,7 +59,7 @@ class JourneyRepositoryImplTest {
 
     /** Captured before the API grew the trip-mode and journey-detail fields: an old cached body decodes without them. */
     private val legacyFixture: TripResult by lazy {
-        val body = checkNotNull(javaClass.getResource("/trips_legacy.json")).readText()
+        val body = checkNotNull(this::class.sunda.getResource("/trips_legacy.json")).readText()
         json.decodeFromJsonElement(json.parseToJsonElement(body).jsonObject.getValue("data"))
     }
 
@@ -94,7 +95,7 @@ class JourneyRepositoryImplTest {
     fun `a timed leg carries every stop's place and time, and the run it is`() = runTest {
         // Captured after the API grew the trip-mode fields: Manggarai to Depok, Sunday 23.47.
         val live: TripResult = run {
-            val body = checkNotNull(javaClass.getResource("/trips_live_fields.json")).readText()
+            val body = checkNotNull(this::class.sunda.getResource("/trips_live_fields.json")).readText()
             json.decodeFromJsonElement(json.parseToJsonElement(body).jsonObject.getValue("data"))
         }
         val service = FakeCommuteService().apply { trips = { _, _, _ -> live } }
@@ -115,7 +116,7 @@ class JourneyRepositoryImplTest {
     @Test
     fun `a walk carries the exit it leaves by, and one with no exit data carries none`() = runTest {
         // Dukuh Atas to Sudirman as production sent it: the exit has no sign text, `signs` is null.
-        val body = checkNotNull(javaClass.getResource("/trips_exit_walk.json")).readText()
+        val body = checkNotNull(this::class.sunda.getResource("/trips_exit_walk.json")).readText()
         val result: TripResult = json.decodeFromJsonElement(json.parseToJsonElement(body).jsonObject.getValue("data"))
         val service = FakeCommuteService().apply { trips = { _, _, _ -> result } }
 
@@ -128,7 +129,7 @@ class JourneyRepositoryImplTest {
 
     @Test
     fun `a walk carries its exit's board as printed, and none where it isn't transcribed`() = runTest {
-        val signed = checkNotNull(javaClass.getResource("/trips_exit_walk.json")).readText().replaceFirst(
+        val signed = checkNotNull(this::class.sunda.getResource("/trips_exit_walk.json")).readText().replaceFirst(
             Regex("\"signs\"\\s*:\\s*null"),
             """"signs":[{"text":"Jl. Kendal"},{"text":"MRT Dukuh Atas BNI","kind":"RAIL","stationId":"MRTJ-DKA"}]""",
         )
@@ -169,7 +170,7 @@ class JourneyRepositoryImplTest {
     @Test
     fun `a leg carries the trains due just before its own, a crossing's cutoff and the way round`() = runTest {
         // The 2026-11-11 fields, spliced into the captured body after the second ride's allowance.
-        val body = checkNotNull(javaClass.getResource("/trips_multi.json")).readText().replaceFirst(
+        val body = checkNotNull(this::class.sunda.getResource("/trips_multi.json")).readText().replaceFirst(
             Regex("\"minChangeS\"\\s*:\\s*84"),
             """"minChangeS":84,"crossingVia":"CONCOURSE","carPosition":6,"carPositionFor":"transfer:B","earlierDepartures":[""" +
                 """{"departureAt":"2026-10-05T08:51:00+07:00","arrivalAt":"2026-10-05T09:20:00+07:00","tripId":"e1","line":"KCI:B","headsign":"Angke","connectBy":"2026-10-05T08:44:30+07:00"},""" +
@@ -199,7 +200,7 @@ class JourneyRepositoryImplTest {
 
     @Test
     fun `a way round this version doesn't know is said nothing about`() = runTest {
-        val body = checkNotNull(javaClass.getResource("/trips_multi.json")).readText()
+        val body = checkNotNull(this::class.sunda.getResource("/trips_multi.json")).readText()
             .replaceFirst(Regex("\"minChangeS\"\\s*:\\s*84"), """"minChangeS":84,"crossingVia":"TUNNEL"""")
         val result: TripResult = json.decodeFromJsonElement(json.parseToJsonElement(body).jsonObject.getValue("data"))
         val service = FakeCommuteService().apply { trips = { _, _, _ -> result } }

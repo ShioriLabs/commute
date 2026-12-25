@@ -1,5 +1,6 @@
 package id.shiorilabs.commute.feature.hub.data
 
+import id.shiorilabs.commute.core.ext.sunda
 import id.shiorilabs.commute.core.model.models.Hub as HubDto
 import id.shiorilabs.commute.core.network.testing.FakeCommuteService
 import id.shiorilabs.commute.core.query.QueryClient
@@ -28,7 +29,7 @@ class HubRepositoryImplTest {
     private val json = Json { ignoreUnknownKeys = true }
 
     private fun fixture(): HubDto {
-        val body = checkNotNull(javaClass.getResource("/hub.json")).readText()
+        val body = checkNotNull(this::class.sunda.getResource("/hub.json")).readText()
         return json.decodeFromJsonElement(json.parseToJsonElement(body).jsonObject.getValue("data"))
     }
 
