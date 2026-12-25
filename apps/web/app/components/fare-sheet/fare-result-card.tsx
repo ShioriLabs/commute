@@ -3,7 +3,7 @@ import { OPERATORS, type Operator } from '@commute/constants'
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from 'react'
 import { ArmchairIcon, ArrowRightIcon, CaretLeftIcon, CaretRightIcon, CoinsIcon, LightningIcon, MoonIcon, PersonSimpleWalkIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
-import { formatClock, formatDuration, formatKm, formatRupiah } from 'utils/format'
+import { formatClock, formatDuration, formatKm, formatFare, formatRupiah } from 'utils/format'
 import { boardsAtOf } from 'utils/journey-key'
 import TransferIcon from '~/components/transfer-icon'
 import { useClock } from '~/hooks/clock'
@@ -97,7 +97,7 @@ export function JourneyOptionRow({ journey, onSelect, departures }: {
     ? formatDuration(boardsAt, arrivalAt)
     : estimatedDurationOf(journey)
   const onFoot = walkOnlyLength(journey)
-  const fareText = journey.totalFare !== null ? formatRupiah(journey.totalFare) : null
+  const fareText = journey.totalFare !== null ? formatFare(journey.totalFare) : null
   const minutesAway = boardsAt ? Math.floor((Date.parse(boardsAt) - now) / 60000) : null
   const live = minutesAway !== null && minutesAway < 60
   const lead = boardsAt
@@ -226,7 +226,7 @@ function JourneyDetail({ journey, timed, onPick }: {
           x
         </span>
         {journey.totalFare !== null
-          ? <b className="text-slate-700">{ formatRupiah(journey.totalFare) }</b>
+          ? <b className="text-slate-700">{ formatFare(journey.totalFare) }</b>
           : null}
         <span>{ formatKm(journey.totalDistanceM) }</span>
       </div>
@@ -246,7 +246,7 @@ function JourneyDetail({ journey, timed, onPick }: {
                         { segment.to.name }
                       </span>
                     </div>
-                    <b className="shrink-0 figure">{ segment.fare !== null ? formatRupiah(segment.fare) : 'N/A' }</b>
+                    <b className="shrink-0 figure">{ segment.fare !== null ? formatFare(segment.fare) : 'N/A' }</b>
                   </li>
                 ))}
                 {fees.map(fee => (

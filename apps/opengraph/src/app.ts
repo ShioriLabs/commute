@@ -2,8 +2,8 @@ import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { renderFareCard } from './render'
 import type { OperatorWithLines, Station } from '@commute/schemas'
-import { fetchSharedFare, formatFare } from '../../web/app/lib/shared-fare'
-import { formatRupiah } from '../../web/utils/format'
+import { fetchSharedFare } from '../../web/app/lib/shared-fare'
+import { formatFare, formatRupiah } from '../../web/utils/format'
 
 export interface Bindings {
   API_URL: string

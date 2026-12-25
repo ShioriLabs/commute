@@ -3,7 +3,7 @@ import { ArrowRightIcon, CaretDownIcon, CaretUpIcon, XIcon } from '@phosphor-ico
 import clsx from 'clsx'
 import type { OtwJourney } from '@commute/schemas'
 import type { FareCriteria } from 'utils/fare-criteria'
-import { formatClock, formatDuration, formatRupiah } from 'utils/format'
+import { formatClock, formatDuration, formatFare } from 'utils/format'
 import { boardsAtOf } from 'utils/journey-key'
 import { lineScrim } from 'utils/oklch'
 import { useClock } from '~/hooks/clock'
@@ -102,7 +102,7 @@ function ChipBody({ endpoints, journey, hasError, isLoading, onOpen, onClear, pa
                     {journey && (
                       <span className="shrink-0 flex flex-col items-end gap-1">
                         <RideChain journey={journey} />
-                        <span className="text-sm font-bold text-slate-700">{formatRupiah(journey.totalFare!)}</span>
+                        <span className="text-sm font-bold text-slate-700">{formatFare(journey.totalFare!)}</span>
                       </span>
                     )}
                   </>

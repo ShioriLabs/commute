@@ -1,6 +1,6 @@
-import { formatRupiah } from '../../utils/format'
+import { formatFare, formatRupiah } from '../../utils/format'
 import { vocabFor } from './page-titles'
-import { formatFare, type SharedFare, type SharedRide } from './shared-fare'
+import type { SharedFare, SharedRide } from './shared-fare'
 
 /*
  * The card Discord draws for a pasted fare link, instead of the Open Graph one.

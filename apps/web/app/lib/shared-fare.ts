@@ -1,5 +1,4 @@
 import type { OtwJourney, OtwResult } from '@commute/schemas'
-import { formatRupiah } from '../../utils/format'
 import { vocabFor } from './page-titles'
 
 /*
@@ -57,9 +56,6 @@ export function ridesOf(steps: OtwJourney['steps']): SharedRide[] {
   }
   return rides
 }
-
-/** "Rp3.000", or "Gratis" for the airport Kalayang. */
-export const formatFare = (fare: number): string => fare === 0 ? 'Gratis' : formatRupiah(fare)
 
 /** What the rider boards, in order: ["KRL", "MRT"]. */
 export function modesOf(rides: SharedRide[]): string[] {

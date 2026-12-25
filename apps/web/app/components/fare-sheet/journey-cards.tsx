@@ -5,7 +5,7 @@ import { OPERATORS } from '@commute/constants'
 import type { OtwJourney } from '@commute/schemas'
 import { getForegroundColor, getTintFromColor } from 'utils/colors'
 import { lineStroke } from 'utils/oklch'
-import { formatClock, formatDuration, formatEstimate, formatKm, formatRupiah } from 'utils/format'
+import { formatClock, formatDuration, formatEstimate, formatKm, formatFare, formatRupiah } from 'utils/format'
 import { boardsAtOf } from 'utils/journey-key'
 import { formatPlatformCode, joinLabels, shortStationName } from 'utils/labels'
 import ExitBadge from '~/components/exit-badge'
@@ -89,7 +89,7 @@ export function JourneySummary({ journey }: { journey: OtwJourney }) {
     <div data-unroll className={clsx(CARD, 'mt-2 px-4 py-3')}>
       <div className="flex items-center gap-3">
         <RideChain journey={journey} />
-        <span className="ml-auto text-sm font-bold text-brand">{journey.totalFare !== null ? formatRupiah(journey.totalFare) : null}</span>
+        <span className="ml-auto text-sm font-bold text-brand">{journey.totalFare !== null ? formatFare(journey.totalFare) : null}</span>
         <span className="figure text-2xl font-bold tracking-tight">{duration ?? onFoot ?? '—'}</span>
       </div>
       <div className="mt-2 flex items-baseline justify-between gap-2 text-sm font-semibold">
