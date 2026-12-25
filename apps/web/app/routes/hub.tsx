@@ -10,6 +10,8 @@ import PageHeader, { PAGE_BAR_PX } from '~/components/page-header'
 import { useLines } from '~/hooks/use-lines'
 import { sortLineKeysForDisplay } from '~/utils/lines'
 import { hubPageDescription, hubPageTitle } from '~/lib/page-titles'
+import HubPanes from '~/components/hub-panes'
+import { useIsDesktop } from '~/hooks/is-desktop'
 import { usePageClose } from '~/hooks/page-close'
 
 // A route-param title rather than a "loading" placeholder: the SPA shell's
@@ -48,7 +50,10 @@ export default function HubPage({ params }: Route.ComponentProps) {
   // back in would restart the selection on each tap. An id from another hub
   // simply falls back to the first member.
   const [initialMemberId] = useState(() => searchParams.get('m'))
-  const selection = useHubSelection(place, initialMemberId, handleSelectionChange)
+  const isDesktop = useIsDesktop()
+  // Desktop picks a station in a complex too, to show its board beside the list.
+  const picked = useHubSelection(isDesktop ? hub : place, initialMemberId, handleSelectionChange)
+  const selection = place ? picked : null
 
   // Same as the map's hub sheet: the shown side's lines, else every member's.
   const { lines: resolveLines } = useLines()
@@ -64,9 +69,20 @@ export default function HubPage({ params }: Route.ComponentProps) {
 
   const handleBackButton = usePageClose('/')
 
+  const description = hub?.name && <meta name="description" content={hubPageDescription(hub.name, hub.kind, hub.members.map(m => m.name).filter(Boolean).join(', '))} />
+
+  if (isDesktop) {
+    return (
+      <main className="bg-ground w-full min-h-screen">
+        {description}
+        <HubPanes hub={hub} selection={picked} tints={tints} onClose={handleBackButton} />
+      </main>
+    )
+  }
+
   return (
     <main className="bg-ground w-full min-h-screen" style={{ '--station-sticky-top': `${PAGE_BAR_PX}px` } as React.CSSProperties}>
-      {hub?.name && <meta name="description" content={hubPageDescription(hub.name, hub.kind, hub.members.map(m => m.name).filter(Boolean).join(', '))} />}
+      {description}
       <PageHeader
         tints={tints}
         isLoading={isLoading || !hub}

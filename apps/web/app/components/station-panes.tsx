@@ -1,6 +1,3 @@
-import { useLayoutEffect, useRef } from 'react'
-import { CaretLeftIcon } from '@phosphor-icons/react'
-import clsx from 'clsx'
 import { splitSponsor } from 'utils/labels'
 import { lineInk } from 'utils/oklch'
 import DensityBadge from '~/components/density-badge'
@@ -9,7 +6,6 @@ import FrequencyList from '~/components/frequency-card'
 import LastDepartures from '~/components/last-departures'
 import LineCard from '~/components/line-card'
 import Masonry from '~/components/masonry'
-import { pageTitleBackdrop } from '~/components/page-header'
 import { PageTitleSkeleton } from '~/components/skeletons'
 import {
   BekasiTimurMemorial,
@@ -25,6 +21,7 @@ import {
 } from '~/components/station-content'
 import StationExits from '~/components/station-exits'
 import { StationRoundels, type StationLine } from '~/components/station-roundels'
+import TwoPanes from '~/components/two-panes'
 import { useNetworkStatus } from '~/hooks/network'
 
 type StationData = ReturnType<typeof useStationData>
@@ -38,57 +35,27 @@ interface Props {
 }
 
 /*
- * The station page on desktop, in home's frame: the station and what doesn't
- * change (transfers, exits, facilities) in a panel, the live board in two
- * columns beside it. Both scroll with the page, and the shorter one waits at its
- * end while the other finishes (usePaneHeight). Phones, the map's cards and hubs stack the
- * same parts in StationContent.
+ * The station page on desktop: the station and what doesn't change (transfers,
+ * exits, facilities) in the panel, the live board in two columns beside it.
+ * Phones, the map's cards and phone hubs stack the same parts in StationContent.
  */
-// Scrolls with the page until its end is on screen, then holds there. One that fits never moves.
-const PANE = 'sticky top-[min(0px,calc(100dvh-var(--pane-h,100dvh)))]'
-
-function usePaneHeight<T extends HTMLElement>() {
-  const ref = useRef<T>(null)
-  useLayoutEffect(() => {
-    const pane = ref.current
-    if (!pane) return
-    const measure = () => pane.style.setProperty('--pane-h', `${pane.offsetHeight}px`)
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(pane)
-    return () => observer.disconnect()
-  }, [])
-  return ref
-}
-
 export default function StationPanes({ operator, code, header, lines, onClose }: Props) {
   const data = useStationData(operator, code)
   const density = useStationDensity(operator, code)
-  const { station, timetable, transfers, exits, usesHeadway, unserved } = data
   const tints = lines.map(line => line.colorCode)
   const { name, sponsor } = splitSponsor(header.name ?? '')
-  const infoRef = usePaneHeight<HTMLElement>()
-  const boardRef = usePaneHeight<HTMLDivElement>()
-  const hasActions = usesHeadway || timetable.isLoading || !!timetable.data?.data?.length
 
   return (
-    <div className="relative" data-nosnippet>
-      <div aria-hidden className="absolute inset-x-0 top-0 h-52" style={{ background: pageTitleBackdrop(tints) }} />
-      <div className="relative max-w-6xl mx-auto px-6 flex gap-8 items-start">
-        <aside ref={infoRef} className={clsx('w-87 shrink-0 pt-6 pb-10 flex flex-col', PANE)} aria-label="Info stasiun">
-          {/* The phone header's stack: roundels, name, crowding. */}
+    <TwoPanes
+      tints={tints}
+      onClose={onClose}
+      closeLabel="Tutup halaman stasiun"
+      label="Info stasiun"
+      lead={!header.isLoading && <StationRoundels lines={lines} operator={operator} size="MD" />}
+      panel={(
+        <>
+          {/* The phone header's stack: roundels (on the chevron's line), name, crowding. */}
           <div className="flex flex-col gap-2 pb-5">
-            <div className="flex items-center gap-2 min-h-9">
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Tutup halaman stasiun"
-                className="-ml-1 rounded-full w-7 h-7 shrink-0 flex items-center justify-center cursor-pointer"
-              >
-                <CaretLeftIcon weight="bold" className="w-5 h-5" />
-              </button>
-              {!header.isLoading && <StationRoundels lines={lines} operator={operator} size="MD" />}
-            </div>
             {header.isLoading
               ? <PageTitleSkeleton lines={1} />
               : (
@@ -102,34 +69,67 @@ export default function StationPanes({ operator, code, header, lines, onClose }:
                     )}
                   </h1>
                 )}
-            {!header.isLoading && !unserved && <DensityBadge range={density} variant="header" />}
+            {!header.isLoading && !data.unserved && <DensityBadge range={density} variant="header" />}
           </div>
-          {header.isLoading && <div aria-hidden className="animate-pulse h-12 rounded-full bg-slate-200/70" />}
-          {!header.isLoading && !unserved && (
-            <>
-              {hasActions && (
-                <div className="pb-7">
-                  <StationPillActions operator={operator} code={code} stationId={station.data?.data?.id} />
-                </div>
-              )}
-              <div className="flex flex-col gap-6">
-                {transfers.data?.data?.length ? <section><Integration transfers={transfers.data.data} flush /></section> : null}
-                <StationExits exits={exits.data?.data} flush />
-                <section><Facilities amenities={station.data?.data?.amenities} flush /></section>
-                <GoogleMapsLink station={station.data?.data} />
-              </div>
-            </>
-          )}
-        </aside>
-        <div ref={boardRef} className={clsx('flex-1 min-w-0 pt-6 pb-10', PANE)}>
-          <Board operator={operator} code={code} data={data} />
+          <StationInfo operator={operator} code={code} data={data} />
+        </>
+      )}
+    >
+      <StationBoard operator={operator} code={code} data={data} />
+    </TwoPanes>
+  )
+}
+
+/** The panel under the title: actions, transfers, exits, facilities. */
+export function StationInfo({ operator, code, data }: { operator: string, code: string, data: StationData }) {
+  const { station, transfers, exits, unserved } = data
+  if (unserved) return null
+  return (
+    <>
+      <PaneActions operator={operator} code={code} data={data} className="pb-7" />
+      {!station.isLoading && (
+        <div className="flex flex-col gap-6">
+          {transfers.data?.data?.length ? <section><Integration transfers={transfers.data.data} flush /></section> : null}
+          <StationExits exits={exits.data?.data} flush />
+          <section><Facilities amenities={station.data?.data?.amenities} flush /></section>
+          <GoogleMapsLink station={station.data?.data} />
         </div>
-      </div>
+      )}
+    </>
+  )
+}
+
+/** OTW, Jadwal and the pin; nothing where there is no board to act on. */
+export function PaneActions({ operator, code, data, className }: { operator: string, code: string, data: StationData, className?: string }) {
+  const { station, timetable, usesHeadway, unserved } = data
+  if (unserved) return null
+  if (station.isLoading) return <div aria-hidden className="animate-pulse h-12 rounded-full bg-slate-200/70" />
+  if (!usesHeadway && !timetable.isLoading && !timetable.data?.data?.length) return null
+  return (
+    <div className={className}>
+      <StationPillActions operator={operator} code={code} stationId={station.data?.data?.id} />
     </div>
   )
 }
 
-function Board({ operator, code, data }: { operator: string, code: string, data: StationData }) {
+/** The panel's details laid under a board instead, two across, headed like its sections. */
+export function StationDetails({ data }: { data: StationData }) {
+  const { station, transfers, exits, unserved } = data
+  if (unserved || station.isLoading) return null
+  // Bottom padding tops the grid's 16px gap up to the page's section spacing.
+  const cell = 'pb-4 *:mt-0'
+  return (
+    <Masonry columns={2} gap={16} className="mt-8" aria-label="Info stasiun">
+      {transfers.data?.data?.length ? <li key="transfers" className={cell}><section><Integration transfers={transfers.data.data} /></section></li> : null}
+      {exits.data?.data?.length ? <li key="exits" className={cell}><StationExits exits={exits.data.data} /></li> : null}
+      <li key="facilities" className={cell}><section><Facilities amenities={station.data?.data?.amenities} /></section></li>
+      <li key="maps" className={cell}><GoogleMapsLink station={station.data?.data} /></li>
+    </Masonry>
+  )
+}
+
+/** The live half: departures (or a halte's frequencies), then the last trains. */
+export function StationBoard({ operator, code, data }: { operator: string, code: string, data: StationData }) {
   const { unserved, retired, station, timetable, orderedLines, nextDayLine, headway, usesHeadway, isBekasiTimur } = data
   const networkStatus = useNetworkStatus()
   if (unserved) return <EmptyState mode="NO_DATA" title={unserved.title} message={unserved.message} />
