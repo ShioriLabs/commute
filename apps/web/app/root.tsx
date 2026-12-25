@@ -35,6 +35,16 @@ declare global {
   }
 }
 
+// The name Google shows above our results, else it uses the parent domain. Read
+// from "/" only, which the crawler middleware never sees, so it's in the shell.
+const SITE_NAME_LD = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  'name': SITE_TITLE,
+  'alternateName': ['Commute, oleh Shiori Labs', 'commute.shiorilabs.id'],
+  'url': `${SITE_ORIGIN}/`
+})
+
 /*
  * Shell defaults. Title and description live here, not as static tags in
  * <head>: a route's meta() replaces this one, while a static tag stayed in the
@@ -195,9 +205,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="twitter:title" content={SITE_TITLE} />
         <meta name="twitter:description" content={SITE_DESCRIPTION} />
         <meta name="twitter:image" content={OG_IMAGE_URL} />
+        {!IS_LITE && <meta property="og:site_name" content={SITE_TITLE} />}
         <meta property="og:type" content="website" />
         <meta property="og:url" content={SITE_ORIGIN} />
         <meta name="twitter:card" content="summary_large_image" />
+        {!IS_LITE && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: SITE_NAME_LD }} />}
         <style dangerouslySetInnerHTML={{ __html: THEME_BOOT_STYLE }} />
         {!IS_LITE && <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SOURCE }} />}
         <Meta />
