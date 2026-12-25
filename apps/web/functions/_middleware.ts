@@ -17,6 +17,7 @@ import {
   vocabFor
 } from '../app/lib/page-titles'
 import { canonicalPath } from '../app/lib/canonical'
+import { fareEmbed } from '../app/lib/discord-embed'
 import { formatRupiah } from '../utils/format'
 import { timetableDestinations } from '../app/lib/timetable-directions'
 
@@ -101,6 +102,8 @@ interface OgData {
   // Optional extra HTML injected into <body> for search crawlers: an <h1> +
   // text content + JSON-LD. Absent for link-preview-only pages.
   bodyHtml?: string
+  /** Component embed JSON, sent to Discord only. */
+  discordEmbed?: string
 }
 
 /*
@@ -361,6 +364,7 @@ interface FarePrice {
   modes: string[]
   peak: number
   offPeak: number
+  legs?: FareResult['legs']
 }
 export function fareCopy(pair?: { from: FarePairEnd, to: FarePairEnd, price?: FarePrice | null }) {
   if (!pair) {
@@ -418,7 +422,8 @@ async function lookUpPrice(base: string, fromId: string, toId: string): Promise<
   return {
     modes: modes.filter((mode, i) => mode !== modes[i - 1]),
     peak: peak.totalFare,
-    offPeak: offPeak.totalFare
+    offPeak: offPeak.totalFare,
+    legs: peak.legs
   }
 }
 
@@ -473,10 +478,11 @@ async function resolveOg(pathname: string, searchParams: URLSearchParams, env: E
       const [fromOp, fromCode] = fromId.split('-')
       const [toOp, toCode] = toId.split('-')
 
-      const [fromStation, toStation, price] = await Promise.all([
+      const [fromStation, toStation, price, operators] = await Promise.all([
         fetchJson<APIStation>(`${base}/stations/${encodeURIComponent(fromOp)}/${encodeURIComponent(fromCode)}`),
         fetchJson<APIStation>(`${base}/stations/${encodeURIComponent(toOp)}/${encodeURIComponent(toCode)}`),
-        lookUpPrice(base, fromId, toId)
+        lookUpPrice(base, fromId, toId),
+        fetchJson<OperatorWithLines[]>(`${base}/operators`)
       ])
 
       if (fromStation && toStation) {
@@ -485,11 +491,23 @@ async function resolveOg(pathname: string, searchParams: URLSearchParams, env: E
           to: { name: toStation.name, operator: toOp },
           price
         })
+        const lineNames = Object.fromEntries((operators ?? []).flatMap(operator =>
+          operator.lines.map(line => [`${operator.code}:${line.lineCode}`, line.name])
+        ))
         return {
           title: copy.title,
           description: copy.description,
           image: fareOgImage(fromId, toId),
-          bodyHtml: buildFareBody(copy)
+          bodyHtml: buildFareBody(copy),
+          discordEmbed: price?.legs && fareEmbed({
+            from: { name: fromStation.name, url: `${SITE_ORIGIN}/stations/${encodeURIComponent(fromOp)}/${encodeURIComponent(fromCode)}` },
+            to: { name: toStation.name },
+            fareUrl: `${SITE_ORIGIN}${canonicalPath(pathname, searchParams.toString())}`,
+            peak: price.peak,
+            offPeak: price.offPeak,
+            legs: price.legs,
+            lineNames
+          })
         }
       }
     }
@@ -833,6 +851,12 @@ export const onRequest: PagesFunction<Env> = async (ctx) => {
 
   if (og.bodyHtml) {
     rewriter = rewriter.on('body', new HtmlAppender(og.bodyHtml))
+  }
+
+  // `<` escaped so a name can never close the script element early.
+  if (og.discordEmbed && request.headers.get('user-agent')?.toLowerCase().includes('discordbot')) {
+    const json = og.discordEmbed.replace(/</g, '\\u003c')
+    rewriter = rewriter.on('head', new HtmlAppender(`<script id="discord:component-embed" type="application/json">${json}</script>`))
   }
 
   // The shell's own ETag says nothing about what was written into it.
