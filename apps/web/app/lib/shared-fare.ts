@@ -1,4 +1,4 @@
-import type { OtwJourney, OtwResult } from '@commute/schemas'
+import type { FareResult, OtwJourney, OtwResult } from '@commute/schemas'
 import { vocabFor } from './page-titles'
 
 /*
@@ -66,31 +66,31 @@ export function modesOf(rides: SharedRide[]): string[] {
 
 /** Null when there is nothing to quote: no route, no known fare, or only a walk ("Rp0" reads as a free train). */
 export async function fetchSharedFare(base: string, fromId: string, toId: string, search: URLSearchParams): Promise<SharedFare | null> {
-  const plan = async (at: string): Promise<OtwJourney[]> => {
-    const params = sharedFareParams(search)
-    params.delete('j')
-    params.set('at', at)
+  const get = async <T>(path: string, params: URLSearchParams): Promise<T | null> => {
     try {
-      const res = await fetch(
-        `${base}/_internal/otw/${encodeURIComponent(fromId)}/${encodeURIComponent(toId)}?${params}`,
-        // Exempts us from the API's rate limit, which one busy bot would use up.
-        { headers: { Origin: 'https://commute.shiorilabs.id' } }
-      )
-      if (!res.ok) return []
-      return (await res.json() as { data?: OtwResult }).data?.journeys ?? []
+      // The Origin exempts us from the API's rate limit, which one busy bot would use up.
+      const res = await fetch(`${base}${path}?${params}`, { headers: { Origin: 'https://commute.shiorilabs.id' } })
+      return res.ok ? (await res.json() as { data?: T }).data ?? null : null
     } catch {
-      return []
+      return null
     }
   }
 
-  const journeys = await plan(OFF_PEAK_AT)
+  const params = sharedFareParams(search)
+  params.delete('j')
+  params.set('at', OFF_PEAK_AT)
+  const journeys = (await get<OtwResult>(`/_internal/otw/${encodeURIComponent(fromId)}/${encodeURIComponent(toId)}`, params))?.journeys ?? []
   const journey = journeys.find(({ key }) => key === search.get('j')) ?? journeys[0]
   if (!journey || journey.totalFare === null) return null
   const rides = ridesOf(journey.steps)
   if (rides.length === 0) return null
 
-  const peak = rides.some(ride => ride.operator === 'LRTJBDB')
-    ? (await plan(PEAK_AT)).find(({ key }) => key === journey.key)?.totalFare ?? null
-    : null
-  return { rides, fare: journey.totalFare, peakFare: peak === journey.totalFare ? null : peak }
+  // Each LRT ride priced alone: at rush hour the planner often drops this route for others.
+  const extras = await Promise.all(journey.segments.filter(segment => segment.operator === 'LRTJBDB').map(async ({ from, to, fare }) => {
+    const alone = await get<FareResult>(`/fares/${from.id}/${to.id}`, new URLSearchParams({ at: PEAK_AT }))
+    const peak = alone?.segments.length === 1 ? alone.segments[0]?.fare ?? null : null
+    return peak === null || fare === null ? 0 : peak - fare
+  }))
+  const extra = extras.reduce((sum, each) => sum + each, 0)
+  return { rides, fare: journey.totalFare, peakFare: extra === 0 ? null : journey.totalFare + extra }
 }

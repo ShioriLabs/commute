@@ -2,14 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fetchSharedFare, sharedFareParams } from './shared-fare'
 
 const ride = (line: string, from: string, to: string) => ({ type: 'RIDE', line, operator: line.split(':')[0], headsign: null, stops: [{ name: from }, { name: to }] })
-const journey = (key: string, totalFare: number | null, steps: object[]) => ({ key, totalFare, steps })
+const journey = (key: string, totalFare: number | null, steps: object[]) => ({ key, totalFare, steps, segments: [] as object[] })
 
-function answer(byHour: Record<string, object[]>) {
+function answer(journeys: object[], lrtPeakFare: number | null = null) {
   const calls: string[] = []
   vi.stubGlobal('fetch', async (url: string) => {
     calls.push(url)
-    const hour = new URL(url).searchParams.get('at')!.slice(11, 13)
-    return Response.json({ data: { journeys: byHour[hour] ?? [] } })
+    return Response.json({ data: url.includes('/fares/') ? { segments: [{ fare: lrtPeakFare }] } : { journeys } })
   })
   return calls
 }
@@ -22,22 +21,29 @@ describe('fetchSharedFare', () => {
   const bus = journey('bus', 12500, [ride('TJ:9', 'Cikoko', 'Pancoran')])
 
   it('quotes the route the app opens on, or the one the link names', async () => {
-    answer({ 12: [train, bus] })
+    answer([train, bus])
     expect((await get())?.fare).toBe(14000)
     expect((await get('j=bus'))?.fare).toBe(12500)
     expect((await get('j=gone'))?.fare).toBe(14000)
   })
 
-  it('compares rush hour on the same route', async () => {
-    const lrt = (fare: number) => journey('lrt', fare, [ride('LRTJBDB:BK', 'Dukuh Atas', 'Jatimulya')])
-    answer({ '12': [lrt(10000)], '08': [train, lrt(20000)] })
-    expect(await get()).toMatchObject({ fare: 10000, peakFare: 20000 })
-    answer({ '12': [lrt(5000)], '08': [lrt(5000)] })
-    expect(await get()).toMatchObject({ fare: 5000, peakFare: null })
+  it('adds what the LRT ride costs more at rush hour', async () => {
+    const mixed = (lrtFare: number) => ({
+      ...journey('x', 9000 + lrtFare, [ride('KCI:B', 'Bogor', 'Cawang'), ride('LRTJBDB:BK', 'Cikoko', 'Jatimulya')]),
+      segments: [
+        { operator: 'KCI', from: { id: 'KCI-BOO' }, to: { id: 'KCI-CW' }, fare: 9000 },
+        { operator: 'LRTJBDB', from: { id: 'LRTJBDB-CKK' }, to: { id: 'LRTJBDB-JTM' }, fare: lrtFare }
+      ]
+    })
+    const calls = answer([mixed(10000)], 18300)
+    expect(await get()).toMatchObject({ fare: 19000, peakFare: 27300 })
+    expect(calls[1]).toContain('/fares/LRTJBDB-CKK/LRTJBDB-JTM?at=2026-12-08T08')
+    answer([mixed(5000)], 5000)
+    expect(await get()).toMatchObject({ fare: 14000, peakFare: null })
   })
 
   it('sends the criteria on, but never the link\'s own time', async () => {
-    const calls = answer({ 12: [train] })
+    const calls = answer([train])
     await get('from=x&paymentMethod=QRIS_TAP&modes=rail&at=2020-01-01&j=train')
     expect(calls).toHaveLength(1)
     expect(calls[0]).toContain('paymentMethod=QRIS_TAP&modes=rail&at=2026-12-08T12')
@@ -45,14 +51,14 @@ describe('fetchSharedFare', () => {
   })
 
   it('has nothing to quote for a walk or an unknown fare', async () => {
-    answer({ 12: [journey('walk', 0, [{ type: 'WALK' }])] })
+    answer([journey('walk', 0, [{ type: 'WALK' }])])
     expect(await get()).toBeNull()
-    answer({ 12: [journey('x', null, [ride('KCI:B', 'a', 'b')])] })
+    answer([journey('x', null, [ride('KCI:B', 'a', 'b')])])
     expect(await get()).toBeNull()
   })
 
   it('keeps one ride when the train runs on under a new number', async () => {
-    answer({ 12: [journey('x', 1, [ride('KCI:C', 'Angke', 'Kampung Bandan'), { type: 'STAY' }, ride('KCI:C', 'Kampung Bandan', 'Kemayoran')])] })
+    answer([journey('x', 1, [ride('KCI:C', 'Angke', 'Kampung Bandan'), { type: 'STAY' }, ride('KCI:C', 'Kampung Bandan', 'Kemayoran')])])
     expect((await get())?.rides).toMatchObject([{ from: 'Angke', to: 'Kemayoran' }])
   })
 })

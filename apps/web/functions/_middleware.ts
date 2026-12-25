@@ -58,7 +58,7 @@ const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/img/og-image.png`
 const OG_WORKER_ORIGIN = 'https://og.commute.shiorilabs.id'
 // `v` goes up with the design: the picture is cached at the edge and by chat apps.
 const fareOgImage = (from: string, to: string, search: URLSearchParams) =>
-  `${OG_WORKER_ORIGIN}/fare/${encodeURIComponent(from)}/${encodeURIComponent(to)}?${new URLSearchParams([['v', '2'], ...sharedFareParams(search)])}`
+  `${OG_WORKER_ORIGIN}/fare/${encodeURIComponent(from)}/${encodeURIComponent(to)}?${new URLSearchParams([['v', '3'], ...sharedFareParams(search)])}`
 
 // Lowercased substrings matched against the User-Agent of known crawlers (link
 // previews, search engines, AI assistants). Humans never match, so they skip the API
