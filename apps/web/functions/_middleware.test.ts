@@ -212,9 +212,14 @@ describe('fareCopy', () => {
 
 describe('fareCopy with a price', () => {
   const cikini = { name: 'Cikini', operator: 'KCI' }
+  const price = (fare: number, lines: string[], peakFare: number | null = null) => ({
+    fare,
+    peakFare,
+    rides: lines.map(line => ({ line, lines: [line], operator: line.split(':')[0]!, from: '', to: '', headsign: null }))
+  })
 
   it('states the fare', () => {
-    const copy = fareCopy({ from: cikini, to: { name: 'Gondangdia', operator: 'KCI' }, price: { modes: ['KRL'], peak: 3000, offPeak: 3000 } })
+    const copy = fareCopy({ from: cikini, to: { name: 'Gondangdia', operator: 'KCI' }, price: price(3000, ['KCI:B', 'KCI:C']) })
     expect(copy.description).toContain('Tarif KRL dari Cikini ke Gondangdia Rp3.000')
     expect(copy.answer).toBe('Tarif dari Cikini ke Gondangdia naik KRL: Rp3.000, sekali jalan pake kartu uang elektronik.')
     expect(buildFareBody(copy)).toContain('Rp3.000')
@@ -222,16 +227,27 @@ describe('fareCopy with a price', () => {
 
   it('gives both fares when rush hour costs more', () => {
     const lrt = (name: string) => ({ name, operator: 'LRTJBDB' })
-    const copy = fareCopy({ from: lrt('Dukuh Atas'), to: lrt('Jatimulya'), price: { modes: ['LRT'], peak: 20000, offPeak: 10000 } })
+    const copy = fareCopy({ from: lrt('Dukuh Atas'), to: lrt('Jatimulya'), price: price(10000, ['LRTJBDB:BK'], 20000) })
     expect(copy.description).toContain('Rp20.000 pas jam sibuk dan Rp10.000 di luar jam sibuk')
     expect(copy.answer).toContain('06.00-09.00 dan 16.00-20.00')
   })
 
   it('names what the rider boards, not the station operator', () => {
-    const copy = fareCopy({ from: cikini, to: { name: 'Bandara', operator: 'KCI' }, price: { modes: ['KA Bandara'], peak: 85000, offPeak: 85000 } })
+    const copy = fareCopy({ from: cikini, to: { name: 'Bandara', operator: 'KCI' }, price: price(85000, ['KCI:A']) })
     expect(copy.title).toBe('Cek Tarif KA Bandara Cikini ke Bandara - Commute')
-    expect(fareCopy({ from: cikini, to: { name: 'Blok A', operator: 'MRTJ' }, price: { modes: ['KRL', 'TransJakarta', 'MRT'], peak: 1, offPeak: 1 } }).answer)
+    expect(fareCopy({ from: cikini, to: { name: 'Blok A', operator: 'MRTJ' }, price: price(1, ['KCI:B', 'TJ:9', 'TJ:13B', 'MRTJ:M']) }).answer)
       .toContain('naik KRL, TransJakarta lalu MRT')
+  })
+
+  it('says a free ride is free, not Rp0', () => {
+    const terminal = (name: string) => ({ name, operator: 'APCGK' })
+    const copy = fareCopy({ from: terminal('Terminal 1'), to: terminal('Terminal 3'), price: price(0, ['APCGK:KLB']) })
+    expect(copy.description).toBe('Naik Kalayang dari Terminal 1 ke Terminal 3 gratis, jadi kagak pake drama saldo kurang')
+    expect(copy.answer).toBe('Tarif dari Terminal 1 ke Terminal 3 naik Kalayang: gratis.')
+  })
+
+  it('says how the shared price is paid', () => {
+    expect(fareCopy({ from: cikini, to: { name: 'Blok A', operator: 'MRTJ' }, price: price(1, ['KCI:B']), paymentMethod: 'QRIS_TAP' }).answer).toContain('pake QRIS Tap.')
   })
 })
 

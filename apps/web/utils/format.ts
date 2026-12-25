@@ -21,6 +21,9 @@ export function formatRupiah(amount: number): string {
     .join('')
 }
 
+/** "Rp3.000", or "Gratis" for the airport Kalayang. */
+export const formatFare = (fare: number): string => fare === 0 ? 'Gratis' : formatRupiah(fare)
+
 // One decimal place: metres are what the API carries, kilometres are what a
 // rider reads, and a second decimal is noise at walking scale.
 export function formatKm(distanceM: number): string {

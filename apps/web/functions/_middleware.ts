@@ -1,5 +1,5 @@
 import { matchTrap, trapResponse } from '@commute/constants'
-import type { CompactGroupedTimetable, FareResult, Hub, Line, LineDetail, OperatorWithLines, Station } from '@commute/schemas'
+import type { CompactGroupedTimetable, Hub, Line, LineDetail, OperatorWithLines, Station } from '@commute/schemas'
 import {
   FARE_PAGE_DESCRIPTION,
   FARE_PAGE_TITLE,
@@ -18,6 +18,7 @@ import {
 } from '../app/lib/page-titles'
 import { canonicalPath } from '../app/lib/canonical'
 import { fareEmbed } from '../app/lib/discord-embed'
+import { fetchSharedFare, modesOf, sharedFareParams, type SharedFare } from '../app/lib/shared-fare'
 import { formatRupiah } from '../utils/format'
 import { timetableDestinations } from '../app/lib/timetable-directions'
 
@@ -55,7 +56,9 @@ const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/img/og-image.png`
 // Fare cards can't be prerendered (arbitrary station pairs); the commute-og
 // worker generates them on demand from the two full station ids.
 const OG_WORKER_ORIGIN = 'https://og.commute.shiorilabs.id'
-const fareOgImage = (from: string, to: string) => `${OG_WORKER_ORIGIN}/fare/${encodeURIComponent(from)}/${encodeURIComponent(to)}`
+// `v` goes up with the design: the picture is cached at the edge and by chat apps.
+const fareOgImage = (from: string, to: string, search: URLSearchParams) =>
+  `${OG_WORKER_ORIGIN}/fare/${encodeURIComponent(from)}/${encodeURIComponent(to)}?${new URLSearchParams([['v', '2'], ...sharedFareParams(search)])}`
 
 // Lowercased substrings matched against the User-Agent of known crawlers (link
 // previews, search engines, AI assistants). Humans never match, so they skip the API
@@ -103,7 +106,7 @@ interface OgData {
   // text content + JSON-LD. Absent for link-preview-only pages.
   bodyHtml?: string
   /** Component embed JSON, sent to Discord only. */
-  discordEmbed?: string
+  discordEmbed?: string | null
 }
 
 /*
@@ -359,14 +362,11 @@ interface FarePairEnd {
   name: string
   operator: string
 }
-interface FarePrice {
-  /** What the rider boards, in order: ["KRL", "MRT"]. */
-  modes: string[]
-  peak: number
-  offPeak: number
-  legs?: FareResult['legs']
+const PAID_WITH: Record<string, string> = {
+  JAKLINGKO: 'tarif integrasi JakLingko',
+  QRIS_TAP: 'QRIS Tap'
 }
-export function fareCopy(pair?: { from: FarePairEnd, to: FarePairEnd, price?: FarePrice | null }) {
+export function fareCopy(pair?: { from: FarePairEnd, to: FarePairEnd, price?: SharedFare | null, paymentMethod?: string | null }) {
   if (!pair) {
     return {
       title: FARE_PAGE_TITLE,
@@ -375,9 +375,10 @@ export function fareCopy(pair?: { from: FarePairEnd, to: FarePairEnd, price?: Fa
       answer: null
     }
   }
-  const { from, to, price } = pair
-  const only = price?.modes.length === 1
-    ? price.modes[0]
+  const { from, to, price, paymentMethod } = pair
+  const modes = modesOf(price?.rides ?? [])
+  const only = modes.length === 1
+    ? modes[0]
     : from.operator === to.operator ? vocabFor(from.operator).mode : null
   const mode = only ? `${only} ` : ''
   const copy = {
@@ -387,45 +388,28 @@ export function fareCopy(pair?: { from: FarePairEnd, to: FarePairEnd, price?: Fa
     answer: null
   }
   if (!price) return copy
+  if (price.fare === 0) {
+    return {
+      ...copy,
+      description: `Naik ${listModes(modes)} dari ${from.name} ke ${to.name} gratis, jadi kagak pake drama saldo kurang`,
+      answer: `Tarif dari ${from.name} ke ${to.name} naik ${listModes(modes)}: gratis.`
+    }
+  }
 
-  const varies = price.peak !== price.offPeak
-  const amount = varies
-    ? `${formatRupiah(price.peak)} pas jam sibuk dan ${formatRupiah(price.offPeak)} di luar jam sibuk`
-    : formatRupiah(price.peak)
+  const amount = price.peakFare === null
+    ? formatRupiah(price.fare)
+    : `${formatRupiah(price.peakFare)} pas jam sibuk dan ${formatRupiah(price.fare)} di luar jam sibuk`
   return {
     ...copy,
     description: `Tarif ${mode}dari ${from.name} ke ${to.name} ${amount}, jadi pas tap out kagak pake drama saldo kurang`,
-    answer: `Tarif dari ${from.name} ke ${to.name} naik ${listModes(price.modes)}: ${amount}, sekali jalan pake kartu uang elektronik.`
-      + (varies ? ' Jam sibuk LRT Jabodebek itu hari kerja jam 06.00-09.00 dan 16.00-20.00.' : '')
+    answer: `Tarif dari ${from.name} ke ${to.name} naik ${listModes(modes)}: ${amount}, sekali jalan pake ${PAID_WITH[paymentMethod ?? ''] ?? 'kartu uang elektronik'}.`
+      + (price.peakFare === null ? '' : ' Jam sibuk LRT Jabodebek itu hari kerja jam 06.00-09.00 dan 16.00-20.00.')
   }
 }
 
 const listModes = (modes: string[]) => modes.length > 1
   ? `${modes.slice(0, -1).join(', ')} lalu ${modes.at(-1)}`
   : modes.join('')
-
-// An ordinary Tuesday, so the answer never depends on when a bot came by. Only
-// LRT Jabodebek's fare cap reads the clock.
-const PEAK_AT = '2026-12-08T08:00:00+07:00'
-const OFF_PEAK_AT = '2026-12-08T12:00:00+07:00'
-
-async function lookUpPrice(base: string, fromId: string, toId: string): Promise<FarePrice | null> {
-  const [peak, offPeak] = await Promise.all([PEAK_AT, OFF_PEAK_AT].map(at =>
-    fetchJson<FareResult>(`${base}/fares/${encodeURIComponent(fromId)}/${encodeURIComponent(toId)}?at=${encodeURIComponent(at)}`)
-  ))
-  if (peak?.totalFare == null || offPeak?.totalFare == null) return null
-  const modes = peak.legs.flatMap(leg => leg.type === 'RIDE'
-    ? [leg.line === 'KCI:A' ? 'KA Bandara' : vocabFor(leg.operator).mode]
-    : [])
-  // Walking distance: "Rp0" would read as a free train.
-  if (modes.length === 0) return null
-  return {
-    modes: modes.filter((mode, i) => mode !== modes[i - 1]),
-    peak: peak.totalFare,
-    offPeak: offPeak.totalFare,
-    legs: peak.legs
-  }
-}
 
 // Crawlable body for /fare. Without it the only text a crawler finds is the
 // station picker's UI, which is what ended up as the search snippet.
@@ -481,7 +465,7 @@ async function resolveOg(pathname: string, searchParams: URLSearchParams, env: E
       const [fromStation, toStation, price, operators] = await Promise.all([
         fetchJson<APIStation>(`${base}/stations/${encodeURIComponent(fromOp)}/${encodeURIComponent(fromCode)}`),
         fetchJson<APIStation>(`${base}/stations/${encodeURIComponent(toOp)}/${encodeURIComponent(toCode)}`),
-        lookUpPrice(base, fromId, toId),
+        fetchSharedFare(base, fromId, toId, searchParams),
         fetchJson<OperatorWithLines[]>(`${base}/operators`)
       ])
 
@@ -489,7 +473,8 @@ async function resolveOg(pathname: string, searchParams: URLSearchParams, env: E
         const copy = fareCopy({
           from: { name: fromStation.name, operator: fromOp },
           to: { name: toStation.name, operator: toOp },
-          price
+          price,
+          paymentMethod: searchParams.get('paymentMethod')
         })
         const lineNames = Object.fromEntries((operators ?? []).flatMap(operator =>
           operator.lines.map(line => [`${operator.code}:${line.lineCode}`, line.name])
@@ -497,15 +482,13 @@ async function resolveOg(pathname: string, searchParams: URLSearchParams, env: E
         return {
           title: copy.title,
           description: copy.description,
-          image: fareOgImage(fromId, toId),
+          image: fareOgImage(fromId, toId, searchParams),
           bodyHtml: buildFareBody(copy),
-          discordEmbed: price?.legs && fareEmbed({
+          discordEmbed: price && fareEmbed({
             from: { name: fromStation.name, url: `${SITE_ORIGIN}/stations/${encodeURIComponent(fromOp)}/${encodeURIComponent(fromCode)}` },
             to: { name: toStation.name },
-            fareUrl: `${SITE_ORIGIN}${canonicalPath(pathname, searchParams.toString())}`,
-            peak: price.peak,
-            offPeak: price.offPeak,
-            legs: price.legs,
+            fareUrl: `${SITE_ORIGIN}${pathname}?${searchParams}`,
+            price,
             lineNames
           })
         }

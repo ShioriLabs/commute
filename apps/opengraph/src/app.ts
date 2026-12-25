@@ -1,7 +1,9 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { renderFareCard } from './render'
-import type { FareResult as SharedFareResult } from '@commute/schemas'
+import type { OperatorWithLines, Station } from '@commute/schemas'
+import { fetchSharedFare } from '../../web/app/lib/shared-fare'
+import { formatFare, formatRupiah } from '../../web/utils/format'
 
 export interface Bindings {
   API_URL: string
@@ -17,12 +19,6 @@ interface StandardResponse<T = unknown> {
   }
 }
 
-/*
- * Only the fields the card renders. `Pick` from the shared definition rather
- * than a hand-copy, so a fare reshape breaks the build instead of the image.
- */
-type FareResult = Pick<SharedFareResult, 'from' | 'to' | 'totalFare'>
-
 // Generic branded fallback served whenever we can't render a real fare card.
 // Crawlers must always get a valid image, never a 4xx/5xx.
 const DEFAULT_OG_IMAGE = 'https://commute.shiorilabs.id/img/og-image.png'
@@ -30,6 +26,11 @@ const DEFAULT_OG_IMAGE = 'https://commute.shiorilabs.id/img/og-image.png'
 // Full station IDs look like OPERATOR-CODE (e.g. KCI-BOO, MRTJ-BLA). Cheap
 // shape guard before hitting the API; real existence is checked by the fares call.
 const STATION_ID = /^[A-Z0-9]+-[A-Z0-9-]+$/
+
+const stationPath = (id: string) => {
+  const [operator, ...code] = id.split('-')
+  return `/stations/${operator}/${code.join('-')}`
+}
 
 const app = new Hono<{ Bindings: Bindings }>()
 
@@ -137,21 +138,36 @@ app.get('/fare/:from/:to', async (ctx) => {
   if (hit) return hit
 
   try {
-    const url = new URL(`/fares/${encodeURIComponent(from)}/${encodeURIComponent(to)}`, ctx.env.API_URL)
-    const res = await fetch(url.href)
-    if (!res.ok) return fallback()
+    const get = async <T>(path: string): Promise<T | null> => {
+      const res = await fetch(new URL(path, ctx.env.API_URL), { headers: { Origin: 'https://commute.shiorilabs.id' } })
+      return res.ok ? (await res.json<StandardResponse<T>>()).data ?? null : null
+    }
+    const [fromStation, toStation, fare, operators] = await Promise.all([
+      get<Station>(stationPath(from)),
+      get<Station>(stationPath(to)),
+      fetchSharedFare(ctx.env.API_URL, from, to, new URL(ctx.req.url).searchParams),
+      get<OperatorWithLines[]>('/operators')
+    ])
+    if (!fromStation || !toStation) return fallback()
 
-    const body = await res.json<StandardResponse<FareResult>>()
-    const fromName = body.data?.from?.name
-    const toName = body.data?.to?.name
-    if (body.error || !fromName || !toName) return fallback()
-
-    const png = await renderFareCard(fromName, toName)
+    const colors = new Map((operators ?? []).flatMap(({ code, lines }) => lines.map(line => [`${code}:${line.lineCode}`, line.colorCode])))
+    const png = await renderFareCard({
+      from: fromStation.name,
+      to: toStation.name,
+      chain: (fare?.rides ?? []).map(ride => ride.lines.map((key) => {
+        const [operator = '', code = ''] = key.split(':')
+        // The app's own fallback for a line it doesn't know.
+        return { operator, code, color: colors.get(key) ?? '#888888' }
+      })),
+      price: fare && formatFare(fare.fare),
+      detail: fare && fare.peakFare !== null ? `${formatRupiah(fare.peakFare)} pas jam sibuk` : null
+    })
 
     const image = new Response(png, {
       headers: {
         'content-type': 'image/png',
-        'cache-control': 'public, max-age=86400, s-maxage=604800'
+        // A day, as the fare can change; minutes when it couldn't be looked up.
+        'cache-control': `public, max-age=${fare ? 86400 : 300}`
       }
     })
     ctx.executionCtx.waitUntil(cache.put(cacheKey, image.clone()))

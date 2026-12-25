@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatClock, formatDuration, formatEstimate, formatKm, formatRupiah } from './format'
+import { formatClock, formatDuration, formatEstimate, formatKm, formatFare, formatRupiah } from './format'
 
 describe('formatRupiah', () => {
   it('renders whole rupiah with no fractional part', () => {
@@ -107,5 +107,12 @@ describe('formatEstimate', () => {
   it('rounds to the minute and never claims zero', () => {
     expect(formatEstimate(44 * 60 + 31)).toBe('±45 mnt')
     expect(formatEstimate(20)).toBe('±1 mnt')
+  })
+})
+
+describe('formatFare', () => {
+  it('calls a free ride free', () => {
+    expect(formatFare(0)).toBe('Gratis')
+    expect(formatFare(3000)).toBe('Rp3.000')
   })
 })
