@@ -6,7 +6,7 @@ import { StationRepository } from 'db/repositories/stations'
 import type { TripResult } from '@commute/schemas'
 import { weightsForWalking, type RankWeights, type Tsundere, type WalkingPreference } from '@commute/tsundere'
 import { estimateInputs, getRouter, linesOf, nextServiceAt, parseFareContext, timeOptions } from 'routes/fares'
-import { wibIsoString } from 'utils/fare'
+import { serviceDay, wibIsoString } from 'utils/fare'
 import { assembleJourney, planJourney } from 'utils/fare-journey'
 import { arriveByContext, arriveByTrips, parseArriveBy } from 'utils/arrive-by'
 import { handleJourneyRequest, journeyCacheKey, type JourneyEndpointOptions } from 'utils/journey-endpoint'
@@ -17,6 +17,7 @@ import { summarizeFares } from 'utils/fare-summary'
 import { ridesAirportPairsOnly, withAirportExclusion } from 'utils/airport'
 import { endpointsFor, getPlaceIndex, type PlaceIndex } from 'utils/places'
 import { mergeInterlinedLegs } from 'utils/interlining'
+import { runsOn } from 'utils/service-days'
 import { BadRequest, Ok } from 'utils/response'
 import { readThrough } from 'utils/read-through'
 import { TRACK_SHAPES } from 'db/data/trackShapes.generated'
@@ -98,6 +99,7 @@ export function searchTrips(
   // Search whole places, such as both sides of an "Arah" halte.
   const endpoints = endpointsFor(places, fromId, toId)
   const excluded = excludedLines(modes, endpoints)
+  const runs = runsOn(serviceDay(context.departureAt))
   const journeys = router.findRoutes(fromId, toId, {
     ...endpoints,
     // Decides which lines run, and how often.
@@ -107,7 +109,7 @@ export function searchTrips(
     // Reorders the front, never prunes it.
     weights: walkingWeights(walking),
     // Price merged legs, as planJourney does, or labels and shown fares disagree.
-    scoreFare: legs => summarizeFares(mergeInterlinedLegs([...legs]), context).totalFare
+    scoreFare: legs => summarizeFares(mergeInterlinedLegs([...legs], runs), context).totalFare
   }).filter(journey => ridesAirportPairsOnly(journey.legs))
   return { endpoints, excluded, journeys }
 }

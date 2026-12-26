@@ -5,7 +5,7 @@ import { EdgeRepository } from 'db/repositories/edges'
 import { assembleJourney, planJourney } from 'utils/fare-journey'
 import { handleJourneyRequest, journeyCacheKey } from 'utils/journey-endpoint'
 import { SERVICE_BREAKS, TOPOLOGY } from 'db/data/topology'
-import { loadGraph, type LoadGraphInput, type ServiceWindow, type Tsundere, type WaitModel } from '@commute/tsundere'
+import { loadGraph, type LoadGraphInput, type RouteLeg, type ServiceWindow, type Tsundere, type WaitModel } from '@commute/tsundere'
 import { HEADWAYS_S, STOP_HEADWAYS_S } from 'db/data/headways'
 import { SERVICE_HOURS, type ServiceDay } from 'db/data/service-hours'
 import { TRIP_PATTERNS } from 'db/data/trips'
@@ -15,7 +15,9 @@ import { secondsSinceLocalMidnight, serviceDay } from 'utils/fare'
 import { doc, pathParam, queryParam } from 'schemas/describe'
 import { FareResultSchema, type FareResult } from '@commute/schemas'
 import { memoize } from 'utils/memo'
-import { withCutiBersama } from 'utils/service-days'
+import { linesOffOn, runsOn, withCutiBersama, type ServiceDayName } from 'utils/service-days'
+import { findInterliningLineCodes } from 'utils/interlining'
+import { stationCodeOf } from 'utils/ids'
 import { plannerHeadways } from 'utils/observedHeadways'
 import { observedHeadwaysEnabled } from 'utils/observedFlag'
 import { DEFAULT_HEADWAY_S, expectedWaitS } from 'utils/tjWaits'
@@ -66,14 +68,17 @@ export function routerFromInputs({ edges, transfers }: Pick<LoadGraphInput, 'edg
   })
 }
 
+/** Matches no time of day. */
+const NEVER_OPEN: ServiceWindow = [-1, -1]
+
 /** Service windows for a day, cached per isolate. */
 const serviceHoursCache = new Map<ServiceDay, Map<string, ServiceWindow>>()
 function serviceHoursMap(day: ServiceDay = 'ALL'): Map<string, ServiceWindow> {
   return memoize(serviceHoursCache, day, () => {
     const resolved = new Map<string, ServiceWindow>()
     for (const [line, byDay] of Object.entries(SERVICE_HOURS)) {
-      // Prefer the day, then ALL. A line with neither is always boardable.
-      const window = (day === 'ALL' ? undefined : byDay[day]) ?? byDay.ALL
+      // Prefer the day, then ALL. Close a line with neither; the engine reads a missing one as open.
+      const window = day === 'ALL' ? byDay.ALL : byDay[day] ?? byDay.ALL ?? NEVER_OPEN
       if (window) resolved.set(line, window)
     }
     return resolved
@@ -93,7 +98,7 @@ function openingTimes(day: ServiceDay): number[] {
   return memoize(openingTimesCache, day, () => {
     const opens = new Set<number>()
     for (const window of serviceHoursMap(day).values()) {
-      if (window[0] !== 0) opens.add(window[0])
+      if (window[0] > 0) opens.add(window[0])
     }
     return [...opens].sort((a, b) => a - b)
   })
@@ -209,6 +214,22 @@ export function fareCacheKey(fromId: string, toId: string, context: FareContext,
   return journeyCacheKey('fares', fromId, toId, context, apiVersion)
 }
 
+/**
+ * The shortest route, for /fares. Keep its path when another line covers a ride whose own line is
+ * off that day; planJourney names that line. Else search again without the lines off.
+ */
+export function findFareRoute(router: Tsundere, fromId: string, toId: string, day: ServiceDayName): RouteLeg[] | null {
+  /** KA Bandara only for airport journeys. */
+  const excludeLines = airportExclusion(fromId, toId)
+  const legs = router.findRoute(fromId, toId, { excludeLines })
+  const runs = runsOn(day)
+  const covered = legs?.every(leg => leg.type !== 'RIDE'
+    || runs(leg.lineCode)
+    || findInterliningLineCodes(leg.operator as Operator, leg.stationIds.map(id => stationCodeOf(leg.operator, id)), runs).length > 0)
+  if (!legs || covered) return legs
+  return router.findRoute(fromId, toId, { excludeLines: new Set([...excludeLines, ...linesOffOn(day)]) }) ?? legs
+}
+
 app.get(
   '/:from/:to',
   doc({
@@ -232,10 +253,7 @@ app.get(
     build: async ({ router, timing, context, fromId, toId, hydrate }) => {
       // Keep findRoute here: shared links, OG cards and the FDTJ embed rely on its answer.
       // findRoutes can pick another route.
-      /** KA Bandara only for airport journeys. */
-      const rawLegs = timing.measureSync('route', () => router.findRoute(fromId, toId, {
-        excludeLines: airportExclusion(fromId, toId)
-      }))
+      const rawLegs = timing.measureSync('route', () => findFareRoute(router, fromId, toId, serviceDay(context.departureAt)))
       if (!rawLegs) return null
 
       /** A single answer has no labels. */

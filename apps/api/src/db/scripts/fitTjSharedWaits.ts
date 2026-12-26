@@ -8,7 +8,7 @@ import { DEFAULT_ARRIVAL_OPTIONS, buildOrder, extractArrivals } from './observed
 import { SnapshotCollector } from './observedHeadways/collector'
 import { blockLabel, RUNTIME_BLOCKS } from './observedHeadways/dayTrips'
 import { DEFAULT_GATE, intervals } from './observedHeadways/health'
-import { enumerateSharedSets, mergedCells, pooledSharedCv } from './observedHeadways/shared'
+import { enumerateSharedSets, keyByRunningLines, mergedCells, pooledSharedCv } from './observedHeadways/shared'
 import { dayFiles, lines, type SnapshotRecord } from './observedHeadways/snapshots'
 
 // Measure bunching on stretches TJ lines share, into headways.shared.ts. Run `pnpm --filter api
@@ -72,8 +72,8 @@ function render(cv: Map<string, number>, days: readonly SharedDay[], setCount: n
   const entries = [...cv].sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => `  '${key}': ${value.toFixed(2)},`)
   return `/**
  * Bunching on stretches TransJakarta lines share, keyed
- * \`\${dayType}:\${block}:\${stop}>\${next}|\${lines}\`. GENERATED, re-run \`pnpm --filter api
- * fit:tj-shared-waits\`. Read through utils/tjWaits.ts. See docs/adr/tj-shared-waits.md.
+ * \`\${dayType}:\${block}:\${stop}>\${next}|\${lines}\`, with only the lines that run that day.
+ * GENERATED, re-run \`pnpm --filter api fit:tj-shared-waits\`. Read through utils/tjWaits.ts. See docs/adr/tj-shared-waits.md.
  */
 
 export const SHARED_CV_BLOCKS = [${RUNTIME_BLOCKS.map((_, b) => `'${blockLabel(b)}'`).join(', ')}] as const
@@ -96,7 +96,7 @@ async function main() {
   const days = await loadDays(args.dir, cacheDir)
   if (days.length === 0) throw new Error(`no snapshot files in ${args.dir}`)
   const sets = enumerateSharedSets()
-  const cv = pooledSharedCv(days)
+  const cv = keyByRunningLines(pooledSharedCv(days))
 
   console.log(`${days.length} days ${days[0]!.day}..${days.at(-1)!.day}; ${sets.length} shared sets; ${cv.size} cells`)
   for (const type of ['WD', 'WE'] as const) {

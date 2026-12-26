@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { findInterliningLineCodes, mergeInterlinedLegs } from 'utils/interlining'
+import { runsOn } from 'utils/service-days'
 import type { RideLeg, RouteLeg } from '@commute/tsundere'
 
 const ride = (lineCode: string, stations: string[], distanceM: number): RideLeg => ({
@@ -18,6 +19,17 @@ const TRUNK = ['DKA', 'SET', 'RAS', 'KUA', 'PAN', 'CKK', 'CIL', 'CWG']
 describe('findInterliningLineCodes', () => {
   it('returns both trunk lines for a leg entirely on the shared trunk', () => {
     expect(findInterliningLineCodes('LRTJBDB', TRUNK)).toEqual(['BK', 'CB'])
+  })
+
+  it('leaves out lines that are off that day', () => {
+    const rasuna = ['H00114P', 'H00215P']
+    expect(findInterliningLineCodes('TJ', rasuna)).toEqual(expect.arrayContaining(['13E', 'L13E']))
+    const weekday = findInterliningLineCodes('TJ', rasuna, runsOn('WD'))
+    expect(weekday).toContain('L13E')
+    expect(weekday).not.toContain('13E')
+    const saturday = findInterliningLineCodes('TJ', rasuna, runsOn('SAT'))
+    expect(saturday).toContain('13E')
+    expect(saturday).not.toContain('L13E')
   })
 
   it('detects the trunk regardless of travel direction', () => {

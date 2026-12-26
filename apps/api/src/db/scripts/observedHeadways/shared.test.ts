@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TjChain } from '../../../utils/tjHops'
-import { enumerateSharedSets, mergedCells, MIN_SHARED_GAPS, pooledSharedCv, sharedKey, type SharedSet } from './shared'
+import { enumerateSharedSets, keyByRunningLines, mergedCells, MIN_SHARED_GAPS, pooledSharedCv, sharedKey, type SharedSet } from './shared'
 
 describe('enumerateSharedSets', () => {
   const sets = enumerateSharedSets()
@@ -35,6 +35,22 @@ describe('enumerateSharedSets', () => {
     expect(enumerateSharedSets(chains, hopLines)).toEqual([
       { stop: 'TJ-A', next: 'TJ-B', lines: ['X', 'Y'], members: ['X@TJ-A@F', 'Y@TJ-A@F'] }
     ])
+  })
+})
+
+describe('keyByRunningLines', () => {
+  it('names a cell by the lines that run that day type, and drops a set left with one', () => {
+    expect([...keyByRunningLines(new Map([
+      ['WD:3:TJ-A>TJ-B|13E,6,L13E', 0.8],
+      ['WE:3:TJ-A>TJ-B|13E,6,L13E', 0.7],
+      ['WD:3:TJ-A>TJ-B|13E,L13E', 0.6]
+    ]))]).toEqual([['WD:3:TJ-A>TJ-B|6,L13E', 0.8], ['WE:3:TJ-A>TJ-B|13E,6', 0.7]])
+  })
+
+  it('prefers the cell measured under the final name, in either order', () => {
+    const exact = ['WE:3:TJ-A>TJ-B|13,13E', 0.4] as const
+    const stray = ['WE:3:TJ-A>TJ-B|13,13E,L13E', 0.3] as const
+    for (const cells of [[exact, stray], [stray, exact]]) expect([...keyByRunningLines(new Map(cells))]).toEqual([exact])
   })
 })
 

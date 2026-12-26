@@ -15,8 +15,11 @@ function containsContiguous(haystack: string[], needle: string[]): boolean {
   return false
 }
 
-/** Lines calling at `stationCodes` in that order. Two or more means shared track. */
-export function findInterliningLineCodes(operator: Operator, stationCodes: string[]): string[] {
+/** Whether a line runs on the day asked about. */
+export type LineFilter = (lineCode: string) => boolean
+
+/** Lines calling at `stationCodes` in that order. Two or more means shared track. Pass `runs` to leave out lines off that day. */
+export function findInterliningLineCodes(operator: Operator, stationCodes: string[], runs: LineFilter = () => true): string[] {
   if (!INTERLINING_OPERATORS.has(operator)) return []
   const reversed = [...stationCodes].reverse()
   const codesOf = (seq: { station: string }[]) => seq.map(stop => stop.station)
@@ -25,12 +28,12 @@ export function findInterliningLineCodes(operator: Operator, stationCodes: strin
     ? containsContiguous(codesOf(topology.path), stationCodes) || containsContiguous(codesOf(topology.pathReverse), stationCodes)
     : containsContiguous(codesOf(topology.path), stationCodes) || containsContiguous(codesOf(topology.path), reversed)
   return TOPOLOGY
-    .filter(topology => topology.operator === operator && serves(topology))
+    .filter(topology => topology.operator === operator && runs(topology.lineCode) && serves(topology))
     .map(topology => topology.lineCode)
 }
 
 /** Merge legs one service line covers whole, such as Dukuh Atas to Harjamukti. Fares don't change. */
-export function mergeInterlinedLegs(legs: RouteLeg[]): RouteLeg[] {
+export function mergeInterlinedLegs(legs: RouteLeg[], runs?: LineFilter): RouteLeg[] {
   const merged: RouteLeg[] = []
   for (const leg of legs) {
     const last = merged[merged.length - 1]
@@ -46,7 +49,7 @@ export function mergeInterlinedLegs(legs: RouteLeg[]): RouteLeg[] {
       const combinedIds = [...last.stationIds, ...leg.stationIds.slice(1)]
       const operator = last.operator as Operator
       const codes = combinedIds.map(id => stationCodeOf(operator, id))
-      const [throughLine] = findInterliningLineCodes(operator, codes)
+      const [throughLine] = findInterliningLineCodes(operator, codes, runs)
       if (throughLine) {
         merged[merged.length - 1] = {
           ...last,
