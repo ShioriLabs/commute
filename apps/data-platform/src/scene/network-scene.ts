@@ -1,23 +1,15 @@
-// Bakes the generated NETWORK into world-space instance data for the WebGL
-// renderer. Pure data — no GL calls. The lattice geometry (octilinear routes,
-// lit-dot dedupe, per-color longest route for trains) matches the original
-// Canvas2D hero; only the projection changes: baked col/row -> world XZ on the
-// y=0 ground plane, centered on the origin so camera lerps and the 45° tilt
-// are symmetric.
+/** Turn NETWORK into world-space instance data. No GL calls. The map lies on y=0, centred on the origin. */
 import { NETWORK, type NetNode } from '../network'
 import { WORDMARK_CELLS, WORDMARK_SIZE } from '../wordmark'
 import { exitStep, octRoute, type GridCell, type Step } from './octilinear'
 
-// Cells between the bottom of the network and the top of the wordmark. The field
-// extends 24 rows past the network and the wordmark is 17 tall, so this has to
-// stay small enough that the letters land on real field dots.
+/** Cells between the network and the wordmark. Must keep the letters inside the field. */
 const WORDMARK_GAP = 4
 
-// One world unit per lattice cell. Camera distances are expressed relative to
-// this. Centering on origin: worldX = (col - cols/2)*CELL.
+/** World units per cell. worldX = (col - cols/2) * CELL. */
 export const CELL = 1
 
-// Aesthetic constants carried over from network-canvas.ts (world units now).
+/** In world units. */
 export const FIELD_COLOR: [number, number, number] = hexToRgb('#20242e')
 export const FIELD_RADIUS = 0.11
 export const LINE_DOT_RADIUS = 0.21
@@ -27,18 +19,15 @@ export const TRAIN_RADIUS = 0.29
 export const TRAINS_PER_LINE = 2
 export const TRAIN_STEP_MS = 90
 
-// The topology-beat highlight: a contiguous run on Lin Cikarang (segment 1).
+/** The topology beat's highlight, on Lin Cikarang. */
 export const HIGHLIGHT_CHAIN = [
   'KCI-SUDB', // Sudirman Baru
-  'KCI-SUD', //  Sudirman
-  'KCI-MRI', //  Manggarai (interchange)
-  'KCI-MTR' //  Matraman
+  'KCI-SUD', // Sudirman
+  'KCI-MRI', // Manggarai (interchange)
+  'KCI-MTR' // Matraman
 ] as const
 
-// The tarif beat prices Blok M -> Dukuh Atas: a short central run on MRT's Lin
-// Utara Selatan, chosen so the corridor stays readable on a portrait viewport.
-// Sliced out of the real line rather than typed by hand, so it can't drift from
-// the stop order the API prices; falls back to the endpoints if the slice fails.
+/** The tarif beat, Blok M to Dukuh Atas, sliced from the real line. Falls back to its ends. */
 export const MRT_FARE_FROM = 'MRTJ-BLM'
 export const MRT_FARE_TO = 'MRTJ-DKA'
 
@@ -53,77 +42,50 @@ function mrtCorridor(): readonly string[] {
 
 const MRT_CORRIDOR: readonly string[] = mrtCorridor()
 
-// Which subject the map emphasises. Every set is baked at build time (a few
-// thousand Float32Array writes each, once) and swapped at runtime by the
-// renderer, because a beat's subject is chosen by scroll position.
+/** What to highlight. All sets are built once and swapped at runtime. */
 export type HighlightId
   = 'none' | 'cikarang' | 'mrt-lbb-bhi' | 'rasuna' | 'rute' | 'jpm-transfer'
     | 'rail-kci' | 'rail-mrtj' | 'rail-lrtj' | 'rail-lrtjbdb'
 
-// The info-stasiun beat's subject. A lone station can't carry a beat — at
-// STATION_RADIUS it stays indistinguishable from its neighbours while everything
-// around it dims. So emphasise the run Rasuna Said sits on: Dukuh Atas ->
-// Setiabudi -> Rasuna Said -> Kuningan -> Pancoran, the stretch where Lin Bekasi
-// and Lin Cibubur share one track, which is exactly what the plate claims.
+/** The info-stasiun beat. Light the whole run; one station would be lost. */
 const RASUNA_RUN = [
   'LRTJBDB-DKA', // Dukuh Atas
   'LRTJBDB-SET', // Setiabudi
   'LRTJBDB-RAS', // Rasuna Said
   'LRTJBDB-KUA', // Kuningan
-  'LRTJBDB-PAN' //  Pancoran
+  'LRTJBDB-PAN' // Pancoran
 ] as const
 
-// The rute beat's subject: the router's own answer for Pancoran -> Pasar Minggu,
-// a real cross-operator journey (LRT Jabodebek to KRL Lin Bogor).
-//
-// TWO runs, not one chain. The legs are separated by a 600m WALK from Cikoko to
-// Cawang, and octRoute() bridges consecutive pairs — a single flat chain would
-// draw a lit line straight across the gap and claim track that doesn't exist.
-// The dark gap between the runs IS the transfer, which is the whole point of the
-// beat, so the runs stay separate and the walk is drawn by the overlay instead.
+/** The rute beat. Two runs, so the walk between them stays dark. */
 const RUTE_LEG_LRT = [
   'LRTJBDB-PAN', // Pancoran
-  'LRTJBDB-CKK' //  Cikoko          -- 600m walk from here...
+  'LRTJBDB-CKK' // Cikoko, a 600 m walk from here
 ] as const
 const RUTE_LEG_KRL = [
-  'KCI-CW', //   Cawang            -- ...to here
-  'KCI-DRN', //  Duren Kalibata
+  'KCI-CW', // Cawang, to here
+  'KCI-DRN', // Duren Kalibata
   'KCI-PSMB', // Pasar Minggu Baru
-  'KCI-PSM' //   Pasar Minggu
+  'KCI-PSM' // Pasar Minggu
 ] as const
 
-// The jpm beat's subject: the two rail runs the gated JPM footbridge joins.
-// Same two-runs device as the rute beat, deployed for the opposite reason:
-// KCI-SUD and LRTJBDB-DKA are 3 cells apart with NO track between them, so a
-// single run would light invented track across the gap. The runs stay separate,
-// the gap stays dark — and the dark gap is where the JPM structure itself
-// unfolds (jpm-scene.ts), a transfer that is walkable but NOT free.
+/** The jpm beat. Two runs, since no track joins them; the structure unfolds in the gap. */
 const JPM_LEG_KRL = [
   'KCI-SUDB', // Sudirman Baru
-  'KCI-SUD' //   Sudirman          -- the paid gate; the JPM starts inside it...
+  'KCI-SUD' // Sudirman, where the paid gate is
 ] as const
 const JPM_LEG_LRT = [
-  'LRTJBDB-DKA', // Dukuh Atas     -- ...and ends here, one level up
-  'LRTJBDB-SET' //  Setiabudi
+  'LRTJBDB-DKA', // Dukuh Atas, one level up
+  'LRTJBDB-SET' // Setiabudi
 ] as const
 
-// Every line of one operator as it appears in the baked map, collected from
-// NETWORK rather than typed out, so the cakupan beat can't drift from what is
-// actually drawn. Filters on the line's own `operator` field, NOT on an id prefix:
-// 'LRTJ-' is a prefix of 'LRTJBDB-', so prefix matching would fold LRT Jabodebek
-// into LRT Jakarta. Segments (not nodes) because a subject needs adjacent pairs
-// for octRoute to light the dots BETWEEN stations.
+/** An operator's segments, from NETWORK. Match the `operator` field; 'LRTJ-' is a prefix of 'LRTJBDB-'. */
 function railOperatorRuns(operator: string): readonly (readonly string[])[] {
   return NETWORK.lines
     .filter(line => line.operator === operator)
     .flatMap(line => line.segments.filter(seg => seg.length >= 2))
 }
 
-// Station chains to emphasise. Each subject is a LIST OF RUNS; pairs within a run
-// are walked with octRoute() so the lit dots BETWEEN stations light up too.
-// Separate runs are never bridged, which is how a subject expresses a genuine gap
-// (a walking transfer) or a set of disjoint lines. A single-station run has no
-// pairs and would mark only the station itself.
+/** Runs to highlight per subject. Dots light within a run, never between runs. */
 const HIGHLIGHT_SETS: Record<Exclude<HighlightId, 'none'>, readonly (readonly string[])[]> = {
   'cikarang': [HIGHLIGHT_CHAIN],
   'mrt-lbb-bhi': [MRT_CORRIDOR],
@@ -136,7 +98,7 @@ const HIGHLIGHT_SETS: Record<Exclude<HighlightId, 'none'>, readonly (readonly st
   'rail-lrtjbdb': railOperatorRuns('LRTJBDB')
 }
 
-/** Per-instance emphasis flags for one subject, parallel to dots/stations. */
+/** Highlight flags per instance. */
 export interface HighlightSet {
   dots: Float32Array
   stations: Float32Array
@@ -148,20 +110,18 @@ export interface Vec3 {
   z: number
 }
 
-// Packed instance arrays for one draw pass. Positions are world XYZ; radius is
-// world units. Colors are 0..1 RGB. Extra per-pass attributes are documented
-// on each builder's return type.
+/** Packed arrays per pass. World units, colours 0..1. */
 export interface FieldInstances {
-  offsets: Float32Array // vec3 per instance
-  isLogo: Float32Array // float 0/1 — cells spelling the wordmark
+  offsets: Float32Array // vec3
+  isLogo: Float32Array // 0 or 1, cells of the wordmark
   count: number
 }
 
 export interface DotInstances {
   offsets: Float32Array // vec3
-  colors: Float32Array // vec3 (line color)
+  colors: Float32Array // vec3, line colour
   radii: Float32Array // float
-  order: Float32Array // float 0..1, staggered draw-in
+  order: Float32Array // 0..1, draw-in order
   count: number
 }
 
@@ -171,7 +131,7 @@ export interface StationInstances {
   count: number
 }
 
-// A train rides an ordered list of world positions (the line's longest route).
+/** The points a train rides: the line's longest route. */
 export interface TrainRoute {
   color: [number, number, number]
   points: Vec3[]
@@ -181,13 +141,13 @@ export interface NetworkScene {
   field: FieldInstances
   dots: DotInstances
   stations: StationInstances
-  /** Emphasis flags per subject; the renderer uploads one set at a time. */
+  /** One set is uploaded at a time. */
   highlights: Map<HighlightId, HighlightSet>
   trainRoutes: TrainRoute[]
   stationWorld: Map<string, Vec3>
-  /** World-space AABB of the network (for camera framing). */
+  /** The network's bounds, for framing. */
   bounds: { min: Vec3, max: Vec3, center: Vec3 }
-  /** Where the wordmark sits in the field, so the footer beat can frame it. */
+  /** The wordmark's place, for the footer. */
   wordmark: { center: Vec3, halfX: number, halfZ: number }
   cols: number
   rows: number
@@ -211,17 +171,8 @@ function cellKey(c: GridCell): string {
 }
 
 /**
- * Walk one ordered run of stations into a continuous list of lattice cells.
- *
- * The bearing is carried across station pairs (see octRoute's `entryDir`), so a
- * corridor the FDTJ diagram holds straight renders straight here instead of
- * staircasing. That makes each pair's route depend on the ones before it, which
- * is exactly why this is a single shared function: the lit-dot pass and the
- * highlight-flag pass MUST agree cell-for-cell, or a highlight lands on a cell
- * that was never lit. Any caller walking station pairs goes through here.
- *
- * Consecutive duplicate cells are dropped so the seam between two pairs (the
- * shared station) is emitted once.
+ * Walk a run of stations into lattice cells, carrying the bearing along. Every pass must use this,
+ * or highlights miss the lit dots.
  */
 function runCells(
   run: readonly string[],
@@ -233,9 +184,7 @@ function runCells(
     const a = cellOf(run[i]!)
     const b = cellOf(run[i + 1]!)
     if (!a || !b) continue
-    // At the head of a run there is no bearing to continue, so look one station
-    // ahead instead and let the route END pointing where the line is going. Only
-    // useful for the first pair; after that `entry` carries the bearing.
+    // The first pair has no bearing yet, so look one station ahead.
     let exit: Step | null = null
     if (entry === null) {
       const c = i + 2 < run.length ? cellOf(run[i + 2]!) : undefined
@@ -248,8 +197,7 @@ function runCells(
       const last = cells[cells.length - 1]
       if (!last || last.col !== c.col || last.row !== c.row) cells.push(c)
     }
-    // Carry the bearing only when this pair actually moved; a zero-length route
-    // would otherwise clear it and break continuity across a duplicate cell.
+    // Keep the bearing when the pair didn't move.
     entry = exitStep(route) ?? entry
   }
   return cells
@@ -268,11 +216,7 @@ export function buildScene(): NetworkScene {
     stationWorld.set(node.id, cellToWorld(node.col, node.row, cols, rows))
   }
 
-  // Cells covered by each highlight subject. Computed from the same octRoute the
-  // lit dots use, so a highlight lands exactly on drawn dots. Pairs are walked
-  // WITHIN each run only — consecutive runs are never joined, so the gap between
-  // them (a walking transfer) stays dark. A one-station run has no pairs, so this
-  // loop no-ops for it and only the station itself is marked.
+  // Cells per subject. Never join runs; the gap stays dark.
   const highlightCells = new Map<HighlightId, Set<string>>()
   const highlightStations = new Map<HighlightId, Set<string>>()
   for (const [id, runs] of Object.entries(HIGHLIGHT_SETS) as [HighlightId, readonly (readonly string[])[]][]) {
@@ -280,23 +224,19 @@ export function buildScene(): NetworkScene {
     const stations = new Set<string>()
     for (const run of runs) {
       for (const stationId of run) stations.add(stationId)
-      // Same walker as the lit-dot pass below, so every flagged cell is a cell
-      // that pass also emits.
+      // The same walker as the lit dots.
       for (const c of runCells(run, id => stationCells.get(id))) cells.add(cellKey(c))
     }
     highlightCells.set(id, cells)
     highlightStations.set(id, stations)
   }
 
-  // Lit line dots: octilinear routes per line segment, deduped by (cell,color)
-  // so overlapping/parallel colors don't stack. Also collect the per-color
-  // longest route for trains.
+  // Line dots, one per cell and colour. Also find each colour's longest route.
   const litOffsets: number[] = []
   const litColors: number[] = []
   const litRadii: number[] = []
   const litOrder: number[] = []
-  // Cell key per emitted dot, in instance order — lets every highlight set be
-  // derived after the fact instead of baking one subject into the geometry.
+  // Each dot's cell, in order, for the highlight sets.
   const litCellKeys: string[] = []
   const litKeys = new Set<string>()
   const routesByColor = new Map<string, GridCell[]>()
@@ -306,9 +246,7 @@ export function buildScene(): NetworkScene {
     const rgb = hexToRgb(line.color)
     colorRgb.set(line.color, rgb)
     const lineRoute: GridCell[] = []
-    // Per segment, not across the whole line: segments are disjoint (a branch, a
-    // loop tail, a gap left by a dropped station), so the bearing must restart at
-    // each one rather than continue across track that isn't there.
+    // Restart at each segment; they don't join up.
     for (const seg of line.segments) {
       for (const c of runCells(seg, id => stationCells.get(id))) {
         const last = lineRoute[lineRoute.length - 1]
@@ -333,10 +271,7 @@ export function buildScene(): NetworkScene {
     }
   }
 
-  // Stations — interchanges render identically to regular stops (no oversized
-  // roundel, no labels), keeping the dense core legible. Waypoints are skipped:
-  // they exist only to bend a route through a cell the printed diagram passes
-  // through, and a roundel there would invent a station that does not exist.
+  // Stations, all alike. Skip waypoints; they aren't stations.
   const stOffsets: number[] = []
   const stRadii: number[] = []
   const stIds: string[] = []
@@ -348,8 +283,7 @@ export function buildScene(): NetworkScene {
     stIds.push(node.id)
   }
 
-  // Bake one flag array per subject, parallel to the instance arrays above.
-  // 'none' stays all-zero so the renderer can clear emphasis without a branch.
+  // 'none' stays all zero.
   const highlights = new Map<HighlightId, HighlightSet>()
   highlights.set('none', {
     dots: new Float32Array(litCellKeys.length),
@@ -364,24 +298,14 @@ export function buildScene(): NetworkScene {
     })
   }
 
-  // Faint dead-dot field across a rectangle larger than the network, so the
-  // full-viewport plane never shows bare background. Margins are in cells and
-  // asymmetric on purpose: the network is much wider (120 cells) than tall (75),
-  // and every beat frames by height, so a wide viewport runs out of field
-  // sideways long before it does vertically. Padding X harder than Z covers
-  // ultrawide screens without paying for rows nothing ever sees.
+  // The background field. Wider than tall, for wide screens.
   const FIELD_MARGIN_X = 70
   const FIELD_MARGIN_Z = 24
   const fieldOffsets: number[] = []
-  // Per-instance flag marking the cells that spell the wordmark. The field pass
-  // is otherwise uniform-coloured; this is the only thing that varies per dot,
-  // and it never changes after build (no re-upload path needed).
+  // The field's only per-dot value; fixed after build.
   const fieldIsLogo: number[] = []
 
-  // Park the wordmark in the empty band BELOW the network (its stations stop at
-  // row 72, the field runs to rows + FIELD_MARGIN_Z), horizontally centred on
-  // the grid. Nothing else is drawn down there, so the letters never collide
-  // with line dots, stations, or trains.
+  // Below the network, where nothing else is drawn.
   const logoLeft = Math.round((cols - WORDMARK_SIZE.cols) / 2)
   const logoTop = rows + WORDMARK_GAP
   const logoCells = new Set(
@@ -396,7 +320,7 @@ export function buildScene(): NetworkScene {
     }
   }
 
-  // Trains: per-color longest route (>= 4 cells), lifted to world points.
+  // Each colour's longest route, 4 cells or more.
   const trainRoutes: TrainRoute[] = []
   for (const [color, route] of routesByColor) {
     if (route.length < 4) continue
@@ -405,10 +329,7 @@ export function buildScene(): NetworkScene {
     trainRoutes.push({ color: rgb, points })
   }
 
-  // World AABB from stations (the field extends past it, but framing keys off
-  // the actual network extent). Real stations only — a waypoint placed outside
-  // the network would otherwise drag the bounds, and every camera pose in
-  // beats.ts is derived from them.
+  // Bounds from real stations only. Every camera pose depends on them.
   const min: Vec3 = { x: Infinity, y: 0, z: Infinity }
   const max: Vec3 = { x: -Infinity, y: 0, z: -Infinity }
   for (const id of stIds) {

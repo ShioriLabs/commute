@@ -5,25 +5,22 @@ import { lineStroke } from 'utils/oklch'
 import { GUTTER_CLASS, GUTTER_PX, RAIL_CENTER_PX, RAIL_WIDTH_PX } from './station-row'
 
 interface BranchRampProps {
-  segment: LineDetailSegment // the INACTIVE tail at this junction
+  segment: LineDetailSegment // the inactive tail
   color: string
   onActivate: () => void
 }
 
-// From the pill back across its pl-3 and the gutter to the rail's left edge.
+/** From the pill to the rail's left edge. */
 const RAMP_REACH_PX = GUTTER_PX + 12 - (RAIL_CENTER_PX - RAIL_WIDTH_PX / 2)
 
-// JR-East N'EX behavior: the ramp is the direction NOT currently rendered
-// inline. The rail peels off to a "arah {terminus}" pill; tapping it swaps
-// the strip's mainline to run through this branch instead (and the previous
-// mainline becomes the ramp).
+/** The direction not shown. Tapping it swaps the two, as on JR East's N'EX map. */
 export default function BranchRamp({ segment, color, onActivate }: BranchRampProps) {
   const terminus = segment.stations[segment.stations.length - 1]
   if (!terminus) return null
 
   return (
     <div className={`relative grid ${GUTTER_CLASS}`}>
-      {/* Mainline rail continues behind the ramp. */}
+      {/* The rail runs on behind. */}
       <div className="relative">
         <span
           className="absolute inset-y-0"
@@ -31,14 +28,14 @@ export default function BranchRamp({ segment, color, onActivate }: BranchRampPro
         />
       </div>
       <div className="py-1 pl-3">
-        {/* Quarter-turn curve peeling off the mainline into the pill. */}
+        {/* A quarter turn into the pill. */}
         <div className="relative">
           <span
             className="absolute rounded-bl-2xl"
             style={{
               left: -RAMP_REACH_PX,
               top: -6,
-              // Runs 7px under the pill so the curve tucks behind it.
+              // Tuck 7px under the pill.
               width: RAMP_REACH_PX + 7,
               height: 28,
               borderLeft: `${RAIL_WIDTH_PX}px solid ${color}`,

@@ -1,10 +1,8 @@
 import type { ColumnType, Insertable, Selectable, Updateable } from 'kysely'
 
-/*
- * Directed in-vehicle (ride) adjacency between two stations on a line. Both
- * directions are stored as separate rows. `distance` (metres) is the fare input
- * and routing weight; `durationSeconds` is an optional typical run time.
- * Cross-operator interchange lives in `transfers`, not here.
+/**
+ * Directed ride between two stations on a line, one row per direction. Changes between operators
+ * live in `transfers`.
  */
 export interface EdgeSchema {
   id: string // `${lineCode}:${fromStationId}->${toStationId}`

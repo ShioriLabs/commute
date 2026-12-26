@@ -1,25 +1,17 @@
-/*
- * Environment for every ward entry point. Read once, validated up front, so a
- * missing variable fails at start instead of at 00:30 in the middle of a
- * checkpoint.
- *
- * TZ is not read here: the systemd units set TZ=Asia/Jakarta for the process,
- * and every date in ward goes through days.ts, which works in WIB explicitly.
- */
+/** Environment for every ward entry point, validated at start. */
 
 export interface CollectConfig {
   /**
-   * SSE endpoint of the upstream relay's TransJakarta feed. Deployment config
-   * only, never committed; ward reads a relay, never TJ's own services (see
-   * docs/adr/ward-collector.md).
+   * The relay's TransJakarta SSE feed, never TJ's own services. Never commit it. See
+   * docs/adr/ward-collector.md.
    */
   feedUrl: string
   dataDir: string
-  /** No event for this long -> abort and reconnect. */
+  /** Reconnect after this long without an event. */
   idleMs: number
-  /** No snapshot for this long -> a `gap` record. The relay pushes every ~30s. */
+  /** Record a `gap` after this long without a snapshot. */
   gapMs: number
-  /** Watchdog tick; only tests shorten it. */
+  /** Watchdog tick. Shorten in tests only. */
   tickMs?: number
 }
 
@@ -32,11 +24,11 @@ export interface R2Config {
 
 export interface CheckpointConfig {
   dataDir: string
-  /** Absent on a dry run, which never touches R2. */
+  /** Absent on a dry run. */
   r2?: R2Config
-  /** Days a verified local .zst is kept after upload. */
+  /** Days to keep a verified local archive. */
   keepArchiveDays: number
-  /** healthchecks.io-style URL, GET on success. Optional. */
+  /** URL to GET on success. */
   pingUrl?: string
 }
 

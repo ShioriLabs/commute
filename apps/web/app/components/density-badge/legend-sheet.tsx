@@ -4,14 +4,7 @@ import BottomSheet from '~/components/bottom-sheet'
 import CrowdIcon from './crowd-icon'
 import { DENSITY_LEGEND } from './format'
 
-/*
- * What the crowd icons mean.
- *
- * Portalled to <body>: the station page is often itself inside a sheet, and
- * that sheet's transform would turn this one's `position: fixed` into
- * "fixed to the parent sheet". Appended last, it also stacks above the station
- * sheet at the same z-index.
- */
+/** What the icons mean. Portalled to <body>, since a parent sheet's transform breaks `fixed`. */
 export default function DensityLegendSheet({ open, onClose }: { open: boolean, onClose: () => void }) {
   if (typeof document === 'undefined') return null
   return createPortal(
@@ -19,8 +12,7 @@ export default function DensityLegendSheet({ open, onClose }: { open: boolean, o
       open={open}
       onClose={onClose}
       ariaLabel="Arti ikon keramaian"
-      // Opens tall: at peek height the last level is cut off, and a legend
-      // missing "Sangat padat" explains the wrong half of the scale.
+      // At peek the last level is cut off.
       initialSnap="full"
       header={close => (
         <div className="flex flex-row items-center justify-between gap-3">
@@ -36,12 +28,7 @@ export default function DensityLegendSheet({ open, onClose }: { open: boolean, o
         </div>
       )}
     >
-      {/*
-        Ignores `ready`: the deferral is for heavy bodies that would drop frames
-        during the slide. Four static rows don't, and waiting for it showed an
-        empty sheet sliding up before the legend appeared. px-6 matches the
-        gutter BottomSheet gives the header above.
-      */}
+      {/* Ignore `ready`; four rows are cheap. px-6 matches the header. */}
       {() => (
         <div className="flex flex-col gap-5 px-6 pt-4 pb-8">
           <ul className="flex flex-col gap-3">

@@ -28,21 +28,18 @@ import {
   setObservedHeadwaysEnabled
 } from './observedFlag'
 
-/*
- * Fixtures come from the generated overlay, so a refit does not break these:
- * what is pinned is how the lookup combines the three exports, not their numbers.
- */
+/** Take fixtures from the generated overlay; pin the lookup, not the numbers. */
 const COLUMN = 'WD:12'
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
 
-/** What the scaled fallback should give: scale, capped, never below the schedule, clamped. */
+/** Scaled, capped, never below the schedule, clamped. */
 const scaledExpected = (scheduleS: number, column: string) => {
   const scaled = scheduleS * OBSERVED_GTFS_SCALE[column]!
   const cap = OBSERVED_GTFS_CAP_S[column]
   return clampHeadway(Math.max(scheduleS, cap === undefined ? scaled : Math.min(scaled, cap)))
 }
 
-/** A line with a profile for both directions at the column. */
+/** A line with both directions profiled. */
 const profiledLine = (() => {
   for (const key of Object.keys(OBSERVED_PROFILE_S)) {
     if (!key.startsWith(`${COLUMN}:`) || !key.endsWith('@F')) continue
@@ -53,7 +50,7 @@ const profiledLine = (() => {
   throw new Error('no line with both directions profiled')
 })()
 
-/** A stop of that line with a factor in both directions. */
+/** One of its stops with both factors. */
 const twoWayStop = (() => {
   for (const key of Object.keys(OBSERVED_STOP_FACTOR)) {
     if (!key.startsWith(`${profiledLine}@`) || !key.endsWith('@F')) continue
@@ -65,14 +62,8 @@ const twoWayStop = (() => {
 const stopId = twoWayStop.slice(twoWayStop.indexOf('@') + 1)
 
 /**
- * Stops of a corridor the schedule knows (so the planner map has them) that the
- * fit gave no factor in either direction: an origin terminal, or a halte it
- * barely sees. Split by whether the SCHEDULE calls the stop as frequent as its
- * line (an artefact: takes the line's level) or rarer (a branch halte: must not).
- *
- * Each entry carries the weekday hour it was chosen at, because which hours a
- * line has a level for changes with the fit: the first hour from the list where
- * the line has an observed (measured or interpolated) level is used.
+ * Stops without a factor, split by whether the schedule calls them as frequent as the line. Each
+ * keeps the hour it was chosen at.
  */
 const FIXTURE_HOURS = [12, 13, 14, 10, 15, 16, 8, 20, 21, 6]
 const factorlessStops = (() => {
@@ -114,7 +105,7 @@ describe('observed lookups', () => {
   it('has no value where the profile or the factor is absent', () => {
     expect(observedDirHeadway('NOPE', 'TJ-X', 'F', 'WD', 12)).toBeUndefined()
     expect(observedDirHeadway(profiledLine, 'TJ-NOT-A-STOP', 'F', 'WD', 12)).toBeUndefined()
-    // A column with neither a measured nor an interpolated profile.
+    /** A column without any profile. */
     const bare = Array.from({ length: 24 }, (_, h) => h)
       .find(h => OBSERVED_PROFILE_S[`WD:${h}:${profiledLine}@F`] === undefined && OBSERVED_PROFILE_INTERP_S[`WD:${h}:${profiledLine}@F`] === undefined)
     if (bare !== undefined) expect(observedDirHeadway(profiledLine, stopId, 'F', 'WD', bare)).toBeUndefined()
@@ -127,7 +118,7 @@ describe('observed lookups', () => {
     const dir = lineDir.slice(-1) as 'F' | 'R'
     expect(OBSERVED_PROFILE_S[key]).toBeUndefined()
     expect(observedLineHeadway(line, 'WD', Number(hour))?.interpolated).toBe(true)
-    // The same line at a measured hour is not flagged.
+    // A measured hour isn't flagged.
     expect(observedLineHeadway(profiledLine, 'WD', 12)?.interpolated).toBe(false)
     expect(dir === 'F' || dir === 'R').toBe(true)
   })
@@ -163,7 +154,7 @@ describe('scaledHeadway', () => {
   it('caps the scaled value at what comparable lines were observed to run', () => {
     const line = Object.keys(LINE_TERMINI)[0]!
     const cap = OBSERVED_GTFS_CAP_S['WD:12']!
-    // A schedule value whose scaled result would be far past the cap.
+    // Scales far past the cap.
     const long = Math.ceil(cap / OBSERVED_GTFS_SCALE['WD:12']!) + 50
     expect(long * OBSERVED_GTFS_SCALE['WD:12']!).toBeGreaterThan(cap)
     expect(scaledHeadway(long, line, 'WD', 12)).toBe(clampHeadway(Math.max(long, cap)))
@@ -212,13 +203,11 @@ describe('plannerHeadways', () => {
     const map = plannerHeadways('WD', 12, true)
     expect(map.get(twoWayStop)).toBe(observedStopHeadway(profiledLine, stopId, 'WD', 12)!.seconds)
     expect(map.get(profiledLine)).toBe(observedLineHeadway(profiledLine, 'WD', 12)!.seconds)
-    // Every schedule key survives, so nothing the planner could look up goes missing.
+    // Keep every schedule key.
     for (const key of baseHeadways('WD').keys()) expect(map.has(key)).toBe(true)
   })
 
-  // A TJ corridor and a weekday hour where it has no profile of either kind. Any
-  // hour will do, so a fit that profiles every line somewhere still has one; if
-  // none exists at all, the test is reported SKIPPED, not silently passed.
+  /** A corridor and hour without any profile. SKIPPED when none exists. */
   const withoutProfile = (() => {
     const has = (hour: number, line: string) => [OBSERVED_PROFILE_S, OBSERVED_PROFILE_INTERP_S]
       .some(table => table[`WD:${hour}:${line}@F`] !== undefined || table[`WD:${hour}:${line}@R`] !== undefined)
@@ -272,14 +261,14 @@ describe('resolveHeadway', () => {
     const measured = resolveHeadway({ ...base, nominalS: 120, kind: 'stop' })
     expect(measured.basis).toBe('OBSERVED')
 
-    // A stop of the profiled line in an hour that only has an interpolated profile.
+    /** At an hour with only an interpolated profile. */
     const hour = Number(Object.keys(OBSERVED_PROFILE_INTERP_S)
       .find(k => k.startsWith(`WD:`) && k.includes(`:${profiledLine}@F`))?.split(':')[1])
     if (Number.isFinite(hour)) {
       expect(resolveHeadway({ ...base, nominalS: 120, kind: 'stop', hour }).basis).toBe('INTERPOLATED')
     }
 
-    // A column with no profile of either kind for this line falls to the scaled schedule.
+    /** Falls back to the scaled schedule. */
     const bare = Array.from({ length: 24 }, (_, h) => h).find(h =>
       OBSERVED_PROFILE_S[`WD:${h}:${profiledLine}@F`] === undefined
       && OBSERVED_PROFILE_INTERP_S[`WD:${h}:${profiledLine}@F`] === undefined
@@ -291,17 +280,17 @@ describe('resolveHeadway', () => {
   })
 
   it('scales a TransJakarta line that is not a routed corridor, and never a rail one', () => {
-    // 6C is an integration line: in the schedule table, not in the topology.
+    // In the schedule, not in the topology.
     expect(LINE_TERMINI['6C']).toBeUndefined()
     expect(HEADWAYS_S['6C']).toBeDefined()
     const common = { nominalS: 514, kind: 'line' as const, stationId: 'TJ-X', day: 'WD' as const, hour: 12, enabled: true }
 
-    // Without the operator, a bare code cannot be told from rail: unchanged.
+    // Unchanged: a bare code could be rail.
     expect(resolveHeadway({ ...common, lineCode: '6C' })).toEqual({ headwayS: 514, basis: 'SCHEDULE' })
-    // With it, the scale applies and the basis says so.
+    // With `tj`, the scale applies.
     expect(resolveHeadway({ ...common, lineCode: '6C', tj: true }))
       .toEqual({ headwayS: scaledExpected(514, 'WD:12'), basis: 'SCALED' })
-    // A rail row says it is not TJ, whatever its code.
+    // Rail stays rail, whatever its code.
     expect(resolveHeadway({ ...common, lineCode: '6C', tj: false })).toEqual({ headwayS: 514, basis: 'SCHEDULE' })
   })
 
@@ -358,11 +347,11 @@ describe('kill switch', () => {
     await refreshObservedHeadwaysFlag(kv('off'), a)
     expect(observedHeadwaysEnabledFor(a)).toBe(false)
 
-    // A concurrent request flips the shared value while `a` is still in flight.
+    // Another request flips the shared value.
     await refreshObservedHeadwaysFlag(kv('on'), b)
     expect(observedHeadwaysEnabled()).toBe(true)
     expect(observedHeadwaysEnabledFor(b)).toBe(true)
-    // `a` keeps what it started with, so its cache key and its search agree.
+    // `a` keeps what it started with.
     expect(observedHeadwaysEnabledFor(a)).toBe(false)
   })
 
@@ -389,8 +378,7 @@ describe('a stop the fit gave no factor', () => {
   })
 
   it('is NOT shortened to the line\'s level when the schedule says it is rarer', () => {
-    // 12@TJ-H00261S: 3600s in the schedule, ~900-980s at its line's level. The first
-    // version of the fallback priced the branch halte as the trunk.
+    // A branch halte must not be priced as the trunk.
     for (const { key, line, scheduleS, hour } of factorlessStops.rare) {
       const level = observedLineHeadway(line, 'WD', hour)!.seconds
       const mapped = plannerHeadways('WD', hour, true).get(key)!
@@ -429,12 +417,7 @@ describe('a stop the fit gave no factor', () => {
 })
 
 describe('planner and endpoint agree', () => {
-  /*
-   * The planner map and the station endpoint are two implementations of one
-   * rule. They drifted once (a stop with a factor but no profile at an hour got
-   * the line level in the planner and the scaled schedule on the endpoint), so
-   * every corridor stop is compared at hours that exercise each branch.
-   */
+  // Two implementations of one rule; compare them at hours that hit each branch.
   it.each([0, 4, 12, 17, 22])('gives the same per-stop value at hour %i', (hour) => {
     const map = plannerHeadways('WD', hour, true)
     let compared = 0

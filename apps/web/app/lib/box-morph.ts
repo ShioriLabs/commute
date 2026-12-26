@@ -1,22 +1,15 @@
-/*
- * Time-based box morph for surfaces that open from a control elsewhere on the
- * page (the desktop map's search bar into the OTW card's Dari/Ke box). The
- * progress-driven morphs in flip.ts follow a drag; this one plays on its own.
- *
- * A ghost on <body> clips copies of both ends: the source's copy fades out at
- * the start, the target's fades in towards the end, and the clip travels
- * between their rects. Its last frame is the target exactly, so the real one
- * swaps in without a step. Imperative on purpose: the map re-renders every
- * frame of a fly-to, which would restart anything driven by React state.
+/**
+ * A box that grows out of a control and plays by itself. For drags, see flip.ts. A ghost fades one
+ * copy into another as it travels. Never drive it from React; the map renders every frame.
  */
 
 export interface MorphEnd {
-  // Where the end sits on screen, and the element the ghost copies.
+  /** Where it is, and what the ghost copies. */
   rect: DOMRect
   el: HTMLElement
 }
 
-// The source's look the ghost starts from; the target brings its own in its copy.
+/** How the ghost looks at the start. */
 export interface MorphSurface {
   radius: string
   background: string
@@ -24,24 +17,23 @@ export interface MorphSurface {
   backdrop: string
 }
 
-// The control a surface opens out of, read again on close for where to shrink back to.
+/** Read again on close, to shrink back into. */
 export interface MorphOrigin {
   measure: () => { end: MorphEnd, surface: MorphSurface } | null
-  // How the rest of the surface arrives around the box: faded in, or unrolled down from under it.
+  /** How the rest arrives: faded in, or unrolled from under the box. */
   reveal?: 'fade' | 'unroll'
 }
 
-// --ease-ios-spring, for WAAPI.
+/** --ease-ios-spring, for WAAPI. */
 export const EASE = 'cubic-bezier(0.36, 0.66, 0.04, 1)'
 
-// Every box morph's: the travel, and the contents' fades, which overlap so the box is never empty.
-// No delay: the rows have to be readable before the box lands, or the rider waits on it.
+/** One timing for every morph. The fades overlap, so the box is never empty. */
 export const MORPH_TIMING = {
   travel: 180,
   out: { duration: 80, easing: EASE },
   in: { duration: 140, easing: EASE }
 }
-// Fractions of the travel. The source's glass holds until the target's copy is in, so nothing behind it smears through.
+/** Parts of the travel. The glass holds until the copy is in. */
 const FILL_OUT: [number, number] = [0.7, 1]
 const FILL_IN: [number, number] = [0, 0.3]
 
@@ -54,7 +46,7 @@ function copyOf(el: HTMLElement, rect: DOMRect): HTMLElement {
   const copy = el.cloneNode(true) as HTMLElement
   copy.removeAttribute('id')
   for (const node of copy.querySelectorAll('[id]')) node.removeAttribute('id')
-  // A ghost is never the element: no twin tags, so the open rules don't hide it too.
+  // Without the twin tags, or it hides too.
   copy.removeAttribute('data-open-twin')
   copy.setAttribute('inert', '')
   Object.assign(copy.style, {
@@ -66,7 +58,7 @@ function copyOf(el: HTMLElement, rect: DOMRect): HTMLElement {
     height: `${rect.height}px`,
     boxSizing: 'border-box',
     visibility: 'visible',
-    // A copy of chrome that entered with an animation would replay it here.
+    // Or it replays the entrance.
     animation: 'none'
   })
   return copy
@@ -76,7 +68,7 @@ const box = (r: DOMRect) => ({ left: `${r.left}px`, top: `${r.top}px`, width: `$
 
 export class BoxGhost {
   private readonly root: HTMLElement
-  // The source's own surface (fill and glass), apart from the clip so it can fade on its own.
+  /** Fill and glass, so they can fade apart from the clip. */
   private readonly fill: HTMLElement
   private readonly sourceCopy: HTMLElement
   private targetCopy: HTMLElement | null = null
@@ -101,31 +93,31 @@ export class BoxGhost {
     Object.assign(this.fill.style, { position: 'absolute', inset: '0', background: surface.background, backdropFilter: surface.backdrop })
     this.root.appendChild(this.fill)
     this.sourceCopy = copyOf(source.el, source.rect)
-    // The source's own surface is the ghost's: its copy brings only the insides.
+    // The ghost has the surface; the copy brings the insides.
     Object.assign(this.sourceCopy.style, { background: 'transparent', boxShadow: 'none', backdropFilter: 'none' })
     this.root.appendChild(this.sourceCopy)
     document.body.appendChild(this.root)
   }
 
-  /** Where the clip is right now, mid-flight included. */
+  /** Where the clip is now. */
   current(): DOMRect {
     return this.root.getBoundingClientRect()
   }
 
   private stop() {
     for (const animation of this.running) {
-      // Holds the frame it reached, so the next leg starts from there.
+      // Stay where it stopped.
       try {
         animation.commitStyles()
       } catch {
-        // Not rendered (removed mid-flight): nothing to hold.
+        // Already removed.
       }
       animation.cancel()
     }
     this.running = []
   }
 
-  // A linear fade over [start, end] of the travel.
+  /** A linear fade over [start, end]. */
   private fade(el: HTMLElement, from: string, to: string, [start, end]: [number, number], duration: number) {
     this.play(el, [{ opacity: from }, { opacity: to }], { delay: duration * start, duration: duration * (end - start), easing: 'linear' })
   }
@@ -136,11 +128,11 @@ export class BoxGhost {
     return animation.finished.then(() => true, () => false)
   }
 
-  /** Source to target, or straight onto it when `instant`. Resolves true on landing, false if interrupted. */
+  /** Travel to the target, or jump when `instant`. True on landing, false when interrupted. */
   open(target: MorphEnd, instant = false): Promise<boolean> {
     this.stop()
     const duration = instant ? 0 : MORPH_TIMING.travel
-    // Tinted boxes take their translucent greys from an ancestor rule; carry it over.
+    // Tinted boxes get their greys from a parent, so copy that.
     if (target.el.closest('[data-tinted-boxes]')) this.root.setAttribute('data-tinted-boxes', '')
     this.targetCopy = copyOf(target.el, target.rect)
     this.targetCopy.style.opacity = '0'
@@ -159,7 +151,7 @@ export class BoxGhost {
     return landed
   }
 
-  /** The target settled somewhere else mid-flight (its content resized): land there instead. */
+  /** The target moved, so land there instead. */
   retarget(rect: DOMRect) {
     const travel = this.travel
     if (!travel || !this.targetCopy || travel.animation.playState === 'idle') return
@@ -168,11 +160,11 @@ export class BoxGhost {
     Object.assign(this.targetCopy.style, { width: `${rect.width}px`, height: `${rect.height}px` })
   }
 
-  /** Back onto the source, from wherever the clip is. Resolves true on landing. */
+  /** Back to the source. True on landing. */
   back(to: DOMRect): Promise<boolean> {
     const duration = MORPH_TIMING.travel
     const from = this.current()
-    // Mid-open the copies are part-faded: start each from where it is.
+    // Start each fade from where it is.
     const sourceAt = getComputedStyle(this.sourceCopy).opacity
     const targetAt = this.targetCopy ? getComputedStyle(this.targetCopy).opacity : '0'
     this.travel = null

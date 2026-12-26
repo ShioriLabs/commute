@@ -1,16 +1,6 @@
-/*
- * Light and dark's sprites: Protomaps' own sheet (road shields, one-way
- * arrows, town dots), kept exactly where it is, plus our place icons in rows
- * below it: a white Maki glyph (@mapbox/maki, CC0) on a circle of its
- * category's colour, ringed in the theme's label halo, as Apple draws them.
- * One SVG per sheet, rendered once by resvg, so the copied sheet keeps its
- * pixels and every icon is drawn at its pixel ratio, not scaled.
- *
- *   node scripts/build-sprites.mjs   (after fetch:sprites)
- *   -> data/sprites/<theme sprite>{,@2x}.{json,png}
- *
- * The kinds, glyphs and colours come from src/pois.json, which src/style.ts
- * reads too.
+/**
+ * Build light and dark's sprites: Protomaps' sheet untouched, plus our place icons below it. Run
+ * `node scripts/build-sprites.mjs` after fetch:sprites. Kinds and colours come from src/pois.json.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -23,13 +13,13 @@ const SPRITES = path.join(ROOT, 'data', 'sprites')
 const POIS = JSON.parse(readFileSync(path.join(ROOT, 'src', 'pois.json'), 'utf8'))
 const MAKI = path.join(path.dirname(createRequire(import.meta.url).resolve('@mapbox/maki/package.json')), 'icons')
 
-/** Icon box in CSS pixels; the glyph's 15 px drawn at GLYPH inside it. */
+/** In CSS pixels; the glyph is GLYPH inside it. */
 export const ICON = 20
 const GLYPH = 11
 const RING = 1.5
 const GAP = 2
 
-/** A Maki glyph's drawing, without its own <svg> wrapper or ids. */
+/** A Maki glyph without its <svg> wrapper or ids. */
 export function makiGlyph(name) {
   const svg = readFileSync(path.join(MAKI, `${name}.svg`), 'utf8')
   const inner = svg.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '')

@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildGraph, findRoute } from './router'
 
-// Line X: A-B-C-D (1000m hops). Line Y: C-E (1000m). Transfer: D <-> P (300m).
-// Line Z (other operator): P-Q (1000m).
+/** X: A-B-C-D (1000m hops). Y: C-E (1000m). Walk: D to P (300m). Z (another operator): P-Q (1000m). */
 const edge = (lineCode: string, from: string, to: string, distance = 1000) => ([
   { lineCode, fromStationId: from, toStationId: to, distance },
   { lineCode, fromStationId: to, toStationId: from, distance }
@@ -48,10 +47,8 @@ describe('findRoute', () => {
   })
 
   it('stays on one line when two overlapping lines share a trunk (continuity bias)', () => {
-    // Lines P and Q both serve the exact same A-B-C-D trunk at equal distance:
-    // the shape that made TJ 13/13E ping-pong. Without the mid-ride line-change
-    // bias, Dijkstra could alternate P/Q hop by hop; with it, one line wins and
-    // the whole ride is a single leg.
+    // P and Q both serve A-B-C-D at equal distance (the TJ 13/13E shape). The line-change cost must
+    // keep the ride in one leg.
     const dup = [
       ...edge('P', 'TJ-A', 'TJ-B'), ...edge('P', 'TJ-B', 'TJ-C'), ...edge('P', 'TJ-C', 'TJ-D'),
       ...edge('Q', 'TJ-A', 'TJ-B'), ...edge('Q', 'TJ-B', 'TJ-C'), ...edge('Q', 'TJ-C', 'TJ-D')
@@ -62,17 +59,14 @@ describe('findRoute', () => {
   })
 
   it('prefers a one-seat ride plus a short walk over a shorter-on-paper multi-transfer path (Kuningan Madya shape)', () => {
-    // One-seat-plus-walk option: ride line M for 2600m, walk 300m, ride line N for
-    // 6800m. Total 9700m real distance, one line change (the walk resets it, so
-    // boarding N afterward is penalty-free).
+    // M for 2600m, a 300m walk, then N for 6800m: 9700m. The walk makes boarding N free.
     const oneSeatPlusWalk = [
       ...edge('M', 'TJ-ORIGIN', 'TJ-M1', 800), ...edge('M', 'TJ-M1', 'TJ-M2', 900), ...edge('M', 'TJ-M2', 'TJ-WALKA', 900),
       ...edge('N', 'TJ-WALKB', 'TJ-DEST', 6800)
     ]
     const walkTransfer = [{ fromStationId: 'TJ-WALKA', toStationId: 'TJ-WALKB', distance: 300 }]
-    // Multi-transfer option: five separate lines, shorter in raw meters (8950m)
-    // but four mid-ride line changes, worse in practice despite the shorter tape
-    // measure, same shape as Kuningan Madya -> Tanjung Duren Arah Barat.
+    // Five lines, 8950m, four changes: shorter but worse. The shape of Kuningan Madya to Tanjung
+    // Duren Arah Barat.
     const multiTransfer = [
       ...edge('P', 'TJ-ORIGIN', 'TJ-P1', 1800),
       ...edge('Q', 'TJ-P1', 'TJ-Q1', 1900),
@@ -102,14 +96,12 @@ describe('findRoute — noTap transfers', () => {
   })
 })
 
-// A single directed edge row (one travel direction only).
+/** An edge in one direction only. */
 const oneWay = (lineCode: string, from: string, to: string, distance = 1000) =>
   ({ lineCode, fromStationId: from, toStationId: to, distance })
 
 describe('findRoute — asymmetric corridors (directed ride edges)', () => {
-  // TJ Koridor 1 shape in miniature. Forward (Blok M-bound): A->K->B->D, where K is
-  // an outbound-only stop. Reverse (Kota-bound): D->B->S->A, where S is a
-  // reverse-only stop. The two directions share A/B/D but each has a unique stop.
+  // TJ Koridor 1 in miniature: A-K-B-D one way, D-B-S-A back. K and S are each served one way only.
   const fwd = [oneWay('1', 'TJ-A', 'TJ-K'), oneWay('1', 'TJ-K', 'TJ-B'), oneWay('1', 'TJ-B', 'TJ-D')]
   const rev = [oneWay('1', 'TJ-D', 'TJ-B'), oneWay('1', 'TJ-B', 'TJ-S'), oneWay('1', 'TJ-S', 'TJ-A')]
   const asymGraph = buildGraph([...fwd, ...rev], [])
@@ -130,8 +122,7 @@ describe('findRoute — asymmetric corridors (directed ride edges)', () => {
 })
 
 describe('findRoute — one-way stop (KCI-PSE)', () => {
-  // Loop fragment as generated from Stop.serves: PSE is called at northbound
-  // only (GST -> PSE -> KMO), and southbound trains run KMO -> GST past it.
+  /** PSE is served northbound only (GST to PSE to KMO). Southbound runs KMO to GST past it. */
   const ride = (from: string, to: string) => ({ lineCode: 'C', fromStationId: from, toStationId: to, distance: 1000 })
   const loop = buildGraph([
     ride('KCI-GST', 'KCI-PSE'), ride('KCI-PSE', 'KCI-KMO'), ride('KCI-KMO', 'KCI-GST'),
@@ -152,12 +143,8 @@ describe('findRoute — one-way stop (KCI-PSE)', () => {
   })
 })
 
-/*
- * Real geometry: TJ Bali Mester -> KCI Jatinegara is 460m door to door, but a
- * TJ halte (Stasiun Jatinegara) sits between them at 300m + 110m. The chain
- * looks 50m cheaper only because passing through the halte is free in the
- * graph, while the rider actually walks its full length.
- */
+// TJ Bali Mester to KCI Jatinegara is 460m door to door, but 300m + 110m through a halte whose
+// length the graph leaves out.
 describe('findRoute - walk chains cannot undercut a measured direct walk', () => {
   const ride = [
     ...edge('TJ5', 'TJ-ANCOL', 'TJ-BALIMESTER'),

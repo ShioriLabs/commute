@@ -7,33 +7,13 @@ import { buildPlaceIndex, type PlaceIndex } from 'utils/places'
 import { directionalGroupKey } from 'utils/searchables'
 import { TJ_REROUTE_ARTIFACTS } from 'db/data/topology'
 
-/*
- * Freeze the routing network for the route regression suite
- * (routes/trips.regression.test.ts).
- *
- * The suite has to run in `pnpm test` and in CI, where there is no D1, so it
- * reads this snapshot instead. Read through the same repositories the API uses
- * (via wrangler's local D1 binding) rather than raw SQL, so the snapshot holds
- * exactly what getRouter and getPlaceIndex would load and cannot drift into a
- * second definition of "the graph".
- *
- * Local D1 must match prod first, or this freezes a network nobody rides — it
- * has been stale before (2026-10-18: 652 edges behind). Refresh it from a
- * `wrangler d1 export commute --remote` dump, then:
- *
- *   pnpm --filter api generate:route-snapshot
- *
- * Cases that change after a refresh are the point: read each one and decide
- * whether the data or the expectation is wrong.
+/**
+ * Freeze the routing network for the regression suite. Sync local D1 with prod first, then run
+ * `pnpm --filter api generate:route-snapshot`. Read every case that changes.
  */
 const OUTPUT_PATH = `${__dirname}/../data/network.snapshot.json`
 
-/*
- * Routing reads directional halte pairs from `directional` hub rows only;
- * search still folds them by their "Arah …" names. A feed refresh that adds or renames a pair without
- * re-running generate:tj-directional-hubs would silently route from one side
- * again, so refuse to freeze a network where the two disagree.
- */
+/** Refuse to run when a halte pair has no `directional` hub. */
 function assertDirectionalPairsArePlaces(index: PlaceIndex, stations: readonly { id: string, operator: string, officialName: string }[]) {
   const groups = new Map<string, string[]>()
   for (const station of stations) {
@@ -49,12 +29,7 @@ function assertDirectionalPairsArePlaces(index: PlaceIndex, stations: readonly {
   }
 }
 
-/*
- * A TJ feed refresh re-inserts the detour memberships the prune removed (the
- * 2026-11 one did, and line 1 reappeared at Kemanggisan). generateTJSQL now
- * skips them, but a hand-written refresh script or an old seed would not, so
- * refuse to freeze a network that still carries any of them.
- */
+/** Refuse to run when reroute memberships are back. */
 function assertNoRerouteArtifacts(stations: readonly { id: string, operator: string, code: string, lines: readonly string[] }[]) {
   const found = stations
     .filter(station => station.operator === 'TJ')
@@ -75,8 +50,7 @@ async function main() {
       new StationRepository(env.DB).getAll()
     ])
 
-    // Only the fields the graph reads, sorted, one row per line: a refresh then
-    // diffs as the rows that actually changed, not as one rewritten blob.
+    /** Keep only the fields the graph reads, sorted, so diffs stay readable. */
     const edgeRows = edges
       .map(e => ({ lineCode: e.lineCode, fromStationId: e.fromStationId, toStationId: e.toStationId, distance: e.distance }))
       .sort((a, b) => `${a.lineCode}|${a.fromStationId}|${a.toStationId}`.localeCompare(`${b.lineCode}|${b.fromStationId}|${b.toStationId}`))
@@ -84,8 +58,7 @@ async function main() {
       .map(t => ({ fromStationId: t.fromStationId, toStationId: t.toStationId, distance: t.distance, noTap: Number(t.noTap ?? 0) }))
       .sort((a, b) => `${a.fromStationId}|${a.toStationId}`.localeCompare(`${b.fromStationId}|${b.toStationId}`))
 
-    // Stored as the resolved groups, not the hub and station rows they come
-    // from: the suite needs which stations are one place, not why.
+    // Store the resolved groups, not the rows behind them.
     const placeIndex = buildPlaceIndex(hubs)
     assertDirectionalPairsArePlaces(placeIndex, stations)
     assertNoRerouteArtifacts(stations)

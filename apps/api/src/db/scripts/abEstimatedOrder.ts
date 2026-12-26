@@ -12,26 +12,8 @@ import { DAY_MASK } from '../schemas/schedules'
 import { percentile, samplePairs, stopsOf } from './benchShared'
 import { serviceDay } from '../../utils/fare'
 
-/*
- * A/B for the observed-runtimes sort mode (config:observed-runtimes = sort;
- * docs/tj-observed-timings.md): how often, and how, ordering journeys by
- * estimated arrival changes the top journey a rider sees.
- *
- *   pnpm --filter api ab:estimated-order [--pairs 2000] [--seed 42] [--examples 20]
- *
- * Runs on the committed network snapshot (db/data/network.snapshot.json), the
- * same graph as the route regression suite, through `searchTrips` with observed
- * headways on. Ordering is emulated at the engine level with the same rule as
- * journey-times.ts `byArrival`: journeys with a timetable arrival (or, in sort
- * mode, an estimated one) sort by it, the rest keep the engine's order behind.
- * The wire pass also merges walks and interlined legs first; neither changes
- * which journey arrives first, so the engine level answers the question.
- *
- * Arms: `fields` (the engine's order behind timetabled arrivals), `sort` on the
- * median estimate, `sort` on the p75 estimate, and `sort` as it ships: the median
- * through journey-times.ts byArrival itself, with its ESTIMATE_OVERTAKE_S
- * margin. Nothing here changes behaviour; it only measures.
- */
+// Compare journey order with and without observed run times. Run `pnpm --filter api
+// ab:estimated-order [--pairs 2000] [--seed 42] [--examples 20]`. See docs/tj-observed-timings.md.
 
 const { values: args } = parseArgs({
   options: {
@@ -79,12 +61,12 @@ interface Row {
   p75: number | null
 }
 
-/** An arm's sort key for a row with no timetable arrival. */
+/** Sort key for a row with no timetable arrival. */
 function estimateFor(r: Row, arm: Arm): number | null {
   return arm === 'p75' ? r.p75 : r.median
 }
 
-/** byArrival as it runs for `fields`, or for the sort mode with the given arm. Returns row indexes in order. */
+/** Row indexes in byArrival's order, for `fields` or an estimate arm. */
 function order(rows: Row[], key: 'none' | Arm): number[] {
   const arrival = (r: Row) => r.exact ?? (key === 'none' ? null : estimateFor(r, key))
   const idx = rows.map((_, i) => i)
@@ -92,7 +74,7 @@ function order(rows: Row[], key: 'none' | Arm): number[] {
   const untimed = idx.filter(i => arrival(rows[i]!) === null)
   if (rows.length < 2 || timed.length < 2) return idx
   if (key !== 'margin') return [...[...timed].sort((a, b) => arrival(rows[a]!)! - arrival(rows[b]!)!), ...untimed]
-  // The shipped rule itself, on stand-in journeys that carry only what byArrival reads.
+  // Run the shipped rule on journeys carrying only what byArrival reads.
   const day = Date.parse('2026-10-14T00:00:00+07:00')
   const stand = rows.map(r => (r.exact === null ? {} : { arrivalAt: new Date(day + r.exact * 1000).toISOString() }) as FareJourney)
   const index = new Map(stand.map((j, i) => [j, i]))
@@ -158,7 +140,7 @@ function main() {
         const kindOf = (r: Row) => (r.exact !== null ? 'timetabled' : 'estimated')
         const kind = `${kindOf(rows[after]!)} over ${kindOf(rows[before]!)}`
         stats.kinds[key].set(kind, (stats.kinds[key].get(kind) ?? 0) + 1)
-        // Both sides on the same footing: the timetable where there is one, the median estimate otherwise.
+        /** Compare like with like: the timetable, else the median estimate. */
         const arrival = (r: Row) => r.exact ?? r.median
         const gain = arrival(rows[before]!) !== null && arrival(rows[after]!) !== null
           ? arrival(rows[before]!)! - arrival(rows[after]!)!

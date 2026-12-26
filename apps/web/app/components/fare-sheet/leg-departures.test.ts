@@ -14,7 +14,7 @@ const train = (tripId: string, dep: string, arr: string): FareLegDeparture => ({
 
 const ride = (upcoming: FareLegDeparture[], minChangeS?: number): RideFixture => ({ line: 'KCI:BK', upcoming, minChangeS })
 
-// Depok → Manggarai (07.12 and later), then Manggarai → Bekasi.
+/** Depok to Manggarai (from 07.12), then to Bekasi. */
 const first = [train('a1', '07:12', '07:46'), train('a2', '07:20', '07:54'), train('a3', '07:28', '08:02'), train('a4', '07:36', '08:10')]
 const second = [train('b1', '07:52', '08:14'), train('b2', '08:00', '08:22'), train('b3', '08:10', '08:32')]
 const legs = otwJourney([ride(first), ride(second)])
@@ -27,7 +27,7 @@ describe('resolveTimedLegs', () => {
   })
 
   it('moves the later leg when an earlier pick lands after its train', () => {
-    // a2 arrives 07.54, so b1 (07.52) is gone and b2 takes over.
+    // a2 arrives 07.54, too late for b1 (07.52).
     const timed = resolveTimedLegs(legs, { [FIRST]: 'a2' })
     expect(timed.map(leg => leg.chosen.tripId)).toEqual(['a2', 'b2'])
   })
@@ -38,7 +38,7 @@ describe('resolveTimedLegs', () => {
   })
 
   it('drops trains that have left, and boards the next one', () => {
-    // 07.22: a1 and a2 both left more than the minute's grace ago.
+    // At 07.22, a1 and a2 are both gone.
     const timed = resolveTimedLegs(legs, {}, Date.parse(at('07:22')))
     expect(timed[0]!.options.map(option => option.departure.tripId)).toEqual(['a3', 'a4'])
     expect(timed.map(leg => leg.chosen.tripId)).toEqual(['a3', 'b3'])
@@ -49,11 +49,7 @@ describe('resolveTimedLegs', () => {
     expect(timed[0]!.chosen.tripId).toBe('a1')
   })
 
-  /*
-   * Behind Sudirman's level crossing the engine says how late the ride before
-   * may land, and that wins over the change allowance: b1 at 07.52 would make
-   * a 07.46 arrival plus a minute, but the crossing shuts for it at 07.49.
-   */
+  // Its cutoff beats the change allowance: b1 leaves 07.52, but the crossing closes at 07.49.
   describe('behind a level crossing', () => {
     const gated = [
       { ...train('b1', '07:52', '08:14'), connectBy: at('07:45') },
@@ -67,13 +63,13 @@ describe('resolveTimedLegs', () => {
     })
 
     it('connects from an arrival right at the cutoff', () => {
-      // a2 lands 07.54, one minute past b2's cutoff, so b3.
+      // a2 lands at 07.54, a minute after b2's cutoff.
       expect(resolveTimedLegs(behind, { [FIRST]: 'a2' }).map(leg => leg.chosen.tripId)).toEqual(['a2', 'b3'])
     })
 
     it('calls a change tight on the spare time before the cutoff', () => {
       const timed = resolveTimedLegs(behind, {})
-      // a1 lands 07.46, b2's cutoff 07.53: seven minutes spare, not tight.
+      // Seven minutes to spare, so not tight.
       expect(changeBetween(behind, timed, FIRST, SECOND)).toEqual({ gapS: 14 * 60, tight: false })
       const close = otwJourney([ride(first), ride([{ ...train('b2', '08:00', '08:22'), connectBy: at('07:47') }])])
       expect(changeBetween(close, resolveTimedLegs(close, {}), FIRST, SECOND)?.tight).toBe(true)
@@ -84,17 +80,14 @@ describe('resolveTimedLegs', () => {
     expect(resolveTimedLegs(legs, {}, Date.parse(at('07:40')))).toEqual([])
   })
 
-  /*
-   * The engine lists a later leg long enough to connect from the earlier leg's
-   * last train; the row shows the part around where the rider is.
-   */
+  // Start at the first train the rider can make.
   it('shows a later leg from the first train it makes, at most a chip row', () => {
     const many = [
       train('c1', '07:40', '08:00'), train('c2', '07:50', '08:10'), train('c3', '08:00', '08:20'),
       train('c4', '08:05', '08:25'), train('c5', '08:10', '08:30'), train('c6', '08:15', '08:35')
     ]
     const second = resolveTimedLegs(otwJourney([ride(first), ride(many)]), { [FIRST]: 'a2' })[1]!
-    // a2 lands 07.54: c1 and c2 are missed, c3 is the first it makes.
+    // a2 lands at 07.54, so c3 is the first.
     expect(second.options.map(option => option.departure.tripId)).toEqual(['c3', 'c4', 'c5', 'c6'])
   })
 
@@ -113,7 +106,7 @@ describe('resolveTimedLegs', () => {
   })
 
   it('ignores a pick that no longer connects', () => {
-    // b1 is picked but a3 arrives at 08.02, after it left.
+    // a3 arrives at 08.02, after b1 left.
     const timed = resolveTimedLegs(legs, { [FIRST]: 'a3', [SECOND]: 'b1' })
     expect(timed.map(leg => leg.chosen.tripId)).toEqual(['a3', 'b3'])
   })
@@ -124,7 +117,7 @@ describe('resolveTimedLegs', () => {
   })
 
   it('treats a change as at least a minute even with no walk leg', () => {
-    // a4 arrives 08.10, b3 leaves 08.10: a zero-second change is not a change.
+    // Zero seconds is not a change.
     const [firstLeg] = resolveTimedLegs(legs, {})
     expect(firstLeg!.options[3]!.gapToNextS).toBeNull()
     expect(firstLeg!.options[3]!.blocked).toBe('NO_ONWARD')
@@ -135,8 +128,7 @@ describe('resolveTimedLegs', () => {
   })
 
   it('re-times nothing when no train can finish the journey', () => {
-    // Only reachable from a body whose lists disagree with themselves; the
-    // caller then keeps the journey exactly as the API sent it.
+    // Only when the lists disagree. Then keep the API's journey.
     const late = otwJourney([ride([train('a1', '09:00', '09:30')]), ride([train('b1', '07:00', '07:20')])])
     expect(resolveTimedLegs(late, {})).toEqual([])
   })
@@ -145,16 +137,16 @@ describe('resolveTimedLegs', () => {
     const withAllowance = (minChangeS: number) => otwJourney([ride(first), ride(second, minChangeS)])
 
     it('makes or misses a train by it', () => {
-      // a1 lands 07.46 and b1 leaves 07.52: 360 s between.
+      // 07.46 to 07.52 is 360 s.
       expect(resolveTimedLegs(withAllowance(300), {})[1]!.chosen.tripId).toBe('b1')
       expect(resolveTimedLegs(withAllowance(400), {})[1]!.chosen.tripId).toBe('b2')
     })
 
     it('judges tight on the spare time beyond the allowance, not on the gap', () => {
       const [firstLeg] = resolveTimedLegs(withAllowance(300), {})
-      // a1 → b1 is a 360 s gap: only 60 s to spare, so tight.
+      // 60 s to spare, so tight.
       expect(firstLeg!.options[0]).toMatchObject({ gapToNextS: 360, tight: true })
-      // a3 → b3 is 480 s: 180 s to spare.
+      // 180 s to spare.
       expect(firstLeg!.options[2]).toMatchObject({ gapToNextS: 480, tight: false })
     })
 
@@ -170,7 +162,7 @@ describe('resolveTimedLegs', () => {
   })
 
   describe('a train nothing later connects from', () => {
-    // b's list ends at 08.10, so a4 (in 08.10) has no onward train.
+    // b ends at 08.10, so a4 has nothing after it.
     it('is offered but cannot be picked, and says why', () => {
       const [firstLeg] = resolveTimedLegs(legs, {})
       expect(firstLeg!.options.map(option => option.blocked)).toEqual([null, null, null, 'NO_ONWARD'])
@@ -182,7 +174,7 @@ describe('resolveTimedLegs', () => {
     })
 
     it('looks past the next leg to the ones after it', () => {
-      // c only runs early: b3 cannot finish, so neither can a3, which only connects to b3.
+      // b3 can't finish, so neither can a3.
       const third = [train('c1', '08:20', '08:30'), train('c2', '08:30', '08:40')]
       const timed = resolveTimedLegs(otwJourney([ride(first), ride(second), ride(third)]), {})
       expect(timed[1]!.options.map(option => option.blocked)).toEqual([null, null, 'NO_ONWARD'])
@@ -230,7 +222,7 @@ describe('retimeJourney', () => {
     expect(view.arrivalAt).toBe(at('08:22'))
   })
 
-  // Which way round depends on when the rider reaches the tracks.
+  // It depends on when the rider gets there.
   it('forgets how to cross Sudirman once any pick moves the clock', () => {
     for (const via of ['CROSSING', 'CONCOURSE'] as const) {
       const base = journeyOf([crossing(via)])

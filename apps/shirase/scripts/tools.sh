@@ -1,12 +1,9 @@
-# Sourced by the other scripts. Fetches the two pinned tool binaries into
-# .tools/ (gitignored) on first use and checks them against the release
-# digests, so a re-run never picks up a different build unnoticed.
+# For the other scripts: fetch two pinned tools into .tools/ and check their digests.
 #
 #   go-pmtiles        https://github.com/protomaps/go-pmtiles
 #   build_pbf_glyphs  https://github.com/stadiamaps/sdf_font_tools
 #
-# Linux x86_64 only, which is where this has been run. Elsewhere, install the
-# same versions by hand and put them in .tools/.
+# Linux x86_64 only. Elsewhere, put the same versions in .tools/ by hand.
 
 set -euo pipefail
 

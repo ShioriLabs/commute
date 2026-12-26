@@ -8,11 +8,7 @@ export interface OnwardLookup {
 
 const nextTrip = (tripNumber: string) => String(Number(tripNumber) + 1)
 
-/*
- * Full Racket trains change number at Kampung Bandan and run on as N+1. At the
- * stations listed in THROUGH_RUNNING.showAt, show where N+1 ends instead of the
- * number-change station, so the board says where the train actually goes.
- */
+/** At THROUGH_RUNNING.showAt stations, show where train N+1 ends instead of where the number changes. */
 export async function applyThroughRunning<T extends GroupingSchedule>(
   rows: T[],
   params: { operator: string, stationCode: string, nameIndex: StationNameIndex, onward: OnwardLookup }

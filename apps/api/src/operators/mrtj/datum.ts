@@ -1,16 +1,8 @@
 import { MRTJ_STATIONS_BY_SLUG } from '@commute/constants'
 import { DAY_MASK, DAY_MASK_WEEKEND, NewSchedule } from 'db/schemas/schedules'
 
-/*
- * Parsing helpers for the MRT Jakarta middleware "datum" feed
- * (https://beweb-dev.jakartamrt.co.id/middleware/api/datum), which replaced
- * the old jakartamrt.co.id/val/stasiuns JSON in 2026. The feed mixes station
- * rows with news/tender rows; station rows carry an object.schedule dict with
- * per-direction departure lists as "HH:MM:SS; HH:MM:SS; ..." strings.
- * "Start" fields are southbound (towards Lebak Bulus), "End" fields are
- * northbound (towards Bundaran HI); termini only carry the direction that
- * departs from them.
- */
+// Parse the MRT Jakarta "datum" feed. "Start" fields run south to Lebak Bulus, "End" fields north
+// to Bundaran HI.
 
 export interface MRTJDatumSchedule {
   start?: string
@@ -40,9 +32,7 @@ export function isStationRow(row: MRTJDatumRow): boolean {
   return typeof schedule === 'object' && schedule !== null && !Array.isArray(schedule)
 }
 
-// Names arrive as " Stasiun MRT Lebak Bulus Bank Syariah Indonesia" — stray
-// whitespace, an optional "Stasiun (MRT)" prefix, and a sponsor suffix that we
-// deliberately keep (it is the display name).
+/** Trim whitespace and the "Stasiun (MRT)" prefix. Keep the sponsor. */
 export function cleanDisplayName(raw: string): string {
   return raw
     .trim()
@@ -65,10 +55,7 @@ export function parseDepartureTimes(raw: string | undefined): string[] {
   return times
 }
 
-// boundFor uses the termini's sponsored display names so labels track sponsor
-// changes automatically. syncStations writes these exact strings to the
-// termini's formattedName, which is what resolveBoundForCode matches against —
-// resync stations before timetables after a sponsor change.
+/** The termini's sponsored names. After a sponsor change, sync stations before timetables. */
 export function resolveTerminusNames(stationRows: MRTJDatumRow[]): TerminusNames {
   const nameForCode = (code: string) => {
     const row = stationRows.find(row => MRTJ_STATIONS_BY_SLUG[row.slug]?.code === code)
@@ -81,15 +68,10 @@ export function resolveTerminusNames(stationRows: MRTJDatumRow[]): TerminusNames
   }
 }
 
-// South → north; the walk order trip synthesis follows. BHI (northbound) and
-// LBB (southbound) contribute no departures in their arriving direction, so
-// each direction's walk covers 12 departure boards.
+/** South to north. Arrivals at a terminus aren't listed. */
 const MRTJ_STATION_ORDER = ['LBB', 'FTM', 'CPR', 'HJN', 'BLA', 'BLM', 'SSM', 'SNY', 'IST', 'BNH', 'STB', 'DKA', 'BHI']
 
-// Matching constants for trip synthesis. Adjacent-station runtimes on the M
-// line are 1.5-4 minutes and headways are >= 5, so a learned nominal hop
-// runtime with a +/-75s window separates "same train, next station" from
-// "next train" cleanly.
+/** Wide enough to match a train at the next station, too narrow to reach the next train. */
 const HOP_MIN_SECONDS = 60
 const HOP_MAX_SECONDS = 420
 const HOP_FALLBACK_SECONDS = 180
@@ -105,14 +87,10 @@ function toSeconds(time: string): number {
   return (hour ?? 0) * 3600 + (minute ?? 0) * 60 + (second ?? 0)
 }
 
-// Greedy monotone alignment of one direction's departure boards into trips.
-// Walking station by station, each active trip (last departure t) matches the
-// next unmatched departure within [t + R - 75s, t + R + 75s], where R is the
-// median plausible hop runtime learned from the boards themselves. Departures
-// matching no active trip start a new trip (a train entering service
-// mid-line, e.g. the 05:00 Blok M northbound starter); active trips whose
-// window passes unmatched are terminated (short-workings, e.g. the last
-// northbound stabling at Blok M).
+/**
+ * Join one direction's boards into trips by the usual hop time. Unmatched departures start a trip;
+ * expired ones end it.
+ */
 function alignTrips(boards: { code: string, times: string[] }[]): SynthesizedTrip[] {
   const trips: SynthesizedTrip[] = []
   let active: SynthesizedTrip[] = []
@@ -167,24 +145,9 @@ function alignTrips(boards: { code: string, times: string[] }[]): SynthesizedTri
   return trips
 }
 
-/**
- * Correlates the per-station departure boards into network-wide trips and
- * numbers them KCI-style: northbound (towards Bundaran HI) even from
- * MRTJ-1000, southbound odd from MRTJ-1001, each direction ordered by origin
- * departure time (ties broken upstream-first, so the 05:00 Lebak Bulus
- * starter outranks the 05:00 Blok M one). Returned lookup is keyed
- * `${stationCode}:${direction}:${HH:MM:SS}`.
- *
- * Numbers are positional per feed snapshot: deterministic for identical feed
- * content (which keeps the 13 per-station sync calls consistent), but a feed
- * change that adds or removes early trips shifts later numbers — inherent to
- * synthesizing identity the feed doesn't carry.
- */
-/*
- * The two boards MRT Jakarta publishes. The feed names them `weekdays*` and
- * `weekends*` and offers nothing finer, so this is the whole day dimension the
- * operator gives us — a Saturday and a Sunday board are the same data.
- */
+// Number trips across the network: north even from MRTJ-1000, south odd from MRTJ-1001. Keyed
+// `${stationCode}:${direction}:${HH:MM:SS}`. Stable only for the same feed.
+/** The only day types the feed has. */
 export type MRTJDay = 'WEEKDAYS' | 'WEEKENDS'
 type MRTJDepartureField = 'weekdaysStart' | 'weekdaysEnd' | 'weekendsStart' | 'weekendsEnd'
 
@@ -230,18 +193,7 @@ export function synthesizeTripNumbers(
   return tripNumbers
 }
 
-/*
- * One station's board for one day type.
- *
- * The feed has always carried `weekendsStart`/`weekendsEnd` alongside the
- * weekday fields; until `schedules` gained a day column there was nowhere to
- * put a second board, so they were fetched and dropped. Now the caller runs
- * this once per day type.
- *
- * The day is part of the row id. Without it a weekday and a weekend departure
- * at the same minute in the same direction collide on the primary key, and the
- * second board would silently overwrite the first row by row.
- */
+/** One station's board for one day type. Keep the day in the row id, or the boards overwrite each other. */
 export function buildStationTimetable(
   row: MRTJDatumRow,
   stationId: string,
@@ -263,8 +215,7 @@ export function buildStationTimetable(
 
   for (const direction of directions) {
     for (const time of direction.times) {
-      // Weekday ids keep their historical shape so existing rows still match;
-      // only the weekend board carries the extra segment.
+      // Leave weekday ids unchanged, so existing rows match.
       const id = day === 'WEEKDAYS'
         ? `${stationId}-${time}-${direction.suffix}`
         : `${stationId}-WE-${time}-${direction.suffix}`

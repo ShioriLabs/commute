@@ -4,16 +4,12 @@ import StationRow, { RAIL_CENTER_PX, RAIL_WIDTH_PX } from './station-row'
 import { hasRailTransfer } from './summary'
 
 interface LoopSectionProps {
-  segment: LineDetailSegment // kind LOOP, joins/closes at the junction above
+  segment: LineDetailSegment // a LOOP, joined at the junction above
   operator: string
   color: string
 }
 
-// Fold the loop into two rails, JR-East style: the first half runs down the
-// left rail, the second half runs back UP the right rail (reversed), so
-// path-adjacent stations stay visually adjacent across the bottom U-bend.
-// Returns 1-based grid rows; row 1 on the right is left empty (plain rail
-// leading into the closure at the top).
+/** Fold the loop: down the left, back up the right. Returns 1-based rows; the right's first row is empty. */
 export function foldLoop(stations: LineDetailStation[]) {
   const leftCount = Math.ceil(stations.length / 2)
   const left = stations.slice(0, leftCount).map((station, i) => ({ station, row: i + 1 }))
@@ -25,27 +21,17 @@ export function foldLoop(stations: LineDetailStation[]) {
 }
 
 const RING_RADIUS_PX = 24
-const JUNCTION_CURVE_PX = 16 // matches the branch-ramp curve (rounded-bl-2xl)
-// The stroke rises to the junction node's centre, measured from the junction
-// row just above this section (its height depends on how the name wraps). The
-// junction row's rail is END-capped at the same point and the node is opaque,
-// so the div-rail → svg-stroke handoff is never visible (the two pixel-snap
-// differently).
+const JUNCTION_CURVE_PX = 16 // matches the branch pill's curve
+/** How far the stroke rises to the junction's node. Used until measured. */
 const FALLBACK_RISE_PX = 24
 
-// The whole ring is ONE svg path stroke (measured to the section's size):
-// down the left rail, around the bottom U-bend, up the right rail, across
-// the closure bar, then the quarter-turn peeling UP off the trunk rail
-// toward the JNG node (branch-ramp visual language). A single paint target
-// has no internal joints, so nothing can pixel-snap apart on fractional
-// zoom/DPR/viewport offsets — the only cross-element contact is the stroke
-// overlapping the trunk row's rail div along a straight blue-on-blue run.
+/** The ring as one stroke, so no joint can show. */
 function ringPath(w: number, h: number, rise: number) {
   const half = RAIL_WIDTH_PX / 2
-  const lx = RAIL_CENTER_PX // left rail centerline
-  const rx = w - RAIL_CENTER_PX // right rail centerline
-  const by = h - half // bottom U-bend centerline
-  const ty = half // closure bar centerline
+  const lx = RAIL_CENTER_PX // left rail
+  const rx = w - RAIL_CENTER_PX // right rail
+  const by = h - half // bottom bend
+  const ty = half // closing bar
   const r = RING_RADIUS_PX - half
   const jr = JUNCTION_CURVE_PX - half
   return [

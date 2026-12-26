@@ -15,9 +15,7 @@ export function meta() {
 
 declare const __APP_VERSION__: string
 
-// Taps on the version line needed to turn on the map's renderer
-// instrumentation. Stays silent for the first few so it can't be stumbled into
-// by an idle tap; the counter is component state, so leaving the page resets it.
+/** Taps on the version to unlock the map's debug tools. Silent at first; resets on leaving. */
 const UNLOCK_TAP_COUNT = 7
 const TAPS_BEFORE_HINT = 4
 
@@ -61,9 +59,7 @@ export default function AboutSettingsPage() {
           </p><br />
           <p>Suka sama Commute? <Link to="/settings/support" className="text-brand font-semibold">Dukung di sini</Link></p>
           <div className="block mt-8 font-mono text-slate-600">
-            {/* Deliberately styled as plain text — cursor-default so it doesn't
-              advertise itself, select-none so rapid taps don't raise the mobile
-              text-selection callout instead of registering. */}
+            {/* Plain text on purpose. select-none, so fast taps don't select it. */}
             <button type="button" onClick={handleVersionTap} className="text-left cursor-default select-none">
               @commute/web {__APP_VERSION__}
             </button><br />

@@ -1,28 +1,18 @@
 #!/usr/bin/env bash
-# MapLibre glyph PBFs for PT Sans and PT Sans Narrow, the typefaces JakLingko's
-# guideline sets for wayfinding. Replaces Protomaps' default Noto Sans.
+# Build MapLibre glyphs for PT Sans and PT Sans Narrow, into data/fonts/<Font Name>/.
 #
 #   pnpm --filter @commute/shirase build:glyphs
 #
-# Output: data/fonts/<Font Name>/<start>-<end>.pbf, one folder per font. The
-# tool names folders after the TTF file (PT_Sans-Web-Regular), so they are
-# renamed to the stack names below, which the map style must use verbatim, one
-# font per text-font stack. All 256 ranges are kept, empty ones included, so a
-# label with characters PT Sans lacks gets an empty range, not a 404.
-#
-# Both families are SIL Open Font License 1.1 (ParaType), taken from the
-# google/fonts repository; the licence travels with them into data/fonts-src.
-#
-# PT Sans covers Latin, Latin Extended and Cyrillic: every Indonesian name.
-# Labels in other scripts would render as nothing, which is why the style
-# labels with name:id / name:latin instead of raw `name`.
+# The map style must use the stack names below exactly. Empty ranges are kept, or they are 404s.
+# Latin and Cyrillic only, so label with name:id or name:latin. SIL OFL 1.1; the licence is in
+# data/fonts-src.
 
 source "$(dirname "${BASH_SOURCE[0]}")/tools.sh"
 
-# Pinned to a google/fonts commit so a re-run builds the same glyphs.
+# Pinned, so a re-run gives the same glyphs.
 FONTS_REF="29b4ec6df2522a8aee279414b78a07910b065874"
 BASE="https://raw.githubusercontent.com/google/fonts/$FONTS_REF/ofl"
-# google/fonts path -> font stack name.
+# google/fonts path to stack name.
 declare -A FONTS=(
   ["ptsans/PT_Sans-Web-Regular.ttf"]="PT Sans Regular"
   ["ptsans/PT_Sans-Web-Bold.ttf"]="PT Sans Bold"

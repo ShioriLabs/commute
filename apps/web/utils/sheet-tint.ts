@@ -1,24 +1,10 @@
 import { getTintFromColor } from './colors'
 
-/*
- * The map's bottom sheet behind a floating header, tinted like Transit's: the
- * same flat pastel the line cards use (getTintFromColor), not the scrim's
- * OKLCH fields. A card-like surface wants the card's colour language.
- *
- * - One line: its pastel.
- * - Several: their pastels left to right in roundel order. Pastels sit close
- *   to white, so a plain sRGB blend between them stays clean.
- *
- * A wash of the ground over the top half lightens it, so the sheet deepens toward its
- * foot. The transparent fade at its very top, where the map runs into it, is
- * the layer's mask, not part of this. Thin on dark, or that fade runs through grey. Null without colours: the sheet stays
- * plain.
- */
+// The map's bottom sheet in its lines' pastels, left to right, fading towards the top. Null without colours.
 
-// Line cards sit at 0.065; the sheet under them a step deeper, so the cards
-// read as lighter surfaces on it.
+/** Deeper than the cards' 0.065, so they stand out. */
 const SHEET_TINT = 0.16
-// Extra on dark, where the same share of a colour reads as grey.
+/** On dark the same share looks grey. */
 const DARK_EXTRA = 0.1
 
 export function sheetBackground(hexes: readonly string[]): string | null {

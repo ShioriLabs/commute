@@ -3,27 +3,13 @@ import * as path from 'node:path'
 import { LINES } from './lines'
 import { DAY_MASK_ALL } from 'db/schemas/schedules'
 
-/*
- * Batch CSV -> SQL generator for the Kalayang Bandara timetables (source: the
- * FDTJ artwork prepared for InJourney Airports, `skytrain/`, dated 19 Feb 25 —
- * there is no public API for this service). Reads every
- * `<STATION>_<LINE>_<DEST>.csv` in ./timetables (one departure per line, H:MM or
- * HH:MM) and overwrites the committed `apcgk_<STATION>_<LINE>_<DEST>_timetable.sql`
- * files in db/scripts, so `git diff` is the transcription review. See
- * ./timetables/README.md for the workflow and the two known poster errors.
- *
- * Deliberately has NO day slot in its filename grammar, unlike the LRT
- * Jabodebek generator beside it. The airport people-mover publishes one
- * timetable — the source artwork carries no weekday/weekend distinction at all
- * — so every departure is stamped as running every day. A day slot here would
- * be ceremony around a distinction the operator does not make; add one if and
- * when InJourney publishes a second board.
- */
+// Generate the Kalayang timetables from ./timetables/`<STATION>_<LINE>_<DEST>.csv` into db/scripts.
+// No day slot: the airport publishes one board for every day. See ./timetables/README.md.
 
 const INPUT_DIR = path.join(__dirname, 'timetables')
 const OUTPUT_DIR = path.resolve(__dirname, '../../db/scripts')
 
-// boundFor uses the terminus's display name (stations.formattedName).
+/** The terminus's display name. */
 export const DEST_BOUND_FOR: Record<string, string> = {
   T1: 'Terminal 1',
   T3: 'Terminal 3'
@@ -31,11 +17,7 @@ export const DEST_BOUND_FOR: Record<string, string> = {
 
 const LINE_CODES = new Set<string>(LINES.map(line => line.lineCode))
 
-/*
- * Trip-number series per direction. Mirrors the LRTJBDB convention: one series
- * per direction so the two never collide at the stations both pass through.
- * Towards T3 (airport-terminals-bound) takes the even 100s, towards T1 the odd.
- */
+/** Trip numbers per direction: even hundreds towards T3, odd towards T1. */
 export const TRIP_NUMBER_BASE: Record<string, number> = {
   KLB_T3: 100,
   KLB_T1: 101
@@ -70,10 +52,7 @@ export function parseTimetableFilename(basename: string): TimetableFileKey | { e
   return { station, line, dest }
 }
 
-/*
- * Zero-padding is load-bearing, not cosmetic: timetables sort lexically on
- * estimatedDeparture, so an unpadded '6:18:00' sorts after the 11pm departures.
- */
+/** Always zero-pad: timetables sort as text. */
 export function normalizeTime(raw: string): string | null {
   const match = raw.trim().match(/^([01]?\d|2[0-3]):([0-5]\d)$/)
   if (!match?.[1] || !match[2]) return null
@@ -94,11 +73,7 @@ export function buildTimetableSQL(station: string, line: string, dest: string, t
       + ` '${esc(boundFor)}', '${esc(line)}', ${DAY_MASK_ALL}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`
   })
 
-  /*
-   * The delete makes re-applying a file safe on an already-loaded station.
-   * Scoped by id pattern (station + line + direction) so the opposite
-   * direction's rows at the same station survive.
-   */
+  // Clear this file's own rows first, leaving the other direction alone.
   const clearStatement = `DELETE FROM schedules WHERE id LIKE '${esc(stationId)}-${esc(line)}-%-${esc(dest)}';\n`
   const insertStatement = 'INSERT INTO schedules (id, stationId, tripNumber, estimatedDeparture, estimatedArrival, boundFor, lineCode, dayMask, createdAt, updatedAt) VALUES\n'
   const switchTimetableSynced = `UPDATE stations SET timetableSynced = 1 WHERE id = '${esc(stationId)}';\n`
@@ -160,14 +135,7 @@ function main(): void {
     parsedFiles.push({ key, times })
   }
 
-  /*
-   * Trip numbers are assigned by CSV line index, which identifies the same
-   * vehicle across stations only if every trip serves every station. The
-   * Kalayang runs a single 13-minute cadence end to end, so that holds — but
-   * assert it rather than assume: a count mismatch within a direction means a
-   * short working or a transcription slip, and misaligned numbers would claim
-   * two different trains are the same one.
-   */
+  // Trip numbers follow the CSV line, so every station must list the same number of trips.
   const countsByDirection = new Map<string, Set<number>>()
   for (const { key, times } of parsedFiles) {
     const direction = `${key.line}_${key.dest}`

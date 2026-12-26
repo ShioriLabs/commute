@@ -1,7 +1,7 @@
 import { lineDirectionsAt, type LineDirection } from '@commute/constants'
 import { joinNames, splitSponsor } from '../../utils/labels'
 
-// Shared with functions/_middleware.ts: no `~/` or `utils/` imports here.
+// Shared with functions/_middleware.ts, so never use `~/` or `utils/` imports.
 
 interface Destination {
   boundFor: string
@@ -15,9 +15,9 @@ interface Group {
 }
 
 export interface StationDirection {
-  // The curated name in full, the same for every group in the direction.
+  /** The full name, the same for the whole direction. */
   key: string
-  // The curated name, minus the places not served from here.
+  /** Without places not served from here. */
   name: string
   showWithinMinutes?: number
 }
@@ -41,10 +41,8 @@ function matchDirection(group: Group, { boundFor, via }: Destination, directions
 }
 
 /**
- * Puts a curated direction on every destination. A group runs one way, so it
- * follows the direction most of its trips match: by terminus alone, Bojonggede's
- * northbound Depok short runs would file under "Bogor & Nambo". Pass the whole
- * day's schedules, names are trimmed to what `groups` serve.
+ * Give every destination a direction, by most of its group's trips, since a terminus alone
+ * misleads. Pass the whole day.
  */
 export function assignDirections<G extends Group>(groups: G[], directions: LineDirection[]): Directed<G>[] {
   const assigned = groups.map((group) => {
@@ -54,7 +52,7 @@ export function assignDirections<G extends Group>(groups: G[], directions: LineD
       if (match) trips.set(match, (trips.get(match) ?? 0) + group.destinations[i].schedules.length)
     })
     const main = [...trips].sort((a, b) => b[1] - a[1])[0]?.[0]
-    // Occasional services keep a row of their own.
+    // Rare services keep their own row.
     return matches.map(match => match?.showWithinMinutes !== undefined ? match : main)
   })
 
@@ -83,10 +81,10 @@ export function assignDirections<G extends Group>(groups: G[], directions: LineD
   }))
 }
 
-// Below this many trips a day, a direction doesn't get to lead the list.
+/** A direction needs this many trips to lead. */
 const REGULAR_TRIPS = 10
 
-/** Where trains from a station go: the main destination of each direction, then the rest. */
+/** The main destination of each direction, then the rest. */
 export function timetableDestinations(timetable: DirectionTimetable[], stationCode: string): string[] {
   const found = new Map<string, { trips: number, leads: boolean }>()
 

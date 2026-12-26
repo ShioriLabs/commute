@@ -1,34 +1,8 @@
 import * as fs from 'node:fs'
 
-/*
- * Backfill `shape_dist_traveled` into the current GTFS feed from the previous one.
- *
- * Why this exists: the 2026-07-24 TransJakarta export ships `stop_times.txt` with
- * `shape_dist_traveled` EMPTY on all 26,427 rows. The 2026-06-29 export had it on
- * 100% of rows. That column is the only source of true along-the-route distance
- * we have — `generateEdgesSQL.ts` uses it (as `cumM`) when both ends of an
- * adjacency carry it, and falls back to straight-line haversine when they do not.
- *
- * Losing it is not cosmetic. Buses follow roads; haversine cuts through blocks.
- * Regenerating straight off the July feed moved 330 edges shorter, several by
- * more than 70% (corridor 11 Kampung Melayu: 3226m -> 883m), which would price
- * those legs far below what a rider actually travels.
- *
- * The graft is keyed on (trip_id, stop_sequence, stop_id): a distance is copied
- * only when the exact same stop sits at the exact same position of the exact same
- * trip in both feeds. A trip that was rerouted therefore matches nothing and
- * correctly keeps no distance rather than inheriting a stale one — corridors 1 and
- * 6A, the two genuinely rerouted lines, are exactly the 80 unmatched BRT rows.
- *
- * Coverage on the current pair of feeds: 97.8% of BRT-corridor rows, 91.2% overall
- * (the remainder is mostly Mikrotrans/feeder routes that have no topology anyway).
- *
- * DELETE THIS SCRIPT once an upstream export ships the column again. It is a
- * bridge over one bad feed, not a permanent part of the pipeline.
- *
- * Run before the topology/edge generators:
- *   pnpm --filter api graft:shape-dist
- */
+// Copy `shape_dist_traveled` from the previous GTFS feed, since the 2026-07-24 one ships it empty.
+// Run `pnpm --filter api graft:shape-dist` before the topology and edge generators. Delete once the
+// feed has it again.
 
 const FEED = `${__dirname}/file_gtfs/stop_times.txt`
 const PREV = `${__dirname}/file_gtfs.prev/stop_times.txt`
@@ -69,7 +43,7 @@ const fIdx = {
 }
 if (Object.values(fIdx).some(i => i < 0)) throw new Error('current feed is missing an expected column')
 
-// Already populated? Then the upstream export is fixed and this script is obsolete.
+/** The export is fixed; this script is obsolete. */
 const alreadyFilled = feed.rows.filter(r => (r[fIdx.dist] ?? '').trim() !== '').length
 if (alreadyFilled > 0) {
   console.log(`shape_dist_traveled already populated on ${alreadyFilled} rows — leaving the feed untouched.`)

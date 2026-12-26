@@ -9,12 +9,9 @@ interface LineStripProps {
   detail: LineDetail
 }
 
-// NOTE: holds per-line view state (active branch) — mount with
-// key={operator+lineCode} so navigating between lines resets it.
+/** Keeps the active branch, so mount with key={operator+lineCode}. */
 export default function LineStrip({ detail }: LineStripProps) {
-  // Which tail (branch after the junction) is rendered inline as the
-  // mainline. Default 0 = the CONTINUATION (e.g. Bogor); tapping a ramp pill
-  // swaps that branch in (JR-East N'EX behavior).
+  // The branch shown inline. 0 is the main one.
   const [activeTailIndex, setActiveTailIndex] = useState(0)
 
   const color = detail.line.colorCode
@@ -24,14 +21,11 @@ export default function LineStrip({ detail }: LineStripProps) {
   const loop = detail.segments.find(s => s.kind === 'LOOP')
   if (!trunk || trunk.stations.length === 0) return null
 
-  // Lollipop (Cikarang): the trunk is the stick, whose last station is the
-  // junction the loop hangs off.
+  // Cikarang: the trunk's last station is where the loop starts.
   if (loop) {
     const stick = trunk.stations
     return (
-      // `isolate`: the strip's internal z-indexes (nodes, badges over the
-      // stretched row links) stay contained so they never paint above the
-      // page's sticky header.
+      // `isolate`, or the nodes paint over the sticky header.
       <div className="max-w-md mx-auto w-full isolate">
         {stick.map((station, i) => (
           <StationRow
@@ -44,10 +38,7 @@ export default function LineStrip({ detail }: LineStripProps) {
               : i === stick.length - 1
                 ? 'JUNCTION'
                 : hasRailTransfer(station) ? 'INTERCHANGE' : 'REGULAR'}
-            // END-cap the junction row: the loop's svg stroke takes over at
-            // the node's center, and the handoff hides behind the opaque
-            // junction node (div rails and svg strokes pixel-snap
-            // differently, so they must never both be visible).
+            // End the rail at the node; the loop's stroke takes over behind it.
             railCap={i === 0 ? 'START' : i === stick.length - 1 ? 'END' : undefined}
           />
         ))}
@@ -56,13 +47,9 @@ export default function LineStrip({ detail }: LineStripProps) {
     )
   }
 
-  // Linear line. Tails = branches hanging off the trunk's end (Bogor's
-  // continuation toward Bogor + the Nambo ramp). Exactly one renders inline
-  // as the mainline; the others peel off as tappable ramp pills that swap
-  // the view.
+  // One tail inline, the rest as pills.
   const trunkEndCode = trunk.stations[trunk.stations.length - 1].code
-  // Stops already on the trunk are left out of a tail: a TJ corridor's return
-  // trip can pass a trunk halte again, which isn't a branch to show.
+  /** Leave out trunk stops; a TJ return trip can pass one again. */
   const onTrunk = new Set(trunk.stations.map(s => s.id))
   const tails = detail.segments
     .filter(s => (s.kind === 'CONTINUATION' || s.kind === 'RAMP') && s.joinsAtCode === trunkEndCode)
@@ -80,10 +67,10 @@ export default function LineStrip({ detail }: LineStripProps) {
   }
 
   return (
-    // `isolate`: see the loop branch above.
+    // `isolate`, as above.
     <div className="max-w-md mx-auto w-full isolate">
       {main.map((station, i) => (
-        // Position too: a corridor can pass the same halte twice.
+        // A corridor can pass a halte twice.
         <Fragment key={`${station.id}-${i}`}>
           <StationRow
             station={station}

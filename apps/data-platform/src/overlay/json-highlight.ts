@@ -1,7 +1,7 @@
-// JSON syntax highlighting for the page's code panels.
+/** Colour JSON for the code panels. */
 import { escapeHTML } from './html'
 
-/** One flat object rendered on a single line: `{ "type": "TOILET" }`. */
+/** One object on one line: `{ "type": "TOILET" }`. */
 function inlineObject(
   obj: Record<string, unknown>,
   punct: (s: string) => string
@@ -14,9 +14,7 @@ function inlineObject(
   return punct('{') + ' ' + body + ' ' + punct('}')
 }
 
-// Syntax-colours a JSON value with the span classes the page's code panels use.
-// Used by overlay/api-panel.ts, which renders this anchored to the map (and
-// docked into the page below the md: breakpoint).
+/** Colour a JSON value. Used by overlay/api-panel.ts. */
 export function highlightJSON(value: unknown, indent = 0): string {
   const pad = '  '.repeat(indent)
   const padIn = '  '.repeat(indent + 1)
@@ -31,20 +29,14 @@ export function highlightJSON(value: unknown, indent = 0): string {
 
   if (Array.isArray(value)) {
     if (value.length === 0) return punct('[]')
-    // Short scalar arrays stay on one line. Height is scarce in the anchored
-    // panel, and ["BK", "CB"] says as much across four lines as it does across
-    // one.
+    /** Keep short arrays on one line. */
     const scalar = value.every(v => v === null || typeof v !== 'object')
     if (scalar && value.length <= 4) {
       return punct('[') + ' '
         + value.map(v => highlightJSON(v, indent)).join(punct(',') + ' ')
         + ' ' + punct(']')
     }
-    // Arrays of SMALL objects fold one-object-per-line instead of exploding each
-    // across a brace pair. `amenities` and `lines` are the whole reason the
-    // anchored panel ran past the viewport: seven amenities cost 3 lines each
-    // fully expanded. Still exactly the shape the API returns — same keys, same
-    // nesting, just not one key per row.
+    /** One small object per line, to save height. */
     const smallObjects = value.every(
       v => v !== null && typeof v === 'object' && !Array.isArray(v)
         && Object.keys(v as object).length <= 3

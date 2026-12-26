@@ -35,11 +35,7 @@ interface Props {
   onClose: () => void
 }
 
-/*
- * The station page on desktop: the station and what doesn't change (transfers,
- * exits, facilities) in the panel, the live board in two columns beside it.
- * Phones, the map's cards and phone hubs stack the same parts in StationContent.
- */
+/** The desktop station page: details in the panel, departures beside it. The rest use StationContent. */
 export default function StationPanes({ operator, code, header, lines, onClose }: Props) {
   const data = useStationData(operator, code)
   const density = useStationDensity(operator, code)
@@ -55,7 +51,7 @@ export default function StationPanes({ operator, code, header, lines, onClose }:
       lead={!header.isLoading && <StationRoundels lines={lines} operator={operator} size="MD" />}
       panel={(
         <>
-          {/* The phone header's stack: roundels (on the chevron's line), name, crowding. */}
+          {/* Like the phone's header. */}
           <div className="flex flex-col gap-2 pb-5">
             {header.isLoading
               ? <PageTitleSkeleton lines={1} />
@@ -81,7 +77,7 @@ export default function StationPanes({ operator, code, header, lines, onClose }:
   )
 }
 
-/** The panel under the title: actions, transfers, exits, facilities, the report link. */
+/** Everything under the title. */
 export function StationInfo({ operator, code, data }: { operator: string, code: string, data: StationData }) {
   const { station, transfers, exits, unserved } = data
   const report = <ReportIssueLink page={`/stations/${operator}/${code}`} />
@@ -102,7 +98,7 @@ export function StationInfo({ operator, code, data }: { operator: string, code: 
   )
 }
 
-/** OTW, Jadwal and the pin; nothing where there is no board to act on. */
+/** Nothing without a board. */
 export function PaneActions({ operator, code, data, className }: { operator: string, code: string, data: StationData, className?: string }) {
   const { station, timetable, usesHeadway, unserved } = data
   if (unserved) return null
@@ -115,11 +111,11 @@ export function PaneActions({ operator, code, data, className }: { operator: str
   )
 }
 
-/** The panel's details laid under a board instead, two across, headed like its sections. */
+/** The details below a board, two across. */
 export function StationDetails({ data }: { data: StationData }) {
   const { station, transfers, exits, unserved } = data
   if (unserved || station.isLoading) return null
-  // Bottom padding tops the grid's 16px gap up to the page's section spacing.
+  // With the grid's gap, equals the page's spacing.
   const cell = 'pb-4 *:mt-0'
   return (
     <Masonry columns={2} gap={16} className="mt-8" aria-label="Info stasiun">
@@ -131,7 +127,7 @@ export function StationDetails({ data }: { data: StationData }) {
   )
 }
 
-/** The live half: departures (or a halte's frequencies), then the last trains. */
+/** Departures or frequencies, then the last trains. */
 export function StationBoard({ operator, code, data }: { operator: string, code: string, data: StationData }) {
   const { unserved, retired, station, timetable, orderedLines, nextDayLine, headway, usesHeadway, isBekasiTimur } = data
   const networkStatus = useNetworkStatus()

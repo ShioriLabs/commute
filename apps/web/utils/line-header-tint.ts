@@ -2,8 +2,7 @@ import type { CSSProperties } from 'react'
 import { getTintFromColor } from './colors'
 import { lineStroke } from './oklch'
 
-// A line surface's header band: the line-card recipe (pale tint, line-colour
-// top rule), so a line reads as that line before anything is read.
+/** A pale tint with the line's colour on top. */
 export function lineHeaderTint(color: string): CSSProperties {
   return {
     backgroundColor: getTintFromColor(color, 0.065),

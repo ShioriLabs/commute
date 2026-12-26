@@ -2,11 +2,7 @@ import { PersonSimpleRunIcon, PersonSimpleWalkIcon } from '@phosphor-icons/react
 import clsx from 'clsx'
 import type { WalkingPreference } from 'utils/fare-criteria'
 
-/*
- * Speed lines trailing the figure, three at the top tier down to none at the
- * bottom. Lifted from JR East's 歩く速度 sheet, where the count is what tells
- * four near-identical walkers apart at a glance.
- */
+/** Lines trailing the walker, so four similar figures differ. */
 const SPEED_LINES: Record<WalkingPreference, number> = {
   BRISK: 3,
   AVERAGE: 2,
@@ -14,12 +10,7 @@ const SPEED_LINES: Record<WalkingPreference, number> = {
   SLOWEST: 0
 }
 
-/*
- * Lines on the left because Phosphor's walker faces right, so they trail
- * behind. In a list the line slot is always reserved, even empty, so the
- * figures stand in one column; alone in a chip an empty slot would read as
- * stray padding, so it collapses.
- */
+/** The walker faces right, so lines go left. `reserve` the space in a list; collapse it in a chip. */
 export default function WalkingIcon({ level, className, reserve = true }: {
   level: WalkingPreference
   className?: string

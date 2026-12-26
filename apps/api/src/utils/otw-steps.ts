@@ -5,15 +5,11 @@ import { lineCodeOf } from 'utils/ids'
 import { toRouteLegs } from 'utils/journey-times'
 import { notedLegs, type CorridorWalk, type NotedRideLeg, type NotedWalkLeg } from 'utils/journey-notes'
 
-/*
- * A timed journey as the ordered steps a rider takes. See docs/trip-events.md.
- *
- * Runs after retimeTrips, because that can split a ride, change its line and
- * reorder the answer. Needs legs assembled with `notes` (journey-notes.ts).
- */
+// Turn a timed journey into the steps a rider takes. Run after retimeTrips, on legs assembled with
+// `notes`. See docs/trip-events.md.
 
 export interface OtwOptions {
-  /** The station whose gates the rider is already past, or null when they still have to tap in. */
+  /** The station the rider is already inside, or null. */
   insideOf: FareResultStation | null
   walking?: WalkingPreference
 }
@@ -24,7 +20,7 @@ const operatorOf = (station: FareResultStation) => station.id.slice(0, station.i
 
 const secondsBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 1000)
 
-/** `total` seconds shared out by distance; the parts always add up to it exactly. */
+/** Share `total` seconds by distance. The parts add up exactly. */
 function shareByDistance(total: number, distances: readonly number[]): number[] {
   const sum = distances.reduce((a, b) => a + b, 0)
   let walked = 0
@@ -45,7 +41,7 @@ export function toOtwJourney(journey: FareJourney, { insideOf, walking }: OtwOpt
   const byBoard: OtwDepartures['byBoard'] = []
   const hasRide = legs.some(leg => leg.type === 'RIDE')
 
-  // `name` differs from the type where a step can come and go with `inside`, so the others keep their ids.
+  /** Give steps that depend on `inside` their own `name`, so other ids stay put. */
   const push = (legIndex: number, step: WithoutId<OtwStep>, name: string = step.type.toLowerCase()): string => {
     const base = `l${legIndex}.${name}`
     let id = base
@@ -54,7 +50,7 @@ export function toOtwJourney(journey: FareJourney, { insideOf, walking }: OtwOpt
     return id
   }
 
-  // The gates the rider is behind, when they are behind any. A replan's rider tapped in before this answer.
+  // The gates the rider is behind, if any.
   let paidAt: OtwTap | null = null
   const tapIn = (station: FareResultStation, segment?: number): OtwTap =>
     (paidAt = { direction: 'IN', operator: operatorOf(station), ...(segment === undefined ? {} : { segment }) })
@@ -67,7 +63,7 @@ export function toOtwJourney(journey: FareJourney, { insideOf, walking }: OtwOpt
 
   if (insideOf && legs[0]) {
     tapIn(insideOf)
-    // The journey may start at another operator's stop in the same place (TJ at LRT Rasuna Said), behind other gates.
+    // The journey may start at another operator's gates in the same place.
     if (operatorOf(insideOf) !== operatorOf(legs[0].from)) {
       push(0, { type: 'EXIT', station: insideOf, ...tapOut() }, 'leave')
     }
@@ -80,7 +76,7 @@ export function toOtwJourney(journey: FareJourney, { insideOf, walking }: OtwOpt
   const addWalk = (leg: NotedWalkLeg, index: number) => {
     const next = legs[index + 1]
     const isLast = next === undefined
-    // A bridge inside the paid area only stays free of taps between rides, or at an end the rider taps at.
+    // A bridge in the paid area is free only between rides, or at an end the rider taps at.
     const bridge = hasRide && leg.noTap === true && legs[index - 1]?.type !== 'TRANSFER' && next?.type !== 'TRANSFER'
     const nextSegment = next?.type === 'RIDE' ? next.segment : undefined
     const gatedId = leg.corridor?.gatedStationId
@@ -89,7 +85,7 @@ export function toOtwJourney(journey: FareJourney, { insideOf, walking }: OtwOpt
     const walks: CorridorWalk[] = leg.corridor?.walks ?? [leg]
     const durations = shareByDistance(walkSecondsOf(index), walks.map(walk => walk.distanceM))
 
-    // Nothing was ridden into the origin, so its way in is only a step when the rider taps there.
+    // Show the way in only when the rider taps there.
     if (index === 0 && !paidAt && (bridge || walks[0]!.from.id === gatedId)) {
       push(index, { type: 'ENTER', station: leg.from, tap: tapIn(leg.from, bridge ? nextSegment : undefined) }, 'origin')
     }
@@ -113,7 +109,7 @@ export function toOtwJourney(journey: FareJourney, { insideOf, walking }: OtwOpt
       else if (i === walks.length - 1 && next?.type === 'RIDE') push(index, { ...enter, tap: tapIn(walk.to, nextSegment) })
     })
 
-    // The walk itself ends the trip, unless it ended behind gates.
+    // The walk ends the trip, unless it ends behind gates.
     if (isLast && paidAt) {
       push(index, { type: 'EXIT', station: leg.to, ...tapOut(leg.to.id === gatedId ? { surcharge } : {}) })
     }
@@ -128,7 +124,7 @@ export function toOtwJourney(journey: FareJourney, { insideOf, walking }: OtwOpt
     } else if (index === 0 && !paidAt) {
       push(index, { type: 'ENTER', station: leg.from, tap: tapIn(leg.from, leg.segment) })
     } else if (paidAt) {
-      // Tapped in before this answer (`inside`): the first ride names the segment.
+      // Already tapped in, so the first ride names the segment.
       paidAt = { ...paidAt, ...(leg.segment === undefined ? {} : { segment: leg.segment }) }
     }
 
@@ -136,7 +132,7 @@ export function toOtwJourney(journey: FareJourney, { insideOf, walking }: OtwOpt
       push(index, { type: 'WALK', from: leg.from, to: leg.from, durationS: leg.crossingWalkS, via: leg.crossingVia })
     }
 
-    // Untimed rides have no train to tell the platform by, so only the lines can say it.
+    // Untimed rides can only tell platforms by line.
     const stationWalk = leg.departureAt === undefined && previous?.type === 'RIDE'
       ? untimedStationWalk(leg.from.id, lineCodeOf(previous.line), lineCodeOf(leg.line), walking)
       : leg.stationWalk
@@ -188,7 +184,7 @@ export function toOtwJourney(journey: FareJourney, { insideOf, walking }: OtwOpt
     const { continuesAs } = leg
     const stayAt = continuesAs ? leg.stops.findIndex(stop => stop.id === continuesAs.station.id) : -1
     if (continuesAs && stayAt > 0 && stayAt < lastStop) {
-      // No per-hop distances here, so shared out by stops, as splitWireLegs does.
+      // Split by stops, as splitWireLegs does.
       const firstM = Math.round(leg.distanceM * stayAt / lastStop)
       addRun(0, stayAt, firstM)
       push(index, { type: 'STAY', station: continuesAs.station, continuesAs: { tripId: continuesAs.tripId, headsign: leg.headsign } })

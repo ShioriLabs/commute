@@ -1,28 +1,13 @@
 import type { ColumnType, Insertable, Selectable, Updateable } from 'kysely'
 
-/*
- * A transit hub: a named grouping of multiple physically-distinct stations that
- * form one interchange complex (e.g. Dukuh Atas = Sudirman + Dukuh Atas BNI +
- * Dukuh Atas LRT + BNI City). Membership lives in `hubStations`; the grouping is
- * layered on the transfer graph, not a new kind of station. See
- * docs/transit-hubs.md.
- */
-/*
- * `hub` — several distinct, differently-named stations under one complex; the
- *   grouping carries information (Dukuh Atas: which member did you mean?).
- * `integrated` — one place to a rider, split across operators only in the data
- *   (Juanda KRL + Juanda BRT); the hub name alone is enough.
- * `directional` — one halte split by direction of travel within one operator
- *   (TransJakarta "Kali Grogol Arah Utara" / "Arah Selatan"). One place to a
- *   rider like `integrated`, but crossing to the other side needs a tap-out, so
- *   it must not be labelled as an integrated station. Generated, not curated:
- *   db/scripts/generateDirectionalHubsSQL.ts.
- * Whether members are joined by a covered walkway is a separate, per-edge
- * property — see the note in 0014_add_hub_kind.sql.
+// A named group of stations forming one interchange. See docs/transit-hubs.md.
+/**
+ * `hub`: several stations in one complex. `integrated`: one place to a rider. `directional`: one
+ * halte split by direction, where crossing needs a tap-out.
  */
 export type HubKind = 'hub' | 'integrated' | 'directional'
 
-/** Kinds whose members are one place to a rider (utils/places.ts). */
+/** Kinds that are one place to a rider. See utils/places.ts. */
 export const PLACE_HUB_KINDS: readonly HubKind[] = ['integrated', 'directional']
 
 export interface HubSchema {
@@ -43,9 +28,7 @@ export type Hub = Selectable<HubSchema>
 export type NewHub = Insertable<HubSchema>
 export type UpdatingHub = Updateable<HubSchema>
 
-/*
- * Membership of a station in a hub. `position` orders members in the hub view.
- */
+/** A station's place in a hub, ordered by `position`. */
 export interface HubStationSchema {
   id: string // `${hubId}:${stationId}`
   hubId: string

@@ -1,5 +1,4 @@
-// OG card, 1200x630: the background and the 'Commute' wordmark. render.ts fills
-// __CONTENT__ and __LOGO_Y__.
+/** OG card, 1200x630. render.ts fills __CONTENT__ and __LOGO_Y__. */
 
 export const CARD_TEMPLATE = `<svg width="1200" height="630" viewBox="0 0 1200 630" fill="none" xmlns="http://www.w3.org/2000/svg">
 <rect width="1200" height="630" fill="#FFE3E8"/>

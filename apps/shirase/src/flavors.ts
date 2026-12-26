@@ -1,76 +1,44 @@
 import { namedFlavor, type Flavor } from '@protomaps/basemaps'
 
-/*
- * Light and dark, drawn the way Apple Maps draws Jakarta. Colours are sampled
- * from Apple Maps screenshots (whole city, and Bundaran HI up close, in both
- * modes; 2026-11-15):
- *
- *            ground   water    parks             far roads / highways    close-up roads / kerb / toll
- *   light    #f5f1ea  #8ddbf6  #d5efbd #c0e99f   #e0e3e6 / #c3c6cb       #e0e3e6 / #b5b7b9 / #b3b5b9
- *   dark     #314256  #1c347a  #005e5c (teal)    #7d8fa7 / #8296b7       #2e343f / -       / #1c2631
- * (cities, Bundaran HI, Semanggi and Monas.) Parks are one flat green
- * (#bfe89d light, #005d5b dark). Dark ground is #314256 across the city and
- * #374d64 up close (earthNear). Minor streets are fainter than
- * arterials from afar (white in light, #5d6d82 in dark).
- *
- * Highways stay in the streets' colour family, never yellow: a step
- * stronger as lines across the city, a step darker as surfaces up close. In dark, roads are LIGHTER than the ground as lines across the
- * city and DARKER than it as surfaces up close, so a road's colour cannot be
- * one value: each palette has far colours (Protomaps' road keys) and near
- * ones, and src/style.ts fades every basemap road from far to near by
- * NEAR_FROM_ZOOM, so the baked surfaces (src/roads.ts, from JP_ROADS.minzoom)
- * take over in the very colour the roads already have.
- *
- * Each flavor starts from Protomaps' own and overrides what it changes, so a
- * key a later @protomaps/basemaps adds still has a value.
- */
+// Light and dark palettes, sampled from Apple Maps. Dark roads are lighter than the ground from
+// afar and darker up close, so each palette has far and near colours; src/style.ts fades between
+// them by NEAR_FROM_ZOOM.
 
 export interface Palette {
   flavor: Flavor
-  /*
-   * Roads across the whole city (z11), where they are thin solid lines with
-   * no casing: a white street would vanish on the cream ground there. They
-   * fade to the flavor's road colours by z14.
-   */
+  /** Roads across the city (z11), without casings. Fades to the flavor's colours by z14. */
   city: { road: string, minor: string, highway: string }
-  /** The ground up close, where Apple's differs from its city-wide one (dark). */
+  /** The ground up close, when it differs. */
   earthNear?: string
-  /** Up close: road surfaces, toll roads, bus lanes, and the hairline kerb round them. */
+  /** Up close: surfaces, tolls, bus lanes and kerbs. */
   surface: string
   highway: string
   busLane: string
   kerb: string
-  /** Inferred planted medians: a muted green, quieter than a park (it is a guess). */
+  /** Guessed medians. Quieter than a park. */
   median: string
-  /** A merged divided road's plain median, as Apple's: a raised strip a shade off the road. */
+  /** A plain median, a shade off the road. */
   divider: string
-  /** Tunnels up close: a faded road, between the road and the ground. */
+  /** Between the road and the ground. */
   tunnel: string
-  /** Mapped sidewalks up close, as Apple's block edges: a shade off the ground. */
+  /** A shade off the ground. */
   pavement: string
-  /*
-   * Footbridges (JPO, skywalks): Apple's translucent deck over whatever is
-   * below, with a slightly lighter rim. Drawn at FOOTBRIDGE_OPACITY.
-   */
+  /** A translucent deck with a lighter rim. */
   footbridge: { deck: string, rim: string }
-  /*
-   * The halo behind place labels (Protomaps hard-codes its own ground
-   * colour there). Every POI colour light and dark keep (LANDMARK_POIS)
-   * clears WCAG 4.5:1 against it, tested.
-   */
+  /** The halo behind place labels. Every POI colour must reach 4.5:1 against it; a test checks this. */
   poiHalo: string
 }
 
-/** How opaque a footbridge's deck and rim are: the ground and roads show through, as Apple's. */
+/** Lets the road below show through. */
 export const FOOTBRIDGE_OPACITY = 0.7
 
-/** Where basemap roads have finished fading from their far colour to their near one. */
+/** Where roads finish fading to their near colour. */
 export const NEAR_FROM_ZOOM = 16.5
 
 const light = namedFlavor('light')
 const dark = namedFlavor('dark')
 
-/* The road keys of a flavor: minor streets fainter than arterials, highways their own. */
+/** A flavor's road keys. */
 function roads(c: { road: string, roadFaint: string, path: string, casing: string, highway: string, highwayCasing: string, tunnel: string, tunnelCasing: string }) {
   return {
     other: c.path,
@@ -117,8 +85,7 @@ export const APPLE_LIGHT: Palette = {
     ...light,
     background: '#ece8e0',
     earth: LIGHT_EARTH,
-    // One flat green at every zoom for parks, woods and lawns (Monas), not
-    // Protomaps' two-tone ramp. (`zoo` is Protomaps' key for military land.)
+    // One green for all parks. `zoo` is Protomaps' key for military land.
     park_a: '#bfe89d',
     park_b: '#bfe89d',
     wood_a: '#bfe89d',
@@ -129,7 +96,7 @@ export const APPLE_LIGHT: Palette = {
     hospital: '#f8e6e3',
     school: '#f6eedc',
     industrial: '#eeebe6',
-    // Plazas: the pavement's colour, one surface as in Apple (Akihabara).
+    // Plazas match the pavement.
     pedestrian: '#e8e7e3',
     military: '#ece9e3',
     aerodrome: '#e9e9ee',
@@ -138,14 +105,13 @@ export const APPLE_LIGHT: Palette = {
     beach: '#f6edd2',
     glacier: '#ffffff',
     water: '#8ddbf6',
-    // Apple's warm tan (Tokyo, light, iOS 26): blocks of buildings read as
-    // cream shapes on the pale ground, where a grey-beige barely separated.
+    // A grey beige barely stands out here.
     buildings: '#f2e4c8',
     pier: '#ebe7df',
     ...roads({
       road: '#e0e3e6',
       roadFaint: '#ffffff',
-      // Footpaths: faint grey on the park green, not white.
+      // Faint grey on park green.
       path: '#dcdfe2',
       casing: '#ced1d4',
       highway: '#c3c6cb',
@@ -169,7 +135,7 @@ export const APPLE_LIGHT: Palette = {
     state_label_halo: LIGHT_EARTH,
     country_label: '#7a7d83',
     ocean_label: '#3f8fc0',
-    // Darkened where Protomaps' failed 4.5:1 on the cream ground.
+    // Darkened to reach 4.5:1.
     pois: { ...light.pois!, green: '#1b7543', lapis: '#2f57c6', slategray: '#5d4f80', pink: '#b8307f', blue: '#13739c', tangerine: '#a65303', red: '#c42950', turquoise: '#00798a' },
     landcover: {
       grassland: '#e2efc8',
@@ -188,7 +154,7 @@ export const APPLE_LIGHT: Palette = {
   pavement: '#e8e7e3',
   tunnel: '#eaebea',
   median: '#d3e6bf',
-  // A guess, a step darker than the road, until a light Apple screenshot shows one.
+  // A guess, a step darker than the road.
   divider: '#cbcfd5',
   footbridge: { deck: '#ffffff', rim: '#c4c8ce' },
   poiHalo: LIGHT_EARTH,
@@ -220,7 +186,7 @@ export const APPLE_DARK: Palette = {
     beach: '#454c57',
     glacier: '#4a5a70',
     water: '#1d3580',
-    // Apple's, sampled at Akihabara: clearly lifted off the ground.
+    // Clearly lifted off the ground.
     buildings: '#4e6888',
     pier: '#3b4d63',
     ...roads({
@@ -249,8 +215,7 @@ export const APPLE_DARK: Palette = {
     state_label_halo: DARK_EARTH,
     country_label: '#a3afc3',
     ocean_label: '#8fa8e6',
-    // Light tints, as Apple's dark labels: Protomaps' were made for a
-    // near-black ground and sank into the blue slate (Sudirman station).
+    // Light tints; Protomaps' sink into the blue.
     pois: { blue: '#7cc8ee', green: '#6ad9a0', lapis: '#9bb7ff', pink: '#f7a1d8', red: '#ffa3b5', slategray: '#bfc6d6', tangerine: '#ffb184', turquoise: '#6fe3ec' },
     landcover: {
       grassland: '#2d5f56',
@@ -270,9 +235,9 @@ export const APPLE_DARK: Palette = {
   pavement: '#3c516b',
   tunnel: '#323e52',
   median: '#2a5651',
-  // Sampled from Apple's dark map (Shinanomachi, Route 319): #42495b on #2e343f.
+  // From Apple's dark map.
   divider: '#42495b',
-  // Sampled from Apple's dark map (Higashi-Kanda): #465a76 at ~70%.
+  // From Apple's dark map.
   footbridge: { deck: '#465a76', rim: '#5b7192' },
   poiHalo: '#263044',
   kerb: '#262b34'

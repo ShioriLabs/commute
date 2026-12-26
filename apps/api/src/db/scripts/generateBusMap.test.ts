@@ -2,11 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { LngLat } from '../../utils/polyline'
 import { dedupePatterns, lengthM, parseRailCoords, sampleAlong } from './generateBusMap'
 
-/*
- * Synthetic streets near Monas. Metres to degrees at -6.2: one degree of
- * latitude is 110,574 m and one of longitude ~110,670 m, so 0.001 degree is
- * ~110 m either way.
- */
+/** Synthetic streets near Monas; 0.001 degree is about 110 m. */
 const LAT = -6.18
 const LNG = 106.82
 const east = (fromM: number, toM: number, northM = 0): LngLat[] => {
@@ -33,12 +29,11 @@ describe('dedupePatterns', () => {
 
   it('draws a branch as just the branch, joined to the trunk', () => {
     const trunk = east(0, 5000)
-    // Shares 0..2000 with the trunk, then turns 1 km north.
+    // Shares 2 km with the trunk, then turns north.
     const branch: LngLat[] = [...east(0, 2000), [LNG + 2000 / 110_670, LAT + 1000 / 110_574]]
     const pieces = dedupePatterns([trunk, branch])
     expect(pieces).toHaveLength(2)
-    // The branch piece starts on the trunk (the covered vertex it leaves from)
-    // and is about 1 km long, not 3.
+    // About 1 km: only the part off the trunk.
     expect(lengthM(pieces[1]!)).toBeLessThan(1300)
     expect(pieces[1]![pieces[1]!.length - 1]).toEqual(branch[branch.length - 1])
   })

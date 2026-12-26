@@ -1,51 +1,19 @@
-// Detects a hydration that never happens, and recovers from it once.
-//
-// The prerendered shell in build/client/index.html ends with a static
-// `import "/assets/manifest-<hash>.js"` followed by a bare
-// `import("/assets/entry.client-<hash>.js")` with no .catch(). If any of those
-// modules fails to load — most often because a cached shell from a previous
-// deploy is pointing at hashes the origin no longer serves — the import rejects
-// into nothing, React never hydrates, and root.tsx's HydrateFallback breathes
-// forever with no timeout and no way out.
-//
-// This has to run as an inline classic script in the shell, not as part of the
-// bundle. The decisive reason is the *static* import on the first line of that
-// generated module: a static import failure aborts the whole module before a
-// single statement in it executes, so no handler registered inside it can ever
-// see the failure. Only an outside observer can. That also rules out a custom
-// entry.client.tsx (it is the module that fails) and an external
-// <script src> (one more resource that can 404 or arrive late).
-//
-// The source is a string rather than real module code because it is injected
-// via dangerouslySetInnerHTML. Everything is read off the single `w` parameter
-// so app/lib/boot-watchdog.test.ts can run it against a fake window.
+/**
+ * Recovers once when hydration never happens, usually from a stale shell. Must be an inline classic
+ * script, since a failed import stops the bundle before it runs. A string that reads only `w`, so
+ * tests can fake the window.
+ */
 
-// The watchdog's reload budget is deliberately NOT the one in
-// register-service-worker.ts. They used to share RECOVERY_STORAGE_KEY, and the
-// collision had teeth: a deploy landing on a live tab fires controllerchange,
-// the updater reloads once and writes 1, and the reloaded page can still come
-// up on the previous shell (the HTTP cache had it). The service worker then
-// answers its chunk requests with a synthetic 504 and posts
-// commute:stale-shell — and the watchdog, reading a budget someone else had
-// already spent, showed the retry panel instead of recovering. Two independent
-// causes of a reload need two independent budgets; sharing one meant the more
-// common event could disarm the rarer, more serious one.
+/** Separate from register-service-worker.ts's budget, or one reload blocks the other. */
 export const BOOT_RECOVERY_STORAGE_KEY = 'commute:boot-watchdog-recovery'
 
-// Caches the watchdog may clear. The tile cache (`pwa-cache-v5-<build>`, named
-// after the hash build-map-tiles.ts stamps into the worker) is deliberately
-// absent: it holds the 8.6 MiB raster set, and a recovery that re-downloaded
-// that would be worse than the failure it is recovering from. An allowlist
-// rather than a denylist, so a rotated tile cache name can never fall into it.
+/** Caches to clear. Never add the tile cache; it is 8.6 MiB. */
 export const RECOVERABLE_CACHES = ['commute-shell-v1', 'commute-assets-v1']
 
-// How long hydration gets before the watchdog assumes it is not coming. Only
-// ever reveals the retry UI — a timeout alone is not evidence of failure, and a
-// slow connection must not trigger a reload.
+/** Only shows the retry screen. Never reload on a timeout. */
 export const BOOT_TIMEOUT_MS = 10_000
 
-// Cap on the cache-clearing and unregistering, so a hung CacheStorage cannot
-// strand the user in place of the splash this is meant to escape.
+/** So a stuck CacheStorage can't trap the user. */
 export const RECOVERY_DEADLINE_MS = 1500
 
 export const STALE_SHELL_MESSAGE = 'commute:stale-shell'
@@ -54,7 +22,7 @@ export const BOOT_FALLBACK_ID = 'boot-fallback'
 export const BOOT_FALLBACK_MESSAGE_ID = 'boot-fallback-message'
 export const BOOT_FALLBACK_RETRY_ID = 'boot-fallback-retry'
 
-// Indonesian, matching the app's register ("Memuat...", the offline banners).
+/** In the app's Indonesian. */
 export const BOOT_FALLBACK_COPY = {
   slow: 'Lama banget ya? Coba muat ulang',
   offline: 'Kamu lagi offline dan datanya belum tersimpan. Sambungin internet dulu, ya',
@@ -75,10 +43,7 @@ export const BOOT_WATCHDOG_SOURCE = `
     return Number(w.sessionStorage.getItem(STORAGE_KEY) || 0)
   }
 
-  // Returns false when no reload is allowed. Storage throwing (private mode,
-  // blocked cookies) counts as "no working guard", and no working guard means
-  // no automatic reload — an unbounded reload loop is the worse failure, and
-  // the one that cannot be debugged on the devices where storage is blocked.
+  // False when no reload is allowed. Without storage, never reload, or it could loop.
   function claimAttempt() {
     try {
       if (readCount() >= 1) return false
@@ -102,8 +67,7 @@ export const BOOT_WATCHDOG_SOURCE = `
     if (panel) panel.hidden = false
     var splash = w.document.querySelector('[data-boot-splash]')
     if (splash) splash.setAttribute('aria-busy', 'false')
-    // Wired here rather than at startup: this script runs in <head>, so the
-    // button hasn't been parsed yet at that point.
+    // Here, since the button doesn't exist yet in <head>.
     var retry = w.document.getElementById(${JSON.stringify(BOOT_FALLBACK_RETRY_ID)})
     if (retry) {
       retry.addEventListener('click', function () {
@@ -112,11 +76,7 @@ export const BOOT_WATCHDOG_SOURCE = `
     }
   }
 
-  // This script runs in <head>, and the failures it watches for are fast: a
-  // modulepreload in the same <head> can 504 before <body> has been parsed at
-  // all. Revealing the panel then would silently find nothing and leave the
-  // splash up forever, because fail() has already latched. So if the panel
-  // isn't there yet, wait for it.
+  // It can fail before <body> exists, so wait for the panel.
   function showRetryUi(reason) {
     if (w.document.getElementById(${JSON.stringify(BOOT_FALLBACK_ID)})) {
       return revealRetryUi(reason)
@@ -145,7 +105,7 @@ export const BOOT_WATCHDOG_SOURCE = `
       if (w.caches) {
         for (var i = 0; i < RECOVERABLE.length; i++) jobs.push(w.caches.delete(RECOVERABLE[i]))
       }
-    } catch (err) { /* CacheStorage unavailable; the reload alone may be enough */ }
+    } catch (err) { /* no caches; the reload may be enough */ }
     try {
       if (w.navigator.serviceWorker) {
         jobs.push(w.navigator.serviceWorker.getRegistrations().then(function (regs) {
@@ -156,9 +116,7 @@ export const BOOT_WATCHDOG_SOURCE = `
     return withDeadline(jobs)
   }
 
-  // hasEvidence is the whole loop-safety story: only a signal that positively
-  // proves a load failure earns an automatic reload. A bare timeout — which a
-  // slow connection produces routinely — just reveals the retry button.
+  // Reload only on proof of a failure. A timeout alone just shows the button.
   function fail(hasEvidence) {
     if (hydrated || recovered) return
     recovered = true
@@ -203,11 +161,11 @@ export const BOOT_WATCHDOG_SOURCE = `
     ok: function () {
       hydrated = true
       if (timer !== null) w.clearTimeout(timer)
-      // A successful boot resets the budget, so the next session starts fresh.
+      // A good start resets the count.
       clearGuard()
     },
     retry: function () {
-      // User-initiated, so it is always allowed regardless of the guard.
+      // Always allowed; the user asked.
       clearGuard()
       purge().then(function () { w.location.reload() })
     }

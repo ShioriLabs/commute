@@ -1,23 +1,12 @@
 import type { TripPattern } from '../../data/trips'
 
-/*
- * Where the commute goes. Distance from these drives the station role: a
- * station far from them is a place people leave in the morning, one near them
- * is a place people arrive. Picked from KCI's own "stasiun tujuan perkantoran"
- * list in its 2026 releases (Sudirman, Juanda, Gondangdia, Palmerah) plus
- * the integration hubs the commute flows through (Manggarai, Tanah Abang, and
- * Duri, where the Tangerang line meets the loop) and the MRT/LRT counterparts
- * at Dukuh Atas.
- */
+/** Where the commute goes. Distance from these drives a station's role. */
 export const CORE_STATIONS = [
   'KCI-MRI', 'KCI-SUD', 'KCI-SUDB', 'KCI-THB', 'KCI-JUA', 'KCI-GDD', 'KCI-PLM', 'KCI-DU',
   'MRTJ-DKA', 'LRTJBDB-DKA'
 ] as const
 
-/*
- * Minutes added per change of pattern at a shared station. It stands in for walking
- * and waiting. It's only a ranking input, so the exact value matters little.
- */
+/** Minutes added per change, for walking and waiting. */
 export const TRANSFER_PENALTY_MIN = 5
 
 const median = (xs: number[]) => {
@@ -25,15 +14,9 @@ const median = (xs: number[]) => {
   return s[Math.floor(s.length / 2)]
 }
 
-/*
- * Scheduled ride minutes from every station to its NEAREST core station,
- * Dijkstra over pattern hops weighted by the median hop time across trips.
- * Edges are undirected: a morning ride in and an evening ride out take the same
- * time, and some patterns only exist in one direction in TRIP_PATTERNS.
- * Stations with no path (the LRT Jakarta island) are absent; callers fall back.
- */
+/** Ride minutes from every station to its nearest core one. Stations with no path are absent. */
 export function rideMinutesToCore(patterns: TripPattern[], core: readonly string[] = CORE_STATIONS): Map<string, number> {
-  // Each node is (pattern index, station); changing pattern at a station costs the penalty.
+  // Nodes are (pattern index, station); changing pattern costs the penalty.
   const edges = new Map<string, { to: string, w: number }[]>()
   const link = (a: string, b: string, w: number) => {
     if (!edges.has(a)) edges.set(a, [])

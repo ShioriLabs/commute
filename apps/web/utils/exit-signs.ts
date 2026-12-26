@@ -1,14 +1,8 @@
 import type { ExitSign } from '@commute/schemas'
 
-/*
- * An exit board's lines sorted the way a rider reads one: the streets this
- * exit opens onto, what stands near it, then what it connects to.
- *
- * Connections are explicit in the data (`kind`). Streets are not, so they are
- * told apart by their printed prefix, "Jl." or "Gg.", which is how the exits
- * are entered. Anything else without a kind is a landmark.
- *
- * Within each group the printed order holds.
+/**
+ * Sort an exit's lines: streets ("Jl.", "Gg."), landmarks, then connections (`kind`). Keep the
+ * printed order in each.
  */
 export interface ExitSignGroups {
   streets: ExitSign[]

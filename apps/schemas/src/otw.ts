@@ -3,38 +3,35 @@ import { LineKeySchema, OperatorCodeSchema } from './common'
 import { FareJourneySchema, FareStationSchema, LegDepartureSchema, LineRefSchema, RideLegSchema } from './fare'
 import { ExitRefSchema } from './station'
 
-/*
- * Response of `/_internal/otw/:from/:to`: what the rider does, in order.
- * See docs/trip-events.md. Not in the public OpenAPI spec, like TripResult.
- */
+// Response of `/_internal/otw/:from/:to`. See docs/trip-events.md.
 
 const ride = RideLegSchema.entries
 const journey = FareJourneySchema.entries
 
 const stepId = v.pipe(
   v.string(),
-  v.description('Penanda langkah, tetap sama selama rutenya sama. Pakai ini buat menunjuk langkah, bukan urutannya.'),
+  v.description('ID langkah, tetap sama selama rutenya sama. Pakai ini, bukan urutannya'),
   v.metadata({ examples: ['l0.board'] })
 )
 
 export const OtwTapSchema = v.pipe(
   v.object({
-    direction: v.pipe(v.picklist(['IN', 'OUT']), v.description('`IN` tap masuk, `OUT` tap keluar.')),
+    direction: v.pipe(v.picklist(['IN', 'OUT']), v.description('`IN` tap masuk, `OUT` tap keluar')),
     operator: OperatorCodeSchema,
     segment: v.pipe(
       v.optional(v.number()),
-      v.description('Urutan di `segments` yang dibayar lewat tap ini. Tidak ada kalau tap-nya bukan bagian dari segmen mana pun, misalnya cuma numpang lewat koridor berbayar.')
+      v.description('Urutan di `segments` yang dibayar tap ini. Tidak ada kalau cuma numpang lewat koridor berbayar')
     ),
     surcharge: v.pipe(
       v.optional(v.object({
-        fare: v.pipe(v.number(), v.description('Biaya dalam rupiah.')),
-        label: v.pipe(v.string(), v.description('Nama koridornya.'))
+        fare: v.pipe(v.number(), v.description('Biaya dalam rupiah')),
+        label: v.pipe(v.string(), v.description('Nama koridor'))
       })),
-      v.description('Biaya numpang lewat koridor berbayar, di luar tarif segmen. Tarif segmen biasa dilihat di `segments`.')
+      v.description('Biaya lewat koridor berbayar, di luar `segments`')
     )
   }),
   v.title('OtwTap'),
-  v.description('Tap di gerbang tiket. Langkah yang tidak punya ini berarti tidak perlu tap.'),
+  v.description('Tap di gerbang tiket. Tidak ada kalau tidak perlu tap'),
   v.metadata({ ref: 'OtwTap' })
 )
 
@@ -79,7 +76,7 @@ export const OtwBoardStepSchema = v.object({
   carPositionFor: ride.carPositionFor,
   carPositionWindows: v.pipe(
     ride.carPositionWindows,
-    v.description('Posisi gerbong yang berubah tergantung jam tiba, misalnya karena arah eskalator diganti. Kalau ada, `carPosition` cuma berlaku buat kereta di langkah ini, bukan buat pilihan lain di `departures`.')
+    v.description('Posisi gerbong yang berubah tergantung jam. Kalau ada, `carPosition` cuma berlaku buat kereta di langkah ini, bukan yang di `departures`')
   )
 })
 
@@ -95,7 +92,7 @@ export const OtwRideStepSchema = v.object({
   distanceM: ride.distanceM,
   durationS: v.pipe(
     v.optional(v.number()),
-    v.description('Lama naik dalam detik: dari jadwal kalau `stopTimes` ada, kalau tidak dari perkiraan TransJakarta. Tidak ada kalau dua-duanya tidak ada.')
+    v.description('Lama naik dalam detik, dari jadwal atau perkiraan TransJakarta. Tidak ada kalau dua-duanya tidak ada')
   )
 })
 
@@ -105,7 +102,7 @@ export const OtwStayStepSchema = v.object({
   type: v.literal('STAY'),
   station: FareStationSchema,
   continuesAs: v.object({
-    tripId: v.pipe(v.string(), v.description('Penanda perjalanan setelah ganti nomor.')),
+    tripId: v.pipe(v.string(), v.description('ID perjalanan setelah ganti nomor')),
     headsign: ride.headsign
   })
 })
@@ -124,15 +121,15 @@ export const OtwWalkStepSchema = v.object({
   to: FareStationSchema,
   distanceM: v.pipe(
     v.optional(v.number()),
-    v.description('Jarak jalan kaki dalam meter. 0 artinya belum diukur, jadi pakai `durationS`. Tidak ada kalau jaraknya memang tidak kami punya.')
+    v.description('Jarak jalan kaki dalam meter. 0 berarti belum diukur, pakai `durationS`')
   ),
   durationS: v.pipe(
     v.number(),
-    v.description('Lama jalan kaki dalam detik, dari peron ke peron, sesuai kecepatan jalan penumpang. Selalu ada. Sudah termasuk di `minChangeS`, kecuali jalan di dalam stasiun yang langsung setelah `ENTER` (perlintasan rel di Sudirman): itu ditambahkan di luarnya, dan sudah dihitung di `connectBy`.')
+    v.description('Lama jalan kaki dalam detik, dari peron ke peron. Sudah termasuk di `minChangeS`, kecuali perlintasan rel tepat setelah `ENTER`, yang sudah dihitung di `connectBy`')
   ),
   via: v.pipe(
     v.optional(v.picklist(['CROSSING', 'CONCOURSE'])),
-    v.description('Cara pindah peron di dalam satu stasiun: `CROSSING` lewat perlintasan rel, `CONCOURSE` naik ke concourse lalu turun lagi.')
+    v.description('Cara pindah peron di dalam stasiun: `CROSSING` lewat perlintasan rel, `CONCOURSE` lewat concourse')
   )
 })
 
@@ -148,7 +145,7 @@ export const OtwStepSchema = v.pipe(
     OtwWalkStepSchema
   ]),
   v.title('OtwStep'),
-  v.description('Satu hal yang dilakukan penumpang. Cuma `RIDE` dan `WALK` yang punya durasi, sisanya kejadian sesaat.'),
+  v.description('Satu langkah penumpang. Cuma `RIDE` dan `WALK` yang punya durasi'),
   v.metadata({ ref: 'OtwStep' })
 )
 
@@ -156,25 +153,25 @@ export const OtwDeparturesSchema = v.pipe(
   v.object({
     byBoard: v.pipe(
       v.array(v.object({
-        step: v.pipe(v.string(), v.description('`id` langkah `BOARD` yang punya pilihan ini.')),
+        step: v.pipe(v.string(), v.description('`id` langkah `BOARD`-nya')),
         minChangeS: ride.minChangeS,
-        upcoming: v.pipe(v.array(LegDepartureSchema), v.description('Kendaraan yang bisa dinaiki, urut dari yang paling cepat. Yang pertama selalu yang dipakai di langkah `BOARD`-nya.')),
+        upcoming: v.pipe(v.array(LegDepartureSchema), v.description('Kendaraan yang bisa dinaiki, urut dari yang paling cepat. Yang pertama dipakai di langkah `BOARD`')),
         earlier: ride.earlierDepartures
       })),
-      v.description('Pilihan kendaraan lain per langkah naik. Cuma langkah yang jadwalnya kami punya.')
+      v.description('Pilihan kendaraan per langkah naik, cuma buat yang punya jadwal')
     ),
     more: journey.moreDepartures,
     resumesAt: journey.resumesAt
   }),
   v.title('OtwDepartures'),
-  v.description('Pilihan keberangkatan lain di rute yang sama.'),
+  v.description('Keberangkatan lain di rute yang sama'),
   v.metadata({ ref: 'OtwDepartures' })
 )
 
 export const OtwJourneySchema = v.pipe(
   v.object({
-    key: v.pipe(v.string(), v.description('Nama rute ini buat dibagikan, sama dengan `?j=` di web.')),
-    steps: v.pipe(v.array(OtwStepSchema), v.description('Yang dilakukan penumpang, urut dari awal sampai tujuan.')),
+    key: v.pipe(v.string(), v.description('Kode rute buat dibagikan, sama dengan `?j=` di web')),
+    steps: v.pipe(v.array(OtwStepSchema), v.description('Langkah penumpang, urut dari awal sampai tujuan')),
     segments: journey.segments,
     totalFare: journey.totalFare,
     totalDistanceM: journey.totalDistanceM,
@@ -185,15 +182,15 @@ export const OtwJourneySchema = v.pipe(
     arrivalAt: journey.arrivalAt,
     estimate: v.pipe(
       v.optional(v.object({
-        durationS: v.pipe(v.number(), v.description('Perkiraan lama perjalanan dalam detik, dihitung dari jam yang diminta (`at`) sampai tiba.')),
-        fromS: v.pipe(v.number(), v.description('Detik dari `at` sampai naik kendaraan pertama kalau itu terjadwal, selain itu 0.'))
+        durationS: v.pipe(v.number(), v.description('Perkiraan lama perjalanan dalam detik, dari `at` sampai tiba')),
+        fromS: v.pipe(v.number(), v.description('Detik dari `at` sampai naik kendaraan pertama kalau ada jadwalnya, selain itu 0'))
       })),
-      v.description('Perkiraan waktu tempuh buat rute yang ada TransJakarta-nya. Bukan jadwal: jangan ditampilkan sebagai jam.')
+      v.description('Perkiraan waktu tempuh buat rute dengan TransJakarta. Bukan jadwal, jangan ditampilkan sebagai jam')
     ),
     departures: v.optional(OtwDeparturesSchema)
   }),
   v.title('OtwJourney'),
-  v.description('Satu pilihan rute sebagai urutan langkah.'),
+  v.description('Satu pilihan rute dalam urutan langkah'),
   v.metadata({ ref: 'OtwJourney' })
 )
 
@@ -201,10 +198,10 @@ export const OtwResultSchema = v.pipe(
   v.object({
     from: FareStationSchema,
     to: FareStationSchema,
-    journeys: v.pipe(v.array(OtwJourneySchema), v.description('Pilihan rute, urutannya sama dengan `/_internal/trips`.'))
+    journeys: v.pipe(v.array(OtwJourneySchema), v.description('Pilihan rute, urutannya sama dengan `/_internal/trips`'))
   }),
   v.title('OtwResult'),
-  v.description('Beberapa pilihan rute buat satu pasangan stasiun, masing-masing sebagai urutan langkah.'),
+  v.description('Beberapa pilihan rute dalam urutan langkah'),
   v.metadata({ ref: 'OtwResult' })
 )
 

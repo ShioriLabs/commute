@@ -6,12 +6,7 @@ import { CHIP_ROW_MAX, type LegOption } from './leg-departures'
 
 const minutesOf = (gapS: number) => Math.round(gapS / 60)
 
-/*
- * The change between two trains, as the timeline rows between rides print it.
- * Only a tight one is named: "tight" is judged on the spare time beyond the
- * engine's own change allowance, so a long walk with a minute to spare is
- * flagged even though the gap itself looks generous.
- */
+/** The change between two trains. Tight means little time beyond the engine's allowance. */
 export function ConnectionNote({ gapS, tight }: { gapS: number, tight: boolean }) {
   return (
     <span className={clsx('figure text-xs', tight ? 'text-amber-700 font-bold' : 'text-slate-600')}>
@@ -20,17 +15,9 @@ export function ConnectionNote({ gapS, tight }: { gapS: number, tight: boolean }
   )
 }
 
-/*
- * What a departure leads to, in as few words as it takes.
- *
- * The change's length is the number a rider compares across chips; the verdict
- * word only earns its place when something is wrong. "longgar" and "pas" are
- * both fine to ride, and spelling them out on every chip made a row of long,
- * differently coloured captions that read louder than the times above them. A
- * tight change is the exception, so it alone is named, in amber. The same rule
- * holds on the transfer row under the ride.
- *
- * The last leg has no change to make, so it says when it arrives instead.
+/**
+ * What a departure leads to: the change's length, or the arrival on the last leg. Name only a tight
+ * change.
  */
 export function optionNote(option: LegOption): { text: string, tight: boolean } {
   if (option.blocked === 'MISSED') return { text: 'tak terkejar', tight: false }
@@ -40,31 +27,16 @@ export function optionNote(option: LegOption): { text: string, tight: boolean } 
   return { text: option.tight ? `mepet ${minutes} mnt` : `transit ${minutes} mnt`, tight: option.tight }
 }
 
-/*
- * Selection is the line's own colour, filled.
- *
- * The same rule the route bar and the line pill follow: colour is data, so the
- * train you have chosen is drawn in the line you will be riding. Unchosen
- * trains are quiet stone plates — the journey plates' own ground — with no
- * border, because a hairline box around each made the row look like a form
- * control rather than a part of the timeline.
- */
+/** The chosen train takes the line's colour, the rest stay plain. */
 function toneOf(selected: boolean, color: string): { className: string, style?: CSSProperties } {
   if (!selected) return { className: 'bg-stone-100 text-slate-900' }
   const onLight = getForegroundColor(color) === 'LIGHT'
   return { className: onLight ? 'text-white' : 'text-ink', style: { backgroundColor: color } }
 }
 
-/*
- * The trains on one leg, to choose between.
- *
- * Up to CHIP_ROW_MAX they are chips in a row, which is what a rider glances
- * along when about to miss one. Past that a row scrolls off screen and hides
- * the options, so it becomes a ladder: one line per train, arrival beside it.
- *
- * A train that can no longer be reached after an earlier pick, or that no later
- * train connects from, stays in the list but disabled, with which of the two it
- * is, so the rider sees why the choice narrowed instead of finding options gone.
+/**
+ * The trains on one leg: chips up to CHIP_ROW_MAX, then a ladder. Keep unreachable ones, disabled
+ * and with a reason.
  */
 export default function DeparturePicker({ options, color, onPick }: {
   options: LegOption[]

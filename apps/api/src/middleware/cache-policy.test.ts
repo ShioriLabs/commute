@@ -2,10 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { Bindings } from 'app'
 
-/*
- * Which responses may be shared at the edge, checked through the real app.
- * Workers Cache stores anything with no Cache-Control, so a route that loses its
- * header is a stale-answer bug, not just a missed optimisation.
+/**
+ * Check what the edge may share, through the real app. Workers Cache stores anything without
+ * Cache-Control.
  */
 const { station } = vi.hoisted(() => ({
   station: {
@@ -31,7 +30,7 @@ const app = (await import('app')).default
 const ORIGIN = 'https://api.commute.shiorilabs.id'
 const ctx = { waitUntil: () => undefined, passThroughOnException: () => undefined } as unknown as ExecutionContext
 
-/** Every cached entry is `body`; the config flags stay unset. */
+/** Every cached entry is `body`; config flags stay unset. */
 const envWith = (body: unknown, extra: Partial<Bindings> = {}) => ({
   API_VERSION: 'v1',
   KV: { get: async (key: string) => key.startsWith('config:') ? null : body, put: async () => undefined },

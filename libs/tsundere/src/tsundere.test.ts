@@ -2,9 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { loadGraph, Tsundere, weightsForWalking } from './index'
 import { buildGraph, findRoute } from './router'
 
-// The algorithm itself is covered in router.test.ts. This covers only what the
-// handle adds: that loading produces a usable engine, and that going through it
-// is indistinguishable from calling the free function.
+// Only what the handle adds; router.test.ts covers the algorithm.
 
 const edge = (lineCode: string, from: string, to: string, distance = 1000) => ([
   { lineCode, fromStationId: from, toStationId: to, distance },
@@ -22,7 +20,7 @@ describe('loadGraph', () => {
   it('returns an engine over the loaded network', () => {
     const tsun = loadGraph({ edges, transfers })
     expect(tsun).toBeInstanceOf(Tsundere)
-    // A, B, C, P, Q: every node with at least one outgoing arc.
+    // A, B, C, P and Q have outgoing arcs.
     expect(tsun.stopCount).toBe(5)
   })
 
@@ -35,7 +33,7 @@ describe('loadGraph', () => {
   })
 
   it('routes around excluded lines as if they were never loaded', () => {
-    // A shortcut line A->C, excluded: the answer is the one without it.
+    // A shortcut A-C, excluded.
     const withShortcut = [...edges, ...edge('Z', 'KCI-A', 'KCI-C', 100)]
     const excluded = loadGraph({ edges: withShortcut, transfers }).findRoute('KCI-A', 'MRTJ-Q', { excludeLines: new Set(['Z']) })
     expect(excluded).toEqual(loadGraph({ edges, transfers }).findRoute('KCI-A', 'MRTJ-Q'))
@@ -47,10 +45,7 @@ describe('loadGraph', () => {
     expect(tsun.findRoute('KCI-A', 'KCI-ZZZ')).toBeNull()
   })
 
-  /*
-   * The handle must be a thin wrapper over the same algorithm; if it diverges,
-   * the golden-route diff guarding the extraction stops matching the API path.
-   */
+  // Must match findRoute exactly.
   it('produces identical output to calling findRoute directly', () => {
     const tsun = loadGraph({ edges, transfers })
     const graph = buildGraph(edges, transfers)
@@ -80,7 +75,7 @@ describe('findRoutes', () => {
     expect(tsun.findRoute('KCI-A', 'KCI-NOPE')).toBeNull()
   })
 
-  // Headways belong to the loaded network, but a per-call override still wins.
+  // A headway passed with the call still wins.
   it('uses headways supplied at load time', () => {
     const tsun = loadGraph({ edges, transfers, headwaysS: new Map([['X', 600]]) })
     expect(tsun.findRoutes('KCI-A', 'KCI-C')[0]!.criteria.waitS).toBe(300)
@@ -92,19 +87,14 @@ describe('findRoutes', () => {
     expect(journeys[0]!.criteria.waitS).toBe(600)
   })
 
-  /*
-   * How often a vehicle passes is a property of the STOP, not the line: a TJ
-   * corridor's short-turns only serve its inner haltes, and rail departures thin
-   * out toward a terminus. A `lineCode@stopId` entry therefore beats the bare
-   * line key, and the line key stays the fallback for every other stop.
-   */
+  // `lineCode@stopId` beats the line's own headway, which stays the fallback elsewhere.
   it('prefers a per-stop headway over the line-level one', () => {
     const tsun = loadGraph({
       edges,
       transfers,
       headwaysS: new Map([['X', 600], ['X@KCI-A', 120]])
     })
-    // Boarding happens at KCI-A, which carries its own value: 120 / 2.
+    // Boards at KCI-A, which has its own headway: 120 / 2.
     expect(tsun.findRoutes('KCI-A', 'KCI-C')[0]!.criteria.waitS).toBe(60)
   })
 
@@ -112,7 +102,7 @@ describe('findRoutes', () => {
     const tsun = loadGraph({
       edges,
       transfers,
-      // A per-stop entry for a stop this journey never boards at.
+      // A stop this journey never boards at.
       headwaysS: new Map([['X', 600], ['X@KCI-Z', 120]])
     })
     expect(tsun.findRoutes('KCI-A', 'KCI-C')[0]!.criteria.waitS).toBe(300)
@@ -120,7 +110,7 @@ describe('findRoutes', () => {
 
   it('honours a walking preference', () => {
     const tsun = loadGraph({ edges, transfers })
-    // Both preferences must still FIND the journey; only the order may differ.
+    // Both must find the journey; only the order may differ.
     expect(tsun.findRoutes('KCI-A', 'MRTJ-Q', { weights: weightsForWalking('SLOWEST') }).length)
       .toBeGreaterThan(0)
   })

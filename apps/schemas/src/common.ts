@@ -2,30 +2,14 @@ import { AMENITY_TYPES, OPERATORS, REGIONS } from '@commute/constants'
 import type { AmenityType as ConstantAmenityType, Operator as OperatorCodeConst, RegionCode as RegionCodeConst } from '@commute/constants'
 import * as v from 'valibot'
 
-/*
- * Shared Valibot schemas for Commute API response shapes.
- *
- * apps/api feeds them into /openapi.json; apps/web imports the inferred types
- * (`import type { Station }`) to keep Valibot out of the browser bundle unless
- * a caller runs `v.parse`.
- *
- * Routes do not validate their own responses against these schemas. On any
- * mismatch, treat the handler as canonical and update the schema
- * (checked against production by schemas.live.test.ts).
- *
- * Enums derive from @commute/constants so new operators, regions, or amenities
- * stay in sync with OpenAPI docs.
- */
+// Shared response schemas. On a mismatch, treat the handler as canonical and fix the schema.
 
-// Cast back to the constant key unions because Object.keys widens to string[].
+/** Cast back to the key unions; Object.keys widens to string[]. */
 const operatorCodes = Object.keys(OPERATORS).filter(code => code !== 'NUL') as Exclude<OperatorCodeConst, 'NUL'>[]
 const regionCodes = Object.keys(REGIONS).filter(code => code !== 'NUL') as Exclude<RegionCodeConst, 'NUL'>[]
 const amenityTypes = Object.keys(AMENITY_TYPES) as ConstantAmenityType[]
 
-/*
- * Formats code-to-label pairs from @commute/constants for OpenAPI descriptions
- * so opaque codes are explained inline without manual duplication.
- */
+/** Format code-to-label pairs for OpenAPI descriptions. */
 const glossary = (labels: Record<string, string>, codes: readonly string[]): string =>
   codes.map(code => `\`${code}\`: ${labels[code] ?? code}`).join(' · ')
 
@@ -36,8 +20,7 @@ export const OperatorCodeSchema = v.pipe(
   v.picklist(operatorCodes),
   v.title('Operator code'),
   v.description(
-    `Operator transit. ${glossary(NAMED(OPERATORS), operatorCodes)}. `
-    + '`NUL` cuma placeholder internal dan tidak pernah muncul di response.'
+    `Kode operator. ${glossary(NAMED(OPERATORS), operatorCodes)}`
   ),
   v.metadata({ examples: ['KCI', 'MRTJ'] })
 )
@@ -46,7 +29,7 @@ export const RegionCodeSchema = v.pipe(
   v.picklist(regionCodes),
   v.title('Region code'),
   v.description(
-    `Wilayah, dinamai dari kode IATA bandara besar terdekat. ${glossary(NAMED(REGIONS), regionCodes)}.`
+    `Wilayah, pakai kode IATA bandara terdekat. ${glossary(NAMED(REGIONS), regionCodes)}`
   ),
   v.metadata({ examples: ['CGK'] })
 )
@@ -54,7 +37,7 @@ export const RegionCodeSchema = v.pipe(
 export const AmenityTypeSchema = v.pipe(
   v.picklist(amenityTypes),
   v.title('Amenity type'),
-  v.description(`Fasilitas yang ada di stasiun. ${glossary(AMENITY_TYPES, amenityTypes)}.`),
+  v.description(`Jenis fasilitas. ${glossary(AMENITY_TYPES, amenityTypes)}`),
   v.metadata({ examples: ['TOILET', 'ELEVATOR_PAID'] })
 )
 
@@ -65,18 +48,15 @@ export const AmenitySchema = v.pipe(
     text: v.optional(v.string())
   }),
   v.title('Amenity'),
-  v.description('Satu fasilitas yang ada di stasiun, kadang dengan keterangan lokasinya.'),
+  v.description('Satu fasilitas di stasiun, kadang dengan keterangan lokasinya'),
   v.metadata({ ref: 'Amenity' })
 )
 
-/*
- * Mode of transport named after GTFS `route_type` (RAIL = 2, SUBWAY = 1,
- * TRAM = 0, BUS = 3, MONORAIL = 12). Uses names instead of integers for readability.
- */
+/** Transport mode, named after GTFS `route_type`. */
 export const TransitModeSchema = v.pipe(
   v.picklist(['RAIL', 'SUBWAY', 'TRAM', 'BUS', 'MONORAIL']),
   v.title('TransitMode'),
-  v.description('Moda transportasinya, mengikuti `route_type` di GTFS: `RAIL` (2), `SUBWAY` (1), `TRAM` (0), `BUS` (3), `MONORAIL` (12).'),
+  v.description('Moda transportasi, mengikuti `route_type` GTFS: `RAIL` (2), `SUBWAY` (1), `TRAM` (0), `BUS` (3), `MONORAIL` (12)'),
   v.metadata({ examples: ['RAIL'], ref: 'TransitMode' })
 )
 
@@ -86,39 +66,34 @@ export const OperatorSchema = v.pipe(
     name: v.pipe(v.string(), v.metadata({ examples: ['Commuter Line'] }))
   }),
   v.title('Operator'),
-  v.description('Operator transit yang menjalankan lin dan stasiun.'),
+  v.description('Operator transit'),
   v.metadata({ ref: 'Operator' })
 )
 
-/*
- * Operator with GTFS `agency.txt` fields, returned by /operators.
- * Kept separate from OperatorSchema so embedded references omit agency metadata.
- * Spread into OperatorWithLines (no `ref` metadata) so fields appear inline
- * instead of behind a second schema component.
- */
+/** Operator with GTFS `agency.txt` fields, returned by /operators. */
 export const OperatorDetailSchema = v.pipe(
   v.object({
     code: OperatorCodeSchema,
     name: v.pipe(v.string(), v.metadata({ examples: ['Commuter Line'] })),
     url: v.pipe(
       v.string(),
-      v.description('Situs resmi operatornya. Sama dengan `agency_url` di GTFS.'),
+      v.description('Situs resmi operator, sama dengan `agency_url` di GTFS'),
       v.metadata({ examples: ['https://kci.id/'] })
     ),
     timezone: v.pipe(
       v.string(),
-      v.description('Zona waktu yang dipakai semua jadwal operator ini. Sama dengan `agency_timezone` di GTFS, dan selalu `Asia/Jakarta` di sini.'),
+      v.description('Zona waktu semua jadwalnya, selalu `Asia/Jakarta`'),
       v.metadata({ examples: ['Asia/Jakarta'] })
     ),
     lang: v.pipe(
       v.string(),
-      v.description('Bahasa yang dipakai buat nama stasiun dan lin. Sama dengan `agency_lang` di GTFS.'),
+      v.description('Bahasa nama stasiun dan lin, sama dengan `agency_lang` di GTFS'),
       v.metadata({ examples: ['id'] })
     ),
     mode: TransitModeSchema
   }),
   v.title('OperatorDetail'),
-  v.description('Operator transit lengkap dengan metadata gaya GTFS `agency.txt`.')
+  v.description('Operator transit dengan metadata GTFS `agency.txt`')
 )
 
 export const LineSchema = v.pipe(
@@ -127,42 +102,27 @@ export const LineSchema = v.pipe(
     lineCode: v.pipe(v.string(), v.metadata({ examples: ['C'] })),
     colorCode: v.pipe(
       v.string(),
-      v.description('Warna hex buat roundel dan branding lin ini.'),
+      v.description('Warna lin dalam hex'),
       v.metadata({ examples: ['#25B8EB'] })
     ),
-    /*
-     * Optional because `Line` is the shape every producer of a line uses, and
-     * not all of them carry a mode: /_internal/searchables ships a trimmed
-     * SearchableLine for the roundel and has no reason to know the mode. The
-     * line dictionary from /operators always sets it (utils/line.ts fills it
-     * from the operator), which is where a client should resolve modes anyway.
-     */
+    // Resolve from /operators when absent; trimmed producers omit it.
     mode: v.optional(TransitModeSchema),
-    /*
-     * Optional for the same reason as `mode`: trimmed producers of a Line
-     * (SearchableLine) have no use for it. The dictionary from /operators
-     * always sets it.
-     */
+    // Resolve from /operators when absent; trimmed producers omit it.
     searchable: v.optional(v.pipe(
       v.boolean(),
-      v.description('False kalau lin ini cuma dipakai buat routing dan sengaja disembunyikan dari pencarian dan sitemap. Lin seperti ini tetap ada di kamus lin, karena stasiun masih merujuk ke sana, tapi halaman detailnya belum tersedia.')
+      v.description('False kalau lin ini cuma buat routing. Tidak muncul di pencarian dan belum punya halaman detail')
     ))
   }),
   v.title('Line'),
-  v.description('Satu lin, dengan kode dan warna yang dipakai di roundel-nya.'),
+  v.description('Satu lin dengan kode dan warnanya'),
   v.metadata({ ref: 'Line' })
 )
 
-/*
- * Line reference formatted as `OPERATOR:CODE`. Resolve name and colour against
- * `/operators` instead of repeating Line objects across responses. Operator
- * prefix is required because line codes are only unique per operator (e.g.
- * TransJakarta corridors are bare numerals).
- */
+/** `OPERATOR:CODE`, resolved against `/operators`. Codes are only unique per operator. */
 export const LineKeySchema = v.pipe(
   v.string(),
   v.title('Line key'),
-  v.description('`OPERATOR:CODE`, dicocokkan ke kamus lin dari `/operators`.'),
+  v.description('`OPERATOR:CODE`, cocokkan dengan daftar lin dari `/operators`'),
   v.metadata({ examples: ['KCI:C', 'MRTJ:M'] })
 )
 
@@ -170,24 +130,20 @@ export const ErrorSchema = v.pipe(
   v.object({
     code: v.pipe(
       v.string(),
-      v.description('Kode error yang bisa dibaca mesin, misalnya `SAME_STATION`, `NOT_FOUND`.'),
+      v.description('Kode error buat dibaca program'),
       v.metadata({ examples: ['NOT_FOUND'] })
     ),
     message: v.pipe(v.string(), v.metadata({ examples: ['Not found'] }))
   }),
   v.title('Error'),
-  v.description('Isi `error` waktu request-nya gagal.'),
+  v.description('Isi `error` kalau request gagal'),
   v.metadata({ ref: 'Error' })
 )
 
-/*
- * Success envelope (`status` mirrors HTTP status). Omits `error` so OpenAPI
- * 200 schemas do not advertise an `error` property that 2xx responses never
- * return; 4xx/5xx responses use ErrorResponseSchema.
- */
+/** Success envelope. Omits `error` so OpenAPI 200s don't advertise it. */
 export function Envelope<T extends v.GenericSchema>(data: T) {
   return v.object({
-    status: v.pipe(v.number(), v.description('Sama dengan HTTP status code-nya.'), v.metadata({ examples: [200] })),
+    status: v.pipe(v.number(), v.description('Sama dengan HTTP status code'), v.metadata({ examples: [200] })),
     data
   })
 }
@@ -206,15 +162,9 @@ export type RegionCode = v.InferOutput<typeof RegionCodeSchema>
 export type AmenityType = v.InferOutput<typeof AmenityTypeSchema>
 export type Amenity = v.InferOutput<typeof AmenitySchema>
 export type Operator = v.InferOutput<typeof OperatorSchema>
-/*
- * Narrows `colorCode` to `#${string}` at the type level only. Using `v.custom`
- * in the schema would drop `"type": "string"` from OpenAPI output. Applied
- * recursively because `Line` is nested inside Station, Hub, LineDetail, and the
- * searchables index.
- */
+/** Narrow `colorCode` to `#${string}` in types only; `v.custom` would drop it from OpenAPI. */
 export type HexColored<T> =
-  // Tuples first: the array branch below would widen a fixed-length tuple like
-  // CompactSchedule ([string | null, number]) into a plain array.
+  // Match tuples first, or the array branch widens them.
   T extends readonly [unknown, ...unknown[]] ? { [K in keyof T]: HexColored<T[K]> }
     : T extends (infer U)[] ? HexColored<U>[]
       : T extends object
@@ -226,14 +176,7 @@ export type LineKey = v.InferOutput<typeof LineKeySchema>
 export type APIError = v.InferOutput<typeof ErrorSchema>
 export type ErrorResponse = v.InferOutput<typeof ErrorResponseSchema>
 
-/*
- * Client-side response envelope as a discriminated union: the API returns
- * either `data` or `error`. `error?: never` (and `data?: never`) prevents
- * objects carrying both fields from matching.
- *
- * Optional chaining (`response.data?.name`) still works without narrowing.
- * Mirrors apps/api/src/models/response.ts.
- */
+/** Response envelope: either `data` or `error`, never both. Mirror apps/api/src/models/response.ts. */
 export interface SuccessResponse<T = unknown> {
   status: number
   data: T

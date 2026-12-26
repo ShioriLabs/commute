@@ -13,62 +13,41 @@ import type { MorphOrigin } from '~/lib/box-morph'
 
 interface MapFareSheetProps {
   open: boolean
-  // The map's fare chip, when this opening grew out of it.
+  /** The chip this opening grew from. */
   morphFrom?: ReactNode
-  // Desktop: the control the card grows out of (the rail's search bar).
+  /** Desktop: the control it grows from. */
   openFrom?: MorphOrigin
-  // A drag begun on that chip, driving this sheet's height.
+  /** A drag that began on the chip. */
   externalDragRef?: MutableRefObject<ExternalDrag | null>
   onFrame?: (heightPx: number, progress: number, dockCentreY: number | null) => void
-  // Snap this opening lands on.
+  /** Where it opens. */
   initialSnap?: 'peek' | 'full'
-  /*
-   * The map route's single FareQuery. Owned there rather than here because this
-   * component unmounts when the sheet closes (DetailSurface renders null) and
-   * the pair has to outlive that — and because the same query feeds the route
-   * overlay and the chip, which is what keeps all three on one SWR entry.
-   */
+  /** Owned by the map, since this unmounts and the chip needs it too. */
   query: FareQuery
-  /*
-   * Journey selection, owned by the map route.
-   *
-   * This sheet is the only surface that does not own it: the map draws the
-   * selected journey on the canvas behind it and prices it in the chip, so the
-   * choice has to outlive a sheet that unmounts on close.
-   */
+  /** Owned by the map, which draws the chosen journey. */
   selectedIndex: number
   onSelectIndex: (index: number) => void
-  /*
-   * Fires when the exit begins, where onClose fires only once it has finished.
-   * The map moves its camera off this: the surface stays mounted for the whole
-   * 250ms slide, so waiting for onClose would inset the map until after the
-   * card had already left.
-   */
+  /** Fires as the exit begins, so the camera moves in time. */
   onDismissStart?: () => void
   onClose: () => void
-  // The selected journey's key, so a shared link reopens on the same route.
+  /** So a shared link opens the same route. */
   shareKey?: string | null
-  /*
-   * Phone map: float the title over the map, the scrim
-   * washed in these colours (the selected journey's ridden lines). Save and
-   * share dock above the sheet. See StationSheet for the other props.
-   */
+  /** Float the title over these colours. See StationSheet. */
   floatingTints?: readonly string[]
   onFloatingHeaderHeight?: (px: number) => void
-  // Phone map: arm the map's station pick for that end; the sheet closes first.
+  /** Pick this end on the map. The sheet closes first. */
   onPickOnMap?: (end: 'from' | 'to') => void
 }
 
-// Keep in step with --color-brand (app.css): the tint until a pair resolves.
+/** The tint without a pair. Keep in step with --color-brand. */
 const BRAND_TINT = ['#F55875']
 
 const HEADER_BUTTON = 'rounded-full leading-0 flex items-center justify-center w-9 h-9 text-slate-700 cursor-pointer'
-// The map's own floating buttons, their corners and transitions from `[data-connected]` (app.css).
+/** Like the map's own buttons. */
 const BESIDE_BUTTON = 'leading-0 flex items-center justify-center w-11 h-11 bg-ground/90 backdrop-blur shadow-lg text-slate-700 cursor-pointer starting:opacity-0'
 const DOCK_PILL = 'rounded-full leading-0 flex items-center justify-center p-3 bg-paper text-brand inset-ring-1 inset-ring-edge/5 cursor-pointer'
 
-// The page's save/share, faded in over the second half of the rise as the dock
-// pills fade out over the first (BottomSheet), so the two never show together.
+/** Fades in over the second half of the rise, as the dock fades out over the first. */
 function PageActions({ children }: { children: React.ReactNode }) {
   const settledFull = useSheetSnap() === 'full'
   return (
@@ -82,18 +61,7 @@ function PageActions({ children }: { children: React.ReactNode }) {
   )
 }
 
-/*
- * The fare panel on the map's detail surface: a draggable bottom sheet on
- * phones, a side pane on desktop — the same surface station and hub details
- * use, so checking a fare is something you do on the map rather than somewhere
- * you go instead of it.
- *
- * Reuses FarePanel, not FareSheet: FareSheet wraps the panel in its own
- * overflow-y-auto section (which would nest a scroll container inside
- * BottomSheet's hand-driven scrollTop) and leans on Headless UI's DialogTitle
- * and CloseButton, neither of which works outside a Dialog. The header below is
- * the local equivalent, mirroring station-sheet.tsx's.
- */
+/** The fare panel on the map. Not FareSheet, which needs a Dialog and scrolls by itself. */
 export default function MapFareSheet({
   open,
   initialSnap,
@@ -116,10 +84,10 @@ export default function MapFareSheet({
   const docked = !!floatingTints && !isDesktop
   const hasPair = !!(pairFromId && pairToId && pairFromId !== pairToId)
   const hasDock = docked && hasPair
-  // Desktop has room beside the card: no header row, so the box sits exactly where the rail's search bar was.
+  // On desktop the buttons go beside the card.
   const beside = isDesktop && !!floatingTints
 
-  // The header render hands out the animated close; picking on the map uses it.
+  /** Picking on the map closes with the exit. */
   const closeRef = useRef<() => void>(() => {})
   const pickOnMap = useMemo(() => (onPickOnMap
     ? (end: 'from' | 'to') => {
@@ -143,7 +111,7 @@ export default function MapFareSheet({
       onClose={onClose}
       ariaLabel="Cek tarif"
       headerDivider={false}
-      // Desktop floats too (SidePane's aura card); only the phone docks save/share and becomes a page.
+      // Only phones dock the buttons.
       floatingHeader={floatingTints ? { tints: floatingTints.length ? floatingTints : BRAND_TINT } : undefined}
       onFloatingHeaderHeight={onFloatingHeaderHeight}
       dock={hasDock
@@ -161,7 +129,7 @@ export default function MapFareSheet({
               <XIcon weight="bold" className="w-5 h-5" />
             </button>
             {share(BESIDE_BUTTON)}
-            {/* Last, as in the station row: saved, it detaches from the group. */}
+            {/* Last, so it can detach once saved. */}
             {save(clsx(BESIDE_BUTTON, 'data-saved:bg-brand data-saved:text-white'))}
           </div>
         )
@@ -183,8 +151,7 @@ export default function MapFareSheet({
               </div>
             )
           : (
-            // px-2 on the handle strip's px-6 puts the title at 32px, over the
-            // text inside the boxes below it.
+            // Line the title up with the boxes' text.
               <div className="px-2 flex gap-4 items-center justify-between">
                 <h2 className="font-bold text-xl truncate">OTW</h2>
                 <div className="flex gap-4 shrink-0">
@@ -205,8 +172,7 @@ export default function MapFareSheet({
     >
       {ready => (ready
         ? (
-            // px-4, the box margin: FarePanel insets its own free text by
-            // another px-4, so text lands at 32px as on /fare.
+            // FarePanel adds its own 16px, so text lands at 32px as on /fare.
             <div className={clsx('px-4 pb-8', beside && '-mt-1')} data-sheet-static data-tinted-boxes={docked || undefined}>
               <FarePanel
                 query={query}

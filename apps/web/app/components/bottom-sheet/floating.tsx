@@ -3,13 +3,12 @@ import type { ReactNode, Ref } from 'react'
 import { lineInk, lineScrim } from 'utils/oklch'
 import { sheetBackground } from 'utils/sheet-tint'
 
-// These layers read --sheet-progress, --sheet-top and --bar-p, inherited from
-// BottomSheet's layer wrapper.
+// Reads --sheet-progress, --sheet-top and --bar-p from BottomSheet.
 
 const SCRIM_FADE_PX = 48
 const FEATHER_PX = 96
 const FEATHER_LIFT_PX = 48
-// Ease-in-out alpha stops: a linear ramp shows a visible edge.
+/** Eased; a linear ramp shows an edge. */
 const EASED_ALPHA: [number, number][] = [
   [0, 0], [0.081, 0.013], [0.155, 0.049], [0.225, 0.104], [0.29, 0.175],
   [0.352, 0.259], [0.412, 0.352], [0.471, 0.45], [0.529, 0.55], [0.588, 0.648],
@@ -28,8 +27,7 @@ export function MapWash({ tints, closed }: { tints: readonly string[], closed: b
   return (
     <div
       aria-hidden
-      // Classes, not inline: @starting-style can't beat inline styles, and a
-      // sheet mounted already open (the fare sheet is keyed) never paints closed.
+      // Use classes; @starting-style can't beat inline styles.
       className={clsx(
         'fixed inset-0 pointer-events-none mix-blend-multiply transition-opacity duration-300 ease-ios-spring motion-reduce:transition-none starting:opacity-0',
         closed || !tints.length ? 'opacity-0' : 'opacity-15'
@@ -49,7 +47,7 @@ interface FloatingHeaderProps {
   tints: readonly string[]
   closed: boolean
   headerPx: number
-  // The sheet rises into a page: at full only the buttons take taps, and the page's compact bar shows on scroll.
+  /** The sheet rises into a page. */
   pageMode?: boolean
   full?: boolean
   tapHandlers: React.HTMLAttributes<HTMLDivElement>
@@ -68,7 +66,7 @@ export function FloatingHeader({ headerRef, tints, closed, headerPx, pageMode = 
       data-page-mode={pageMode || undefined}
       data-flip-root={pageMode || undefined}
       style={{
-        // Above the sheet: its feather reaches up over a two-line name at full.
+        // Above the sheet, for a two-line name.
         zIndex: 'calc(var(--z-index-detail-surface) + 1)',
         ...(ink ? { '--name-ink': ink } : {})
       } as React.CSSProperties}
@@ -99,8 +97,7 @@ export function FloatingHeader({ headerRef, tints, closed, headerPx, pageMode = 
         }}
       />
       {pageMode && (
-        // The page title's backdrop at its full-rise size, so the rising sheet shows no seam.
-        // Masked rather than faded to white: over the white sheet at full it equals pageTitleBackdrop.
+        // The title's backdrop at full size, so the rise shows no seam. Mask it, never fade to white.
         <div
           aria-hidden
           data-page-backdrop
@@ -115,7 +112,7 @@ export function FloatingHeader({ headerRef, tints, closed, headerPx, pageMode = 
           style={{ opacity: 'calc(var(--bar-p, 0) * var(--sheet-progress, 0))' }}
         />
       )}
-      {/* pt-8 matches the station page header, so the name lines up at full */}
+      {/* pt-8 matches the station page's header */}
       <div
         ref={headerRef}
         className={clsx('relative px-6 pb-3 pt-[max(2rem,env(safe-area-inset-top))]', pageMode && full ? 'pointer-events-none' : 'pointer-events-auto')}
@@ -127,7 +124,7 @@ export function FloatingHeader({ headerRef, tints, closed, headerPx, pageMode = 
   )
 }
 
-// Separate layers, because masking the sheet itself would clip the dock.
+/** Separate, since masking the sheet would clip the dock. */
 export function SheetColour({ tints }: { tints: readonly string[] }) {
   return (
     <>

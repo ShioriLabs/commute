@@ -45,15 +45,11 @@ describe('Bag', () => {
     const bag = new Bag<string>({ maxSize: 8 })
     bag.insert(label({ boardings: 1, walkDistanceM: 900 }))
     bag.insert(label({ boardings: 2, walkDistanceM: 100 }))
-    // Neither dominates: one walks less, the other changes less.
+    // One walks less, the other changes less.
     expect(bag.size).toBe(2)
   })
 
-  /*
-   * Same criteria on a different boarded line is a different state because the
-   * onward line-change cost differs. Collapsing these was the bug in the old
-   * scalar router.
-   */
+  // The onward line-change cost differs, so these are two states.
   it('keeps equal-cost labels that arrived on different lines', () => {
     const bag = new Bag<string>({ maxSize: 8 })
     expect(bag.insert(label({}, 'C'))).toBe(true)
@@ -68,12 +64,7 @@ describe('Bag', () => {
     expect(bag.size).toBe(1)
   })
 
-  /*
-   * Two lines running the same road carry independently measured distances, so
-   * one is always a few metres better. Letting that dominate drops the loser's
-   * state and any journey that must stay on it. TJ 6 beat 6V into Warung Buncit
-   * by 360m and deleted the only line continuing to Pasar Santa.
-   */
+  // TJ 6 beat 6V to Warung Buncit by 360m and deleted the only line on to Pasar Santa.
   it('does not let a label dominate one that arrived on a different line', () => {
     const bag = new Bag<string>({ maxSize: 8 })
     bag.insert(label({ rideDistanceM: 5679 }, '6', 'six'))
@@ -88,10 +79,7 @@ describe('Bag', () => {
     expect(bag.labels().map(l => l.trace)).toEqual(['short'])
   })
 
-  /*
-   * At the destination front the journey is over, so the arrival line affects
-   * nothing further and labels are directly comparable across lines.
-   */
+  // The journey is over, so the line no longer matters.
   describe('comparesAcrossLines', () => {
     it('compares labels from different lines against each other', () => {
       const bag = new Bag<string>({ maxSize: 8, comparesAcrossLines: true })
@@ -111,7 +99,7 @@ describe('Bag', () => {
   describe('size cap', () => {
     it('never grows past maxSize', () => {
       const bag = new Bag<string>({ maxSize: 3 })
-      // Mutually non-dominated: each trades walking against waiting.
+      // Each trades walking for waiting.
       for (let i = 0; i < 10; i++) {
         bag.insert(label({ walkDistanceM: i * 200, waitS: (10 - i) * 120 }, `L${i}`))
       }
@@ -122,7 +110,7 @@ describe('Bag', () => {
       const bag = new Bag<string>({ maxSize: 2 })
       bag.insert(label({ walkDistanceM: 0, waitS: 1200 }, 'A', 'slow'))
       bag.insert(label({ walkDistanceM: 2000, waitS: 0 }, 'B', 'walky'))
-      // Better than both on the weighted sum, and non-dominated by either.
+      // Better on the weighted sum; neither dominates it.
       bag.insert(label({ walkDistanceM: 100, waitS: 60 }, 'C', 'good'))
 
       expect(bag.size).toBe(2)
@@ -131,11 +119,10 @@ describe('Bag', () => {
 
     it('spares a line\'s only label and evicts the next-worst instead', () => {
       const bag = new Bag<string>({ maxSize: 2 })
-      // Two on line A, the second of them the worst in the bag.
+      // Two on line A, the second the worst in the bag.
       bag.insert(label({ walkDistanceM: 0, waitS: 0 }, 'A', 'a-good'))
       bag.insert(label({ walkDistanceM: 300, waitS: 600 }, 'A', 'a-bad'))
-      // Sole representative of B, and worse still on the weighted sum; without
-      // the per-line floor, eviction would leave B with no state at all.
+      // B's only label, and worse still. Eviction must spare it.
       bag.insert(label({ walkDistanceM: 900, waitS: 900 }, 'B', 'b-only'))
 
       expect(bag.size).toBe(2)
@@ -146,8 +133,7 @@ describe('Bag', () => {
       const bag = new Bag<string>({ maxSize: 2 })
       bag.insert(label({ walkDistanceM: 0, waitS: 0 }, 'A', 'best'))
       bag.insert(label({ walkDistanceM: 300, waitS: 300 }, 'B', 'middle'))
-      // No protected-free victim exists, so the cap stays hard and the worst
-      // goes. This is the residual loss the floor cannot cover.
+      // Every label is its line's last, so the worst goes and the cap holds.
       bag.insert(label({ walkDistanceM: 9000, waitS: 900 }, 'C', 'worst'))
 
       expect(bag.size).toBe(2)
@@ -155,11 +141,9 @@ describe('Bag', () => {
     })
 
     it('ignores the floor when comparing across lines', () => {
-      // The destination bag: the journey is over, so the line a rider arrived on
-      // decides nothing and must not buy a worse journey its place.
+      // At the destination, an unusual line must not save a worse journey.
       const bag = new Bag<string>({ maxSize: 2, comparesAcrossLines: true })
-      // Mutually non-dominated (each wins an axis), so all three reach the cap
-      // and eviction is what decides between them.
+      // Each wins an axis, so eviction decides.
       bag.insert(label({ walkDistanceM: 0, waitS: 900 }, 'A', 'a-good'))
       bag.insert(label({ walkDistanceM: 300, waitS: 0 }, 'A', 'a-bad'))
       bag.insert(label({ walkDistanceM: 9000, waitS: 60 }, 'B', 'b-only'))
@@ -171,8 +155,7 @@ describe('Bag', () => {
     it('reports false when the offered label is the one evicted', () => {
       const bag = new Bag<string>({ maxSize: 1 })
       bag.insert(label({ walkDistanceM: 0, waitS: 0 }, 'A', 'best'))
-      // Non-dominated (more walking, less waiting) but ranks worse, so it is
-      // evicted immediately and the caller must not expand it.
+      // Not dominated, but ranks worst, so it goes at once and must not be expanded.
       const kept = bag.insert(label({ walkDistanceM: 9000, waitS: 0 }, 'B', 'worst'))
       expect(kept).toBe(false)
       expect(bag.labels()[0]!.trace).toBe('best')

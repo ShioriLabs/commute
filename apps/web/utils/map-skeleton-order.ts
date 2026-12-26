@@ -1,20 +1,7 @@
-// Turns the flat stroke list in app/data/map-skeleton.json into the draw order the map's
-// loading animation plays (components/map-skeleton.tsx): the network grows outward from
-// Manggarai, which previewCamera() puts under the viewport center on every screen size, so
-// the draw always radiates from the middle of the user's screen.
-//
-// Three things have to happen for that to read as *growth* rather than lines merely
-// arriving in distance order. A stroke drawn with stroke-dashoffset always grows from its
-// own first point, so a corridor whose path data happens to start at its far end would
-// grow inward, against the gesture — hence orient(). And a corridor that runs straight
-// through Manggarai has to become two strokes, or one of its halves grows backwards no
-// matter which end you start from — hence the split.
-//
-// Pure and in utils/ for the reason given in the header of map-morph-camera.ts: apps/web
-// has no jsdom test environment, so this is the only part of the animation a test can
-// cover. The build script deliberately does not bake this in — the anchor is a runtime
-// concept that belongs next to the camera, and keeping the JSON a plain stroke list means
-// retuning the choreography never requires regenerating the asset.
+/**
+ * The order the loading animation draws the lines in, outward from Manggarai. A stroke grows from
+ * its first point, so some are reversed, and one through Manggarai is split.
+ */
 
 export interface SkeletonStroke {
   c: string
@@ -43,61 +30,34 @@ export interface OrderedStation extends SkeletonStation {
 }
 
 export interface SkeletonSpawn {
-  /** Line colour in app/data/map-skeleton.json this applies to. */
+  /** As in map-skeleton.json. */
   c: string
   x: number
   y: number
-  /**
-   * Absorb every stroke that chains onto this one, end to end, and draw the result as a
-   * single path. Set it when the spawn is the terminus of a whole line; leave it off when
-   * the spawn only heads one *section* of a line that continues past it.
-   */
+  /** Join the strokes that follow into one. Only when the spawn ends the whole line. */
   chain?: boolean
 }
 
 type Point = [number, number]
 
-// Lines that grow from their own terminus instead of from Manggarai, because that is where
-// the line actually begins — Manggarai is merely the closest point of it, which for a line
-// that only passes nearby produces a draw starting in the middle of nowhere.
-//
-// Coordinates are tap-target midpoints from app/data/points.json, hardcoded for the same
-// reason FDTJ_ANCHOR_X/Y are in map-morph-camera.ts (points.json is imported as ?url to
-// keep it out of the bundle) and cross-checked against it by the test.
+/** Lines that grow from their own end. Copied from points.json; a test compares them. */
 export const FDTJ_SPAWNS: readonly SkeletonSpawn[] = [
-  // MRTJ-BHI, Bundaran HI — northern terminus of MRT Jakarta, so it draws south-west.
-  // Chained: the PDF splits MRT into three strokes meeting at Istora and Fatmawati, and
-  // without this the two the spawn does not touch start on their own, so the line visibly
-  // sprouts from Istora at the same moment it sprouts from Bundaran HI.
+  // Bundaran HI. Chained, since the PDF splits the MRT in three.
   { c: '#CC1C4E', x: 3635.36081619927, y: 3493.8723452556296, chain: true },
-  // LRTJBDB-DKA, Dukuh Atas — both LRT Jabodebek branches start here and fan out. One
-  // stroke each today; chained so a future edition splitting them cannot reintroduce the
-  // MRT problem silently.
+  // Dukuh Atas, where both branches start. Chained, in case an edition splits them.
   { c: '#20693B', x: 3835.3879440387554, y: 3871.541068789468, chain: true },
   { c: '#294CA5', x: 3835.3879440387554, y: 3871.541068789468, chain: true },
-  // KCI-JNG, Jatinegara — head of the Cikarang loop's Pasar Senen arc, so it runs towards
-  // Kampung Bandan and closes the loop there rather than unzipping away from it.
-  //
-  // Deliberately NOT chained. This arc is contiguous with the Cikarang main line, so
-  // chaining would swallow the whole line into one sweep out of Jatinegara — and the main
-  // line's western branch is precisely what the arc is supposed to meet at Kampung Bandan.
+  // Jatinegara, towards Kampung Bandan. Never chain it, or it takes the whole Cikarang line.
   { c: '#50C3F1', x: 5985.446268073702, y: 4119.887766850177 }
 ]
 
-// A spawn claims a stroke only when it sits at one of its *endpoints*, never merely near
-// the line. Proximity alone would misfire badly: the Cikarang main line runs straight
-// through Jatinegara on its way to Bekasi, so it would be caught by the loop's spawn and
-// redrawn backwards. On the real map the endpoint matches land at 2-72 units and the
-// nearest non-match is 414, so this threshold is not delicately placed.
+/** Only when at a stroke's end. Merely near would match lines that pass through. */
 const SPAWN_RADIUS = 150
 
-// How close two endpoints must be to count as the same junction when chaining. The real
-// joins are 0 and 40 units (the 40 is a slight overlap at Fatmawati, where the two strokes
-// share a little track rather than meeting cleanly), and the nearest same-colour pair that
-// must NOT join is far outside this.
+/** Real joins are 0 and 40 apart. */
 const JOIN_RADIUS = 60
 
-// The build script emits integer coordinates as `M12 34L56 78`, and nothing else.
+/** Only `M12 34L56 78`, with whole numbers. */
 export function parsePath(d: string): Point[] {
   const points: Point[] = []
   for (const match of d.matchAll(/(-?\d+) (-?\d+)/g)) {
@@ -114,17 +74,7 @@ function distanceSquared(p: Point, x: number, y: number): number {
   return (p[0] - x) ** 2 + (p[1] - y) ** 2
 }
 
-/*
- * Line colours are compared with a tolerance because each FDTJ edition is
- * re-rasterised from the source PDF, and colour-profile rounding moves channels
- * by a step or two without any design change: the 2026-06a -> 2026-08 rebuild
- * shifted every line (#00BDEF -> #00BDEE, #EF3637 -> #EE3637, …). Exact string
- * equality made the spawn table silently stop matching, which shows up as lines
- * drawing from the wrong end rather than as an error.
- *
- * 8 per channel is far tighter than the gap between any two FDTJ line colours
- * (the closest pair differs by ~30), so this cannot merge distinct lines.
- */
+/** Editions shift the hexes slightly. Lines differ by about 30. */
 const COLOUR_TOLERANCE = 8
 
 function channels(hex: string): [number, number, number] | null {
@@ -141,11 +91,7 @@ export function sameColour(a: string, b: string): boolean {
   return ca.every((v, i) => Math.abs(v - cb[i]!) <= COLOUR_TOLERANCE)
 }
 
-/**
- * Splits a polyline at its closest vertex to the anchor when that vertex is interior, so a
- * corridor passing through Manggarai grows away from it in both directions at once. Each
- * half keeps the shared vertex, so the geometry drawn is unchanged.
- */
+/** So both halves grow away from Manggarai. Both keep the shared point. */
 function splitAtNearest(points: Point[], x: number, y: number): Point[][] {
   let nearest = 0
   let best = Infinity
@@ -160,14 +106,14 @@ function splitAtNearest(points: Point[], x: number, y: number): Point[][] {
   return [points.slice(0, nearest + 1), points.slice(nearest)]
 }
 
-/** Whether the spawn sits at either end of this stroke — never merely near the line. */
+/** At an end, never just near. */
 function touchesSpawn(points: readonly Point[], spawn: SkeletonSpawn): boolean {
   const limit = SPAWN_RADIUS ** 2
   return [points[0], points[points.length - 1]]
     .some(end => distanceSquared(end, spawn.x, spawn.y) <= limit)
 }
 
-/** The spawn for this line, if one sits at either end of this particular stroke. */
+/** The spawn at one of its ends. */
 function findSpawn(
   colour: string,
   points: readonly Point[],
@@ -176,15 +122,7 @@ function findSpawn(
   return spawns.find(spawn => sameColour(spawn.c, colour) && touchesSpawn(points, spawn)) ?? null
 }
 
-/**
- * Walks outward from `head`, absorbing same-colour polylines that meet it end to end, and
- * returns them concatenated into one.
- *
- * This exists because the source PDF has no concept of a line: it emits whatever stroke
- * fragments the draughtsman drew. MRT Jakarta arrives as three separate paths, and every
- * fragment a spawn does not personally touch would otherwise fall back to the global
- * anchor and start growing on its own, so one line appears to have several origins.
- */
+/** Join the strokes of one colour that follow. The PDF splits lines at random. */
 function chainFrom(
   head: Point[],
   pool: readonly { index: number, points: Point[] }[]
@@ -218,32 +156,19 @@ function chainFrom(
     const [next] = remaining.splice(pick, 1)
     used.push(next.index)
     const oriented = reversed ? [...next.points].reverse() : next.points
-    // Drop the joining vertex when the two genuinely share it, so the merged path has no
-    // zero-length segment; keep it when they only come close, since that short connector
-    // is the real geometry between them.
+    // Drop a shared point, but keep a short gap.
     chained.push(...(best === 0 ? oriented.slice(1) : oriented))
   }
 }
 
-/** Reverses the polyline if its far end comes first, so drawing always heads outward. */
+/** So it is drawn outward. */
 function orient(points: Point[], x: number, y: number): Point[] {
   const head = distanceSquared(points[0], x, y)
   const tail = distanceSquared(points[points.length - 1], x, y)
   return head <= tail ? points : [...points].reverse()
 }
 
-/**
- * Draw order and per-stroke delay.
- *
- * Strokes are grouped by colour+width so a corridor draws as one unit rather than
- * scattering into the handful of separate polylines the PDF happens to have split it
- * into; groups are then ranked by how close they come to the anchor.
- *
- * Deliberately not utils/stagger.ts's staggerDelay(): that is index-with-a-cap for list
- * entrances, where the count is unbounded and only the first few matter. This is a
- * normalized fraction over a spatial ranking, where the whole range has to fit in spanMs
- * however many corridors the map edition happens to have.
- */
+/** One corridor at a time, nearest first, spread over spanMs. */
 export function orderSkeleton(
   strokes: readonly SkeletonStroke[],
   anchorX: number,
@@ -267,8 +192,7 @@ export function orderSkeleton(
     })
   }
 
-  // Chained spawns run first: they absorb their neighbours, so they have to claim those
-  // strokes before the fallback below gives any of them an origin of its own.
+  // First, since they take their neighbours.
   for (const spawn of spawns) {
     if (!spawn.chain) continue
     const headIndex = parsed.findIndex((stroke, index) =>
@@ -289,18 +213,12 @@ export function orderSkeleton(
   parsed.forEach((stroke, index) => {
     if (claimed.has(index)) return
 
-    // Where this particular line grows from. Only the split and the orientation follow it;
-    // the delay ranking below stays on the global anchor, so the cascade as a whole still
-    // blooms outward from Manggarai even though individual lines start at their own ends.
+    // The line's own start. The delays still follow Manggarai.
     const spawn = findSpawn(stroke.c, stroke.points, spawns)
     const originX = spawn ? spawn.x : anchorX
     const originY = spawn ? spawn.y : anchorY
 
-    // A spawn is a terminus by construction, so the line runs one way out of it and must
-    // not be split. Splitting anyway would cut at whichever vertex happens to be closest,
-    // and a spawn that lands just past the first vertex — Jatinegara sits 15 units from
-    // the arc's second point but 72 from its first — would shear off a stub and draw it
-    // backwards.
+    // A spawn is an end, so never split there.
     const parts = spawn ? [stroke.points] : splitAtNearest(stroke.points, originX, originY)
 
     for (const part of parts) {
@@ -318,8 +236,7 @@ export function orderSkeleton(
 
   const ranked = [...groupNear.entries()].sort((a, b) => a[1] - b[1])
   const rankOf = new Map(ranked.map(([key], index) => [key, index]))
-  // A single group has no spread to distribute, and dividing by zero would give NaN
-  // delays that silently disable every animation.
+  // Avoid dividing by zero, which stops every animation.
   const divisor = Math.max(1, ranked.length - 1)
 
   return pieces.map(piece => ({
@@ -330,7 +247,7 @@ export function orderSkeleton(
   }))
 }
 
-/** Shortest distance from p to segment ab, and how far along ab the closest point sits. */
+/** And how far along ab it is. */
 function projectOnSegment(p: Point, a: Point, b: Point): { distance: number, along: number } {
   const dx = b[0] - a[0]
   const dy = b[1] - a[1]
@@ -341,13 +258,7 @@ function projectOnSegment(p: Point, a: Point, b: Point): { distance: number, alo
   return { distance, along: t * Math.sqrt(lengthSquared) }
 }
 
-/**
- * When each station marker appears: the moment its own line's stroke reaches it.
- *
- * Tying the markers to the drawing rather than giving them a cascade of their own is what
- * makes them read as part of the line being drawn — the alternative, an independent
- * stagger, has dots landing on track that has not been laid yet.
- */
+/** Each marker appears when its line reaches it. */
 export function orderStations(
   stations: readonly SkeletonStation[],
   strokes: readonly OrderedStroke[],
@@ -380,8 +291,7 @@ export function orderStations(
       }
     }
 
-    // A marker whose line is missing from this edition simply does not appear, rather than
-    // popping at time zero somewhere the drawing never goes.
+    // Left out when its line is missing.
     if (delayMs !== null) ordered.push({ ...station, delayMs })
   }
 

@@ -4,7 +4,7 @@ import { secondsSinceLocalMidnight, serviceDay } from 'utils/fare'
 const SERVICE_DAY_START_S = 3 * 3600
 const DAY_S = 24 * 3600
 
-/** Seconds since 03:00, so the service day reads as one unbroken range. */
+/** Seconds since 03:00, when the service day turns over. */
 const onServiceClock = (s: number): number => (s - SERVICE_DAY_START_S + DAY_S) % DAY_S
 
 const parseHHmm = (hhmm: string): number => {
@@ -15,7 +15,7 @@ const parseHHmm = (hhmm: string): number => {
 /** The mask for an arrival, or 0 when no window covers it. */
 export function carPositionAt(windows: readonly CarPositionWindow[], at: Date): CarPositionMask {
   const s = onServiceClock(secondsSinceLocalMidnight(at))
-  // 02:30 belongs to the previous day's service.
+  // 02:30 belongs to the previous day.
   const day = serviceDay(new Date(at.getTime() - SERVICE_DAY_START_S * 1000))
   for (const w of windows) {
     if (w.days && !w.days.includes(day)) continue
@@ -26,5 +26,5 @@ export function carPositionAt(windows: readonly CarPositionWindow[], at: Date): 
   return 0
 }
 
-/** Whether a mask is worth sending: 0 is unknown, 7 is "any car". */
+/** Skip 0 (unknown) and 7 (any car). */
 export const isUsefulMask = (mask: CarPositionMask): boolean => mask > 0 && mask < 7

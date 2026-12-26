@@ -7,27 +7,15 @@ interface Props {
   fromId: string | null | undefined
   toId: string | null | undefined
   criteria: FareCriteria
-  /*
-   * The route the rider is looking at, from utils/journey-key.ts.
-   *
-   * Optional: a surface that does not track which option is selected shares the
-   * pair alone, which is exactly what this button did before. Passing it makes
-   * the link reopen on the same ROUTE rather than on whatever now sorts first.
-   */
+  /** The route on screen, from utils/journey-key.ts. Without it, the link shares only the pair. */
   journeyKey?: string | null
-  // Replaces the default round icon-button styling, for hosts with their own.
+  /** Replaces the default button style. */
   className?: string
 }
 
-/*
- * Share the current pair as a /fare deep link.
- *
- * Built from the ids rather than read from window.location.href because the
- * surfaces this renders on do not all live at /fare: the search sheet's address
- * bar says /search, and the map's says /map.
- *
- * Renders nothing until both ends are set — there is no route to share yet, and
- * a disabled control would only ask the rider to wonder why.
+/**
+ * Share the pair as a /fare link. Build it from ids; the page may be /search or /map. Nothing until
+ * both are set.
  */
 export default function FareShareButton({ fromId, toId, criteria, journeyKey, className }: Props) {
   const [copied, setCopied] = useState(false)
@@ -46,7 +34,7 @@ export default function FareShareButton({ fromId, toId, criteria, journeyKey, cl
         })
         return
       } catch {
-        // User cancelled or share failed, fall back to clipboard.
+        // Cancelled or failed: copy instead.
       }
     }
 

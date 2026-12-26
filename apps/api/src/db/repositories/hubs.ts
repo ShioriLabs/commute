@@ -14,8 +14,7 @@ export class HubRepository extends Repository {
     this.stationRepository = new StationRepository(d1)
   }
 
-  // Assemble a hub with its member station refs (ordered by hubStations.position),
-  // plus the deduped set of line keys reachable across those members.
+  /** Build a hub with its members, in order, and their line keys. */
   private async assemble(hub: {
     id: string
     slug: string
@@ -37,9 +36,7 @@ export class HubRepository extends Repository {
     const stationIds = memberships.map(m => m.stationId)
     const stations = mapify(await this.stationRepository.getByIds(stationIds), s => s.id)
 
-    // Members are references, not embedded stations: the full objects were 74%
-    // of this payload while consumers read a handful of fields, and a station's
-    // own detail endpoint is one hop away.
+    // Send references only; full stations made up most of the payload.
     const members: StationRef[] = []
     const aggregatedLines: string[] = []
     const seenLines = new Set<string>()
@@ -54,14 +51,7 @@ export class HubRepository extends Repository {
       }
     }
 
-    /*
-     * `description`, `latitude`, `longitude` and the row timestamps are dropped:
-     * nothing reads them, and a hub's location is its members'.
-     *
-     * `score` stays on this object — the searchables index ranks by it
-     * (utils/searchables.ts) — but is stripped from the HTTP response in
-     * routes/hubs.ts. It is our ranking, not a fact about the hub.
-     */
+    // Keep `score` for the search index. routes/hubs.ts strips it from the response.
     return {
       id: hub.id,
       slug: hub.slug,
@@ -74,17 +64,12 @@ export class HubRepository extends Repository {
     }
   }
 
-  /*
-   * `directional` hubs (TJ "Arah" halte pairs) are left out: they are one
-   * halte, not an interchange, so they do not belong in the /hubs list, the
-   * sitemap or search (which already folds the pair by name). Their own
-   * /hubs/:slug still resolves through getBySlug.
-   */
+  /** Skip `directional` hubs: they are one halte, not an interchange. */
   async getAll() {
     return this.list(false)
   }
 
-  /** Every hub including `directional` ones, for generators that must see them all. */
+  /** Include `directional` hubs, for generators. */
   async getAllIncludingDirectional() {
     return this.list(true)
   }
@@ -100,12 +85,7 @@ export class HubRepository extends Repository {
     return Promise.all(hubs.map(hub => this.assemble(hub)))
   }
 
-  /*
-   * Member station ids of every `integrated` and `directional` hub, grouped by
-   * hub. Those are the hubs that are one place to a rider (utils/places.ts); a
-   * `hub`-kind complex like Dukuh Atas is several places and is deliberately
-   * left out.
-   */
+  /** Member ids of hubs that are one place to a rider, grouped by hub. */
   async getPlaceMemberIds(): Promise<string[][]> {
     const rows = await db(this.d1)
       .selectFrom('hubStations')

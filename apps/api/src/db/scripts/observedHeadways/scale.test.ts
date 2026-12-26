@@ -2,11 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { column, type FactorisedModel } from './fit'
 import { CAP_QUANTILE, columnsWithData, computeColumnScales, MIN_CAP_LINES, MIN_SCALE_RATIOS, plannerValue } from './scale'
 
-/*
- * A model with `lines` line-directions, each having `stops` stops with factor 1,
- * a profile of `headwayS(line)` seconds in the given columns. Rates, as the
- * real model stores them (arrivals per second).
- */
+/** A model of `lines` x `stops` with factor 1 and rates in arrivals per second. */
 function modelOf(opts: { lines: number, stops: number, columns: number[], headwayS: (line: number) => number }): FactorisedModel {
   const profile = new Map<string, number>()
   const factor = new Map<string, number>()
@@ -47,18 +43,18 @@ describe('columnsWithData', () => {
 })
 
 describe('computeColumnScales', () => {
-  // 10 lines x 3 stops: 30 ratios, enough to measure.
+  /** 30 ratios, enough to measure. */
   const model = modelOf({ lines: 10, stops: 3, columns: [WD10, WD14], headwayS: l => 200 + l * 50 })
 
   it('measures the median modelled / schedule ratio over stops', () => {
     const wd10 = computeColumnScales(model, schedule, noDirectional, BOTH).find(s => s.id === 'WD:10')!
     expect(wd10.measured).toBe(true)
-    // Modelled 200..650 against a schedule of 100: median of 2.0..6.5 (30 values, 3 per line).
+    // Median of 2.0..6.5.
     expect(wd10.scale).toBeCloseTo(4.5, 6)
   })
 
   it('measures EVERY column with data, not only the vouched ones', () => {
-    // Both columns are measured from the model; neither needed to be vouched.
+    // Both columns are measured, vouched or not.
     const scales = computeColumnScales(model, schedule, noDirectional, BOTH)
     expect(scales.find(s => s.id === 'WD:10')!.measured).toBe(true)
     expect(scales.find(s => s.id === 'WD:14')!.measured).toBe(true)
@@ -79,7 +75,7 @@ describe('computeColumnScales', () => {
   })
 
   it('measures a directional scale against the directional schedule values', () => {
-    // Directional schedule values 1.5x the pooled ones: the directional scale is correspondingly smaller.
+    /** Longer schedule values give a smaller scale. */
     const scales = computeColumnScales(model, schedule, () => 150, BOTH)
     const wd10 = scales.find(s => s.id === 'WD:10')!
     expect(wd10.scaleDir).toBeCloseTo(wd10.scale / 1.5, 6)
@@ -108,21 +104,21 @@ describe('computeColumnScales', () => {
   })
 
   it('takes caps only from the columns it is told ship a measured profile', () => {
-    // Both columns have data, so both SCALES are measured; only WD:10 may source a cap.
+    // Both scales are measured; only WD:10 may give a cap.
     const scales = computeColumnScales(model, schedule, noDirectional, new Set([WD10]))
     const wd10 = scales.find(s => s.id === 'WD:10')!
     const wd14 = scales.find(s => s.id === 'WD:14')!
     expect(wd14.measured).toBe(true)
     expect(wd10.cap).toBeDefined()
-    // WD:14's own p90 would be the same here, so assert the SOURCE: it is held from WD:10.
+    // WD:14 holds WD:10's cap.
     expect(wd14.cap).toBe(wd10.cap)
     expect(scales.find(s => s.id === 'WD:20')!.cap).toBe(wd10.cap)
   })
 
   it('measures a cap by interpolating between the capped columns, not the scaled ones', () => {
-    // WD:10 and WD:14 sourced caps; WD:12 sits between them and has no data.
+    /** WD:12 sits between two caps and has no data. */
     const slowThenFast = modelOf({ lines: 10, stops: 3, columns: [WD10, WD14], headwayS: l => 200 + l * 50 })
-    // Make WD:14 slower so the two caps differ.
+    // Make WD:14 slower, so the caps differ.
     for (const [id, rate] of slowThenFast.profile) {
       if (id.endsWith(`|${WD14}`)) slowThenFast.profile.set(id, rate / 2)
     }

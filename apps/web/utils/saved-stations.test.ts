@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { entryKey, isRouteSaved, moveEntry, readSavedEntries, readSavedStations, toggleSavedRoute, toggleSavedStation } from './saved-stations'
 
-// The station page and the search sheet both star through these, so the stored
-// shape has to survive a round trip and a corrupted value must read as empty.
+// A bad value must read as empty.
 
 let store: Map<string, string>
 

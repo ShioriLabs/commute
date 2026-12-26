@@ -1,17 +1,4 @@
-/*
- * API response types for the fare and station-detail beats, re-exported from
- * @commute/schemas.
- *
- * These were hand-copied subsets, on the reasoning that the page only renders a
- * few fields. That cost more than it saved: the copies drifted from the API
- * (`StationDetail` still had `region` and an `operator` object; the fare legs
- * still had `lineName`/`lineColor`), and because they were local declarations
- * TypeScript happily agreed with the stale shape. Re-exporting means a reshape
- * breaks the build here instead of rendering `undefined` on the page.
- *
- * The aliases keep this app's own vocabulary — `StationDetail` reads better than
- * `Station` next to `StationCard` — while the definitions stay shared.
- */
+/** API types from @commute/schemas. Never copy them here; copies drift. */
 
 export type {
   Amenity as StationAmenity,
@@ -28,11 +15,7 @@ export type {
 
 import type { Line, OperatorWithLines } from '@commute/schemas'
 
-/*
- * Line keys (`KCI:C`) are what responses carry; `/operators` is the dictionary
- * that resolves them to a name and colour. Built once and passed to whichever
- * panel renders a roundel.
- */
+/** Line keys (`KCI:C`) to names and colours. */
 export type LineDictionary = Map<string, Line>
 
 export function buildLineDictionary(operators: readonly OperatorWithLines[]): LineDictionary {
@@ -45,7 +28,7 @@ export function buildLineDictionary(operators: readonly OperatorWithLines[]): Li
   return dictionary
 }
 
-/** `KCI:C` -> `C`, the bare code a roundel shows. */
+/** `KCI:C` to `C`. */
 export function lineCodeOf(key: string): string {
   return key.split(':')[1] ?? key
 }

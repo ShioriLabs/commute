@@ -6,16 +6,16 @@ import { useLines } from '~/hooks/use-lines'
 
 export type StationLine = ReturnType<ReturnType<typeof useLines>['lines']>[number]
 
-/** A station's lines in display order: sorted, thin service last. */
+/** Sorted, thin service last. */
 export function useStationLines(operator: string | null, code: string | null, lineKeys: readonly string[]): StationLine[] {
   const { lines: resolveLines } = useLines()
   return resolveLines(deprioritizeLines(sortLineKeysForDisplay(lineKeys, operator ?? undefined), key => key, operator, code))
 }
 
-// From this many, a list overlaps into a deck instead of wrapping (TJ halte carry eight or more).
+/** Overlap from this many, for TJ haltes. */
 export const ROUNDEL_DECK_FROM = 5
 
-/** Classes for a roundel list and its items: a wrapping row, or a deck once it reaches ROUNDEL_DECK_FROM. */
+/** A wrapping row, or a deck from ROUNDEL_DECK_FROM. */
 export function roundelList(count: number, size: 'SM' | 'MD') {
   const deck = count >= ROUNDEL_DECK_FROM
   return {

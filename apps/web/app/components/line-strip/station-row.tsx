@@ -16,34 +16,30 @@ interface StationRowProps {
   operator: string
   color: string
   nodeKind: NodeKind
-  // First/last row of a rail run: the rail bar only spans half the row so it
-  // caps at the node instead of bleeding past the strip.
+  /** End the rail at the node on the first and last rows. */
   railCap?: 'START' | 'END'
   side?: RowSide
   compact?: boolean
 }
 
-// The strip's own gauge, heavier than the fare timeline's (transit-geometry).
-// The loop ring and branch ramp align to the same centerline.
+/** Heavier than the fare timeline's. The loop and pills align to it. */
 export const RAIL_WIDTH_PX = 10
 export const RAIL_CENTER_PX = 26
 export const GUTTER_PX = 52
 export const GUTTER_CLASS = 'grid-cols-[3.25rem_1fr]'
 
-// Rows are top-aligned: the node sits on the name's first line, so a wrapping
-// name and the transfer roundels under it grow downward. Line heights match the name classes.
+/** Aligned to the top, so long names grow down. Must match the name classes. */
 const ROW_PAD_PX = 10
 const NAME_LINE_PX = { MAJOR: 28, REGULAR: 24, COMPACT: 20 }
 
-// FDTJ-map node: line letter stacked over the station number, one size for
-// every stop. TJ gets a plain dot.
+/** Line letter over station number, or a dot for TJ. */
 function Node({ stationNumber, operator, color }: { stationNumber: string, operator?: string, color: string }) {
-  // TJ haltes have no station numbers worth showing: a dot on the rail.
+  // No numbers for TJ.
   if (operator === 'TJ') {
     return <span data-strip-node className="block w-2 h-2 rounded-full bg-white" />
   }
   const { prefix, num } = splitStationNumber(stationNumber)
-  // The Kalayang stacks an aircraft over the stop position instead of a letter.
+  // The Kalayang shows a plane.
   const planePrefix = operator === 'APCGK'
   return (
     <span
@@ -59,8 +55,7 @@ function Node({ stationNumber, operator, color }: { stationNumber: string, opera
   )
 }
 
-// Transfer roundels: rail lines link to their line page; TJ corridors are
-// capped with a "+N" and don't take taps (the row does).
+/** Rail lines link to their page. TJ ones are capped and don't take taps. */
 function Transfers({ station, compact, align }: { station: LineDetailStation, compact: boolean, align: 'start' | 'end' }) {
   const { lines } = useLines()
   const { rail, tj } = stationTransfers(station)
@@ -111,7 +106,7 @@ export default function StationRow({
   compact = false
 }: StationRowProps) {
   const major = nodeKind !== 'REGULAR'
-  // TJ's dots sit inside the rail, so it runs wider.
+  // TJ's dots are inside the rail, so widen it.
   const railWidth = operator === 'TJ' ? 14 : RAIL_WIDTH_PX
   const lineHeight = compact ? NAME_LINE_PX.COMPACT : major ? NAME_LINE_PX.MAJOR : NAME_LINE_PX.REGULAR
   const nodeCenter = ROW_PAD_PX + lineHeight / 2
@@ -124,11 +119,7 @@ export default function StationRow({
     </span>
   )
 
-  /*
-   * PaneLink, not ExitLink: inside the map's deck a station opens as a card
-   * pushed over the line instead of leaving the map. It degrades to a plain
-   * link wherever there is no deck.
-   */
+  // PaneLink, so the map stacks a card. A plain link elsewhere.
   const stretchedLink = (
     <PaneLink
       pane={{ kind: 'station', operator, code: station.code }}
@@ -139,8 +130,7 @@ export default function StationRow({
   const node = <Node color={color} stationNumber={station.stationNumber} operator={operator} />
 
   if (side === 'LEFT' || side === 'RIGHT') {
-    // Loop cell: the ring (loop-section) is the rail; the node pins onto the
-    // ring's centreline just outside this cell's edge.
+    // Pin the node onto the ring.
     const offset = `-${RAIL_WIDTH_PX / 2}px`
     const nodeStyle = side === 'LEFT'
       ? { left: offset, top: nodeCenter, transform: 'translate(-50%, -50%)' }
@@ -167,11 +157,10 @@ export default function StationRow({
             backgroundColor: lineStroke(color),
             width: railWidth,
             left: RAIL_CENTER_PX - railWidth / 2,
-            // Ends round off centred on the end stop. Elsewhere 1px up into the
-            // row above guards against a hairline seam at fractional pixels.
+            // Round ends on the end stops. 1px up elsewhere hides a seam.
             top: railCap === 'START' ? nodeCenter - railWidth / 2 : -1,
             ...(railCap === 'END' ? { height: nodeCenter + railWidth / 2 + 1 } : { bottom: 0 }),
-            // Round only the strip's outer ends so consecutive rows read as one rail.
+            // Round only the outer ends.
             borderRadius: railCap === 'START'
               ? '9999px 9999px 0 0'
               : railCap === 'END' ? '0 0 9999px 9999px' : 0

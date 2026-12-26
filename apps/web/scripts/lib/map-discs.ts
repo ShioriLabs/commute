@@ -1,8 +1,4 @@
-/*
- * Finds station marker discs in a raster: near-white components fully enclosed by
- * ink. Centre = component bbox centre (glyphs inside the disc punch holes in the
- * component but never move its bbox). Eyeballed centres were ~25u off; use this.
- */
+/** Find the station discs in a raster: white areas closed in by ink. The centre is the box's. */
 
 import path from 'node:path'
 import sharp from 'sharp'
@@ -11,7 +7,7 @@ import type { Raster } from './map-pdf'
 export interface Disc {
   cx: number
   cy: number
-  /** World-unit bbox size and pixel-area-in-world-units of the white component. */
+  /** In world units. */
   w: number
   h: number
   area: number
@@ -87,7 +83,7 @@ export function nearestDisc(discs: Disc[], x: number, y: number, within: number)
   return best
 }
 
-/** Same disc shape (a triangle glyph is 20.8x17, a halte disc 17.8 square, a KCI disc 35.8). */
+/** A triangle is 20.8x17, a halte 17.8, a KCI disc 35.8. */
 export function sameKind(a: Disc, b: Disc, tol = 2): boolean {
   return Math.abs(a.w - b.w) <= tol && Math.abs(a.h - b.h) <= tol
 }
@@ -99,10 +95,7 @@ interface TileGrid {
   tileH: number
 }
 
-/**
- * World-rect crops stitched across the committed @2x WebP tiles. The "before" side of a
- * re-tile: the old PDF is usually gone, and resvg panics on pdf2svg's tile SVGs.
- */
+/** Cut from the @2x tiles, for the old edition, whose PDF is usually gone. */
 export function webpTileSource(dir: string, grid: TileGrid) {
   const cache = new Map<string, Promise<{ data: Buffer, width: number, height: number }>>()
   function tile(r: number, c: number) {

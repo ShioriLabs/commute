@@ -22,11 +22,10 @@ export interface CompactDirection {
   key: string
   label: string
   platformCode?: string | null
-  // One running terminus: its next train only. Several: the next MULTI_LIMIT
-  // trains in time order, each naming its own terminus. Empty when all are over.
+  /** One terminus: its next train. Several: the next MULTI_LIMIT trains, each named. Empty when over. */
   departures: CompactDeparture[]
   multi: boolean
-  // Set only when nothing in the direction is running.
+  /** Only when nothing runs that way any more. */
   ended?: { boundFor?: string, restart?: CompactSchedule, last: CompactSchedule }
 }
 
@@ -40,18 +39,14 @@ export const MULTI_LIMIT = 3
 
 export interface NamedDirection {
   key: string
-  // Set when the destinations share a curated direction (LINE_DIRECTIONS).
+  /** When the destinations share a direction from LINE_DIRECTIONS. */
   direction?: StationDirection
   members: UpcomingGroup[]
   destinations: UpcomingDestination[]
   platformCode?: string | null
 }
 
-/*
- * Board groups regrouped by their curated direction (assignDirections).
- * Uncurated destinations merge by shared platform (`byPlatform`, the home card)
- * or stay in their own group (the full board).
- */
+/** Group by direction. Others merge by platform on home, or stay apart on the board. */
 export function mergeDirections(groups: UpcomingGroup[], byPlatform: boolean): NamedDirection[] {
   const merged = new Map<string, { direction?: StationDirection, members: UpcomingGroup[] }>()
   for (const group of groups) {
@@ -74,18 +69,14 @@ export function mergeDirections(groups: UpcomingGroup[], byPlatform: boolean): N
   }))
 }
 
-/*
- * Home-card view of a line, after Transit. Groups merge by their curated
- * direction (LINE_DIRECTIONS), else by shared platform. `sortKey` maps a
- * schedule minute to a comparable time (departureSortKey in the app).
- */
+/** A line for a home card, merged by direction or platform. `sortKey` orders the times. */
 export function compactDirections(
   groups: UpcomingGroup[],
   sortKey: (minute: number) => number,
   minutesUntil: (minute: number) => number = () => 0
 ): CompactDirection[] {
   const directions = mergeDirections(groups, true).flatMap(({ key, direction: curated, members, destinations, platformCode }) => {
-    // Uncurated lines list their termini nearest first, by the route's stop list.
+    /** Nearest terminus first, by the route. */
     const stops = members.flatMap(g => g.label)
     const position = (stop: string) => {
       const index = stops.indexOf(stop)
@@ -101,11 +92,10 @@ export function compactDirections(
         .flatMap(d => d.schedules.map(schedule => ({ boundFor: d.boundFor, via: d.via, schedule })))
         .sort((a, b) => sortKey(a.schedule[1]) - sortKey(b.schedule[1]))
         .slice(0, MULTI_LIMIT)
-      // Several termini on paper, but the next few all go one way: show it as one.
+      /** When the next few go one way, show one. */
       const mixed = next.some(d => d.boundFor !== next[0].boundFor || d.via !== next[0].via)
       direction.departures = mixed ? next : next.slice(0, 1)
-      // A name listing several places stays a header over its (deduped) rows, and
-      // so does a short-turn: "Kampung Bandan (Manggarai)" reads as reaching Kampung Bandan.
+      // Several places, or a short-turn, stay a header over rows.
       direction.multi = mixed || /[,&]/.test(label) || !label.includes(next[0]!.boundFor)
       const limit = curated?.showWithinMinutes
       if (limit !== undefined && minutesUntil(direction.departures[0].schedule[1]) > limit) return []
@@ -129,7 +119,7 @@ export function compactDirections(
     .map(entry => entry.direction)
 }
 
-// The pill only shows when every merged group leaves from the same platform.
+/** Only when every group leaves from one platform. */
 function sharedPlatform(members: UpcomingGroup[]) {
   const codes = new Set(members.map(g => g.platformCode ?? null))
   return codes.size === 1 ? members[0].platformCode : null

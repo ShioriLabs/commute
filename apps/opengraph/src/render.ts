@@ -1,14 +1,12 @@
 import { initWasm, Resvg } from '@resvg/resvg-wasm'
-// Bundled as a WebAssembly.Module via the wrangler CompiledWasm rule (see wrangler.toml).
+// Bundled by the CompiledWasm rule in wrangler.toml.
 import resvgWasm from '@resvg/resvg-wasm/index_bg.wasm'
 import { FONT_BYTES } from './assets/font'
 import { CARD_TEMPLATE } from './assets/og-template'
 import { ROUNDEL_FONTS } from './assets/roundel-fonts'
 import { getForegroundColor } from '../../web/utils/colors'
 
-// initWasm must run exactly once per isolate (it throws if called twice). Guard
-// with a module-level promise, mirroring the cachedGraph pattern in the api
-// worker's fares route.
+/** Run initWasm once per isolate; it throws on a second call. */
 let wasmReady: Promise<void> | null = null
 function ensureWasm(): Promise<void> {
   if (!wasmReady) {
@@ -26,7 +24,7 @@ function xmlEscape(value: string): string {
 
 const PINK = '#F55875'
 const INK = '#0F172A'
-// WhatsApp's compose box crops about 110px off each side.
+/** Leave room for WhatsApp, which crops about 110px off each side. */
 const LEFT = 120
 const WIDTH = 1200 - LEFT * 2
 
@@ -46,7 +44,7 @@ function widthOf(content: string, size: number): number {
 
 const fit = (content: string, size: number, room: number) => Math.floor(size * Math.min(1, room / widthOf(content, size)))
 
-// Phosphor's filled ArrowCircleRight, as in the app's folded pair.
+/** Phosphor's filled ArrowCircleRight, as in the app's folded pair. */
 const ARROW = 'M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,109.66-32,32a8,8,0,0,1-11.32-11.32L148.69,136H88a8,8,0,0,1,0-16h60.69l-18.35-18.34a8,8,0,0,1,11.32-11.32l32,32A8,8,0,0,1,173.66,133.66Z'
 
 const stationName = (x: number, y: number, name: string) => text(x, y, fit(name, 64, LEFT + WIDTH - x), name)
@@ -57,7 +55,7 @@ export interface ChainLine {
   color: string
 }
 
-// The trip card's RideChain and LineRoundel (apps/web), its 24px roundel at 64px.
+/** Match the web LineRoundel, scaled from 24px to 64px. */
 const ROUNDEL = 64
 const UNIT = ROUNDEL / 24
 const CARET = 'M184.49,136.49l-80,80a12,12,0,0,1-17-17L159,128,87.51,56.49a12,12,0,1,1,17-17l80,80A12,12,0,0,1,184.49,136.49Z'
@@ -69,7 +67,7 @@ const icon = (x: number, cy: number, size: number, fill: string, d: string) =>
 const signText = (cx: number, cy: number, size: number, fill: string, family: string, content: string) =>
   `<text text-anchor="middle" x="${cx}" y="${cy + size * 0.36}" font-size="${size}" fill="${fill}" font-family="${family}" font-weight="bold">${xmlEscape(content)}</text>`
 
-/** JakLingko's signs: a bus is a filled circle, a rail line a white face in a ring. */
+/** Draw a filled circle for a bus, a ring for a rail line. */
 function roundel(x: number, cy: number, { operator, code, color }: ChainLine): string {
   const cx = x + ROUNDEL / 2
   const bus = operator === 'TJ'
@@ -84,7 +82,7 @@ function roundel(x: number, cy: number, { operator, code, color }: ChainLine): s
     : signText(cx, cy, 12.5 * UNIT, ink, 'PT Sans', code))
 }
 
-/** The lines ridden, in order; lines sharing a track are one chip. */
+/** Draw the lines ridden, in order. Lines sharing a track are one chip. */
 function rideChain(left: number, cy: number, chain: ChainLine[][]): { svg: string, right: number } {
   const parts: string[] = []
   let x = left
@@ -113,7 +111,7 @@ function rideChain(left: number, cy: number, chain: ChainLine[][]): { svg: strin
   return { svg: parts.join(''), right: x - 4 * UNIT }
 }
 
-/** Under the price: the chain, then the detail beside it. */
+/** Draw the chain, then the detail beside it. */
 function detailRow(chain: ChainLine[][], detail: string | null): string {
   const cy = 424
   const { svg, right } = chain.length > 0 && chain.flat().length <= MAX_ROUNDELS
@@ -123,7 +121,7 @@ function detailRow(chain: ChainLine[][], detail: string | null): string {
   return svg + (detail ? text(x, cy + 13, fit(detail, 36, LEFT + WIDTH - x), detail) : '')
 }
 
-// More roundels than this and the price stands alone.
+/** Past this many roundels, show the price alone. */
 const MAX_ROUNDELS = 5
 
 export interface FareCard {
@@ -140,7 +138,7 @@ export interface FareCard {
 function fareSvg({ from, to, chain, price, detail }: FareCard): string {
   const content = [
     stationName(LEFT, 98, from),
-    // The icon's circle has a 24px margin in its 256px box.
+    // Offset the icon's 24px margin.
     `<path transform="translate(${LEFT - 7} 120) scale(0.29)" fill="${chain[0]?.[0]?.color ?? PINK}" d="${ARROW}"/>`,
     stationName(LEFT + 78, 180, to),
     price ? text(LEFT - 6, 342, 144, price, -6) : text(LEFT, 320, 64, 'Cek Tarif Kagak Pake Ribet'),
@@ -180,7 +178,7 @@ export interface LineCard {
 function lineSvg({ line, name }: LineCard): string {
   const size = 144
   const x = LEFT + size + 28
-  // A corridor is named after its two ends, so it reads as the app's folded pair.
+  // Split a corridor's two ends, as the app does.
   const [from = '', to] = name.split(' - ')
   const names = to
     ? stationName(x, 186, from)

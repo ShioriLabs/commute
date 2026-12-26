@@ -3,25 +3,14 @@ import type { Flavor } from '@protomaps/basemaps'
 import { FOOTBRIDGE_OPACITY, NEAR_FROM_ZOOM, type Palette } from './flavors'
 import { JP_ROADS, PAVING_ORDER, ROADS_SOURCE } from './jp-roads'
 
-/*
- * Light and dark up close: the baked road surfaces (smooth curves, kerb
- * returns, merged junctions; scripts/build-jp-roads.mjs) in the palette's
- * colours, outlined by a hairline kerb. No lane markings: Apple Maps keeps a
- * city's roads plain so what is drawn over them reads first.
- *
- * Two layers per level (ground, bridge), at the same points in the style as
- * jp's, from the same zoom.
- */
+// The baked roads in light and dark: surfaces and a thin kerb, no markings. Same layer positions as jp's.
 
-/*
- * A hairline, not a width in metres: Apple's kerbs stay about a pixel at any
- * zoom, a touch firmer as roads grow.
- */
+/** In pixels, so it stays thin at any zoom. */
 const KERB_WIDTH: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], JP_ROADS.minzoom, 0.75, 20, 1.25, 24, 1.5]
 
 export function appleRoadLayers(level: 'ground' | 'bridge', palette: Palette): LayerSpecification[] {
   const l = level === 'ground' ? 'g' : 'b'
-  // Tunnels under the ground roads, faded: an underpass runs on beneath them.
+  // Faded, under the ground roads.
   const tunnel: LayerSpecification[] = level === 'ground'
     ? [{
         'id': 'roads-tunnel',
@@ -41,19 +30,14 @@ export function appleRoadLayers(level: 'ground' | 'bridge', palette: Palette): L
       'source': ROADS_SOURCE,
       'source-layer': 'surface',
       'minzoom': JP_ROADS.minzoom,
-      // Whole busways, not jp's lanes cut at every junction. Medians have a layer of their own, next.
+      // Whole busways. Medians have their own layer.
       'filter': ['all', ['==', ['get', 'l'], l], ['!', ['in', ['get', 'p'], ['literal', ['busLane', 'median', 'divider']]]]],
       'layout': { 'fill-sort-key': PAVING_ORDER },
       'paint': {
         'fill-color': ['match', ['get', 'p'], 'busway', palette.busLane, 'highway', palette.highway, 'sidewalk', palette.pavement, palette.surface]
       }
     },
-    /*
-     * Medians and dividers over the road surfaces, in a layer of their own:
-     * MapLibre draws a fill layer's antialiased outlines after all its fills,
-     * so within one layer the asphalt's edge round an island taken into a
-     * median drew a hairline across it.
-     */
+    // Keep in a separate layer, or the asphalt's outline shows across it.
     {
       'id': `roads-median-${level}`,
       'type': 'fill',
@@ -77,13 +61,7 @@ export function appleRoadLayers(level: 'ground' | 'bridge', palette: Palette): L
   ]
 }
 
-/*
- * Footbridges up close: the baked deck (a JPO and its stairs as one shape,
- * level f) in its translucent colour, and its outline as the rim. Over the
- * ground roads, under the bridges. No antialiasing on the fill: its tile-clip
- * edges would draw as faint seams through a translucent deck; the rim covers
- * its real edges.
- */
+/** The deck and its rim, over ground roads and under bridges. No antialiasing, or tile edges show. */
 function footbridgeLayers(palette: Palette): LayerSpecification[] {
   return [
     {
@@ -108,28 +86,13 @@ function footbridgeLayers(palette: Palette): LayerSpecification[] {
   ]
 }
 
-/*
- * Light and dark below the baked surfaces: Protomaps' road lines reshaped the
- * way Apple draws them.
- *   - No casings across the city: thin solid lines, in the palette's city
- *     colours. Casings come in at CASINGS_FROM, where roads are wide enough
- *     to need an edge (the `_casing_early` layers, which end before it, are
- *     removed in src/style.ts).
- *   - Wider main roads (ROAD_WIDTH; a casing's gap grows with its road), so
- *     arterials and toll roads carry the picture, as in Apple's city view,
- *     and the jump to true widths at the baked handover is smaller.
- *   - Colours: city (z11) -> the flavor's road colour (z14, held until a zoom
- *     before NEAR_FROM_ZOOM) -> the baked surfaces' close-up colour, so the
- *     surfaces take over in the colour the roads already have.
+/**
+ * Shape the basemap's roads for light and dark: no casings across the city, wider main roads, and
+ * colours that lead into the baked surfaces.
  */
 export const CASINGS_FROM = 14
 
-/*
- * Protomaps' `major` class is trunk down to tertiary: widened alike, every
- * tertiary street read as a main road and the city view was a dense mesh.
- * Apple's hierarchy: trunk and primary wide, secondary a little, tertiary
- * thinner than now (and faint across the city, see restyleAppleRoad).
- */
+/** Protomaps' `major` runs from trunk to tertiary. Widen by class, or the city turns into a mesh. */
 const MAJOR_WIDTH: ExpressionSpecification = ['match', ['get', 'kind_detail'], ['trunk', 'primary'], 1.6, 'secondary', 1.25, 0.85]
 
 export const ROAD_WIDTH: Record<RoadClass, number | ExpressionSpecification> = { highway: 1.6, major: MAJOR_WIDTH, link: 1.3, minor: 1.15, minor_service: 1 }
@@ -142,10 +105,7 @@ const classOf = (id: string): RoadClass => {
   return match[1] as RoadClass
 }
 
-/*
- * Every output of a zoom-interpolated width, times `factor`: a number, or a
- * per-feature expression (which MapLibre allows inside zoom stops).
- */
+/** Multiply every output of a zoom-interpolated width. */
 export function scaleWidth(width: unknown, factor: number | ExpressionSpecification): unknown {
   if (factor === 1 || width === undefined) return width
   const times = (v: number) => typeof factor === 'number' ? Math.round(v * factor * 1000) / 1000 : v === 0 ? 0 : ['*', v, factor]

@@ -5,27 +5,9 @@ import { chunkArray } from 'utils/chunk'
 import { fromFeedStationCode } from '../formatters'
 import { APT_CGK_LINE, BOGOR_LINE, CIKARANG_LINE, RANGKASBITUNG_LINE, TANGERANG_LINE, TANJUNG_PRIOK_LINE } from '../lines'
 
-/*
- * KCI timetable for the 1 December 2026 GAPEKA (KP DJKA 116/2026), as SQL.
- *
- * ONE-OFF. The ordinary boards come from a kci.id browser dump
- * (generateTimetableFromDumpSQL) and line A from the booking app
- * (generateBasoettaTimetableSQL); both stay as they are. This reads the
- * published GAPEKA instead, because the new edition lands before either source
- * serves it, and because it is the only place KA Bandara's new Bogor runs exist.
- *
- * Input is the JSON from extract_gapeka.py. Usage:
- *   python3 extract_gapeka.py <gapeka.pdf> gapeka.json 660 1513
- *   pnpm --filter api generate:gapeka-timetable gapeka.json
- *
- * Reading a train's table:
- *   a time          scheduled
- *   Ls (langsung)   the train does not stop; Berangkat is only its pass time
- *   Berh (berhenti) the train stops but the GAPEKA prints no time for it
- * A stop is the origin, the terminus, or any row whose Datang is a time or Berh.
- * The unprinted times are filled by interpolating between the nearest printed
- * ones, the same way a rider would estimate them.
- */
+// One-off: turn the December 2026 GAPEKA into SQL. Run `python3 extract_gapeka.py <gapeka.pdf>
+// gapeka.json 660 1513`, then `pnpm --filter api generate:gapeka-timetable gapeka.json`. `Ls` means
+// the train passes; `Berh` means it stops at an unprinted time, which gets interpolated.
 
 const OUTPUT_SQL_PATH = path.resolve(__dirname, '../../../db/scripts/kci_gapeka_timetable.sql')
 
@@ -51,15 +33,15 @@ const LINE_BY_LABEL: Record<string, string> = {
   'Commuter Line Rangkasbitung': RANGKASBITUNG_LINE.lineCode,
   'Commuter Line Tangerang': TANGERANG_LINE.lineCode,
   'Commuter Line Tanjungpriuk': TANJUNG_PRIOK_LINE.lineCode,
-  // The airport train, Bogor runs included: it stays line A, see ka-bandara-routing.
+  // The airport train, Bogor runs included.
   'Commuter Line BST': APT_CGK_LINE.lineCode,
-  // Not lines we model; the kci.id feed stores them as NUL too.
+  // Lines we don't model; the kci.id feed stores NUL too.
   'Commuter Line Merak': 'NUL',
   'Commuter Line Walahar': 'NUL',
   'Commuter Line Jatiluhur': 'NUL'
 }
 
-/** Display name of every terminus a board can be "bound for". */
+/** Display name of every terminus. */
 const TERMINUS_NAMES: Record<string, string> = {
   JAKK: 'Jakarta Kota',
   BOO: 'Bogor',
@@ -107,25 +89,21 @@ export function formatTime(seconds: number): string {
 
 export interface TripStop {
   station: string
-  /** Seconds since the trip's service-day midnight; runs past 86400 after midnight. */
+  /** Seconds since the service day's midnight, past 86400 after it. */
   arrival: number
   departure: number
 }
 
-/*
- * Every stop of a trip with a time, unprinted ones interpolated by row position
- * between the nearest printed times, and the clock unrolled past midnight.
- */
+/** Every stop of a trip, with unprinted times interpolated by row. */
 export function stopsOf(trip: GapekaTrip): TripStop[] {
   const { rows } = trip
-  // The best printed time near each row, for interpolation. Arrival is what a
-  // later row looks back at, departure what an earlier row looks forward from.
+  /** Interpolate from arrivals behind and departures ahead. */
   const printed = rows.map(([, , arrival, departure]) => ({
     arrival: isTime(arrival) ? toSeconds(arrival) : null,
     departure: isTime(departure) ? toSeconds(departure) : null
   }))
 
-  // Unroll midnight: a time that goes backwards is the next day.
+  // A time that goes backwards is the next day.
   let offset = 0
   let last = -1
   for (const cell of printed) {
@@ -163,7 +141,7 @@ export function stopsOf(trip: GapekaTrip): TripStop[] {
   return stops
 }
 
-/** What a board row needs of one run of the timetable (possibly two chained trips). */
+/** One run of the timetable, possibly two chained trips. */
 interface Run {
   tripNumber: string
   lineCode: string
@@ -171,14 +149,7 @@ interface Run {
   terminus: string
 }
 
-/*
- * BNI City (SUDB) is a stop on every airport run but the GAPEKA prints no time
- * for it, and counting rows puts it halfway between Manggarai and Tanah Abang
- * when it is nearer Manggarai. The booking app's board has real times for it,
- * and they are the same on all 35 trips: northbound it leaves 7 minutes after
- * Manggarai, southbound 9 minutes after Duri. Pinned to those rather than
- * interpolated, which was 2 minutes out northbound and 1 southbound.
- */
+/** BNI City has no printed time. Pin it to the booking app's offsets instead of interpolating. */
 const SUDB_AFTER_MRI_SECONDS = 7 * 60
 const SUDB_AFTER_DU_SECONDS = 9 * 60
 
@@ -196,12 +167,9 @@ export function pinBniCity(stops: TripStop[]): TripStop[] {
 
 const digits = (ka: string): string => ka.replace(/\D/g, '')
 
-/*
- * The airport train is one run split in two numbers at Duri (809 Bogor-Duri,
- * 810 Duri-Bandara). The booking app, and so the existing board, sells it as one
- * trip, 809A810A, so the legs are joined here the same way: consecutive numbers,
- * the first ending where the second starts, within a few minutes. A leg with no
- * partner (e.g. 940 Duri-Manggarai) stands alone as its number + 'A'.
+/**
+ * Join airport legs split at Duri (809 + 810 = 809A810A) when they meet within this gap. A lone leg
+ * is its number + 'A'.
  */
 const MAX_JOIN_GAP_SECONDS = 10 * 60
 
@@ -221,16 +189,16 @@ function airportRuns(trips: GapekaTrip[]): Run[] {
     if (next && !used.has(next) && next.from === trip.to) {
       const nextStops = pinBniCity(stopsOf(next))
       const arrives = stops[stops.length - 1]!.arrival
-      // The next leg's clock restarts at its own midnight; compare on one day.
+      // The next leg's clock restarts, so compare on one day.
       const departs = nextStops[0]!.departure
       const gap = ((departs - arrives) % 86400 + 86400) % 86400
       if (gap <= MAX_JOIN_GAP_SECONDS) {
         used.add(next)
-        // Shift the second leg onto the first's clock before concatenating.
+        // Shift the second leg onto the first's clock.
         const shift = Math.round((arrives + gap - departs) / 86400) * 86400
         tripNumber = `${digits(trip.ka)}A${digits(next.ka)}A`
         terminus = next.to
-        // The junction is one stop: arrive on the first leg, leave on the second.
+        // The junction is one stop: arrive on one leg, leave on the other.
         const junction = stops.pop()!
         stops.push({ station: junction.station, arrival: junction.arrival, departure: nextStops[0]!.departure + shift })
         stops.push(...nextStops.slice(1).map(stop => ({ ...stop, arrival: stop.arrival + shift, departure: stop.departure + shift })))
@@ -254,7 +222,7 @@ export interface BoardRow {
 export interface Conversion {
   /** Rows by our station code. */
   boards: Map<string, BoardRow[]>
-  /** Trips left out, by label, with the reason. */
+  /** Trips left out, with the reason. */
   skipped: Map<string, number>
 }
 
@@ -280,12 +248,12 @@ export function convertGapeka(file: GapekaFile): Conversion {
     if (!boundFor) throw new Error(`No display name for terminus ${run.terminus} (trip ${run.tripNumber}), add it to TERMINUS_NAMES`)
     const arrival = formatTime(run.stops[run.stops.length - 1]!.arrival)
 
-    // Every stop but the last is a departure; the terminus is nowhere to board.
+    // The terminus is nowhere to board.
     for (const stop of run.stops.slice(0, -1)) {
       const station = fromFeedStationCode(stop.station)
       const stationId = `KCI-${station}`
       const rows = boards.get(station) ?? []
-      // One row per id, last wins, as the feed's dedupe does (a loop train stops twice).
+      // One row per id, last wins; a loop train stops twice.
       const id = `${stationId}-${run.tripNumber}`
       const row: BoardRow = {
         id, stationId, tripNumber: run.tripNumber, estimatedDeparture: formatTime(stop.departure),
@@ -313,7 +281,7 @@ export function buildSQL(boards: Map<string, BoardRow[]>, source: string): strin
       `  (${lit(row.id)}, ${lit(row.stationId)}, ${lit(row.tripNumber)}, ${lit(row.estimatedDeparture)},`
       + ` ${lit(row.estimatedArrival)}, ${lit(row.boundFor)}, ${lit(row.lineCode)}, ${DAY_MASK_ALL}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`)
     return `-- ${stationId}: ${rows.length} departures\n`
-      // The whole board: this edition replaces line A's rows too (Bogor runs), unlike the dump's SQL.
+      // Replace line A's rows too, unlike the dump's SQL.
       + `DELETE FROM schedules WHERE stationId = ${lit(stationId)} AND dayMask = ${DAY_MASK_ALL};\n`
       + chunkArray(values, INSERT_CHUNK_ROWS).map(chunk =>
         'INSERT INTO schedules (id, stationId, tripNumber, estimatedDeparture, estimatedArrival, boundFor, lineCode, dayMask, createdAt, updatedAt)\n'

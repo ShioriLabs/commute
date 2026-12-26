@@ -10,13 +10,7 @@ import { useNetworkStatus } from '~/hooks/network'
 import { lineSummary, lineTitle } from '~/components/line-strip/summary'
 import { LineStripSkeleton } from './skeletons'
 
-/*
- * A line's stop list, rendered inside a surface rather than on its own page.
- *
- * Shares LineStrip with routes/line.tsx so the map sheet and the standalone page
- * cannot drift on how a line reads — the branch switcher, the loop lollipop and
- * the station rows are all one component. Only the chrome around it differs.
- */
+// A line's stops inside a sheet. Shares LineStrip with routes/line.tsx.
 
 const swrConfig = {
   dedupingInterval: import.meta.env.DEV ? 0 : 60 * 60 * 1000,
@@ -34,20 +28,13 @@ export interface LineHeader {
   colorCode: string | null
   lineCode: string | null
   operator: string | null
-  /** The operator's display name, shown under the line's as on its own page. */
+  /** Shown under the line's name. */
   operatorName: string | null
-  // "Jakarta Kota – Bogor"
+  /** "Jakarta Kota – Bogor" */
   summary: string | null
 }
 
-/*
- * The header's own read of the line.
- *
- * Split from the body for the same reason the station and hub sheets split
- * theirs: DetailSurface renders its header outside the scrolling region, so the
- * two cannot share a local. SWR dedupes the request, so this costs a cache hit
- * rather than a second fetch.
- */
+/** For the header, which renders apart from the body. SWR makes it one request. */
 export function useLineHeader(operator: string, code: string): { header: LineHeader } {
   const url = useMemo(() => lineUrl(operator, code), [operator, code])
   const line = useSWR<StandardResponse<LineDetail>>(url, fetcher, swrConfig)
@@ -65,8 +52,7 @@ export function useLineHeader(operator: string, code: string): { header: LineHea
   }
 }
 
-// A line's colour, or null while loading or when there's no line (SWR dedupes
-// with the header's own read).
+/** Null while loading or without a line. */
 export function useLineColour(operator: string | null | undefined, code: string | null | undefined): string | null {
   const url = operator && code ? lineUrl(operator, code) : null
   const line = useSWR<StandardResponse<LineDetail>>(url, fetcher, swrConfig)
@@ -101,14 +87,7 @@ const LineContent = memo(function LineContent({ operator, code }: LineContentPro
     )
   }
 
-  /*
-   * The same wrapper routes/line.tsx puts around the strip. Without it the rails
-   * and station rows run to the edges of the surface, which reads as a rendering
-   * fault rather than a list — a sheet has no page margin of its own to borrow.
-   *
-   * Keyed per line so the branch view resets when the sheet swaps lines rather
-   * than carrying the previous line's active tail across.
-   */
+  // The page's margins. Keyed by line, to reset the branch.
   return (
     <div className="max-w-3xl mx-auto px-4 py-6 pb-12">
       <LineStrip key={`${operator}-${code}`} detail={detail} />

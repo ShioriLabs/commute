@@ -9,43 +9,16 @@ import { LINES as APCGK_LINES } from 'operators/apcgk/lines'
 import { Line } from 'models/line'
 import { lineKey } from 'utils/ids'
 
-/*
- * Every line carries a mode, defaulting to its operator's.
- *
- * GTFS puts route_type on the route, so the API exposes it there too — but no
- * operator in this dataset runs mixed modes, and TJ's 100 corridors are
- * machine-generated from the GTFS feed. Filling the default here keeps the
- * per-line definitions free of a field that would be the same on all 110 of
- * them, while leaving an explicit `mode` on a line free to win when one
- * eventually differs.
- */
+/** Default each line's mode to its operator's. */
 const withMode = (operator: Operator, lines: readonly Line[]): readonly Line[] =>
   lines.map(line => (line.mode ? line : { ...line, mode: OPERATORS[operator].mode }))
 
-/*
- * Lines that findTopology can resolve, as `OPERATOR:CODE`.
- *
- * Read from the topology data rather than from utils/topology to keep the
- * import one-way: utils/topology already depends on the line models, so
- * reaching back through it for this would close a cycle.
- */
+/** Lines with topology. Read the data directly; utils/topology would be a cycle. */
 const LINES_WITH_TOPOLOGY = new Set(
   TOPOLOGY.map(topology => lineKey(topology.operator, topology.lineCode))
 )
 
-/*
- * Every line carries `searchable`, mirroring the flag on stations: false means
- * the line is real enough to be referenced but has no page to send anyone to.
- *
- * Topology is the condition because it is what /lines/:operator/:code needs —
- * without it that route 404s. TJ's 100 corridors come from the GTFS feed but
- * only the 31 BRT ones have hand-built topology, so the other 69 answered the
- * crawler with the bare SPA shell under a 200. Since the shell is identical for
- * all of them, Google read the set as one page duplicated 69 times.
- *
- * The lines stay in the dictionary either way. Stations still carry `TJ:2C` in
- * their `lines`, and a client resolving that key needs the name and colour.
- */
+/** False means no page: /lines/:operator/:code needs topology. Stations still reference these lines. */
 const withSearchable = (operator: Operator, lines: readonly Line[]): readonly Line[] =>
   lines.map(line => ({
     ...line,

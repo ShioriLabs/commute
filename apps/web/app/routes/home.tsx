@@ -47,13 +47,10 @@ export function meta() {
   ]
 }
 
-// Ceiling on placeholder blocks while a timetable loads. Interchanges like
-// Manggarai serve enough lines that one block each would fill several screens,
-// and a skeleton taller than the content it stands in for shoves the page the
-// other way when it resolves.
+/** Most placeholders, so the skeleton is never taller than the content. */
 const MAX_SKELETON_LINES = 3
 
-// `railSide`: where the rail sits, so the hint points at it (below on phone, left on desktop).
+/** `railSide`: where the hint points. */
 function EmptyState({ mode = 'NO_SAVED', railSide = 'bawah' }: { mode: 'NO_SAVED' | 'OFFLINE', railSide?: 'bawah' | 'kiri' }) {
   return (
     <div className="home-enter w-full h-screen flex items-center justify-center flex-col px-8 pb-40 text-center" aria-live="polite">
@@ -85,19 +82,13 @@ function EmptyState({ mode = 'NO_SAVED', railSide = 'bawah' }: { mode: 'NO_SAVED
   )
 }
 
-// The entrance lives on the outer <li>, above the loading fork on purpose: the
-// skeleton and the loaded card are different subtrees, so animating whichever
-// one happens to render would fire on the skeleton — and SWR's cache resolves a
-// warm revisit synchronously, meaning it would animate on some visits and not
-// others. Mounting one <li> for the card's whole life makes the entrance fire
-// exactly once, whatever is inside it.
+/** The entrance is on the <li>, so it plays once, whatever is inside. */
 function StationCard({ stationId, index = 0 }: { stationId: string, index?: number }) {
   const [operator, code] = stationId.split(/-/g)
   const station = useSWR<StandardResponse<Station>>(new URL(`/stations/${operator}/${code}`, import.meta.env.VITE_API_BASE_URL).href, fetcher, swrConfig)
-  // The service day, not the calendar one; see station-content's timetableUrl.
+  // The service day. See station-content's timetableUrl.
   const day = serviceDayOf(new Date(), operator)
-  // TransJakarta publishes no timetable, only headways, as on the station page:
-  // asking a TJ halte for a timetable could only 404.
+  // TJ has frequencies, not a timetable.
   const usesHeadway = operator === 'TJ'
   const timetable = useSWR<StandardResponse<CompactLineGroupedTimetable>>(usesHeadway ? null : new URL(`/stations/${operator}/${code}/timetable/grouped?compact=1&day=${day}`, import.meta.env.VITE_API_BASE_URL).href, fetcher, swrConfig)
   const headway = useSWR<StandardResponse<HeadwayRow[]>>(usesHeadway ? new URL(`/stations/${operator}/${code}/headway?day=${day}`, import.meta.env.VITE_API_BASE_URL).href : null, fetcher, swrConfig)
@@ -107,15 +98,10 @@ function StationCard({ stationId, index = 0 }: { stationId: string, index?: numb
   const nextDayLine = useNextDayTimetable(operator, code)
   const networkStatus = useNetworkStatus()
 
-  // Every branch below is wrapped by the single <li> at the end of this
-  // component. Horizontal padding stays on the branches, not the wrapper: the
-  // loaded card's children already inset themselves with `mx-4`, so hoisting a
-  // `px-4` would double the gutter on that branch only.
+  /** Keep padding on the branches; the loaded card has its own. */
   const content = (() => {
     if (station.isLoading) {
-      // The fade and the pulse have to sit on separate elements: `animation` is
-      // a single property, so putting both classes on one node means the later
-      // rule wins and the skeleton silently stops pulsing.
+      // Fade and pulse on separate elements; `animation` is one property.
       return (
         <article className="content-fade px-4">
           <div className="animate-pulse">
@@ -142,20 +128,10 @@ function StationCard({ stationId, index = 0 }: { stationId: string, index?: numb
           </h1>
           { board.isLoading
             ? (
-                // One placeholder per line the station serves, rather than a
-                // single fixed block. /stations resolves before the timetable
-                // and carries `lines`, so the skeleton can be roughly the shape
-                // of what replaces it — a flat 320px was ~536px short on
-                // Manggarai, and that gap is what made the swap feel like a
-                // shove rather than a load.
-                //
-                // It stays an estimate: a line with no departures is dropped
-                // from the timetable, and real cards run 203-638px depending on
-                // direction groups. Close beats exact here — the crossfade
-                // absorbs what's left.
+                // A placeholder per line, close to the real height.
                 <div className="content-fade">
                   <div className="flex flex-col gap-4 mx-4 animate-pulse">
-                    {/* A headway row is one short line, not a departure card. */}
+                    {/* A headway row is one line. */}
                     {station.data.data.lines.slice(0, MAX_SKELETON_LINES).map(lineKey => (
                       <div key={lineKey} className={clsx('bg-slate-200 rounded-xl', usesHeadway ? 'h-16' : 'h-60')} />
                     ))}
@@ -170,9 +146,7 @@ function StationCard({ stationId, index = 0 }: { stationId: string, index?: numb
                 )
               : timetableData?.length
                 ? (
-                  // Fades in over the skeleton it replaces. The per-line
-                  // placeholders above get the height close, so this only has
-                  // to soften the remaining difference.
+                  // Fades in over the skeleton.
                     <ul className="content-fade flex flex-col gap-4 mx-4">
                       {deprioritizeLines(timetableData, line => line.line, operator, code).map(line => (
                         <LineCard key={line.line} line={line} nextDayLine={nextDayLine(line)} compact stationCode={station.data?.data?.code} />
@@ -197,10 +171,7 @@ function StationCard({ stationId, index = 0 }: { stationId: string, index?: numb
       )
     }
 
-    // The station itself failed to load (offline or fetch error). Render a
-    // compact, retry-able card — NOT the full-screen "no saved stations" empty
-    // state, which is the wrong message here (this IS a saved station) and would
-    // break the list layout.
+    // A small card with a retry. Never the empty state; this station is saved.
     return (
       <div className="px-4">
         <article className="mx-4 mt-4 p-4 bg-rose-50 rounded-xl flex flex-col gap-3 items-start">
@@ -228,14 +199,9 @@ function StationCard({ stationId, index = 0 }: { stationId: string, index?: numb
   )
 }
 
-// Synchronous on purpose: reading localStorage in an effect meant one render
-// with nothing to show, which put a full-screen spinner between the boot
-// splash and the skeletons. This route is not in the prerender list
-// (react-router.config.ts), so the component body only ever runs in the
-// browser and localStorage is safe to touch directly. readSavedEntries
-// swallows blocked storage (private mode) and corrupt values as an empty list.
+// Read right away, or a spinner flashes. Safe, since this page isn't prerendered.
 
-// Same entrance wrapper as StationCard, for the same reason; see there.
+/** Same entrance as StationCard. */
 function SavedRouteItem({ from, to, index }: { from: string, to: string, index: number }) {
   return (
     <li className="home-enter" style={{ animationDelay: staggerDelay(index, CARD_STAGGER) }}>
@@ -244,14 +210,14 @@ function SavedRouteItem({ from, to, index }: { from: string, to: string, index: 
   )
 }
 
-// Desktop: Temukan opens in the right pane instead of a sheet.
+/** Desktop: Temukan opens in the pane. */
 function PaneSearchCard() {
   const pane = usePane()
   const warm = () => {
     prefetchPanePages()
     prefetchSearchables()
   }
-  // The index Temukan searches, warmed at idle like the phone card's.
+  // Warm the search index when idle.
   useEffect(() => {
     if (typeof requestIdleCallback !== 'function') {
       const timer = setTimeout(prefetchSearchables, 2000)
@@ -279,10 +245,10 @@ function PaneSearchCard() {
   )
 }
 
-// Desktop: Pengaturan opens in the right pane instead of a sheet.
+/** Desktop: Pengaturan opens in the pane. */
 function PaneSettingsCard() {
   const pane = usePane()
-  // Warm the settings pages at idle, like the map and search cards warm theirs.
+  // Warm the settings pages when idle.
   useEffect(() => {
     if (typeof requestIdleCallback !== 'function') {
       const timer = setTimeout(prefetchPanePages, 2000)
@@ -297,19 +263,16 @@ function PaneSettingsCard() {
       title="Pengaturan"
       subtitle="Aplikasi"
       icon={<GearSixIcon weight="fill" className="w-12 h-12 text-slate-700" />}
-      // Opens on the first page, like iPad and One UI Settings: the list moves
-      // into the panel, so the pane must never sit empty.
+      // Open the first page, so the pane is never empty.
       onClick={() => pane?.open('/settings/saved-stations')}
     />
   )
 }
 
-// The pane's page while one is open, else the feed. The feed stays mounted
-// (hidden) so its cards keep their data and the masonry its layout, and fades
-// back in when the pane closes (not on first load: the cards have their own entrance).
-// Back from the map: false until any covering overlay clears. Flipped in a layout effect
-// after a forced style flush, so the lifted layers transition down from the first frame
-// instead of waiting a double rAF to have been painted.
+/**
+ * The pane's page, or the feed, which stays mounted but hidden. Back from the map, wait for the
+ * overlay, then transition from the first frame.
+ */
 function useReturnSettled(): [fromMap: boolean, settled: boolean] {
   const homeReturn = useMapMorphHomeReturn()
   const [fromMap] = useState(homeReturn !== null)
@@ -344,27 +307,18 @@ function PaneOrFeed({ children }: { children: ReactNode }) {
   )
 }
 
-/*
- * Desktop's left panel. Normally the wordmark over the rail; while Settings is
- * open it drills in, iPad-style: "Pengaturan" with a way back, and the settings
- * list (rows swap the pane's page in place) where the rail was.
- *
- * Each slot (header, body) stacks both versions in one grid cell and swaps them
- * vertically: the outgoing one rises and fades, the incoming rises in from
- * below; closing plays the same transitions backwards. Both stay mounted so the
- * exit can animate and the rail keeps its state; the hidden one is inert.
- */
-// The outgoing side fades fast and the incoming one waits until it is moving,
-// so the two never sit half-visible on top of each other; both slide on the spring.
+// Desktop's left panel: the wordmark and rail, or Temukan and Settings. Both stay mounted and slide
+// past each other; the hidden one is inert.
+/** The old side fades fast and the new one waits, so they never overlap. */
 const SWAP = 'motion-reduce:translate-y-0'
 const swapOut = { transition: 'translate 240ms var(--ease-ios-spring), opacity 90ms linear' }
 const swapIn = (delayMs: number) => ({
   transition: `translate 240ms var(--ease-ios-spring) ${delayMs}ms, opacity 150ms linear ${delayMs + 30}ms`
 })
 
-// `active` picks one of the stacked layers; those before it wait above, those after below.
+/** `active` picks a layer. Earlier ones wait above, later ones below. */
 function PanelSwap({ active, layers, distance, delay }: { active: number, layers: ReactNode[], distance: 'sm' | 'md', delay?: boolean }) {
-  // Away above (left behind) or below (yet to come); md for the taller body.
+  // md for the taller body.
   const up = distance === 'sm' ? '-translate-y-5' : '-translate-y-8'
   const down = distance === 'sm' ? 'translate-y-5' : 'translate-y-8'
   const inStyle = swapIn(delay ? 25 : 0)
@@ -406,12 +360,12 @@ function PanelBack({ label, title, onClick, as: Heading = 'h2' }: { label: strin
 
 function DesktopPanel({ rail }: { rail: ReactNode }) {
   const pane = usePane()
-  // Leaving for the map: every layer takes the "up" exit, the same lift Temukan and Pengaturan play.
+  // Leaving for the map, everything lifts.
   const leaving = useMapMorphLeaving()
   const [, settled] = useReturnSettled()
   const active = leaving || !settled ? 3 : pane?.path?.startsWith('/settings') ? 1 : pane?.path === '/search' ? 2 : 0
   const list = useMemo(() => (pane ? { select: pane.select, activePath: pane.path } : { select: () => {}, activePath: null }), [pane])
-  // Mounted from the first open on, so closing can play its exit.
+  // Stays mounted once opened, for its exit.
   const [searchSeen, setSearchSeen] = useState(active === 2)
   if (active === 2 && !searchSeen) setSearchSeen(true)
 
@@ -435,7 +389,7 @@ function DesktopPanel({ rail }: { rail: ReactNode }) {
           <SettingsListContext.Provider key="settings" value={list}>
             <SettingsList />
           </SettingsListContext.Provider>,
-          // Its own scroller under the header (py-6 + header 36 + gap 12 = 96px), so the panel never outgrows the screen.
+          // Scrolls by itself under the header (96px).
           <div key="search" className="max-h-[calc(100dvh-96px)] overflow-y-auto [scrollbar-width:thin] -mx-2 px-2 pb-6 mask-b-from-[calc(100%-1.5rem)]">
             {searchSeen ? <TemukanPanel /> : null}
           </div>
@@ -445,11 +399,9 @@ function DesktopPanel({ rail }: { rail: ReactNode }) {
   )
 }
 
-/*
- * Home's route, which Temukan and Settings are children of. On desktop an entry
- * opened from home (pane state) shows the feed with the child in its right
- * pane; on phone (sheet state) the feed with the child's sheet over it, which its
- * rail card draws (nav-buttons/sheet-button.tsx). Otherwise a child is its own page.
+/**
+ * Home, with Temukan and Settings as children: in the pane on desktop, a sheet on phones. See
+ * nav-buttons/sheet-button.tsx.
  */
 export default function Home() {
   const location = useLocation()
@@ -469,14 +421,13 @@ function HomePage({ outlet }: { outlet: ReactNode }) {
     try {
       return localStorage.getItem('is-install-banner-dismissed') !== 'true'
     } catch {
-      // A dismissal that can't persist would nag on every load — prefer hidden.
+      // Can't be saved, so hide it rather than nag.
       return false
     }
   })
   const canInstall = (isInstallable || showIOSInstructions) && !isStandalone
   const isDesktop = useIsDesktop()
-  // The rail's entrance has finished by then (3 cards, staggered, 300ms each).
-  // Back from the map the rail must hold still: the phone shrink lands on its card.
+  // After the rail's entrance. Back from the map, it must stay still.
   const homeReturn = useMapMorphHomeReturn()
   const [railEntering, setRailEntering] = useState(homeReturn === null)
   useEffect(() => {
@@ -484,10 +435,9 @@ function HomePage({ outlet }: { outlet: ReactNode }) {
     return () => clearTimeout(timer)
   }, [])
 
-  // Built as a list so the rail's entrance stagger indexes cleanly off it.
+  // A list, for the stagger.
   const navItems = [
-    // Wide on desktop: 2% hover zoom (~7px, like the small cards' 5%). At 5% the
-    // wider card left a repaint smear in Edge at fractional display scaling.
+    // 2% on desktop. More leaves a smear in Edge.
     { key: 'search', railClassName: 'ml-4 lg:ml-2', node: isDesktop ? <PaneSearchCard /> : <SearchStationsButton /> },
     { key: 'map', railClassName: '', node: <MapButton /> },
     { key: 'settings', railClassName: canInstall ? '' : 'mr-4 lg:mr-2', node: isDesktop ? <PaneSettingsCard /> : <SettingsButton /> }
@@ -550,13 +500,12 @@ function HomePage({ outlet }: { outlet: ReactNode }) {
     : <StationCard key={entry} stationId={entry} index={index} />)
 
   if (isDesktop) {
-    // Desktop: the rail stands up as a panel on the left (the primary card full
-    // width, the other two under it) and the saved places fill a masonry beside it.
+    // Desktop: the rail on the left, saved places beside it.
     return (
       <DesktopPaneProvider outlet={outlet}>
         <main className="w-full min-h-screen" data-nosnippet>
           <div className="max-w-6xl mx-auto px-6 flex gap-8 items-start">
-            {/* w-87: exactly two rail cards (2 × 168px + the 12px gap). */}
+            {/* w-87: two rail cards and their gap. */}
             <aside className="w-87 shrink-0 sticky top-0 py-6" aria-label="Navigasi utama">
               <DesktopPanel
                 rail={(
@@ -565,8 +514,7 @@ function HomePage({ outlet }: { outlet: ReactNode }) {
                       {navItems.map((item, index) => (
                         <div
                           key={item.key}
-                          // The rise plays once: the rail is hidden, not unmounted, while
-                          // Settings has the panel, and showing it again would replay it.
+                          // Once only; showing it again would replay it.
                           className={clsx(railEntering && 'home-enter-nav', index === 0 && 'col-span-2')}
                           style={railEntering ? { animationDelay: staggerDelay(index, NAV_STAGGER) } : undefined}
                         >
@@ -579,9 +527,7 @@ function HomePage({ outlet }: { outlet: ReactNode }) {
                 )}
               />
             </aside>
-            {/* pt-13: the first headings' text starts level with the search card, not the
-              wordmark. Card top = py-6 24 + wordmark h-6 24 + mb-3 12 + gap-3 12 = 72,
-              less the heading's own pt-5 20. */}
+            {/* pt-13 lines the first heading up with the search card. */}
             <PaneOrFeed>
               <div className="flex-1 min-w-0 pt-13 pb-10">
                 {entries.length > 0
@@ -596,8 +542,7 @@ function HomePage({ outlet }: { outlet: ReactNode }) {
   }
 
   return (
-    // data-nosnippet: Googlebot renders the empty state, and without it the
-    // snippet was "Klik tombol Mau ke mana?…" instead of the description.
+    // Or Google quotes the empty state.
     <main className="w-full min-h-screen" data-nosnippet>
       {(networkStatus === 'OFFLINE' || (showInstallBanner && canInstall)) && (
         <div className="px-4 max-w-3xl mx-auto mt-8 flex flex-col gap-4">{notices}</div>
@@ -612,29 +557,15 @@ function HomePage({ outlet }: { outlet: ReactNode }) {
         : (
             <EmptyState mode="NO_SAVED" />
           )}
-      {/* w-full, not w-screen: 100vw includes the scrollbar gutter, which would
-          center the rail 7.5px off the feed's grid on classic-scrollbar
-          platforms (a fixed element's 100% resolves against the viewport minus
-          the scrollbar, same as the flow content). */}
+      {/* w-full, not w-screen, which includes the scrollbar. */}
       <nav className="fixed bottom-0 py-4 bg-gradient-to-t from-50% from-canvas to-transparent w-full z-20" aria-label="Navigasi utama">
-        {/* Three cards can't fit a phone (510px against ~380px usable at 412px
-            wide), so the rail scrolls by design. The accent primary card is
-            always the first thing in view, and the right-edge fade signals
-            there's more — the previous `no-scrollbar` hid that entirely, which
-            is why Peta and Setelan read as missing rather than off-screen.
-            Fare is no longer here: the search sheet's route mode covers it. */}
-        {/* py-2/-my-2: overflow-x-auto computes overflow-y to auto as well, so
-            the rail clips vertically too and shaves the cards' hover scale (and
-            their shadow) off the top and bottom. The padding gives that growth
-            room without changing the rail's layout height. */}
+        {/* Scrolls by design; three cards don't fit. The fade shows there are more. */}
+        {/* Room for the cards' hover and shadow, which scrolling clips. */}
         <div className="w-full max-w-3xl mx-auto flex gap-3 overflow-x-auto py-2 -my-2 no-scrollbar [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] lg:[mask-image:none]">
           {navItems.map((item, index) => (
             <div
               key={item.key}
-              // The entrance rides a wrapper, not the card: the button owns
-              // `transition-transform` for its hover scale and a headlessui
-              // Transition for its face, and a third writer on that element
-              // would fight both.
+              // On a wrapper; the button has transitions of its own.
               className={clsx(railEntering && 'home-enter-nav', 'shrink-0', item.railClassName)}
               style={railEntering ? { animationDelay: staggerDelay(index, NAV_STAGGER) } : undefined}
             >

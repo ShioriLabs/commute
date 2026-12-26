@@ -13,7 +13,7 @@ app.get(
   '/',
   doc({
     summary: 'Daftar operator',
-    description: 'Semua operator transit beserta lin yang mereka jalankan. Bagus dipanggil duluan, karena kode dari sini dipakai di seluruh API.',
+    description: 'Semua operator dan linnya. Panggil ini duluan, karena kodenya dipakai di endpoint lain',
     tag: 'Operator',
     data: v.array(OperatorWithLinesSchema)
   }),

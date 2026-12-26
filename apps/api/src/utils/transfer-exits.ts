@@ -5,24 +5,15 @@ export interface TransferExits {
   toExit?: ExitRef
 }
 
-/** What a walk between two stations leaves by and enters by, where pinned. */
+/** The exits of a walk between two stations, where pinned. */
 export type TransferExitResolver = (fromStationId: string, toStationId: string) => TransferExits
 
 const NONE: TransferExits = {}
 
-/** Names no doors; what a journey falls back to when the pins could not be loaded. */
+/** Names no doors, for when pins fail to load. */
 export const NO_EXITS: TransferExitResolver = () => NONE
 
-/*
- * Exact direction first, then the reverse row with its two exits swapped, so a
- * walk pinned once serves both ways. An exit is only offered for the station it
- * belongs to.
- *
- * The fallback is per ROW, not per door: a row pinned for this direction wins
- * even if it names only one door, and the reverse row's other door is not
- * borrowed. Doors can differ by direction (the way out is not always the way
- * in), so mixing two rows would invent a pairing nobody surveyed.
- */
+/** Use this direction's row, else the reverse row swapped. Never mix doors from both. */
 export function transferExitResolver(rows: readonly PinnedTransfer[]): TransferExitResolver {
   const pinned = new Map<string, TransferExits>()
   for (const row of rows) {
@@ -42,21 +33,13 @@ export function transferExitResolver(rows: readonly PinnedTransfer[]): TransferE
   }
 }
 
-/*
- * Per isolate, like the graph and the place index: pins change only with a
- * seed, and a seed ships with an API_VERSION bump. Held as a promise so
- * concurrent first requests share one load.
- *
- * ORDER MATTERS when pins change: apply the seed to remote D1 BEFORE the deploy
- * that bumps API_VERSION. An isolate that loads first would hold an empty
- * resolver for its lifetime and write exit-less bodies under the new version.
- */
+/** Cached per isolate. When pins change, seed remote D1 before deploying the API_VERSION bump. */
 let cached: Promise<TransferExitResolver> | null = null
 export function getTransferExitResolver(d1: D1Database): Promise<TransferExitResolver> {
   cached ??= new StationExitRepository(d1).getPinnedTransfers()
     .then(transferExitResolver)
     .catch((error: unknown) => {
-      cached = null // a failed load must not be memoised
+      cached = null // let the next request retry
       throw error
     })
   return cached

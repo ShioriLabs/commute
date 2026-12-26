@@ -4,74 +4,51 @@ import { DeckSlotContext, PaneStackContext, type DeckSlot, type PaneStackApi } f
 import PaneCard from './pane-content'
 import { canPush, MAX_PANE_STACK_DEPTH, paneKey, paneUrl, type PaneDescriptor } from './model'
 
-// Identifies a history entry as one of ours. Module scope so ids stay unique
-// across remounts.
+/** Marks a history entry as ours. Module scope, so ids survive remounts. */
 let paneEntrySeq = 0
 
 interface PaneEntry {
-  /** Also the id stamped on this entry's history state. */
+  /** Also in the entry's history state. */
   id: number
   pane: PaneDescriptor
   key: string
-  /** Exit animation in flight. The card is still mounted but no longer counts
-   * toward the deck depth, so the card underneath starts moving forward in the
-   * same commit the exit begins. */
+  /** Leaving: mounted, but no longer counted in the depth. */
   exiting: boolean
-  /** The card's own animated close, handed back via the deck slot. */
+  /** The card's animated close. */
   close: (() => void) | null
-  /** What to focus once this card is gone. */
+  /** Focus this once the card is gone. */
   returnFocus: HTMLElement | null
 }
 
 interface PaneStackProviderProps {
-  /**
-   * Identity of the map's current base selection (`station:KCI/MRI`,
-   * `hub:dukuh-atas`, or `null` when nothing is selected). Any change means the
-   * thing the deck was built on top of is gone, so the deck collapses. One prop
-   * covers both "base card dismissed" and "a different marker was tapped".
-   */
+  /** What is selected on the map, like `station:KCI/MRI`. Any change closes the deck. */
   baseKey: string | null
-  /*
-   * The live (non-exiting) deck contents, reported whenever they change. The map
-   * uses it to keep effects that outlive a card in step with it — a pushed line
-   * card owns the isolate fade drawn underneath it, and that has to lift when
-   * the card goes, however it went (pop, close-all, browser Back).
-   */
+  /** The cards still open, whenever they change. The map uses it to undo what a card drew. */
   onEntriesChange?: (panes: readonly PaneDescriptor[]) => void
   children: ReactNode
 }
 
-/**
- * Hosts the cards pushed on top of the map's detail surface.
- *
- * The base card is not owned here — it stays driven by the map's own
- * `selectedStation` / `selectedHubSlug` state, so the spotlight, fly-to and
- * chrome logic in map.tsx are untouched. This owns only what sits above it.
- */
+/** The cards pushed over the map's detail card. The map owns the base one. */
 export default function PaneStackProvider({ baseKey, onEntriesChange, children }: PaneStackProviderProps) {
   const isDesktop = useIsDesktop()
   const [entries, setEntries] = useState<PaneEntry[]>([])
 
-  // Mirror of `entries` that is correct *during* an event handler. React batches,
-  // so two clicks in one frame would both read a stale `entries` and push twice,
-  // stranding a duplicate history entry as well as a duplicate card.
+  // Right during a handler, or two quick clicks push twice.
   const entriesRef = useRef<PaneEntry[]>(entries)
   const commit = useCallback((next: PaneEntry[]) => {
     entriesRef.current = next
     setEntries(next)
   }, [])
 
-  // The base card's animated close, so closeAll can dismiss the whole deck as
-  // one motion instead of yanking the base out from under a pushed card.
+  /** The base card's animated close, so all leave together. */
   const baseCloseRef = useRef<(() => void) | null>(null)
   const registerBaseClose = useCallback((close: (() => void) | null) => {
     baseCloseRef.current = close
   }, [])
 
-  // A pop is waiting on an exit animation to land before it touches history.
-  // Holds the id of the entry whose history entry we still owe the browser.
+  // The entry to pop once its exit has landed.
   const pendingBackRef = useRef<number | null>(null)
-  // A popstate we caused ourselves and should not react to.
+  // A popstate of our own; ignore it.
   const selfPopRef = useRef(false)
 
   const isDesktopRef = useRef(isDesktop)
@@ -79,16 +56,13 @@ export default function PaneStackProvider({ baseKey, onEntriesChange, children }
     isDesktopRef.current = isDesktop
   })
 
-  // Pop this entry's history entry, if it is still ours to pop.
+  /** Pop the entry, if it is still ours. */
   const runPendingBack = useCallback(() => {
     const id = pendingBackRef.current
     if (id === null) return
     pendingBackRef.current = null
 
-    // Ownership check: a
-    // react-router navigation from inside the card (the "open full page" link,
-    // or a departure pick heading to /fare) rewrites the entry we pushed. Popping
-    // blind would then take a step that belongs to someone else.
+    // A navigation inside the card replaces our entry.
     if (window.history.state?.paneEntryId !== id) return
 
     selfPopRef.current = true
@@ -103,10 +77,7 @@ export default function PaneStackProvider({ baseKey, onEntriesChange, children }
     window.history.pushState(
       {
         ...window.history.state,
-        // react-router tracks its history position in `state.idx` and computes
-        // the next one as `getIndex() + 1`. Omitting it here leaves the index
-        // NaN for any router-driven navigation made from inside the card, which
-        // is reachable via the card's own "open full page" link.
+        // react-router needs `idx`, or its next one is NaN.
         idx: (window.history.state?.idx ?? 0) + 1,
         paneEntryId: id
       },
@@ -125,21 +96,17 @@ export default function PaneStackProvider({ baseKey, onEntriesChange, children }
     return true
   }, [commit])
 
-  // Start the exit for every entry at or above `from`, and note that we owe the
-  // browser a step back. Returns false if there was nothing live to dismiss.
+  /** Start the exit from `from` up, and owe one step back. False when nothing was open. */
   const beginExit = useCallback((from: number) => {
     const live = entriesRef.current.filter(entry => !entry.exiting)
     if (live.length === 0) return false
 
     const doomed = entriesRef.current.slice(from)
     commit(entriesRef.current.map((entry, i) => (i >= from ? { ...entry, exiting: true } : entry)))
-    // Deliberately after the commit: `close()` schedules onClose on a timer, and
-    // the card underneath needs the new depth in the same frame the exit starts
-    // so the two motions read as one.
+    // After the commit, so the card below moves in the same frame.
     doomed.forEach(entry => entry.close?.())
 
-    // Every pushed entry sits directly on the map's own history entry (see
-    // MAX_PANE_STACK_DEPTH), so one step back always lands there.
+    // One step back always reaches the map. See MAX_PANE_STACK_DEPTH.
     pendingBackRef.current = doomed[0]?.id ?? null
     return true
   }, [commit])
@@ -149,20 +116,15 @@ export default function PaneStackProvider({ baseKey, onEntriesChange, children }
   }, [beginExit])
 
   const closeAll = useCallback(() => {
-    // Pushed cards and the base leave together. If there is nothing pushed this
-    // is just the base card's own dismissal.
+    // All leave together.
     beginExit(0)
     baseCloseRef.current?.()
   }, [beginExit])
 
-  // A card finished animating out: drop it, restore focus, and only then touch
-  // history. Calling history.back() any earlier lets react-router process its POP
-  // while the leave transition is starting and stomp it — with a route this size
-  // underneath, that re-render is not something to run mid-animation.
-  // Stable across renders so the card's registration effect does not re-run on
-  // every commit. Writing onto the entry rather than into state on purpose: the
-  // close handle is machinery, and putting it in state would re-render the deck
-  // every time a card mounted.
+  /**
+   * Drop the card, restore focus, then touch history. Going back earlier lets react-router break
+   * the exit. Must be stable.
+   */
   const registerCardClose = useCallback((id: number, close: (() => void) | null) => {
     const target = entriesRef.current.find(candidate => candidate.id === id)
     if (target) target.close = close
@@ -180,16 +142,14 @@ export default function PaneStackProvider({ baseKey, onEntriesChange, children }
 
   useEffect(() => {
     const handlePopState = (event: PopStateEvent) => {
-      // Our own deferred back() landing. Nothing to reconcile.
+      // Our own step back.
       if (selfPopRef.current) {
         selfPopRef.current = false
         return
       }
 
       if (pendingBackRef.current !== null) {
-        // The user pressed Back while an exit was still animating. That press
-        // already consumed the entry we were going to pop, so firing ours too
-        // would take a second step the user never asked for.
+        // Back was pressed mid-exit and took our step, so don't take another.
         pendingBackRef.current = null
         return
       }
@@ -197,12 +157,10 @@ export default function PaneStackProvider({ baseKey, onEntriesChange, children }
       const live = entriesRef.current.filter(entry => !entry.exiting)
       if (live.length === 0) return
 
-      // Still on our own entry — a forward press back onto the open card.
+      // Still on our entry.
       if (event.state?.paneEntryId === live[live.length - 1].id) return
 
-      // Back out of the card. The browser has already moved history, so this
-      // only animates. Deferred a tick so react-router's POP re-render, which
-      // happens in this same popstate, commits before the leave starts.
+      // Back out of the card. Wait a tick, so react-router renders first.
       window.setTimeout(() => {
         const stillLive = entriesRef.current.filter(entry => !entry.exiting)
         if (stillLive.length === 0) return
@@ -216,10 +174,7 @@ export default function PaneStackProvider({ baseKey, onEntriesChange, children }
     return () => window.removeEventListener('popstate', handlePopState)
   }, [commit])
 
-  // The base selection changed or went away: whatever was stacked on it no
-  // longer has anything to sit on. Covers the base card being dismissed and a
-  // different marker being tapped, both of which run through map.tsx's existing
-  // selection state without needing a callback of their own.
+  // The base changed, so nothing is left to sit on.
   const previousBaseKey = useRef(baseKey)
   useEffect(() => {
     if (previousBaseKey.current === baseKey) return
@@ -227,18 +182,14 @@ export default function PaneStackProvider({ baseKey, onEntriesChange, children }
     beginExit(0)
   }, [baseKey, beginExit])
 
-  // Crossing below the desktop breakpoint swaps SidePane out for BottomSheet,
-  // which has no notion of a deck. Collapse rather than leave orphaned cards and
-  // history entries behind; the base selection survives the swap and reappears
-  // in the sheet, which is the documented behaviour of that crossing.
+  // Phones have no deck, so close it. The base card stays.
   useEffect(() => {
     if (isDesktop) return
     beginExit(0)
   }, [isDesktop, beginExit])
 
   useEffect(() => () => {
-    // Never fire a deferred back() from a cleanup: an unmount here means a real
-    // navigation away, which is exactly when popping would be wrong.
+    // Never go back from a cleanup; unmounting means a real navigation.
     pendingBackRef.current = null
   }, [])
 
@@ -270,9 +221,7 @@ export default function PaneStackProvider({ baseKey, onEntriesChange, children }
 
   return (
     <PaneStackContext.Provider value={api}>
-      {/* Base card first, which is the order these read in — but nothing depends
-          on it any more: each card derives its z-index from its deck depth (see
-          deckZ), so paint order survives a reorder here. */}
+      {/* Paint order comes from deckZ, not from here. */}
       <DeckSlotContext.Provider value={baseSlot}>
         {children}
       </DeckSlotContext.Provider>

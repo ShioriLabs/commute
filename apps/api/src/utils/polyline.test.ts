@@ -20,7 +20,7 @@ describe('encodePolyline', () => {
 
 describe('simplify', () => {
   it('drops points within the tolerance and keeps both ends', () => {
-    // ~1 m of wobble along a 1 km straight run.
+    // About 1 m of wobble along 1 km.
     const line: LngLat[] = [[106.8, -6.2], [106.803, -6.20001], [106.806, -6.2], [106.809, -6.2]]
     expect(simplify(line, 3)).toEqual([[106.8, -6.2], [106.809, -6.2]])
   })

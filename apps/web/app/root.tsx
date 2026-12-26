@@ -37,8 +37,7 @@ declare global {
   }
 }
 
-// The name Google shows above our results, else it uses the parent domain. Read
-// from "/" only, which the crawler middleware never sees, so it's in the shell.
+/** The site's name for Google. Must be in the shell, since it is read from "/". */
 const SITE_NAME_LD = JSON.stringify({
   '@context': 'https://schema.org',
   '@type': 'WebSite',
@@ -47,14 +46,7 @@ const SITE_NAME_LD = JSON.stringify({
   'url': `${SITE_ORIGIN}/`
 })
 
-/*
- * Shell defaults. Title and description live here, not as static tags in
- * <head>: a route's meta() replaces this one, while a static tag stayed in the
- * page next to it. Every page then carried "Aplikasi Jadwal Kereta…" as its
- * first description and a stray second <title>, and Google, which indexes the
- * rendered page, quoted UI text as the snippet instead. The prerendered shell
- * still gets exactly one of each, which the crawler middleware rewrites.
- */
+/** Defaults, replaced by a route's meta(). Never write them as tags; those stay next to the route's own. */
 export function meta() {
   return [
     { title: SITE_TITLE },
@@ -74,25 +66,17 @@ export const links: Route.LinksFunction = () => [
   }
 ]
 
-// The boot splash lives in Layout rather than HydrateFallback so it survives
-// hydration: Layout persists when the router swaps the fallback for real route
-// content, which is what lets the splash fade out over the mounting app
-// instead of disappearing in a single frame on unmount.
+/** The splash is in Layout, so it survives hydration and can fade. */
 type BootSplashPhase = 'visible' | 'leaving' | 'gone'
 
 const BootSplashDismissContext = createContext<() => void>(() => {})
 
-// Called from the components that mount when real content is on screen — App
-// (route tree committed) and ErrorBoundary (first render threw). Not from
-// Layout's own effect: that fires at hydration, when the route module may
-// still be a lazy chunk in flight and the splash is the only thing worth
-// showing.
+/** Call once real content shows, never from Layout; the route may still be loading. */
 function useDismissBootSplash() {
   const dismiss = useContext(BootSplashDismissContext)
 
   useEffect(() => {
-    // Double rAF: the content underneath has not just committed but painted,
-    // so the fade reveals real pixels rather than racing first paint.
+    // Two frames, so the content is painted.
     let raf2 = 0
     const raf1 = requestAnimationFrame(() => {
       raf2 = requestAnimationFrame(dismiss)
@@ -105,9 +89,10 @@ function useDismissBootSplash() {
   }, [dismiss])
 }
 
-// The inline script did this before the first paint. Again here because React
-// drops <html>'s attributes when it falls back to a client render, and because
-// the browser chrome's colour depends on the page.
+/**
+ * Again after the inline script: React can drop <html>'s attributes, and the bar's colour depends
+ * on the page.
+ */
 function ThemeSync() {
   const { pathname } = useLocation()
   useLayoutEffect(applyTheme, [pathname])
@@ -115,8 +100,7 @@ function ThemeSync() {
   return null
 }
 
-// An effect, not a tag in <head>: the shell is prerendered once for every path, and would claim to be the home page.
-// Reuses the crawler middleware's tag, so there is only ever one.
+/** An effect, since every path shares one shell. Reuses the middleware's tag. */
 function CanonicalLink() {
   const { pathname, search } = useLocation()
   const href = canonicalUrlFor(canonicalPath(pathname, search), IS_LITE)
@@ -137,31 +121,20 @@ function CanonicalLink() {
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
-  // 'visible' initially so the first client render matches the prerendered
-  // markup; the fade is only ever triggered from effects. Layout is never
-  // unmounted, so once dismissed the splash stays gone for the life of the
-  // page — client-side navigation cannot re-show it.
+  // Must match the prerendered HTML. Once gone, it never returns.
   const [splashPhase, setSplashPhase] = useState<BootSplashPhase>('visible')
   const splashRef = useRef<HTMLDivElement>(null)
 
-  // Functional update makes dismissal one-shot: 'leaving'/'gone' never regress
-  // to 'visible', however many mounted routes call dismiss.
+  /** Never goes back to 'visible'. */
   const dismissSplash = useCallback(() => {
     setSplashPhase(phase => (phase === 'visible' ? 'leaving' : phase))
   }, [])
 
   useEffect(() => {
-    // First statement, before anything that could throw: this effect running at
-    // all proves React hydrated, which is the only signal that tells the boot
-    // watchdog to stand down.
+    // Keep first. It tells the watchdog that React is running.
     window.__commuteBoot?.ok()
 
-    // The lite bundle ships without a service worker, and skipping registration
-    // is the load-bearing half of that — deleting the file alone is not enough.
-    // A registration attempt would request /service-worker.js, the host's SPA
-    // fallback would answer with index.html, and the browser would be handed
-    // HTML as a worker script. That is the same shape as the cached-shell-under-
-    // a-JS-URL incident, arriving by a different route.
+    // Never register in lite. The host would answer with HTML.
     registerServiceWorker(createBrowserDeps(import.meta.env.PROD && !IS_LITE))
   }, [])
 
@@ -170,15 +143,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
     const el = splashRef.current
     const finish = () => setSplashPhase('gone')
-    // Guard on target and property: the wordmark's letter animations don't
-    // emit transitionend, but any future child transition would bubble here.
+    /** Ignore transitions from children. */
     const handleTransitionEnd = (event: TransitionEvent) => {
       if (event.target === el && event.propertyName === 'opacity') finish()
     }
 
     el?.addEventListener('transitionend', handleTransitionEnd)
-    // Fallback for when the transition never fires (hidden tab, transition
-    // skipped): the splash must still leave the DOM.
+    // In case the transition never fires.
     const timer = setTimeout(finish, 400)
 
     return () => {
@@ -192,9 +163,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        {/* Site identity comes from app/lib/build-mode.ts so the lite bundle can
-            carry its own origin and title. The constants fold at build time, so
-            the production shell prerenders these exactly as it always has. */}
+        {/* From app/lib/build-mode.ts, so lite has its own. */}
         <meta name="keywords" content="commute, jadwal kereta, kereta api, krl, jakarta, indonesia, lrt, mrt, commuter line, lrt jabodebek, mrt jakarta, lrt jakarta" />
         <meta property="og:title" content={SITE_TITLE} />
         <meta property="og:description" content={SITE_DESCRIPTION} />
@@ -211,12 +180,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {!IS_LITE && <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SOURCE }} />}
         <Meta />
         <Links />
-        {/*
-          Classic (non-module) script, so it executes synchronously and cannot
-          itself be a victim of the module-loading failure it exists to catch.
-          Prerendered into the static shell by the same mechanism as
-          HydrateFallback, and PROD-only to match the service worker.
-        */}
+        {/* A classic script, so a failed module can't stop it. Production only. */}
         {import.meta.env.PROD && (
           <script dangerouslySetInnerHTML={{ __html: BOOT_WATCHDOG_SOURCE }} />
         )}
@@ -227,17 +191,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <InstallableProvider>
           <BootSplashDismissContext.Provider value={dismissSplash}>
             {children}
-            {/*
-              Prerendered into the static shell (Layout renders it
-              unconditionally at build time), so it paints before any JS
-              arrives. z-boot-splash keeps it above everything that can exist during
-              boot — including the map morph overlay, so a direct /map
-              entry crossfades the wordmark out over the skeleton already
-              drawing underneath instead of the overlay hard-cutting over the
-              splash — and below the boot-fallback retry panel.
-              Permanently click-through: pre-hydration nothing beneath it is
-              interactive, and the watchdog's panel is a separate element.
-            */}
+            {/* In the shell, so it shows before any JS. Above the map's overlay, below the retry panel. Never takes clicks. */}
             {splashPhase !== 'gone' && (
               <div
                 ref={splashRef}
@@ -272,34 +226,18 @@ export default function App() {
   )
 }
 
-// SPA mode (ssr: false) prerenders only this root route into index.html. The
-// visible boot splash lives in Layout (so it can persist past hydration and
-// fade out); what remains here is the watchdog's retry panel, kept in the
-// fallback on purpose: it is only reachable when hydration never happens — the
-// watchdog latches once React hydrates — so parking it in Layout would carry a
-// dead hidden panel and its retry wiring in the live app forever.
+/** Only the watchdog's retry panel. Kept here, since it is useless once React runs. */
 export function HydrateFallback() {
   return (
     <>
-      {/*
-        Revealed by the boot watchdog when the bundle never arrives. Styled with
-        inline styles rather than Tailwind classes on purpose: one of the
-        failures this handles is /assets/root-*.css coming back as the SPA
-        fallback's HTML, in which case every utility class is a no-op and a
-        class-styled panel would be invisible exactly when it is needed. This is
-        the one place in the app where inline styles are the correct call.
-      */}
+      {/* Inline styles on purpose; the stylesheet may have failed. */}
       <div
         id={BOOT_FALLBACK_ID}
         hidden
         style={{
           position: 'fixed',
           inset: 0,
-          // Above the boot splash (--z-index-boot-splash), which is still mounted
-          // and 'visible' whenever the watchdog reveals this panel. A literal
-          // rather than the token: this panel is the last resort when boot has
-          // gone wrong, and that is exactly the case where the stylesheet
-          // carrying the token may be the thing that failed to load.
+          // Above the splash. A number, since the token may not have loaded.
           zIndex: 50,
           display: 'flex',
           flexDirection: 'column',
@@ -337,13 +275,10 @@ export function HydrateFallback() {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  // Without this a first-render crash would leave the splash covering the
-  // error screen forever: ErrorBoundary replaces App, so App's dismiss never
-  // runs.
+  // Or the splash covers the error forever.
   useDismissBootSplash()
 
-  // A missing page isn't a crash — it gets the app's own screen rather than the
-  // bare stack-dump treatment below, which is for genuine failures.
+  // A missing page is not a crash.
   if (isRouteErrorResponse(error) && error.status === 404) {
     return <NotFound />
   }

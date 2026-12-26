@@ -7,8 +7,7 @@ export class FetchError extends Error {
   }
 }
 
-// Throws on non-2xx so SWR's `error` is reliable — otherwise a 4xx/5xx with a
-// JSON body resolves as "success" and surfaces downstream as empty/"no data".
+/** Throws on an error status, so SWR sees it. */
 export const fetcher = async <T = unknown>(request: RequestInfo | URL, init?: RequestInit): Promise<T> => {
   const res = await fetch(request, init)
   if (!res.ok) throw new FetchError(res.status, res.statusText)

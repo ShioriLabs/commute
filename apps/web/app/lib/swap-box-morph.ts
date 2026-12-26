@@ -1,20 +1,11 @@
 import { EASE, MORPH_TIMING } from './box-morph'
 
-/*
- * Temukan's search bar growing into the Dari/Ke card, and back. React swaps the
- * two in one commit: `capture` reads the outgoing one just before, `play` runs
- * from it in the layout effect after. The live incoming element animates (its
- * input keeps the caret); only the outgoing one is a copy.
- *
- *   data-swap-host    the sticky header
- *   data-swap-stage   the box's slot in it
- *   data-swap-box     the box itself, one at a time
- *   data-swap-below   the content under the header
- *   data-swap-anchor  the piece of it that is there on both sides
- */
+// The search bar growing into the Dari/Ke card, and back. Call `capture` before the swap and `play`
+// after. The new element is live, so it keeps the caret. `data-swap-host` is the header, `-stage`
+// the slot, `-box` the box, `-below` the content, `-anchor` the part that stays.
 
 const { travel: TRAVEL_MS, in: IN, out: OUT } = MORPH_TIMING
-// Past this the content below is somewhere else entirely: it fades instead of flying.
+/** Beyond this, fade instead of moving. */
 const MAX_SHIFT = 320
 
 interface Text { x: number, y: number, value: string }
@@ -25,7 +16,7 @@ interface Snapshot {
   fill: string
   text: Text | null
   copy: HTMLElement
-  // What the outgoing pieces had reached, when this interrupts a morph.
+  /** Where the old pieces were, when interrupted. */
   opacity: number
   hostBottom: number
   below: number | null
@@ -38,10 +29,10 @@ const top = (el: HTMLElement | null) => el?.getBoundingClientRect().top ?? null
 const isAnswer = (box: HTMLElement) => box.hasAttribute('data-od-collapsible')
 const borderOf = (box: HTMLElement) => isAnswer(box) ? box.firstElementChild as HTMLElement : box
 
-// `rounded-full` computes to millions of px, which would stay an oval all the way: the radius it draws.
+/** The radius as drawn; `rounded-full` is millions of px. */
 const radiusOf = (el: HTMLElement) => `${Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius), el.getBoundingClientRect().height / 2)}px`
 
-// Where the box's typed text starts.
+/** Where the typed text starts. */
 function textOf(box: HTMLElement): Text | null {
   const input = box instanceof HTMLInputElement ? box : box.querySelector('input')
   if (!input) return null
@@ -49,7 +40,7 @@ function textOf(box: HTMLElement): Text | null {
   return { x: rect.left + input.clientLeft + parseFloat(getComputedStyle(input).paddingLeft), y: rect.top + rect.height / 2, value: input.value }
 }
 
-// Everything that fades in or out: all but the text input, the box and its fill.
+/** Everything that fades: all but the input, the box and its fill. */
 function piecesOf(box: HTMLElement, stage: HTMLElement): HTMLElement[] {
   const selector = '[data-od-rows] > * > :not(input), [data-od-rows] ~ *'
   if (!(box instanceof HTMLInputElement)) return [...box.querySelectorAll<HTMLElement>(selector)]
@@ -103,7 +94,7 @@ export class SwapBoxMorph {
       this.run(stage, [{ opacity: 0 }, { opacity: 1 }], { duration: IN.duration })
       return
     }
-    // Already scrolled into the folded summary: there is no card to land on.
+    // Scrolled into the summary, so there is no card.
     if (parseFloat(host.style.getPropertyValue('--od-p')) > 0) return
 
     const closing = box instanceof HTMLInputElement
@@ -126,7 +117,7 @@ export class SwapBoxMorph {
       ...at(to),
       borderRadius: radius
     })
-    // Shrinking, the frame is bigger than the bar inside it, so it carries the fill.
+    // Closing, the frame is larger than the bar, so fill it.
     if (closing) frame.style.background = `linear-gradient(${look.backgroundColor}, ${look.backgroundColor}), var(--color-ground)`
 
     const ghost = from.copy
@@ -150,14 +141,14 @@ export class SwapBoxMorph {
 
     const travel: KeyframeAnimationOptions = { duration: TRAVEL_MS, easing: EASE }
     const landed = this.run(frame, [{ ...at(from.rect), borderRadius: from.radius }, { ...at(to), borderRadius: radius }], travel)
-    // The frame draws the outline until it lands.
+    // The frame has the outline until it lands.
     this.run(border, [{ borderColor: 'transparent' }, { borderColor: 'transparent' }], { duration: TRAVEL_MS })
     if (closing) {
       this.run(box, [{ backgroundColor: 'transparent' }, { backgroundColor: 'transparent' }], { duration: TRAVEL_MS })
     } else {
       const inset = (r: DOMRect, round: string) => ({ clipPath: `inset(${r.top - to.top}px ${to.right - r.right}px ${to.bottom - r.bottom}px ${r.left - to.left}px round ${round})` })
       this.run(box, [inset(from.rect, from.radius), inset(to, radius)], travel)
-      // The header's solid backdrop would cover the content still sliding out from under it.
+      // The header would cover the content below.
       const grown = host.getBoundingClientRect().bottom - from.hostBottom
       if (grown > 0) this.run(host, [{ clipPath: `inset(0 0 ${grown}px 0)` }, { clipPath: 'inset(0)' }], travel)
     }
@@ -167,11 +158,11 @@ export class SwapBoxMorph {
     for (const piece of pieces) this.run(piece, [{ opacity: 0 }, {}], IN)
     this.run(ghost, [{ opacity: from.opacity }, { opacity: 0 }], { ...OUT, fill: 'forwards' })
 
-    // Typed text slides over whole; two different hints cross while sliding.
+    // Typed text slides; two hints cross.
     const input = closing ? box : box.querySelector('input')
     const text = textOf(box)
     const ghostInput = ghost.querySelector('input')
-    // The armed row turns the ground colour as it takes focus.
+    // The armed row turns the ground's colour.
     const row = closing ? null : input?.closest('label')
     if (row) this.run(row, [{ backgroundColor: from.fill }, {}], { duration: TRAVEL_MS })
     const paired = input && text && from.text && Math.abs(text.y - from.text.y) < 16
@@ -208,7 +199,7 @@ export class SwapBoxMorph {
 
   private run(el: Element, keyframes: Keyframe[], options: KeyframeAnimationOptions): Animation {
     const animation = el.animate(keyframes, { fill: 'backwards', ...options })
-    // Cancelling rejects `finished`; nobody is waiting on most of these.
+    // Cancelling rejects this.
     animation.finished.catch(() => {})
     this.running.push(animation)
     return animation

@@ -14,7 +14,7 @@ const station = (id: string, score: number, over: Partial<VolumeStation> = {}): 
 describe('releaseBoardings', () => {
   it('scales a morning count up to a day by the share that falls before the cut-off', () => {
     expect(releaseBoardings(release('X', 13_000, 'boarding'))).toBeCloseTo(13_000 / ORIGIN_SHARE_BEFORE_CUTOFF)
-    // A destination's day of alightings is matched by a day of boardings on the way home.
+    // Arrivals go home, so they board too.
     expect(releaseBoardings(release('X', 17_000, 'alighting'))).toBeCloseTo(17_000 / DESTINATION_SHARE_BEFORE_CUTOFF)
   })
 
@@ -31,7 +31,7 @@ describe('releaseBoardings', () => {
 describe('resolveVolumes', () => {
   const anchors = new Map([['KCI-A', anchor('KCI-A', 200_000, 50_000)], ['MRTJ-M', anchor('MRTJ-M', 20_000)]])
   const releases = new Map([['KCI-R', release('KCI-R', 13_000, 'boarding')]])
-  // Enough small stations that the network total fits under the unranked ceiling, as on the real network.
+  /** Enough small stations to stay under the unranked ceiling. */
   const fillers = Array.from({ length: 150 }, (_, i) => station(`KCI-F${i}`, 40))
   const stations = [
     station('KCI-A', 95), station('KCI-R', 40),
@@ -84,7 +84,7 @@ describe('resolveVolumes', () => {
     const withTransit = resolveVolumes(hub, new Map(), new Map(), new Map([['KCI-HUB', transit('KCI-HUB', 13_000)]]))
     expect(withTransit.get('KCI-HUB')!.boardings).toBeCloseTo(without.get('KCI-HUB')!.boardings + 13_000)
     expect(withTransit.get('KCI-F0')!.boardings).toBeCloseTo(without.get('KCI-F0')!.boardings)
-    // An anchor that already carries transfers isn't counted twice.
+    // Never count an anchor's transfers twice.
     const anchored = resolveVolumes([station('KCI-A', 95)], new Map([['KCI-A', anchor('KCI-A', 20_000, 50_000)]]), new Map(), new Map([['KCI-A', transit('KCI-A', 13_000)]]))
     expect(anchored.get('KCI-A')!.boardings).toBe(60_000)
   })

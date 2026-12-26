@@ -1,7 +1,6 @@
-/*
- * Edition-to-edition palette shift. FDTJ re-exports from a different colour profile
- * every few editions (08c, 10), moving every hex far past COLOUR_TOLERANCE. Never
- * widen the tolerance; re-read the constants: pair strokes by position, not colour.
+/**
+ * Follow colour changes between editions. Pair strokes by position, and never widen
+ * COLOUR_TOLERANCE instead.
  */
 
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
@@ -10,7 +9,7 @@ import path from 'node:path'
 interface Corridor { w: number, c: string, pts: number[][] }
 
 export interface PaletteShift {
-  /** old hex -> new hex, only where they differ. */
+  /** Old to new, only where different. */
   mapping: Map<string, string>
   conflicts: string[]
   pairs: number
@@ -70,7 +69,7 @@ export function pairPalette(before: Corridor[], after: Corridor[]): PaletteShift
   return { mapping, conflicts, pairs }
 }
 
-/** Source files that may embed artwork hexes: map-*.ts(x) under app/ and utils/. */
+/** map-*.ts(x) in app/ and utils/. */
 export function paletteFiles(webRoot: string): string[] {
   const out: string[] = []
   const walk = (dir: string) => {
@@ -85,7 +84,7 @@ export function paletteFiles(webRoot: string): string[] {
   return out
 }
 
-/** One pass, so A->B, B->C cannot chain. Keeps each literal's case. Returns rewritten files. */
+/** In one pass, so changes never chain. Keeps upper or lower case. Returns the files changed. */
 export function rewriteHexes(files: string[], mapping: Map<string, string>): { file: string, count: number }[] {
   if (mapping.size === 0) return []
   const re = new RegExp(`#(${[...mapping.keys()].map(h => h.slice(1)).join('|')})\\b`, 'gi')

@@ -11,39 +11,19 @@ import { useIsDesktop } from '~/hooks/is-desktop'
 import { PaneBackButton } from './side-pane'
 import { LineStripSkeleton, SheetTitleSkeleton } from './skeletons'
 
-/*
- * The line a rider tapped on the map, as a surface over it.
- *
- * Same shape as the station and hub sheets — DetailSurface handles the sidebar
- * on a wide viewport and the bottom sheet on a phone — so a tapped line reads
- * like every other thing the map opens.
- */
+// The line tapped on the map, like the station and hub sheets.
 
 interface LineSheetProps {
-  // `operator:code`, the key the map isolates by. Null when nothing is open.
+  /** `operator:code`. Null when closed. */
   lineKey: string | null
-  // Phone map: float the header over the map, its scrim washed in the line's
-  // colour. Undefined keeps the header in the sheet.
+  /** Float the header in the line's colour. Undefined keeps it in the sheet. */
   floatingTints?: readonly string[]
   onFloatingHeaderHeight?: (px: number) => void
   onClose: () => void
   onDismissStart?: () => void
-  /*
-   * Present when this line was opened from a station's line card: shows a back
-   * affordance that returns to that station, and `onClose` still means "dismiss
-   * the whole thing". Absent when the line was isolated straight from the map,
-   * where there is nothing behind it to go back to.
-   */
+  /** Back to the station it was opened from. */
   onBack?: () => void
-  /*
-   * Ask the sheet to close ITSELF, so it plays its exit rather than vanishing.
-   *
-   * A line is dismissed from the map more often than from its own X — an
-   * empty-space tap, or a route being drawn — and clearing the key from outside
-   * flips `open` off, which DetailSurface reports as a close without animating.
-   * The map bumps this instead and lets the surface run the same slide-out the
-   * button does.
-   */
+  /** Bump to close with the exit. Clearing the key skips it. */
   closeSignal?: number
 }
 
@@ -52,8 +32,7 @@ export default function LineSheet({ lineKey, onClose, onDismissStart, onBack, cl
   const open = !!(operator && code)
   const colour = useLineColour(operator, code)
 
-  // Same capture the station sheet uses for its departure action: the animated
-  // close is only handed to the header render prop, so hold onto it.
+  /** The header gets the animated close; keep it for the signal. */
   const animatedCloseRef = useRef<() => void>(() => {})
   const seenSignal = useRef(closeSignal)
   useEffect(() => {
@@ -81,10 +60,9 @@ export default function LineSheet({ lineKey, onClose, onDismissStart, onBack, cl
                 operator={operator}
                 code={code}
                 onClose={close}
-                // Phone only: the desktop card floats this header too, but has no compact bar or drag-up page.
+                // Phones only; the desktop card has no page to rise into.
                 docked={!!floatingTints && !isDesktop}
-                // Run the same animated close on the way back, so the line
-                // slides out instead of vanishing under the station sheet.
+                // Play the exit on the way back too.
                 onBack={onBack && (() => {
                   close()
                   onBack()
@@ -109,21 +87,18 @@ interface LinePaneHeaderProps {
   operator: string
   code: string
   onClose: () => void
-  /** Present when this line is a card pushed over another one: shows a back
-   * affordance, and `onClose` then means "dismiss the whole deck". */
+  /** Set when stacked. `onClose` then closes the whole deck. */
   onBack?: () => void
-  // Phone map's floating header: dragging up is the full view, so no
-  // open-full-page button (as on the station and hub sheets).
+  /** Floating: no open-page button. */
   docked?: boolean
 }
 
-// Exported for the same reason StationPaneHeader is: a line pushed onto the pane
-// stack gets this header rather than a near-copy of it.
+/** Exported for the pane stack. */
 export function LinePaneHeader({ operator, code, onClose, onBack, docked = false }: LinePaneHeaderProps) {
   const { header } = useLineHeader(operator, code)
-  // Desktop stacked: back, open and close on their own row above the title, like the settings pages.
+  // On desktop, the buttons get their own row.
   const backRow = !docked && !!onBack
-  // TJ has no line-detail page, so link out only where there is something to link to.
+  // TJ lines have no page.
   const exitLink = operator !== 'TJ' && !docked && (
     <ExitLink
       to={`/lines/${operator}/${code}`}
@@ -154,10 +129,7 @@ export function LinePaneHeader({ operator, code, onClose, onBack, docked = false
             <ArrowLeftIcon weight="bold" className="w-5 h-5" />
           </button>
         )}
-        {/* Roundel beside the name with the operator under it, the way the line's
-          own page heads itself — a line reads the same whichever surface it is
-          opened in. A station stacks its roundels ABOVE its name instead, but a
-          station has several and a line has one. */}
+        {/* Roundel beside the name, as on the line's page. */}
         <div className="floating-header-lead flex-1 min-w-0">
           {header.isLoading
             ? (
@@ -203,7 +175,7 @@ export function LinePaneHeader({ operator, code, onClose, onBack, docked = false
   )
 }
 
-// The line page's large title, for the floating sheet at full.
+/** The large title once the sheet is at full. */
 function LinePageTitle({ operator, code, hasBack }: { operator: string, code: string, hasBack: boolean }) {
   const { header } = useLineHeader(operator, code)
   const roundel = header.colorCode && (
@@ -219,7 +191,7 @@ function LinePageTitle({ operator, code, hasBack }: { operator: string, code: st
       skeleton={{ roundels: 1, lines: 2 }}
       eyebrow={roundel}
       title={header.name}
-      // The back button keeps the bar's row, so the eyebrow starts under it.
+      // Start under the back button.
       className={hasBack ? 'pt-[calc(max(2rem,env(safe-area-inset-top))+3rem)]' : SHEET_PAGE_TITLE_TOP}
     >
       {header.operatorName && <span data-morph="operator" className="text-sm font-semibold text-slate-600">{header.operatorName}</span>}

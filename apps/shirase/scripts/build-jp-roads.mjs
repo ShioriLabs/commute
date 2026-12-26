@@ -1,36 +1,8 @@
-/*
- * The jp theme's roads as real geometry: road surfaces that merge at
- * junctions and forks, and Japanese road markings that stop where roads meet.
- *
- *   pnpm --filter @commute/shirase build:jp-roads
- *
- * Reads the newest basemap extract in data/ and writes
- * data/<spec.tileset>.pmtiles: z15 tiles with two layers, which MapLibre
- * overzooms from z17 up (src/jp-roads.ts styles them):
- *   surface  polygons  l: level (g ground, b bridge), p: paving (spec colour)
- *   paint    lines     l: level, c: paint colour (spec colour), w: stripe width, m
- *
- * Why geometry and not a line pattern: a pattern is drawn along each road on
- * its own, so where two roads meet their stripes cross, and at a fork the two
- * ribbons overlap for tens of metres. Here, per z15 tile:
- *   1. every painted road is buffered to its cross-section's width; the union
- *      is the road surface, so junctions and forks get their true shape;
- *   2. at every junction (found as before: real meetings, not one road
- *      continuing into the next), the overlap of the meeting roads is the
- *      junction zone: the box at a crossing, the mouth at a T, the whole
- *      shared stretch at a fork;
- *   3. the markings (spec `lines`, offset from each road's centreline, dashes
- *      cut in true metres) are drawn everywhere except inside junction
- *      zones, so they stop at the junction as they do on a Japanese road.
- * Bus-lane paving is the busways minus every other road, so it stops at
- * intersections too.
- *
- * Tiles carry road geometry 64 units (~19 m) past each edge, more than any
- * half-road, so each tile is complete on its own. Output is clipped to the
- * tile plus a small margin.
- *
- * Derived from OpenStreetMap via the Protomaps extract: © OpenStreetMap
- * contributors, ODbL (LICENSE.md §3).
+/**
+ * Bake roads as real surfaces with Japanese markings that stop at junctions, from the newest
+ * extract in data/ to data/<spec.tileset>.pmtiles. Run `pnpm --filter @commute/shirase
+ * build:jp-roads`. Layers: `surface` (l: level, p: paving) and `paint` (l: level, c: colour, w:
+ * width in m), styled by src/jp-roads.ts. Data © OpenStreetMap contributors, ODbL (LICENSE.md §3).
  */
 
 import { existsSync, readFileSync } from 'node:fs'
@@ -43,12 +15,7 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 import { openOsmRoads } from './lib/osm-roads.mjs'
 import { DATA_DIR, decodeRoads, encodeTile, FileSource, newestBasemap, PmtilesWriter, project, tileMetres } from './lib/tiles.mjs'
 
-/*
- * Road geometry: raw OSM ways (scripts/export-osm-roads.py) when this file
- * exists, else the basemap's own z15 tiles. Raw OSM is the same line in every
- * tile, so tiles agree at their edges; Protomaps' per-tile geometry jogged
- * ~0.3 m there. Its roads also carry their own lanes, exactly.
- */
+/** Raw OSM roads when present, else the basemap's tiles. Raw ones agree at tile edges and carry lanes. */
 const OSM_ROADS = path.join(DATA_DIR, 'osm', 'roads.sqlite')
 
 const { Clipper, ClipperOffset, ClipType, EndType, JoinType, PolyFillType, PolyTree, PolyType } = ClipperLib
@@ -58,25 +25,22 @@ export const loadSpec = () => JSON.parse(readFileSync(SPEC_PATH, 'utf-8'))
 
 const ZOOM = 15
 const EXTENT = 4096
-// Clipper works in integers: source units * SCALE (~0.02 m).
+/** Clipper wants integers: units * SCALE. */
 const SCALE = 16
-// Kept around each tile: past the edge so fills and lines meet their
-// neighbours' without a seam, inside the source buffer so nothing is missing.
+/** Past the tile's edge, so neighbours meet without a seam. */
 const MARGIN = 32
-// The source's clip edge, where roads end only because the tile does.
+/** Where the source is clipped; roads don't really end there. */
 const CLIP_EDGE = 64
 const OUT_EXTENT = 8192
-// ~0.6 m: how close counts as touching when finding junctions.
+/** About 0.6 m, close enough to touch. */
 const EPSILON = 2
 const GRID = 64
-// How far from a junction its zone can reach: long enough for a shallow
-// fork's branches to separate (60 m cut a 3%-diverging fork short and its
-// stripes came back inside the shared stretch; 120 m adds negligible cost).
+/** How far a junction's zone reaches. Long, for shallow forks. */
 const ZONE_REACH_M = 120
 
-// Spec row selection (mirrors the style's choice of roads).
+// Which row a road gets, as the style picks them.
 
-/** The spec row a road's tile properties put it in; null when it is not painted. */
+/** The row for a road's properties. Null when not painted. */
 export function rowFor(spec, props) {
   if (props.is_tunnel) return null
   for (const row of spec.rows) {
@@ -93,31 +57,28 @@ export function rowFor(spec, props) {
 
 // Lanes from raw OSM.
 
-/*
- * The tiles carry no lane data (Protomaps drops `lanes`, `width`), so lane
- * counts come from raw OSM: data/osm/lanes.json, ways with their `lanes`,
- * `lanes:forward`/`backward`, `width` and geometry (lon/lat), exported from
- * a Geofabrik extract. Optional: without it every road keeps its class's
- * cross-section.
+/**
+ * Lanes from data/osm/lanes.json, since Protomaps drops them. Optional: without it, roads keep
+ * their class's shape.
  */
 const LANE_M = 3.25
 const SHOULDER_M = 0.5
 
-/** A row re-cut for a road with known lanes: true width, a lane line between every two lanes. */
+/** Re-cut a row for known lanes. */
 export function laneRow(row, { lanes, width }) {
   const n = Math.round(lanes ?? 0)
   if (n < 1 || n > 8 || row.background === 'busLane' || !row.lines.length) return row
-  // OSM `width` is the carriageway's; trusted only if it is lane-like.
+  // OSM `width` is the carriageway's. Trust it only when it fits the lanes.
   const carriage = width && width >= n * 2.5 && width <= n * 4.5 ? width : n * LANE_M
   const lane = carriage / n
   const edge = row.lines.find(l => l.edge)
-  // The row's own shoulder (motorways keep their wider one), 0.5 m without an edge line.
+  // The row's own shoulder, 0.5 m without an edge line.
   const shoulder = edge ? row.widthM / 2 - edge.offsetM : SHOULDER_M
   const widthM = carriage + 2 * shoulder
   const centre = row.lines.filter(l => !l.edge && l.offsetM < 0.5)
   const divider = row.lines.find(l => !l.edge && l.offsetM >= 0.5) ?? { widthM: 0.15, colour: 'white', dash: [5, 5] }
   const lines = edge ? [{ ...edge, offsetM: widthM / 2 - shoulder }] : []
-  // Every line is drawn at ±offset, so one offset per mirrored pair.
+  // Lines come in mirrored pairs, so store one offset.
   const offsets = new Set()
   if (row.oneway === 'yes') {
     for (let k = 1; k < n; k++) offsets.add(Math.round(Math.abs(-carriage / 2 + k * lane) * 1000) / 1000)
@@ -129,7 +90,7 @@ export function laneRow(row, { lanes, width }) {
   return { ...row, widthM, lines, lanes: n }
 }
 
-/* data/osm/lanes.json bucketed by z15 tile, or null when absent. */
+/** data/osm/lanes.json by z15 tile, or null. */
 export function loadLanes(file = path.join(DATA_DIR, 'osm', 'lanes.json')) {
   if (!existsSync(file)) return null
   const byTile = new Map()
@@ -148,18 +109,12 @@ export function loadLanes(file = path.join(DATA_DIR, 'osm', 'lanes.json')) {
   return byTile
 }
 
-/*
- * For one tile: where along a tile road which OSM lanes apply. Every
- * SAMPLE_M along the road takes the lanes of the nearest OSM way within 3 m
- * that runs the same way (within 20°). Positions, not a vote per road: a
- * lane change then falls where OSM's ways meet, the same place in every tile
- * (a vote per tile road put the change on a tile edge, Rasuna Said at Karet
- * Kuningan). Returns runs [{ from, to, lanes, width }] in tile units along
- * the line (lanes null where nothing matched), or null.
+/**
+ * Lanes along a road, from the nearest matching OSM way every SAMPLE_M. Never vote per road, or
+ * lane changes land on tile edges. `lanes` is null where nothing matched.
  */
 const SAMPLE_M = 2
-// Runs shorter than this (a junction box, a short way) take their neighbour's
-// lanes: Rasuna Said's many short ways made the width change every few dozen metres.
+/** Shorter runs take their neighbour's lanes, or the width keeps changing. */
 const MIN_RUN_M = 40
 
 export function lanesForTile(byTile, x, y, unitsPerMetre) {
@@ -167,11 +122,7 @@ export function lanesForTile(byTile, x, y, unitsPerMetre) {
   if (!ways) return null
   const reach = 3 * unitsPerMetre
   const step = SAMPLE_M * unitsPerMetre
-  /*
-   * Every way segment in a grid of reach-sized cells, so a sample reads only
-   * the nine cells round it: with every main road's lanes loaded, scanning
-   * all of a dense tile's ways for each 2 m sample took seconds per tile.
-   */
+  /** Ways in a grid, so each sample reads nine cells. */
   const cell = v => Math.floor(v / reach)
   const grid = new Map()
   for (const w of ways) {
@@ -187,8 +138,7 @@ export function lanesForTile(byTile, x, y, unitsPerMetre) {
       }
     }
   }
-  // Only a way of the road's own kind: a primary_link slip lane beside a
-  // primary road must not set the primary's lanes (Rasuna Said).
+  /** Same kind only: a slip lane must not set the main road's lanes. */
   const match = (p, ux, uy, kind) => {
     let best = null
     let bestD = reach
@@ -229,11 +179,7 @@ export function lanesForTile(byTile, x, y, unitsPerMetre) {
   }
 }
 
-/*
- * Lane runs along a line, settled: neighbours with the same lanes merged,
- * then runs shorter than MIN_RUN_M folded into a neighbour, so a junction box
- * or a short way does not make the width change every few dozen metres.
- */
+/** Merge equal runs, then fold short ones into a neighbour. */
 export function settleRuns(input, unitsPerMetre) {
   const key = r => (r.lanes ? `${r.lanes}|${r.width ?? ''}` : '')
   const merge = list => list.reduce((out, r) => {
@@ -260,7 +206,7 @@ export function settleRuns(input, unitsPerMetre) {
   return runs.some(r => r.lanes) ? runs : null
 }
 
-/* The part of a line between distances a and b along it. */
+/** The part of a line between distances a and b. */
 export function sliceLine(line, a, b) {
   const out = []
   let along = 0
@@ -278,21 +224,16 @@ export function sliceLine(line, a, b) {
   return out.filter((p, i) => i === 0 || p[0] !== out[i - 1][0] || p[1] !== out[i - 1][1])
 }
 
-// Where OSM's lane count changes, the carriageway widens over this distance.
+/** How long a lane change takes. */
 export const TAPER_M = 30
 
-// A gap up to this wide between a busway and the road beside it is paved (one span).
+/** Pave a gap up to this wide beside a busway. */
 export const BUS_JOIN_M = 3
 
-// Where a busway ends into general traffic, its paving narrows to a point over this.
+/** How long a busway's end takes to narrow to a point. */
 export const BUS_FADE_M = 25
 
-/*
- * A tile road cut by its lane runs: pieces of steady width, and a tapered
- * piece (width easing from one to the next over TAPER_M, centred on the
- * change) between each two. Internal piece ends are square (`butt`), so
- * joins carry no round-cap bulge; the road's own ends stay round.
- */
+/** Cut a road by its lane runs, with a taper at each change. Inner ends are square, the road's own round. */
 export function lanePieces(row, line, runs, unitsPerMetre) {
   if (!runs) return [{ row, line }]
   const rowOf = r => (r.lanes ? laneRow(row, r) : row)
@@ -303,7 +244,7 @@ export function lanePieces(row, line, runs, unitsPerMetre) {
   for (let i = 0; i < runs.length; i++) {
     const here = rowOf(runs[i])
     const next = runs[i + 1]
-    // The taper is centred on the change but never longer than either run allows.
+    // Centre the taper, within both runs.
     const half = next ? Math.min(TAPER_M * unitsPerMetre / 2, (runs[i].to - runs[i].from) / 2, (next.to - next.from) / 2) : 0
     const to = next ? runs[i].to - half : total
     if (to > from) pieces.push({ row: here, span: [from, to] })
@@ -314,11 +255,7 @@ export function lanePieces(row, line, runs, unitsPerMetre) {
       from = runs[i].to + half
     }
   }
-  /*
-   * Neighbouring pieces overlap by OVERLAP_M: square ends that only touch
-   * left a hairline between them once each piece was smoothed on its own,
-   * and the kerb line traced across the road there.
-   */
+  // Overlap the pieces, or smoothing leaves a hairline between them.
   const overlap = OVERLAP_M * unitsPerMetre
   return pieces
     .filter(p => p.span[1] > p.span[0])
@@ -332,13 +269,9 @@ export function lanePieces(row, line, runs, unitsPerMetre) {
 
 const OVERLAP_M = 0.5
 
-/*
- * Where two different roads continue end to end (a ground road onto a
- * bridge, or two roads of different lanes) at different widths, the width
- * stepped at the join (Kuningan Flyover). The ground-level one (or, both on
- * the ground, the wider) tapers its last TAPER_M to the other's width.
- * Points where three or more roads meet are junctions, not continuations.
- * Mutates `roads`: a tapered piece becomes a shorter piece and a taper.
+/**
+ * Taper where two roads of different width continue into each other. The ground one gives way to a
+ * bridge, else the wider one. Mutates `roads`.
  */
 export function taperContinuations(roads, junctions, unitsPerMetre) {
   const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= EPSILON
@@ -347,7 +280,7 @@ export function taperContinuations(roads, junctions, unitsPerMetre) {
     if (!r.buttStart) ends.push({ i, at: r.line[0], start: true })
     if (!r.buttEnd) ends.push({ i, at: r.line.at(-1), start: false })
   })
-  // Which ends of which pieces taper, and to what width; a piece can taper at both.
+  // Which ends taper, and to what width.
   const wanted = new Map()
   for (const a of ends) {
     if (junctions.some(j => near([j.x, j.y], a.at))) continue
@@ -356,7 +289,7 @@ export function taperContinuations(roads, junctions, unitsPerMetre) {
     const b = meeting.find(e => e !== a)
     const [ra, rb] = [roads[a.i], roads[b.i]]
     if (ra.group === rb.group || ra.taper || Math.abs(ra.row.widthM - rb.row.widthM) < 0.3) continue
-    // Who tapers: the ground side of a bridge join, else the wider road.
+    // The ground side gives way, else the wider road.
     const mine = ra.level !== rb.level ? ra.level === 'g' : ra.row.widthM > rb.row.widthM
     if (!mine) continue
     wanted.set(a.i, { ...wanted.get(a.i), [a.start ? 'start' : 'end']: rb.row.widthM })
@@ -368,7 +301,7 @@ export function taperContinuations(roads, junctions, unitsPerMetre) {
     const r = roads[i]
     let length = 0
     for (let k = 1; k < r.line.length; k++) length += Math.hypot(r.line[k][0] - r.line[k - 1][0], r.line[k][1] - r.line[k - 1][1])
-    // Each taper at most TAPER_M, and together at most 90% of a short piece.
+    // At most TAPER_M each, and 90% of a short piece together.
     const share = want.start !== undefined && want.end !== undefined ? 0.45 : 0.9
     const span = Math.min(taper, length * share)
     if (span < 2 * unitsPerMetre) continue
@@ -388,12 +321,12 @@ export function taperContinuations(roads, junctions, unitsPerMetre) {
   for (const i of [...replaced.keys()].sort((p, q) => q - p)) roads.splice(i, 1, ...replaced.get(i))
 }
 
-/* The spec's median stretches that reach z15 tile (x, y), their boxes in its tile units. */
+/** The spec's median stretches in tile (x, y), in its units. */
 export function medianStretchesFor(spec, x, y) {
   return stretchesFor(spec.medians?.stretches, x, y)
 }
 
-/* The spec's merged divided roads (spec.merge.stretches) that reach tile (x, y), boxed in its units. */
+/** The spec's merged roads in tile (x, y), in its units. */
 export function mergeStretchesFor(spec, x, y) {
   return stretchesFor(spec.merge?.stretches, x, y)
 }
@@ -411,7 +344,7 @@ function stretchesFor(stretches = [], x, y) {
   return out
 }
 
-/* A line widened from w0 at its start to w1 at its end (full widths, tile units), as a Clipper polygon. */
+/** A line widening from w0 to w1, as a polygon. */
 export function taperPolygon(line, w0, w1) {
   const pts = densify(line, Math.max(1, Math.hypot(line.at(-1)[0] - line[0][0], line.at(-1)[1] - line[0][1]) / 16))
   const lengths = [0]
@@ -428,8 +361,7 @@ export function taperPolygon(line, w0, w1) {
     left.push([px + nx * h, py + ny * h])
     right.push([px - nx * h, py - ny * h])
   })
-  // Wound like ClipperOffset's output whichever way the road was drawn: a
-  // reversed ring cancelled its neighbours in the union and left holes.
+  // Wind like ClipperOffset, or the union cuts holes.
   const path = toPath([...left, ...right.reverse()])
   return Clipper.Orientation(path) ? path : path.reverse()
 }
@@ -459,16 +391,9 @@ function segmentCrossing([ax, ay], [bx, by], [cx, cy], [dx, dy]) {
   return [ax + t * rx, ay + t * ry]
 }
 
-/*
- * Where painted roads really meet. roads: [{ level, line }] in tile units.
- * A candidate (an endpoint, a shared vertex, or a same-level segment
- * crossing) is a junction when the roads within EPSILON of it add up to
- * three or more way-ends (passing through counts two, ending one) from at
- * least two roads. Returns [{ x, y, level, roads: [road index...] }].
- *
- * Junctions out in the tile's buffer count too (their zones reach into the
- * tile), except at the clip edge itself, where roads end only because the
- * tile does.
+/**
+ * Where roads really meet: three or more way-ends from two or more roads. Skip the clip edge, where
+ * roads only look like they end.
  */
 export function findJunctions(roads) {
   const grid = new Map()
@@ -532,7 +457,7 @@ export function findJunctions(roads) {
       const degree = [...incident.values()].reduce((a, b) => a + b, 0)
       if (incident.size < 2 || degree < 3) continue
       seen.add(key)
-      // `through`: the roads that run on past the junction (not ending there).
+      // `through`: roads that run on past the junction.
       out.push({ x: p[0], y: p[1], level, roads: [...incident.keys()], through: [...incident].filter(([, c]) => c === 2).map(([ri]) => ri) })
     }
   }
@@ -541,11 +466,7 @@ export function findJunctions(roads) {
 
 // Lines.
 
-/*
- * A polyline offset sideways by d (positive to the left of travel in tile
- * coordinates). Miter joins, bevelled past a sharp turn so a hairpin does
- * not throw a spike.
- */
+/** Offset a line sideways, positive to the left. Bevels sharp turns, which would spike. */
 export function offsetPolyline(line, d) {
   if (d === 0) return line.map(p => [...p])
   const normals = []
@@ -575,18 +496,9 @@ export function offsetPolyline(line, d) {
   return out
 }
 
-/*
- * The painted pieces of a dashed line: `paint` long, `gap` apart, measured
- * from the line's start, so the phase is the road's own and dash lengths are
- * true at every zoom.
- */
+/** A dashed line's painted pieces, measured from its start. */
 export function dashes(line, paint, gap) {
-  /*
-   * Each dash is cut by absolute distance, [k*cycle, k*cycle + paint], with
-   * one forward walk along the line. (A first version stepped by phase with
-   * `%`, and a float phase landing a hair under the cycle made near-zero
-   * steps: it ran out of memory on the first real tile.)
-   */
+  // Cut by absolute distance. Stepping by phase makes near-zero steps and runs out of memory.
   const cum = [0]
   for (let i = 1; i < line.length; i++) {
     cum.push(cum[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]))
@@ -614,17 +526,9 @@ export function dashes(line, paint, gap) {
   return out
 }
 
-/*
- * A road's centreline as a curve: centripetal Catmull-Rom through the OSM
- * vertices (it passes through every one, so junctions stay where they are),
- * resampled about every `step`. OSM draws a bend as straight segments, and
- * the extract thins those further, so at street zoom every vertex showed as
- * a corner.
- *
- * Only bends are curved: a vertex turning more than `maxTurnDeg` (a road
- * rounding a street corner, a U-turn slot) stays a corner, and a segment
- * whose two ends both run straight on is kept as it is instead of being
- * densified, avoiding extra points on straight roads.
+/**
+ * Curve a road through its OSM vertices, about every `step`. Turns over `maxTurnDeg` stay corners,
+ * straight parts stay straight.
  */
 export function smoothLine(line, step, maxTurnDeg) {
   if (line.length < 3) return line.map(p => [...p])
@@ -647,21 +551,19 @@ export function smoothLine(line, step, maxTurnDeg) {
     const p2 = line[i + 1]
     const len = Math.hypot(p2[0] - p1[0], p2[1] - p1[1])
     if (len === 0) continue
-    // Straight on at both ends, or a sharp corner at either: a straight segment.
+    // Straight at both ends, or a corner at either.
     if ((gentle(i) && gentle(i + 1)) || sharp(i) || sharp(i + 1)) {
       out.push([...p2])
       continue
     }
-    // Neighbours for the spline; a missing or sharp-cornered one is mirrored.
+    // Mirror a missing or cornered neighbour.
     const p0 = i > 0 && !sharp(i) ? line[i - 1] : [2 * p1[0] - p2[0], 2 * p1[1] - p2[1]]
     const p3 = i + 2 < line.length && !sharp(i + 1) ? line[i + 2] : [2 * p2[0] - p1[0], 2 * p2[1] - p1[1]]
     const knot = (a, b) => Math.max(1e-6, Math.sqrt(Math.hypot(b[0] - a[0], b[1] - a[1])))
     const t1 = knot(p0, p1)
     const t2 = t1 + knot(p1, p2)
     const t3 = t2 + knot(p2, p3)
-    // About one chord per 6° of turning (a smooth-looking curve), never
-    // closer than `step`: sampling every metre made curvy residential tiles
-    // ten times slower to build for no visible gain.
+    // One chord per 6° of turning, never closer than `step`. Finer is slow and looks the same.
     const n = Math.max(1, Math.min(Math.ceil(len / step), Math.ceil(Math.max(turn(i), turn(i + 1)) / 6)))
     for (let k = 1; k <= n; k++) {
       const t = t1 + ((t2 - t1) * k) / n
@@ -679,12 +581,7 @@ export function smoothLine(line, step, maxTurnDeg) {
 
 // Clipper helpers.
 
-/*
- * A Clipper path in integer units, with repeated consecutive points dropped.
- * Rounding to integers makes repeats (a dash cut landing on a vertex), and
- * Clipper 6 loops forever on an open path that has one: measured, one such
- * path in a rural tile (26142/16964) hung the whole build for an hour.
- */
+/** A Clipper path without repeated points. Clipper 6 loops forever on an open path with one. */
 export function toPath(line) {
   const out = []
   for (const [x, y] of line) {
@@ -722,12 +619,9 @@ function run(type, subject, clip, { open = false, tree = false } = {}) {
 
 const union = paths => run(ClipType.ctUnion, paths, [])
 
-/*
- * Morphological closing: grow by r then shrink by r, rounding inside
- * corners. `keep` leaves the result that much larger (shrinks back by r - keep).
- */
+/** Grow by r then shrink, rounding inside corners. `keep` leaves it that much larger. */
 function closePolygons(paths, r, keep = 0) {
-  // With r = 0 it is a plain offset by `keep`, which may be negative.
+  // With r = 0, only offset by `keep`.
   const grow = new ClipperOffset(2, 0.05 * SCALE)
   grow.AddPaths(paths, JoinType.jtRound, EndType.etClosedPolygon)
   const grown = []
@@ -740,12 +634,7 @@ function closePolygons(paths, r, keep = 0) {
   return out
 }
 
-/*
- * The parts of a line inside the square of half-side `reach` around (x, y),
- * segments cut exactly at the square's edge (Liang-Barsky). Cutting by
- * segment, not by vertex: a long straight road has no vertex near the
- * junction at all, and dropping it lost the junction's zone.
- */
+/** The parts of a line within `reach` of (x, y). Cut by segment; a long road may have no vertex nearby. */
 export function cropNear(line, x, y, reach) {
   const [x0, x1, y0, y1] = [x - reach, x + reach, y - reach, y + reach]
   const parts = []
@@ -776,7 +665,7 @@ export function cropNear(line, x, y, reach) {
     const to = [ax + t1 * dx, ay + t1 * dy]
     if (!current) current = [from]
     current.push(to)
-    // Leaving the square mid-segment ends this part.
+    // Leaving the square ends this part.
     if (t1 < 1) {
       parts.push(current)
       current = null
@@ -786,7 +675,7 @@ export function cropNear(line, x, y, reach) {
   return parts.filter(p => p.length >= 2)
 }
 
-/** The diagonal of a Clipper ring's bounding box, in Clipper units. */
+/** The diagonal of a ring's box, in Clipper units. */
 function extent(ring) {
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
   for (const { X, Y } of ring) {
@@ -798,7 +687,7 @@ function extent(ring) {
   return Math.hypot(x1 - x0, y1 - y0)
 }
 
-/** A circle as a Clipper path, centred at (x, y) tile units. */
+/** A circle at (x, y), in tile units. */
 function disc(x, y, radius) {
   const out = []
   for (let k = 0; k < 32; k++) {
@@ -808,7 +697,7 @@ function disc(x, y, radius) {
   return out
 }
 
-/** Polygons ([outer, ...holes], tile units) from a Clipper PolyTree. */
+/** Polygons ([outer, ...holes]) from a PolyTree. */
 function polygonsOf(tree) {
   const out = []
   const walk = (node) => {
@@ -828,30 +717,20 @@ function polygonsOf(tree) {
 
 // One tile.
 
-/*
- * Surfaces and paint for one tile's roads. features: decodeRoads output;
- * unitsPerMetre: tile units per ground metre. Returns { surfaces, paint } in
- * tile units: surfaces [{ level, paving, polygons }], paint
- * [{ level, kind, colour, width, lines }], kind being 'kerb' (the asphalt's
- * outline, which light and dark draw), 'edge' (edge lines) or 'mark'.
- */
+/** A tile's surfaces and paint, in tile units. Paint kinds: 'kerb', 'edge' and 'mark'. */
 export function buildTile(spec, features, unitsPerMetre, { lanesFor, medianStretches = [], mergeStretches = [] } = {}) {
-  // Names along merged divided roads, one per road instead of one per carriageway.
+  // One name per merged road.
   const labels = []
   const roads = []
-  // The roads as the tile has them, before lane changes cut them into pieces.
+  // The roads before lane changes cut them.
   const originals = []
-  // Mapped sidewalks and pedestrian streets at ground level, paved as pavement.
+  /** Sidewalks and pedestrian streets on the ground. */
   const ground = kind => features.filter(f => f.props.kind_detail === kind && !f.props.is_bridge && !f.props.is_tunnel).flatMap(f => f.lines)
   const sidewalks = ground('sidewalk')
   const pedestrianStreets = ground('pedestrian')
-  // A JPO's deck and stairs (export-osm-roads.py's footbridge and steps).
+  /** A footbridge's deck and stairs. */
   const footbridges = features.filter(f => ['footbridge', 'steps'].includes(f.props.kind_detail) && !f.props.is_tunnel).flatMap(f => f.lines)
-  /*
-   * Tunnels: their own faded surface under the ground roads (light and dark;
-   * jp leaves them out), so an underpass reads as one road running on under
-   * what it passes beneath instead of two roads ending at its portals.
-   */
+  // Draw tunnels faded under the ground roads, so an underpass reads as one road. Not in jp.
   const tunnels = []
   for (const feature of features) {
     if (!feature.props.is_tunnel) continue
@@ -868,7 +747,7 @@ export function buildTile(spec, features, unitsPerMetre, { lanesFor, medianStret
       const group = originals.length
       originals.push({ line, level })
       for (const piece of lanePieces(row, line, lanesFor?.(line, feature.props.kind_detail), unitsPerMetre)) {
-        // Square, not round, where a road dives into a tunnel.
+        // Square where a road enters a tunnel.
         const squareStart = !piece.buttStart && atPortal(line[0])
         const squareEnd = !piece.buttEnd && atPortal(line.at(-1))
         roads.push({ ...piece, level, kind: feature.props.kind_detail, name: feature.props.name, group, squareStart, squareEnd })
@@ -877,30 +756,16 @@ export function buildTile(spec, features, unitsPerMetre, { lanesFor, medianStret
   }
   if (roads.length === 0 && tunnels.length === 0 && footbridges.length === 0) return { surfaces: [], paint: [], labels: [] }
 
-  // Junctions from the original lines (their vertices are what roads share);
-  // everything drawn from the smoothed ones.
-  /*
-   * Junctions are found on the roads as drawn, then given to the pieces near
-   * them: found on the pieces, each overlapping joint read as a T junction,
-   * cutting lane lines and bus paving at every lane change.
-   */
+  // Find junctions on the original lines, draw the smoothed ones.
+  // Find junctions on whole roads. On the pieces, every lane change looks like a T.
   const found = findJunctions(originals)
   taperContinuations(roads, found, unitsPerMetre)
   const piecesOf = new Map()
   roads.forEach((r, i) => piecesOf.set(r.group, [...(piecesOf.get(r.group) ?? []), i]))
   const nearJunction = (i, j) => roads[i].line.some((p, k) => k + 1 < roads[i].line.length
     && dist2PointSeg([j.x, j.y], p, roads[i].line[k + 1]) <= (4 * EPSILON) ** 2)
-  /*
-   * A street ending on a road that runs on through (a T's stem) ends square:
-   * the road it meets covers the rest and the kerb returns round the corners.
-   * Its round end reached past a narrow road's far kerb once OSM lanes made
-   * that road narrower than its class (Latuharhari).
-   */
-  /*
-   * Where every road ends at a junction (names change there: Jalan Kendal
-   * becomes Latuharhari, with Purworejo as the stem), the two running most
-   * nearly straight on (within 30°) count as the road through.
-   */
+  // End a T's stem square, or its round end passes a narrow road's far kerb.
+  /** The two straightest roads (within 30°) are the through road. Names can change at a junction. */
   const away = (line, j) => {
     const fromStart = Math.hypot(line[0][0] - j.x, line[0][1] - j.y) <= Math.hypot(line.at(-1)[0] - j.x, line.at(-1)[1] - j.y)
     const pts = fromStart ? line : [...line].reverse()
@@ -945,16 +810,9 @@ export function buildTile(spec, features, unitsPerMetre, { lanesFor, medianStret
   for (const r of roads) r.line = smoothLine(r.line, stepM * unitsPerMetre, maxTurnDeg)
 
   const half = r => (r.row.widthM / 2) * unitsPerMetre
-  // Round ends for the surface, so road ends fill the junction they meet;
-  // butt ends for junction zones, so a side street's zone stops at the main
-  // road's centreline instead of eating its far edge line.
-  // Bridges end square, at their abutments: they are drawn above the ground
-  // level, so a round end spilled over the ground road beyond (dark bumps
-  // across Galunggung's bus lanes where its bridge meets the road).
-  /*
-   * A lane change's tapered piece is its own polygon; the pieces either side
-   * end square where they meet it, and round only at the road's true ends.
-   */
+  // Round ends fill junctions; zones use square ends, so a side street stops at the centreline.
+  // Bridges end square too, or they spill onto the road beyond.
+  /** Pieces meet a taper square, and are round only at the road's true ends. */
   const roundStart = r => !r.buttStart && !r.squareStart
   const roundEnd = r => !r.buttEnd && !r.squareEnd
   const ends = (r) => {
@@ -972,13 +830,7 @@ export function buildTile(spec, features, unitsPerMetre, { lanesFor, medianStret
     : buffer(r.line, half(r), r.level === 'b' ? EndType.etOpenButt : EndType.etOpenRound)))
   const body = roads.map(bodyOf)
 
-  /*
-   * Bus paving fades out where a busway ends into general traffic (a dead
-   * end: no other busway there): its last BUS_FADE_M narrows to a point,
-   * like the taper painted where a dedicated lane ends, instead of a red
-   * block stopping square in the road (Galunggung). Ends that carry on into
-   * another busway, and internal lane joins, are left as they are.
-   */
+  /** Narrow a busway to a point where it joins traffic. Leave its other ends. */
   const isBusRoad = r => r.row.background === 'busLane'
   const freeEnd = (r, p) => !roads.some(q => q !== r && isBusRoad(q) && q.line.some((a, k) => k + 1 < q.line.length
     && dist2PointSeg(p, a, q.line[k + 1]) <= unitsPerMetre ** 2))
@@ -999,7 +851,7 @@ export function buildTile(spec, features, unitsPerMetre, { lanesFor, medianStret
     const parts = buffer(sliceLine(r.line, Math.max(0, from - overlap), Math.min(length, to + overlap)), w / 2, EndType.etOpenButt)
     if (fadeStart) parts.push(taperPolygon(sliceLine(r.line, 0, fade + overlap), tip, w))
     if (fadeEnd) parts.push(taperPolygon(sliceLine(r.line, length - fade - overlap, length), w, tip))
-    // A kept end stays round, as the rest of the surface would have been.
+    // A kept end stays round.
     if (!fadeStart && !r.buttStart) parts.push(disc(r.line[0][0], r.line[0][1], w / 2))
     if (!fadeEnd && !r.buttEnd) parts.push(disc(r.line.at(-1)[0], r.line.at(-1)[1], w / 2))
     return parts
@@ -1012,22 +864,13 @@ export function buildTile(spec, features, unitsPerMetre, { lanesFor, medianStret
     { X: -MARGIN * SCALE, Y: (EXTENT + MARGIN) * SCALE }
   ]]
 
-  /*
-   * Junction zones: the overlap of the meeting roads, the piece at the
-   * junction. For a busway meeting a car road, only the overlap near the
-   * junction point counts (a disc a little wider than the two roads): a
-   * busway down a road's median overlaps that road for its whole length
-   * when the class widths are guesses, and the whole strip must not become
-   * a "junction" that erases the bus lane (Galunggung, Koridor 4/6).
+  /**
+   * The overlap of the meeting roads. For a busway crossing a car road, only near the junction, or
+   * a median busway loses its paving.
    */
   const isBus = i => roads[i].row.background === 'busLane'
   const zones = { g: [], b: [] }
-  /*
-   * Each junction works on the meeting roads cropped to ZONE_REACH_M around
-   * it: long enough for a fork's branches to separate, and it keeps a long
-   * road's full outline from being intersected again at every junction it
-   * touches (the dominant cost once roads were smoothed).
-   */
+  // Crop to ZONE_REACH_M first; whole outlines are slow.
   const reach = ZONE_REACH_M * unitsPerMetre
   for (const j of junctions) {
     const local = new Map(j.roads.map(i => [i, cropNear(roads[i].line, j.x, j.y, reach).flatMap(part => buffer(part, half(roads[i]), EndType.etOpenButt))]))
@@ -1044,8 +887,7 @@ export function buildTile(spec, features, unitsPerMetre, { lanesFor, medianStret
       }
     }
     const at = { X: Math.round(j.x * SCALE), Y: Math.round(j.y * SCALE) }
-    // A crossing point can sit a hair outside its own overlap after
-    // rounding; then keep the piece nearest instead of dropping the zone.
+    // Rounding can push the point outside; then keep the nearest piece.
     const pieces = union(overlaps)
     const hit = pieces.filter(p => Clipper.PointInPolygon(at, p) !== 0)
     zones[j.level].push(...(hit.length ? hit : pieces))
@@ -1058,12 +900,7 @@ export function buildTile(spec, features, unitsPerMetre, { lanesFor, medianStret
     const bored = union(tunnels.flatMap(t => buffer(t.line, (t.row.widthM / 2) * unitsPerMetre, EndType.etOpenButt)))
     surfaces.push({ level: 't', paving: 'tunnel', polygons: polygonsOf(run(ClipType.ctIntersection, bored, rect, { tree: true })) })
   }
-  /*
-   * A bridge's square ends at its abutments are part of its outline, and the
-   * kerb hairline drew them as a line across the road (Epicentrum Tengah).
-   * Thin strips across each true bridge end take them out of its kerbs; a
-   * flyover keeps its kerbs where it passes over another road.
-   */
+  /** Remove a bridge's square ends from its kerb, or they draw a line across the road. */
   const bridgeEnds = roads.filter(r => r.level === 'b').flatMap((r) => {
     const across = (p, q) => {
       const len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1
@@ -1081,82 +918,44 @@ export function buildTile(spec, features, unitsPerMetre, { lanesFor, medianStret
     if (here.length === 0) continue
     const levelZones = union(zones[level])
 
-    /*
-     * Kerb returns: the merged surface widened by kerbRadiusM and shrunk
-     * back rounds every inside corner to that radius. It would also fill a
-     * median narrower than twice the radius, so only corner-sized pieces of
-     * what it adds are kept.
-     */
+    /** Round inside corners to kerbRadiusM. Keep only corner-sized pieces, or medians fill up. */
     const merged = union(here.flatMap(([, i]) => surface[i]))
     const kerb = spec.kerbRadiusM * unitsPerMetre
     const closed = closePolygons(merged, kerb)
-    /*
-     * Which added pieces are kerbs: by shape, not by place. A kerb return is
-     * a small corner fill, a few metres across; what closing adds between
-     * a one-way pair is a long strip. Keeping only pieces under four kerb
-     * radii across keeps fillets whole. (Cropping them with a disc round
-     * each junction left a hard notch where the disc ended, which the edge
-     * line then traced in and back out of as a spike.)
-     */
-    // Also at least a square metre: widening and shrinking a curved outline
-    // leaves hairline slivers along every road (rounding), which the edge
-    // line then traced. A 90° kerb return at 5 m adds about 5.4 m².
+    // Tell kerb returns by size: under four radii across. Never crop with a disc, which leaves spikes.
+    // At least a square metre, or slivers get traced.
     const minArea = (unitsPerMetre * SCALE) ** 2
     const added = run(ClipType.ctDifference, closed, merged)
-    /*
-     * A kerb return can arrive joined to one of those slivers, which runs on
-     * along a road that is not quite straight (Jalan Sawo: a 5 m corner
-     * welded to a 112 m hairline), and the whole piece then fails the size
-     * test. So the shape is judged on cores: each piece opened (shrunk and
-     * regrown) by a quarter metre, which snaps every neck thinner than half
-     * a metre. The kept cores then take back the piece around them, tapered
-     * tips included, but not the sliver beyond.
-     */
+    // A kerb can be joined to a long sliver. Judge its core, then take back only what surrounds it.
     const neck = 0.25 * unitsPerMetre
     const cores = added.length
       ? closePolygons(closePolygons(added, 0, -neck), 0, neck)
           .filter(ring => extent(ring) <= 4 * kerb * SCALE && Math.abs(Clipper.Area(ring)) >= minArea)
       : []
     const pieces = cores.length ? run(ClipType.ctIntersection, added, closePolygons(cores, 0, kerb / 2)) : []
-    // Grown a hair so each one welds to the road it fills, not beside it.
+    // Grow a hair, so each joins its road.
     const fillets = pieces.length ? closePolygons(pieces, 0, 0.02 * unitsPerMetre) : []
-    /*
-     * A busway and the carriageway beside it are one road surface: our
-     * widths are estimates, so the busway landed a metre or so off the
-     * carriageway's edge and the gap read as a green median sliver (Rasuna
-     * Said). Gaps up to BUS_JOIN_M between a busway and a road alongside are
-     * paved; only wider ones are left for the median.
-     */
+    /** Pave small gaps between a busway and the road beside it; our widths are guesses. */
     const busways = here.filter(([, i]) => isBus(i))
     let joins = []
     if (busways.length) {
       const busSurface = union(busways.flatMap(([, i]) => surface[i]))
       const join = (BUS_JOIN_M / 2) * unitsPerMetre
       const added = run(ClipType.ctDifference, closePolygons(merged, join), merged)
-      // Only what lies beside a busway, in long strips (not a junction corner).
+      // Only long strips beside a busway.
       const beside = run(ClipType.ctIntersection, added, closePolygons(busSurface, 0, join + unitsPerMetre))
       const minLength = 10 * unitsPerMetre * SCALE
       joins = beside.filter(ring => extent(ring) >= minLength)
     }
-    /*
-     * Merged divided roads (light and dark; a demo on Mega Kuningan's
-     * spine): a divided road is one road split by a median, and OSM maps it
-     * as two one-way carriageways with nothing linking them. Paired by name
-     * (the same name, running the opposite way, side by side within
-     * maxGapM), the strip between them is paved, so the road is one surface
-     * kerb to kerb, and the median is drawn medianM wide down its centre
-     * line, whatever the gap: OSM's carriageway lines wander 7.5-12 m apart
-     * along Ide Anak Agung Gde Agung, so what they left between them ran
-     * from half a metre to five, where the real median is a steady ~3 m.
-     * The centre line also carries the road's one name.
-     */
+    // Divided roads as one. Pair carriageways by name and opposite direction, pave between them,
+    // and draw a median of medianM on the centre line, which also carries the name.
     const mergedStrips = []
     const medianLines = []
     if (level === 'g' && spec.merge && mergeStretches.length) {
       const { maxGapM, sampleM } = spec.merge
       for (const { name, rect: [x0, y0, x1, y1], medianM, green } of mergeStretches) {
         const lines = features
-          // Not a busway sharing the road's name (Sultan Iskandar Muda's): it is no carriageway.
+          // Not a busway with the road's name.
           .filter(f => f.props.name === name && f.props.oneway === 'yes' && f.props.kind_detail !== 'busway' && !f.props.is_link && !f.props.is_bridge && !f.props.is_tunnel)
           .flatMap(f => f.lines.map(line => densify(line, sampleM * unitsPerMetre)))
         if (lines.length < 2) continue
@@ -1173,23 +972,12 @@ export function buildTile(spec, features, unitsPerMetre, { lanesFor, medianStret
     const paved = union([...merged, ...fillets, ...joins, ...mergedStrips])
     const asphalt = run(ClipType.ctIntersection, paved, rect, { tree: true })
     surfaces.push({ level, paving: 'asphalt', polygons: polygonsOf(asphalt) })
-    /*
-     * Kerbs: the asphalt's own outline, taken before the tile clip so the
-     * tile's edge never becomes a line. Light and dark draw it as a hairline
-     * round the road (Apple Maps' look); jp leaves it out.
-     */
+    /** The asphalt's outline, for light and dark. Take it before the clip, or tile edges become lines. */
     const outline = paved.filter(r => r.length >= 3).map(r => [...r, r[0]])
     const kerbs = run(ClipType.ctIntersection, level === 'b' ? minus(outline, bridgeEnds) : outline, rect, { open: true })
     if (kerbs.length) paint.push({ level, kind: 'kerb', colour: 'kerb', width: 0, lines: kerbs.map(fromPath) })
-    /*
-     * Medians (light and dark): OSM barely maps the planted strips between
-     * carriageways (one 76 m strip on all of Rasuna Said), so they are
-     * inferred: the carriageways of a named road and the busways along it,
-     * closed over gaps up to maxWidthM, minus every road surface. What is
-     * left between them, kept only in long pieces, is the median. Only on
-     * the stretches known to be green (spec.medians.stretches, given here as
-     * { name, rect } in tile units by the caller).
-     */
+    // Infer medians, since OSM rarely maps them: the gaps between a road's carriageways, long
+    // pieces only, and only on spec.medians.stretches.
     if (level === 'g' && spec.medians && medianStretches.length) {
       const { maxWidthM, minLengthM } = spec.medians
       const reach = (maxWidthM / 2) * unitsPerMetre
@@ -1207,25 +995,15 @@ export function buildTile(spec, features, unitsPerMetre, { lanesFor, medianStret
       if (found.length) surfaces.push({ level, paving: 'median', polygons: polygonsOf(run(ClipType.ctIntersection, union(found), rect, { tree: true })) })
     }
     if (medianLines.length) {
-      /*
-       * The median down each merged road's centre line, cut where any other
-       * road crosses it. Unless the stretch says otherwise it is a plain
-       * divider (paving 'divider'), as Apple draws one: about 1.5 m, a shade
-       * off the road. A stretch known to be planted is green ('median'), at
-       * its own width (Ide Anak Agung Gde Agung's ~3 m).
-       */
+      // The median down each merged road, cut at crossings. A plain divider unless the stretch is planted.
       const long = spec.merge.minLengthM * unitsPerMetre * SCALE
       const found = { median: [], divider: [] }
-      // The holes in the asphalt that islands came from: what rounding leaves of them is road.
+      // Holes left by islands; what remains of them is road.
       const islandHoles = []
       for (const { name, centre, medianM, green } of medianLines) {
         const half = (medianM / 2) * unitsPerMetre
         const strip = union(centre.flatMap(line => buffer(fromPath(line), half, EndType.etOpenButt)))
-        // Only roads whose own line enters the median break it (cross streets,
-        // U-turn gaps): a driveway ending at the carriageway reached in with
-        // its end cap and kerb returns and punched holes in it.
-        // A busway running alongside (Sudirman's Koridor 1, down the middle)
-        // never breaks it; the median only stays off the busway's paving.
+        /** Only roads whose line enters the median break it. Never driveways or a busway alongside. */
         const crossing = union(here
           .filter(([r, i]) => r.name !== name && !isBus(i) && run(ClipType.ctIntersection, [toPath(r.line)], strip, { open: true }).length > 0)
           .flatMap(([, i]) => surface[i]))
@@ -1233,35 +1011,26 @@ export function buildTile(spec, features, unitsPerMetre, { lanesFor, medianStret
         const kept = busways.length ? run(ClipType.ctDifference, strip, busways) : strip
         const cut = crossing.length ? run(ClipType.ctDifference, kept, closePolygons(crossing, 0, kerb)) : kept
         const pieces = cut.filter(ring => extent(ring) >= long)
-        /*
-         * The traffic islands where it forks (a triangle where a divided road
-         * meets a T junction) are the same median, and the strip joins its
-         * island as one shape. The centre line runs on past the island (along
-         * its edge or through it), which left a stub out on the road beyond;
-         * so the strip stops short of the island (cut by it grown by a median
-         * width), and a closing as wide as the median fills the gap between
-         * them, nothing more.
-         */
+        // Join a fork's island to the median. Stop the strip short of it, then close the gap, or a
+        // stub sticks out.
         const islands = islandsNear(paved, pieces, spec.merge.islandMaxM2 * unitsPerMetre ** 2, spec.merge.islandReachM * unitsPerMetre)
         if (islands.length) {
           const width = medianM * unitsPerMetre
           const strips = run(ClipType.ctDifference, pieces, closePolygons(islands, 0, width)).filter(ring => extent(ring) >= long)
-          // Kerbed islands: straight sides, rounded tips (their outline was
-          // the leftover of the kerb returns round them, every wobble and step).
+          /** Straight sides, rounded tips. */
           const kerbed = islands.flatMap(island => kerbedIsland(island, spec.merge.islandStraightenM * unitsPerMetre, spec.merge.islandCornerM * unitsPerMetre))
           islandHoles.push(...islands)
           const joined = closePolygons(union([...strips, ...kerbed]), width * 1.5)
-          // And the join and the strip's ends rounded too, gently enough to keep the strip.
+          // Round the strip too, gently.
           found[green ? 'median' : 'divider'].push(...openPolygons(joined, Math.min(spec.merge.islandCornerM, medianM * 0.45) * unitsPerMetre))
         } else found[green ? 'median' : 'divider'].push(...pieces)
       }
       for (const [paving, rings] of Object.entries(found)) {
         if (rings.length) surfaces.push({ level, paving, polygons: polygonsOf(run(ClipType.ctIntersection, union(rings), rect, { tree: true })) })
       }
-      // An island's rounded-off corners are road: paved, under the median layer.
+      // Pave the corners rounded off an island.
       if (islandHoles.length) surfaces.push({ level, paving: 'asphalt', polygons: polygonsOf(run(ClipType.ctIntersection, union(islandHoles), rect, { tree: true })) })
-      // A median has no kerb line, so an island taken into one loses its own
-      // (it ran across where the strip joins it, and round the rounded-off corners).
+      // Medians have no kerb, so islands joined to one lose theirs.
       const covered = closePolygons(union([...found.median, ...found.divider, ...islandHoles]), 0, 0.2 * unitsPerMetre)
       const kerbLines = paint.find(p => p.level === level && p.kind === 'kerb')
       if (kerbLines && covered.length) kerbLines.lines = minus(kerbLines.lines.map(toPath), covered).map(fromPath)
@@ -1269,18 +1038,12 @@ export function buildTile(spec, features, unitsPerMetre, { lanesFor, medianStret
     if (level === 'g' && spec.pavement) {
       const pave = [
         ...pavement(sidewalks, paved, unitsPerMetre, spec.pavement),
-        // Pedestrian streets (Kota Tua, plazas mapped as ways): a street-wide
-        // strip, no kerb join; asphalt still wins where one meets a road.
+        // Pedestrian streets are plain strips; asphalt wins where they meet.
         ...pedestrianStreets.flatMap(line => buffer(line, (spec.pavement.streetWidthM / 2) * unitsPerMetre, EndType.etOpenRound))
       ]
       if (pave.length) surfaces.push({ level, paving: 'sidewalk', polygons: polygonsOf(run(ClipType.ctIntersection, run(ClipType.ctDifference, union(pave), paved), rect, { tree: true })) })
     }
-    /*
-     * Highway paving: motorways and their ramps, with the kerb returns where
-     * they meet, tinted over the asphalt so light and dark keep toll roads
-     * yellow up close as they are at every lower zoom. jp has no colour for
-     * it and draws plain asphalt.
-     */
+    /** Tint motorways and ramps, for light and dark. jp has no colour for them. */
     const highway = here.filter(([r]) => spec.highwayKinds.includes(r.kind))
     if (highway.length) {
       const roadsOnly = union(highway.flatMap(([, i]) => surface[i]))
@@ -1288,27 +1051,16 @@ export function buildTile(spec, features, unitsPerMetre, { lanesFor, medianStret
       const tinted = run(ClipType.ctIntersection, union([...roadsOnly, ...near]), rect, { tree: true })
       surfaces.push({ level, paving: 'highway', polygons: polygonsOf(tinted) })
     }
-    /*
-     * Bus lanes win where they run alongside a car road: the paving is the
-     * busways minus junction zones only (so it still stops at a crossing),
-     * not minus every other road, which erased median bus lanes along roads
-     * whose guessed width swallows the median.
-     */
+    /** Cut bus paving at junctions only. Cutting at every road erased median lanes. */
     const bus = here.filter(([, i]) => isBus(i))
     const busBodies = union(bus.flatMap(([, i]) => body[i]))
     if (bus.length) {
       const busAll = union(bus.flatMap(([, i]) => busSurface[i] ?? surface[i]))
-      // Cutting the zones out leaves crumbs where a zone nearly covers a
-      // lane's end (a stray dot at Galunggung): under a square metre or two,
-      // they are dropped.
+      // Drop crumbs under two square metres.
       const minArea = 2 * (unitsPerMetre * SCALE) ** 2
       const busOnly = run(ClipType.ctDifference, busAll, levelZones).filter(ring => Math.abs(Clipper.Area(ring)) >= minArea)
       surfaces.push({ level, paving: 'busLane', polygons: polygonsOf(run(ClipType.ctIntersection, busOnly, rect, { tree: true })) })
-      /*
-       * And whole, through every junction: TransJakarta corridors run on
-       * through intersections. jp draws the cut lanes (bus lanes stop at
-       * junctions in Japan), light and dark these.
-       */
+      // Whole through junctions too: jp uses the cut lanes, light and dark these.
       surfaces.push({ level, paving: 'busway', polygons: polygonsOf(run(ClipType.ctIntersection, busAll, rect, { tree: true })) })
     }
 
@@ -1316,7 +1068,7 @@ export function buildTile(spec, features, unitsPerMetre, { lanesFor, medianStret
     const groups = new Map()
     for (const [r, ri] of here) {
       for (const spec of r.row.lines) {
-        // Edge lines come from the surface outline below, unless the row keeps them per road.
+        // Edge lines come from the outline below, unless the row keeps its own.
         if (spec.edge && !r.row.edgesAlongRoad) continue
         const kind = spec.edge ? 'edge' : 'mark'
         const key = `${kind}|${spec.colour}|${spec.widthM}`
@@ -1328,8 +1080,7 @@ export function buildTile(spec, features, unitsPerMetre, { lanesFor, medianStret
         }
       }
     }
-    // A car road's markings also stop at a bus lane it overlaps, so its
-    // lane lines never run over the red.
+    // Stop a road's lines at a bus lane.
     const carCut = busBodies.length ? union([...levelZones, ...busBodies]) : levelZones
     for (const g of groups.values()) {
       const outside = [...minus(g.raw, carCut), ...minus(g.busRaw, levelZones)]
@@ -1337,22 +1088,13 @@ export function buildTile(spec, features, unitsPerMetre, { lanesFor, medianStret
       if (kept.length) paint.push({ level: g.level, kind: g.kind, colour: g.colour, width: g.width, lines: kept.map(fromPath) })
     }
 
-    /*
-     * Edge lines (車道外側線): the outline of the merged road surface, kerb
-     * returns included, inset by the shoulder. Offset per road they stopped
-     * short of every rounded corner; as an outline they follow the kerb
-     * round it, never cross a junction mouth (there is no outline there),
-     * and ring traffic islands. Taken before the tile clip, so the tile's
-     * own edge never becomes a line. Busways keep their own yellow lines and
-     * motorways their per-road ones, so the outline skips both and is cut
-     * where it runs through them.
-     */
-    // Only roads that have edge lines: a driveway or car-park aisle gets
-    // none (as in Japan), and a marked road's edge line runs on past its mouth.
+    // Edge lines (車道外側線) follow the merged outline, inset by the shoulder. Take them before the
+    // clip. Skip busways and motorways, which have their own.
+    /** Not for driveways or car parks, as in Japan. */
     const outlined = here.filter(([r, i]) => !isBus(i) && !r.row.edgesAlongRoad && r.row.lines.some(l => l.edge))
     const edgeSpec = outlined.length ? outlined[0][0].row.lines.find(l => l.edge) : null
     if (edgeSpec) {
-      // Every outlined row shares this shoulder (0.5 m; tested against the spec).
+      // Every outlined row has the same shoulder; a test checks this.
       const shoulder = outlined[0][0].row.widthM / 2 - edgeSpec.offsetM
       const outline = insetOutline(union([...outlined.flatMap(([, i]) => surface[i]), ...fillets]), shoulder * unitsPerMetre)
       const exclusions = union([...busBodies, ...here.filter(([r]) => r.row.edgesAlongRoad).flatMap(([, i]) => body[i])])
@@ -1362,13 +1104,8 @@ export function buildTile(spec, features, unitsPerMetre, { lanesFor, medianStret
     }
   }
   if (spec.footbridges) {
-    /*
-     * Footbridges (light and dark): a JPO's deck and its stairs, each a
-     * strip widthM wide cut square at its ends, unioned into one shape, so
-     * the translucent deck has no seams where its pieces overlap and stops
-     * where its stairs do. Its outline is the rim, taken before the tile
-     * clip as the kerbs are. Level f: jp never draws it.
-     */
+    // A footbridge's deck and stairs as one shape, so it has no seams. Take the rim before the
+    // clip. Level f, not in jp.
     const half = (spec.footbridges.widthM / 2) * unitsPerMetre
     const decks = footbridges.flatMap(line => buffer(line, half, EndType.etOpenButt))
     if (decks.length) {
@@ -1381,15 +1118,11 @@ export function buildTile(spec, features, unitsPerMetre, { lanesFor, medianStret
   return { surfaces, paint, labels }
 }
 
-/*
- * Traffic islands near a median: the holes in the paved surface (ground
- * enclosed by road all round) no bigger than maxArea (tile units²) that come
- * within reach of it, as polygons. A city block is a hole too, but a big one.
- */
+/** Holes in the paving near a median, up to maxArea. Larger ones are city blocks. */
 export function islandsNear(paved, median, maxArea, reach) {
   if (!median.length) return []
   const near = closePolygons(median, 0, reach)
-  // Holes wind the other way from the outlines (Clipper's union output).
+  /** Holes wind the other way. */
   const outer = Math.sign(paved.reduce((best, r) => (Math.abs(Clipper.Area(r)) > Math.abs(best) ? Clipper.Area(r) : best), 0))
   const holes = paved
     .filter(r => Math.sign(Clipper.Area(r)) === -outer && Math.abs(Clipper.Area(r)) <= maxArea * SCALE * SCALE)
@@ -1397,29 +1130,23 @@ export function islandsNear(paved, median, maxArea, reach) {
   return holes.filter(h => run(ClipType.ctIntersection, [h], near).length > 0)
 }
 
-/*
- * A traffic island as it is built: its outline straightened (vertices within
- * `straighten` of the line between their neighbours dropped, Douglas-Peucker)
- * and its corners rounded to `corner` (an opening, which rounds the convex
- * tips). An island too small to keep its shape through the rounding stays as
- * it was. Tile units.
- */
+/** Straighten an island's outline and round its corners. Leaves tiny ones alone. */
 export function kerbedIsland(island, straighten, corner) {
   const straight = simplifyRing(island, straighten * SCALE)
   const rounded = openPolygons([straight], corner)
   return rounded.length ? rounded : [island]
 }
 
-/* Morphological opening: shrink by r then grow back, rounding convex corners to r. */
+/** Shrink by r then grow back, rounding outer corners. */
 function openPolygons(paths, r) {
   if (r <= 0 || !paths.length) return paths
   return closePolygons(closePolygons(paths, 0, -r), 0, r)
 }
 
-/* A closed ring simplified by Douglas-Peucker to `tolerance` (Clipper units). */
+/** Simplify a ring by Douglas-Peucker, in Clipper units. */
 function simplifyRing(ring, tolerance) {
   if (ring.length < 4) return ring
-  // Split at the two vertices farthest apart, so each half is an open chain.
+  // Split at the two farthest vertices, into two open chains.
   let a = 0
   let b = 0
   let far = -1
@@ -1458,12 +1185,9 @@ function simplifyRing(ring, tolerance) {
   return [...first.slice(0, -1), ...second.slice(0, -1)]
 }
 
-/*
- * A divided road's two carriageways paired: every point of each line (dense,
- * tile units) matched to the nearest point on another line running the
- * opposite way within maxGap. Consecutive matched points make a quad across
- * the road, and the quads together are the strip between the carriageways;
- * their midpoints are its centre line, taken from one side of each pair only.
+/**
+ * Pair two carriageways: match each point to the nearest opposite line within maxGap. Returns the
+ * strip between them and its centre line.
  */
 export function pairCarriageways(lines, maxGap) {
   const strips = []
@@ -1487,7 +1211,7 @@ export function pairCarriageways(lines, maxGap) {
           const dy = by - ay
           const len2 = dx * dx + dy * dy
           if (len2 === 0) continue
-          // Opposite directions only (within ~35°): a crossing road never pairs.
+          // Opposite directions only, within about 35°.
           if ((hx * dx + hy * dy) / Math.sqrt(len2) > -0.82) continue
           const t = Math.max(0, Math.min(1, ((p[0] - ax) * dx + (p[1] - ay) * dy) / len2))
           const q = [ax + t * dx, ay + t * dy]
@@ -1502,12 +1226,11 @@ export function pairCarriageways(lines, maxGap) {
       const m = matches[k]
       const next = matches[k + 1]
       if (m && next && next.j === m.j) {
-        // One winding for every quad: under the non-zero union, quads from
-        // the two sides of a pair wound opposite ways would cancel to holes.
+        // Wind every quad the same way, or they cancel into holes.
         const quad = toPath([line[k], line[k + 1], next.q, m.q])
         strips.push(Clipper.Orientation(quad) ? quad : quad.reverse())
       }
-      // The centre line from the lower-numbered side of each pair.
+      // Take the centre line from one side only.
       if (m && m.j > i) centre.push([(line[k][0] + m.q[0]) / 2, (line[k][1] + m.q[1]) / 2])
       else {
         if (centre.length >= 2) centres.push(centre)
@@ -1519,18 +1242,13 @@ export function pairCarriageways(lines, maxGap) {
   return { strips, centres }
 }
 
-/*
- * Open paths minus polygons. With nothing to subtract, the paths as they are:
- * Clipper's difference against an empty clip returns no open paths at all,
- * which dropped every lane and centre line on a stretch with no junction in
- * its tile (toll roads between interchanges).
- */
+/** Open paths minus polygons. Return them as is when there is nothing to cut; Clipper would return none. */
 function minus(paths, cut) {
   if (!paths.length) return []
   return cut.length ? run(ClipType.ctDifference, paths, cut, { open: true }) : paths
 }
 
-/* A line with a vertex at least every `step` units. */
+/** Add vertices, at least one per `step`. */
 function densify(line, step) {
   const out = [line[0]]
   for (let i = 1; i < line.length; i++) {
@@ -1542,14 +1260,9 @@ function densify(line, step) {
   return out
 }
 
-/*
- * Pavement (light and dark's sidewalks, Apple Maps' block edges): every
- * mapped sidewalk as a strip widthM wide, joined to the kerb. Carriageway
- * widths are guesses by road class, so a mapped sidewalk often runs a few
- * metres off our kerb, or inside it: each metre of it is joined to the
- * nearest kerb within reachM by a quad, so the pavement starts exactly at the
- * kerb either way, and the asphalt is taken out of the result. A sidewalk
- * with no kerb within reach (a footway along a canal) is just its strip.
+/**
+ * Sidewalks as strips, joined to any kerb within reachM. Our road widths are guesses, so the two
+ * rarely touch.
  */
 export function pavement(sidewalks, paved, unitsPerMetre, { widthM, reachM }) {
   if (!sidewalks.length || !paved.length) return []
@@ -1562,7 +1275,7 @@ export function pavement(sidewalks, paved, unitsPerMetre, { widthM, reachM }) {
       segs.push([a.X / SCALE, a.Y / SCALE, b.X / SCALE, b.Y / SCALE])
     }
   }
-  // Kerb segments in a grid of reach-sized cells, so each lookup reads nine.
+  // Kerbs in a grid, so each lookup reads nine cells.
   const grid = new Map()
   const cell = v => Math.floor(v / reach)
   segs.forEach(([ax, ay, bx, by], i) => {
@@ -1614,7 +1327,7 @@ export function pavement(sidewalks, paved, unitsPerMetre, { widthM, reachM }) {
   return pieces.length ? run(ClipType.ctDifference, union(pieces), paved) : []
 }
 
-/* The rings of a surface shrunk by `inset`, as open paths (closed by repeating the first point). */
+/** A surface's rings shrunk by `inset`, as open paths. */
 function insetOutline(paths, inset) {
   const co = new ClipperOffset(2, 0.05 * SCALE)
   co.AddPaths(paths, JoinType.jtRound, EndType.etClosedPolygon)
@@ -1623,9 +1336,9 @@ function insetOutline(paths, inset) {
   return shrunk.filter(r => r.length >= 3).map(r => [...r, r[0]])
 }
 
-// Whole extract.
+// The whole extract.
 
-/** A tile's built geometry as an encoded output tile, or null when empty. */
+/** An encoded tile, or null when empty. */
 export function encodeBuilt({ surfaces, paint, labels = [] }) {
   const k = OUT_EXTENT / EXTENT
   const pt = ([x, y]) => [Math.round(x * k), Math.round(y * k)]
@@ -1653,13 +1366,7 @@ export function encodeBuilt({ surfaces, paint, labels = [] }) {
   return encodeTile(layers, OUT_EXTENT)
 }
 
-/*
- * The whole extract, on worker threads: rows are independent, the dense
- * middle of Jakarta is slow (a tile there can take seconds once roads are
- * smoothed), and one thread took most of an hour. The main thread hands out
- * rows one at a time (so slow rows don't hold up a fixed share) and streams
- * finished tiles to disk.
- */
+/** Run rows on worker threads, one at a time so slow ones don't block, and stream tiles to disk. */
 async function main() {
   const spec = loadSpec()
   const file = newestBasemap()
@@ -1683,7 +1390,7 @@ async function main() {
       vector_layers: [
         { id: 'surface', fields: { l: 'String', p: 'String' }, minzoom: ZOOM, maxzoom: ZOOM },
         { id: 'paint', fields: { l: 'String', k: 'String', c: 'String', w: 'Number' }, minzoom: ZOOM, maxzoom: ZOOM },
-        // Merged divided roads' one name, on their centre line (light and dark).
+        // Names of merged roads, for light and dark.
         { id: 'label', fields: { name: 'String' }, minzoom: ZOOM, maxzoom: ZOOM }
       ]
     })
@@ -1706,7 +1413,7 @@ async function main() {
       if (msg.ready) return next()
       read += msg.read
       for (const t of msg.tiles) writer.add({ z: ZOOM, x: t.x, y: msg.y, data: Buffer.from(t.data) })
-      // Named, so a pathological tile can be replayed on its own.
+      // Name slow tiles, so they can be replayed.
       for (const slow of msg.slow) console.log(`  slow tile ${slow.x}/${msg.y}: ${slow.ms} ms`)
       done++
       if (done % 5 === 0 || done === total) console.log(`  ${done}/${total} rows, ${writer.count} tiles, ${Math.round((Date.now() - started) / 1000)} s`)
@@ -1720,7 +1427,7 @@ async function main() {
   console.log(`${read} tiles read, ${writer.count} written (${(writer.bytes / 1e6).toFixed(1)} MB before gzip), ${Math.round((Date.now() - started) / 1000)} s → ${target}`)
 }
 
-/* A worker: build whole rows on request until told to stop. */
+/** Build rows until told to stop. */
 async function work() {
   const spec = loadSpec()
   const osm = existsSync(OSM_ROADS) ? openOsmRoads(OSM_ROADS) : null
@@ -1762,7 +1469,6 @@ async function work() {
   parentPort.postMessage({ ready: true })
 }
 
-// Only a worker this build started: a test runner's own worker threads also
-// have isMainThread false, and importing this module there must not start one.
+// Check workerData too: test runners also import this in a worker thread.
 if (!isMainThread && workerData?.jpRoadsWorker) await work()
 else if (process.argv[1] === fileURLToPath(import.meta.url)) await main()

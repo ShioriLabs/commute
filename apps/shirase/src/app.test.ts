@@ -6,7 +6,7 @@ import { buildArchive, fakeExecutionContext, FakeBucket, FakeCache } from './tes
 
 const ORIGIN = 'https://commute.shiorilabs.id'
 const TILESET = 'jabodetabek-20261114'
-// z14 tile over Monas.
+/** The z14 tile over Monas. */
 const MONAS = { z: 14, x: 13053, y: 8473 }
 const MONAS_BYTES = new Uint8Array([0x1f, 0x8b, 1, 2, 3, 4])
 
@@ -64,11 +64,7 @@ describe('tiles', () => {
     expect((await request(path).response).status).toBe(404)
   })
 
-  /*
-   * The spec bump to jp-roads-v2 made a browser ask for it before the build
-   * had uploaded it; the failed header read stayed cached with the archive,
-   * and v2 answered 404 for the life of the isolate even once uploaded.
-   */
+  // A failed header read must not be cached.
   it('serves an archive uploaded after a request for it 404ed', async () => {
     expect((await request('/later-20261201.json').response).status).toBe(404)
     expect((await request('/later-20261201/0/0/0.mvt').response).status).toBe(404)
@@ -77,18 +73,13 @@ describe('tiles', () => {
     expect((await request('/later-20261201/0/0/0.mvt').response).status).toBe(200)
   })
 
-  /*
-   * Production 500s: SharedPromiseCache handed one request's in-flight read
-   * to others, and a Worker promise cannot settle after its request ended.
-   * Node cannot reproduce that runtime rule, so this pins the two properties
-   * that avoid it: no request waits on another's read, and a failed read is
-   * not remembered.
-   */
+  // No request may wait on another's read, and failures are never remembered. Node can't reproduce
+  // the Workers error itself.
   it('lets each cold request do its own read rather than join another request\'s', async () => {
     const path = `/${TILESET}/14/${MONAS.x}/${MONAS.y}.mvt`
     const responses = await Promise.all([request(path).response, request(path).response, request(path).response])
     expect(responses.map(r => r.status)).toEqual([200, 200, 200])
-    // A header read (which carries the root directory) and the tile bytes, per request: nothing was shared.
+    // A header and a tile read each; nothing shared.
     expect(bucket.gets).toBe(6)
   })
 
@@ -282,17 +273,8 @@ describe('edge cache', () => {
     expect(new Uint8Array(await second.arrayBuffer())).toEqual(new Uint8Array([9]))
   })
 
-  /*
-   * Node ignores `encodeBody`, so the double-gzip this guards against (found
-   * in wrangler dev: clone() and cache.match both lose the flag) cannot show
-   * up as bytes here. Instead: every Response WE build with a Content-Encoding,
-   * on the miss, the cache put and the hit, must ask for manual encoding.
-   *
-   * Hono also re-wraps responses internally, passing the Response itself as
-   * the init. Those carry no readable flag in Node, so they are left out here;
-   * end to end in wrangler dev, misses and repeated hits both decode to the
-   * stored tile under every Accept-Encoding.
-   */
+  // Check `encodeBody: 'manual'` on every encoded response; Node ignores the flag, so the bytes
+  // can't show it.
   it('builds every encoded response, cached or not, with manual body encoding', async () => {
     const cache = new FakeCache();
     (globalThis as { caches?: unknown }).caches = { default: cache }
@@ -313,7 +295,7 @@ describe('edge cache', () => {
       globalThis.Response = Original
     }
     const ours = inits.filter(i => !(i instanceof Original) && new Headers(i.headers).has('content-encoding'))
-    // The handler's response, the cached copy, the returned copy, the hit.
+    // The response, the cached copy, the returned copy and the hit.
     expect(ours).toHaveLength(4)
     for (const init of ours) expect((init as { encodeBody?: string }).encodeBody).toBe('manual')
   })

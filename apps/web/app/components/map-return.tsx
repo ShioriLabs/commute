@@ -21,14 +21,14 @@ const PAPER_MS = 150
 const FALLBACK_MS = SHRINK_MS + 150
 
 export interface CardFace {
-  // The thumbnail's visual rect (padding box, hover scale included).
+  /** Where the thumbnail is, hover included. */
   rect: DOMRect
   radius: number
-  // The card minus its thumbnail, pinned over the card's visual rect.
+  /** The card without its thumbnail. */
   face: HTMLElement
 }
 
-// Visual rects throughout: a hovered card wears scale-105 and the thumbnail scales with it.
+/** Measured as drawn; a hovered card is scaled up. */
 export function cloneCardFace(card: HTMLElement): CardFace | null {
   const thumb = card.querySelector<HTMLElement>('[data-map-card-thumb]')
   if (!thumb) return null
@@ -60,7 +60,7 @@ export function cloneCardFace(card: HTMLElement): CardFace | null {
 
 const dpr = () => window.devicePixelRatio || 1
 
-// The map in world units (1px = 1 map unit); the wrapper's transform is the camera.
+/** In map units; the wrapper is the camera. */
 function MapWorldLayer({ tiles, tiers }: { tiles: TileRef[], tiers: FdtjTier[] }) {
   const tw = FDTJ_MAP_W / FDTJ_GRID
   const th = FDTJ_MAP_H / FDTJ_GRID
@@ -82,7 +82,7 @@ function MapWorldLayer({ tiles, tiers }: { tiles: TileRef[], tiers: FdtjTier[] }
           draggable={false}
           decoding="async"
           className="absolute max-w-none select-none"
-          // +1 unit overlap hides the hairline seam between scaled tiles.
+          // 1 unit of overlap hides the seams.
           style={{ left: c * tw, top: r * th, width: tw + 1, height: th + 1 }}
         />
       )))}
@@ -98,8 +98,7 @@ function uniqueTiles(lists: TileRef[][]): TileRef[] {
   return [...seen.values()]
 }
 
-// Phone: the map shrinks back into the home card, from wherever the camera was left.
-// Falls back to a fade when the card isn't fully on screen.
+/** Phone: shrink the map into its card. Fades when the card isn't fully visible. */
 export function ReturnShrinkOverlay({ camera, onDone }: { camera: PreviewCamera, onDone: () => void }) {
   const doneRef = useRef(false)
   const finish = useCallback(() => {
@@ -115,8 +114,7 @@ export function ReturnShrinkOverlay({ camera, onDone }: { camera: PreviewCamera,
 
   const vw = window.innerWidth
   const vh = window.innerHeight
-  // Home is only in the DOM from commit on, so the card is measured in the ref, and its
-  // tier joins the stack then (tiles decode async either way).
+  // Home exists from commit on, so measure in the ref.
   const [endTier, setEndTier] = useState<FdtjTier | null>(null)
   const tiles = uniqueTiles([visibleTiles(camera, vw, vh), visibleTiles(previewCamera(vw, vh), vw, vh)])
   const tiers = [...new Set([pickTier(camera.scale * dpr(), 1), ...(endTier ? [endTier] : [])])].sort((a, b) => a - b)
@@ -172,8 +170,7 @@ export function ReturnShrinkOverlay({ camera, onDone }: { camera: PreviewCamera,
   )
 }
 
-// Desktop back gesture: the map's controls are already gone, so paper settles over the
-// last frame, then home's panel comes down onto it.
+/** Desktop back: paper settles, then home's panel comes down. */
 export function ReturnPaperOverlay({ camera, onDone }: { camera: PreviewCamera, onDone: () => void }) {
   const doneRef = useRef(false)
   const finish = useCallback(() => {

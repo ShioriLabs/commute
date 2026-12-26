@@ -4,37 +4,10 @@ import { HubRepository } from 'db/repositories/hubs'
 import { StationRepository } from 'db/repositories/stations'
 import { directionalBaseName, directionalGroupKey } from 'utils/searchables'
 
-/*
- * TransJakarta "Arah" halte pairs -> `directional` hubs (tj_directional_hubs.sql).
- *
- * The feed splits 15 haltes into one `stations` row per direction of travel
- * ("Kali Grogol Arah Utara" / "Arah Selatan", 32–168 m apart). To a rider each
- * pair is one halte, so routing treats it as one place (utils/places.ts) and
- * the hub sheet shows it as one halte with a direction toggle. Crossing sides
- * needs a tap-out, which is why this is its own kind and not `integrated`.
- *
- * Generated from LOCAL D1, not from the GTFS feed like generateTJSQL: it has to
- * see the existing hubs to skip pairs an `integrated` hub already holds
- * (Ciliwung, Pancoran), where a second hub would only duplicate the place.
- * Nesting inside a `hub`-kind complex is fine (Cikoko in Cawang).
- *
- * TJ only splits a halte by direction when crossing sides needs a tap-out.
- * Physically split haltes WITH a connector (Simpang Kuningan, Grogol Reformasi,
- * Pecenongan) stay one `P` row in the feed. So the split itself is the tap-out
- * signal, and a pair that gains a connector would collapse to one row: the
- * output therefore deletes every `directional` hub before re-inserting, so a
- * vanished pair does not linger as an empty hub.
- *
- * Grouping is directionalGroupKey, the same fold search uses, so the two can
- * never disagree on what a pair is. Gambir / Gambir 2 and Puri Beta 1 / 2 are
- * NOT pairs (separate locations) and the key does not match them.
- *
- * Run after a TJ feed refresh is applied, then apply the output:
- *
- *   pnpm --filter api generate:tj-directional-hubs
- *   wrangler d1 execute commute --local --file=src/db/scripts/tj_directional_hubs.sql
- *
- * generate:route-snapshot refuses to run while any pair is not one place.
+/**
+ * Generate `directional` hubs for TransJakarta "Arah" pairs from local D1. After a feed refresh,
+ * run `pnpm --filter api generate:tj-directional-hubs`, then apply tj_directional_hubs.sql.
+ * Replaces every `directional` hub.
  */
 const OUTPUT_PATH = `${__dirname}/tj_directional_hubs.sql`
 
@@ -50,7 +23,7 @@ async function main() {
     ])
 
     const inIntegratedHub = new Set(hubs.filter(hub => hub.kind === 'integrated').flatMap(hub => hub.members.map(m => m.id)))
-    // A re-run replaces its own rows, so only other kinds can collide.
+    /** Its own rows get replaced, so only other kinds can collide. */
     const takenSlugs = new Set(hubs.filter(hub => hub.kind !== 'directional').map(hub => hub.slug))
 
     const groups = new Map<string, typeof stations>()
@@ -84,7 +57,7 @@ async function main() {
       const located = members.filter(m => m.latitude != null && m.longitude != null)
       const mean = (pick: (m: typeof members[number]) => number) =>
         located.length > 0 ? (located.reduce((sum, m) => sum + pick(m), 0) / located.length).toFixed(6) : 'NULL'
-      // A hub is as prominent as its most prominent member (generateStationScoresSQL).
+      /** Score a hub as its highest member. */
       const score = Math.max(...members.map(m => m.score))
 
       rows.push(

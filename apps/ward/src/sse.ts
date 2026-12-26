@@ -1,15 +1,8 @@
 import zlib from 'node:zlib'
 
-/*
- * SSE framing and relay payload decoding. Pure, so it is tested without a
- * network.
- *
- * The upstream relay sends `data: {"type":"connected"}`
- * on join, then `data: {"type":"vehicles-gz","data":"<base64 gzip>"}` every
- * ~30s, where the gzip holds `{ vehicles: [...] }`.
- */
+// SSE framing and relay payload decoding: `connected`, then `vehicles-gz` (base64 gzip of `{ vehicles }`).
 
-/** Splits a text stream into SSE event payloads (the joined `data:` lines). */
+/** Split a text stream into SSE payloads. */
 export function createFrameParser(): (chunk: string) => string[] {
   let buffer = ''
   return (chunk) => {
@@ -39,14 +32,11 @@ export interface RelayVehicle {
   bus_body_no: string
   next_stops: string
   heading: number
-  /** The RELAY's receipt time, not TJ's GPS time. */
+  /** When the relay received it, not TJ's GPS time. */
   last_update_at: number
 }
 
-/**
- * The stored vehicle tuple: [body, route, next, lat, lon, heading, updMs].
- * Unchanged from the headway spike so its data and analysis stay compatible.
- */
+/** [body, route, next, lat, lon, heading, updMs]. Keep stable for the analysis scripts. */
 export type VehicleTuple = [string, string, string, number, number, number, number]
 
 export type RelayEvent =
@@ -65,7 +55,7 @@ export function decodeEvent(payload: string): RelayEvent {
   return { kind: 'other', type: String(parsed.type) }
 }
 
-/** TJ vehicles only (the relay's /sse/transjakarta is TJ-only today, but cheap to guard). */
+/** Keep TJ vehicles only. */
 export function toTuples(vehicles: RelayVehicle[]): VehicleTuple[] {
   const out: VehicleTuple[] = []
   for (const v of vehicles) {

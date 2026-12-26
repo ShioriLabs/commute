@@ -17,7 +17,7 @@ describe('applyThroughRunning', () => {
 
   it('shows the N+1 terminus for Full Racket trains at showAt stations', async () => {
     const result = await applyThroughRunning([row('5505'), row('5037'), row('5507')], { operator: 'KCI', stationCode: 'AK', nameIndex, onward })
-    // 5505 runs on as 5506; 5037 is Half Racket; 5507 has no continuation found.
+    // 5505 continues as 5506; 5037 is Half Racket; 5507 has no continuation.
     expect(result.map(r => r.boundFor)).toEqual(['Cikarang', 'Kampung Bandan', 'Kampung Bandan'])
   })
 

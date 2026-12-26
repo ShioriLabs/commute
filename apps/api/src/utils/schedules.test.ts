@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { GroupingSchedule } from 'db/schemas/schedules'
 import { filterByWindow, isWithinWindow, mapSchedule, parseTimeWindow } from 'utils/schedules'
 
-// GroupingSchedule.estimatedDeparture is typed as a Date column, but at runtime
-// D1 returns the stored "HH:MM:SS" wall-clock string; cast to build fixtures.
+/** Typed as a Date, but D1 returns "HH:MM:SS". Cast it. */
 function grouping(tripNumber: string | null, estimatedDeparture: string): GroupingSchedule {
   return {
     id: `sched-${tripNumber ?? 'x'}`,
@@ -37,10 +36,7 @@ describe('parseTimeWindow', () => {
     expect(parseTimeWindow('06:00', '09:00')).toEqual({ fromMinute: 360, toMinute: 599 })
   })
 
-  /*
-   * The bucketing rule: from floors, to ceilings, so the window always covers
-   * everything the caller asked for. 12:13-15:18 -> buckets 12,13,14,15.
-   */
+  // `from` floors and `to` ceils: 12, 13, 14, 15.
   it('snaps ragged times to whole hour buckets', () => {
     expect(parseTimeWindow('12:13', '15:18')).toEqual({ fromMinute: 720, toMinute: 959 })
   })
@@ -50,13 +46,13 @@ describe('parseTimeWindow', () => {
   })
 
   it('never drops a departure the caller asked for', () => {
-    // 15:18 was requested, so 15:18 must still be inside the snapped window.
+    // 15:18 must stay inside.
     const window = parseTimeWindow('12:13', '15:18')
     expect(window).not.toBe('invalid')
     expect(isWithinWindow(15 * 60 + 18, window as { fromMinute: number, toMinute: number })).toBe(true)
   })
 
-  // The documented way to ask for the whole day.
+  // How to ask for the whole day.
   it('treats an equal window as the full day', () => {
     expect(parseTimeWindow('00:00', '00:00')).toEqual({ fromMinute: 0, toMinute: 0 })
     expect(parseTimeWindow('09:00', '09:00')).toEqual({ fromMinute: 0, toMinute: 0 })
@@ -69,11 +65,7 @@ describe('parseTimeWindow', () => {
     expect(parseTimeWindow(undefined, '06:00')).toEqual({ fromMinute: 0, toMinute: 419 })
   })
 
-  /*
-   * Malformed input must not silently degrade to "whole day" — a caller sending
-   * `9:00` has a bug and should hear about it, not receive 1440 minutes of
-   * departures that look like a successful narrow query.
-   */
+  // Never turn bad input into the whole day.
   it('rejects malformed clock values', () => {
     for (const bad of ['9:00', '25:00', '12:60', '0900', 'noon', '', '12:00:00']) {
       expect(parseTimeWindow(bad, '09:00'), bad).toBe('invalid')
@@ -86,7 +78,7 @@ describe('parseTimeWindow', () => {
   })
 
   it('snaps a wrapping window without unwrapping it', () => {
-    // 22:40-02:10 -> buckets 22,23,00,01,02
+    // Hours 22, 23, 00, 01, 02.
     expect(parseTimeWindow('22:40', '02:10')).toEqual({ fromMinute: 1320, toMinute: 179 })
   })
 })
@@ -104,10 +96,7 @@ describe('isWithinWindow', () => {
     expect(isWithinWindow(541, morning)).toBe(false)
   })
 
-  /*
-   * The case that matters most: Koridor 1 runs 24h and KCI's last trains cross
-   * midnight, so a late-night window must wrap rather than return nothing.
-   */
+  // Late-night windows must wrap, not come back empty.
   describe('wrapping past midnight (22:00-02:00)', () => {
     const night = { fromMinute: 1320, toMinute: 120 }
 

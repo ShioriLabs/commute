@@ -4,25 +4,9 @@ import { loadGraph } from '@commute/tsundere'
 import { describe, expect, it } from 'vitest'
 import { summarizeFares } from 'utils/fare-summary'
 
-/*
- * The seam between apps/api and @commute/tsundere.
- *
- * The router's own behaviour is covered in libs/tsundere; this asserts the two
- * things that only break at the boundary and that no test on either side of it
- * would catch:
- *
- *   1. A real Kysely row still satisfies the package's structural inputs. The
- *      router used to take `Pick<Edge, …>` directly; it now declares its own
- *      EdgeInput/TransferInput, so the DB row is assignable only by structural
- *      luck. `tsc` proves this at the one production call site in routes/fares.ts,
- *      but that file is otherwise untested — a fixture typed as the DB row keeps
- *      the guarantee visible in the test suite.
- *   2. RouteLeg still flows into the fare pipeline. summarizeFares reads `noTap`
- *      off a TransferLeg, which is the one field the router carries purely as a
- *      passthrough for fares.
- */
+// Check the seam with @commute/tsundere: Kysely rows must fit its inputs, and `noTap` must reach the fares.
 
-// Typed as the FULL Kysely rows, not the router's inputs — that is the point.
+/** Type these as full Kysely rows on purpose. */
 const edges: Edge[] = [
   {
     id: 'C:KCI-A->KCI-B',
@@ -55,7 +39,7 @@ const transfers: Transfer[] = [
     toStationData: null,
     distance: 250,
     notes: null,
-    // D1 stores this as an integer, which is exactly the coercion under test.
+    // D1 stores an integer.
     noTap: 1,
     fromExitId: null,
     toExitId: null,
@@ -66,8 +50,7 @@ const transfers: Transfer[] = [
 
 describe('apps/api ↔ @commute/tsundere boundary', () => {
   it('accepts real DB rows as graph inputs without a cast', () => {
-    // If EdgeInput/TransferInput ever stop being structurally satisfied by the
-    // Kysely rows, this stops compiling — which is the failure this guards.
+    // Stops compiling when Kysely rows no longer fit.
     const tsun = loadGraph({ edges, transfers })
     expect(tsun.stopCount).toBe(3)
   })
@@ -88,8 +71,7 @@ describe('apps/api ↔ @commute/tsundere boundary', () => {
       departureAt: new Date('2026-08-03T12:00:00+07:00')
     })
 
-    // noTap keeps the ride either side of the walk in one fare segment rather
-    // than splitting it at a gate that is not there.
+    // noTap keeps both rides in one fare segment.
     expect(summary.transferCount).toBe(1)
     expect(summary.totalDistanceM).toBe(2250)
   })

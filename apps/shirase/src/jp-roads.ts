@@ -1,38 +1,18 @@
 import type { ExpressionSpecification, LayerSpecification } from '@maplibre/maplibre-gl-style-spec'
 import spec from './jp-roads.json'
 
-/*
- * The jp theme's roads: real road surfaces and Japanese road markings, baked
- * into their own tileset by scripts/build-jp-roads.mjs from the values in
- * jp-roads.json (where the sources in Japan's road markings ordinance live).
- * The surfaces merge at junctions and forks, and the markings stop where
- * roads meet, because that is computed once offline instead of drawn road
- * by road. This file only styles the result.
- *
- * Two layers per level of the network (ground, bridge), each right above that
- * level's basemap roads:
- *   surface  fill  asphalt, with bus-lane paving on top of it
- *   paint    line  every marking, coloured and sized from its own properties
- */
+// Style the roads baked by scripts/build-jp-roads.mjs. Two layers per level, right above the
+// basemap's roads. Values and sources are in jp-roads.json.
 
 export const JP_ROADS = spec
 
-/*
- * The source id of the baked roads (src/style.ts adds it). Every theme reads
- * the same tileset: jp its markings, light and dark (src/roads.ts) only the
- * surfaces and kerbs.
- */
+/** Source of the baked roads. Every theme reads the same tileset. */
 export const ROADS_SOURCE = 'roads'
 
-/** Surfaces drawn over the asphalt: bus lanes over highway paving over plain. */
+/** Bus lanes over highway over plain. */
 export const PAVING_ORDER: ExpressionSpecification = ['match', ['get', 'p'], ['busLane', 'busway'], 2, 'highway', 1, 0]
 
-/*
- * Metres to screen pixels at Jakarta's latitude: 512 px tiles put 78,271.517
- * m in a pixel at z0 on the equator, scaled by cos(latitude). One latitude for
- * the whole region is within 0.3% from Merak to Bekasi. Exponential base 2
- * between two zooms is exact at every zoom in between.
- */
+/** Metres to pixels at Jakarta's latitude. One latitude is within 0.3% across the region. */
 const METRES_PER_PX_Z0 = 78271.517 * Math.cos((6.2 * Math.PI) / 180)
 const MAX_ZOOM = 24
 
@@ -44,11 +24,7 @@ export function metresWide(metres: number, fromZoom: number): ExpressionSpecific
   return ['interpolate', ['exponential', 2], ['zoom'], fromZoom, px(fromZoom), MAX_ZOOM, px(MAX_ZOOM)]
 }
 
-/*
- * A marking's width from its `w` (metres). True to scale from trueFromZoom;
- * at minzoom, boldStripeFactor times wider, so a 0.15 m stripe still shows at
- * z17, easing between the two.
- */
+/** Width from `w`. True to scale from trueFromZoom, bolder before. */
 function stripeWidth(): ExpressionSpecification {
   const at = (zoom: number, factor: number): ExpressionSpecification => ['*', ['get', 'w'], round4(pxPerMetre(zoom) * factor)]
   return [
@@ -64,12 +40,7 @@ const colourOf = (key: string): ExpressionSpecification => {
   return ['match', ['get', key], ...names.flatMap(n => [n, spec.colours[n]]), spec.colours.asphalt] as unknown as ExpressionSpecification
 }
 
-/*
- * True for a basemap road the bake omits (unnamed roads of `named` rows,
- * and a row's hiddenAccess), so the basemap's arrows and names for it can
- * stop where its surface would have been, instead of floating over empty
- * ground (Grand Indonesia's lobby loops and parking aisles).
- */
+/** Roads the bake leaves out, so their arrows and names can go too. */
 export function jpLeftOut(): ExpressionSpecification {
   const rules = spec.rows.flatMap((row): ExpressionSpecification[] => {
     const why: ExpressionSpecification[] = []
@@ -90,10 +61,9 @@ export function jpLayers(level: 'ground' | 'bridge'): LayerSpecification[] {
       'source': ROADS_SOURCE,
       'source-layer': 'surface',
       'minzoom': spec.minzoom,
-      // Pavement and whole busways are light and dark's (src/roads.ts); jp's
-      // streets end at the kerb and its bus lanes stop at junctions.
+      // Pavement and whole busways are light and dark's.
       'filter': ['all', ['==', ['get', 'l'], l], ['!', ['in', ['get', 'p'], ['literal', ['sidewalk', 'busway', 'median', 'divider']]]]],
-      // Bus-lane paving over the asphalt it sits on.
+      // Bus lanes over asphalt.
       'layout': { 'fill-sort-key': PAVING_ORDER },
       'paint': { 'fill-color': colourOf('p') }
     },
@@ -103,7 +73,7 @@ export function jpLayers(level: 'ground' | 'bridge'): LayerSpecification[] {
       'source': ROADS_SOURCE,
       'source-layer': 'paint',
       'minzoom': spec.minzoom,
-      // Every marking but the kerb outline, which is light and dark's.
+      // Everything but kerbs, which are light and dark's.
       'filter': ['all', ['==', ['get', 'l'], l], ['!=', ['get', 'k'], 'kerb']],
       'layout': { 'line-cap': 'butt', 'line-join': 'round' },
       'paint': { 'line-color': colourOf('c'), 'line-width': stripeWidth() }

@@ -1,5 +1,4 @@
-// PT Sans Bold and PT Sans Narrow Bold for the line roundels, as TTF because
-// resvg can't read apps/web/public/fonts/*.woff2, which these are converted from.
+/** PT Sans Bold and Narrow Bold as TTF; resvg can't read woff2. */
 
 const PT_SANS_B64 = [
   'AAEAAAARAQAABAAQR1BPU0uDR7sAAKCMAAAFTkdTVUJAeEv2AACl3AAAAF5PUy8ya7gPRAAAAZgAAABgY21hcAEGAOIAABCUAAAATGN2dCAKNwJSAAAUBAAAACxmcGdt',

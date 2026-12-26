@@ -1,22 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, type Location } from 'react-router'
 
-/*
- * Desktop home's right pane, the Instagram way: tapping a rail card opens the
- * page in the pane over the feed with its real URL, and loading that URL
- * directly still gives the dedicated page.
- *
- * The pages are home's child routes (routes.ts); the router owns history. An
- * entry opened from home carries PaneState, which is what tells routes/home.tsx
- * to render the feed with the page in its pane rather than the page alone, so
- * back from a station opened in Temukan lands on Temukan in the pane again.
- */
+// Desktop home's right pane. Pages open over the feed with their real URL. PaneState marks an entry
+// opened from home, so routes/home.tsx keeps the feed.
 
 interface PaneState {
   pane: true
-  // Pane pages deep: 1 for a page opened from the rail or picked in the panel.
+  /** Pages deep; 1 is the first. */
   paneDepth: number
-  // Swapped in for a sibling at the same depth (a panel row), not pushed.
+  /** Swapped in, not pushed. */
   paneSibling?: boolean
 }
 
@@ -44,10 +36,7 @@ const LOADERS: Record<string, () => Promise<unknown>> = {
 
 const prefetched = new Set<string>()
 
-/**
- * Fetches every pane page's chunk ahead of a click (first opens otherwise wait
- * on the network, or on Vite compiling it in dev). Idempotent.
- */
+/** Load every pane page ahead of a click. */
 export function prefetchPanePages(): void {
   for (const [path, load] of Object.entries(LOADERS)) {
     if (prefetched.has(path)) continue
@@ -56,13 +45,12 @@ export function prefetchPanePages(): void {
   }
 }
 
-/** Whether the pane can show `path` in place. */
+/** Whether the pane can show `path`. */
 export function paneHandles(path: string): boolean {
   return path in LOADERS
 }
 
-// The panel list's order (settings-list.tsx), so a sibling picked lower down
-// enters from below and one higher up from above, as if the list scrolled.
+/** The panel's order, so siblings enter from the right side. Keep in step with settings-list.tsx. */
 const LIST_ORDER = [
   '/settings/saved-stations',
   '/settings/appearance',
@@ -74,34 +62,34 @@ const LIST_ORDER = [
   '/settings/legal'
 ]
 
-// Its row in the list, for pages under a row too (Kebijakan Privasi is Legal's).
+/** Its row in the list, or its parent's. */
 function listIndex(path: string | null): number {
   if (!path) return -1
   return LIST_ORDER.findIndex(row => path === row || path.startsWith(`${row}/`))
 }
 
-// `swap`: a crossfade, for a sibling outside the panel's list order.
+/** `swap`: crossfade, for a sibling outside the list. */
 export type PaneDirection = 'forward' | 'back' | 'swap'
 
 interface Pane {
   path: string | null
-  // Which way the last move went, so the page slides in from that side.
+  /** Which way the last move went. */
   direction: PaneDirection
-  // Pane pages deep: 1 for a page picked from the panel, more once pushed.
+  /** Pages deep; 1 is the first. */
   depth: number
   open: (path: string) => void
-  // Swaps the current page for a sibling without adding history.
+  /** Swap for a sibling without adding history. */
   select: (path: string) => void
-  // History back: the previous pane page, or the feed from the first one.
+  /** Back a page, or to the feed. */
   back: () => void
-  // Straight back to the feed, however deep.
+  /** Straight back to the feed. */
   close: () => void
 }
 
 const PaneContext = createContext<Pane | null>(null)
 const OutletContext = createContext<ReactNode>(null)
 
-/** The pane, when inside desktop home; null on every other surface. */
+/** The pane, or null outside desktop home. */
 export function usePane(): Pane | null {
   return useContext(PaneContext)
 }
@@ -112,12 +100,12 @@ export function DesktopPaneProvider({ outlet, children }: { outlet: ReactNode, c
   const state = paneStateOf(location)
   const depth = state?.paneDepth ?? 0
 
-  // Close shows the feed at once; the rewind's pop lands a few frames later.
+  // Show the feed at once; history catches up later.
   const [closing, setClosing] = useState(false)
   if (closing && !state) setClosing(false)
   const path = state && !closing ? location.pathname : null
 
-  // Direction per history entry, worked out once from the entry before it.
+  // Worked out once per history entry.
   const move = useRef({ key: location.key, path, depth, direction: 'forward' as PaneDirection })
   if (move.current.key !== location.key) {
     const prev = move.current
@@ -138,8 +126,7 @@ export function DesktopPaneProvider({ outlet, children }: { outlet: ReactNode, c
   const pathRef = useRef(path)
   pathRef.current = path
 
-  // The feed again, where it was left. Held until it sticks: the masonry
-  // re-lays out once it is shown again. Any input hands scroll back.
+  // Restore the feed's scroll. Hold until it sticks, since the masonry lays out again.
   const feedScroll = useRef<number | null>(null)
   const wasOpen = useRef(path !== null)
   useEffect(() => {
@@ -148,7 +135,7 @@ export function DesktopPaneProvider({ outlet, children }: { outlet: ReactNode, c
     wasOpen.current = open
     const target = feedScroll.current
     feedScroll.current = null
-    // Unrecorded (the pane was reached by history): ScrollRestoration has it.
+    // Reached by history, so ScrollRestoration has it.
     if (open || target === null) return
     const until = performance.now() + 1000
     let settled = 0
@@ -181,7 +168,7 @@ export function DesktopPaneProvider({ outlet, children }: { outlet: ReactNode, c
     void navigate(next, { state: { pane: true, paneDepth: depthRef.current + 1 } satisfies PaneState })
   }, [navigate])
 
-  // A panel row picked from under a top-level page, waiting for the rewind.
+  // A row picked from a deeper page, waiting for the rewind.
   const pendingSelect = useRef<string | null>(null)
   const select = useCallback((next: string) => {
     if (pathRef.current === null) {
@@ -189,9 +176,7 @@ export function DesktopPaneProvider({ outlet, children }: { outlet: ReactNode, c
       return
     }
     if (pathRef.current === next) return
-    // A row is a top-level page: from under one (Legal → Kebijakan Privasi),
-    // rewind to the pane's first entry and swap it there, so it has no back
-    // chevron and back leaves Settings.
+    // Rewind to the first entry, then swap, so back leaves Settings.
     if (depthRef.current > 1) {
       pendingSelect.current = next
       void navigate(-(depthRef.current - 1))
@@ -217,7 +202,7 @@ export function DesktopPaneProvider({ outlet, children }: { outlet: ReactNode, c
     void navigate(-steps)
   }, [navigate])
 
-  // Esc leaves the pane, like closing a sheet.
+  // Esc closes the pane.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && pathRef.current !== null && !event.defaultPrevented) close()
@@ -234,11 +219,7 @@ export function DesktopPaneProvider({ outlet, children }: { outlet: ReactNode, c
   )
 }
 
-/*
- * Which axis pane pages travel on. 'up' matches the panel's vertical swap
- * (deeper rises from below, back drops from above); 'side' slides from the
- * right going deeper and from the left going back. Siblings always crossfade.
- */
+/** The axis pages move on. Siblings always crossfade. */
 export const PANE_SLIDE: 'up' | 'side' = 'up'
 
 const ENTER_CLASS: Record<'up' | 'side', Record<PaneDirection, string>> = {
@@ -250,7 +231,7 @@ export function DesktopPaneView() {
   const pane = usePane()
   const outlet = useContext(OutletContext)
   if (!pane?.path) return null
-  // Keyed by path, so each move remounts the wrapper and replays its entrance.
+  // Keyed by path, to replay the entrance.
   return (
     <div key={pane.path} className={ENTER_CLASS[PANE_SLIDE][pane.direction]}>
       {outlet}

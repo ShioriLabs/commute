@@ -5,10 +5,10 @@ import { clearFlip, writeFlip } from '~/lib/flip'
 import { collapseSnap } from '~/lib/collapse-snap'
 import { usePane } from '~/components/desktop-pane'
 
-// Slide and shrink run ahead of the rise, so the title arcs round the back chevron (One UI, measured).
+/** Slide and shrink ahead of the rise, for an arc round the chevron. */
 const TITLE_ARC = 2.5
 
-// The scroller of `el`: the nearest ancestor that scrolls, else the page.
+/** The nearest scrolling ancestor, else the page. */
 function scrollerOf(el: HTMLElement): HTMLElement | null {
   for (let node = el.parentElement; node; node = node.parentElement) {
     const { overflowY } = getComputedStyle(node)
@@ -17,24 +17,21 @@ function scrollerOf(el: HTMLElement): HTMLElement | null {
   return null
 }
 
-/*
- * Material / One UI large title: the title scrolls up into the sticky bar and
- * lands beside the back chevron. Scrolling carries it up, the FLIP pieces only
- * add the slide right and the shrink (eased ahead, see TITLE_ARC), so --flip-dy stays 0 and the collapse
- * distance is the measured vertical gap.
+/**
+ * Large title that scrolls into the sticky bar, beside the back chevron. Scrolling lifts it; the
+ * FLIP only slides and shrinks.
  */
 export default function BackTitlePage({ title, onBack, backLabel = 'Kembali', trailing, children }: {
   title: string
-  // Without it there is no chevron and the title lands where it already starts.
+  /** Without it, there is no chevron. */
   onBack?: () => void
   backLabel?: string
-  // Right of the bar, e.g. a sheet's close button.
+  /** Right of the bar, e.g. a close button. */
   trailing?: ReactNode
-  // The page body; the bar stays stuck over all of it.
+  /** The page body, under the bar. */
   children?: ReactNode
 }) {
-  // In desktop home's pane: a page picked from the panel has no back (the
-  // panel's own chevron leaves Settings); a page pushed under it steps back.
+  // In the pane, only a pushed page has a back button.
   const pane = usePane()
   const handleBack = onBack && pane ? (pane.depth > 1 ? pane.back : undefined) : onBack
   const rootRef = useRef<HTMLDivElement>(null)
@@ -66,26 +63,24 @@ export default function BackTitlePage({ title, onBack, backLabel = 'Kembali', tr
       snap.onScroll()
     }
     const measure = () => {
-      // A wrapped title can't shrink onto a one-line twin: crossfade instead.
+      // A wrapped title can't shrink onto one line, so crossfade.
       const wrapped = big.offsetHeight > parseFloat(getComputedStyle(big).lineHeight) * 1.5
       if (wrapped) {
         clearFlip(big)
         delete twin.dataset.flipTo
         twin.dataset.flipIn = ''
       } else {
-        // The bar sits at the root's top, so bar-relative is root-relative.
+        // The bar is at the root's top.
         writeFlip(big, twin, { fromRoot: root, toRoot: bar, size: 'scale' })
         big.style.setProperty('--flip-dy', '0px')
         delete twin.dataset.flipIn
         twin.dataset.flipTo = ''
       }
       scroller = scrollerOf(root)
-      // From rects, not offsetTop: whole pixels would land the swap half a pixel off.
-      // The big title's top ignores its translate-x and top-left scale.
+      // Read rects; offsetTop rounds and lands half a pixel off.
       const top = scroller ? scroller.scrollTop : window.scrollY
       distance = Math.max(1, big.getBoundingClientRect().top + top - twin.getBoundingClientRect().top)
-      // A page that scrolls at all must scroll far enough to collapse, or the
-      // snap chases a position it can never reach. Short pages stay put.
+      // Pages that scroll must scroll far enough to collapse.
       const pad = parseFloat(root.style.paddingBottom) || 0
       const reach = maxScroll() - pad
       const need = reach > 0 && reach < distance ? Math.ceil(distance - reach) : 0
@@ -96,7 +91,7 @@ export default function BackTitlePage({ title, onBack, backLabel = 'Kembali', tr
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(root)
-    // Capture: a scrolling container's events don't bubble to the document.
+    // A container's scroll events don't bubble.
     document.addEventListener('scroll', apply, { capture: true, passive: true })
     void document.fonts?.ready.then(measure)
     return () => {

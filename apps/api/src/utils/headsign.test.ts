@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { computeHeadsignCode } from 'utils/headsign'
 
-// Real TOPOLOGY pins the tests to the actual network (see directions.test.ts).
+// Use the real TOPOLOGY.
 describe('computeHeadsignCode', () => {
   it('resolves both directions on a linear line (MRT)', () => {
     expect(computeHeadsignCode('MRTJ', 'M', ['BLA', 'BLM', 'SSM'])).toEqual({ code: 'BHI', viaCode: null })
@@ -33,17 +33,14 @@ describe('computeHeadsignCode', () => {
   })
 
   it('stops loop walks at the mid-loop service termini (Angke/Kampung Bandan)', () => {
-    // Westbound through Manggarai is bound for Angke — must not leak
-    // "Cikarang" by circling the loop and exiting the mouth.
+    // Must not circle the loop and say "Cikarang".
     expect(computeHeadsignCode('KCI', 'C', ['MRI', 'SUD'])).toEqual({ code: 'AK', viaCode: null })
-    // Pasar Senen side terminates at Kampung Bandan.
+    // The Pasar Senen side ends at Kampung Bandan.
     expect(computeHeadsignCode('KCI', 'C', ['GST', 'PSE'])).toEqual({ code: 'KPB', viaCode: null })
   })
 
   it('resolves a leg that runs through a one-way stop without calling', () => {
-    // Southbound trains pass Pasar Senen (served northbound only), so the leg
-    // reaches Gang Sentiong straight from Kemayoran. PSE must not read as a
-    // second way forward from GST.
+    // PSE is passed southbound, so it must not look like a fork at GST.
     expect(computeHeadsignCode('KCI', 'C', ['KMO', 'GST'])).toEqual({ code: 'CKR', viaCode: null })
     expect(computeHeadsignCode('KCI', 'C', ['KPB', 'RJW', 'KMO', 'GST'])).toEqual({ code: 'CKR', viaCode: null })
   })
@@ -53,8 +50,7 @@ describe('computeHeadsignCode', () => {
   })
 
   it('adds the loop side as via when boarding outside the loop', () => {
-    // From the stick both sides depart the same way at Jatinegara; the rider
-    // must board the right train.
+    // Both sides leave Jatinegara the same way.
     expect(computeHeadsignCode('KCI', 'C', ['CUK', 'KLDB', 'BUA', 'KLD', 'JNG', 'POK', 'KMT', 'GST', 'PSE']))
       .toEqual({ code: 'KPB', viaCode: 'PSE' })
     expect(computeHeadsignCode('KCI', 'C', ['CUK', 'KLDB', 'BUA', 'KLD', 'JNG', 'MTR', 'MRI', 'SUD']))

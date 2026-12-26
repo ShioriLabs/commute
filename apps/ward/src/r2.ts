@@ -5,17 +5,11 @@ import type { Readable } from 'node:stream'
 import { GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import type { R2Config } from './config.ts'
 
-/*
- * The slice of R2 ward needs, over its S3-compatible API.
- *
- * Credentials are an R2 API token scoped to Object Read & Write on the ward
- * bucket only: a compromised VPS can touch this bucket and nothing else in the
- * Cloudflare account.
- */
+// The slice of R2 ward needs. Scope the token to the ward bucket only.
 
 export interface ArchiveMeta {
   sha256: string
-  /** Hourly files that went into the archive. */
+  /** Hourly files in the archive. */
   hours: number
   snapshots: number
 }
@@ -59,7 +53,7 @@ export function createR2Store(config: R2Config): ArchiveStore {
 
   return {
     async put(key, filePath, meta) {
-      // A day is ~35MB: a single PutObject, no multipart.
+      // About 35MB a day, so skip multipart.
       await client.send(new PutObjectCommand({
         Bucket,
         Key: key,

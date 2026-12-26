@@ -1,19 +1,9 @@
-/*
- * Seconds between vehicles, per line, per (line, stop), and per direction.
- *
- * GENERATED — do not edit by hand; re-run `pnpm --filter api generate:headways`.
- * TJ values combine the frequencies of every weekday route variant serving a
- * stop (1/Σ(1/h)); rail values are the median gap between departures in the
- * schedules table. Both are clamped to [120, 3600] seconds.
- * See generateHeadways.ts for why.
- *
- * Consumed by routes/fares.ts as the planner's expected-wait input and by the
- * /stations/:operator/:code/headway endpoint. It is an average, not a schedule:
- * it cannot say when the next vehicle comes, only how long a rider tends to
- * wait for one.
+/**
+ * Average seconds between vehicles, per line, stop and direction. GENERATED, re-run `pnpm --filter
+ * api generate:headways`. See generateHeadways.ts.
  */
 
-/** Per-line fallback, used when a stop has no measured value of its own. */
+/** Per-line fallback for stops with no value of their own. */
 export const HEADWAYS_S: Record<string, number> = {
   '1': 120,
   '10': 120,
@@ -118,7 +108,7 @@ export const HEADWAYS_S: Record<string, number> = {
   'TP': 1800
 }
 
-/** Per-(line, station) headway. Key: `${lineCode}@${stationId}`. */
+/** Keyed `${lineCode}@${stationId}`. */
 export const STOP_HEADWAYS_S: Record<string, number> = {
   '1@TJ-H00010P': 120,
   '1@TJ-H00014P': 120,
@@ -857,23 +847,12 @@ export const STOP_HEADWAYS_S: Record<string, number> = {
   'TP@KCI-TPK': 1800
 }
 
-/*
- * Lines whose only service runs at the weekend, so no weekday headway exists.
- * These deliberately carry NO value rather than borrowing a neighbouring one:
- * a number here would assert weekday service that does not run.
- */
+/** Weekend-only lines. Give them no weekday value. */
 export const WEEKEND_ONLY_LINES: readonly string[] = ['13E', '7T', '8A', '9N']
 
-/*
- * Per-(line, station, direction), ONLY where the two directions genuinely
- * differ. A pair absent here means both directions match STOP_HEADWAYS_S, so a
- * halte page shows one row instead of two identical ones.
- *
- * `F` follows TOPOLOGY `path`, `R` follows `pathReverse`. Both halves are always
- * emitted together, so finding one key guarantees its opposite exists.
- *
- * Direction comes from TOPOLOGY, never GTFS `direction_id` — that field is broken
- * in this feed (Koridor 5 labels both directions `0`).
+/**
+ * Only where the two directions differ. `F` follows TOPOLOGY `path`, `R` follows `pathReverse`;
+ * both are always present.
  */
 export const DIRECTIONAL_HEADWAYS_S: Record<string, number> = {
   '1@TJ-H00132P@F': 130,
@@ -1499,18 +1478,7 @@ export const DIRECTIONAL_HEADWAYS_S: Record<string, number> = {
   'L13E@TJ-H00246P@R': 198
 }
 
-/*
- * Days each line runs, as a three-bit mask: WD (Mon-Fri) | SAT | SUN.
- *
- * A line ABSENT from this map runs all three days (0b111) — the common case,
- * so only the exceptions are listed. Read it with a bit test rather than an
- * equality check: `mask & DAY_BIT[today]`.
- *
- * Three bits rather than a weekday/weekend enum because the feed genuinely
- * separates the two weekend days: 7T and 8A run Sundays only. Sourced from
- * GTFS calendar.txt day columns, so a service the feed adds needs no code
- * change here.
- */
+/** Days each line runs: WD | SAT | SUN. Absent means every day. Test bits, not equality. */
 export const LINE_DAY_MASK: Record<string, number> = {
   '13E': 0b011,
   '7R': 0b100,
@@ -1521,17 +1489,9 @@ export const LINE_DAY_MASK: Record<string, number> = {
   'L13E': 0b100
 }
 
-/*
- * Headways that differ from the weekday figure, keyed `${day}:${weekdayKey}`
- * where day is SAT or SUN and weekdayKey is a HEADWAYS_S or STOP_HEADWAYS_S key.
- *
- * Sparse: a miss means the weekday value applies that day too, so absent data
- * degrades to the weekday number rather than closing a line that runs.
- *
- * Saturday and Sunday are separate because TJ's `HM` service ADDS Sunday trips
- * on top of a route's everyday service rather than replacing it — 9C combines
- * to 514s on Saturday but 212s on Sunday. Merging them would either promise
- * Saturday riders the Sunday frequency or discard the extra Sunday service.
+/**
+ * Values that differ from the weekday, keyed `${day}:${weekdayKey}`. A miss means the weekday value
+ * applies.
  */
 export const DAY_HEADWAYS_S: Record<string, number> = {
   'SAT:11Q': 435,
@@ -1776,11 +1736,7 @@ export const DAY_HEADWAYS_S: Record<string, number> = {
   'SUN:9N@TJ-H00173P': 1020
 }
 
-/*
- * Terminus station id per line and direction, for "arah ..." labels. Names are
- * resolved against the stations table at request time so a rename needs no
- * regeneration here.
- */
+/** Terminus station id per line and direction, for "arah ..." labels. */
 export const LINE_TERMINI: Record<string, { F: string, R: string }> = {
   '1': { F: 'TJ-H00014P', R: 'TJ-H00093P' },
   '10': { F: 'TJ-H00172P', R: 'TJ-H00240P' },

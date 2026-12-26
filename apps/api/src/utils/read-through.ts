@@ -3,13 +3,9 @@ import type { Bindings } from 'app'
 import { KVRepository } from 'db/repositories/kv'
 import { Ok } from 'utils/response'
 
-/*
- * KV read-through for a JSON endpoint: serve the cached value if there is one,
- * otherwise run `load` and cache what it returns off the request path.
- *
- * `load` may return a Response (a 404, say) to short-circuit; that is sent
- * as-is and never cached. `shouldCache` lets an empty result skip the write so
- * a transient miss isn't pinned for the TTL.
+/**
+ * Serve from KV, else run `load` and cache the result. A Response is sent as is, uncached.
+ * `shouldCache` can skip an empty result.
  */
 export async function readThrough<T>(
   c: Context<{ Bindings: Bindings }>,

@@ -11,20 +11,9 @@ import { codeOfLineKey, operatorOfLineKey, useLines } from '~/hooks/use-lines'
 const formatMinute = (minute: number) =>
   parseMinute(minute).toLocaleTimeString('id-ID', { timeStyle: 'short' })
 
-/*
- * The last few departures to each destination, in service-day order.
- *
- * Answers the late-night question the upcoming board cannot: at 23.40 "next
- * in 6 mnt" does not say whether that is the train home or the one after it
- * is. Per destination rather than per direction, so a short-turn gets its own
- * row: the last train TOWARD Bogor can stop at Depok, and a rider needs to see
- * that before boarding it.
- *
- * A line that never stops (no overnight gap in its timetable) has no last
- * train and is left out, rather than showing whichever departures sort last by
- * the clock.
- */
-// `split`: the desktop station page, two cards across like the board above it.
+// The last departures to each destination. Per destination, since a short-turn ends early. Lines
+// that never stop are left out.
+/** `split`: two cards across, on desktop. */
 export default function LastDepartures({ timetable, split }: { timetable: CompactLineGroupedTimetable, split?: boolean }) {
   const { line: lookupLine } = useLines()
 
@@ -38,7 +27,7 @@ export default function LastDepartures({ timetable, split }: { timetable: Compac
       via: destination.via,
       times: lastDepartures(destination.schedules, start).map(schedule => schedule[1])
     }))).filter(destination => destination.times.length > 0)
-      // Earliest last train first: the one about to be missed leads.
+      // Earliest last train first.
       .sort((a, b) => servicePosition(a.times[a.times.length - 1]!, start) - servicePosition(b.times[b.times.length - 1]!, start))
     return destinations.length > 0 ? [{ line: line.line, destinations }] : []
   }), [timetable])

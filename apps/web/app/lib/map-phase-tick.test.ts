@@ -5,18 +5,12 @@ describe('easeOut', () => {
   it('eases out cubically, anchored at both ends', () => {
     expect(easeOut(0)).toBe(0)
     expect(easeOut(1)).toBe(1)
-    // Front-loaded: half the time is well past half the distance.
+    // Half the time is well past half the way.
     expect(easeOut(0.5)).toBeGreaterThan(0.8)
   })
 })
 
-/*
- * The rAF timestamp marks the START of a frame, so it can predate a start time
- * sampled from performance.now() inside the handler that began the ramp. That
- * really happens: clearing a fare route measured p = -0.035 on the first exit
- * frame, and easeOut ran the curve backwards to 1.108 — the fade overshot full
- * strength before it began to fall.
- */
+// A frame can start before the event, so p can be below 0.
 describe('clamp01', () => {
   it('holds a phase at its origin when the frame predates its start', () => {
     expect(clamp01(-0.035)).toBe(0)

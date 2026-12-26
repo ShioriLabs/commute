@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DAY_MASK, DAY_MASK_WEEKEND } from 'db/schemas/schedules'
 import { MRTJDatumRow, buildStationTimetable, cleanDisplayName, isStationRow, parseDepartureTimes, resolveTerminusNames, synthesizeTripNumbers } from 'operators/mrtj/datum'
 
-// Trimmed copies of real datum rows (2026-08-03): a mid-line station with both
-// directions, the Bundaran HI terminus (Start fields only), and a news row.
+/** Trimmed real rows: a mid-line station, the Bundaran HI terminus and a news row. */
 const midlineRow: MRTJDatumRow = {
   id: 39,
   name: 'Stasiun MRT Bendungan Hilir',
@@ -186,8 +185,7 @@ describe('buildStationTimetable', () => {
 })
 
 describe('synthesizeTripNumbers', () => {
-  // A three-board line using real slugs (the synthesis walks stations the
-  // slug map knows): LBB -> BLM -> DKA northbound with 3-minute hops.
+  /** LBB -> BLM -> DKA with 3-minute hops. Slugs must be real. */
   const makeRow = (slug: string, name: string, schedule: object): MRTJDatumRow => ({
     id: 0,
     name,
@@ -200,8 +198,7 @@ describe('synthesizeTripNumbers', () => {
       weekdaysEnd: '05:00:00; 05:10:00; 05:20:00; 23:00:00'
     }),
     makeRow('stasiun-blok-m-bca', 'Stasiun MRT Blok M BCA', {
-      // 05:10:00 has no upstream predecessor: a train entering service here.
-      // The LBB 23:00:00 trip never appears: a short-working ending upstream.
+      // 05:10:00 enters service here. LBB's 23:00:00 ends upstream.
       weekdaysEnd: '05:03:00; 05:10:00; 05:13:00; 05:23:00',
       weekdaysStart: '06:03:00; 06:13:00'
     }),
@@ -228,8 +225,7 @@ describe('synthesizeTripNumbers', () => {
   })
 
   it('gives a mid-line service entry its own trip, tie-broken after the upstream origin', () => {
-    // LBB and BLM both have an 05:10:00 departure; the upstream (LBB) one
-    // takes the lower number and the BLM starter gets its own.
+    // Both leave at 05:10:00; the upstream one takes the lower number.
     expect(tripNumbers.get('LBB:NORTHBOUND:05:10:00')).toBe('MRTJ-1002')
     expect(tripNumbers.get('BLM:NORTHBOUND:05:10:00')).toBe('MRTJ-1004')
     expect(tripNumbers.get('DKA:NORTHBOUND:05:13:00')).toBe('MRTJ-1004')
@@ -238,22 +234,13 @@ describe('synthesizeTripNumbers', () => {
 
   it('terminates a short-working without cascading misalignment downstream', () => {
     expect(tripNumbers.get('LBB:NORTHBOUND:23:00:00')).toBe('MRTJ-1008')
-    // No BLM/DKA departure belongs to the short-working trip, and later
-    // boards were matched to their own trips (asserted above), not shifted.
+    /** The short trip takes no BLM or DKA departure. */
     const assignedTo1008 = [...tripNumbers.entries()].filter(([, trip]) => trip === 'MRTJ-1008')
     expect(assignedTo1008).toEqual([['LBB:NORTHBOUND:23:00:00', 'MRTJ-1008']])
   })
 })
 
-/*
- * The weekend board the feed always carried and we always dropped.
- *
- * `weekendsStart`/`weekendsEnd` have been in MRTJDatumSchema since the syncer
- * was written; there was simply nowhere to store a second board until
- * `schedules` gained `dayMask`. These pin the two properties that make storing
- * both safe: the weekday board must be byte-identical to what it always was,
- * and the two boards must not collide on the primary key.
- */
+// Storing both boards must leave weekday rows unchanged and never collide.
 describe('buildStationTimetable across day types', () => {
   const terminusNames = { northbound: 'Bundaran HI', southbound: 'Lebak Bulus' }
 
@@ -261,25 +248,21 @@ describe('buildStationTimetable across day types', () => {
     const weekday = buildStationTimetable(midlineRow, 'MRTJ-ASN', terminusNames, new Map(), 'WEEKDAYS')
     const weekend = buildStationTimetable(midlineRow, 'MRTJ-ASN', terminusNames, new Map(), 'WEEKENDS')
 
-    // The fixture's weekday board is longer than its weekend one (3+2 vs 2+1).
+    // The weekday board is the longer one.
     expect(weekday).toHaveLength(5)
     expect(weekend).toHaveLength(3)
   })
 
   it('leaves the weekday board exactly as it was before day types existed', () => {
     const explicit = buildStationTimetable(midlineRow, 'MRTJ-ASN', terminusNames, new Map(), 'WEEKDAYS')
-    // The default is WEEKDAYS, so an un-migrated caller keeps its old answer.
+    // Defaults to WEEKDAYS.
     const defaulted = buildStationTimetable(midlineRow, 'MRTJ-ASN', terminusNames, new Map())
     expect(defaulted).toEqual(explicit)
-    // Ids keep their historical shape, so existing rows still match on re-sync.
+    // Keep the old id shape, so rows match on re-sync.
     expect(explicit[0]!.id).toBe('MRTJ-ASN-05:13:10-SOUTHBOUND')
   })
 
-  /*
-   * The collision this migration exists to prevent. Both boards have a 05:13:10
-   * southbound departure; without the day in the id the second load would
-   * overwrite the first row rather than sitting beside it.
-   */
+  // Both boards leave at 05:13:10, so the id needs the day.
   it('gives the two boards disjoint ids at the same minute', () => {
     const weekday = buildStationTimetable(midlineRow, 'MRTJ-ASN', terminusNames, new Map(), 'WEEKDAYS')
     const weekend = buildStationTimetable(midlineRow, 'MRTJ-ASN', terminusNames, new Map(), 'WEEKENDS')
@@ -287,7 +270,7 @@ describe('buildStationTimetable across day types', () => {
     const shared = new Set(weekday.map(s => s.id))
     for (const row of weekend) expect(shared.has(row.id)).toBe(false)
 
-    // Same departure time on both boards, proving the ids differ by day alone.
+    // Same time on both boards, so only the day differs.
     expect(weekday.some(s => s.estimatedDeparture === '05:13:10')).toBe(true)
     expect(weekend.some(s => s.estimatedDeparture === '05:13:10')).toBe(true)
   })
@@ -299,11 +282,7 @@ describe('buildStationTimetable across day types', () => {
     expect(weekend.every(s => s.dayMask === DAY_MASK_WEEKEND)).toBe(true)
   })
 
-  /*
-   * Trip numbering restarts per day type. That is what keeps weekday numbers
-   * unchanged from before the weekend board existed — they are positional, so
-   * numbering the two boards in one sequence would renumber every weekday trip.
-   */
+  // Numbers are by position, so each day type counts from the start.
   it('numbers each day type from the same starting point', () => {
     const weekday = synthesizeTripNumbers([lebakBulusRow, midlineRow, terminusRow], 'WEEKDAYS')
     const weekend = synthesizeTripNumbers([lebakBulusRow, midlineRow, terminusRow], 'WEEKENDS')

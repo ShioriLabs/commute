@@ -1,11 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-// One shared 10s clock for every relative-time display. Each LineCard used to
-// own a setInterval, so a home feed with N saved stations ran ~N independent
-// timers, each re-rendering its subtree on its own phase — and kept ticking
-// while the tab was hidden. One store means one timer, one batched re-render
-// per tick, and a full pause while the document is hidden (with an immediate
-// catch-up tick on return, so stale "5 mnt" labels correct themselves).
+// One clock for every relative time. Stops while hidden, and catches up on return.
 
 const TICK_MS = 10000
 
@@ -43,9 +38,7 @@ function handleVisibility() {
 function subscribe(listener: () => void) {
   if (listeners.size === 0) {
     document.addEventListener('visibilitychange', handleVisibility)
-    // Refresh the snapshot so a subscriber arriving after an idle stretch
-    // doesn't render against a stale clock. React re-reads the snapshot right
-    // after subscribing, so this change is picked up without a notify.
+    // Refresh, so a late subscriber isn't stale. React reads it again by itself.
     now = Date.now()
     start()
   }
@@ -63,7 +56,7 @@ function getSnapshot() {
   return now
 }
 
-/** Epoch ms, refreshed every 10s while the tab is visible. */
+/** Epoch ms, every 10s while visible. */
 export function useClock() {
   return useSyncExternalStore(subscribe, getSnapshot)
 }

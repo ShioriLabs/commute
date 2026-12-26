@@ -9,14 +9,7 @@ interface Props {
 }
 
 export default function SearchStationsButton({ className }: Props) {
-  // The index the sheet searches is only requested once the sheet mounts, which
-  // is the tap that opens it — the fetch then lands ~250ms in, alongside the
-  // open commit, and the sheet shows its loading state on the way. Warm it at
-  // idle instead, the same way the map card warms its morph chunk.
-  //
-  // Deliberately here and not in the sheet: SearchSheet does not render until
-  // the dialog opens, so a prefetch inside it would run no earlier than the
-  // fetch it is meant to replace.
+  // Warm the search index when idle. Do it here; the sheet mounts only on the tap.
   useEffect(() => {
     if (typeof requestIdleCallback !== 'function') {
       const timer = setTimeout(prefetchSearchables, 2000)

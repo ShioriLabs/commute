@@ -1,10 +1,4 @@
-/*
- * The one place the map tooling touches the FDTJ PDF's text layer and raster.
- *
- * Wraps the `mupdf` WASM build (the engine PyMuPDF binds), so line geometry and
- * renders match what the old Python label builder saw. PDF points ARE world units:
- * the page MediaBox is the map viewBox, so nothing here translates coordinates.
- */
+/** Reads the FDTJ PDF through `mupdf`. PDF points are world units, so nothing is converted. */
 
 import { readFileSync } from 'node:fs'
 import * as mupdf from 'mupdf'
@@ -31,14 +25,14 @@ export interface PdfWord {
 }
 
 export interface Raster {
-  /** World-space origin of pixel (0,0). */
+  /** Of pixel (0,0). */
   x0: number
   y0: number
   /** Pixels per world unit. */
   scale: number
   width: number
   height: number
-  /** Tightly packed RGB, 3 bytes per pixel. */
+  /** RGB, 3 bytes per pixel. */
   data: Uint8Array
 }
 
@@ -102,7 +96,7 @@ export function openMap(pdfPath: string): MapPdf {
     return out
   }
 
-  // PyMuPDF's `dict` shape: a span is a maximal run of one font, size and colour.
+  /** A span is one font, size and colour. */
   function lines(): PdfLine[] {
     return raw().map((line) => {
       const spans: PdfSpan[] = []
@@ -187,11 +181,7 @@ export function cropRaster(src: Raster, rect: [number, number, number, number]):
   return { x0: src.x0 + ix0 / src.scale, y0: src.y0 + iy0 / src.scale, scale: src.scale, width, height, data }
 }
 
-/**
- * Clip renders are ~260ms each regardless of size (display-list traversal), a whole
- * cell ~700ms. Renders one cell (+margin) at a time and crops from it; sort callers'
- * work by `cellOf` so each cell renders once.
- */
+/** Draw a cell at a time and cut from it. Sort by `cellOf`, so each is drawn once. */
 export function cellRenderer(pdf: MapPdf, scale: number, cell: number, margin: number) {
   let key = ''
   let raster: Raster | null = null

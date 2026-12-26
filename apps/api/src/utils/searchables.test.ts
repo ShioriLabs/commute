@@ -7,7 +7,7 @@ import {
   IndexableStation
 } from 'utils/searchables'
 
-/** Operator-qualified line key, as the repository now emits. */
+/** `OPERATOR:code`. */
 const key = (operator: Operator, lineCode: string) => `${operator}:${lineCode}`
 
 function station(
@@ -38,14 +38,13 @@ describe('directionalBaseName', () => {
 
   it('leaves other names untouched', () => {
     expect(directionalBaseName('Ancol')).toBe('Ancol')
-    // "Arah" mid-name is not a direction suffix.
+    // "Arah" at the start is not a direction suffix.
     expect(directionalBaseName('Arah Jaya')).toBe('Arah Jaya')
   })
 })
 
 describe('buildSearchableIndex — directional folding', () => {
-  // The real case: 7R stops at Kali Grogol northbound only, so the folded entry
-  // must carry the union or that route becomes unfindable.
+  // 7R stops at Kali Grogol northbound only, so keep the union.
   const pair = [
     station({
       id: 'TJ-B01',
@@ -83,14 +82,11 @@ describe('buildSearchableIndex — directional folding', () => {
     expect(item?.keywords).toContain('kali grogol arah utara')
     expect(item?.keywords).toContain('kali grogol arah selatan')
     expect(item?.keywords).toContain('a01')
-    expect(item?.keywords).toContain('b01') // the folded-away code still matches
+    expect(item?.keywords).toContain('b01') // the folded code still matches
     expect(item?.keywords).toContain('kali grogol')
   })
 
-  // Folding is right for search — one physical stop, one result — but it hides
-  // the sibling's id, and a fare needs a specific boarding point as an endpoint.
-  // Without this the 15 real "Arah …" stations are unreachable from any surface
-  // built on this index, which is what kept the fare picker on /stations.
+  // A fare needs the exact boarding point.
   it('exposes the folded-away sibling ids for non-search consumers', () => {
     const [item] = stationItems(buildSearchableIndex(pair, []))
     expect(item?.data?.['station-id']).toBe('TJ-A01')
@@ -101,8 +97,7 @@ describe('buildSearchableIndex — directional folding', () => {
     const single = [station({ id: 'KCI-AC', name: 'Ancol', code: 'AC' })]
     const [item] = stationItems(buildSearchableIndex(single, []))
     expect(item?.data?.['station-id']).toBe('KCI-AC')
-    // A lone station has no siblings, so the extra key would be pure noise on
-    // every one of the ~360 unfolded entries.
+    // Nothing was folded.
     expect(item?.data?.['station-ids']).toBeUndefined()
   })
 
@@ -131,7 +126,7 @@ describe('buildSearchableIndex — directional folding', () => {
     const plain = [
       station({
         id: 'KCI-AC',
-        // `name` is display-ready; `officialName` is the operator's SHOUTING one.
+        // The operator's all-caps spelling.
         name: 'Ancol',
         officialName: 'ANCOL',
         code: 'AC',
@@ -140,7 +135,7 @@ describe('buildSearchableIndex — directional folding', () => {
       })
     ]
     const [item] = stationItems(buildSearchableIndex(plain, []))
-    // The display name is used as-is.
+    // Used as is.
     expect(item?.title).toBe('Ancol')
     expect(item?.subtitle).toBe('Commuter Line')
     expect(item?.to).toBe('/stations/KCI/AC')
@@ -193,7 +188,7 @@ describe('buildSearchableIndex — directional hubs', () => {
     expect(stationItems(index)).toHaveLength(1)
     expect(item?.to).toBe('/hubs/kali-grogol?m=TJ-H00138S')
     expect(item?.data?.['hub-slug']).toBe('kali-grogol')
-    // The fare picker still prices either side off these.
+    // The fare picker prices either side.
     expect(item?.data?.['station-ids']).toBe('TJ-H00138S,TJ-H00197S')
   })
 
@@ -253,8 +248,7 @@ describe('buildSearchableIndex — hubs', () => {
     expect(item?.subtitle).toBe('Stasiun Terintegrasi')
   })
 
-  // The reason line keys are operator-qualified: a hub spans operators, so bare
-  // codes would be ambiguous the moment two operators share one.
+  // A hub spans operators, so bare codes would clash.
   it('qualifies each line by the operator of the member that serves it', () => {
     const index = buildSearchableIndex([], [hub])
     const [item] = hubItems(index)
@@ -313,9 +307,7 @@ describe('buildSearchableIndex — line dictionary', () => {
     ]
     const index = buildSearchableIndex(stations, [])
 
-    // A dangling key renders a roundel with no colour, so this is the
-    // invariant that keeps the dictionary honest. Both variants carry keys —
-    // a list on stations/hubs, a single one on lines.
+    // A missing key shows a roundel without colour.
     expect(index.items.length).toBeGreaterThan(0)
     for (const item of index.items) {
       const keys = item.type === 'LINE' ? [item.lineKey] : item.lineKeys

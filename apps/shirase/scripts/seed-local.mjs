@@ -1,14 +1,6 @@
-/*
- * Puts everything under data/ into the LOCAL R2 bucket `wrangler dev` reads,
- * laid out as src/app.ts expects. Local only: production uploads are done by
- * hand (README.md).
- *
- *   pnpm --filter @commute/shirase seed:local
- *
- * One process through wrangler's getPlatformProxy, which binds the same
- * persisted local state `wrangler dev` uses. Not `wrangler r2 object put` per
- * file: that is ~1,300 processes (256 glyph ranges per font), and running them
- * in parallel fails, because local R2 does not take concurrent writers.
+/**
+ * Copy data/ into the local R2 bucket `wrangler dev` reads. Run `pnpm --filter @commute/shirase
+ * seed:local`. Use one process; local R2 can't take concurrent writers.
  */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs'
@@ -27,7 +19,7 @@ const files = (dir) => {
   }
 }
 
-/** [key, file] for every object, in the bucket layout src/app.ts reads. */
+/** [key, file] pairs, laid out as src/app.ts reads them. */
 const objects = [
   ...files(DATA_DIR).filter(f => f.endsWith('.pmtiles')).map(f => [path.basename(f), f]),
   ...files(path.join(DATA_DIR, 'sprites')).map(f => [`sprites/${path.basename(f)}`, f]),

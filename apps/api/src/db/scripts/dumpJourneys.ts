@@ -6,16 +6,8 @@ import { summarizeFares } from '../../utils/fare-summary'
 import { mergeInterlinedLegs } from '../../utils/interlining'
 import { HEADWAYS_S, STOP_HEADWAYS_S } from '../data/headways'
 
-/*
- * Dump real findRoutes output as JSON, for design work.
- *
- * Not a test and not a production path. The UI sketches for the multi-journey
- * results screen need numbers the engine actually produces — inventing
- * plausible ones hides exactly the cases the design has to survive (a journey
- * with no fare, four near-identical options, a 900m walk).
- *
- * Run: pnpm --filter api tsx ./src/db/scripts/dumpJourneys.ts
- */
+// Dump real findRoutes output as JSON, for design work. Run `pnpm --filter api tsx
+// ./src/db/scripts/dumpJourneys.ts`.
 
 const OD_PAIRS: [string, string][] = [
   ['KCI-CUK', 'TJ-H00098P'],
@@ -45,11 +37,9 @@ const transfers = query<TransferRow>(
 const stations = query<StationRow>('SELECT id, name, operator FROM stations')
 const stationName = new Map(stations.map(s => [s.id, s.name]))
 
-/*
- * Line names and colours are not in D1 — they live behind /operators, which is
- * the same dictionary the web app resolves `KCI:C` against. Fetch once into
- * scratch/operators.json:
- *   curl -s https://api.commute.shiorilabs.id/operators -o scratch/operators.json
+/**
+ * Names and colours aren't in D1. Fetch them with `curl -s
+ * https://api.commute.shiorilabs.id/operators -o scratch/operators.json`.
  */
 interface OperatorDoc {
   data: { code: string, lines: { lineCode: string, name: string, colorCode: string }[] }[]

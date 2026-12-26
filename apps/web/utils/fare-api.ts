@@ -1,11 +1,6 @@
 import { fareQueryParams, type FareCriteria } from 'utils/fare-criteria'
 
-// Shared SWR wiring for the fare endpoint.
-//
-// The fare fetch happens on three surfaces — the /fare route, the search
-// sheet's route mode, and the map's route overlay. SWR dedupes across them
-// only when the key string and config agree, so both live here rather than in
-// any one caller.
+// The fare request, shared by /fare, the search sheet and the map, so SWR sends it once.
 
 export const FARE_SWR_CONFIG = {
   dedupingInterval: import.meta.env.DEV ? 0 : 60 * 60 * 1000,
@@ -14,16 +9,10 @@ export const FARE_SWR_CONFIG = {
   shouldRetryOnError: false
 }
 
-// SWR key for a fare pair; null (no fetch) unless both ends are set and
-// distinct — the API would answer SAME_STATION anyway.
-//
-// Criteria are part of the key, not an afterthought: the same pair priced
-// under a different payment method is a different answer, and folding it into
-// the URL is what keeps the /fare route and the map overlay sharing one cache
-// entry instead of quietly showing two different numbers.
-//
-// `/_internal/otw` rather than the public `/fares`: that one answers a single
-// route for the OG card and the TransportForJakarta embed, and must not move.
+/**
+ * Null without two different ends. The criteria are part of the key. Never use the public `/fares`,
+ * which others embed.
+ */
 export function tripApiUrl(
   fromId: string | null | undefined,
   toId: string | null | undefined,

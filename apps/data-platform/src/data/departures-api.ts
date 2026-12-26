@@ -1,12 +1,8 @@
-// Fetches Manggarai's grouped daily timetable (the compact wire format) from the
-// Commute API. Lazily invoked when the schedule beat enters view; result is
-// cached in-memory for a short TTL so re-entering the beat doesn't refetch. The
-// payload is the FULL static daily timetable — "next N" is computed client-side
-// against Jakarta time, so there's no per-request freshness concern.
+/** Fetch Manggarai's daily timetable in the compact format, with a short in-memory cache. */
 import { API_BASE_URL } from '../env'
 import type { APIEnvelope, CompactLineGroupedTimetable } from './schedules-types'
 
-// Manggarai. Operator + station codes are UPPERCASE in the path.
+/** Manggarai. Use uppercase codes in the path. */
 const OPERATOR = 'KCI'
 const STATION = 'MRI'
 const TTL_MS = 60_000

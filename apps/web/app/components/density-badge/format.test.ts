@@ -54,7 +54,7 @@ describe('currentHourRange', () => {
   })
 
   it('uses the service day across midnight: 00:30 Saturday reads the board the page fetched for Friday', () => {
-    // station-content fetches ?day=serviceDayOf(now), which is WD at 00:30 Sat; hour stays 0.
+    // WD at 00:30 on Saturday, and the hour stays 0.
     expect(densityHour(new Date(2026, 9, 10, 0, 30))).toBe(0)
     expect(currentHourRange(density('WD'), new Date(2026, 9, 10, 0, 30))).toEqual({ min: 2, max: 2 })
   })

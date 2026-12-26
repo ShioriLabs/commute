@@ -7,15 +7,10 @@ describe('getOperatorByCode', () => {
     expect(getOperatorByCode('KCI')).toBe(OPERATORS.KCI)
   })
 
-  /*
-   * The GTFS agency.txt fields. Asserted by name rather than as a whole-object
-   * literal so adding another optional field here is not a test failure, but
-   * dropping one of these — which a consumer generating a feed would depend on
-   * — still is.
-   */
+  // Check GTFS fields by name, so new ones don't fail the test.
   it('carries the GTFS agency fields on every real operator', () => {
     for (const [code, operator] of Object.entries(OPERATORS)) {
-      if (code === 'NUL') continue // placeholder for unknown codes; never served
+      if (code === 'NUL') continue // placeholder, never served
       expect(operator.timezone, code).toBe('Asia/Jakarta')
       expect(operator.lang, code).toBe('id')
       expect(operator.url, code).toMatch(/^https:\/\/\S+$/)
@@ -42,8 +37,7 @@ describe('getOperatorByCode', () => {
   })
 
   it('returns null for inherited Object.prototype keys', () => {
-    // Bracket access must not resolve prototype members like 'toString' or
-    // 'constructor' to inherited functions — these are not operators.
+    // Must not find inherited members.
     expect(getOperatorByCode('toString')).toBe(null)
     expect(getOperatorByCode('constructor')).toBe(null)
     expect(getOperatorByCode('__proto__')).toBe(null)

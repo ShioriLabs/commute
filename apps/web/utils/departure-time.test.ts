@@ -14,14 +14,7 @@ import {
   shiftBySlot
 } from './departure-time'
 
-/*
- * The grid the picker offers and the cache can tell apart.
- *
- * Local-time throughout, so these build dates from parts rather than parsing
- * ISO strings with an offset — a test written as '2026-07-20T08:10:00+07:00'
- * passes or fails depending on the machine's zone, which is exactly the bug
- * class this module exists to avoid.
- */
+/** From parts, never an ISO string, which depends on the time zone. */
 const local = (y: number, m: number, d: number, h = 0, min = 0) => new Date(y, m - 1, d, h, min, 0, 0)
 
 describe('quantiseToSlot', () => {
@@ -45,7 +38,7 @@ describe('quantiseToSlot', () => {
 describe('isSameLocalDay', () => {
   it('compares calendar days, not elapsed time', () => {
     expect(isSameLocalDay(local(2026, 7, 20, 0, 5), local(2026, 7, 20, 23, 55))).toBe(true)
-    // Twenty minutes apart, but either side of midnight.
+    // On either side of midnight.
     expect(isSameLocalDay(local(2026, 7, 20, 23, 50), local(2026, 7, 21, 0, 10))).toBe(false)
   })
 
@@ -62,11 +55,7 @@ describe('wheel options', () => {
     expect(DEPARTURE_HOURS[23]).toBe(23)
   })
 
-  /*
-   * Slot boundaries only. A wheel stepping by 1 or 5 like the reference apps
-   * would let a rider pick 13.25 and be shown the 13.20 answer — the backend
-   * keys on the slot, so the extra precision is a claim we cannot honour.
-   */
+  // Other minutes give the same answer.
   it('offers only minutes the cache can tell apart', () => {
     expect(DEPARTURE_MINUTES).toEqual([0, 20, 40])
     for (const minute of DEPARTURE_MINUTES) {
@@ -98,8 +87,7 @@ describe('shiftBySlot', () => {
     expect(shiftBySlot(at, -1, now).getMinutes()).toBe(0)
   })
 
-  // Nudging from the default is how a rider says "a bit later than now" without
-  // first picking an absolute time.
+  // A bit later than now.
   it('nudges from the current slot when following the clock', () => {
     const later = shiftBySlot('now', 1, now)
     expect(later.getHours()).toBe(9)
@@ -145,7 +133,7 @@ describe('formatDepartureDay', () => {
   })
 
   it('compares by calendar day, not by elapsed hours', () => {
-    // 23.50 today and 00.10 tomorrow are 20 minutes apart but different days.
+    // On either side of midnight.
     expect(formatDepartureDay(local(2026, 7, 21, 0, 10), local(2026, 7, 20, 23, 50))).toBe('Besok')
   })
 })
@@ -165,8 +153,7 @@ describe('formatDepartureLabel', () => {
     expect(formatDepartureLabel(local(2026, 7, 21, 8, 40).toISOString(), now)).toBe('Besok 08.40')
   })
 
-  // A hand-edited URL is the realistic source. Falling back to the default mode
-  // beats rendering "Invalid Date" on the button.
+  // From an edited URL.
   it('degrades to the default mode on an unparseable value', () => {
     expect(formatDepartureLabel('not-a-date', now)).toBe('Sekarang')
   })
@@ -174,7 +161,7 @@ describe('formatDepartureLabel', () => {
 
 describe('msUntilDepartureStale', () => {
   it('waits out the rest of the chosen slot', () => {
-    // 09.00 stays current until 09.20, so at 09.05 there are 15 minutes left.
+    // 09.00 lasts until 09.20.
     expect(msUntilDepartureStale(
       local(2026, 7, 20, 9, 0).toISOString(),
       local(2026, 7, 20, 9, 5)
@@ -182,8 +169,7 @@ describe('msUntilDepartureStale', () => {
   })
 
   it('floors to a second rather than scheduling into the past', () => {
-    // Already a full slot past: a negative delay would fire instantly and
-    // re-arm forever.
+    // Never negative, or the timer spins.
     expect(msUntilDepartureStale(
       local(2026, 7, 20, 9, 0).toISOString(),
       local(2026, 7, 20, 10, 0)
@@ -195,11 +181,7 @@ describe('msUntilDepartureStale', () => {
     expect(msUntilDepartureStale('not-a-date', local(2026, 7, 20, 9, 5))).toBeNull()
   })
 
-  /*
-   * The pair has to agree: the timer fires when the departure goes stale, so a
-   * delay that lands before isStaleDeparture flips would wake up, find nothing
-   * to do, and never re-arm.
-   */
+  // The timer and isStaleDeparture must agree.
   it('lands on the moment isStaleDeparture starts reporting true', () => {
     const picked = local(2026, 7, 20, 9, 0).toISOString()
     const now = local(2026, 7, 20, 9, 5)
@@ -221,12 +203,7 @@ describe('isStaleDeparture', () => {
     expect(isStaleDeparture(local(2026, 7, 19, 9, 0).toISOString(), now)).toBe(true)
   })
 
-  /*
-   * The current slot stays usable until it ends. Measured against the slot
-   * rather than the instant on purpose: at 09.05 a rider who picked 09.00 is
-   * still boarding that departure, and resetting them to "now" mid-slot would
-   * discard a choice they can still act on.
-   */
+  // By slot, so 09.00 still counts at 09.05.
   it('keeps the slot the clock is currently inside', () => {
     expect(isStaleDeparture(local(2026, 7, 20, 9, 0).toISOString(), local(2026, 7, 20, 9, 5))).toBe(false)
   })

@@ -4,7 +4,7 @@ import { boardingClock } from 'utils/journey-key'
 import { serviceDayOf } from 'utils/service-day'
 import type { BoardStep, Ride } from './steps'
 
-// Kept in a `.ts` so it is testable. See docs/best-car-position.md.
+// A `.ts`, so it can be tested. See docs/best-car-position.md.
 
 const THIRDS = [[CarPosition.FRONT, 'depan'], [CarPosition.MIDDLE, 'tengah'], [CarPosition.BACK, 'belakang']] as const
 
@@ -14,14 +14,14 @@ export const carPositionWords = (mask: number): string =>
 
 interface WomenOnlyRule {
   ends: number
-  /** How much of its third of the train one car is. */
+  /** One car's share of its third. */
   share: number
-  /** Not on weekends and public holidays; `hours` narrows it further, [from, to). */
+  /** Not on weekends and holidays. `hours` is [from, to). */
   weekdays?: boolean
   hours?: [from: string, to: string][]
 }
 
-// LRT Jakarta has none. Sources and doubts: docs/best-car-position.md.
+/** LRT Jakarta has none. See docs/best-car-position.md. */
 const WOMEN_ONLY: Partial<Record<OperatorCode, WomenOnlyRule>> = {
   KCI: { ends: CarPosition.FRONT | CarPosition.BACK, share: 0.27 },
   MRTJ: { ends: CarPosition.FRONT | CarPosition.BACK, share: 0.5, weekdays: true, hours: [['07:00', '09:00'], ['17:00', '19:00']] },
@@ -36,7 +36,7 @@ function applies(rule: WomenOnlyRule, at: string): boolean {
 
 export interface WomenOnlyCars { ends: number, share: number, where: 'ujung' | 'belakang' }
 
-/** The women-only cars among the ones advised, while the rider is on board. Null when none, or when the ride has no time to tell. */
+/** Women-only cars among those advised, while on board. Null when none or without a time. */
 export function womenOnlyCars(ride: Pick<Ride, 'operator' | 'board' | 'alight'>): WomenOnlyCars | null {
   const rule = WOMEN_ONLY[ride.operator]
   const ends = (ride.board.carPosition ?? 0) & (rule?.ends ?? 0)
@@ -48,7 +48,7 @@ export function womenOnlyCars(ride: Pick<Ride, 'operator' | 'board' | 'alight'>)
 
 export type CarPositionReason = { type: 'EXIT', ref: string } | { type: 'CHANGE' } | null
 
-/** What the position is good for, from `carPositionFor`. */
+/** What the position is good for. */
 export function carPositionReason(target: BoardStep['carPositionFor']): CarPositionReason {
   if (!target) return null
   if (target.startsWith('transfer:')) return { type: 'CHANGE' }

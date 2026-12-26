@@ -10,22 +10,11 @@ import {
 } from './days.ts'
 import { type ArchiveStore, createR2Store, sha256File } from './r2.ts'
 
-/*
- * Nightly checkpoint: merges each complete WIB day's hourly gz files into one
- * `snap-YYYYMMDD.ndjson.zst`, uploads it to R2, and verifies size and sha256
- * before deleting local files.
- *
- * The collector gzips each line individually for crash-safe appends, so gzip
- * cannot compress across consecutive snapshots. zstd with a long window can
- * (measured 2026-09-29 15:00 WIB: 14.9MB gz -> 1.48MB zstd -19 --long=27).
- *
- * All steps are idempotent. A day is complete only after its `.uploaded` marker
- * is written following R2 verification; failures leave local files in place for
- * the next run.
- */
+// Merge each complete WIB day into one zstd, upload it to R2, verify it, then delete local files. A
+// day is done once its `.uploaded` marker exists.
 
 const ZSTD_ARGS = ['-19', '--long=27', '-T1', '-q']
-/** Where a day's hourly files go when one of them was unreadable, for manual recovery. */
+/** Unreadable hourly files, kept for manual recovery. */
 const QUARANTINE_DIR = 'quarantine'
 
 export interface CheckpointDeps {
@@ -56,14 +45,9 @@ function run(command: string, args: string[]): Promise<void> {
   })
 }
 
-/*
- * zcat the day's hourly files, in order, into zstd. Counts snapshot lines on
- * the way through for the archive metadata.
- *
- * zcat exiting non-zero means a truncated gzip member (the collector was
- * killed mid-append). Everything up to that point is still archived, but the
- * error is returned so the caller moves the hourly files to quarantine/
- * instead of deleting the only full copy.
+/**
+ * Compress a day's hourly files into zstd, counting lines. On a zcat error, return it so the caller
+ * quarantines the originals.
  */
 async function compressDay(dataDir: string, hourFiles: string[], outPath: string): Promise<{ snapshots: number, zcatError?: string }> {
   const partial = `${outPath}.partial`
@@ -120,7 +104,7 @@ export async function runCheckpoint(
     const archivePath = path.join(archiveDir, archiveFileName(day))
     const markerPath = path.join(archiveDir, uploadedMarkerName(day))
     try {
-      // Already verified in R2 on an earlier run; only the delete is left.
+      // Already verified in R2; only the delete is left.
       if (fs.existsSync(markerPath)) {
         for (const f of hours) fs.rmSync(path.join(config.dataDir, f))
         log(`${day}: already uploaded, removed ${hours.length} leftover hourly files`)
@@ -137,14 +121,13 @@ export async function runCheckpoint(
         const zstBytes = fs.statSync(archivePath).size
         log(`${day}: ${hours.length} hourly files, ${snapshots} snapshots, ${(gzBytes / 1e6).toFixed(1)}MB gz -> ${(zstBytes / 1e6).toFixed(1)}MB zst`)
         if (compressed.zcatError && options.dryRun) {
-          // Leave nothing behind that a real run would reuse without re-detecting the damage.
+          // Leave nothing a real run would reuse without rechecking.
           fs.rmSync(archivePath)
           log(`${day}: WARNING ${compressed.zcatError}; dry run, archive discarded`)
           continue
         }
         if (compressed.zcatError) {
-          // Move now instead of after upload so an upload retry cannot treat
-          // these as leftovers and delete the only full copy.
+          // Move before uploading, or a retry could delete the only full copy.
           const quarantine = path.join(config.dataDir, QUARANTINE_DIR)
           fs.mkdirSync(quarantine, { recursive: true })
           for (const f of hours) fs.renameSync(path.join(config.dataDir, f), path.join(quarantine, f))
@@ -179,7 +162,7 @@ export async function runCheckpoint(
   }
 
   if (!options.dryRun) {
-    // Local archives are a convenience copy once R2 has them; keep ~a month.
+    // R2 has these; keep about a month locally.
     const today = wibDay(now())
     for (const name of fs.readdirSync(archiveDir)) {
       const day = uploadedDay(name)
@@ -189,14 +172,13 @@ export async function runCheckpoint(
       result.pruned.push(day)
       log(`${day}: pruned local archive (in R2)`)
     }
-    // A .zst.partial left by a crashed run is garbage; its day is still pending.
+    // Remove partials left by a crashed run.
     for (const name of fs.readdirSync(archiveDir)) {
       if (name.endsWith('.partial')) fs.rmSync(path.join(archiveDir, name))
     }
   }
 
-  // Only a fully clean run pings, so a dead-man's switch notices both "never
-  // ran" and "ran but keeps failing".
+  // Ping only after a clean run, so the dead-man's switch catches failures too.
   if (result.failed.length === 0 && !options.dryRun && config.pingUrl && deps.ping) await deps.ping(config.pingUrl)
   return result
 }

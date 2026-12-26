@@ -4,11 +4,7 @@ import { DAY_MASK, DAY_MASK_WEEKEND } from 'db/schemas/schedules'
 import { NewStation } from 'db/schemas/stations'
 import { MRTJDatumRow, buildStationTimetable, cleanDisplayName, isStationRow, resolveTerminusNames, synthesizeTripNumbers } from 'operators/mrtj/datum'
 
-// NOTE: dev-looking host, but it is what the production jakartamrt.co.id
-// bundle calls (the old /val/stasiuns endpoint now serves an SPA shell).
-// Expect URL rotation, same maintenance model as the KCI feed. limit=100
-// covers the ~24 datum rows today; add paging if meta.pagination.total ever
-// exceeds it.
+/** Looks like a dev host, but the production site uses it. Expect it to move. Add paging past 100 rows. */
 const DATUM_URL = 'https://beweb-dev.jakartamrt.co.id/middleware/api/datum?pagination[limit]=100'
 
 async function fetchStationRows(): Promise<MRTJDatumRow[] | null> {
@@ -28,10 +24,8 @@ export async function syncStations(d1: D1Database) {
   const stations: NewStation[] = []
 
   for (const row of rows) {
-    // Unknown slugs are skipped rather than inserted: the datum feed mixes
-    // stations with other CMS content, and slugs move on re-sponsoring, so a
-    // fallback would fabricate station rows. Update MRTJ_STATIONS_BY_SLUG
-    // when a station drops out of a resync.
+    // Skip unknown slugs; the feed mixes in other content. Update MRTJ_STATIONS_BY_SLUG when a
+    // station drops out.
     const entry = MRTJ_STATIONS_BY_SLUG[row.slug]
     if (!entry) continue
 
@@ -47,7 +41,6 @@ export async function syncStations(d1: D1Database) {
     })
   }
 
-  // Save to database
   await new StationRepository(d1).insertMany(stations)
 
   return stations
@@ -63,17 +56,7 @@ export async function syncTimetable(d1: D1Database, stationCode: string) {
   const stationId = `${OPERATORS.MRTJ.code}-${stationCode}`
   const terminusNames = resolveTerminusNames(rows)
 
-  /*
-   * Both boards, loaded independently.
-   *
-   * Two calls rather than one because each owns its own rows: the weekday load
-   * clears only weekday rows and the weekend load only weekend ones, so a feed
-   * that drops one board leaves the other standing rather than wiping it.
-   *
-   * Trip numbering runs per day type and restarts within each, which is what
-   * keeps weekday numbers identical to what they were before the weekend board
-   * existed.
-   */
+  // Load each board on its own, so a missing one leaves the other alone.
   const weekdays = await new StationRepository(d1).insertTimetable(
     stationId,
     buildStationTimetable(row, stationId, terminusNames, synthesizeTripNumbers(rows, 'WEEKDAYS'), 'WEEKDAYS'),

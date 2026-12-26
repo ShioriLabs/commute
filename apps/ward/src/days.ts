@@ -1,35 +1,31 @@
-/*
- * WIB (UTC+7, no DST) calendar math. Every file name and day boundary in ward
- * is WIB regardless of the host timezone, so days turn over at Jakarta midnight
- * with TJ's service day.
- */
+/** WIB calendar math, regardless of the host timezone. */
 
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
-/** `YYYYMMDD` of the WIB calendar day containing `ms`. */
+/** WIB day of `ms`, as `YYYYMMDD`. */
 export function wibDay(ms: number): string {
   const d = new Date(ms + WIB_OFFSET_MS)
   return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}`
 }
 
-/** WIB hour (0-23) containing `ms`. */
+/** WIB hour of `ms` (0-23). */
 export function wibHour(ms: number): number {
   return new Date(ms + WIB_OFFSET_MS).getUTCHours()
 }
 
-/** Hourly snapshot file name for `ms`: snap-YYYYMMDD-HH.ndjson.gz. */
+/** Hourly file name: snap-YYYYMMDD-HH.ndjson.gz. */
 export function hourFileName(ms: number): string {
   return `snap-${wibDay(ms)}-${pad(wibHour(ms))}.ndjson.gz`
 }
 
-/** Daily archive file name: snap-YYYYMMDD.ndjson.zst. */
+/** Daily archive name: snap-YYYYMMDD.ndjson.zst. */
 export function archiveFileName(day: string): string {
   return `snap-${day}.ndjson.zst`
 }
 
-/** R2 key for a day's archive: raw/YYYY/MM/snap-YYYYMMDD.ndjson.zst. */
+/** R2 key: raw/YYYY/MM/snap-YYYYMMDD.ndjson.zst. */
 export function archiveKey(day: string): string {
   return `raw/${day.slice(0, 4)}/${day.slice(4, 6)}/${archiveFileName(day)}`
 }
@@ -38,12 +34,12 @@ const HOUR_FILE = /^snap-(\d{8})-(\d{2})\.ndjson\.gz$/
 const ARCHIVE_FILE = /^snap-(\d{8})\.ndjson\.zst$/
 const UPLOADED_MARKER = /^snap-(\d{8})\.ndjson\.zst\.uploaded$/
 
-/** Marker written next to an archive once R2 has a verified copy. */
+/** Marker for an archive verified in R2. */
 export function uploadedMarkerName(day: string): string {
   return `${archiveFileName(day)}.uploaded`
 }
 
-/** Groups hourly files by WIB day, each day's hours sorted. */
+/** Group hourly files by WIB day, hours sorted. */
 export function hourFilesByDay(fileNames: string[]): Map<string, string[]> {
   const byDay = new Map<string, string[]>()
   for (const name of fileNames) {
@@ -57,23 +53,17 @@ export function hourFilesByDay(fileNames: string[]): Map<string, string[]> {
   return byDay
 }
 
-/** Day of an archive file name, or undefined. */
+/** Day of an archive file name, if it is one. */
 export function archiveDay(fileName: string): string | undefined {
   return ARCHIVE_FILE.exec(fileName)?.[1]
 }
 
-/** Day of an uploaded marker, or undefined. */
+/** Day of an uploaded marker, if it is one. */
 export function uploadedDay(fileName: string): string | undefined {
   return UPLOADED_MARKER.exec(fileName)?.[1]
 }
 
-/*
- * Days a checkpoint run still needs to process, oldest first:
- *   - any day before today (WIB) that still has hourly files (unarchived, or
- *     uploaded before local deletion finished);
- *   - any archive without an uploaded marker (dry run or failed upload).
- * Completion is determined by the marker file, not the archive's presence.
- */
+/** Past days with hourly files left or an archive without a marker, oldest first. */
 export function pendingDays(hourFileNames: string[], archiveDirNames: string[], nowMs: number): string[] {
   const today = wibDay(nowMs)
   const uploaded = new Set(archiveDirNames.map(uploadedDay).filter((d): d is string => d !== undefined))

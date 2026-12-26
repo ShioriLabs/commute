@@ -1,56 +1,33 @@
-// Where the standalone `/fare` route should go when it closes.
-//
-// It is reachable two ways, and the right dismissal differs:
-//
-//   1. Opened from inside the app (a saved route, a station's Dari Sini), so
-//      there IS history to go back to.
-//   2. Loaded directly — a deep link, a bookmark, a shared `/fare?from=&to=`,
-//      or an <iframe src>. There is no history entry behind it. `/fare` is a
-//      canonical URL, not a modal over `/`, so redirecting home throws away the
-//      page the user actually asked for.
-//
-// Case 2 is what broke the TransportForJakarta embed: Headless UI's Dialog
-// fires onClose on focus loss and outside interaction, which a zero-size or
-// backgrounded iframe triggers spuriously. The handler ran `navigate('/')`, so
-// the frame silently replaced the fare sheet with the homepage empty state.
-// The same spurious close hits any ordinary deep link, it is just less visible
-// there.
+/**
+ * Where /fare goes when it closes: back when opened from the app, nowhere when opened directly.
+ * Never home; that broke FDTJ's embed, where Headless UI closes by itself.
+ */
 
 export interface DismissContext {
-  /** Entries in the session history stack (`window.history.length`). */
+  /** `window.history.length`. */
   historyLength: number
-  /** True when the document is not the top-level browsing context. */
+  /** True in an iframe. */
   embedded: boolean
 }
 
-/**
- * `'back'` returns to whatever opened the sheet; `'stay'` leaves the route
- * alone. Never navigates to `/` explicitly — going back lands there naturally
- * when that is where the user came from, and does not invent a destination when
- * it is not.
- */
+/** Never go to `/`. */
 export type DismissAction = 'back' | 'stay'
 
-// A fresh tab that loaded straight into the route: history.length is 1, so
-// there is nothing behind it. Browsers also cap and reuse the stack, so this is
-// a floor check rather than an exact count.
+/** 1 means nothing behind. Not exact, since browsers cap it. */
 const NO_HISTORY_BEHIND = 1
 
 export function resolveDismiss(context: DismissContext): DismissAction {
-  // Embedded: never navigate. The host page decides what its frame shows, and a
-  // spurious close must not silently swap the embed for a different page.
+  // Never navigate inside someone's page.
   if (context.embedded) return 'stay'
   if (context.historyLength <= NO_HISTORY_BEHIND) return 'stay'
   return 'back'
 }
 
-/** Reads the real browser context. Split out so `resolveDismiss` stays pure. */
+/** Reads the browser. `resolveDismiss` stays pure. */
 export function readDismissContext(): DismissContext {
   return {
     historyLength: window.history.length,
-    // `window.top` throws on cross-origin access in some browsers, so compare
-    // against `window.self` defensively: any failure means treat it as embedded,
-    // which is the conservative answer (stay put rather than navigate).
+    // Can throw across origins. Treat that as embedded.
     embedded: (() => {
       try {
         return window.self !== window.top

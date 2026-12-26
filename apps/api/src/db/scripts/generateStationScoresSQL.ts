@@ -4,110 +4,43 @@ import { STATION_SCORE_MAX } from '@commute/constants'
 import { anchorDemand, RIDERSHIP_BY_STATION_ID } from '../data/ridership'
 import { TOPOLOGY } from '../data/topology'
 
-/*
- * Generates `stations.score` and `hubs.score` — the search/picker ranking.
- *
- * TWO LAYERS, because we have measured data for 15 stations and none for the
- * other ~135:
- *
- *   anchored   score from published ridership (db/data/ridership.ts). Measured.
- *   unanchored score from service volume + network structure. An ESTIMATE.
- *
- * Anchors always win. They are not blended with the estimate, because the
- * estimate is wrong in ways the anchors exist to correct: LRT Jabodebek's Dukuh
- * Atas is the operator's busiest station and its LAST by departure count, since
- * a terminus is served in one direction only.
- *
- * WHY THE ESTIMATE IS ONLY A BAND. Service is measured per LINE, not per
- * station: on MRTJ, LRTJ and LRTJBDB every train stops everywhere, so every
- * through station on a line shares one departure count. MRT's five anchors all
- * sit at 340,800 seat-passes yet range from 11,099 to 24,096 riders a day.
- * Nothing in the database distinguishes Cilebut from Bogor except that Bogor is
- * a terminus. So the estimate places a station in the right band — KCI trunk
- * above LRT Jabodebek above LRT Jakarta — and structure orders it within that
- * band. It does not claim to know within-line variation, and its ceiling
- * (ESTIMATE_MAX) keeps it below the measured interchanges on purpose.
- *
- * Rail only. TransJakarta has no timetables (headway-based GTFS) and no
- * published per-halte ridership, so TJ stays at the DEFAULT 0 and is not
- * emitted here. db/scripts/tj_stations_insert.sql is an upsert that does not
- * touch `score`, so a TJ reseed no longer wipes scores applied by this seed.
- *
- * Reads the DB via `wrangler d1 execute --json`; emits an UPDATE seed. Apply:
- *   pnpm --filter api generate:station-scores -- --remote
- *   wrangler d1 execute commute --remote --file=src/db/scripts/station_scores.sql
- * Then bump API_VERSION in wrangler.toml — there are no KV bust routes, so a
- * version bump is the only way to clear the five KV families that carry score.
- */
+// Generate station and hub scores: published ridership where it exists, else an estimate from
+// service and structure. Rail only. Run `pnpm --filter api generate:station-scores -- --remote`,
+// apply `station_scores.sql`, then bump API_VERSION.
 
 const OUTPUT_SQL_PATH = `${__dirname}/station_scores.sql`
 const DB_NAME = 'commute'
 const LOCAL = !process.argv.includes('--remote')
 
-/** Operators with timetables, and so with a service term. TJ is excluded. */
+/** Operators with timetables. */
 const RAIL_OPERATORS = ['KCI', 'MRTJ', 'LRTJ', 'LRTJBDB'] as const
 type RailOperator = typeof RAIL_OPERATORS[number]
 
-/*
- * Nominal passengers per vehicle, by operator. Converts each line's train count
- * into a common unit so a KRL trunk and a light-rail branch can be compared at
- * all — five facts about rolling stock rather than 150 opinions about stations,
- * and the honest reason a 12-car KRL line outranks a 2-car one.
- */
+/** Nominal passengers per vehicle, so operators can be compared. */
 const CAPACITY: Record<RailOperator, number> = {
-  KCI: 2000, //     12-car KRL, crush load
-  MRTJ: 1200, //    6-car Nippon Sharyo
-  LRTJBDB: 740, //  6-car
-  LRTJ: 270 //      2-car
+  KCI: 2000, // 12-car KRL, crush load
+  MRTJ: 1200, // 6-car Nippon Sharyo
+  LRTJBDB: 740, // 6-car
+  LRTJ: 270 // 2-car
 }
 
-/*
- * Per-line overrides, where a line does not run its operator's usual stock.
- *
- * 'A' is the Soekarno-Hatta airport line: a 6-car KA Bandara set seating ~300,
- * not a 12-car KRL. KCI's 2024 annual report puts the Basoetta line at
- * 2,246,651 passengers — 6,155 a day over 64 trips, about 96 a train — so the
- * operator default overstated every airport-line station by roughly 6x on this
- * term. Duri, Batu Ceper, Rawa Buaya and BNI City all sit on it.
- */
+/** Lines with unusual stock. 'A' runs 6-car airport trains. */
 const LINE_CAPACITY: Record<string, number> = {
   A: 300
 }
 
-/*
- * Log-scale anchors for the service term, in seat-passes per day.
- *
- * Fixed, not observed min/max: with min-max every station's score depends on
- * the extremes, so adding one quiet halte re-scores the network and the emitted
- * diff becomes unreadable. generatePruneStationLinesSQL.ts fixes its own
- * constants for the same reason.
- *
- * Log, not linear: service spans ~5e4 (LRT Jakarta) to ~1.5e6 (Manggarai), and
- * a linear map would flatten everything below the top interchanges into the
- * bottom third. Log gives a fixed step per doubling of service, which is closer
- * to how frequency is actually perceived.
+/**
+ * Fixed log-scale anchors, in seat-passes per day. Never use observed min/max, or one new station
+ * rescores all.
  */
 const SERVICE_FLOOR = 40_000
 const SERVICE_CEIL = 1_500_000
 
-/*
- * Log-scale anchors for measured demand, in passengers per day. CEIL sits just
- * above Tanah Abang (244,126 = 89,126 gate + 155,000 transit), the largest
- * measured figure on the network; FLOOR is a plausibly quiet station.
- */
+/** Log-scale anchors for measured demand, in passengers per day. */
 const DEMAND_FLOOR = 500
 const DEMAND_CEIL = 250_000
 
-/*
- * How far the two halves of the estimate can carry a station.
- *
- * Service is the larger term because it separates the operators; structure is
- * smaller but is the ONLY discriminator within a line, so it has to be able to
- * move a station without ever lifting a branch halte above a trunk. Their sum
- * is the estimate's ceiling: an unanchored station cannot reach the scores that
- * measured interchanges hold, which is the intended asymmetry — we should not
- * claim a station is busy on structural grounds alone.
- */
+/** Weights of the estimate. Their sum stays below the measured interchanges on purpose. */
 const SERVICE_WEIGHT = 0.60
 const STRUCTURE_WEIGHT = 0.30
 export const ESTIMATE_MAX = SERVICE_WEIGHT + STRUCTURE_WEIGHT
@@ -121,7 +54,7 @@ function logNormalize(value: number, floor: number, ceil: number): number {
 }
 
 export interface StationFacts {
-  /** Seat-passes per day: sum over the station's lines of trips x capacity. */
+  /** Seat-passes per day: trips x capacity, over the station's lines. */
   service: number
   /** Distinct lines calling here. */
   lineCount: number
@@ -133,22 +66,12 @@ export interface StationFacts {
   measuredDemand?: number
 }
 
-/**
- * How much service passes through, in [0, 1]. Constant along a line by
- * construction — see the header.
- */
+/** Service passing through, in [0, 1]. Constant along a line. */
 export function serviceTerm(service: number): number {
   return logNormalize(service, SERVICE_FLOOR, SERVICE_CEIL)
 }
 
-/**
- * What the network shape says about a station, in [0, 1].
- *
- * Interchange degree dominates because a station serving several lines is where
- * riders actually converge. Terminus is worth the least: it makes a station
- * notable without making it busy, and the LRT Jabodebek anchors show termini
- * running the full range from busiest to quietest.
- */
+/** What the network shape says, in [0, 1]. Interchanges weigh most, termini least. */
 export function structureTerm(facts: StationFacts): number {
   return clamp01(
     0.35 * Math.min(1, (facts.lineCount - 1) / 2)
@@ -158,11 +81,7 @@ export function structureTerm(facts: StationFacts): number {
   )
 }
 
-/**
- * Final 0-100 score. Measured demand where we have it, banded estimate where we
- * do not. Clamped, which is what makes the fuzzy-match tier invariant in
- * apps/web/utils/fuzzy-match.ts true by construction rather than by convention.
- */
+/** Final 0-100 score. Keep it clamped; apps/web/utils/fuzzy-match.ts relies on the bound. */
 export function stationScore(facts: StationFacts): number {
   const normalized = facts.measuredDemand !== undefined
     ? logNormalize(facts.measuredDemand, DEMAND_FLOOR, DEMAND_CEIL)
@@ -171,24 +90,24 @@ export function stationScore(facts: StationFacts): number {
   return Math.round(STATION_SCORE_MAX * clamp01(normalized))
 }
 
-/** True when the score came from published ridership rather than an estimate. */
+/** True when the score comes from published ridership. */
 export function isAnchored(facts: StationFacts): boolean {
   return facts.measuredDemand !== undefined
 }
 
-// ── I/O ─────────────────────────────────────────────────────────────────────
+// I/O
 
 interface Row { [k: string]: string | number | null }
 
 function d1(sql: string): Row[] {
   const args = ['wrangler', 'd1', 'execute', DB_NAME, LOCAL ? '--local' : '--remote', '--json', '--command', sql]
   const out = execFileSync('npx', args, { encoding: 'utf-8', maxBuffer: 64 * 1024 * 1024 })
-  // wrangler prints a JSON array of result objects; grab the first result set.
+  // Skip wrangler's preamble before the JSON.
   const json = JSON.parse(out.slice(out.indexOf('[')))
   return json[0]?.results ?? []
 }
 
-/** Every station that is the first or last stop of a path, branch, or reverse run. */
+/** Stations at either end of a path, branch or reverse run. */
 function collectTermini(): Set<string> {
   const termini = new Set<string>()
   const add = (operator: string, stops: { station: string }[]) => {
@@ -215,9 +134,7 @@ const median = (values: number[]): number => {
 function main() {
   const operatorList = RAIL_OPERATORS.map(operator => `'${operator}'`).join(', ')
 
-  // Peak departures per line: the MAX over stations, not each station's own
-  // count. A terminus is served in one direction only, so its own count halves
-  // and a station-local reading would rank every terminus last on its line.
+  // Take the peak over a line's stations, since a terminus counts one direction only.
   const peakRows = d1(`
     SELECT lineCode, MAX(cnt) AS peak FROM (
       SELECT lineCode, stationId, COUNT(*) AS cnt
@@ -228,12 +145,7 @@ function main() {
   const peakByLine = new Map<string, number>(peakRows.map(row => [String(row.lineCode), Number(row.peak)]))
 
   const stationRows = d1(`SELECT id, name, operator FROM stations WHERE operator IN (${operatorList}) ORDER BY id;`)
-  // Own departure count, for stations the line topology does not cover: the
-  // Commuter Line Merak stops (Merak, Cilegon, Krenceng, ...) are region CGK and
-  // searchable but carry no stationLines rows, so a line-based reading alone
-  // would score them 0 for want of a join rather than for want of service. They
-  // run 7-14 departures a day and still land near 0 — now because that is what
-  // the timetable says.
+  // For stations without stationLines rows, such as the Merak stops.
   const ownDepartureRows = d1(`
     SELECT sc.stationId, COUNT(*) AS cnt FROM schedules sc
     JOIN stations s ON s.id = sc.stationId
@@ -246,8 +158,7 @@ function main() {
     JOIN stations s ON s.id = sl.stationId
     WHERE s.operator IN (${operatorList}) GROUP BY sl.stationId, sl.lineCode;
   `)
-  // EXTERNAL rows point at operators we do not model (KCIC), so they are not
-  // interchange in the sense that matters to a rider using this app.
+  // Skip EXTERNAL rows; we don't model those operators.
   const transferRows = d1(`SELECT fromStationId, toStationId FROM transfers WHERE dataType = 'INTERNAL' AND toStationId IS NOT NULL;`)
   const hubRows = d1(`SELECT hubId, stationId FROM hubStations;`)
 
@@ -258,7 +169,7 @@ function main() {
     linesByStation.get(id)!.push(String(row.lineCode))
   }
 
-  // Transfers are made symmetric in buildGraph, so count both directions here.
+  // Count both directions; buildGraph makes transfers symmetric.
   const partnersByStation = new Map<string, Set<string>>()
   const link = (from: string, to: string) => {
     if (!partnersByStation.has(from)) partnersByStation.set(from, new Set())
@@ -304,9 +215,7 @@ function main() {
     })
   }
 
-  // A hub is as prominent as its most prominent member: HubRepository.getAll
-  // orders by this, and the search sheet already nudges non-station results
-  // down, so max keeps "Dukuh Atas" the hub just under its busiest station.
+  // Score a hub as its highest member.
   const hubScores = new Map<string, number>()
   for (const station of scored) {
     const hubId = hubIdByStation.get(station.id)
@@ -321,8 +230,7 @@ function main() {
     '-- Apply AFTER any TJ reseed, then bump API_VERSION in wrangler.toml.',
     ''
   ]
-  // Every rail station, including the zeros: the file is complete state, so a
-  // station dropping off the roster gets zeroed instead of keeping a stale score.
+  // Include zeros, so a dropped station doesn't keep a stale score.
   for (const station of scored) {
     const note = station.anchored ? ' -- measured' : ''
     lines.push(`UPDATE stations SET score = ${station.score}, updatedAt = CURRENT_TIMESTAMP WHERE id = '${station.id}';${note}`)
@@ -334,7 +242,7 @@ function main() {
   lines.push('')
   fs.writeFileSync(OUTPUT_SQL_PATH, lines.join('\n'), 'utf-8')
 
-  // ── summary ───────────────────────────────────────────────────────────────
+  /** summary */
   const anchoredCount = scored.filter(station => station.anchored).length
   console.log(`Wrote ${scored.length} station scores and ${hubScores.size} hub scores to ${OUTPUT_SQL_PATH}`)
   console.log(`  ${anchoredCount} measured, ${scored.length - anchoredCount} estimated\n`)

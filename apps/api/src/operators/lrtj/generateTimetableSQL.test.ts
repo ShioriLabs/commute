@@ -13,7 +13,7 @@ describe('parseTimetable', () => {
   })
 
   it('reads the first blank after the last time as a short working\'s terminus', () => {
-    // The evening shuttle stops at Equestrian on the sheet and turns at Velodrome.
+    // The evening shuttle turns at Velodrome.
     const { trips } = parseTimetable('MGI', `${HEADER}\n1112,1,19:15,19:20,19:22,19:24,19:26,-,-,-,-,-,-`)
     expect(trips[0]!.terminus).toBe('VEL')
     expect(trips[0]!.departures.map(d => d.station)).toEqual(['PGD', 'BVU', 'BVS', 'PUM', 'EQS'])

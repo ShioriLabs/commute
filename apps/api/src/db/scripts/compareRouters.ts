@@ -5,49 +5,12 @@ import { summarizeFares } from '../../utils/fare-summary'
 import { mergeInterlinedLegs } from '../../utils/interlining'
 import { HEADWAYS_S, STOP_HEADWAYS_S } from '../data/headways'
 
-/*
- * Diff the multi-criteria planner against findRoute on the real network.
- *
- * Not a test and not a production path — a throwaway harness for the one
- * question Phase 2 cannot answer from fixtures: does the new engine agree with
- * the old one where it should, and where it differs, is the difference
- * explainable?
- *
- * Traced 2026-08-02 against the 15 ODs below. Nine primaries match findRoute
- * exactly; the six that differ have THREE distinct causes, not the two this
- * comment originally claimed:
- *
- *   Wait model (3) — TJ-H00003P->TJ-H00061S, TJ-H00010P->TJ-H00069P,
- *     MRTJ-LBB->LRTJBDB-JTM. Each collapses back to findRoute's exact route
- *     when headways are removed, so waiting is what shifted the tradeoff.
- *
- *   State-space fix (2) — TJ-H00061S->TJ-H00003P and TJ-H00093P->TJ-H00069P.
- *     The planner's route is cheaper *by findRoute's own weighted metric*
- *     (17688 vs 17703; 14872 vs 16078). That is the documented `incomingLine`
- *     bug made concrete: findRoute charged a line-change penalty against a
- *     predecessor a later relaxation superseded, so it returned a route its own
- *     cost function scores as worse. Not a tie-break — the second case is 1206
- *     units.
- *
- *   Criteria tradeoff (1) — TJ-H00061S->KCI-AC. The planner's route is *worse*
- *     on the old metric (22822 vs 21173) because it spends 3.2km of extra
- *     distance to save a boarding. Neither engine is wrong; the multi-criteria
- *     model simply weighs that differently, which is the entire point of it.
- *
- * A difference that fits none of the three is a bug. To re-derive the split:
- * run plan() with `headwaysS: new Map(), defaultHeadwayS: 0` — anything that
- * then matches findRoute was the wait model — and score both leg lists with
- * findRoute's own distance + TRANSFER_PENALTY_M + LINE_CHANGE_PENALTY_M to
- * separate the remaining two.
- *
- * Also reports bag pressure, which fixtures cannot measure: the caps are an
- * approximation, and TJ's overlapping corridors are the shape that stresses them.
- *
- * Run: pnpm --filter api tsx ./src/db/scripts/compareRouters.ts
- */
+// Diff the planner against findRoute on the real network. Explain each difference by the wait
+// model, findRoute's `incomingLine` bug or a criteria tradeoff; anything else is a bug. Run `pnpm
+// --filter api tsx ./src/db/scripts/compareRouters.ts`.
 
 const OD_PAIRS: [string, string][] = [
-  // The golden set, exercising each known behaviour.
+  // One pair per known behaviour.
   ['KCI-SUD', 'MRTJ-LBB'],
   ['MRTJ-BNH', 'LRTJBDB-RAS'],
   ['KCI-AC', 'MRTJ-DKA'],
@@ -59,7 +22,7 @@ const OD_PAIRS: [string, string][] = [
   ['TJ-H00003P', 'TJ-H00061S'],
   ['TJ-H00061S', 'TJ-H00003P'],
   ['TJ-H00010P', 'TJ-H00069P'],
-  // Corridor-overlap shapes, where bags are most likely to blow up.
+  // Overlapping corridors, where bags grow most.
   ['TJ-H00093P', 'TJ-H00069P'],
   ['KCI-BOO', 'KCI-JAKK'],
   ['KCI-BKS', 'MRTJ-BLA'],
@@ -101,16 +64,7 @@ const tsun = loadGraph({
 
 console.log(`graph: ${tsun.stopCount} stops, ${edges.length} edges, ${transfers.length} transfers\n`)
 
-/*
- * The real fare pipeline, as the scorer.
- *
- * This is the interface the engine has never actually been run against: the
- * unit tests stub the hook, so nothing has yet proved that legs produced by the
- * planner survive mergeInterlinedLegs (which matches stationIds against
- * TOPOLOGY paths) and summarizeFares (which reads noTap and positional
- * neighbours). Order matters and mirrors routes/fares.ts: merge first, then
- * price.
- */
+/** Score with the real fare pipeline. Merge first, then price, as routes/fares.ts does. */
 const context = { paymentMethod: 'STORED_VALUE' as const, departureAt: new Date('2026-08-03T12:00:00+07:00') }
 let scorerCalls = 0
 let scorerFailures = 0
@@ -169,11 +123,7 @@ for (const [from, to] of OD_PAIRS) {
 console.log(`\nprimary route identical: ${identical} | differing: ${differing} | both unroutable: ${unroutable}`)
 console.log(`fare scorer: ${scorerCalls} calls, ${scorerFailures} threw`)
 
-/*
- * Cross-check: the fare the engine reports for its primary route must match
- * what the API's own pipeline computes for the same legs. A mismatch means the
- * hook is being handed something different from what fares.ts would build.
- */
+/** Check that the engine's fare matches the API's for the same legs. */
 let fareMismatches = 0
 for (const [from, to] of OD_PAIRS) {
   const [primary] = tsun.findRoutes(from, to, { scoreFare })

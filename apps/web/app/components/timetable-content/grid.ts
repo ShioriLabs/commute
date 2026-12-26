@@ -10,7 +10,7 @@ export interface DepartureRow {
   boundFor: string
   via: string | null
   minute: number
-  // Epoch ms on the service day, so a 00.13 train sorts after 23.xx.
+  /** On the service day, so 00.13 comes after 23.xx. */
   sortKey: number
 }
 
@@ -20,7 +20,7 @@ export interface DirectionGroup {
   lineCode: string
   lineName: string
   lineColor: `#${string}`
-  // Hand-written direction name (LINE_DIRECTIONS), else the API's last label.
+  /** From LINE_DIRECTIONS, else the API's last label. */
   name: string
   label: string[]
   platformCode: string | null
@@ -32,7 +32,7 @@ export interface HourBlock {
   rows: DepartureRow[]
 }
 
-// Midnight of the service day `now` belongs to (00.00–02.59 still counts as yesterday).
+/** Before 03.00 still counts as yesterday. */
 export function serviceDayMidnight(now: Date): Date {
   const day = new Date(now.getTime() - 3 * 3600_000)
   return new Date(day.getFullYear(), day.getMonth(), day.getDate())
@@ -49,7 +49,7 @@ export function buildGroups(
     const meta = resolveLine(line.line)
     const lineCode = codeOfLineKey(line.line)
     const directions = lineDirectionsAt(line.line, stationCode)
-    // Over the whole line: a short-turn's midday gap can outlast its night.
+    /** Over the whole line; a short-turn's midday gap can be longer than its night. */
     const start = serviceStartMinute(line.timetable.flatMap(g => g.destinations.flatMap(d => d.schedules.map(s => s[1])))) ?? 3 * 60
     const timeOf = (minute: number) => new Date(serviceDay.getFullYear(), serviceDay.getMonth(), serviceDay.getDate(), 0, start + servicePosition(minute, start)).getTime()
     for (const group of line.timetable) {
@@ -83,7 +83,7 @@ export function buildGroups(
   return disambiguate(groups)
 }
 
-// The via most of a group's departures carry, if any.
+/** The most common via. */
 function dominantVia(rows: DepartureRow[]): string | null {
   const counts = new Map<string, number>()
   for (const row of rows) if (row.via) counts.set(row.via, (counts.get(row.via) ?? 0) + 1)
@@ -92,7 +92,7 @@ function dominantVia(rows: DepartureRow[]): string | null {
   return best
 }
 
-// Two tabs of one line under one curated name (the stick's "Kampung Bandan" both ways round the loop) get their via.
+/** Add the via when two tabs share a name, as on the loop. */
 function disambiguate(groups: DirectionGroup[]): DirectionGroup[] {
   const seen = new Map<string, number>()
   for (const g of groups) seen.set(`${g.lineKey}|${g.name}`, (seen.get(`${g.lineKey}|${g.name}`) ?? 0) + 1)
@@ -107,7 +107,7 @@ export function hourOfMinute(minute: number): number {
   return Math.floor((((minute % 1440) + 1440) % 1440) / 60)
 }
 
-// Rows must already be in service order (sortKey).
+/** Rows must be in service order. */
 export function hourBlocks(rows: DepartureRow[]): HourBlock[] {
   const blocks: HourBlock[] = []
   for (const row of rows) {
@@ -124,9 +124,9 @@ export interface DestinationMarks {
   marks: Map<string, string>
 }
 
-// The destination the heading names goes unmarked, else the most frequent; the rest get a short letter mark.
+/** Leave the heading's destination unmarked, else the most common. The rest get a letter. */
 export function destinationMarks(rows: DepartureRow[], directionName = ''): DestinationMarks {
-  // A " via X" suffix names a waypoint, not a destination.
+  // " via X" is not a destination.
   const named = new Set(directionName.split(' via ')[0].split(/, | & /))
   const counts = new Map<string, number>()
   for (const row of rows) counts.set(row.boundFor, (counts.get(row.boundFor) ?? 0) + 1)

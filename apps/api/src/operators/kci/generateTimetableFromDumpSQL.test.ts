@@ -3,7 +3,7 @@ import { buildTimetableSQL, convertDump, type KCIDump } from 'operators/kci/gene
 import { toTimetableRows } from 'operators/kci/sync'
 import { fromFeedStationCode, toFeedStationCode } from 'operators/kci/formatters'
 
-// Shaped like a live /api/krl/schedules body, trimmed to the fields read.
+/** Shaped like /api/krl/schedules, trimmed. */
 const departure = (trainId: string, dest = 'CIKARANG', time = '05:00:00') => ({
   train_id: trainId,
   ka_name: 'COMMUTER LINE CIKARANG',
@@ -51,7 +51,7 @@ describe('convertDump', () => {
     expect(boards[0]!.stationCode).toBe('TTI')
   })
 
-  // Neither may wipe the board the station already has.
+  // Neither may wipe the existing board.
   it('reports failed and empty responses instead of converting them', () => {
     const { boards, failed, empty } = convertDump(dump({
       CUK: ok(departure('1001')),
@@ -72,7 +72,7 @@ describe('convertDump', () => {
     expect(outsideRegion).toEqual(['YK'])
   })
 
-  // The list can still carry the old code after the schedules API has moved on.
+  // The list can still use the old code.
   it('finds a renamed station\'s region under our code', () => {
     const { boards } = convertDump({
       ...dump({ GRG: ok(departure('1001')) }),
@@ -86,7 +86,7 @@ describe('convertDump', () => {
     const lineOf = (boards: ReturnType<typeof convertDump>['boards'], trainId: string) =>
       boards.flatMap(board => board.rows).filter(row => row.tripNumber === trainId).map(row => row.lineCode)
 
-    // 1727E on the 2026-10-06 dump: an R set running the Sudirman corridor.
+    // 1727E on the 2026-10-06 dump.
     it('moves a trip onto the one line all its stops lie on', () => {
       const { boards, relabelled } = convertDump(dump({
         MRI: ok(rangkas('1727E', 'ANGKE')),
@@ -106,7 +106,7 @@ describe('convertDump', () => {
       expect(relabelled).toEqual([])
     })
 
-    // MRI and SUDB are on both C and the airport line, so there is nothing to choose between.
+    // MRI and SUDB are on both lines, so nothing decides.
     it('keeps the feed\'s label when no single other line fits', () => {
       const tangerang = { ...departure('9001', 'DURI'), ka_name: 'COMMUTER LINE TANGERANG' }
       const { boards, relabelled } = convertDump(dump({ MRI: ok(tangerang), SUDB: ok(tangerang) }))
@@ -128,7 +128,7 @@ describe('buildTimetableSQL', () => {
     rows: toTimetableRows('MRI', ok(...Array.from({ length: count }, (_, i) => departure(String(1000 + i)))))!
   })
 
-  // generateBasoettaTimetableSQL owns line A at these stations; this dump never carries it.
+  // generateBasoettaTimetableSQL owns line A here.
   it('spares line A when clearing the board', () => {
     expect(buildTimetableSQL([board(1)], 'now')).toContain(
       'DELETE FROM schedules WHERE stationId = \'KCI-MRI\' AND dayMask = 7 AND lineCode <> \'A\';'

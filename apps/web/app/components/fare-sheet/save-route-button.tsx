@@ -6,21 +6,15 @@ import { isRouteSaved, toggleSavedRoute } from 'utils/saved-stations'
 interface Props {
   fromId: string | null | undefined
   toId: string | null | undefined
-  // Replaces the default round icon-button styling, for hosts with their own.
+  /** Replaces the default button style. */
   className?: string
-  // Shows the text beside the pin.
+  /** Show the text too. */
   labelled?: boolean
 }
 
-/*
- * Pin the current pair to home, where it shows as its next few boardings.
- *
- * Sits beside FareShareButton on every fare surface and follows its rule:
- * nothing until both ends are set. Directional on purpose, so after a swap the
- * pin reads unsaved until the return trip is pinned too.
- *
- * Read in an effect rather than during render because the pair changes under
- * the button (picks, swaps, map taps) and storage is not reactive.
+/**
+ * Pin the pair to home. One direction only, so a swap is a separate pin. Reads storage in an
+ * effect, since the pair can change.
  */
 export default function SaveRouteButton({ fromId, toId, className, labelled = false }: Props) {
   const [saved, setSaved] = useState(false)
@@ -29,7 +23,7 @@ export default function SaveRouteButton({ fromId, toId, className, labelled = fa
     setSaved(!!fromId && !!toId && fromId !== toId && isRouteSaved(fromId, toId))
   }, [fromId, toId])
 
-  // Lite has no home for a pin to show on.
+  // Lite has no home page.
   if (IS_LITE || !fromId || !toId || fromId === toId) return null
 
   return (

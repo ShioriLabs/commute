@@ -1,18 +1,7 @@
-/*
- * Observed TransJakarta run times, compact, for the trip planner's estimates.
- *
- * GENERATED — do not edit by hand; re-run `pnpm --filter api fit:tj-runtimes`.
- * The same vouched cells as runtimes.observed.ts (see there and
- * docs/tj-observed-timings.md), laid out by position: read through
- * utils/observedRuntimes.ts, never directly.
- *
- * TJ_RUNTIMES[`${line}@${dir}`]: `stops` in travel order, `metres[i]` for hop
- * i (stops[i] -> stops[i + 1], 0 = unknown), and per day type (WD; WE = Sat,
- * Sun, holidays) one bucket per TJ_RUNTIME_BLOCKS entry, null when the block
- * has no cell at all. In a bucket `s[i]` / `p75[i]` are hop i's median and
- * p75 seconds, passing to passing (ride plus dwell), 0 where there is no cell;
- * `bias` is the full-trip median over the sum of the interior hop medians
- * (1 to 1.15), the correction for summing right-skewed medians.
+/**
+ * Observed TransJakarta run times, compact, for the trip planner. GENERATED, re-run `pnpm --filter
+ * api fit:tj-runtimes`. Read through utils/observedRuntimes.ts, never directly. See
+ * docs/tj-observed-timings.md.
  */
 
 export const TJ_RUNTIME_BLOCKS = ['00-05', '05-07', '07-10', '10-16', '16-20', '20-24'] as const

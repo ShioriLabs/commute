@@ -2,8 +2,7 @@ import { XIcon } from '@phosphor-icons/react'
 import { CloseButton, DialogTitle } from '@headlessui/react'
 import SearchContent from './search-content'
 
-// Dialog-bound header elements live here; everything else is shared with the
-// standalone /search route via SearchContent.
+/** Only what needs the Dialog. The rest is in SearchContent. */
 export default function SearchSheet() {
   return (
     <SearchContent

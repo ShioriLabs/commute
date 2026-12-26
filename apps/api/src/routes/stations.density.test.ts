@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-/*
- * Same D1 stand-in as stations.headway.test.ts: a chainable no-op query builder
- * whose terminal methods return a queued fixture row.
- */
+/** Mock D1 as in stations.headway.test.ts. */
 const terminalResults: unknown[] = []
 
 function makeBuilder(): unknown {
@@ -31,13 +28,8 @@ vi.mock('db/data/density', () => ({
 const app = (await import('app')).default
 type Bindings = import('app').Bindings
 
-/*
- * `/stations/:operator/:code/density`.
- *
- * The arithmetic lives in the generator and is pinned by the calibration test.
- * What matters here is the contract a client reads: 24 hours, each a min~max
- * range on 0-3 or null, and null never standing in for an error or for Lengang.
- */
+// Pin the contract: 24 hours, each a min~max of 0-3 or null. The numbers are tested in
+// density.calibration.test.ts.
 
 const ORIGIN = 'https://api.commute.shiorilabs.id'
 const ctx = () => ({ waitUntil: () => undefined, passThroughOnException: () => undefined })

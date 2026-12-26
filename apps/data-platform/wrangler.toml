@@ -1,28 +1,14 @@
 name = "commute-data-platform"
 compatibility_date = "2025-06-11"
-# `pnpm start` previews the built site under wrangler. Dev ports are fixed per
-# app; see docs/dev-ports.md before changing one.
+# For `pnpm start`. Fixed; see docs/dev-ports.md.
 dev.port = 3003
 dev.inspector_port = 9233
 
 [assets]
 directory = "./dist"
 
-# Stated rather than inherited.
-#
-# The build emits a flat pair — index.html and docs.html — and three links on
-# the homepage point at `/docs`. That only resolves because asset serving maps a
-# clean path to its .html file, which is the default but was never written down
-# here; a default that three links depend on should be in the config, not in
-# someone's memory of the docs.
-#
-# auto-trailing-slash: /docs and /docs/ both serve docs.html, and / serves
-# index.html. drop-trailing-slash would 404 the trailing-slash form, which is
-# exactly the URL a browser produces when someone types the host and a path.
+# The default, but /docs depends on it: it serves docs.html, with or without the slash.
 html_handling = "auto-trailing-slash"
 
-# A miss should look like a miss. This is NOT a single-page app (that is
-# apps/web, which sets single-page-application because its router owns every
-# path) — here an unknown path really is unknown, and rewriting it to index.html
-# would answer a typo with a marketing page and a 200.
+# Not a single-page app, so an unknown path is a 404.
 not_found_handling = "none"

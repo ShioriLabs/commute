@@ -1,23 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { findTopology } from 'utils/topology'
 
-/*
- * Poster-truth spec for the TransJakarta BRT corridors, transcribed from the
- * official transjakarta.co.id route diagrams (see refresh-images/k*.md).
- *
- * This test is the SPEC for what TJ_TOPOLOGY (db/data/topology.tj.ts) should
- * become. It is expected to be RED against the current GTFS-derived topology
- * and to go GREEN once the topology is regenerated/corrected to match the
- * posters (loops, one-way splits, day/night west loop, Manggarai Temporer).
- *
- * Each corridor block is `name,code,stop` lines where stop is:
- *   ·  served both directions
- *   ↑  served toward the TOP terminus only (first line of the block)
- *   ↓  served toward the BOTTOM terminus only (last line of the block)
- * `code` may be a directional-platform pair `A/B` (one halte, one code per Arah)
- * or a `B…` code (Manggarai Temporer, dropped by the current generator).
- *
- * Not covered: L7 is absent from the GTFS feed, and 10D was retired out of it.
+/**
+ * The BRT corridors as the official diagrams draw them, one `name,code,stop` per line. `·` is
+ * served both ways, `↑` towards the first line only, `↓` towards the last only. `A/B` is one halte
+ * with a code per direction. See refresh-images/k*.md.
  */
 const CORRIDORS: Record<string, string> = {
   '1': `
@@ -649,7 +636,7 @@ Flyover Kuningan,H00118P,·
 type Dir = '·' | '↑' | '↓'
 interface SpecStop { codes: string[], dir: Dir }
 
-// Parse a `name,code,stop` block into ordered stops. `code` may be `A/B`.
+/** Parse a block into ordered stops. */
 function parseStops(block: string): SpecStop[] {
   return block
     .split('\n')
@@ -663,9 +650,7 @@ function parseStops(block: string): SpecStop[] {
     })
 }
 
-// Map every directional-platform pair code to a single representative
-// (`codes[0]`), so a halte served via a different `…S` platform per direction
-// (and the Manggarai `B…` pair) collapses to one identity for comparison.
+/** Map a halte's per-direction codes to its first one. */
 function buildCanon(all: Record<string, SpecStop[]>): (code: string) => string {
   const rep = new Map<string, string>()
   for (const stops of Object.values(all)) {
@@ -676,18 +661,17 @@ function buildCanon(all: Record<string, SpecStop[]>): (code: string) => string {
   return (code: string) => rep.get(code) ?? code
 }
 
-// Direction toward the BOTTOM terminus: stops served both-ways or ↓, in order.
+/** Stops towards the bottom, in order. */
 function downSeq(stops: SpecStop[], canon: (c: string) => string): string[] {
   return stops.filter(s => s.dir === '·' || s.dir === '↓').map(s => canon(s.codes[0]!))
 }
 
-// Direction toward the TOP terminus: stops served both-ways or ↑, reversed.
+/** Stops towards the top, reversed. */
 function upSeq(stops: SpecStop[], canon: (c: string) => string): string[] {
   return stops.filter(s => s.dir === '·' || s.dir === '↑').map(s => canon(s.codes[0]!)).reverse()
 }
 
-// A corridor is asymmetric when any stop is one-way OR any halte has a
-// per-direction platform pair (the reverse direction uses different codes).
+/** True with a one-way stop or a per-direction pair. */
 function isAsymmetric(stops: SpecStop[]): boolean {
   return stops.some(s => s.dir !== '·' || s.codes.length > 1)
 }
@@ -719,9 +703,7 @@ describe('derivation helpers', () => {
   })
 })
 
-// Corridor 13's west end is a day/night loop (CBD Ciledug served 05–22h, Puri Beta 2 served
-// 22–05h) that the ·/↑/↓ vocabulary can't express. It keeps its bespoke day/night HAND_OVERRIDE
-// in generateTJTopology.ts and is exempt from this ordered-per-direction spec.
+/** Corridor 13's day/night loop doesn't fit this notation. See generateTJTopology.ts. */
 const EXEMPT = new Set(['13'])
 
 describe('TJ_TOPOLOGY matches the poster spec', () => {
@@ -737,13 +719,12 @@ describe('TJ_TOPOLOGY matches the poster spec', () => {
 
     if (isAsymmetric(stops)) {
       expect(revC, `corridor ${code} should have a pathReverse (asymmetric corridor)`).not.toBeNull()
-      // path direction is not fixed to top/bottom by the generator, so accept
-      // either assignment of {path, pathReverse} to {DOWN, UP}.
+      // Accept either direction as `path`.
       const actual = [pathC.join(' > '), revC!.join(' > ')].sort()
       const expected = [DOWN.join(' > '), UP.join(' > ')].sort()
       expect(actual).toEqual(expected)
     } else {
-      // symmetric: path is DOWN in either orientation; pathReverse (if any) mirrors it.
+      // Symmetric: accept `path` either way round.
       const candidates = [DOWN.join(' > '), [...DOWN].reverse().join(' > ')]
       expect(candidates).toContain(pathC.join(' > '))
       if (revC) expect(revC.join(' > ')).toBe([...pathC].reverse().join(' > '))

@@ -1,21 +1,9 @@
 """
-Road geometry for the bake (scripts/build-jp-roads.mjs), from raw OSM.
+Export every road the bake (scripts/build-jp-roads.mjs) draws, from raw OSM to SQLite.
 
-Protomaps encodes each z15 tile on its own (its own 4096 grid, its own
-simplification), so the same road lands a few tenths of a metre apart in
-neighbouring tiles and the baked surface jogged sideways at every tile edge.
-Baked from these ways instead, every tile cuts the same road from the same
-unquantised line.
-
-Every way the bake can draw (roads, ramps, busways, sidewalks, pedestrian
-streets, footbridges and steps) is read with the properties it uses, named as Protomaps names them
-(kind_detail, is_link, oneway, is_bridge, is_tunnel, access, name, plus
-lanes/width and the service subtype, which Protomaps drops). Ways meeting end
-to end with the same properties (lanes and width aside) are joined into one
-road, at junctions too when they are the only two alike there, as Protomaps
-joins them, so a lane change mid-road is a taper inside one
-road rather than a step between two. Written to SQLite: each road once, and
-the z15 tiles each one touches.
+Never bake from Protomaps' tiles; their roads don't line up across tile edges. Properties have
+Protomaps' names, plus lanes, width and the service subtype. Ways that meet with the same
+properties are joined, lanes and width aside.
 
 Needs pyosmium (pip install --target <dir> osmium; run with PYTHONPATH=<dir>).
 
@@ -57,12 +45,10 @@ def props_of(tags):
     elif highway == 'pedestrian' and tags.get('area') != 'yes':
         kind = 'pedestrian'
     elif highway in ('footway', 'path', 'cycleway', 'corridor') and (tags.get('bridge', 'no') not in NO or JPO_NAME.match(tags.get('name', ''))):
-        # A JPO's deck or a halte skywalk (light and dark's footbridges). A
-        # way named JPO is one whatever its tags: JPO Kalibaru's span over
-        # Jalan Bakti is mapped as a plain crossing, no bridge tag.
+        # A JPO's deck or a skywalk. One named JPO counts even without a bridge tag.
         kind = 'footbridge'
     elif highway == 'steps':
-        # A JPO's stairs: OSM tags the flights steps, not bridge.
+        # A JPO's stairs.
         kind = 'steps'
     else:
         return None
@@ -124,9 +110,7 @@ def main(src, out):
     used = [False] * len(ways)
     chains = []
 
-    # At any node, the two ways with the same properties join, however many
-    # other roads meet there: mappers split ways at junctions, and a road
-    # that ends at every junction lost its stems' square ends (Latuharhari).
+    # Join the two alike, whatever else meets there; mappers split ways at junctions.
     def partner(node, i):
         same = [j for j in ends[node] if j != i and key[j] == key[i]]
         if len(same) != 1 or used[same[0]]:

@@ -7,35 +7,17 @@ import { type CollectConfig, collectConfig } from './config.ts'
 import { hourFileName } from './days.ts'
 import { createFrameParser, decodeEvent, toTuples } from './sse.ts'
 
-/*
- * Long-running collector for the relay's TJ feed.
- *
- * Output: WARD_DATA_DIR/snap-YYYYMMDD-HH.ndjson.gz (WIB hours), one gzip
- * member per line so appends are crash-safe (a kill loses at most the in-flight
- * line) and files stay readable with plain `zcat`. Lines:
- *   {"k":"start","t":ms,"feed":url}                   process started
- *   {"k":"s","t":recvMs,"v":[VehicleTuple, ...]}      one relay snapshot
- *   {"k":"gap","from":ms,"to":ms,"why":"..."}         no snapshot for > gapMs
- *
- * The relay closes every stream after one or two snapshots (HTTP/1.1 and
- * HTTP/2), so closing after data is normal: reconnect immediately without
- * logging an outage. `gap` records track elapsed time without a snapshot,
- * regardless of reconnect count.
- *
- * Stale positions from the relay (proxies dropping TJ messages) are checked
- * at analysis time by counting vehicles whose last_update_at moved; see
- * analyzeObservedHeadways.ts in apps/api.
- */
+// Collect the relay's TJ feed into snap-YYYYMMDD-HH.ndjson.gz, one gzip member per line. The relay
+// closes each stream after a snapshot or two, so reconnect without logging an outage.
 
 const DEFAULT_TICK_MS = 5_000
-/** A tick arriving this late means the machine was suspended. */
+/** Treat a tick this late as a suspend. */
 const SLEEP_JUMP_MS = 20_000
 const BACKOFF_START_MS = 1_000
-/** Was 60s in the spike; a Wi-Fi drop then lost up to a minute after it recovered. */
 const BACKOFF_CAP_MS = 15_000
-/** Reconnect delay after a stream that delivered data (the normal per-snapshot close). */
+/** Reconnect delay after a stream that delivered data. */
 const RECONNECT_AFTER_DATA_MS = 250
-/** One log line per this many snapshots (~1h at the relay's 30s cadence). */
+/** Log once per this many snapshots (about an hour). */
 const SNAPSHOT_LOG_EVERY = 120
 
 export interface CollectorDeps {
@@ -44,7 +26,7 @@ export interface CollectorDeps {
 }
 
 export interface Collector {
-  /** Stops reconnecting, aborts the open stream, resolves when the loop has exited. */
+  /** Stop reconnecting, abort the stream and wait for the loop to exit. */
   stop(): Promise<void>
 }
 
@@ -66,7 +48,7 @@ export function startCollector(config: CollectConfig, deps: CollectorDeps = defa
   let backoff = BACKOFF_START_MS
   let lastEventAt = now()
   let lastTick = now()
-  // Last moment a snapshot arrived; a later snapshot past gapMs closes a gap from here.
+  // When the last snapshot arrived.
   let lastGoodAt: number | null = null
   let outageWhy: string | null = null
   let lastRaw: string | null = null
@@ -74,7 +56,7 @@ export function startCollector(config: CollectConfig, deps: CollectorDeps = defa
   let snapshots = 0
 
   const kick = (why: string) => {
-    // Log once per outage instead of on every 5s tick.
+    // Log once per outage.
     if (!outageWhy) {
       outageWhy = why
       log(`reconnecting: ${why}`)
@@ -90,8 +72,7 @@ export function startCollector(config: CollectConfig, deps: CollectorDeps = defa
       return
     }
     gotData = true
-    // The relay replays its last broadcast to every new client; after our
-    // per-snapshot reconnect that is a byte-identical copy of what we have.
+    // Skip the relay's replay of its last broadcast.
     if (event.raw === lastRaw) return
     lastRaw = event.raw
 
@@ -111,7 +92,7 @@ export function startCollector(config: CollectConfig, deps: CollectorDeps = defa
 
   const tick = setInterval(() => {
     const t = now()
-    // After a suspend, timers fire late; detect the gap before the dead TCP socket errors.
+    // Detect a suspend before the dead socket errors.
     if (t - lastTick > SLEEP_JUMP_MS) kick(`clock jump ${Math.round((t - lastTick) / 1000)}s (sleep/suspend?)`)
     else if (t - lastEventAt > config.idleMs) kick(`idle ${Math.round((t - lastEventAt) / 1000)}s`)
     lastTick = t
@@ -141,7 +122,7 @@ export function startCollector(config: CollectConfig, deps: CollectorDeps = defa
     throw new Error('stream ended')
   }
 
-  // Interruptible, so stop() doesn't wait out a 15s backoff.
+  /** Interruptible, so stop() doesn't wait out a backoff. */
   let wake: (() => void) | null = null
   const sleep = (ms: number) => new Promise<void>((resolve) => {
     const timer = setTimeout(resolve, ms)

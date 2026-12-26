@@ -21,24 +21,10 @@ import {
   type WindowDay
 } from './observedHeadways/runtimes'
 
-/*
- * Fit observed TJ run times and service windows from ward's snapshots
- * (docs/tj-observed-timings.md) and write db/data/runtimes.observed.ts.
- *
- *   pnpm --filter api fit:tj-runtimes --dir <archive dir> [--cache <dir>] [--days N]
- *     [--out <file>] [--planner-out <file>] [--no-write]
- *
- * Days are reduced once and cached (observedHeadways/dayTrips.ts, shared with
- * analyze:tj-trips). The backtest holds out each day in turn and scores every
- * (day type, block, basis) stratum against one constant speed per line; strata
- * that don't beat it are left out of the output. Service windows are printed
- * next to service-hours.ts but never written into it: merging them is a
- * reviewed, separate step.
- *
- * It writes two files from the same fit: runtimes.observed.ts (everything, for
- * analysis; nothing at runtime imports it) and runtimes.planner.ts (the compact
- * slice the planner's estimates read through utils/observedRuntimes.ts).
- */
+// Fit observed TJ run times and service windows into runtimes.observed.ts and runtimes.planner.ts.
+// Run `pnpm --filter api fit:tj-runtimes --dir <archive dir> [--cache <dir>] [--days N] [--out
+// <file>] [--planner-out <file>] [--no-write]`. Merge service windows by hand. See
+// docs/tj-observed-timings.md.
 
 const OUT_PATH = `${__dirname}/../data/runtimes.observed.ts`
 const PLANNER_OUT_PATH = `${__dirname}/../data/runtimes.planner.ts`
@@ -68,7 +54,7 @@ async function main() {
   for (const d of days) dayCounts[d.serviceDay]++
   console.log(`${days.length} days, ${days[0]!.day}..${days.at(-1)!.day}: WD ${dayCounts.WD}, SAT ${dayCounts.SAT}, SUN ${dayCounts.SUN}`)
 
-  // ── backtest ──
+  // backtest
   const { strata, trips } = backtest(days, geometry)
   const allow = vouchedStrata(strata)
   console.log(`\nHop backtest, leave one day out: median |log err|, model vs one speed per line (ships with >= ${MIN_STRATUM_BUCKETS} buckets and a win)`)
@@ -84,7 +70,7 @@ async function main() {
     console.log(`  ${t.dt}  ${blockLabel(t.block)} ${String(t.buckets).padStart(8)}   ${fmt(t.model)}  ${fmt(t.biased)}  ${fmt(t.baseline)}  ${verdict}`)
   }
 
-  // ── final fit ──
+  // final fit
   const fit = fitRuntimes(poolTrips(days), geometry, allow)
   const biasAllowed = vouchedBias(trips)
   const bias = tripBias(fit, geometry, biasAllowed)
@@ -112,7 +98,7 @@ async function main() {
     console.log(`  ${ld.padEnd(7)} ${hops.map(i => `${i}: ${stops[i]} > ${stops[i + 1]}`).join(', ')}`)
   }
 
-  // ── service windows vs service-hours.ts ──
+  // service windows vs service-hours.ts
   console.log('\nService windows (first/last stop-1 passing) vs service-hours.ts, where they differ by more than 30 min:')
   for (const [ld, byDay] of [...windows].sort((a, b) => naturalCompare(a[0], b[0]))) {
     const line = ld.replace(/@[FR]$/, '')

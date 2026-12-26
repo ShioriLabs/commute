@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# The Protomaps basemap sprites (POI and shield icons), light and dark, at 1x
-# and 2x. Pinned to a basemaps-assets commit; the v4 sprites match the v4
-# basemap schema the extract is built with.
+# Download the Protomaps sprites, light and dark, at 1x and 2x. Pinned to v4, like the extract.
 #
 #   pnpm --filter @commute/shirase fetch:sprites
 #

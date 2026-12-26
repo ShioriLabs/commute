@@ -1,7 +1,4 @@
-// Builds the twgl ProgramInfos for each draw pass plus the shared unit-quad
-// (billboard corners). Following the house pattern in apps/web's
-// map-renderer-webgl.ts: one ProgramInfo per pass, and per-pass VertexArrayInfo
-// built in instanced.ts to avoid attribute-state bleed between passes.
+/** One ProgramInfo per pass, and the shared quad. */
 import * as twgl from 'twgl.js'
 import {
   FIELD_VS,

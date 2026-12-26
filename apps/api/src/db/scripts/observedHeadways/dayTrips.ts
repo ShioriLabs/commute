@@ -7,19 +7,10 @@ import { type HealthGate, healthySecondsByHour, intervals, wibHour } from './hea
 import { dayFiles, lines, type SnapshotRecord } from './snapshots'
 import { hops, splitTrips } from './trips'
 
-/*
- * One WIB day of reconstructed TJ trips, reduced to what the run-time fit and
- * the measurement report read (docs/tj-observed-timings.md). Cached per day for
- * the same reason as aggregate.ts: re-reading the snapshots takes minutes.
- *
- * Both terminus hops are structurally unusable. The last one is never seen: at
- * the terminus `next_stops` jumps to the other direction instead of moving on.
- * The first one carries the layover, because a bus standing at the origin
- * already shows the origin as its next stop. So trips are timed from stop 1 to
- * the second-to-last stop, and service window edges are read at stop 1.
- */
+// One day of TJ trips, for the run-time fit. Cached. Time trips from stop 1 to the second-to-last:
+// the first hop has the layover, the last is never seen. See docs/tj-observed-timings.md.
 
-/** WIB hour blocks [from, to). Hours are too thin at the weekday peaks; blocks pool them. */
+/** WIB hour blocks [from, to). Single hours are too thin. */
 export const RUNTIME_BLOCKS = [[0, 5], [5, 7], [7, 10], [10, 16], [16, 20], [20, 24]] as const
 
 export const blockOf = (t: number) => {
@@ -30,31 +21,24 @@ export const blockOf = (t: number) => {
 export const blockLabel = (b: number) =>
   `${String(RUNTIME_BLOCKS[b]![0]).padStart(2, '0')}-${String(RUNTIME_BLOCKS[b]![1]).padStart(2, '0')}`
 
-/**
- * A first bus counts only if the collector was mostly healthy this long before
- * it, and a last bus likewise after it: otherwise an earlier or later bus could
- * have gone unseen.
- */
+/** Trust a first or last bus only if the collector was healthy this long around it. */
 export const EDGE_WINDOW_MS = 30 * 60_000
 export const EDGE_MIN_HEALTHY_SHARE = 0.5
 
 export const TRIPS_SCHEMA = 2
 
-/** WIB hours [from, to) in which a stop-1 passing marks night service. */
+/** WIB hours [from, to) that mark night service. */
 export const NIGHT_HOURS = [1, 4] as const
 
-/** First and last stop-1 passing of a day, ms, each with whether it can be trusted. */
+/** First and last stop-1 passing of a day, ms, and whether to trust them. */
 export interface Edge {
   first: number
   last: number
   firstOk: boolean
   lastOk: boolean
-  /** Stop-1 passings that day: a handful is a stray bus, not service. */
+  /** Stop-1 passings that day. */
   count: number
-  /**
-   * A bus passed stop 1 during NIGHT_HOURS. A WIB-day archive cuts a 24-hour
-   * line at midnight, so its first and last passings say nothing; this does.
-   */
+  /** A bus ran during NIGHT_HOURS, so the day's first and last mean nothing. */
   night: boolean
 }
 
@@ -65,16 +49,16 @@ export interface DayTrips {
   dayType: DayType
   serviceDay: 'WD' | 'SAT' | 'SUN'
   snaps: number
-  /** Healthy seconds per RUNTIME_BLOCKS entry. */
+  /** Healthy seconds per block. */
   healthySecByBlock: number[]
   transitions: TransitionStats
-  /** `${line}@${dir}` -> [trips, full trips]. */
+  /** `${line}@${dir}` to [trips, full trips]. */
   tripCounts: Record<string, [number, number]>
-  /** `${line}@${dir}|${hop index}|${block}` -> hop seconds, directly observed and in healthy time. */
+  /** `${line}@${dir}|${hop}|${block}` to hop seconds, seen in healthy time. */
   hops: Record<string, number[]>
-  /** `${line}@${dir}|${block of the stop-1 passing}` -> stop 1 to second-to-last stop, seconds. */
+  /** `${line}@${dir}|${block}` to stop 1 to second-to-last stop, seconds. */
   trips: Record<string, number[]>
-  /** `${line}@${dir}` -> first and last stop-1 passing. */
+  /** `${line}@${dir}` to first and last stop-1 passing. */
   edges: Record<string, Edge>
 }
 
@@ -82,7 +66,7 @@ const push = (record: Record<string, number[]>, key: string, value: number) => {
   (record[key] ??= []).push(value)
 }
 
-/** Reduce an already-folded day. Split from the file reading so it is testable on its own. */
+/** Reduce a folded day. Split from file reading, for tests. */
 export function collectDayTrips(day: string, collector: SnapshotCollector, order: StopOrder): DayTrips {
   const out: DayTrips = {
     schema: TRIPS_SCHEMA,
@@ -103,7 +87,7 @@ export function collectDayTrips(day: string, collector: SnapshotCollector, order
   const byHour = healthySecondsByHour(collector.t0, collector.t1, unhealthy.merged)
   out.healthySecByBlock = RUNTIME_BLOCKS.map(([a, b]) => byHour.slice(a, b).reduce((x, y) => x + y, 0))
 
-  // Share of [from, to] the collector was running and healthy.
+  /** Share of [from, to] the collector was healthy. */
   const healthyShare = (from: number, to: number) => {
     const a = Math.max(from, collector.t0), b = Math.min(to, collector.t1)
     if (b <= a) return 0
@@ -163,10 +147,7 @@ export async function aggregateDayTrips(
   return collectDayTrips(day, collector, order)
 }
 
-/**
- * Every day in `dir`, oldest first, from the cache where the archive, the stop
- * order, the gate and the schema are unchanged (see `aggregationFingerprint`).
- */
+/** Every day in `dir`, oldest first, cached while `aggregationFingerprint` matches. */
 export async function loadDayTrips(
   dir: string,
   cacheDir: string,
@@ -189,7 +170,7 @@ export async function loadDayTrips(
         && cached.fingerprint === fingerprint
         && JSON.stringify(cached.source) === JSON.stringify(source)
       if (same) {
-        // Recomputed, not trusted: a holiday added since must move the day.
+        // Recompute, in case a holiday was added.
         out.push({ ...cached.trips, dayType: dayTypeOf(day), serviceDay: serviceDayOf(day) })
         continue
       }

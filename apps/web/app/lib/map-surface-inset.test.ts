@@ -1,15 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { surfaceInset, type SurfaceInsetInput } from './map-surface-inset'
 
-/*
- * The inset decides where a fitted route lands. Getting it wrong is quiet — the
- * route still draws, just partly underneath the sheet or behind the desktop pane
- * — which is exactly why it lives in a pure function with tests rather than
- * inline in the rAF tick.
- */
+// A mistake here hides part of the route, without an error.
 
-// Mirrors the real constants: SIDE_PANE_OCCUPIED_PX, PEEK_FRACTION, and the
-// map's CHIP_CLEARANCE_PX.
+/** Same as SIDE_PANE_OCCUPIED_PX, PEEK_FRACTION and CHIP_CLEARANCE_PX. */
 const base: SurfaceInsetInput = {
   isDesktop: false,
   surfaceOpen: false,
@@ -27,9 +21,7 @@ describe('surfaceInset', () => {
   })
 
   it('takes nothing on desktop with no surface open and no route drawn', () => {
-    // The rail's pill sits in this column too, but with no pair it is one
-    // control with the map legible underneath it — not a reason to give up the
-    // band. A pair is what turns the column into one; see below.
+    // A lone pill isn't worth it.
     expect(surfaceInset({ ...base, isDesktop: true, surfaceOpen: false, hasPair: false }))
       .toEqual({ left: 0, top: 0, bottom: 0 })
   })
@@ -39,39 +31,31 @@ describe('surfaceInset', () => {
   })
 
   it('reserves the rail column off the top while no route is drawn', () => {
-    // A fitted route centred in the whole viewport puts its northern leg under
-    // the card; the column's own height is what moves it clear. This is the
-    // half-filled form — one endpoint chosen, no pair yet.
+    // One end chosen, no pair yet.
     expect(surfaceInset({ ...base, isDesktop: true, railCardPx: 198 }))
       .toEqual({ left: 0, top: 198, bottom: 0 })
   })
 
   it('takes a left band for the rail column once a route is drawn', () => {
-    /*
-     * With a pair the column carries the endpoints, the criteria, the router,
-     * the fare and a trip card, for the very route being fitted. It occupies
-     * the left edge the way the pane does, so it gets the pane's answer.
-     */
+    // With a pair, it takes the left side like the pane.
     expect(surfaceInset({ ...base, isDesktop: true, hasPair: true, railCardPx: 720 }))
       .toEqual({ left: 432, top: 0, bottom: 0 })
   })
 
   it('keeps the left band while the column is short, if a pair is drawn', () => {
-    // A collapsed trip card or a refetch mid-flight is still the surface
-    // describing this route; the map must not shuffle sideways as it resizes.
+    // The map must not move when the card resizes.
     expect(surfaceInset({ ...base, isDesktop: true, hasPair: true, railCardPx: 120 }))
       .toEqual({ left: 432, top: 0, bottom: 0 })
   })
 
   it('does not stack the band twice when a pane is open behind the column', () => {
-    // They occupy the same left band, so the map clears it once.
+    // The same space, so count it once.
     expect(surfaceInset({ ...base, isDesktop: true, surfaceOpen: true, hasPair: true, railCardPx: 720 }))
       .toEqual({ left: 432, top: 0, bottom: 0 })
   })
 
   it('reserves nothing at the top for a bare pill', () => {
-    // The map stays readable under a single pill, so only a grown card is worth
-    // moving the map for.
+    // Only for a card that has grown.
     expect(surfaceInset({ ...base, isDesktop: true, railCardPx: 0 }).top).toBe(0)
   })
 
@@ -94,9 +78,7 @@ describe('surfaceInset', () => {
   })
 
   it('uses peek height regardless of how far the sheet was actually dragged', () => {
-    // BottomSheet never reports its snap upward, and fitting a route into the
-    // sliver above a full sheet would be pointless — so peek is the only
-    // sensible assumption, and it must not depend on viewport quirks.
+    // Always assume peek.
     expect(surfaceInset({ ...base, surfaceOpen: true, viewportH: 812 }).bottom)
       .toBe(Math.round(812 * 0.3))
   })
@@ -111,8 +93,7 @@ describe('surfaceInset', () => {
   })
 
   it('does not stack the sheet and the chip', () => {
-    // The map hides the chip while a sheet is open, so counting both would push
-    // the route up off the top of the viewport.
+    // The chip hides under a sheet, so never count both.
     const both = surfaceInset({ ...base, surfaceOpen: true, hasPair: true })
     expect(both.bottom).toBe(240)
   })

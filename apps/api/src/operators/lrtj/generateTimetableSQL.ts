@@ -3,50 +3,26 @@ import * as path from 'node:path'
 import { TOPOLOGY } from 'db/data/topology'
 import { DAY_MASK_ALL } from 'db/schemas/schedules'
 
-/*
- * CSV -> SQL generator for the LRT Jakarta Lin Selatan timetable. The CSVs come
- * from the website's schedule API (./fetchTimetable.ts; originally the printed
- * poster, berlaku mulai 17 September 2026, transcribed by hand). Reads
- * ./timetables/S_<DEST>.csv, one row per train, and overwrites
- * db/scripts/lrtj_S_timetable.sql, so `git diff` is the review. See
- * ./timetables/README.md.
- *
- * Unlike the scraped board in ./sync.ts, every train carries a number (KA; a
- * synthetic one when fetched from the API), so these rows chain into real
- * trips: tripNumber is `LRTJ-<KA>` at every stop the train calls at.
- *
- * The poster prints each working's terminal arrival in its last column, but a
- * departure board has no row where a train terminates (every other feed is a
- * board, and generateTrips appends the terminus itself; see tripTerminus.ts).
- * So that cell is validated and then dropped. The one exception is the evening
- * Kelapa Gading -> Velodrome shuttle, whose rows stop at Equestrian and leave
- * the Velodrome turnback blank: there the first blank after the last time is
- * the terminus, and every printed time is a real departure.
- */
+// Generate the LRT Jakarta timetable from ./timetables/S_<DEST>.csv into
+// db/scripts/lrtj_S_timetable.sql. Drop the terminus arrival; generateTrips adds it back. See
+// ./timetables/README.md.
 
 const INPUT_DIR = path.join(__dirname, 'timetables')
 const OUTPUT_PATH = path.resolve(__dirname, '../../db/scripts/lrtj_S_timetable.sql')
 
 const LINE_CODE = 'S'
 
-// boundFor uses the terminus's display name (stations.formattedName).
+/** The terminus's display name. */
 export const BOUND_FOR: Record<string, string> = {
   MGI: 'Manggarai',
   PGD: 'Kelapa Gading',
   VEL: 'Velodrome'
 }
 
-/*
- * The poster's own numbering: Manggarai-bound trains are even, Kelapa
- * Gading-bound odd. Checked per row, since a KA filed under the wrong
- * direction would chain its stops in the wrong order.
- */
+/** Even towards Manggarai, odd towards Kelapa Gading. */
 export const KA_PARITY: Record<string, number> = { MGI: 0, PGD: 1 }
 
-/*
- * Cells that deliberately break the modal run time, keyed `KA FROM->TO`, each
- * with the reason it was accepted. Empty: neither the 17 Sep 2026 poster nor the API has any.
- */
+/** Accepted odd run times, keyed `KA FROM->TO`, with the reason. */
 export const POSTER_ERRATA: Record<string, string> = {}
 
 const LINE = TOPOLOGY.find(l => l.operator === 'LRTJ' && l.lineCode === LINE_CODE)!
@@ -56,9 +32,9 @@ export interface Trip {
   ka: number
   dest: string
   terminus: string
-  // Every printed time in travel order, the terminal arrival included.
+  /** Every printed time, terminus arrival included. */
   timed: { station: string, time: string }[]
-  // The subset that becomes schedule rows.
+  /** The ones that become schedule rows. */
   departures: { station: string, time: string }[]
 }
 
@@ -67,10 +43,7 @@ export function expectedHeader(dest: string): string[] {
   return ['ka', 'loop', ...(dest === stations[0] ? [...stations].reverse() : stations)]
 }
 
-/*
- * Zero-padding is load-bearing, not cosmetic: timetables sort lexically on
- * estimatedDeparture, so an unpadded '6:18:00' sorts after the 11pm departures.
- */
+/** Always zero-pad: timetables sort as text. */
 export function normalizeTime(raw: string): string | null {
   const match = raw.trim().match(/^([01]?\d|2[0-3]):([0-5]\d)$/)
   if (!match?.[1] || !match[2]) return null
@@ -110,8 +83,7 @@ export function parseTimetable(dest: string, csv: string, file = `S_${dest}.csv`
       continue
     }
 
-    // Walk the calling pattern with pass-through columns set aside, as a
-    // leading run of blanks, then times, then a trailing run of blanks.
+    // Expect blanks, then times, then blanks, ignoring pass-through columns.
     let rowOk = true
     const called: { station: string, cell: string }[] = []
     for (const [i, cell] of cells.slice(2).entries()) {
@@ -173,16 +145,9 @@ export function parseTimetable(dest: string, csv: string, file = `S_${dest}.csv`
   return { trips, errors }
 }
 
-/*
- * Every hop's run time must equal the most common one among the trips that run
- * the same working (same first stop and terminus). The source is a phone photo
- * of a printed sheet, and each working runs to rigid timings, so an off-pattern
- * cell is far more likely a misread than a real difference. Flag it for a look
- * at the photo; never correct it here.
- *
- * Per working rather than per line because the workings genuinely differ: the
- * evening Velodrome -> Kelapa Gading shuttle takes 2 min BVS -> BVU and 5 min
- * BVU -> PGD on every row, against 3 and 4 by day.
+/**
+ * Flag hops that differ from the usual run time of the same working; likely a misread. Never
+ * correct them here.
  */
 export function checkRunTimes(trips: Trip[]): string[] {
   const hops = new Map<string, { ka: number, run: number }[]>()
@@ -213,7 +178,7 @@ export function checkRunTimes(trips: Trip[]): string[] {
 
 const esc = (value: string): string => value.replace(/'/g, '\'\'')
 
-// D1 caps a single statement at 100 KB; the full line is ~900 rows.
+/** D1 caps a statement at 100 KB. */
 const INSERT_CHUNK = 100
 
 export function buildTimetableSQL(trips: Trip[]): string {
@@ -231,12 +196,7 @@ export function buildTimetableSQL(trips: Trip[]): string {
 
   const served = [...new Set(trips.flatMap(trip => trip.departures.map(d => `'LRTJ-${d.station}'`)))].sort()
 
-  /*
-   * The delete takes every LRTJ row, on purpose: the poster covers the whole
-   * line, and what it replaces is the scraped per-station board from sync.ts,
-   * whose rows cannot chain and would otherwise sit beside these as phantom
-   * one-stop trips.
-   */
+  // Delete every LRTJ row, or the scraped board stays as one-stop trips.
   return `-- LRT Jakarta Lin Selatan (${trips.length} trips, ${rows.length} departures)\n`
     + '-- GENERATED by operators/lrtj/generateTimetableSQL.ts from timetables/*.csv — do not edit by hand.\n'
     + 'DELETE FROM schedules WHERE stationId LIKE \'LRTJ-%\';\n'

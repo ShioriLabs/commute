@@ -22,28 +22,17 @@ import { SheetTitleSkeleton } from './skeletons'
 
 interface HubSheetProps {
   slug: string | null
-  /** Station id to open on: the Arah dot the rider tapped on the map. */
+  /** The Arah dot that was tapped. */
   initialMemberId?: string | null
   onClose: () => void
   onDismissStart?: () => void
-  // Map-only, as on StationSheet: a place hub's body IS a station's content, so
-  // its "Petunjuk Arah" and line-isolate actions behave exactly like there. The
-  // map has no selectedStation while a hub is open, so the departure action is
-  // told which member it is for.
+  /** As on StationSheet. Pass the member, since the map has no selected station here. */
   onSelectDeparture?: (stationId: string, end: 'from' | 'to') => void
   onIsolateLine?: (key: string) => void
-  // Phone map: float the header over the map, as StationSheet does. The tint
-  // is the hub's own to work out (it follows the selected side), so this only
-  // says whether to float.
+  /** Float the header. The tint follows the selected side. */
   floating?: boolean
   onFloatingHeaderHeight?: (px: number) => void
-  /*
-   * Phone map: the route pill outside the sheet that rides up with it and
-   * becomes this station's OTW. `onFrame` feeds it the sheet's height each
-   * frame; `onDockChange` says whether this sheet has a dock to ride to;
-   * `otwOpen` / `onOtwOpenChange` / `otwTriggerOutside` hand the docked
-   * actions a trigger that lives on the map instead of in the row.
-   */
+  /** The route pill that rides up with the sheet and becomes OTW. As on StationSheet. */
   onFrame?: (heightPx: number, progress: number, dockCentreY: number | null, otwTarget: DockTarget | null) => void
   onDockChange?: (docked: boolean) => void
   otwOpen?: boolean
@@ -55,15 +44,10 @@ export default function HubSheet({ slug, initialMemberId, onClose, onDismissStar
   const open = !!slug
   const { hub } = useHub(slug)
   const place = hub && isPlaceHub(hub.kind) ? hub : null
-  // Lives here, not in the header or body: the DetailSurface renders them as
-  // two separate trees, and both must show the same member.
+  // Keep here; header and body render apart and must agree.
   const selection = useHubSelection(place, initialMemberId)
 
-  /*
-   * The scrim's colours: the lines of the side being shown, so switching Arah
-   * or operator re-tints it the way picking a station does. A plain hub (a
-   * member list, nothing selected) is all its members' lines.
-   */
+  // The shown side's lines, or every member's for a list.
   const { lines: resolveLines } = useLines()
   const tints = useMemo(() => {
     const members = selection ? [selection.member] : hub?.members ?? []
@@ -71,8 +55,7 @@ export default function HubSheet({ slug, initialMemberId, onClose, onDismissStar
       resolveLines(sortLineKeysForDisplay(member.lines, member.operator)).map(line => line.colorCode))
   }, [selection, hub, resolveLines])
 
-  // Same reasoning as StationSheet: the surface unmounts the instant `open`
-  // flips, so the departure action has to drive the animated close itself.
+  /** Close from inside, so the exit plays. */
   const animatedCloseRef = useRef<() => void>(() => {})
   const stack = usePaneStack()
   const memberId = selection?.member.id
@@ -89,12 +72,11 @@ export default function HubSheet({ slug, initialMemberId, onClose, onDismissStar
       }
     : undefined), [onIsolateLine, stack?.canPush])
 
-  // Same docking as StationSheet, for the side being shown. A plain hub (a
-  // member list) has no one station to act on, so nothing docks.
+  // Dock as StationSheet does. A list has nothing to act on.
   const isDesktop = useIsDesktop()
   const pageMode = !!floating && !isDesktop
   const docked = pageMode && !!selection
-  // A plain member-list hub has no dock: the map's pill stays put for it.
+  // A list has no dock.
   useEffect(() => {
     onDockChange?.(docked && open)
   }, [docked, open, onDockChange])
@@ -156,15 +138,14 @@ function SheetHeader({ slug, hub, selection, onClose, docked, pageMode, tints }:
   hub: Hub | null
   selection: HubSelection | null
   onClose: () => void
-  // As on StationPaneHeader: in the floating header it carries the shown side's
-  // crowd forecast (the content drops its copy) and no open-page button.
+  /** Floating: shows the crowd forecast, no open-page button. */
   docked?: boolean
-  // Rises into the hub page: fades for the page title at full.
+  /** Fades into the page's title. */
   pageMode?: boolean
   tints: readonly string[]
 }) {
   const densityRange = useStationDensity(selection?.member.operator ?? null, selection?.member.code ?? null)
-  // The full page opens on the same side the sheet is showing.
+  // Open the page on the same side.
   const fullPage = selection ? `/hubs/${slug}?m=${encodeURIComponent(selection.member.id)}` : `/hubs/${slug}`
   return (
     <div className="flex flex-col gap-3">
@@ -183,8 +164,7 @@ function SheetHeader({ slug, hub, selection, onClose, docked, pageMode, tints }:
                   </>
                 )}
         </div>
-        {/* Not in the phone map's floating header: dragging the sheet up
-            already becomes the page there. */}
+        {/* Not when floating; dragging up opens the page. */}
         {pageMode
           ? null
           : (
@@ -211,7 +191,7 @@ function SheetHeader({ slug, hub, selection, onClose, docked, pageMode, tints }:
   )
 }
 
-// The hub page's large title, for the floating sheet at full.
+/** The large title once the sheet is at full. */
 function HubPageTitle({ hub, selection, tints }: { hub: Hub | null, selection: HubSelection | null, tints: readonly string[] }) {
   const densityRange = useStationDensity(selection?.member.operator ?? null, selection?.member.code ?? null)
   return (

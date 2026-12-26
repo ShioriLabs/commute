@@ -14,27 +14,9 @@ import { dayFiles, lines, type SnapshotRecord } from './observedHeadways/snapsho
 import { splitTrips } from './observedHeadways/trips'
 import type { ServiceWindow } from '@commute/tsundere'
 
-/*
- * Arrive-by lateness backtest for TransJakarta legs (docs/arrive-by.md,
- * "Lateness backtest"). Builds nothing: it reports how often each wait + ride
- * budget would have made a rider late, against the buses ward actually saw.
- *
- *   pnpm --filter api analyze:arrive-by --dir <archive dir> [--days N]
- *
- * For every line-direction, up to BOARDS_PER_LD boarding stops × SPANS stops of
- * ride, and a rider reaching the boarding stop every STEP_MIN minutes, it
- * replays the first real bus that reaches the alighting stop
- * (observedHeadways/lateness.ts) and scores the planner's own estimators for
- * that moment against it. Re-run after every `fit:tj-runtimes`: the budget
- * leans on those run times.
- *
- * Single-line replay: on a shared stretch a rider could also board an
- * interlining line, so wait is scored against the boarded line's own model, not
- * the pooled one. Conservative there. Reads the raw snapshots directly (the
- * dayTrips cache keeps aggregates only, not per-trip passings), ~2 min for 15
- * days. Needs `zstd` on PATH for .zst archives, like every observedHeadways
- * reader.
- */
+// Check how often each time budget would make a TransJakarta rider late, against ward's logs. Run
+// `pnpm --filter api analyze:arrive-by --dir <archive dir> [--days N]` after every
+// `fit:tj-runtimes`. Needs `zstd`. See docs/arrive-by.md.
 
 const { values: args } = parseArgs({
   options: {
@@ -49,7 +31,7 @@ const BOARDS_PER_LD = 6
 const FROM_H = 4
 const TO_H = 23
 const REPLAY = { maxWaitMs: 2 * 3600_000, activeWithinMs: 3600_000 }
-/** A sample is dropped when the collector was unhealthy anywhere from this long before the rider arrives until they alight. */
+/** Drop samples where the collector was unhealthy from this long before arrival until alighting. */
 const HEALTH_LEAD_MS = 15 * 60_000
 
 interface Sample {
@@ -73,7 +55,7 @@ function serviceHoursFor(day: ServiceDay): Map<string, ServiceWindow> {
   let resolved = serviceHoursCache.get(day)
   if (!resolved) {
     resolved = new Map()
-    // Same resolution as fares.ts serviceHoursMap: the specific day, then ALL.
+    // Match fares.ts serviceHoursMap: the specific day, then ALL.
     for (const [line, byDay] of Object.entries(SERVICE_HOURS)) {
       const window = byDay[day] ?? byDay.ALL
       if (window) resolved.set(line, window)
@@ -128,7 +110,7 @@ async function main() {
     const overlapsGap = (from: number, to: number) =>
       from < collector.t0 || to > collector.t1 || unhealthy.some(([x, y]) => x < to && y > from)
 
-    // `${line}@${dir}` -> stop index -> every trip's passing there, by time.
+    // `${line}@${dir}` to stop index to every passing there, by time.
     const byLineDir = new Map<string, Map<number, StopPassings>>()
     for (const list of collector.series.values()) {
       for (const trip of splitTrips(extractPassings(list, order, DEFAULT_ARRIVAL_OPTIONS))) {
@@ -158,7 +140,7 @@ async function main() {
       for (const passings of stops.values()) for (const p of passings) tripsHere.add(p.at)
 
       for (const span of SPANS) {
-        // Interior stops only: stop 0 carries the layover, the last hop is never seen.
+        // Interior stops only: the first hop has the layover, the last is never seen.
         const lastBoard = codes.length - 2 - span
         if (lastBoard < 1) continue
         const boards = [...new Set(Array.from({ length: BOARDS_PER_LD }, (_, k) =>
@@ -166,7 +148,7 @@ async function main() {
 
         for (const board of boards) {
           const alight = board + span
-          // Holes left after filling: buses seen on both sides of the leg with no passing at one end.
+          // Holes left after filling: buses seen on both sides but missing at one end.
           for (const at of tripsHere) {
             let before = false, after = false
             for (const index of at.keys()) {

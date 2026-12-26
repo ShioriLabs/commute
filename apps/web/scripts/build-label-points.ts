@@ -1,10 +1,6 @@
-/*
- * Builds app/data/label-points.json: tap-target capsules over the station NAMES
- * drawn on the FDTJ map, in points.json's shape. Reads the PDF's text layer
- * (pdf2svg outlines all text, so the tile SVGs cannot be used).
- *
- * Run: MAP_PDF="<edition>.pdf" pnpm build:label-points
- * Method and the defects each rule fixed: docs/label-tap-targets.md.
+/**
+ * Build app/data/label-points.json, tap targets for the station names, from the PDF's text. Run
+ * `MAP_PDF="<edition>.pdf" pnpm build:label-points`. See docs/label-tap-targets.md.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -20,18 +16,18 @@ const OUT_PATH = path.join(WEB_ROOT, 'app', 'data', 'label-points.json')
 const POINTS_PATH = path.join(WEB_ROOT, 'app', 'data', 'points.json')
 const MANIFEST_PATH = path.join(WEB_ROOT, 'public', 'maps', 'fdtj', 'manifest.json')
 
-// A capsule bulges a half-width past each end of the word, crowding neighbours.
+/** A capsule would reach into its neighbours. */
 const CORNER_RADIUS = 6.0
 const PAD = 3.0
 const MAX_LABEL_DIST = 400.0
 
-// A line made only of corridor badges ("12-12", "10-4 12-19") always opens a new label.
+/** A line of badges only ("12-12") starts a new label. */
 const BADGE_ONLY_RE = /^\s*\d+[-–]\d+(\s+\d+[-–]\d+)*\s*$/
-// So does one that merely STARTS with a badge: "1-7 Bendungan Hilir" under "1-8 Karet" (2026-12).
+/** So does one starting with a badge, like "1-7 Bendungan Hilir". */
 const BADGE_LEAD_RE = /^\s*\d+[-–]\d+\b/
 const BADGE_RE = /\b\d+[-–]\d+\b/
 
-// Points the stations API cannot name that still have a name drawn on the map.
+/** Names the API doesn't have. */
 const FALLBACK_NAMES: Record<string, string> = {
   'KCI-GMR': 'Gambir',
   'TJ-B08301P': 'Manggarai',
@@ -40,7 +36,7 @@ const FALLBACK_NAMES: Record<string, string> = {
   'LRTJ-MAT': 'Proklamasi'
 }
 
-// Second line drawn as vector outlines, invisible to the text layer. Measured 2026-08c; re-measure per edition.
+/** Drawn as shapes, so not in the text. Measure again per edition. */
 const OUTLINED_SUBTITLES: Record<string, Shape> = {
   'LRTJ-BVU': { ax: 7149.9, ay: 2612.3, bx: 7385.0, by: 2612.3, r: 44.1 }
 }
@@ -73,7 +69,7 @@ function log(msg: string) {
   console.log(`[build-label-points] ${msg}`)
 }
 
-/** Python's round(v, 1): rounds the exact binary value (5.55 -> 5.5), true ties (.25/.75) to even. */
+/** Same as Python's round(v, 1). */
 export function round1(v: number): number {
   if (Number.isInteger(v * 4) && !Number.isInteger(v * 2)) {
     const f = Math.floor(v * 10)
@@ -90,7 +86,7 @@ export function normalise(text: string): string {
   return t.split(/\s+/).filter(Boolean).join(' ')
 }
 
-// The map writes "Bojong Gede" where the DB has "Bojonggede".
+/** "Bojong Gede" on the map, "Bojonggede" in the database. */
 function squashed(text: string): string {
   return normalise(text).replace(/ /g, '')
 }
@@ -124,7 +120,7 @@ function wrapsOnto(seed: Line, group: Line[], cand: Line): boolean {
   const size = seed.size
   for (const member of group) {
     if (seed.rotated) {
-      // Rotated wraps offset diagonally: test in text-local axes. Real wraps sit at 0.80-0.87 of size, "Bekasi Timur"/"Tambun" at 1.34.
+      // Along the text, since rotated lines shift diagonally. Real ones are 0.80 to 0.87 apart.
       const [dx, dy] = seed.dir
       const px = -dy
       const py = dx
@@ -134,10 +130,10 @@ function wrapsOnto(seed: Line, group: Line[], cand: Line): boolean {
       const across = ox * px + oy * py
       if (Math.abs(along) <= size * 0.55 && across > 0 && across <= size * 1.0) return true
     } else {
-      // Gap must be NEGATIVE (wrapped lines overlap, separate labels don't); floor -0.60 admits "Istora"/"Mandiri" at -0.53.
+      // Must be negative; wrapped lines overlap. -0.60 lets in "Istora" and "Mandiri".
       const gap = cand.bb[1] - member.bb[3]
       if (!(-size * 0.6 <= gap && gap < 0)) continue
-      // Flush-left, centred and right-aligned are all in use.
+      // Left, centred and right are all used.
       if (Math.abs(cand.bb[0] - member.bb[0]) <= size * 0.3) return true
       if (Math.abs(cand.cx - member.cx) <= size * 0.9) return true
       if (Math.abs(cand.bb[2] - member.bb[2]) <= size * 0.3) return true
@@ -257,7 +253,7 @@ function match(points: Point[], blocks: Block[], names: Map<string, string>) {
       if (sim === null) continue
       const dist = Math.hypot((block.ax + block.bx) / 2 - cx, (block.ay + block.by) / 2 - cy)
       if (dist > MAX_LABEL_DIST) continue
-      // A badged label leans TJ, a bare one rail: a nudge, not a filter (Kemayoran).
+      // A badge hints at TJ. Only a nudge.
       const bonus = BADGE_RE.test(block.text) === isTj ? 0.3 : -0.3
       const score = sim - dist / 4000.0 + bonus
       if (!best || score > best.score) best = { score, dist, block }
@@ -273,7 +269,7 @@ function match(points: Point[], blocks: Block[], names: Map<string, string>) {
 
 const spanFallbacks: string[] = []
 
-// Ink gives the ACROSS extent; the label's own spans clamp ALONG (ink can't tell whose glyphs are whose).
+/** Drawn ink sets the height, the text's own spans the length. */
 function fitToInk(pdf: MapPdf, entry: Match): Shape | null {
   const block = entry.block
   const length = Math.hypot(block.bx - block.ax, block.by - block.ay)
@@ -287,7 +283,7 @@ function fitToInk(pdf: MapPdf, entry: Match): Shape | null {
 
   const scale = 4
   const margin = 8
-  // Clip the AXIS-ALIGNED bounds; half_w x half_h understates a 45-degree label ~8x.
+  // Clip the upright bounds, or a 45-degree label is far too small.
   const spanX = Math.abs(ux) * halfW + Math.abs(px) * halfH
   const spanY = Math.abs(uy) * halfW + Math.abs(py) * halfH
   const clip: [number, number, number, number] = [cx - spanX - margin, cy - spanY - margin, cx + spanX + margin, cy + spanY + margin]
@@ -327,7 +323,7 @@ function fitToInk(pdf: MapPdf, entry: Match): Shape | null {
   }
   if (ownLo !== null && ownHi !== null) {
     if (block.rotated) {
-      // Rotated bbox corners overshoot the run by half a line height: prefer ink (+PAD for antialiased tips), clamp to spans.
+      // Prefer the ink, limited to the spans. A rotated box is too long.
       loA = Math.max(loA - PAD, ownLo)
       hiA = Math.min(hiA + PAD, ownHi)
     } else {
@@ -338,7 +334,7 @@ function fitToInk(pdf: MapPdf, entry: Match): Shape | null {
       loA = ownLo
       hiA = ownHi
     }
-    // Light-grey labels (LRTJ S08 "Pramuka") sit above the <110 cut; ink under half the run isn't theirs.
+    // Light grey labels are below the cut, so ignore ink under half the length.
     if (!block.rotated && hiA - loA < 0.5 * (ownHi - ownLo)) {
       loA = ownLo - PAD
       hiA = ownHi + PAD
@@ -364,7 +360,7 @@ function fitToInk(pdf: MapPdf, entry: Match): Shape | null {
   }
 }
 
-// Byte-compatible with the old Python writer (indent=1, floats keep ".0", ASCII-only).
+/** Same output as the old Python script. */
 function pyJson(value: unknown, depth = 0): string {
   const pad = ' '.repeat(depth + 1)
   const close = ' '.repeat(depth)

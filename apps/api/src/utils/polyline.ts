@@ -1,9 +1,7 @@
-/*
- * Google's encoded polyline format, plus the simplification run before encoding.
- *
- * Coordinates are [longitude, latitude], as in GeoJSON, which is where the
- * shapes come from. The encoding itself writes latitude first, per the format.
- * https://developers.google.com/maps/documentation/utilities/polylinealgorithm
+/**
+ * Google's encoded polylines, with simplification. Coordinates are [longitude, latitude]; the
+ * encoding writes latitude first. See
+ * developers.google.com/maps/documentation/utilities/polylinealgorithm.
  */
 
 export type LngLat = [number, number]
@@ -59,15 +57,7 @@ export function decodePolyline(encoded: string, precision = 5): LngLat[] {
   return out
 }
 
-/*
- * Douglas-Peucker, with the tolerance in metres on a local flat plane, which is
- * exact enough over the few kilometres between two stops. Both ends are always
- * kept.
- *
- * Not for closed rings: with first == last there is no baseline to measure
- * against, every point sits at distance 0 from it, and the ring collapses to
- * its two ends. A hop between two stops never closes on itself.
- */
+/** Douglas-Peucker, tolerance in metres. Keeps both ends. Never pass a closed ring; it collapses. */
 export function simplify(coords: readonly LngLat[], toleranceM: number): LngLat[] {
   if (coords.length < 3) return [...coords]
   const kx = Math.cos((coords[0]![1] * Math.PI) / 180) * 111_320

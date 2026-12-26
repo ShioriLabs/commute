@@ -1,35 +1,8 @@
 import type { LineTopology, Stop } from './topology'
 
-/*
- * Official TransJakarta BRT halte numbers, from the FDTJ "Peta Integrasi
- * Jakarta" 2026-08 edition.
- *
- * TJ is the only operator whose stops carried no per-line code: rail lines have
- * had `pos` (M01, B21, CB12 …) since the topology was written, while every TJ
- * stop sat at `pos: ''`. These are the numbers the poster prints beside each
- * halte, in `corridor-sequence` form ('13-4' = corridor 13, fourth stop).
- *
- * Keyed `${lineCode}:${stationCode}` because the number belongs to the
- * (station, line) pair, not the station: interchanges carry a different number
- * on each corridor they serve (Monumen Nasional is 1-14 on K1 and 2-21 on K2).
- *
- * Applied to TJ_MERGED in topology.ts, so it covers both the GTFS-generated
- * corridors (topology.tj.ts) and the hand-authored poster overrides
- * (topology.tj.overrides.ts) without either file needing to carry `pos`.
- *
- * Derivation (scratch/fdtj/, gitignored — the PDF is embargoed and copyright
- * FDTJ): codes were read from the PDF text layer, then matched to stations by
- * BOTH nearest curated marker in apps/web/app/data/points.json AND folded
- * station name, with every match constrained to stations that actually serve
- * that corridor. Where the map draws one marker for a directional pair (the
- * `…S` platform stops, absent from points.json), the corridor's topology order
- * assigns the remaining codes. Spot-checked against the hand-verified examples
- * in docs/fdtj-map-points.md: 1-2 Kejaksaan Agung, 9-25 Penjaringan and
- * 12-24 Bandengan all resolve as that doc records them.
- *
- * NOT INCLUDED: 3-16 "Pasar Baru". The poster extends corridor 3 to Pasar Baru,
- * but that halte serves only 7F/8/8A in our GTFS-derived data, so adopting it
- * would invent a corridor-3 membership the rest of the graph doesn't have.
+/**
+ * Official BRT halte numbers from the FDTJ poster (2026-08), keyed `${lineCode}:${stationCode}`.
+ * 3-16 "Pasar Baru" is left out: corridor 3 doesn't serve it in our data.
  */
 export const TJ_STATION_NUMBERS: Record<string, string> = {
   '1:H00014P': '1-1',
@@ -298,9 +271,7 @@ export const TJ_STATION_NUMBERS: Record<string, string> = {
   '14:H00273P': '14-10'
 }
 
-// Stamps the poster number onto each stop of a TJ corridor. Stops with no
-// number keep `pos: ''` (the corridor is real but the poster doesn't print a
-// code for it — e.g. feeder-only stops on a BRT corridor).
+/** Stamp the poster number onto each stop. Unnumbered stops keep `pos: ''`. */
 export function withStationNumbers(line: LineTopology): LineTopology {
   const stamp = (s: Stop): Stop => {
     const pos = TJ_STATION_NUMBERS[`${line.lineCode}:${s.station}`]

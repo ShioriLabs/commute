@@ -19,11 +19,7 @@ interface Props {
   onClose: () => void
 }
 
-/*
- * The hub page on desktop. A place hub is a station page whose title switches
- * operator and side; a complex of different stations lists them in the panel,
- * with the picked one beside it.
- */
+/** The desktop hub page: a station with a switcher, or a list with the picked station beside it. */
 export default function HubPanes({ hub, selection, ...frame }: Props & { hub: Hub | null, selection: HubSelection | null }) {
   if (!hub || !selection) return <TwoPanes {...frame} closeLabel="Tutup halaman hub" label="Info hub" panel={<PageTitleSkeleton lines={1} />}>{null}</TwoPanes>
   return isPlaceHub(hub.kind)
@@ -57,7 +53,7 @@ function PlacePanes({ hub, selection, ...frame }: Props & { hub: Hub, selection:
 }
 
 function ComplexPanes({ hub, selection, ...frame }: Props & { hub: Hub, selection: HubSelection }) {
-  // The list stays in reach far down a station's details; the next one starts from its top.
+  /** The list stays in reach; the station starts at its top. */
   const pick = (id: string) => {
     if (id !== selection.member.id) selection.selectMember(id)
     window.scrollTo(0, 0)
@@ -82,7 +78,7 @@ function ComplexPanes({ hub, selection, ...frame }: Props & { hub: Hub, selectio
   )
 }
 
-// The whole station in one scroll. Headed like home's saved stations: the name opens its own page.
+/** The whole station. Its name opens its own page. */
 function MemberStation({ member }: { member: HubMember }) {
   const { operator, code } = member
   const data = useStationData(operator, code)

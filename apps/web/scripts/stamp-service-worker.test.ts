@@ -18,9 +18,7 @@ describe('stampServiceWorker', () => {
       .toBe('const A = 1\nconst TILE_BUILD = \'deadbeef\'\nconst B = 2\n')
   })
 
-  // A no-op stamp is the failure mode that recreates the original bug: the
-  // build would look successful while the worker kept naming its cache after a
-  // superseded hash, so no client would ever see the new tiles.
+  // Without a change, no client gets the new tiles.
   it('throws rather than silently doing nothing when the constant is missing', () => {
     expect(() => stampServiceWorker('const CACHE_NAME = \'pwa-cache-v5\'\n', 'deadbeef'))
       .toThrow(/no `const TILE_BUILD/)
@@ -32,8 +30,7 @@ describe('stampServiceWorker', () => {
     expect(stampServiceWorker(once, 'deadbeef')).toBe(once)
   })
 
-  // Runs against the real file so renaming or reformatting the constant fails
-  // here, at desk, rather than during a re-tile hours later.
+  // On the real file, so a renamed constant fails here.
   it('matches the shipped service worker', () => {
     const stamped = stampServiceWorker(readWorker(), 'deadbeef')
 

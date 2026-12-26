@@ -1,13 +1,9 @@
 import { WORDMARK_LETTER_STAGGER_MS, WORDMARK_REVEAL_DELAY_MS } from 'utils/stagger'
 
-// The Commute wordmark as one path per letter, taken from
-// public/img/logotype.svg. Inlined rather than loaded as an <img> because this
-// renders inside root.tsx's Layout boot splash, which is prerendered into a
-// ~3 KB index.html and paints before any JS or webfont arrives — an external
-// asset would show nothing for exactly the window this exists to fill.
-//
-// The source SVG lists its paths right-to-left; these are reversed so index 0
-// is the leading "C" and the reveal reads left to right.
+/**
+ * The wordmark, one path per letter, from public/img/logotype.svg. Inline, since the boot splash
+ * paints before anything loads. Reversed, so "C" comes first.
+ */
 const LETTER_PATHS = [
   // C
   'M24.064 46.216C22.4 46.216 20.544 45.9387 18.496 45.384C16.448 44.872 14.3787 44.04 12.288 42.888C10.24 41.736 8.34133 40.2427 6.592 38.408C4.88533 36.5733 3.49866 34.376 2.432 31.816C1.408 29.256 0.895996 26.2907 0.895996 22.92C0.895996 19.6773 1.408 16.8187 2.432 14.344C3.49866 11.8693 4.88533 9.736 6.592 7.944C8.29866 6.152 10.176 4.70133 12.224 3.592C14.3147 2.48267 16.4053 1.672 18.496 1.16C20.5867 0.605335 22.5067 0.328003 24.256 0.328003C26.432 0.328003 28.352 0.605335 30.016 1.16C31.68 1.672 33.024 2.22667 34.048 2.824C35.1147 3.37867 35.776 3.74134 36.032 3.912C36.8853 4.46667 37.6747 5.08534 38.4 5.768C39.168 6.408 39.552 7.28267 39.552 8.392C39.552 8.94667 39.424 9.52267 39.168 10.12C38.9547 10.7173 38.6133 11.336 38.144 11.976C37.2907 13.1707 36.48 14.0453 35.712 14.6C34.9867 15.1547 34.2613 15.432 33.536 15.432C32.9813 15.432 32.448 15.304 31.936 15.048C31.424 14.792 30.8053 14.4293 30.08 13.96C29.7813 13.7467 29.3973 13.512 28.928 13.256C28.4587 12.9573 27.8187 12.7013 27.008 12.488C26.1973 12.232 25.1307 12.104 23.808 12.104C22.6987 12.104 21.4827 12.3173 20.16 12.744C18.88 13.128 17.664 13.768 16.512 14.664C15.36 15.5173 14.4213 16.6693 13.696 18.12C12.9707 19.528 12.608 21.2347 12.608 23.24C12.608 25.288 12.9707 27.016 13.696 28.424C14.464 29.832 15.424 30.984 16.576 31.88C17.728 32.7333 18.944 33.3733 20.224 33.8C21.5467 34.184 22.7413 34.376 23.808 34.376C24.9173 34.376 25.856 34.2907 26.624 34.12C27.392 33.9067 28.0747 33.6293 28.672 33.288C29.312 32.9467 29.888 32.6053 30.4 32.264C30.8693 31.9227 31.3813 31.624 31.936 31.368C32.4907 31.112 33.0453 30.984 33.6 30.984C34.3253 30.984 35.0507 31.2827 35.776 31.88C36.5013 32.4773 37.2693 33.3947 38.08 34.632C38.5493 35.3573 38.8907 36.04 39.104 36.68C39.36 37.2773 39.488 37.832 39.488 38.344C39.488 39.4107 39.104 40.264 38.336 40.904C37.6107 41.544 36.8213 42.12 35.968 42.632C35.6693 42.8027 35.0293 43.1867 34.048 43.784C33.0667 44.3813 31.744 44.936 30.08 45.448C28.416 45.96 26.4107 46.216 24.064 46.216Z',
@@ -27,20 +23,11 @@ const LETTER_PATHS = [
 
 interface Props {
   className?: string
-  /*
-   * Render the mark without its entrance or its breathing.
-   *
-   * Both exist for the boot splash, where the reveal is a one-time moment and
-   * the breathing stands in for a spinner. As permanent chrome neither applies:
-   * a logo that re-reveals on every visit and then never stops moving is motion
-   * the rider sees constantly and did not ask for.
-   */
+  /** Without the entrance and breathing, which are for the boot splash. */
   still?: boolean
 }
 
-// Letters rise in one at a time, then the whole mark breathes while the bundle
-// finishes downloading. The reveal is a one-time moment; the breathing is what
-// carries the "still working" signal a spinner would otherwise provide.
+/** Letters rise one by one, then the mark breathes while loading. */
 export default function Wordmark({ className, still = false }: Props) {
   return (
     <svg

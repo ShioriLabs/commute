@@ -11,21 +11,12 @@ const swrConfig = {
   shouldRetryOnError: false
 }
 
-/**
- * The next service day's version of a line, for "mulai lagi 04.24".
- *
- * Once a line has finished, the train that restarts it runs off TOMORROW's
- * board, and on a Friday night that is Saturday's, which can start later. Only
- * fetched when the two days' boards actually differ (Friday to Sunday
- * evenings, and around holidays); the rest of the week today's board already
- * has tomorrow's first trains, so the lookup hands back `today` untouched.
- */
+/** The next day's board, for "mulai lagi 04.24". Fetched only when it differs from today's. */
 export function useNextDayTimetable(operator: string, code: string) {
   const now = new Date()
   const day = serviceDayOf(now, operator)
   const nextDay = nextServiceDayOf(now, operator)
-  // TransJakarta publishes no timetable, so there is no next board to ask for:
-  // the request would only ever 404.
+  // TJ has no timetable.
   const differs = nextDay !== day && operator !== 'TJ'
 
   const next = useSWR<StandardResponse<CompactLineGroupedTimetable>>(
@@ -40,7 +31,7 @@ export function useNextDayTimetable(operator: string, code: string) {
     return new Map(lines?.map(line => [line.line, line]))
   }, [next.data])
 
-  // Undefined while the next board loads, or when the line does not run then.
+  // Undefined while loading, or when it doesn't run.
   return useCallback(
     (today: CompactLineTimetable): CompactLineTimetable | undefined => differs ? byLine.get(today.line) : today,
     [differs, byLine]

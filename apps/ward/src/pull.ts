@@ -6,11 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { r2Config } from './config.ts'
 import { type ArchiveStore, createR2Store, sha256File } from './r2.ts'
 
-/*
- * Laptop side: download the daily archives missing locally from R2 and check
- * each against the sha256 recorded at upload. Analysis then runs on the local
- * copies (apps/api `analyze:headways --dir <out>`).
- */
+// Download missing daily archives from R2 and check their sha256.
 
 export async function pullArchives(
   store: ArchiveStore,

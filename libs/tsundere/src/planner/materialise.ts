@@ -5,33 +5,15 @@ export interface Hop {
   from: string
   to: string
   edge: GraphEdge
-  /*
-   * True when this hop continues on the same line but on a different vehicle
-   * (see ServiceBreak). Carried on the hop instead of re-derived here so leg
-   * assembly stays a pure function of the path and `findRoute`, which does not
-   * model breaks, stays unaffected.
-   */
+  /** Same line, different vehicle. See ServiceBreak. */
   breaksService?: boolean
 }
 
-/*
- * Hops to legs.
- *
- * Shared with findRoute so both engines assemble legs identically and Phase 2
- * diffs only reflect routing differences.
- *
- * Consecutive hops on one line merge into a single RIDE leg except across a
- * service break, where the line is the same but the train changes; merging
- * there would hide a second boarding the engine charged for. `stationIds` must
- * contain the complete ordered stop list because mergeInterlinedLegs in
- * apps/api matches it as a contiguous run against TOPOLOGY paths; any gap
- * stops interlined legs from merging without raising an error.
- *
- * `operator` is parsed by splitting the station id on '-', the one place this
- * package inspects a node id. RideLeg.operator is required downstream
- * (summarizeFares switches per-operator tariffs on it), and the format is
- * stable across every operator in the network, so a caller-supplied parser is
- * unnecessary.
+/**
+ * Turn hops into legs, for both engines. Merge hops on one line, except across a service break.
+ * Keep `stationIds` complete: mergeInterlinedLegs in apps/api matches it against the topology and
+ * fails silently on a gap. The only place that parses a station id, for `RideLeg.operator`, which
+ * fares depend on.
  */
 export function hopsToLegs(hops: readonly Hop[]): RouteLeg[] {
   const legs: RouteLeg[] = []
@@ -64,19 +46,13 @@ export function hopsToLegs(hops: readonly Hop[]): RouteLeg[] {
   return legs
 }
 
-/*
- * A label's back-pointer chain.
- *
- * Linked list instead of an array per label: a bag holds up to `maxSize` labels
- * per (stop, round) across four rounds, and copying the hop list into each
- * label would make the search quadratic in journey length.
- */
+/** A label's back-pointers. A linked list, since copying hops into every label would be quadratic. */
 export interface Trace {
   hop: Hop
   previous: Trace | null
 }
 
-/** Walk a trace back to the origin and hand back the hops in journey order. */
+/** Follow a trace back and return the hops in journey order. */
 export function traceToHops(trace: Trace | null): Hop[] {
   const hops: Hop[] = []
   for (let node = trace; node !== null; node = node.previous) {

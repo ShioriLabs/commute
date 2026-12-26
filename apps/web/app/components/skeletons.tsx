@@ -1,20 +1,19 @@
 import clsx from 'clsx'
 import { GUTTER_CLASS, RAIL_CENTER_PX, RAIL_WIDTH_PX } from './line-strip/station-row'
 
-// Loading placeholders traced from the loaded layouts they stand in for, so a
-// load swaps content in place instead of shoving the page.
+// Placeholders the size of the real layouts, so loading never moves the page.
 
 const BAR = 'bg-slate-200 rounded'
 const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 
 export interface TitleSkeletonShape {
-  // MD roundels above the name: a station's lines, or a line's own roundel.
+  /** MD roundels above the name. */
   roundels?: number
-  // text-sm rows under the name: operator, summary, crowd forecast, "Jadwal Lengkap".
+  /** Small rows under the name. */
   lines?: number
 }
 
-// PageTitleBlock's stack: roundels, a text-3xl name, then its rows, on the block's gap-2.
+/** Match PageTitleBlock: roundels, name, rows. */
 export function PageTitleSkeleton({ roundels = 0, lines = 0 }: TitleSkeletonShape) {
   return (
     <div data-morph="skeleton" aria-hidden className="animate-pulse flex flex-col gap-2">
@@ -33,8 +32,7 @@ export function PageTitleSkeleton({ roundels = 0, lines = 0 }: TitleSkeletonShap
   )
 }
 
-// A sheet's floating header: SM roundels over a text-xl name (station), an MD
-// roundel beside it (line), with text-sm rows under the name.
+/** A sheet's header: roundels above the name for a station, beside it for a line. */
 export function SheetTitleSkeleton({ roundels = 0, beside = false, lines = 0 }: TitleSkeletonShape & { beside?: boolean }) {
   const name = (
     <div className="flex flex-col min-w-0">
@@ -64,8 +62,7 @@ export function SheetTitleSkeleton({ roundels = 0, beside = false, lines = 0 }: 
   )
 }
 
-// LineStrip's rail: 44px rows (10px padding around a 24px name) on the strip's
-// gutter, a few stops taller where transfer roundels hang under the name.
+/** Match LineStrip's rows, some taller for their transfers. */
 const STRIP_ROWS = [52, 40, 32, 44, 36, 48, 30, 40, 44, 34]
 const STRIP_TRANSFERS = new Set([0, 4, 8])
 
@@ -98,9 +95,7 @@ export function LineStripSkeleton() {
   )
 }
 
-// FareResultCard: the summary plate (roundel, fare and duration; depart and
-// arrive; the progress bar), the departure tabs over the ride's steps, the
-// destination row, then the meta line.
+/** Match FareResultCard, top to bottom. */
 export function FareResultSkeleton() {
   return (
     <div aria-hidden className="mt-6 animate-pulse">
@@ -127,8 +122,7 @@ export function FareResultSkeleton() {
   )
 }
 
-// HubContent: operator groups (an interchange like Manggarai has three), each a
-// small caps label over a box of 48px rows.
+/** Match HubContent: a label over a box of rows, per operator. */
 export function HubContentSkeleton() {
   return (
     <div aria-hidden className="max-w-3xl mx-auto px-4 flex flex-col gap-4 animate-pulse">

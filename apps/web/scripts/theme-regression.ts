@@ -1,13 +1,7 @@
-/*
- * Colour regression: opens every scenario and records what it looks like, so a
- * refactor of the colours can prove it changed nothing. The clock is frozen and
- * the API replayed from the recording, so live departures don't show up as
- * differences. Needs the web dev server (:5173), and the API (:3000) to record.
- *
- *   pnpm test:theme --record /tmp/theme-light
- *   pnpm test:theme --compare /tmp/theme-light [--only station] [--viewport phone] [--jobs 6] [--theme dark]
- *
- * --compare writes what differs, with side-by-side pictures, to <dir>/diff.
+/**
+ * Record every scenario's colours, and compare them after a change. `pnpm test:theme --record
+ * /tmp/theme-light`, then `--compare`; also `[--only station] [--viewport phone] [--jobs 6]
+ * [--theme dark]`. Freezes the clock and replays the API. Needs the dev servers running.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -17,18 +11,17 @@ import { newContext, openScenario, SCENARIOS, type Scenario, type Viewport } fro
 
 const BASE = process.env.THEME_BASE_URL ?? 'http://localhost:5173'
 const API_REQUESTS = /^https?:\/\/(localhost:3000|api\.commute\.shiorilabs\.id)\//
-// Per channel, 0-255: color-mix() rounds differently from the hex it replaces.
+/** color-mix() rounds differently. */
 const CHANNEL_TOLERANCE = 2
-// Antialiasing on a few edges isn't a colour change.
+/** A few edge pixels don't count. */
 const PIXEL_LIMIT = 40
 const MAX_SHOWN = 6
-// Pages open at once: most of a run is waiting for motion to settle.
+/** Mostly waiting, so many at once. */
 const JOBS = 6
 
 type Colours = Record<string, Record<string, [number, number, number, number]>>
 
-// Runs in the page as source text. Every visible element by its place in the tree, with the
-// colours it paints, premultiplied so a nearly clear colour's rounding doesn't count.
+/** As text: every visible element's colours, premultiplied. */
 const COLLECT = `() => {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 1
@@ -83,8 +76,7 @@ async function capture(browser: Browser, scenario: Scenario, viewport: Viewport,
     await context.clock.setFixedTime(now)
     const page = await context.newPage()
     await openScenario(context, page, scenario, viewport, BASE)
-    // The map's debug panel shows live figures, and its camera lands a fraction of a pixel
-    // differently each time. The artwork itself is drawn from tiles, not from the theme.
+    // Hide the debug panel and the canvas; both differ every time.
     await page.addStyleTag({ content: '[data-dev-only], canvas { visibility: hidden !important }' })
     const colours = await page.evaluate(`(${COLLECT})()`) as Colours
     const picture = await page.screenshot({ animations: 'disabled', caret: 'hide' })
@@ -147,7 +139,7 @@ async function main() {
   if (!record) rmSync(diff, { recursive: true, force: true })
   mkdirSync(record ? dir : diff, { recursive: true })
   const clockFile = `${dir}/now.txt`
-  // Re-recording a few scenarios keeps the clock the rest were recorded at.
+  // Keep the clock of the first recording.
   const now = existsSync(clockFile) ? new Date(readFileSync(clockFile, 'utf8')) : new Date()
   if (record) writeFileSync(clockFile, now.toISOString())
 
@@ -180,7 +172,7 @@ async function main() {
   const check = async (item: typeof queue[number]) => {
     const name = `${item.scenario.name.replace(/\//g, '-')}.${item.viewport}`
     let problems = await attempt(name, item)
-    // Now and then a card settles a pixel off. A changed colour is still changed the second time.
+    // Try again; a card is sometimes a pixel off.
     if (problems.length) problems = await attempt(name, item)
     if (problems.length) failed++
     const more = problems.length > MAX_SHOWN ? [`and ${problems.length - MAX_SHOWN} more`] : []

@@ -20,7 +20,7 @@ app.post('/:operator', async (c) => {
 
   const allKVKey = `stations:${c.env.API_VERSION}`
   const kvKey = `stations:${operator.code}:${c.env.API_VERSION}`
-  // The search index is derived from stations, so it goes stale on every sync.
+  // The search index is built from stations.
   const searchablesKey = searchablesKVKey(c.env.API_VERSION)
   try {
     const kvRepository = new KVRepository(c.env.KV)
@@ -72,8 +72,7 @@ app.post('/:operator/:stationCode/timetable', async (c) => {
 
     const stationKVKey = `stations:${operator.code}-${stationCode}:${c.env.API_VERSION}`
     const timetableKVKey = `timetable:${operator.code}-${stationCode}:${c.env.API_VERSION}`
-    // Both wire formats are cached separately; a sync must drop both. The
-    // single unsuffixed key used here before matched neither.
+    /** Drop both wire formats on a sync. */
     const groupedTimetableKVKeys = (['compact', 'full'] as const).map(
       format => `timetable:${operator.code}-${stationCode}:grouped:${format}:${c.env.API_VERSION}`
     )

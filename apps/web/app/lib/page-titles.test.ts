@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { hubPageTitle, linePageTitle, stationPageTitle, timetablePageTitle } from './page-titles'
 
-/*
- * Google indexes these, not the middleware's crawler titles, because it runs
- * the SPA. Station results read "Rawa Buaya - Commute" until the titles
- * carried the search words ("Jadwal KRL").
- */
+// Google indexes these, so they need the words people search for.
 describe('page titles', () => {
   it('leads station titles with the mode people search', () => {
     expect(stationPageTitle('KCI', 'Rawa Buaya', 'RW')).toBe('Jadwal KRL Stasiun Rawa Buaya - Commute')

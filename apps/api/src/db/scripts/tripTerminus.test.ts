@@ -26,7 +26,7 @@ describe('signedStation', () => {
   })
 
   it('prefers the exact or longest name when one station name prefixes another', () => {
-    // "Bekasi Timur" also starts with "Bekasi"; it must not land on Bekasi.
+    // Must not match "Bekasi".
     expect(signedStation('Bekasi Timur', line)).toBe('KCI-BKST')
     expect(signedStation('Bekasi', line)).toBe('KCI-BKS')
   })
@@ -42,9 +42,9 @@ describe('feedTerminusArrivalS', () => {
   })
 
   it('carries the arrival across midnight', () => {
-    // Trip 1458: last departure 00:05 (already +DAY_S), arrives Bogor 00:13.
+    // Trip 1458: leaves 00:05 (already +DAY_S), arrives 00:13.
     expect(feedTerminusArrivalS(DAY_S + 5 * 60, '00:13:00')).toBe(DAY_S + 13 * 60)
-    // Last departure 23:59, arrival 00:06 the next day.
+    // Leaves 23:59, arrives 00:06 the next day.
     expect(feedTerminusArrivalS(23 * 3600 + 59 * 60, '00:06:00')).toBe(DAY_S + 6 * 60)
   })
 

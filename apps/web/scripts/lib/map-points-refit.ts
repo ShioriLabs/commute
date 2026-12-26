@@ -1,7 +1,4 @@
-/*
- * Decides, per points.json entry, whether its marker moved in a new map edition and
- * where to. Pure: disc and word lookups are injected so tests can fake them.
- */
+/** Decide whether each marker moved in a new edition, and where to. Pure, with the lookups passed in. */
 
 import { nearestDisc, sameKind, type Disc } from './map-discs'
 import type { PdfWord } from './map-pdf'
@@ -20,11 +17,11 @@ export interface MapPoint {
 type Rect = [number, number, number, number]
 export type DiscSource = (rect: Rect) => Disc[] | Promise<Disc[]>
 
-/** A marker is "still there" within this. Normal re-export jitter is <=2.6u. */
+/** Within this it hasn't moved. A re-export shifts up to 2.6. */
 export const HOLD = 4
-/** How far a moved marker may be found from its old place (Bogor line moved ~200). */
+/** How far a marker can move. The Bogor line moved about 200. */
 export const SEARCH = 600
-/** Rigid shifts and new shapes are only looked for this close. */
+/** For shifts and new shapes. */
 export const SHIFT = 150
 const LOOK = 40
 
@@ -45,9 +42,9 @@ export interface RefitInput {
   before: DiscSource
   after: DiscSource
   words: PdfWord[]
-  /** Station id -> printed roundel numbers, e.g. KCI-DPB -> ["B20", "AB01"]. */
+  /** Station id to its printed numbers: KCI-DPB to ["B20", "AB01"]. */
   numbers: Map<string, string[]>
-  /** Visit points grouped by render cell so a cell renders once; output keeps file order. */
+  /** Visit by cell, so each is drawn once. The output keeps its order. */
   visitKey?: (p: MapPoint) => string
 }
 
@@ -61,7 +58,7 @@ function ends(p: MapPoint): [number, number][] {
 
 const around = (x: number, y: number, d: number): Rect => [x - d, y - d, x + d, y + d]
 
-/** a = leftmost, ties (within 2u) broken by topmost. */
+/** Leftmost first, then topmost. */
 function ordered(discs: Disc[]): Disc[] {
   return [...discs].sort((p, q) => (Math.abs(p.cx - q.cx) > 2 ? p.cx - q.cx : p.cy - q.cy))
 }
@@ -71,7 +68,7 @@ function shape(discs: Disc[]): [number, number, number, number] {
   return [r1(a.cx), r1(a.cy), r1(b.cx), r1(b.cy)]
 }
 
-/** "B" stacked over "20": the letter word sits ~14u above the digits, same column. Case matters (B24 Cilebut, b24 Cibinong). */
+/** "B" above "20", in one column. Case matters: B24 is Cilebut, b24 Cibinong. */
 export function findNumber(words: PdfWord[], number: string, near: [number, number], within: number): [number, number][] {
   const m = /^([A-Za-z]+)(\d+)$/.exec(number)
   if (!m) return []
@@ -115,7 +112,7 @@ export async function refitPoints(input: RefitInput): Promise<Outcome[]> {
     const cx = (p.ax + p.bx) / 2
     const cy = (p.ay + p.by) / 2
 
-    // 1. The station's own number, printed inside its roundel.
+    // 1. The station's printed number.
     const nums = numbers.get(station) ?? []
     if (nums.length && stationCount.get(station) === 1) {
       const found: Disc[] = []
@@ -135,7 +132,7 @@ export async function refitPoints(input: RefitInput): Promise<Outcome[]> {
       }
     }
 
-    // 2. Rigid shift: every end's old disc reappears, same kind, by one common offset.
+    /** 2. Every end moved by the same amount. */
     const xs = es.map(e => e[0])
     const ys = es.map(e => e[1])
     const region: Rect = [Math.min(...xs) - SHIFT - LOOK, Math.min(...ys) - SHIFT - LOOK, Math.max(...xs) + SHIFT + LOOK, Math.max(...ys) + SHIFT + LOOK]
@@ -161,7 +158,7 @@ export async function refitPoints(input: RefitInput): Promise<Outcome[]> {
       continue
     }
 
-    // 3. Same number of same-kind discs nearby, now in a new shape (a stacked pair become a pill).
+    // 3. As many discs of the same kind nearby, in a new shape.
     if (es.length === 2 && anchors.length === 2) {
       const set = pool.filter(d => anchors.some(b => sameKind(d, b)) && Math.hypot(d.cx - cx, d.cy - cy) <= SHIFT)
       if (set.length === 2) {
@@ -181,7 +178,7 @@ export async function refitPoints(input: RefitInput): Promise<Outcome[]> {
   return out.sort((a, b) => index.get(a.id)! - index.get(b.id)!)
 }
 
-/** Applies moves in place; returns ids whose ends changed. */
+/** In place. Returns the ids that changed. */
 export function applyMoves(points: MapPoint[], outcomes: Outcome[]): string[] {
   const byId = new Map(outcomes.filter(o => o.status === 'moved' && o.to).map(o => [o.id, o.to!]))
   const changed: string[] = []

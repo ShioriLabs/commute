@@ -13,8 +13,7 @@ function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name)
     if (entry.isDirectory()) return sourceFiles(full)
-    // Shipped code only. Tests name the path deliberately — to seed a cache, to
-    // assert a route matched — and never issue a real request with it.
+    // Tests may name the path.
     if (!/\.tsx?$/.test(entry.name) || /\.test\.tsx?$/.test(entry.name)) return []
     return [full]
   })
@@ -28,17 +27,12 @@ describe('map asset urls', () => {
     expect(MAP_PREVIEW_URL).toBe(`/maps/fdtj/preview.webp?v=${build}`)
   })
 
-  // The manifest is the version pointer, served max-age=300. Stamping it with
-  // the build it exists to reveal would be circular, and would break the
-  // warm-up whose whole job is priming the entry map.tsx's SWR call reads.
+  // It says which build is live.
   it('leaves the manifest url unstamped', () => {
     expect(MAP_MANIFEST_URL).toBe('/maps/fdtj/manifest.json')
   })
 
-  // public/_headers serves the preview `immutable, max-age=31536000`, so any
-  // unstamped request pins a year-long HTTP disk entry that survives "Clear
-  // site data". One bare literal anywhere is enough to keep that entry warm for
-  // every user, so the guard is mechanical rather than a code-review habit.
+  // The edge caches it for a year, so always use the versioned URL.
   it('is the only place that names the preview path', () => {
     const offenders = sourceFiles(APP_DIR)
       .filter(file => path.basename(file) !== 'map-assets.ts')

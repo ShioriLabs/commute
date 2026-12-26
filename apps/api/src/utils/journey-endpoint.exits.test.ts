@@ -27,11 +27,7 @@ const { NO_EXITS } = await import('utils/transfer-exits')
 
 const context = { paymentMethod: 'STORED_VALUE', departureAt: new Date('2026-07-20T08:00:00+07:00') } as unknown as FareContext
 
-/*
- * Doors are decoration. A failed load must not sink a journey that was already
- * routed, and the body it produces must not be frozen for the usual 20 hours or
- * the missing doors would outlive the outage.
- */
+// A failed load must not sink the journey, nor be cached for 20 hours.
 describe('handleJourneyRequest transferExits', () => {
   const run = async (built: (tools: { transferExits: () => Promise<unknown> }) => Promise<unknown>) => {
     const app = new Hono<{ Bindings: never }>()
@@ -78,7 +74,7 @@ describe('handleJourneyRequest transferExits', () => {
       return { journeys: [] }
     })
     expect(kvSet).toHaveBeenCalledTimes(1)
-    expect(kvSet.mock.calls[0]).toHaveLength(2) // no ttl argument: the 20 h default
+    expect(kvSet.mock.calls[0]).toHaveLength(2) // the default ttl
   })
 
   it('never loads the pins for an endpoint that does not ask, as /fares does', async () => {

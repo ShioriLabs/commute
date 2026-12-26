@@ -2,29 +2,14 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { expectedHeader, KA_PARITY } from 'operators/lrtj/generateTimetableSQL'
 
-/*
- * API -> CSV for the LRT Jakarta Lin Selatan timetable. Replaces the printed
- * poster as the source: the website's own schedule query now returns every
- * train's full run as `stop_detail`, and its times are the ones in service
- * (they differ from the 17 Sep 2026 poster: 12 min headways, runs to 22:00).
- *
- * Writes the same ./timetables/S_<DEST>.csv files generateTimetableSQL.ts
- * reads, so its validation (header, contiguous calls, run-time modes) still
- * gates the data. See ./timetables/README.md.
- *
- * The API has no train numbers, so each trip gets a SYNTHETIC KA: 2000 + 2n
- * (Manggarai-bound, even) / 2001 + 2n (Kelapa Gading-bound, odd), n being the
- * trip's order in the day. It only has to be unique and stable within one
- * fetch; the 1xxx range stays the poster's, so the two never collide.
- * Synthetic on purpose for now: the 11 Nov 2026 poster prints the real KAs, but
- * there is no legible photo of it yet. See the README for the swap.
- */
+// Fetch the LRT Jakarta timetable into ./timetables/S_<DEST>.csv. The API gives no train numbers,
+// so use synthetic ones from 2000, clear of the poster's 1xxx. See ./timetables/README.md.
 
 const ENDPOINT = 'https://www.lrtjakarta.co.id/api/schedules/get'
 const OUTPUT_DIR = path.join(__dirname, 'timetables')
 const SYNTHETIC_KA_BASE = 2000
 
-// The API's opaque ids -> our codes (timetables/README.md).
+/** The API's ids to our codes. */
 export const STATION_IDS: Record<string, string> = {
   'O6PpoaxXR8': 'PGD',
   '63zpjAqWLe': 'BVU',
@@ -40,8 +25,7 @@ export const STATION_IDS: Record<string, string> = {
 }
 const ID_OF = Object.fromEntries(Object.entries(STATION_IDS).map(([id, code]) => [code, id]))
 
-// Stations the API lists but trains do not actually call at yet (the station
-// is not open: the entrance stairs are unfinished). Written as `Ls`.
+/** Stations trains don't call at yet, written as `Ls`. */
 export const NOT_CALLING = new Set(['KYM', 'MAT'])
 
 interface ApiStop { id: string, start_at: string | null, arrival_at: string | null }
@@ -49,11 +33,7 @@ export interface ApiTrip { time_at: string, stop_detail: ApiStop[] }
 
 const unpad = (time: string): string => time.replace(/^0/, '')
 
-/*
- * One CSV row per trip. A stop's cell is its departure (`start_at`); the
- * terminus has none, so it prints its arrival, which the generator validates
- * and drops. Stops the trip does not visit are `-`.
- */
+/** One CSV row per trip: departures, then the terminus arrival. `-` where it doesn't go. */
 export function tripsToCsv(dest: string, trips: ApiTrip[]): string {
   const header = expectedHeader(dest)
   const stations = header.slice(2)
@@ -86,8 +66,7 @@ async function query(from: string, to: string): Promise<ApiTrip[]> {
 }
 
 async function main(): Promise<void> {
-  // The end-to-end query returns every train's full run (checked 2026-11-11:
-  // every MGI arrival from a mid-line origin is also an end-to-end trip).
+  // The end-to-end query returns every train.
   const workings: [dest: string, from: string, to: string][] = [['MGI', 'PGD', 'MGI'], ['PGD', 'MGI', 'PGD']]
   for (const [dest, from, to] of workings) {
     const trips = await query(from, to)

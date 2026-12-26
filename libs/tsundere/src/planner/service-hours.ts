@@ -1,31 +1,11 @@
-/*
- * Service windows: when a line runs, as seconds since local midnight.
- *
- * The engine stays timezone-free (it never learns that "local" means WIB).
- * apps/api converts a Date to seconds-since-midnight and passes the number in,
- * the same way it passes distances instead of coordinates.
- */
+/** When a line runs, in seconds since local midnight. The caller converts from WIB. */
 
-/**
- * `[startS, endS]`, seconds since local midnight.
- *
- * `endS < startS` means the window crosses midnight, which is the normal case
- * for a rail line: KCI's Bogor line runs 03:50 to 01:07 the next morning.
- */
+/** `[startS, endS]`. `endS < startS` means it crosses midnight, as most rail lines do. */
 export type ServiceWindow = readonly [startS: number, endS: number]
 
 export const DAY_S = 86400
 
-/*
- * Is `t` inside the window?
- *
- * A line running 03:50-01:07 has `startS > endS`, so a plain
- * `t >= start && t <= end` matches nothing and closes the line all day with
- * no error. The modular branch handles overnight wraps.
- *
- * Both ends are inclusive, matching the timetable endpoints' existing
- * hour-window filtering.
- */
+/** Whether `t` is inside the window, both ends included. Handles windows across midnight. */
 export function inWindow(t: number, [startS, endS]: ServiceWindow): boolean {
   return startS <= endS
     ? t >= startS && t <= endS
@@ -33,23 +13,9 @@ export function inWindow(t: number, [startS, endS]: ServiceWindow): boolean {
 }
 
 /**
- * The service window implied by a set of departure times, or null when the
- * line runs continuously enough that no window should be asserted.
- *
- * Takes the complement of the largest circular gap between consecutive
- * departures. `MIN`/`MAX` cannot work here: KCI lines B, C and R all have
- * departures at both 00:00 and 23:59, so extremes report a 24-hour service and
- * filter nothing. Percentiles cannot work either: a window that wraps midnight
- * has its two ends at opposite ends of a linear sort, so trimming the tails
- * eats real service at both ends and still reports ~00:00-23:59.
- *
- * The gap is unambiguous in practice: on every rail line here the largest gap
- * is 163-323 minutes while the second-largest is under 13, so there is exactly
- * one overnight break and no tuning constant is needed to find it.
- *
- * `minGapS` guards the round-the-clock case. TransJakarta's AMARI night
- * corridors have no real break, and inventing a window for them would close a
- * 24-hour service.
+ * The window implied by departure times, or null for a line that never stops. Takes the longest gap
+ * as the night. Never use MIN/MAX or percentiles; both fail when service crosses midnight.
+ * `minGapS` keeps the AMARI night corridors open.
  */
 export function windowFromDepartures(
   departures: readonly number[],
@@ -61,7 +27,7 @@ export function windowFromDepartures(
   let largest = -1
   let lastBeforeGap = -1
   for (let i = 0; i < times.length; i++) {
-    // Wraps at the end: the gap from the last departure round to the first.
+    // Wraps from the last departure to the first.
     const gap = (times[(i + 1) % times.length]! - times[i]! + DAY_S) % DAY_S
     if (gap > largest) {
       largest = gap
@@ -70,10 +36,6 @@ export function windowFromDepartures(
   }
   if (largest < minGapS) return null
 
-  /*
-   * The gap runs FROM `times[lastBeforeGap]`, so that departure is the last of
-   * the service day and the one after it is the first of the next. Reversing
-   * these two returns the dead zone instead of the service window.
-   */
+  // The gap starts at the day's last departure. Never swap these, or you return the closed hours.
   return [times[(lastBeforeGap + 1) % times.length]!, times[lastBeforeGap]!]
 }

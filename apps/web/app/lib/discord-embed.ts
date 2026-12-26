@@ -2,9 +2,8 @@ import { formatFare, formatRupiah } from '../../utils/format'
 import { vocabFor } from './page-titles'
 import type { SharedFare, SharedRide } from './shared-fare'
 
-/*
- * The card Discord draws for a pasted fare link, instead of the Open Graph one.
- * An unknown key or more than 3,000 bytes and Discord silently drops it:
+/**
+ * Discord's card for a fare link. Unknown keys or over 3,000 bytes drop it silently. See
  * https://docs.discord.com/developers/link-previews/component-embeds
  */
 const BRAND_PINK = 0xF55875
@@ -25,7 +24,7 @@ export interface FareEmbedInput {
   lineNames: Record<string, string>
 }
 
-/** "KRL Lin Bogor", "TransJakarta Koridor 9": riders know a bus by its number, not its name. */
+/** "KRL Lin Bogor", or "TransJakarta Koridor 9" by number. */
 function serviceName(line: string, operator: string, lineNames: Record<string, string>): string {
   if (line === 'KCI:A') return 'KA Bandara'
   if (operator === 'APCGK') return 'Kalayang'

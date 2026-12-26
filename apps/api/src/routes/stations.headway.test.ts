@@ -5,12 +5,7 @@ import { OBSERVED_GTFS_CAP_S, OBSERVED_GTFS_SCALE, OBSERVED_PROFILE_INTERP_S, OB
 import { SERVICE_HOURS } from 'db/data/service-hours'
 import { clampHeadway } from 'utils/headwayBounds'
 
-/*
- * The handler reaches D1 through the `db(d1)` Kysely factory, so the query
- * builder is mocked the same way db/repositories/stations.test.ts does it:
- * a chainable no-op whose terminal methods return a queued fixture row. That
- * exercises the real handler and the real row mapping without a live database.
- */
+/** Mock the query builder, as in db/repositories/stations.test.ts. */
 const terminalResults: unknown[] = []
 
 function makeBuilder(): unknown {
@@ -33,41 +28,21 @@ vi.mock('db', () => ({ db: () => makeBuilder() }))
 const app = (await import('app')).default
 type Bindings = import('app').Bindings
 
-/*
- * `/stations/:operator/:code/headway`.
- *
- * The endpoint answers "how often does something come here", which is the only
- * time question this network can answer for TransJakarta at all — it publishes
- * no timetable — and the one rail's departure boards answer badly at a terminus.
- *
- * What is worth pinning is not the arithmetic (that lives in the generator) but
- * the contract the UI reads: which of the station's lines appear, whether the
- * number came from this stop or was borrowed from the line, and that a
- * weekend-only line reports no weekday figure rather than a plausible one.
- *
- * D1 is stubbed. These tests are about the handler's shape, not the database.
- */
+// Pin what the UI reads: which lines appear, where each number came from, and null for days without service.
 
 const ORIGIN = 'https://api.commute.shiorilabs.id'
 
-/*
- * `app.fetch` without a third argument leaves `c.executionCtx` throwing, and the
- * handler uses `waitUntil` to populate KV. Pass a stub so the cache write is
- * exercised rather than crashing the request.
- */
+/** Without a ctx, `waitUntil` throws. */
 const ctx = () => ({ waitUntil: () => undefined, passThroughOnException: () => undefined })
 
 const request = (path: string, env: Partial<Bindings>) =>
   app.fetch(new Request(`${ORIGIN}${path}`), env as Bindings, ctx() as unknown as ExecutionContext)
 
-/*
- * Minimal D1 stand-in: one station row, shaped as `stationsQuery` selects it.
- * `lines` arrives as the comma-joined `group_concat` the real subquery produces.
- */
+/** One station row, with `lines` comma-joined as the real query returns it. */
 const envFor = (row: Record<string, unknown> | undefined, termini?: unknown[]) => {
   terminalResults.length = 0
   terminalResults.push(row)
-  // A split line makes a second query, for the terminus display names.
+  // A split line also queries its terminus names.
   if (termini) terminalResults.push(termini)
   return {
     API_VERSION: 'v1',
@@ -76,11 +51,7 @@ const envFor = (row: Record<string, unknown> | undefined, termini?: unknown[]) =
   } as unknown as Partial<Bindings>
 }
 
-/*
- * The handler tests below pin the SCHEDULE contract, so the kill switch is off
- * for them: the response is then exactly what it was before observed values
- * existed. The `observed values` block at the end turns it on.
- */
+/** Turn observed headways off; the last block turns them on. */
 const OBSERVED_FLAG = 'config:observed-headways'
 const envObserved = (row: Record<string, unknown> | undefined, termini?: unknown[]) => {
   const env = envFor(row, termini) as { KV: { get: (key: string) => Promise<unknown> } }
@@ -130,10 +101,7 @@ describe('/stations/:operator/:code/headway', () => {
     expect(await res.json()).toMatchObject({ error: { code: 'UNKNOWN_STATION' } })
   })
 
-  /*
-   * Blok M is served by Koridor 1's trunk and most of its short-turn variants,
-   * so it has a measured value of its own rather than the corridor average.
-   */
+  // Has a measured value of its own.
   it('reports a per-stop value as source STOP', async () => {
     const res = await request('/stations/TJ/H00014P/headway', envFor(station({ lines: '1' })))
     expect(res.status).toBe(200)
@@ -143,16 +111,10 @@ describe('/stations/:operator/:code/headway', () => {
     ])
   })
 
-  /*
-   * The distinction `source` exists for: a borrowed line-level number must never
-   * be presentable as something measured at this stop. Simpang Pramuka is the
-   * live case — line 4 serves it, but via roadside stops that do not collapse
-   * onto the halte, so no per-stop value can be derived.
-   */
+  // Never present a line-level number as measured here. Line 4 has no per-stop value at Simpang Pramuka.
   it('falls back to the line value and says so', async () => {
     const res = await request(
-      // Pinned to a weekday: the answer is day-dependent, and an unpinned test
-      // would assert weekday figures only from Monday to Friday.
+      // Pin a weekday, or the answer depends on when the test runs.
       '/stations/TJ/H00181P/headway?day=WD',
       envFor(station({ id: 'TJ-H00181P', code: 'H00181P', name: 'Simpang Pramuka', lines: '4' }))
     )
@@ -161,15 +123,7 @@ describe('/stations/:operator/:code/headway', () => {
     expect(body.data).toEqual([{ line: 'TJ:4', headwayS: HEADWAYS_S['4'], source: 'LINE', serviceHours: { allDay: true } }])
   })
 
-  /*
-   * A day override must REFINE a measurement, never invent one.
-   *
-   * Corridor 4 reaches Simpang Pramuka only on Sundays, so `SUN:4@TJ-H00181P`
-   * exists while the weekday per-stop key does not. Reading the override
-   * unguarded would report a per-stop figure for a stop that was never measured
-   * as one, which is exactly the borrowed-number confusion `source` exists to
-   * prevent.
-   */
+  // A Sunday override must not create a per-stop value that weekdays lack.
   it('does not let a Sunday override invent a per-stop measurement', async () => {
     expect(STOP_HEADWAYS_S['4@TJ-H00181P']).toBeUndefined()
     expect(DAY_HEADWAYS_S['SUN:4@TJ-H00181P']).toBeDefined()
@@ -184,11 +138,7 @@ describe('/stations/:operator/:code/headway', () => {
     expect(row!.headwayS).toBe(DAY_HEADWAYS_S['SUN:4'] ?? HEADWAYS_S['4'])
   })
 
-  /*
-   * A weekend-only corridor has no weekday headway at all. Borrowing one would
-   * assert service that does not run, so on a weekday it reports null and says
-   * which days it does run.
-   */
+  // Null on a weekday, with the days it runs.
   it('reports a weekend-only line with no weekday figure', async () => {
     const res = await request(
       '/stations/TJ/H00190P/headway?day=WD',
@@ -200,11 +150,7 @@ describe('/stations/:operator/:code/headway', () => {
     ])
   })
 
-  /*
-   * ...and on the days it DOES run it carries a real number. Before day
-   * awareness this corridor was `null` every day of the week, so the halte page
-   * could only say "akhir pekan saja" with no frequency at all.
-   */
+  // A real number on the days it runs.
   it('gives a weekend-only line a real figure at the weekend', async () => {
     const res = await request(
       '/stations/TJ/H00190P/headway?day=SAT',
@@ -218,10 +164,7 @@ describe('/stations/:operator/:code/headway', () => {
     expect(row!.weekendOnly).toBe(true)
   })
 
-  /*
-   * A line that runs every day carries no `days` at all — absent means all
-   * three, which keeps the common case off the wire.
-   */
+  // Absent means every day.
   it('omits days for a line that runs all week', async () => {
     const res = await request(
       '/stations/TJ/H00014P/headway?day=WD',
@@ -232,10 +175,7 @@ describe('/stations/:operator/:code/headway', () => {
     expect(body.data[0]!.weekendOnly).toBeUndefined()
   })
 
-  /*
-   * Rail is not an afterthought: per-stop medians are exactly where a line-level
-   * number is worst, since departures thin out toward a terminus.
-   */
+  // Rail thins out towards a terminus, so per-stop values matter.
   it('serves rail operators too', async () => {
     const res = await request(
       '/stations/MRTJ/SSM/headway',
@@ -245,15 +185,11 @@ describe('/stations/:operator/:code/headway', () => {
     expect(body.data).toEqual([
       { line: 'MRTJ:M', headwayS: STOP_HEADWAYS_S['M@MRTJ-SSM'], source: 'STOP' }
     ])
-    // The point of per-stop rail data: the terminus waits far longer.
+    // The terminus waits far longer.
     expect(STOP_HEADWAYS_S['M@MRTJ-SSM']).toBeLessThan(STOP_HEADWAYS_S['M@MRTJ-LBB']!)
   })
 
-  /*
-   * A station whose lines we derive nothing for (a feeder with no topology)
-   * yields an empty list, not a guess. The frontend reads that as "no data" and
-   * keeps the existing empty state.
-   */
+  // No data gives an empty list, never a guess.
   it('returns an empty list rather than inventing a figure', async () => {
     const res = await request(
       '/stations/TJ/B08476P/headway',
@@ -263,11 +199,7 @@ describe('/stations/:operator/:code/headway', () => {
     expect((await res.json() as HeadwayBody).data).toEqual([])
   })
 
-  /*
-   * A rider at a halte has not chosen a direction yet, so both are shown. The
-   * generated table only carries pairs whose directions genuinely differ, which
-   * is why its presence alone decides whether the row splits.
-   */
+  // Show both directions only where they differ.
   it('emits two rows, labelled by terminus, where the directions differ', async () => {
     const forward = DIRECTIONAL_HEADWAYS_S['10H@TJ-H00067P@F']!
     const reverse = DIRECTIONAL_HEADWAYS_S['10H@TJ-H00067P@R']!
@@ -287,17 +219,13 @@ describe('/stations/:operator/:code/headway', () => {
     const body = await res.json() as HeadwayBody
     expect(body.data).toHaveLength(2)
     expect(body.data.map(r => r.headwayS)).toEqual([forward, reverse])
-    // Both halves describe the same line; only the direction differs.
+    // Same line, different direction.
     expect(new Set(body.data.map(r => r.line))).toEqual(new Set(['TJ:10H']))
     expect(body.data[0]!.boundFor).toBe('Ujung Depan')
     expect(body.data[1]!.boundFor).toBe('Ujung Belakang')
   })
 
-  /*
-   * The far more common case, and the one that keeps halte pages from doubling in
-   * length: where both directions agree the response is exactly what it was before
-   * directions existed, with no boundFor at all.
-   */
+  // No boundFor when both directions agree.
   it('leaves a non-split line exactly as it was, with no boundFor', async () => {
     expect(DIRECTIONAL_HEADWAYS_S['1@TJ-H00014P@F']).toBeUndefined()
     const res = await request('/stations/TJ/H00014P/headway', envFor(station({ lines: '1' })))
@@ -308,11 +236,7 @@ describe('/stations/:operator/:code/headway', () => {
     expect(body.data[0]).not.toHaveProperty('boundFor')
   })
 
-  /*
-   * A halte the corridor only passes one way. The number was already
-   * direction-specific; without a label a rider sees a one-way frequency with no
-   * hint that nothing runs the other way. One row, labelled — not two.
-   */
+  // One labelled row for a halte served one way.
   it('labels a single-direction stop without adding a second row', async () => {
     const key = Object.keys(DIRECTIONAL_HEADWAYS_S)
       .find(k => k.startsWith('1@') && DIRECTIONAL_HEADWAYS_S[
@@ -335,11 +259,7 @@ describe('/stations/:operator/:code/headway', () => {
     expect(body.data[0]!.boundFor).toBe('Ujung Satu-Arah')
   })
 
-  /*
-   * Operating hours ride along on each TJ row. The corridor's span, not this
-   * halte's last bus, and only where the source has one: a line with no entry
-   * must not be reported as round the clock.
-   */
+  // The corridor's hours, and none when unknown.
   describe('serviceHours', () => {
     const hoursOf = async (lines: string, day = 'WD') => {
       const res = await request(`/stations/TJ/H00014P/headway?day=${day}`, envFor(station({ lines })))
@@ -371,24 +291,18 @@ describe('/stations/:operator/:code/headway', () => {
   })
 })
 
-/*
- * The observed values on top of the schedule ones (utils/observedHeadways.ts).
- *
- * Fixtures are picked from the generated overlay rather than hard-coded, so a
- * refit does not break them: the point is the contract (observed where the model
- * speaks, scaled schedule where it does not, schedule for rail), not a number.
- */
+// Take fixtures from the generated overlay, so a refit doesn't break them.
 describe('/stations/:operator/:code/headway with observed values', () => {
   const column = 'WD:12'
 
-  /** The scaled fallback: scale, capped, never below the schedule value, clamped. */
+  /** Scaled, capped, never below the schedule, clamped. */
   const scaledExpected = (scheduleS: number, col: string) => {
     const scaled = scheduleS * OBSERVED_GTFS_SCALE[col]!
     const cap = OBSERVED_GTFS_CAP_S[col]
     return clampHeadway(Math.max(scheduleS, cap === undefined ? scaled : Math.min(scaled, cap)))
   }
 
-  /** A line-stop that is not split by direction, has both directions modelled, and a profile at WD:12. */
+  /** A stop with both directions modelled and a WD:12 profile. */
   const modelled = (() => {
     const byStop = new Map<string, string[]>()
     for (const key of Object.keys(OBSERVED_STOP_FACTOR)) {
@@ -424,12 +338,11 @@ describe('/stations/:operator/:code/headway with observed values', () => {
         .reduce((a, b) => a + b, 0) / modelled.dirs.length
     )
     expect(row).toMatchObject({ basis: 'OBSERVED', headwayS: expected, scheduledS: STOP_HEADWAYS_S[modelled.lineStop], source: 'STOP' })
-    // The whole reason for the feature: the observed wait is longer than the schedule's.
+    // Observed waits are longer than scheduled.
     expect(row!.headwayS!).toBeGreaterThan(STOP_HEADWAYS_S[modelled.lineStop]!)
   })
 
-  // Fixtures are chosen from the generated file. If a refit leaves no suitable
-  // hour, the test is reported as SKIPPED rather than passing without asserting.
+  /** Reported as SKIPPED when a refit leaves no suitable hour. */
   const interpolatedHour = Array.from({ length: 24 }, (_, h) => h).find(h =>
     OBSERVED_PROFILE_S[`WD:${h}:${modelled.line}@F`] === undefined
     && modelled.dirs.every(d => OBSERVED_PROFILE_INTERP_S[`WD:${h}:${modelled.line}@${d}`] !== undefined))
@@ -473,8 +386,7 @@ describe('/stations/:operator/:code/headway with observed values', () => {
   })
 
   it('scales an integration line that never routes, so it moves with the corridors beside it', async () => {
-    // In the schedule's per-line table only: the per-stop table is limited to the
-    // routed topology, so this row is the line-level one.
+    // Only the per-line table has it.
     expect(LINE_TERMINI['6C']).toBeUndefined()
     expect(STOP_HEADWAYS_S['6C@TJ-H00014P']).toBeUndefined()
     const res = await request(

@@ -29,13 +29,7 @@ import {
   tileLabel
 } from '~/utils/hub-members'
 
-/*
- * The place hub header: one tile per operator inline with the title, then a
- * pill per side when that operator's halte is split by direction. Chosen from
- * the 2026-11-24 scratchpad (variant D), modelled on Citymapper's station
- * header but without operator logos, which we cannot use: a tile is a filled
- * mode glyph plus a short label instead.
- */
+// A place hub's header: a tile per operator and a pill per side. Never use operator logos.
 
 const MODE_ICON: Record<string, typeof BusIcon> = {
   RAIL: TrainIcon,
@@ -57,25 +51,20 @@ function operatorName(code: string): string {
 
 export interface HubSelection {
   member: HubMember
-  /** The selected member's operator group, its sides in pill order. */
+  /** The operator's sides, in order. */
   sides: HubMember[]
-  /** More than one operator: tiles are shown and the operator gets named. */
+  /** Show tiles and name the operator. */
   multiOperator: boolean
   selectOperator: (operator: string) => void
   selectMember: (id: string) => void
 }
 
-/*
- * Which member the sheet is showing. Switching operator returns to the side
- * last picked on that operator, so LRT -> BRT -> LRT -> BRT lands back where
- * the rider was instead of resetting to the first side every time.
- */
+/** Which member is shown. Remembers the last side per operator. */
 export function useHubSelection(hub: Hub | null, initialMemberId?: string | null, onChange?: (member: HubMember) => void): HubSelection | null {
   const [memberId, setMemberId] = useState<string | null>(initialMemberId ?? null)
   const lastByOperator = useRef(new Map<string, string>())
 
-  // A different hub, or a new requested member (a second map tap), restarts the
-  // selection. Adjusting state during render, as React recommends over an effect.
+  // Restart for a new hub or member, during render.
   const [seen, setSeen] = useState({ slug: hub?.slug, initialMemberId })
   if (seen.slug !== hub?.slug || seen.initialMemberId !== initialMemberId) {
     setSeen({ slug: hub?.slug, initialMemberId })
@@ -112,7 +101,7 @@ export function useHubSelection(hub: Hub | null, initialMemberId?: string | null
   return { member, sides, multiOperator, selectOperator, selectMember }
 }
 
-/** The mode icon for a member: airport rail gets its own train. */
+/** The mode icon; airport rail has its own. */
 export function memberVehicleIcon(member: HubMember): typeof BusIcon {
   const mode = OPERATORS[member.operator as keyof typeof OPERATORS]?.mode as string | undefined
   return isAirportRail(member) ? TrainRegionalIcon : MODE_ICON[mode ?? ''] ?? TrainIcon
@@ -162,12 +151,10 @@ function HubTitle({ name, as: Heading }: { name: string, as: 'h1' | 'h2' }) {
   )
 }
 
-/** Tiles inline with the hub's name. The tile for the selected operator shows
- * the member actually selected, so its arrow badge follows the side. */
+/** The hub's name with its tiles. The badge follows the selected side. */
 export function HubPlaceTitle({ hub, selection, as = 'h1' }: { hub: Hub, selection: HubSelection, as?: 'h1' | 'h2' }) {
   const groups = groupByOperator(hub.members)
-  // One operator (a directional halte, BRT only) has nothing to switch between:
-  // the title stands alone and the Arah pills below do the switching.
+  // One operator has nothing to switch.
   if (groups.length < 2) return <HubTitle name={hub.name} as={as} />
   return (
     <div className="flex items-center gap-3 min-w-0">
@@ -192,7 +179,7 @@ export function HubPlaceTitle({ hub, selection, as = 'h1' }: { hub: Hub, selecti
 function DirectionPill({ member, selected, onSelect }: { member: HubMember, selected: boolean, onSelect: () => void }) {
   const heading = headingOf(member)
   const Arrow = heading ? ARROW[heading] : null
-  // Signage rule: a right-pointing arrow trails its text, every other leads.
+  // A right arrow trails its text, others lead.
   const trailing = heading === 'right'
   const badge = Arrow && (
     <span className={clsx('w-5 h-5 rounded-full flex items-center justify-center', selected ? 'bg-ink text-amber-400' : 'bg-slate-300 text-white')}>
@@ -218,14 +205,13 @@ function DirectionPill({ member, selected, onSelect }: { member: HubMember, sele
   )
 }
 
-/** Operator name, the side pills when split, and the selected member's lines. */
+/** Operator, sides and lines. */
 export function HubMemberSummary({ selection }: { selection: HubSelection }) {
   const { lines: resolveLines } = useLines()
   const { member, sides, multiOperator } = selection
   return (
     <div className="flex flex-col gap-1.5">
-      {/* A single-operator hub (a directional halte) needs no naming: it has
-          no tiles to tell apart, and its pills already say what it is. */}
+      {/* No name needed for one operator. */}
       {multiOperator && <span className="text-sm font-semibold text-gray-600">{operatorName(member.operator)}</span>}
       {sides.length > 1 && (
         <div role="tablist" aria-label="Arah" className="flex items-center gap-2 flex-wrap">
@@ -239,7 +225,7 @@ export function HubMemberSummary({ selection }: { selection: HubSelection }) {
   )
 }
 
-/** Before the X in a hub's compact bar: the shown side's lines, or one mode icon per operator for a member list. */
+/** In the compact bar: the side's lines, or an icon per operator. */
 export function HubCompactExtra({ hub, selection }: { hub: Hub | null, selection: HubSelection | null }) {
   const { lines: resolveLines } = useLines()
   if (selection) {

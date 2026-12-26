@@ -3,12 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ALL_LINES, getLineByOperator, LINE_LOOKUP_TABLE } from 'utils/line'
 import { findTopology } from 'utils/topology'
 
-/*
- * `mode` is optional on Line so trimmed producers (SearchableLine) need not
- * carry it, which means nothing in the type system guarantees the dictionary
- * fills it. These are that guarantee: /operators is where a client resolves a
- * line's mode, so every line it serves must have one.
- */
+// `mode` is optional in the type, so check that /operators always fills it.
 describe('line modes', () => {
   it('fills every line with its operator mode', () => {
     for (const [code, lines] of Object.entries(ALL_LINES)) {
@@ -25,23 +20,14 @@ describe('line modes', () => {
     expect(getLineByOperator('KCI', 'C')?.mode).toBe('RAIL')
   })
 
-  // Filling the default must not mutate the operator's own LINES array.
+  // Never mutate the operator's LINES.
   it('does not mutate the source line definitions', async () => {
     const { LINES } = await import('operators/kci/lines')
     expect(LINES.every(line => !('mode' in line))).toBe(true)
   })
 })
 
-/*
- * `searchable` mirrors the station flag: false means the line exists in the
- * dictionary (so `TJ:2C` on a station still resolves to a name and colour) but
- * has no page worth crawling.
- *
- * The condition is topology, not a hand-kept list. /lines/:operator/:code 404s
- * on a missing topology, so a line flagged searchable without one is a sitemap
- * entry pointing at a soft 404 — which is exactly how 68 TJ feeder lines got
- * indexed as duplicates of each other.
- */
+// `searchable` must follow topology, or the sitemap links to pages that 404.
 describe('line searchability', () => {
   it('marks a line searchable exactly when it has topology', () => {
     for (const [code, lines] of Object.entries(ALL_LINES)) {
@@ -66,8 +52,7 @@ describe('line searchability', () => {
 
   it('splits TJ into searchable BRT corridors and hidden feeders', () => {
     const tj = ALL_LINES.TJ
-    // The dictionary still carries all of them — only the flag differs.
-    // 95 after the 2026-11 feed dropped 10C, 1N, 2C, 8A, PRJ2, PRJ3 (and 10D earlier); added 51ST, 9ST.
+    // The dictionary still has every line.
     expect(tj.length).toBe(95)
     expect(tj.filter(l => l.searchable).length).toBe(30)
     expect(getLineByOperator('TJ', '1')?.searchable).toBe(true)

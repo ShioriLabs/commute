@@ -53,7 +53,7 @@ describe('interpolateProfiles', () => {
       [cell('1@F', 'WE', 8), 500]
     ])
     const out = interpolateProfiles(mixed)
-    // 1@F weekday has only hour 6: held, not blended with 1@R or the weekend.
+    // 1@F has only hour 6: hold it, never blend.
     expect(out.get(cell('1@F', 'WD', 7))).toBe(100)
     expect(out.get(cell('1@R', 'WD', 7))).toBe(900)
     expect(out.get(cell('1@F', 'WE', 7))).toBe(500)
@@ -75,7 +75,7 @@ describe('rejectConflicting', () => {
   })
 
   it('drops a column where the interpolation is far from the model in the median', () => {
-    // A night ramp: interpolated 800 where the model's own values are ~2000.
+    // 800 where the model says about 2000.
     const interpolated = merge(hours('1@F', { 3: 800 }), hours('2@F', { 3: 700 }), hours('3@F', { 3: 900 }))
     const reference = merge(hours('1@F', { 3: 2100 }), hours('2@F', { 3: 1900 }), hours('3@F', { 3: 2300 }))
     const { accepted, rejectedColumns } = rejectConflicting(interpolated, reference, measuredAround(0, 5))
@@ -88,7 +88,7 @@ describe('rejectConflicting', () => {
     const reference = merge(hours('1@F', { 9: 310 }), hours('2@F', { 9: 290 }), hours('3@F', { 9: 3000 }))
     const { rejectedColumns, accepted, vetoedCells } = rejectConflicting(interpolated, reference, measuredAround(8, 10))
     expect(rejectedColumns).toEqual([])
-    // The outlier cell is 10x off, so it is vetoed on its own while its column survives.
+    // Veto the cell, keep its column.
     expect(vetoedCells).toBe(1)
     expect(accepted.size).toBe(2)
   })
@@ -110,14 +110,13 @@ describe('rejectConflicting', () => {
   })
 
   it('judges the hours between two measured hours together, so the weakest cannot ship alone', () => {
-    // 01 is borderline (just inside the tolerance); 03 clearly conflicts. They sit in one
-    // span between measured hours 00 and 05, so 01 must go with 03 rather than ship a step.
+    // 01 is borderline and 03 conflicts. They share a span, so both must go.
     const interpolated = merge(hours('1@F', { 1: 800, 3: 800 }), hours('2@F', { 1: 800, 3: 800 }))
     const reference = merge(hours('1@F', { 1: 1000, 3: 2400 }), hours('2@F', { 1: 1000, 3: 2400 }))
     const alone = rejectConflicting(interpolated, reference, measuredAround(0, 1, 5))
-    // With 01 itself measured, 01 is not in the span and stays accepted...
+    // With 01 measured, it is outside the span and stays...
     expect(alone.rejectedColumns).toEqual([column('WD', 3)])
-    // ...but as part of the same unmeasured span, 01 is rejected with 03.
+    // ...inside the span, it goes with 03.
     const together = rejectConflicting(interpolated, reference, measuredAround(0, 5))
     expect(together.rejectedColumns).toEqual([column('WD', 1), column('WD', 3)])
     expect(together.accepted.size).toBe(0)
@@ -134,13 +133,12 @@ describe('rejectConflicting', () => {
     const interpolated = merge(hours('1@F', { 2: 500, 22: 500 }))
     const reference = merge(hours('1@F', { 2: 2000, 22: 505 }))
     const { rejectedColumns } = rejectConflicting(interpolated, reference, measuredAround(4, 20))
-    // Hour 2 conflicts and is in the leading span; hour 22 agrees and is in the trailing one.
+    // Hour 2 conflicts, hour 22 agrees, in different spans.
     expect(rejectedColumns).toEqual([column('WD', 2)])
   })
 
   describe('sparse cells', () => {
-    // 7F has no scheduled service 09:30-14:00; the fit sees that column as healthy and
-    // gives 7F no profile there, and the neighbours would fill it with ~19 minutes.
+    // 7F doesn't run 09:30-14:00; neighbours must not fill it.
     const interpolated = hours('7F@F', { 12: 1100 })
     const noReference = new Map<string, number>()
 

@@ -1,43 +1,29 @@
-/*
- * Minimal ZIP writer.
- *
- * Exists so scripts/build-lite.ts does not depend on a `zip` binary being
- * installed (it frequently is not, including in CI images and WSL) and does not
- * pull an archiver package in for one call. Node's zlib already provides the
- * only hard part; the rest is the container format.
- *
- * Deliberately limited to what packaging a static site needs: regular files,
- * deflate, no encryption, no zip64. The lite bundle is ~40 MB across ~450
- * files, comfortably inside the classic format's limits - but the entry count
- * and offsets are checked below rather than assumed, because silently emitting
- * a corrupt archive is exactly the failure this script exists to avoid.
- */
+/** Write a ZIP without needing a `zip` binary or a package. Files only, no encryption or zip64. */
 
 import { deflateRawSync, crc32 } from 'node:zlib'
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
-// Classic zip caps these at 32 bits / 16 bits. Past them the format needs
-// zip64, which this writer does not implement.
+/** The limits of classic ZIP. */
 const MAX_ZIP_BYTES = 0xFFFFFFFF
 const MAX_ZIP_ENTRIES = 0xFFFF
 
 interface Entry {
-  /** Path as stored in the archive, always forward-slashed. */
+  /** Always with forward slashes. */
   name: string
   data: Buffer
 }
 
 function collect(dir: string, base = dir): Entry[] {
   const entries: Entry[] = []
-  // Sorted so the archive is reproducible: same input tree, same byte order.
+  // Sorted, so the output is always the same.
   for (const item of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
     const full = path.join(dir, item.name)
     if (item.isDirectory()) {
       entries.push(...collect(full, base))
     } else if (item.isFile()) {
       entries.push({
-        // Zip paths are '/'-separated by spec, regardless of host platform.
+        // ZIP paths use '/'.
         name: path.relative(base, full).split(path.sep).join('/'),
         data: readFileSync(full)
       })
@@ -46,7 +32,7 @@ function collect(dir: string, base = dir): Entry[] {
   return entries
 }
 
-/** DOS timestamp. Fixed, so repeated packaging of one tree is byte-identical. */
+/** Fixed, so the output is always the same. */
 const DOS_TIME = 0
 const DOS_DATE = 0x21 // 1980-01-01, the format's zero point.
 
@@ -97,10 +83,7 @@ export function zipDirectory(sourceDir: string, outputPath: string): void {
     dir.writeUInt16LE(0, 32) // comment
     dir.writeUInt16LE(0, 34) // disk number
     dir.writeUInt16LE(0, 36) // internal attrs
-    // External attrs: unix mode 0644 in the high 16 bits, so extraction
-    // preserves a sane mode rather than whatever the extracting umask invents.
-    // Multiplied rather than shifted: `<<` works on signed 32-bit values, so
-    // 0o100644 << 16 wraps negative and writeUInt32LE rejects it.
+    // Mode 0644. Multiply, since `<<` goes negative.
     dir.writeUInt32LE(0o100644 * 0x10000, 38)
     dir.writeUInt32LE(offset, 42)
 
@@ -126,7 +109,7 @@ export function zipDirectory(sourceDir: string, outputPath: string): void {
   writeFileSync(outputPath, Buffer.concat([...chunks, centralBuffer, end]))
 }
 
-/** Total uncompressed size of `dir`, for the packaging summary. */
+/** Uncompressed. */
 export function directorySize(dir: string): number {
   let total = 0
   for (const item of readdirSync(dir, { withFileTypes: true })) {

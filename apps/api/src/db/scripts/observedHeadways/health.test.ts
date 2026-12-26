@@ -38,7 +38,7 @@ describe('intervals', () => {
 })
 
 describe('healthySecondsByHour', () => {
-  // 2026-10-10T23:50:00Z is 06:50 WIB on the 11th.
+  // 06:50 WIB on the 11th.
   const t0 = Date.UTC(2026, 9, 10, 23, 50, 0)
   const min = 60_000
 
@@ -68,7 +68,7 @@ describe('healthySecondsByHour', () => {
 describe('SnapshotCollector', () => {
   const routes = new Set(['T'])
   const bodies = Array.from({ length: 25 }, (_, i) => `b${i}`)
-  /** A snapshot where `fresh` says whether the buses updated since the previous one. */
+  /** `fresh`: whether the buses moved since the last one. */
   const snapshot = (t: number, upd: number): Snap => ({
     k: 's',
     t,

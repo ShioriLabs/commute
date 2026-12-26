@@ -11,17 +11,13 @@ import { GroupingSchedule } from 'db/schemas/schedules'
 import { memoize } from 'utils/memo'
 import { lineKey } from 'utils/ids'
 
-// A terminus needs this much daily service to define a group's spine (and thus
-// its label). Rare diversions (3 late-night Jakarta Kota trains) must not own
-// the label; busy near short-turns (Angke) must not truncate it either.
+/** Daily trains a terminus needs to name a group. Keeps rare diversions out of the label. */
 const SPINE_MIN_TRAINS_PER_DAY = 5
 
-// Label = first N prominent stops + the spine end.
+/** Label: the first prominent stops, then the end. */
 const LABEL_MAX_LEADING_STOPS = 2
 
-// The Cikarang loop's two sides, used to derive the canonical via from a
-// walked path. The raw API via string only exists at Bekasi-interlining
-// stations; via-less Angke trains must still merge with "via Manggarai" ones.
+/** The Cikarang loop's two sides, for finding the via from a path. The API's own via is often missing. */
 export const LOOP_DISCRIMINATORS: Record<string, [string, string]> = {
   'KCI:C': ['MRI', 'PSE']
 }
@@ -64,9 +60,7 @@ export function buildLineGraph(topology: LineTopology): LineGraph {
   return { adjacency, degree }
 }
 
-// Topology is static per isolate, so the derived graph is too. Memoize it
-// keyed by (operator, lineCode) — the grouped-timetable path builds this on
-// every cache miss otherwise (mirrors fares.ts cachedGraph).
+/** Cached per isolate by (operator, lineCode). */
 const lineGraphCache = new Map<string, LineGraph>()
 
 export function getLineGraph(operator: Operator, lineCode: string, topology: LineTopology): LineGraph {
@@ -102,8 +96,7 @@ export function bfsPath(
   return null
 }
 
-// Route through the via station when given, so "Kampung Bandan via Pasar
-// Senen" walks the correct loop side even when it isn't the shortest.
+/** Walk through the via station when given, even if it isn't shortest. */
 export function viaAwarePath(
   graph: LineGraph,
   from: string,
@@ -122,9 +115,7 @@ export function viaAwarePath(
   return bfsPath(graph, from, to)
 }
 
-// Walk a loop the way the trip actually runs (LOOP_TRIP_ROTATIONS), entering
-// or leaving through the loop's junction for stations off the loop. Null when
-// the walk never touches the loop, so callers fall back to the shortest path.
+/** Walk a loop the way the trip runs. Null when the walk misses the loop. */
 export function rotationPath(
   graph: LineGraph,
   topology: LineTopology,
@@ -192,8 +183,7 @@ export function resolveBoundForCode(boundFor: string, index: StationNameIndex): 
   return BOUND_FOR_STATION_ALIASES[normalized] ?? index.byNormalizedName.get(normalized) ?? null
 }
 
-// Stations serving more than one of the operator's TOPOLOGY lines read as
-// interchanges in direction labels.
+/** Count lines per station; more than one is an interchange. */
 export function buildLineMembershipCount(operator: Operator): Map<string, number> {
   const lineCodesByStation = new Map<string, Set<string>>()
   for (const topology of TOPOLOGY) {
@@ -215,8 +205,7 @@ export function buildLineMembershipCount(operator: Operator): Map<string, number
 export interface BoundForEntry {
   boundFor: string
   via: string | null
-  // Only the grouping-relevant fields are read here (tripNumber); full Schedule
-  // rows also satisfy this, so both compact and full callers pass through.
+  /** Works for compact and full schedule rows. */
   schedules: GroupingSchedule[]
 }
 
@@ -261,8 +250,7 @@ export function groupDirections(params: {
 
   const line = lineKey(operator, lineCode)
   const addWalked = (entry: BoundForEntry, walkTarget: string, viaCode: string | null, proxied: boolean) => {
-    // Loop trips walk the way they run, so a train is never filed under the
-    // shorter side of the loop it does not take.
+    // Walk loop trips the way they run, not the shorter way.
     const byRotation = new Map<LoopRotation | null, GroupingSchedule[]>()
     for (const schedule of entry.schedules) {
       const rotation = topology ? loopRotationOf(line, schedule.tripNumber) : null
@@ -277,8 +265,7 @@ export function groupDirections(params: {
   const shortestPath = (walkTarget: string, viaCode: string | null) => {
     let path = viaAwarePath(graph!, stationCode, walkTarget, viaCode)
     if (path && !viaCode && discriminators) {
-      // Loop equidistance (Angke sits exactly opposite Jatinegara) resolves
-      // to the Manggarai side, matching actual service patterns.
+      // Angke is equally far both ways; prefer the Manggarai side.
       const preferred = viaAwarePath(graph!, stationCode, walkTarget, discriminators[0])
       if (preferred && preferred.length === path.length) path = preferred
     }
@@ -320,8 +307,7 @@ export function groupDirections(params: {
       continue
     }
     if (proxy.viaFromTripPrefix && viaCode === null && hasViaSplitEntries) {
-      // The station distinguishes loop sides; split the proxied trains the
-      // same way the interlining rule does (by trip-number prefix).
+      // Split proxied trains by trip-number prefix.
       const { prefix, via, elseVia } = proxy.viaFromTripPrefix
       const onPrefix = entry.schedules.filter(s => (s.tripNumber ?? '').startsWith(prefix))
       const offPrefix = entry.schedules.filter(s => !(s.tripNumber ?? '').startsWith(prefix))
@@ -332,7 +318,7 @@ export function groupDirections(params: {
     }
   }
 
-  // Spine per group: path of the farthest terminus with meaningful service.
+  // Each group's spine: the path to its farthest regular terminus.
   const spines = new Map<string, WalkedDestination>()
   for (const [key, destinations] of walkedGroups) {
     const qualifying = destinations.filter(d => d.schedules.length >= SPINE_MIN_TRAINS_PER_DAY)
@@ -346,8 +332,7 @@ export function groupDirections(params: {
     spines.set(key, owner)
   }
 
-  // A station lying on two or more sibling spines distinguishes nothing
-  // (Jatinegara sits on both westbound walks out of Cakung).
+  // Ignore stations on several spines; they tell nothing apart.
   const interiorCounts = new Map<string, number>()
   for (const owner of spines.values()) {
     for (const code of new Set(owner.path.slice(1, -1))) {
@@ -381,7 +366,7 @@ export function groupDirections(params: {
 
     const label = labelCodes.map(code => nameIndex!.displayNameByCode.get(code) ?? code)
     if (owner.proxied && labelCodes[labelCodes.length - 1] === spineEnd) {
-      // The real terminus lies beyond the routable topology.
+      // The real terminus is outside the topology.
       label[label.length - 1] = owner.boundFor
     }
 
@@ -403,7 +388,7 @@ export function groupDirections(params: {
   )
 }
 
-// A bucket split by loop rotation can land both halves in one group; rejoin them.
+/** Rejoin a bucket whose halves landed in one group. */
 function mergeSameDestination(destinations: BoundForEntry[]): BoundForEntry[] {
   const merged = new Map<string, BoundForEntry>()
   for (const destination of destinations) {

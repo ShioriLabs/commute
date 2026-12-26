@@ -2,37 +2,8 @@ import * as fs from 'node:fs'
 import { encodePolyline, simplify, type LngLat } from '../../utils/polyline'
 import { parseCSV } from './gtfs'
 
-/*
- * The data behind Peta Bus, the geographic TransJakarta view on /map: every
- * BRT and Angkutan Umum Integrasi line drawn along its real streets from the
- * GTFS shapes, every halte those lines call at, and the rail stations as plain
- * dots for bearings. Written to apps/web/app/data/bus-map.json, which the web
- * app imports with `?url` so Vite content-hashes it like points.json.
- *
- * Why a geographic map at all: the FDTJ artwork draws no NBRT line, and 24 of
- * the non-BRT lines have no halte on it at all. A roadside stop has no honest
- * position on a schematic, but it has a GPS fix in the feed.
- *
- * The feed is trip-pattern based: one trip per pattern, and a line has many,
- * because short turns, depot runs and branches each get their own. Drawing all
- * of them redraws the same street several times, so patterns are deduplicated
- * by GEOMETRY (dedupePatterns): longest first, each pattern adds only the
- * stretches the line's earlier pieces don't already cover. That keeps
- * branches, terminus loops and the one-way streets a line takes in one
- * direction only, and drops short turns and the opposite direction along the
- * same road.
- *
- * Same scope as generateTJSQL (BRT + Angkutan Umum Integrasi; no Mikrotrans,
- * Royaltrans or Transjabodetabek), and halte codes are the same collapsed
- * parent stop ids, so `TJ-${code}` is the station id the API knows.
- *
- * Rail dots come from stations_lat_lng.csv, the same hand-kept coordinates
- * generateLatLngSQL seeds the stations table with.
- *
- * Re-run after a TJ GTFS import (the feed extracted under file_gtfs/, as
- * generateTJSQL needs it) or a station coordinate change:
- *   pnpm --filter api generate:bus-map
- */
+// Build bus-map.json for Peta Bus from the GTFS shapes. Run `pnpm --filter api generate:bus-map`
+// after a TJ import or a station coordinate change.
 
 const FEED_DIR = `${__dirname}/file_gtfs`
 const COORDS_CSV = `${__dirname}/stations_lat_lng.csv`
@@ -43,29 +14,12 @@ const SCOPE: Record<string, BusMapLineKind> = {
   'Angkutan Umum Integrasi': 'AUI'
 }
 
-/*
- * Douglas-Peucker tolerance for what ships. A line on a city map is a few
- * pixels wide at street zoom, where a pixel is a metre or two; 4 m keeps a
- * corner looking like a corner while dropping the feed's dense straight runs.
- */
+/** Douglas-Peucker tolerance. */
 const SIMPLIFY_M = 4
 
-/*
- * Pattern dedupe. A pattern is sampled every SAMPLE_STEP_M; a sample counts as
- * already drawn when it lies within about COVER_CELL_M of a kept pattern (the
- * 3x3 cell neighbourhood, so 1-2 cells depending on where in its cell it
- * falls). That absorbs the feed's GPS wobble along one carriageway.
- *
- * The other carriageway of a divided road sits further out than that, 30 to
- * 60 m on the wide arterials, so an uncovered stretch is also dropped when ALL
- * of it lies within CARRIAGEWAY_RINGS cells of what is drawn: it is the same
- * road the other way, and drawing it leaves a ghost stub beside the line. A
- * one-way pair a block apart (6M's, ~250 m) is further than that and stays.
- *
- * An uncovered stretch shorter than MIN_PIECE_M is not drawn either. An
- * absolute length rather than a fraction of the pattern: a 30 km trunk with a
- * 600 m one-way loop at one terminus is 98% covered, and the loop is still a
- * street the bus takes.
+/**
+ * Pattern dedupe. Drop a stretch already drawn, one within CARRIAGEWAY_RINGS (the other side of the
+ * same road) or one shorter than MIN_PIECE_M.
  */
 const SAMPLE_STEP_M = 20
 const COVER_CELL_M = 20
@@ -74,7 +28,7 @@ const MIN_PIECE_M = 80
 
 const ATTRIBUTION = 'TransJakarta: TransJakarta GTFS. Rail stations: Commute.'
 
-// ── output shape (mirrored by apps/web/app/lib/bus-map.ts) ──────────────────
+// output shape (mirrored by apps/web/app/lib/bus-map.ts)
 
 export type BusMapLineKind = 'BRT' | 'AUI'
 
@@ -84,9 +38,9 @@ export interface BusMapLine {
   kind: BusMapLineKind
   /** `#RRGGBB`, the feed's route_color. */
   color: string
-  /** Encoded polylines (Google, precision 5): the pieces that together draw the line once. */
+  /** Encoded polylines (Google, precision 5) that together draw the line once. */
   shapes: string[]
-  /** Halte codes the line calls at, in the order of its longest pattern first. */
+  /** Halte codes, in the order of the longest pattern first. */
   stops: string[]
 }
 
@@ -99,12 +53,9 @@ export interface BusMap {
   rail: [string, number, number][]
 }
 
-// ── geometry ────────────────────────────────────────────────────────────────
+// geometry
 
-/*
- * Jakarta is small enough for one flat projection: at -6.2 degrees a degree
- * of longitude is 110.7 km everywhere in the feed, to within 0.1%.
- */
+/** Metres per degree of longitude at Jakarta's latitude. */
 const KX = Math.cos((-6.2 * Math.PI) / 180) * 111_320
 const KY = 110_574
 
@@ -157,26 +108,17 @@ export function lengthM(coords: readonly LngLat[]): number {
 }
 
 function markCovered(cells: Set<string>, coords: readonly LngLat[]): void {
-  // Half the sample step, so a drawn piece leaves no gap a sample could fall through.
+  // Step finely enough that no sample falls through.
   for (const [x, y] of sampleAlong(coords, SAMPLE_STEP_M / 2)) cells.add(cellKey(x, y))
 }
 
-/*
- * The pieces of a line worth drawing. Patterns are walked longest first, and
- * each contributes only the runs of its segments that the pieces kept so far
- * do not already cover, so the shared trunk is drawn once and a branch or a
- * terminus loop adds just itself.
- *
- * A run carries the covered vertex on either side of it, so it joins the
- * geometry it leaves and rejoins without a gap. A run shorter than
- * MIN_PIECE_M is GPS wobble beyond the cover radius, not a street.
- */
+/** The pieces of a line worth drawing: longest pattern first, then only what isn't covered yet. */
 export function dedupePatterns(patterns: readonly LngLat[][]): LngLat[][] {
   const sorted = [...patterns].filter(p => p.length >= 2).sort((a, b) => lengthM(b) - lengthM(a))
   const cells = new Set<string>()
   const pieces: LngLat[][] = []
   for (const pattern of sorted) {
-    // A segment is fresh when any point along it is uncovered.
+    /** Fresh when any point along it is uncovered. */
     const fresh = pattern.slice(1).map((to, i) =>
       sampleAlong([pattern[i]!, to], SAMPLE_STEP_M).some(s => !isCovered(cells, s)))
 
@@ -201,7 +143,7 @@ export function dedupePatterns(patterns: readonly LngLat[][]): LngLat[][] {
   return pieces
 }
 
-// ── inputs ──────────────────────────────────────────────────────────────────
+// inputs
 
 const round5 = (n: number): number => Math.round(n * 1e5) / 1e5
 
@@ -209,7 +151,7 @@ function loadFeed(file: string): Record<string, string>[] {
   return parseCSV(fs.readFileSync(`${FEED_DIR}/${file}`, 'utf-8'))
 }
 
-/** The coordinate CSV, minus its `#` comments and blank (unmeasured) rows. */
+/** The coordinate CSV, without comments and unmeasured rows. */
 export function parseRailCoords(text: string): [string, number, number][] {
   const out: [string, number, number][] = []
   for (const raw of text.split('\n')) {
@@ -223,7 +165,7 @@ export function parseRailCoords(text: string): [string, number, number][] {
   return out.sort((a, b) => a[0].localeCompare(b[0]))
 }
 
-// ── build ───────────────────────────────────────────────────────────────────
+// build
 
 function main(): void {
   if (!fs.existsSync(FEED_DIR)) {
@@ -282,7 +224,7 @@ function main(): void {
     keptCount += kept.length
     if (kept.length === 0) noShape.push(route.route_short_name!)
 
-    // Stops: the longest pattern's order first, then whatever the others add.
+    /** The longest pattern's stops first, then what the others add. */
     const sequences = trips
       .map(t => (stopsByTrip.get(t.tripId) ?? []).sort((a, b) => a.seq - b.seq).map(s => s.stop))
       .sort((a, b) => b.length - a.length)

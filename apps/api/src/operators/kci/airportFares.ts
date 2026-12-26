@@ -1,25 +1,11 @@
-/*
- * KA Bandara (KCI line A) fares, rupiah, keyed by the city-side station code.
- * Every entry is a trip to or from BST: the service is priced per station pair
- * like MRTJ, not by KCI's commuter distance formula, and it sits behind its own
- * gates (see SEPARATELY_GATED_LINES in @commute/constants).
- *
- * Intra-city pairs are sold too (MRI->DU is Rp10.000) but deliberately absent:
- * the router only uses line A for airport journeys, so a pair without BST is
- * unpriced rather than quietly routed onto a premium train.
- *
- * Source: airport-train.kci.id `getServices` server action, queried both
- * directions for tripdate 2026-09-30 on 2026-09-28. Every trip on a pair
- * returned the same fare, and each direction matched its reverse.
+/**
+ * KA Bandara fares by city-side station code, always to or from BST. Pairs without BST are left
+ * out, so the router never uses line A in the city. From airport-train.kci.id, 2026-09-28.
  */
 export const AIRPORT_TERMINUS_CODE = 'BST'
 
 export const AIRPORT_FARES: Record<string, number> = {
-  // Bogor runs start 2026-12-01 at a promotional Rp85.000 from both Bogor and
-  // Depok Baru. Normal fares once the promo ends (no end date published):
-  // BOO 130000, DPB 110000. Source: fare list posted on X 2026-11-30, matching
-  // a live DPB->SUDB ticket (Rp35.000) seen the same evening. Not yet on an
-  // official KCI page.
+  // Promo fares from 2026-12-01, no end date given. Then BOO 130000, DPB 110000.
   BOO: 85000,
   DPB: 85000,
   MRI: 85000,

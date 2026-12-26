@@ -13,8 +13,7 @@ const station = { operator: 'KCI', code: 'MRI' }
 
 describe('openSurface', () => {
   it('opening a station closes an open line', () => {
-    // The reported bug: tapping a corridor then a station left both cards on
-    // screen, two DetailSurfaces stacked on one layer.
+    // Two cards used to stay open.
     const next = openSurface({ ...empty, lineKey: 'KCI:C' }, { kind: 'station', station })
     expect(next.station).toEqual(station)
     expect(next.lineKey).toBeNull()
@@ -47,8 +46,7 @@ describe('openSurface', () => {
   })
 
   it('leaves exactly one surface open from any starting state', () => {
-    // The invariant the whole module exists to hold, checked exhaustively
-    // rather than one transition at a time.
+    // In every state.
     const states: DetailSurfaceState[] = [
       empty,
       { ...empty, station },
@@ -72,8 +70,7 @@ describe('openSurface', () => {
   })
 
   it('bumps the fare id so each opening remounts the sheet', () => {
-    // MapFareSheet is keyed on this id; reusing it would leave the previous
-    // sheet's drag state in place.
+    // The sheet is keyed on this id.
     const first = openSurface(empty, { kind: 'fare', snap: 'peek' })
     const second = openSurface(first, { kind: 'fare', snap: 'full' })
     expect(second.fare!.id).toBeGreaterThan(first.fare!.id)
@@ -82,8 +79,7 @@ describe('openSurface', () => {
 
 describe('isSurfaceOpen', () => {
   it('counts a line, not just station/hub/fare', () => {
-    // Drives paneCoversChrome: with this false the title pill stayed visible
-    // underneath an open line card.
+    // Hides the title pill.
     expect(isSurfaceOpen({ ...empty, lineKey: 'KCI:C' })).toBe(true)
   })
 

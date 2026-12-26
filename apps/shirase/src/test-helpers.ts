@@ -1,10 +1,6 @@
 import { zxyToTileId } from 'pmtiles'
 
-/*
- * Test fixtures: a real (tiny) PMTiles v3 archive and an in-memory R2 bucket,
- * so the directory walk in archive.ts runs against the actual format rather
- * than a mock of it.
- */
+// A tiny real PMTiles archive and an in-memory R2 bucket.
 
 export interface FixtureTile { z: number, x: number, y: number, data: Uint8Array }
 
@@ -17,10 +13,9 @@ const writeVarint = (out: number[], value: number): void => {
   out.push(v)
 }
 
-/*
- * Single root directory, internal compression None (1), tile compression Gzip
- * (2) as Protomaps builds declare. Tile bytes are stored as given and never
- * decompressed by shirase, so they need not be real gzip.
+/**
+ * One root directory, uncompressed, with tiles marked gzip. Tile bytes are never read, so they can
+ * be anything.
  */
 export function buildArchive(tiles: FixtureTile[], options: { minZoom?: number, maxZoom?: number, metadata?: object } = {}): Uint8Array {
   const entries = tiles
@@ -36,7 +31,7 @@ export function buildArchive(tiles: FixtureTile[], options: { minZoom?: number, 
   }
   for (let i = 0; i < entries.length; i++) writeVarint(dir, 1)
   for (const e of entries) writeVarint(dir, e.data.length)
-  // Offset 0 means "right after the previous tile", the format's run-on form.
+  // 0 means "right after the previous tile".
   entries.forEach((_, i) => writeVarint(dir, i === 0 ? 1 : 0))
 
   const metadata = new TextEncoder().encode(JSON.stringify(options.metadata ?? {
@@ -97,11 +92,11 @@ export function buildArchive(tiles: FixtureTile[], options: { minZoom?: number, 
 
 interface StoredObject { bytes: Uint8Array, etag: string }
 
-/** The slice of R2Bucket shirase uses: ranged and whole-object gets. */
+/** The parts of R2Bucket shirase uses. */
 export class FakeBucket {
   readonly objects = new Map<string, StoredObject>()
   gets = 0
-  /** Keys whose next get() throws once, as a transient R2 error does. */
+  /** Keys whose next get() throws once. */
   failNext = new Set<string>()
   private version = 0
 
@@ -124,7 +119,7 @@ export class FakeBucket {
     }
   }
 
-  /** Root-level listing with delimiter '/', as the /map route asks for. */
+  /** List the root with delimiter '/', as /map does. */
   async list(options?: { delimiter?: string }) {
     const keys = [...this.objects.keys()]
     const rootOnly = options?.delimiter === '/'
@@ -140,7 +135,7 @@ export class FakeBucket {
   }
 }
 
-/** caches.default, in memory, keyed by URL. */
+/** caches.default in memory, by URL. */
 export class FakeCache {
   readonly store = new Map<string, Response>()
 

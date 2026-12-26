@@ -1,35 +1,7 @@
-/*
- * Observed TransJakarta run times and service windows, from trips
- * reconstructed out of ward's vehicle snapshots.
- *
- * GENERATED — do not edit by hand; re-run `pnpm --filter api fit:tj-runtimes`.
- * See scripts/fitTjRuntimes.ts, observedHeadways/runtimes.ts and
- * docs/tj-observed-timings.md. Nothing at runtime reads this yet: it is the
- * measured input for docs/router-time-objective.md.
- *
- * OBSERVED_HOP_S[`${dayType}:${block}:${line}@${dir}:${fromStation}>${toStation}`]
- * = [median s, p75 s, basis] for one hop between adjacent stops, from the
- * moment a bus passes the first stop to the moment it passes the next: ride
- * plus dwell. dayType is WD (Mon-Fri) or WE (Sat, Sun, holidays); block is a
- * WIB hour range from OBSERVED_RUNTIME_BLOCKS. Basis:
- *   OBSERVED  median of at least 30 hop times seen directly.
- *   SCALED    the hop's observed time in its line-direction's best-covered
- *             block, times that block's full-trip ratio to this one.
- *   DISTANCE  terminus hops (unmeasurable: the last is never seen, the first
- *             holds the layover) and hops the buses never report: metres at
- *             the line-direction's pace in that bucket.
- * A missing key means no estimate; keep whatever the caller used before. The
- * leave-one-day-out backtest drops whole (dayType, block, basis) strata that
- * do not beat one constant speed per line.
- *
- * OBSERVED_TRIP_S[`${dayType}:${block}:${line}@${dir}`] = [median s, p75 s, n]:
- * stop 1 to the second-to-last stop, from full trips.
- *
- * OBSERVED_SERVICE_WINDOWS[`${line}@${dir}`][WD | SAT | SUN]: the first and
- * last stop-1 passing in seconds since WIB midnight, medians over days the
- * collector was healthy around them; `days` is how many agreed (weekdays
- * need 3, weekend days both of the 2 in the sample). allDay = buses from just
- * after midnight to just before it.
+/**
+ * Observed TransJakarta run times and service windows from ward's snapshots. GENERATED, re-run
+ * `pnpm --filter api fit:tj-runtimes`. Not read at runtime. See scripts/fitTjRuntimes.ts and
+ * docs/tj-observed-timings.md.
  */
 
 export const OBSERVED_RUNTIME_BLOCKS = ['00-05', '05-07', '07-10', '10-16', '16-20', '20-24'] as const
@@ -40,7 +12,7 @@ export const OBSERVED_RUNTIMES_META = {
   days: { WD: 11, SAT: 2, SUN: 2 },
   minHopN: 30,
   minTrips: 10,
-  /** Interior hops never reported while a neighbour was: likely topology disagreements. */
+  // Hops never reported while a neighbour was: likely topology disagreements.
   mismatchedHops: {
     '1@R': ['TJ-H00133P>TJ-H00068P'],
     '3F@F': ['TJ-H00083P>TJ-H00071P'],

@@ -8,12 +8,7 @@ describe('isClosed', () => {
     expect(isClosed(closed)).toBe(true)
   })
 
-  /*
-   * The three shapes a build can return have to stay distinguishable: a real
-   * body means 200, null means NO_ROUTE, and CLOSED means "not right now, come
-   * back at". Confusing the first with the last would serve `{outcome:
-   * 'CLOSED'}` to a caller parsing a journey list.
-   */
+  // A body is 200, null is NO_ROUTE, CLOSED is "come back later". Never confuse them.
   it('does not mistake a real body or a no-route for closed', () => {
     expect(isClosed(null)).toBe(false)
     expect(isClosed({ journeys: [] } as unknown as JourneyOutcome<object>)).toBe(false)
