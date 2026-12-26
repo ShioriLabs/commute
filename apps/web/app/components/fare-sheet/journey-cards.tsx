@@ -17,7 +17,7 @@ import { useLines } from '~/hooks/use-lines'
 import { ConnectionNote, optionNote } from './departure-picker'
 import CarPositionHint from './car-position-hint'
 import { RideChain, useLegLines } from './journey-chain'
-import { estimatedDurationOf, walkLength, walkOnlyLength } from './journeys'
+import { estimatedDurationOf, hasLeft, walkLength, walkOnlyLength } from './journeys'
 import { changeBetween, leaveInLabel, tileLead, type TimedLeg } from './leg-departures'
 import { endsOf, rowsOf, type BoardStep, type ChangeItem, type GateStep, type Ride, type TimelineRow } from './steps'
 
@@ -89,7 +89,11 @@ export function JourneySummary({ journey }: { journey: OtwJourney }) {
       </div>
       <div className="mt-2 flex items-baseline justify-between gap-2 text-sm font-semibold">
         <span className={clsx(leaveIn && 'text-emerald-700')}>
-          {leaveIn ?? (boardsAt ? `Berangkat ${formatClock(boardsAt)}` : onFoot ? 'Jalan kaki aja' : 'Bus tanpa jadwal')}
+          {leaveIn ?? (boardsAt
+            ? `Berangkat ${formatClock(boardsAt)}`
+            : journey.leaveBy
+              ? `${hasLeft(journey.leaveBy, now) ? 'Harusnya berangkat' : 'Berangkat'} sekitar ${formatClock(journey.leaveBy)}`
+              : onFoot ? 'Jalan kaki aja' : 'Bus tanpa jadwal')}
         </span>
         {journey.arrivalAt ? <span className="text-slate-900">{`Tiba ${formatClock(journey.arrivalAt)}`}</span> : null}
       </div>
