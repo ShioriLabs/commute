@@ -1,4 +1,4 @@
-import { memo, useMemo, type JSX, type ReactNode, useRef } from 'react'
+import { memo, useEffect, useMemo, type JSX, type ReactNode, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import useSWR from 'swr'
 import {
@@ -446,6 +446,10 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
   const facilitiesRef = useRef<HTMLElement>(null)
   const exitsRef = useRef<HTMLDivElement>(null)
   const integrationRef = useRef<HTMLElement>(null)
+  // Held here, since the row remounts once the board loads.
+  const [otwOpen, setOtwOpen] = useState(false)
+  useEffect(() => setOtwOpen(false), [operator, code])
+  const otw = { otwOpen, onOtwOpenChange: setOtwOpen }
 
   if (unserved) {
     return (
@@ -470,8 +474,8 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
   // With Jadwal beside a timetable, alone over frequencies.
   const timetableActions = actionsElsewhere
     ? null
-    : <StationPillActions operator={operator} code={code} stationId={stationId} onSelectDeparture={onSelectDeparture} />
-  const headwayActions = actionsElsewhere ? null : <StationActions stationId={stationId} onSelectDeparture={onSelectDeparture} save={false} />
+    : <StationPillActions operator={operator} code={code} stationId={stationId} onSelectDeparture={onSelectDeparture} {...otw} />
+  const headwayActions = actionsElsewhere ? null : <StationActions stationId={stationId} onSelectDeparture={onSelectDeparture} save={false} {...otw} />
   const pageActions = timetableData?.length ? timetableActions : usesHeadway ? headwayActions : null
 
   // Need only the station, so show them while the board loads.
@@ -596,19 +600,22 @@ const StationContent = memo(function StationContent({ operator, code, onSelectDe
 export default StationContent
 
 /** OTW, Jadwal and the pin. No Jadwal for TJ. */
-export function StationPillActions({ operator, code, stationId, onSelectDeparture }: {
+export function StationPillActions({ operator, code, stationId, onSelectDeparture, ...otw }: {
   operator: string
   code: string
   stationId: string | undefined
   onSelectDeparture?: (end: 'from' | 'to') => void
+  otwOpen?: boolean
+  onOtwOpenChange?: (open: boolean) => void
 }) {
-  if (operator === 'TJ') return <StationActions stationId={stationId} onSelectDeparture={onSelectDeparture} save={false} variant="pill" />
+  if (operator === 'TJ') return <StationActions stationId={stationId} onSelectDeparture={onSelectDeparture} save={false} variant="pill" {...otw} />
   return (
     <StationActions
       stationId={stationId}
       onSelectDeparture={onSelectDeparture}
       variant="pill"
       extra={<JadwalLink operator={operator} code={code} />}
+      {...otw}
     />
   )
 }

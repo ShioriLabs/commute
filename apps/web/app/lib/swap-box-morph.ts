@@ -41,11 +41,9 @@ function textOf(box: HTMLElement): Text | null {
 }
 
 /** Everything that fades: all but the input, the box and its fill. */
-function piecesOf(box: HTMLElement, stage: HTMLElement): HTMLElement[] {
-  const selector = '[data-od-rows] > * > :not(input), [data-od-rows] ~ *'
-  if (!(box instanceof HTMLInputElement)) return [...box.querySelectorAll<HTMLElement>(selector)]
-  const beside = [...stage.querySelectorAll<HTMLElement>('button')].filter(el => !el.closest('[data-swap-ghost]'))
-  return [...[...box.parentElement!.children].filter(el => el !== box && !beside.includes(el as HTMLElement)) as HTMLElement[], ...beside]
+function piecesOf(box: HTMLElement): HTMLElement[] {
+  if (box instanceof HTMLInputElement) return [...box.parentElement!.children].filter(el => el !== box) as HTMLElement[]
+  return [...box.querySelectorAll<HTMLElement>('[data-od-rows] > * > :not(input), [data-od-rows] ~ *')]
 }
 
 export class SwapBoxMorph {
@@ -153,7 +151,7 @@ export class SwapBoxMorph {
       if (grown > 0) this.run(host, [{ clipPath: `inset(0 0 ${grown}px 0)` }, { clipPath: 'inset(0)' }], travel)
     }
 
-    const pieces = piecesOf(box, stage)
+    const pieces = piecesOf(box)
     this.piece = pieces[0] ?? null
     for (const piece of pieces) this.run(piece, [{ opacity: 0 }, {}], IN)
     this.run(ghost, [{ opacity: from.opacity }, { opacity: 0 }], { ...OUT, fill: 'forwards' })

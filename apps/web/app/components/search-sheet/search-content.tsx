@@ -578,23 +578,23 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
               )
             : (
                 // OTW inside the field, as in Google Maps.
-                <div className="flex gap-2">
-                  <div className="relative flex-1 min-w-0">
-                    <MagnifyingGlassIcon weight="bold" className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500 pointer-events-none" />
-                    <input
-                      id="search-input"
-                      data-swap-box
-                      className={clsx(
-                        'w-full ps-11 py-2.5 rounded-full bg-stone-100/80 border-2 border-stone-200/40 focus:outline-stone-300/60',
-                        searchQuery.length > 0 ? 'pe-11' : 'pe-4'
-                      )}
-                      type="text"
-                      placeholder="Cari stasiun atau lin"
-                      value={searchQuery}
-                      onChange={e => setSearchQuery(e.target.value)}
-                      aria-label="Cari sesuatu berdasarkan kata kunci"
-                      ref={searchInputRef}
-                    />
+                <div className="relative">
+                  <MagnifyingGlassIcon weight="bold" className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500 pointer-events-none" />
+                  <input
+                    id="search-input"
+                    data-swap-box
+                    className={clsx(
+                      'w-full ps-11 py-2.5 rounded-full bg-stone-100/80 border-2 border-stone-200/40 focus:outline-stone-300/60 text-ellipsis',
+                      searchQuery.length > 0 ? 'pe-32 max-[359px]:pe-20' : 'pe-24 max-[359px]:pe-12'
+                    )}
+                    type="text"
+                    placeholder="Cari stasiun atau lin"
+                    value={searchQuery}
+                    onChange={e => setSearchQuery(e.target.value)}
+                    aria-label="Cari sesuatu berdasarkan kata kunci"
+                    ref={searchInputRef}
+                  />
+                  <div className="absolute end-1.5 inset-y-1.5 flex items-center">
                     {searchQuery.length > 0
                       ? (
                           <button
@@ -604,22 +604,24 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
                               searchInputRef.current?.focus()
                             }}
                             aria-label="Hapus kata kunci"
-                            className="absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center text-slate-600 cursor-pointer"
+                            className="w-9 h-9 flex items-center justify-center text-slate-600 cursor-pointer"
                           >
                             <XCircleIcon weight="fill" className="w-6 h-6" />
                           </button>
                         )
                       : null}
+                    <button
+                      type="button"
+                      onClick={handleStartRoute}
+                      aria-label="OTW, cari rute"
+                      // `after` makes the tap area as tall as the bar.
+                      className="relative h-full rounded-full bg-brand text-white text-sm font-bold px-3.5 max-[359px]:px-0 max-[359px]:w-9 flex items-center justify-center gap-1.5 cursor-pointer transition-transform duration-150 ease-ios-spring active:scale-95 after:absolute after:inset-x-0 after:-inset-y-1.5"
+                    >
+                      <NavigationArrowIcon weight="fill" mirrored className="w-4 h-4" />
+                      {/* Below 360px, only the arrow fits. */}
+                      <span className="max-[359px]:hidden">OTW</span>
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleStartRoute}
-                    aria-label="OTW, cari rute"
-                    className="shrink-0 rounded-full bg-brand text-white font-bold px-4 flex items-center gap-1.5 cursor-pointer transition-transform duration-150 ease-out active:scale-95"
-                  >
-                    <NavigationArrowIcon weight="fill" mirrored className="w-4 h-4" />
-                    OTW
-                  </button>
                 </div>
               )}
         </div>

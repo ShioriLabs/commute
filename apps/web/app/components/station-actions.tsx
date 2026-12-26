@@ -179,8 +179,8 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
   const slide = clsx('col-start-1 row-start-1 flex flex-row motion-reduce:transition-none!', connected ? 'gap-0.75' : 'gap-2')
   return (
     <div
-      // Room for the shadows. Docked, only the buttons take taps.
-      className={clsx('grid overflow-hidden rounded-full', pill ? 'p-2 -m-2' : 'p-4 -m-4 pointer-events-none [&_button,&_a]:pointer-events-auto')}
+      // Clip, not hidden, which code can still scroll. Room for the shadows. Docked, only the buttons take taps.
+      className={clsx('grid overflow-clip rounded-full', pill ? 'p-2 -m-2' : 'p-4 -m-4 pointer-events-none [&_button,&_a]:pointer-events-auto')}
       data-dock-root={dock ? '' : undefined}
       data-otw-open={otwOpen ? '' : undefined}
     >
