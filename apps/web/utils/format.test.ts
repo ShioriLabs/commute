@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatClock, formatDuration, formatEstimate, formatKm, formatFare, formatRupiah } from './format'
+import { formatClock, formatDuration, formatEstimate, formatKm, formatFare, formatHourMinute, formatRupiah } from './format'
 
 describe('formatRupiah', () => {
   it('renders whole rupiah with no fractional part', () => {
@@ -64,6 +64,24 @@ describe('formatClock', () => {
   // 00.23, never 24.23.
   it('shows a past-midnight arrival as a small-hours time', () => {
     expect(formatClock('2026-09-08T00:23:00+07:00')).toBe('00.23')
+  })
+
+  it('never throws on a bad date', () => {
+    expect(formatClock('')).toBe('')
+  })
+})
+
+describe('formatHourMinute', () => {
+  it('wraps minutes past midnight', () => {
+    expect(formatHourMinute(24 * 60 + 5)).toBe('00.05')
+    expect(formatHourMinute(19 * 60 + 6)).toBe('19.06')
+  })
+
+  it('matches the browser for every minute of the day', () => {
+    const browser = new Intl.DateTimeFormat('id-ID', { timeStyle: 'short', timeZone: 'UTC' })
+    for (let minute = 0; minute < 1440; minute++) {
+      expect(formatHourMinute(minute)).toBe(browser.format(minute * 60_000))
+    }
   })
 })
 

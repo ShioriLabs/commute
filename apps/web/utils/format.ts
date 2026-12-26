@@ -20,12 +20,20 @@ export function formatKm(distanceM: number): string {
   return `${(distanceM / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 })} km`
 }
 
+/** Minutes since midnight as 07.14. Never use toLocaleTimeString; it is slow, and boards call this often. */
+export function formatHourMinute(minute: number): string {
+  const m = ((minute % 1440) + 1440) % 1440
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}.${String(m % 60).padStart(2, '0')}`
+}
+
+/** Shared, since making one is slow. */
+const jakartaClock = new Intl.DateTimeFormat('id-ID', { timeStyle: 'short', timeZone: 'Asia/Jakarta' })
+
 /** As 07.14, always in Jakarta time. */
 export function formatClock(isoInstant: string): string {
-  return new Date(isoInstant).toLocaleTimeString('id-ID', {
-    timeStyle: 'short',
-    timeZone: 'Asia/Jakarta'
-  })
+  const at = new Date(isoInstant)
+  // format() throws on a bad date.
+  return Number.isNaN(at.getTime()) ? '' : jakartaClock.format(at)
 }
 
 /** From two published times. Only for a fully timed journey. Minutes up to two hours, then hours. */

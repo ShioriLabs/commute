@@ -143,8 +143,3 @@ export function destinationMarks(rows: DepartureRow[], directionName = ''): Dest
   }
   return { primary: ordered[0]?.[0] ?? null, marks }
 }
-
-export function formatHourMinute(minute: number): string {
-  const m = ((minute % 1440) + 1440) % 1440
-  return `${String(Math.floor(m / 60)).padStart(2, '0')}.${String(m % 60).padStart(2, '0')}`
-}
