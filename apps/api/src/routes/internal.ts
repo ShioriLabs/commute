@@ -146,7 +146,7 @@ const tripsOptions = (c: JourneyContext, { notes }: { notes: boolean }): Omit<Jo
   build: async ({ router, timing, context, fromId, toId, hydrate, transferExits }) => {
     // The value the cache key used.
     const observed = observedHeadwaysEnabledFor(c.req.raw)
-    const placeIndex = await getPlaceIndex(c.env.DB)
+    const [placeIndex, exitsOf] = await Promise.all([getPlaceIndex(c.env.DB), transferExits()])
     const { endpoints, excluded, journeys: routed } = timing.measureSync('route', () => searchTrips(router, fromId, toId, {
       places: placeIndex,
       context,
@@ -166,13 +166,9 @@ const tripsOptions = (c: JourneyContext, { notes }: { notes: boolean }): Omit<Jo
 
     const plans = timing.measureSync('plan', () => routed.map(journey => planJourney(journey.legs, journey.criteria, journey.labels, context)))
 
-    // Look up names once for all journeys.
-    /** Send coordinates; trip mode can't get them elsewhere for unlisted haltes. */
-    const [namer, exitsOf] = await Promise.all([
-      // Include the asked-for ends; an answer may end elsewhere in the same place.
-      hydrate([...new Set([fromId, toId, ...plans.flatMap(p => p.stationIds)])], { coordinates: true }),
-      transferExits()
-    ])
+    // Include the asked-for ends; an answer may end elsewhere in the same place. Send coordinates;
+    // trip mode can't get them elsewhere for unlisted haltes.
+    const namer = hydrate([...new Set([fromId, toId, ...plans.flatMap(p => p.stationIds)])], { coordinates: true })
 
     return timing.measureSync('assemble', () => ({
       from: namer.ref(fromId),

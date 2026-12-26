@@ -241,7 +241,7 @@ app.get(
       /** A single answer has no labels. */
       const plan = timing.measureSync('plan', () => planJourney(rawLegs, null, [], context))
       // Include the asked-for ends; a route may end elsewhere in the same place.
-      const namer = await hydrate([...new Set([fromId, toId, ...plan.stationIds])])
+      const namer = hydrate([...new Set([fromId, toId, ...plan.stationIds])])
       const journey = timing.measureSync('assemble', () => assembleJourney(plan, namer, context))
 
       return {
