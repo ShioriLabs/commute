@@ -1,0 +1,226 @@
+import { useEffect, useRef, useState } from 'react'
+import clsx from 'clsx'
+import { DEPARTURE_HOURS } from 'utils/departure-time'
+import { haptic } from 'utils/haptics'
+
+/** Height of a wheel step. Must match ROW_CLASS. */
+const ROW_H = 44
+const ROW_CLASS = 'h-11'
+/** Rows on each side of the selected one. */
+const PADDING_ROWS = 2
+/** The nudge buttons under the wheels. */
+export const PILL = 'flex-1 min-w-0 rounded-full bg-stone-100 py-2 text-sm font-semibold text-slate-600 whitespace-nowrap cursor-pointer'
+/** Ignore further wheel events this long; a trackpad flick sends dozens. */
+const WHEEL_COOLDOWN_MS = 120
+/** Movement before a press becomes a drag. At 0, clicks get lost. */
+const DRAG_THRESHOLD_PX = 3
+
+/**
+ * One wheel column, on native scroll-snap. Use spacers, not padding, or the end rows can't reach
+ * the centre.
+ */
+function WheelColumn<T>({ items, selected, onSettle, render, label, wide }: {
+  items: T[]
+  selected: number
+  onSettle: (index: number) => void
+  render: (item: T, isSelected: boolean) => React.ReactNode
+  label: string
+  wide?: boolean
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  // Ignore our own scrolling, or two columns settle forever.
+  const programmatic = useRef(false)
+  const [dragging, setDragging] = useState(false)
+  const drag = useRef<{ startY: number, startTop: number, moved: boolean } | null>(null)
+
+  /** For aria-activedescendant. Slugged, since an id can't hold spaces. */
+  const rowId = (index: number) => `wheel-${label.replace(/\s+/g, '-').toLowerCase()}-${index}`
+
+  const clampIndex = (index: number) => Math.max(0, Math.min(items.length - 1, index))
+
+  const settleTo = (index: number) => {
+    const clamped = clampIndex(index)
+    if (clamped === selected) return
+    haptic()
+    onSettle(clamped)
+  }
+
+  useEffect(() => {
+    const node = ref.current
+    if (!node) return
+    const target = selected * ROW_H
+    if (Math.abs(node.scrollTop - target) < 1) return
+    programmatic.current = true
+    node.scrollTo({ top: target, behavior: 'auto' })
+    // One frame is enough; scrollTo lands at once.
+    requestAnimationFrame(() => {
+      programmatic.current = false
+    })
+  }, [selected])
+
+  // One notch, one row, by direction only. Native listener, since React's is passive.
+  useEffect(() => {
+    const node = ref.current
+    if (!node) return
+    let cooling = false
+    const onWheel = (event: WheelEvent) => {
+      if (Math.abs(event.deltaY) < 1) return
+      event.preventDefault()
+      if (cooling) return
+      cooling = true
+      window.setTimeout(() => {
+        cooling = false
+      }, WHEEL_COOLDOWN_MS)
+      settleTo(selected + (event.deltaY > 0 ? 1 : -1))
+    }
+    node.addEventListener('wheel', onWheel, { passive: false })
+    return () => node.removeEventListener('wheel', onWheel)
+  })
+
+  const handleSettle = () => {
+    const node = ref.current
+    // Nothing is chosen until the drag ends.
+    if (!node || programmatic.current || drag.current) return
+    settleTo(Math.round(node.scrollTop / ROW_H))
+  }
+
+  /** Drag to spin, by pointer events. Snap is off meanwhile, or the column judders. */
+  const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    const node = ref.current
+    if (!node || event.button !== 0) return
+    // Capture only once dragging, or row clicks go to the column.
+    drag.current = { startY: event.clientY, startTop: node.scrollTop, moved: false }
+  }
+
+  const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const node = ref.current
+    const state = drag.current
+    if (!node || !state) return
+    const dy = event.clientY - state.startY
+    if (!state.moved) {
+      // Still a click.
+      if (Math.abs(dy) <= DRAG_THRESHOLD_PX) return
+      state.moved = true
+      node.setPointerCapture(event.pointerId)
+      setDragging(true)
+    }
+    node.scrollTop = state.startTop - dy
+  }
+
+  const endDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    const node = ref.current
+    const state = drag.current
+    if (!node || !state) return
+    if (node.hasPointerCapture(event.pointerId)) node.releasePointerCapture(event.pointerId)
+    drag.current = null
+    setDragging(false)
+    // A click; the row handles it.
+    if (state.moved) settleTo(Math.round(node.scrollTop / ROW_H))
+  }
+
+  /** Arrows, Home and End. */
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
+    if (step !== 0) {
+      event.preventDefault()
+      settleTo(selected + step)
+      return
+    }
+    if (event.key === 'Home') {
+      event.preventDefault()
+      settleTo(0)
+    } else if (event.key === 'End') {
+      event.preventDefault()
+      settleTo(items.length - 1)
+    }
+  }
+
+  return (
+    <div
+      ref={ref}
+      role="listbox"
+      aria-label={label}
+      aria-activedescendant={rowId(selected)}
+      tabIndex={0}
+      onScrollEnd={handleSettle}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      onKeyDown={onKeyDown}
+      className={clsx(
+        'relative overflow-y-auto no-scrollbar overscroll-contain touch-pan-y rounded-lg',
+        // Focus-visible only; a ring on click looks like a selection.
+        'focus:outline-none focus-visible:outline-2 focus-visible:outline-brand/60',
+        // No snap mid-drag.
+        dragging ? 'cursor-grabbing select-none' : 'snap-y snap-mandatory cursor-grab',
+        wide ? 'flex-1 min-w-0' : 'w-16 shrink-0'
+      )}
+      style={{ height: ROW_H * (PADDING_ROWS * 2 + 1) }}
+    >
+      <div style={{ height: ROW_H * PADDING_ROWS }} aria-hidden />
+      {items.map((item, index) => {
+        const isSelected = index === selected
+        return (
+          <div
+            key={index}
+            id={rowId(index)}
+            role="option"
+            aria-selected={isSelected}
+            onClick={() => settleTo(index)}
+            className={clsx(
+              ROW_CLASS,
+              'snap-center flex items-center justify-center cursor-pointer transition-colors duration-150',
+              // The parent draws the frame.
+              isSelected ? 'text-slate-900 font-bold' : 'text-slate-500'
+            )}
+          >
+            { render(item, isSelected) }
+          </div>
+        )
+      })}
+      <div style={{ height: ROW_H * PADDING_ROWS }} aria-hidden />
+    </div>
+  )
+}
+
+const twoDigits = (value: number) => <span className="tabular-nums">{ String(value).padStart(2, '0') }</span>
+
+/** The hour and the minute, side by side. */
+export default function TimeWheels({ hour, minute, minutes, word, onHour, onMinute }: {
+  hour: number
+  minute: number
+  /** The minutes to offer. */
+  minutes: number[]
+  /** Names the wheels, e.g. "Jam tiba". */
+  word: string
+  onHour: (hour: number) => void
+  onMinute: (minute: number) => void
+}) {
+  return (
+    // One band behind both columns.
+    <div className="relative rounded-xl bg-stone-100 py-1 flex justify-center">
+      <div
+        aria-hidden
+        className="absolute inset-x-3 top-1/2 -translate-y-1/2 rounded-lg bg-raised pointer-events-none"
+        style={{ height: ROW_H }}
+      />
+      <div className="relative flex items-center gap-8 figure text-lg">
+        <WheelColumn
+          items={DEPARTURE_HOURS}
+          selected={hour}
+          onSettle={index => onHour(DEPARTURE_HOURS[index]!)}
+          label={`Jam ${word}`}
+          render={twoDigits}
+        />
+        <WheelColumn
+          items={minutes}
+          selected={Math.max(0, minutes.indexOf(minute))}
+          onSettle={index => onMinute(minutes[index]!)}
+          label={`Menit ${word}`}
+          render={twoDigits}
+        />
+      </div>
+    </div>
+  )
+}

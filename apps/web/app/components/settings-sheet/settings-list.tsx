@@ -1,4 +1,4 @@
-import { PushPinSimpleIcon, ArchiveIcon, FilesIcon, InfoIcon, DownloadSimpleIcon, GearIcon, DatabaseIcon, HandHeartIcon, AndroidLogoIcon, PaletteIcon, WarningCircleIcon, KeyboardIcon } from '@phosphor-icons/react'
+import { PushPinSimpleIcon, ArchiveIcon, FilesIcon, InfoIcon, DownloadSimpleIcon, GearIcon, HouseIcon, DatabaseIcon, HandHeartIcon, AndroidLogoIcon, PaletteIcon, WarningCircleIcon, KeyboardIcon } from '@phosphor-icons/react'
 import { useContext } from 'react'
 import clsx from 'clsx'
 import SettingsItem, { SettingsGroup, SettingsListContext } from './settings-item'
@@ -22,6 +22,10 @@ export default function SettingsList() {
         <SettingsItem to="/settings/saved-stations">
           <PushPinSimpleIcon weight="fill" className={ICON} />
           Disimpan
+        </SettingsItem>
+        <SettingsItem to="/settings/commute-places">
+          <HouseIcon weight="fill" className={ICON} />
+          Rumah & Tujuan
         </SettingsItem>
         <SettingsItem to="/settings/appearance">
           <PaletteIcon weight="fill" className={ICON} />

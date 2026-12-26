@@ -65,6 +65,8 @@ export interface FareQuery {
   pickableStations: PickableStation[]
   criteria: FareCriteria
   setCriteria: (criteria: FareCriteria) => void
+  /** Ask for another time without storing it. Null goes back to the rider's own. */
+  askFor: (when: Pick<FareCriteria, 'fareTime' | 'timeMode'> | null) => void
   fare: StandardResponse<OtwResult> | undefined
   /** What `fare` answers. Null while there is nothing to ask. */
   requestUrl: string | null
@@ -98,11 +100,20 @@ export function useFareQuery({
   const [criteria, setCriteriaState] = useState<FareCriteria>(DEFAULT_FARE_CRITERIA)
   const [criteriaReady, setCriteriaReady] = useState(false)
   const criteriaFromUrl = useRef(initialCriteria)
+  /** See askFor. A ref, since it can come before storage is read. */
+  const askedTime = useRef<Pick<FareCriteria, 'fareTime' | 'timeMode'> | null>(null)
 
   useEffect(() => {
     // The URL wins for this visit, and is never stored.
-    setCriteriaState({ ...readFareCriteria(), ...criteriaFromUrl.current })
+    setCriteriaState({ ...readFareCriteria(), ...criteriaFromUrl.current, ...askedTime.current })
     setCriteriaReady(true)
+  }, [])
+
+  const askFor = useCallback<FareQuery['askFor']>((when) => {
+    if (!when && !askedTime.current) return
+    askedTime.current = when
+    const { fareTime, timeMode } = when ?? readFareCriteria()
+    setCriteriaState(current => ({ ...current, fareTime, timeMode }))
   }, [])
 
   /** Keep these memoized; the panel stays mounted while hidden. */
@@ -149,7 +160,8 @@ export function useFareQuery({
   const setCriteria = useCallback((next: FareCriteria) => {
     setCriteriaState(next)
     // Store what the rider chose, never what the URL set.
-    writeFareCriteria(criteriaToPersist(next, criteriaFromUrl.current))
+    const { fareTime, timeMode } = next.fareTime === askedTime.current?.fareTime ? readFareCriteria() : next
+    writeFareCriteria(criteriaToPersist({ ...next, fareTime, timeMode }, criteriaFromUrl.current))
     onStateChange?.(origin?.id ?? null, destination?.id ?? null, next)
   }, [onStateChange, origin?.id, destination?.id])
 
@@ -293,6 +305,7 @@ export function useFareQuery({
     pickableStations,
     criteria,
     setCriteria,
+    askFor,
     fare,
     requestUrl: fareUrl,
     // SWR keeps the old error until the retry answers.

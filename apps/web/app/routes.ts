@@ -9,6 +9,7 @@ const homeChildren = [
   route('search', 'routes/search.tsx'),
   route('settings', 'routes/settings/index.tsx'),
   route('settings/saved-stations', 'routes/settings/saved-stations.tsx'),
+  route('settings/commute-places', 'routes/settings/commute-places.tsx'),
   route('settings/appearance', 'routes/settings/appearance.tsx'),
   route('settings/shortcuts', 'routes/settings/shortcuts.tsx'),
   route('settings/manage-data', 'routes/settings/manage-data.tsx'),

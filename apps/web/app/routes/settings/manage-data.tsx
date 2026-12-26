@@ -3,6 +3,7 @@ import { get, keys as getAllKeys, clear } from 'idb-keyval'
 import { useMemo } from 'react'
 import { TrashIcon } from '@phosphor-icons/react'
 import { clearRecentRoutes, clearRecents, readRecentRoutes, readRecents } from 'utils/recents'
+import { clearCommutePlaces, NO_PLACES, useCommutePlaces } from 'utils/commute-places'
 import { cacheStore } from '~/lib/idb-cache-provider'
 import BackTitlePage from '~/components/back-title-page'
 import PageMain from '../../components/page-main'
@@ -69,6 +70,7 @@ export default function ManageDataSettingsPage() {
   const handleBack = usePageClose('/settings')
   const [recentlySearchedCount, setRecentlySearchedCount] = useState(0)
   const [savedStationsCount, setSavedStationsCount] = useState(0)
+  const hasPlaces = useCommutePlaces() !== NO_PLACES
   const [cacheSize, setCacheSize] = useState(0)
   const [isCacheSizeLoading, setIsCacheSizeLoading] = useState(true)
 
@@ -145,6 +147,14 @@ export default function ManageDataSettingsPage() {
               subtitle={savedStationsCount > 0 ? `${savedStationsCount} item` : 'Tidak ada stasiun atau rute disimpan'}
               onClearButtonClick={handleClearSavedStation}
               showClearButton={savedStationsCount > 0}
+            />
+            <DataEntryItem
+              title="Rumah & Tujuan"
+              subtitle={hasPlaces ? 'Cuma ada di perangkat ini' : 'Belum diisi'}
+              onClearButtonClick={() => {
+                if (confirm('Yakin mau hapus rumah dan tujuan kamu?')) clearCommutePlaces()
+              }}
+              showClearButton={hasPlaces}
             />
             <DataEntryItem
               title="Cache"

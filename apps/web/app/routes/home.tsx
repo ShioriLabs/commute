@@ -19,7 +19,9 @@ import { useNetworkStatus } from '~/hooks/network'
 import { useInstall } from '~/contexts/installable'
 import { CARD_STAGGER, NAV_STAGGER, staggerDelay } from 'utils/stagger'
 import clsx from 'clsx'
+import CommuteCard from '~/components/commute-card'
 import SavedRouteCard from '~/components/saved-route-card'
+import { commuteOf, useCommutePlaces } from 'utils/commute-places'
 import { entryKey, isSavedRoute, readSavedEntries, type SavedEntry } from 'utils/saved-stations'
 import { HOME_PAGE_DESCRIPTION, HOME_PAGE_TITLE } from '~/lib/page-titles'
 import { splitSponsor } from 'utils/labels'
@@ -417,6 +419,7 @@ export default function Home() {
 
 function HomePage({ outlet }: { outlet: ReactNode }) {
   const [entries] = useState<SavedEntry[]>(readSavedEntries)
+  const hasCommute = commuteOf(useCommutePlaces(), 'OUT') !== null
   const networkStatus = useNetworkStatus()
   const { isInstallable, showIOSInstructions, isStandalone, promptInstall } = useInstall()
   const [showInstallBanner, setShowInstallBanner] = useState(() => {
@@ -497,9 +500,13 @@ function HomePage({ outlet }: { outlet: ReactNode }) {
     </>
   )
 
-  const items = entries.map((entry, index) => isSavedRoute(entry)
-    ? <SavedRouteItem key={entryKey(entry)} from={entry.from} to={entry.to} index={index} />
-    : <StationCard key={entry} stationId={entry} index={index} />)
+  const items = entries.map((entry, index) => {
+    const position = hasCommute ? index + 1 : index
+    return isSavedRoute(entry)
+      ? <SavedRouteItem key={entryKey(entry)} from={entry.from} to={entry.to} index={position} />
+      : <StationCard key={entry} stationId={entry} index={position} />
+  })
+  if (hasCommute) items.unshift(<li key="commute" className="home-enter"><CommuteCard /></li>)
 
   if (isDesktop) {
     // Desktop: the rail on the left, saved places beside it.
@@ -532,7 +539,7 @@ function HomePage({ outlet }: { outlet: ReactNode }) {
             {/* pt-13 lines the first heading up with the search card. */}
             <PaneOrFeed>
               <div className="flex-1 min-w-0 pt-13 pb-10">
-                {entries.length > 0
+                {items.length > 0
                   ? <Masonry columns={2} gap={8} aria-label="Daftar stasiun dan rute tersimpan">{items}</Masonry>
                   : <EmptyState mode="NO_SAVED" railSide="kiri" />}
               </div>
@@ -550,7 +557,7 @@ function HomePage({ outlet }: { outlet: ReactNode }) {
         <div className="px-4 max-w-3xl mx-auto mt-8 flex flex-col gap-4">{notices}</div>
       )}
 
-      {entries.length > 0
+      {items.length > 0
         ? (
             <ul className="flex flex-col gap-5 pb-42 max-w-3xl mx-auto" aria-label="Daftar stasiun dan rute tersimpan">
               {items}

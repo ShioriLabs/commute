@@ -1,0 +1,53 @@
+# Rumah & Tujuan
+
+Status: **step 1 built 2026-12-27**, web only. A card on home that says when to leave for work or
+school, and when to leave for home.
+
+## What the rider sets
+
+In Pengaturan, "Rumah & Tujuan" (`app/routes/settings/commute-places.tsx`):
+
+- A station near home and one near the other place, called Kantor, Sekolah or Kampus.
+- The minutes from each place to its platform, 0 to 90. We add no hidden margin.
+- **Jam Masuk**, when to be there, and **Jam Pulang**, when they can leave. Default 09.00 and 17.00.
+  Pulang may be earlier than Masuk, for a night shift.
+
+Home shows nothing new until both stations are set.
+
+## What the card says
+
+| When | It points to | It leads with |
+|---|---|---|
+| Before Jam Masuk | The other place | The last time to leave and still make it |
+| That time has gone, up to 1 hour after Jam Masuk | The other place | The trip that arrives first, marked "Udah gak keburu" |
+| Until Jam Pulang | Home | Of the trips after Jam Pulang, the one that arrives first |
+| From Jam Pulang to halfway to the next Jam Masuk | Home | Of the trips from now, the one that arrives first |
+
+- The minutes at both ends count. For Masuk 09.00 and 5 minutes from the station, trains must be in
+  by 08.55, rounded down to 5 minutes.
+- Leaving time = boarding time − minutes. A train the rider can't reach is never shown.
+- When a bus comes first there is no timetable. With a deadline the card says "Berangkat sekitar",
+  from `leaveBy` (see `arrive-by.md`). Without one it shows the trip's length and no countdown.
+- The flip button shows the other direction for now, ignoring the set times. It lasts until the app
+  reopens or the direction turns by itself.
+- A tap opens Temukan on the same train, with the same time asked. That time is never stored.
+
+The code is `app/components/commute-card/`; the direction is `nextCommute` in
+`utils/commute-places.ts`.
+
+## Privacy
+
+Home and work together identify a person, so they stay on the device.
+
+- One `localStorage` key, `commute-places`. Cleared in the page itself or in Atur Data.
+- The API gets what any route search sends: two stations and a time. Never the names, the minutes
+  or which end is home. It doesn't log the time.
+- Never put them in a share link, a report or a log.
+
+## Not built
+
+- **Days.** The card also shows at weekends and on holidays.
+- **A reminder while the app is closed.** A web app can't schedule its own notification. On Android
+  a local alarm can do it, with nothing leaving the phone. On the web it needs a server that knows
+  when to push, so it must be optional and encrypted.
+- **Lite**, which has no Temukan.
