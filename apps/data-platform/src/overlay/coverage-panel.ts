@@ -105,7 +105,7 @@ export function createCoveragePanel(
       )
     }
     if (state.kind === 'error') {
-      return `<div class="px-4 py-4 text-[12px] text-white/50">Gagal muat daftar operator.</div>`
+      return `<div class="px-4 py-4 text-[12px] text-white/50">Gagal muat daftar operator</div>`
     }
 
     const rows = state.operators.map(operatorHTML).join('')

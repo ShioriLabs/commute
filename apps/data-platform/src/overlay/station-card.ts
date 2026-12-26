@@ -79,7 +79,7 @@ export function createStationCard(
       )
     }
     if (state.kind === 'error') {
-      return `<div class="px-3 py-4 text-[12px] text-white/50">Gagal muat stasiun.</div>`
+      return `<div class="px-3 py-4 text-[12px] text-white/50">Gagal muat stasiun</div>`
     }
 
     const s = state.station

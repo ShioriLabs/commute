@@ -88,9 +88,9 @@ export function createDeparturesFlyout(
           )
           .join('')
       case 'error':
-        return `<div class="px-3.5 py-4 text-[12px] text-white/50">Gagal muat jadwal.</div>`
+        return `<div class="px-3.5 py-4 text-[12px] text-white/50">Gagal muat jadwal</div>`
       case 'empty':
-        return `<div class="px-3.5 py-4 text-[12px] text-white/50">Layanan berakhir.</div>`
+        return `<div class="px-3.5 py-4 text-[12px] text-white/50">Layanan berakhir</div>`
       case 'ready':
         return `<div class="divide-y divide-line/50">${state.rows.map(rowHTML).join('')}</div>`
     }

@@ -132,7 +132,7 @@ export function createRouteStrip(
       )
     }
     if (state.kind === 'error') {
-      return `<div class="px-3.5 py-4 text-[12px] text-white/50">Gagal muat rute.</div>`
+      return `<div class="px-3.5 py-4 text-[12px] text-white/50">Gagal muat rute</div>`
     }
 
     const r = state.route

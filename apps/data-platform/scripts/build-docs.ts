@@ -623,8 +623,8 @@ function render(spec: Spec): string {
         aria-hidden="true"
         class="pointer-events-none absolute inset-0 h-full w-full"
       ></canvas>
-      <!-- Only the attribution. Brighter than the homepage's, or it can't be read. -->
-      <p class="sign-shadow relative text-center font-mono text-[11px] text-white/55">© ${new Date().getFullYear()} Commute Data Platform · Dibuat oleh Shiori Labs</p>
+      <!-- Only the attribution and disclaimer, as on the homepage. -->
+      <p class="sign-shadow relative text-center font-mono text-[11px] leading-relaxed text-white/55">© ${new Date().getFullYear()} Commute Data Platform, oleh Shiori Labs<br />Tidak berafiliasi dengan operator transportasi mana pun</p>
     </section>
   </body>
 </html>
