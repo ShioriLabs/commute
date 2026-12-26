@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { getTintFromColor } from 'utils/colors'
 import { rankSearchables } from './rank-searchables'
 import type { Searchable } from '@commute/schemas'
@@ -13,7 +13,7 @@ import { haptic } from 'utils/haptics'
 import { LIST_STAGGER, staggerDelay } from 'utils/stagger'
 import FarePanel from '~/components/fare-sheet/fare-panel'
 import CriteriaBar from '~/components/fare-sheet/criteria/criteria-bar'
-import { resolveStationId } from '~/components/fare-sheet/pickable-station'
+import { resolveStationId, toPickableStations } from '~/components/fare-sheet/pickable-station'
 import FareShareButton from '~/components/fare-sheet/fare-share-button'
 import SaveRouteButton from '~/components/fare-sheet/save-route-button'
 import { useFareQuery } from '~/components/fare-sheet/use-fare-query'
@@ -24,7 +24,7 @@ import { sortMixedLinesForDisplay } from '~/utils/lines'
 import FoldedPairNames from '~/components/fare-sheet/folded-pair-names'
 import { LINE_COLOR_FALLBACK } from '~/components/transit-geometry'
 import RouteSelector, { type RouteEnd } from './route-selector'
-import { usePane } from '~/components/desktop-pane'
+import { paneStateOf, usePane } from '~/components/desktop-pane'
 import { useReducedMotion } from '~/hooks/reduced-motion'
 import { SwapBoxMorph } from '~/lib/swap-box-morph'
 
@@ -488,6 +488,25 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
     setRoute({ armed: null })
     setSearchQuery('')
   }, [pickableStations, setPair, captureBox])
+
+  // A route from the console, once per history entry.
+  const location = useLocation()
+  const askedRoute = paneStateOf(location)?.route
+  const appliedKey = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    if (!askedRoute || searchables.length === 0 || appliedKey.current === location.key) return
+    // The full list; the operator filter may hide an end.
+    const stations = toPickableStations(searchables)
+    const from = resolveStationId(stations, askedRoute.from)
+    const to = resolveStationId(stations, askedRoute.to)
+    if (appliedKey.current !== null) captureBox()
+    appliedKey.current = location.key
+    if (!from || !to) return
+    setPair(from, to)
+    setOtwOpenId(null)
+    setRoute({ armed: null })
+    setSearchQuery('')
+  }, [askedRoute, location.key, searchables, setPair, captureBox])
 
   /** Keep what was typed as Dari. */
   const handleStartRoute = useCallback(() => {

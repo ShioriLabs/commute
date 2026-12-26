@@ -21,6 +21,7 @@ import { haptic } from 'utils/haptics'
 import { staggerDelay, type StaggerOptions } from 'utils/stagger'
 import { IS_LITE } from '~/lib/build-mode'
 import { HOME_EXIT } from '~/lib/exit-links'
+import { OPEN_PLACE_EVENT, type Place } from '~/lib/open-place'
 import {
   createRenderer,
   DESKTOP_TILE_BUDGET_CEILING_BYTES,
@@ -53,6 +54,7 @@ import { isBrtCorridor, type CorridorsManifest } from '../lib/map-corridors'
 import { surfaceInset } from '../lib/map-surface-inset'
 import { MAX_SCALE, clampTransform, minScaleFor } from '../lib/map-clamp-transform'
 import { useReducedMotion } from '~/hooks/reduced-motion'
+import { useEscape } from '~/hooks/use-escape'
 import MapFareChip, { MapFareChipGhost, type ChipRects } from '../components/map-fare-chip'
 import MapRailPill from '../components/map-rail-pill'
 import Wordmark from '../components/wordmark'
@@ -1076,14 +1078,7 @@ export default function MapPage() {
   }, [markDirty])
 
   // Escape closes the credits. Taps outside already do.
-  useEffect(() => {
-    if (!attributionOpen) return
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setAttributionOpen(false)
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [attributionOpen])
+  useEscape(attributionOpen, () => setAttributionOpen(false))
 
   // In case the selection was cleared without a sheet closing.
   useEffect(() => {
@@ -1996,6 +1991,51 @@ export default function MapPage() {
     flyToPoint(marker, { floatingHeader: true, focusScale: SEARCH_FOCUS_SCALE })
   }
 
+  /** From the console. False when the map can't show it. */
+  const openPlace = (place: Place): boolean => {
+    if (place.kind === 'line') {
+      if (!beginIsolate(place.key)) return false
+      const [minX, minY, maxX, maxY] = findLine(linesManifest, place.key)!.bbox
+      pendingFitRef.current = { bbox: { minX, minY, maxX, maxY }, hasPolyline: true }
+      return true
+    }
+    if (place.kind === 'station') {
+      openStationFromSearch(place.id)
+      return true
+    }
+    if (place.kind === 'route') {
+      setPickingEndpoint(null)
+      setRailMorph(null)
+      setRoutePair({ fromId: place.pair.from, toId: place.pair.to })
+      syncRouteUrl(place.pair.from, place.pair.to)
+      openFareSheet('full')
+      haptic()
+      return true
+    }
+    openDetailSurface({ kind: 'hub', hubSlug: place.slug })
+    haptic()
+    // A hub without its own point uses a member's.
+    const members = new Set(hubs?.data?.find(hub => hub.slug === place.slug)?.members.map(member => member.id))
+    const points = hitPointsRef.current
+    const marker = points.find(p => hubSlugById.get(p.id) === place.slug) ?? points.find(p => members.has(pointStationId(p)))
+    if (marker) {
+      beginSpotlight(marker, hubColorById.get(marker.id) ?? SPOTLIGHT_NEUTRAL_COLOR)
+      flyToPoint(marker, { floatingHeader: true, focusScale: SEARCH_FOCUS_SCALE })
+    }
+    return true
+  }
+  const openPlaceRef = useRef(openPlace)
+  useEffect(() => {
+    openPlaceRef.current = openPlace
+  })
+  useEffect(() => {
+    const onPlace = (event: Event) => {
+      if (openPlaceRef.current((event as CustomEvent<Place>).detail)) event.preventDefault()
+    }
+    window.addEventListener(OPEN_PLACE_EVENT, onPlace)
+    return () => window.removeEventListener(OPEN_PLACE_EVENT, onPlace)
+  }, [])
+
   const doubleTapZoom = (clientX: number, clientY: number) => {
     const t = targetRef.current
     let to: Transform
@@ -2541,6 +2581,7 @@ export default function MapPage() {
             <button
               type="button"
               onClick={handleBackButton}
+              data-map-close
               aria-label="Tutup halaman peta"
               tabIndex={floatingHeaderOpen ? -1 : undefined}
               className={clsx(MAP_BUTTON_CLASS, 'transition-opacity duration-200', floatingHeaderOpen ? 'opacity-0' : 'opacity-100')}

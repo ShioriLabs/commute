@@ -2,6 +2,7 @@ import { HUB_KIND_LABEL, HubKind, Operator, OPERATORS } from '@commute/constants
 import { Line } from 'models/line'
 import { ALL_LINES } from 'utils/line'
 import { lineKey } from 'utils/ids'
+import { searchAliases } from 'utils/search-aliases'
 
 // Build the search index for /_internal/searchables, in the web app's `Searchable` shape. Pure.
 
@@ -151,7 +152,7 @@ function stationToSearchable(group: IndexableStation[], directionalHubOf: Readon
   const title = directionalBaseName(primary.name)
   /** Keep every member's name and code searchable. */
   const keywords = lowercasedKeywords([
-    ...members.flatMap(member => [member.name, member.officialName, member.code]),
+    ...members.flatMap(member => [member.name, member.officialName, member.code, ...searchAliases(member.id, directionalBaseName(member.name))]),
     title
   ])
 
@@ -185,7 +186,7 @@ function stationToSearchable(group: IndexableStation[], directionalHubOf: Readon
 function hubToSearchable(hub: IndexableHub): SearchableHub {
   const keywords = lowercasedKeywords([
     hub.name,
-    ...hub.members.flatMap(member => [member.name, member.officialName, member.code])
+    ...hub.members.flatMap(member => [member.name, member.officialName, member.code, ...searchAliases(`${member.operator}-${member.code}`, member.name)])
   ])
 
   // Union of the members' lines, in order.

@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { useReducedMotion } from '~/hooks/reduced-motion'
+import { useEscape } from '~/hooks/use-escape'
 import { BoxGhost, MORPH_TIMING } from '~/lib/box-morph'
 import type { BottomSheetProps } from './bottom-sheet'
 import { useDeckSlot } from './pane-stack/context'
@@ -235,16 +236,8 @@ export default function SidePane({ open, onClose, onDismissStart, ariaLabel, hea
 
   // Only the top card answers Escape, by popping one level.
   const onBack = slot.onBack
-  useEffect(() => {
-    if (!open || slot.above > 0) return
-    const dismiss = slot.role === 'pushed' ? onBack : close
-    if (!dismiss) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') dismiss()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, close, onBack, slot.above, slot.role])
+  const dismiss = slot.role === 'pushed' ? onBack : close
+  useEscape(open && slot.above === 0 && !!dismiss, () => dismiss?.())
 
   if (!open) return null
 

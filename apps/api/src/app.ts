@@ -13,6 +13,7 @@ import { cacheControl, MAX_AGE, noStoreByDefault } from './middleware/cache-cont
 import { rateLimit } from './middleware/rate-limit'
 import { requestLog } from './middleware/request-log'
 import { observedFlag } from './middleware/observed-flag'
+import { securityTxtResponse } from '@commute/constants'
 import { honeypot } from './middleware/honeypot'
 
 /**
@@ -41,6 +42,7 @@ app.use('*', noStoreByDefault())
 
 // Answer scanner probes before anything costs a read.
 app.use('*', honeypot())
+app.use('*', async (c, next) => securityTxtResponse(c.req.path, c.req.method) ?? next())
 
 // Run early, so timing covers the whole request, 429s included.
 app.use('*', requestLog())

@@ -1,5 +1,5 @@
 import type { PickableStation } from './pickable-station'
-import { filterBestTier, keywordScore, popularityTerm, SCORE_THRESHOLD } from 'utils/fuzzy-match'
+import { filterBestTier, isMidWord, keywordScore, popularityTerm, SCORE_THRESHOLD } from 'utils/fuzzy-match'
 
 // Ranking for the fare pickers, shared by the dialog and the map's rail. Pure.
 
@@ -73,16 +73,16 @@ export function rankStations(stations: PickableStation[], rawQuery: string): Pic
   }
   const query = rawQuery.toLowerCase()
   // Score first and keep only matches, to allocate less.
-  const scored: { station: PickableStation, matchScore: number, finalScore: number }[] = []
+  const scored: { station: PickableStation, matchScore: number, finalScore: number, midWord: boolean }[] = []
   for (const station of stations) {
     const matchScore = getStationScore(station, query)
     const finalScore = matchScore + (1 - popularityTerm(station.score))
     if (finalScore >= SCORE_THRESHOLD) continue
-    scored.push({ station, matchScore, finalScore })
+    scored.push({ station, matchScore, finalScore, midWord: isMidWord(station.keywords, query, matchScore) })
   }
   // Typo matches only when nothing else matches.
   return filterBestTier(scored, ({ matchScore }) => matchScore)
-    .sort((a, b) => a.finalScore - b.finalScore || a.station.name.localeCompare(b.station.name))
+    .sort((a, b) => Number(a.midWord) - Number(b.midWord) || a.finalScore - b.finalScore || a.station.name.localeCompare(b.station.name))
     .map(({ station }) => station)
 }
 

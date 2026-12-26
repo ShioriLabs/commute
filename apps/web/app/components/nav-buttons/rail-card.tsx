@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import clsx from 'clsx'
 
 /** A rail card without the morph, for desktop home. Same shape as SheetButton's card. */
-export default function RailCard({ title, subtitle, icon, onClick, onIntent, accent = false, className }: {
+export default function RailCard({ title, subtitle, icon, onClick, onIntent, accent = false, className, hint }: {
   title: string
   subtitle: ReactNode
   icon: ReactNode
@@ -12,6 +12,8 @@ export default function RailCard({ title, subtitle, icon, onClick, onIntent, acc
   /** The primary card's pink face. */
   accent?: boolean
   className?: string
+  /** Top right, such as a key hint. */
+  hint?: ReactNode
 }) {
   return (
     <button
@@ -28,6 +30,7 @@ export default function RailCard({ title, subtitle, icon, onClick, onIntent, acc
       <div className={clsx('absolute -bottom-5 -right-5 rounded-full p-4 z-[1]', accent ? 'bg-white/20' : 'bg-slate-100')}>
         {icon}
       </div>
+      {hint ? <span className="absolute top-3 right-3 z-[2] leading-none">{hint}</span> : null}
       <b className="z-[2]">{title}</b>
       <span className="leading-tight z-[2]">{subtitle}</span>
     </button>

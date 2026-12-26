@@ -68,7 +68,7 @@ async function pickRoute(page: Page) {
 }
 
 const settingsPages = [
-  'saved-stations', 'appearance', 'manage-data', 'installation', 'legal', 'legal/privacy-policy', 'legal/terms-conditions',
+  'saved-stations', 'appearance', 'shortcuts', 'manage-data', 'installation', 'legal', 'legal/privacy-policy', 'legal/terms-conditions',
   'legal/oss-attributions', 'legal/creative-assets-attributions', 'legal/data-attributions', 'about', 'support',
   'android-prereg'
 ]
@@ -83,6 +83,16 @@ export const SCENARIOS: Scenario[] = [
   { name: 'search-route', viewports: ['phone'], path: '/search', open: pickRoute },
   { name: 'settings', viewports: BOTH, path: '/settings' },
   ...settingsPages.map(sub => ({ name: `settings/${sub}`, viewports: BOTH, path: `/settings/${sub}` })),
+  ...([['console', 'manggarai'], ['console-route', 'cikini ke']] as const).map(([name, query]): Scenario => ({
+    name,
+    viewports: ['desktop'],
+    path: '/',
+    open: async (page) => {
+      await page.keyboard.press('Control+k')
+      await page.getByRole('combobox', { name: 'Cari stasiun, halte, lin, atau rute' }).fill(query)
+    },
+    scope: '[role=dialog]'
+  })),
   { name: 'fare', viewports: BOTH, path: '/fare?from=KCI-MRI&to=KCI-BOO' },
   { name: 'station', viewports: BOTH, path: '/stations/KCI/MRI' },
   { name: 'timetable', viewports: BOTH, path: '/stations/KCI/MRI/timetable' },

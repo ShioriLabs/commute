@@ -1,6 +1,6 @@
 /**
  * Paths only vulnerability scanners request. Answer 200, since a 404 tells them to move on. Fake
- * credentials are public documentation examples.
+ * credentials are public documentation examples or jokes in base64.
  */
 
 export type TrapKind = 'wordpress' | 'dbadmin' | 'admin' | 'env' | 'git' | 'probe'
@@ -136,7 +136,7 @@ DB_HOST=127.0.0.1
 DB_PORT=3306
 DB_DATABASE=app
 DB_USERNAME=root
-DB_PASSWORD=hunter2
+DB_PASSWORD=bmV2ZXJnb25uYWdpdmV5b3V1cA
 AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE
 AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
 OPENAI_API_KEY=sk-proj-d33zNu7s-g1v3M3Fr33L1gm4

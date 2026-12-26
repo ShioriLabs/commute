@@ -14,7 +14,7 @@ describe('matchTrap', () => {
       expect(matchTrap(path)).not.toBeNull()
     })
 
-  it.each(['/', '/stations/KCI/AC', '/openapi.json', '/_internal/trips', '/uploads/trips', '/fares/KCI-AC/KCI-JNG', '/sitemap.xml'])(
+  it.each(['/', '/stations/KCI/AC', '/openapi.json', '/_internal/trips', '/uploads/trips', '/fares/KCI-AC/KCI-JNG', '/sitemap.xml', '/.well-known/security.txt'])(
     'leaves %s alone', (path) => {
       expect(matchTrap(path)).toBeNull()
     })
@@ -32,6 +32,7 @@ describe('renderTrap', () => {
     const { body, contentType } = renderTrap(matchTrap('/.env')!)
     expect(contentType).toContain('text/plain')
     expect(body).toContain('AKIAIOSFODNN7EXAMPLE')
+    expect(atob(/^DB_PASSWORD=(.+)$/m.exec(body)![1]!)).toBe('nevergonnagiveyouup')
     expect(body).toContain('OPENAI_API_KEY=sk-proj-d33zNu7s')
     expect(body).toContain('ANTHROPIC_API_KEY=sk-ant-api03-d33zNu7s')
     expect(body).not.toMatch(/AKIA(?!IOSFODNN7EXAMPLE)[A-Z0-9]{16}/)
