@@ -51,9 +51,17 @@ describe('LRTJ flat fare', () => {
 })
 
 describe('TJ flat fare', () => {
+  const on = (iso: string): FareContext => ({ paymentMethod: 'STORED_VALUE', departureAt: new Date(iso) })
+
   it('is 3500 regardless of distance', () => {
     expect(fare('TJ', 1000)).toBe(3500)
     expect(fare('TJ', 40000)).toBe(3500)
+  })
+
+  it('becomes 5000 at midnight in Jakarta on 2 January 2027', () => {
+    expect(fare('TJ', 1000, 'X', 'Y', on('2027-01-01T23:59:59+07:00'))).toBe(3500)
+    expect(fare('TJ', 1000, 'X', 'Y', on('2027-01-02T00:00:00+07:00'))).toBe(5000)
+    expect(fare('TJ', 40000, 'X', 'Y', on('2027-06-01T12:00:00+07:00'))).toBe(5000)
   })
 })
 

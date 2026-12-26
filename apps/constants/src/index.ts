@@ -166,7 +166,7 @@ export const DEPARTURE_SLOT_MINUTES = 20
 
 export type TransferDataType = 'INTERNAL' | 'EXTERNAL'
 
-/** How the rider pays. JAKLINGKO caps the MRTJ/LRTJ/TJ part; QRIS_TAP has no cap and pays full surcharges. */
+/** How the rider pays. JAKLINGKO prices the MRTJ/LRTJ/TJ part by distance; QRIS_TAP doesn't, and pays full surcharges. */
 export const PAYMENT_METHODS = {
   STORED_VALUE: 'STORED_VALUE',
   JAKLINGKO: 'JAKLINGKO',

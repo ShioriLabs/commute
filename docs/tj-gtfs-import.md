@@ -5,7 +5,7 @@
 `generateTJTransferInternalizeSQL.ts`) is built and has run; TJ stations,
 lines, edges and transfers are live. `operators/tj/lines.ts` is
 generated (110 corridor lines); `operators/tj/fares.ts` is still a stub
-(flat `TJ_FLAT_FARE = 3500`, no chain-collapse yet — decision 3 below).
+(flat, by travel date: Rp 3,500, then Rp 5,000 with free transfers from 2 January 2027 — decision 3 below).
 Companion to `transit-hubs.md` (TJ haltes join hubs) and the fare feature
 (shipped).
 
@@ -120,7 +120,7 @@ base-names in scope. Transfer links between roadside stops and haltes must be
 | stop sequences | `edges` | directed pairs, distance from `shape_dist_traveled` diffs |
 | roadside↔halte links | `transfers` (INTERNAL) | proximity-derived, not name-derived |
 | interchange complexes | `hubs` | e.g. Dukuh Atas halte joins the existing hub |
-| `fare_rules` | `operators/tj/fares.ts` | flat 3,500; chain-collapse in fare-summary |
+| `fare_rules` | `operators/tj/fares.ts` | flat, by travel date; free transfers in fare-summary |
 
 The importer follows the `db/scripts/generate*SQL.ts` pattern: a re-runnable
 script that downloads the zip, filters to scope, normalises, and emits SQL
@@ -139,9 +139,9 @@ seeds. TJ routes churn often enough that one-off hand-massaging would rot.
    other operators, not feed-driven `route→fare_id`. See `operators/tj/fares.ts`.
 4. **Pattern variants.** Still open — not verified against the shipped
    importer.
-5. **JakLingko integration cap** (Rp 10k / 3 h across TJ+MRT+LRT) — still
-   belongs in fare-summary once multi-operator TJ journeys exist; out of
-   scope for the importer.
+5. **JakLingko integrated fare** (Rp 2,500 + Rp 250/km, max Rp 10k, across
+   TJ+MRT+LRT Jakarta) — in fare-summary, for the `JAKLINGKO` payment method
+   only. The 3-hour window is assumed, not checked.
 
 ## After a feed refresh: prune, then directional hubs
 

@@ -3,14 +3,16 @@ import { getAirportFare } from 'operators/kci/airportFares'
 import { APT_CGK_LINE } from 'operators/kci/lines'
 import { getLRTJBDBFare } from 'operators/lrtjbdb/fares'
 import { getMRTJFare } from 'operators/mrtj/fares'
-import { TJ_FLAT_FARE } from 'operators/tj/fares'
+import { tjTariffOn, type TJTariff } from 'operators/tj/fares'
 import type { RouteLeg } from '@commute/tsundere'
 
 /** Tariffs per operator, in rupiah and metres. Checked 2026-07-06; LRT Jabodebek 2026-10-09. */
 export const KCI_BASE_FARE = 3000
 export const LRTJBDB_FARE_CAP_PEAK = 20000
 export const LRTJBDB_FARE_CAP_OFFPEAK = 10000
-/** Cap on the integrated part of a JakLingko journey. Applied in summarizeFares. */
+/** JakLingko integrated fare: a base plus a rate per km, capped (Kepgub 733/2022). Applied in summarizeFares. */
+export const JAKLINGKO_BASE_FARE = 2500
+export const JAKLINGKO_FARE_PER_KM = 250
 export const JAKLINGKO_JOURNEY_CAP = 10000
 
 export interface FareSegmentInput {
@@ -37,6 +39,11 @@ export function fareTimeBucket(date: Date): FareTimeBucket {
   const hour = wib(date).getUTCHours()
   const isPeak = (hour >= 6 && hour < 9) || (hour >= 16 && hour < 20)
   return isPeak ? 'peak' : 'offpeak'
+}
+
+/** The TransJakarta tariff at a moment. */
+export function tjTariffAt(date: Date): TJTariff {
+  return tjTariffOn(wib(date).toISOString().slice(0, 10))
 }
 
 /** Departure time floored to a 20-minute slot, e.g. `0840`, for cache keys. Fares use `fareTimeBucket`. */
@@ -109,7 +116,7 @@ export function calculateSegmentFare(segment: FareSegmentInput, context: FareCon
     case OPERATORS.MRTJ.code:
       return getMRTJFare(segment.fromStationCode, segment.toStationCode)
     case OPERATORS.TJ.code:
-      return TJ_FLAT_FARE
+      return tjTariffAt(context.departureAt).fare
     // Free, so 0. The null default would leave the whole journey unpriced.
     case OPERATORS.APCGK.code:
       return 0

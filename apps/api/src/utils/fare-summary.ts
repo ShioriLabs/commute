@@ -1,5 +1,5 @@
-import { isSeparatelyGated, JAKLINGKO_OPERATORS, type FareContext, type Operator } from '@commute/constants'
-import { calculateSegmentFare, calculateTransferFare, JAKLINGKO_JOURNEY_CAP } from 'utils/fare'
+import { isSeparatelyGated, JAKLINGKO_OPERATORS, OPERATORS, type FareContext, type Operator } from '@commute/constants'
+import { calculateSegmentFare, calculateTransferFare, JAKLINGKO_BASE_FARE, JAKLINGKO_FARE_PER_KM, JAKLINGKO_JOURNEY_CAP, tjTariffAt } from 'utils/fare'
 import type { RideLeg, RouteLeg } from '@commute/tsundere'
 
 /**
@@ -33,11 +33,18 @@ export interface FareSummary {
 
 const stationCode = (stationId: string) => stationId.split('-').slice(1).join('-')
 
+/** Make TransJakarta taps after the first free, where the tariff does. */
+function applyFreeTransfers(segments: FareSegment[], context: FareContext): FareSegment[] {
+  if (!tjTariffAt(context.departureAt).freeTransfers) return segments
+  const first = segments.findIndex(s => s.operator === OPERATORS.TJ.code)
+  return segments.map((s, i) => s.operator === OPERATORS.TJ.code && i !== first ? { ...s, fare: 0 } : s)
+}
+
 /**
- * Cap the MRTJ/LRTJ/TJ part when it spans two operators or more. KNOWN-INCORRECT, on hold: the real
- * fare is min(2500 + 250 * km, 10000) over that part. See JAKLINGKO_JOURNEY_CAP.
+ * Price the MRTJ/LRTJ/TJ part by distance when it spans two operators or more. Never above the
+ * separate fares. Rounding the km up is a guess; the operators don't publish theirs.
  */
-function applyJakLingkoCap(segments: FareSegment[], rawTotal: number, context: FareContext): number {
+function applyJakLingkoFare(segments: FareSegment[], rawTotal: number, context: FareContext): number {
   if (context.paymentMethod !== 'JAKLINGKO') return rawTotal
 
   const participating = segments.filter(s => JAKLINGKO_OPERATORS.has(s.operator as Operator))
@@ -45,10 +52,11 @@ function applyJakLingkoCap(segments: FareSegment[], rawTotal: number, context: F
   if (distinctParticipating < 2) return rawTotal // not a multimodal integrated journey
 
   const participatingTotal = participating.reduce((sum, s) => sum + (s.fare ?? 0), 0)
-  if (participatingTotal <= JAKLINGKO_JOURNEY_CAP) return rawTotal // nothing to clamp
+  const km = Math.ceil(participating.reduce((sum, s) => sum + s.distanceM, 0) / 1000)
+  const integrated = Math.min(JAKLINGKO_BASE_FARE + JAKLINGKO_FARE_PER_KM * km, JAKLINGKO_JOURNEY_CAP)
 
-  // Clamp the integrated part only.
-  return rawTotal - participatingTotal + JAKLINGKO_JOURNEY_CAP
+  // Replace the integrated part only.
+  return rawTotal - participatingTotal + Math.min(participatingTotal, integrated)
 }
 
 export function summarizeFares(legs: RouteLeg[], context: FareContext): FareSummary {
@@ -90,7 +98,7 @@ export function summarizeFares(legs: RouteLeg[], context: FareContext): FareSumm
     previousWasRide = true
   }
 
-  const segments: FareSegment[] = runs.map((run) => {
+  const segments = applyFreeTransfers(runs.map((run): FareSegment => {
     const first = run[0]!
     const fromStationId = first.fromStationId
     const toStationId = run[run.length - 1]!.toStationId
@@ -108,14 +116,14 @@ export function summarizeFares(legs: RouteLeg[], context: FareContext): FareSumm
         toStationCode: stationCode(toStationId)
       }, context)
     }
-  })
+  }), context)
 
   const transfersTotal = surchargedTransfers.reduce((sum, t) => sum + t.fare, 0)
   /** One unknown fare makes the total unknown. */
   const rawTotal = segments.some(s => s.fare === null)
     ? null
     : segments.reduce((sum, s) => sum + (s.fare ?? 0), 0) + transfersTotal
-  const totalFare = rawTotal === null ? null : applyJakLingkoCap(segments, rawTotal, context)
+  const totalFare = rawTotal === null ? null : applyJakLingkoFare(segments, rawTotal, context)
   return {
     segments,
     legSegments,

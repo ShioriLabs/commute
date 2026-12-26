@@ -22,9 +22,11 @@ export interface SharedFare {
   peakFare: number | null
 }
 
-/** An ordinary Tuesday, so the answer never varies. */
-const OFF_PEAK_AT = '2026-12-08T12:00:00+07:00'
-const PEAK_AT = '2026-12-08T08:00:00+07:00'
+/** TransJakarta's new fare. Same date as apps/api/src/operators/tj/fares.ts. */
+const NEW_TARIFF_FROM = Date.parse('2027-01-02T00:00:00+07:00')
+
+/** An ordinary Tuesday on today's tariff, so the answer varies only when prices do. */
+const quoteDay = () => Date.now() >= NEW_TARIFF_FROM ? '2027-01-12' : '2026-12-08'
 
 /** What changes the price. See utils/fare-criteria.ts. `at` isn't read from a link. */
 const CRITERIA = ['paymentMethod', 'modes', 'walking']
@@ -75,7 +77,8 @@ export async function fetchSharedFare(base: string, fromId: string, toId: string
 
   const params = sharedFareParams(search)
   params.delete('j')
-  params.set('at', OFF_PEAK_AT)
+  const day = quoteDay()
+  params.set('at', `${day}T12:00:00+07:00`)
   const journeys = (await get<OtwResult>(`/_internal/otw/${encodeURIComponent(fromId)}/${encodeURIComponent(toId)}`, params))?.journeys ?? []
   const journey = journeys.find(({ key }) => key === search.get('j')) ?? journeys[0]
   if (!journey || journey.totalFare === null) return null
@@ -84,7 +87,7 @@ export async function fetchSharedFare(base: string, fromId: string, toId: string
 
   /** Price each LRT ride alone; the planner drops this route at rush hour. */
   const extras = await Promise.all(journey.segments.filter(segment => segment.operator === 'LRTJBDB').map(async ({ from, to, fare }) => {
-    const alone = await get<FareResult>(`/fares/${from.id}/${to.id}`, new URLSearchParams({ at: PEAK_AT }))
+    const alone = await get<FareResult>(`/fares/${from.id}/${to.id}`, new URLSearchParams({ at: `${day}T08:00:00+07:00` }))
     const peak = alone?.segments.length === 1 ? alone.segments[0]?.fare ?? null : null
     return peak === null || fare === null ? 0 : peak - fare
   }))

@@ -31,8 +31,8 @@ export const PAYMENT_METHOD_DESCRIPTIONS: Record<PaymentMethod, string> = {
 }
 
 /**
- * Methods to offer. Leave JakLingko out until its fare formula is right. See
- * apps/api/src/utils/fare-summary.ts.
+ * Methods to offer. Leave JakLingko out until we know whether its discount comes off at the gate or
+ * as cashback, since that decides which price to show.
  */
 export const OFFERED_PAYMENT_METHODS: PaymentMethod[] = ['STORED_VALUE', 'QRIS_TAP']
 

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchSharedFare, sharedFareParams } from './shared-fare'
 
 const ride = (line: string, from: string, to: string) => ({ type: 'RIDE', line, operator: line.split(':')[0], headsign: null, stops: [{ name: from }, { name: to }] })
@@ -14,7 +14,13 @@ function answer(journeys: object[], lrtPeakFare: number | null = null) {
 }
 const get = (search = '') => fetchSharedFare('https://api', 'KCI-BOO', 'MRTJ-BLA', new URLSearchParams(search))
 
-afterEach(() => vi.unstubAllGlobals())
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-26T12:00:00+07:00') })
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 describe('fetchSharedFare', () => {
   const train = journey('train', 14000, [ride('KCI:B', 'Bogor', 'Manggarai')])
@@ -48,6 +54,16 @@ describe('fetchSharedFare', () => {
     expect(calls).toHaveLength(1)
     expect(calls[0]).toContain('paymentMethod=QRIS_TAP&modes=rail&at=2026-12-08T12')
     expect(sharedFareParams(new URLSearchParams('from=x&j=train&utm=1')).toString()).toBe('j=train')
+  })
+
+  it('quotes the new tariff from 2 January 2027', async () => {
+    const calls = answer([bus])
+    vi.setSystemTime(new Date('2027-01-01T23:59:59+07:00'))
+    await get()
+    vi.setSystemTime(new Date('2027-01-02T00:00:00+07:00'))
+    await get()
+    expect(calls[0]).toContain('at=2026-12-08T12')
+    expect(calls[1]).toContain('at=2027-01-12T12')
   })
 
   it('has nothing to quote for a walk or an unknown fare', async () => {

@@ -236,7 +236,7 @@ function JourneyDetail({ journey, timed, onPick }: {
         : null}
 
       <p data-unroll-fade className="mt-6 px-4 text-xs text-slate-600">
-        Estimasi berdasarkan tarif resmi per Oktober 2026. Tarif LRT Jabodebek mengikuti waktu berangkat: maksimal Rp20.000 pada jam sibuk (Senin–Jumat 06.00–08.59 dan 16.00–19.59), dan maksimal Rp10.000 di luar jam sibuk, akhir pekan, serta hari libur
+        Estimasi berdasarkan tarif resmi per 2 Januari 2027, dan bisa jadi kurang akurat karena skema tarif baru. Tarif LRT Jabodebek mengikuti waktu berangkat: maksimal Rp20.000 pada jam sibuk (Senin–Jumat 06.00–08.59 dan 16.00–19.59), dan maksimal Rp10.000 di luar jam sibuk, akhir pekan, serta hari libur
       </p>
     </>
   )
