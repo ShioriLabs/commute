@@ -181,6 +181,17 @@ export class StationRepository extends Repository {
     return toPublicStations(results.flat())
   }
 
+  /** Every station, names and coordinates only. For utils/station-index.ts. */
+  async getIndexed() {
+    const rows = await db(this.d1)
+      .selectFrom('stations')
+      .select(['id', 'name', 'formattedName', 'operator', 'latitude', 'longitude'])
+      .execute()
+    return rows
+      .filter(row => getOperatorByCode(row.operator) !== null)
+      .map(row => ({ id: row.id, name: row.formattedName || row.name, latitude: row.latitude, longitude: row.longitude }))
+  }
+
   async checkIfExists(id: string, operator?: Operator) {
     let query = db(this.d1)
       .selectFrom('stations')

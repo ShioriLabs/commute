@@ -3,11 +3,11 @@ import type { FareContext } from '@commute/constants'
 import type { Tsundere } from '@commute/tsundere'
 import type { Bindings } from 'app'
 import { KVRepository } from 'db/repositories/kv'
-import { StationRepository } from 'db/repositories/stations'
 import { departureSlot, fareRulesKey, isCutiBersama, serviceDay } from 'utils/fare'
 import { stationNamer, type StationNamer, type StationNamerOptions } from 'utils/fare-journey'
 import { Internal, NotFound, Ok } from 'utils/response'
 import { ServerTiming } from 'utils/server-timing'
+import { getStationIndex } from 'utils/station-index'
 import { getTransferExitResolver, NO_EXITS, type TransferExitResolver } from 'utils/transfer-exits'
 import { stripWalkHops } from 'utils/merge-walks'
 
@@ -82,7 +82,7 @@ export interface JourneyBuildTools {
   fromId: string
   toId: string
   /** Look up names. Pass every station id used. */
-  hydrate: (stationIds: string[], options?: StationNamerOptions) => Promise<StationNamer>
+  hydrate: (stationIds: string[], options?: StationNamerOptions) => StationNamer
   /** Doors on transfer walks. Loaded on demand, never rejects. */
   transferExits: () => Promise<TransferExitResolver>
 }
@@ -147,15 +147,15 @@ export async function handleJourneyRequest<T>(
     await (ttl === undefined ? kvRepository.set(kvKey, value) : kvRepository.set(kvKey, value, ttl))
   }
 
-  const stationRepository = new StationRepository(c.env.DB)
   let degraded = false
 
   const buildResult = async (): Promise<JourneyOutcome<T> | 'UNKNOWN_STATION'> => {
-    const endpoints = await timing.measure('endpoints', () => stationRepository.getByIds([fromId, toId]))
-    if (endpoints.length < 2) return 'UNKNOWN_STATION'
-
-    /** Cached per isolate. */
-    const router = await timing.measure('graph', () => getRouter(c.env.DB))
+    // Both cached per isolate.
+    const [stations, router] = await Promise.all([
+      timing.measure('stations', () => getStationIndex(c.env.DB)),
+      timing.measure('graph', () => getRouter(c.env.DB))
+    ])
+    if (!stations.has(fromId) || !stations.has(toId)) return 'UNKNOWN_STATION'
 
     return build({
       router,
@@ -163,10 +163,7 @@ export async function handleJourneyRequest<T>(
       context,
       fromId,
       toId,
-      hydrate: async (stationIds, options) => {
-        const stations = await timing.measure('hydrate', () => stationRepository.getByIds(stationIds))
-        return stationNamer(stations, options)
-      },
+      hydrate: (stationIds, options) => stationNamer(stationIds.flatMap(id => stations.get(id) ?? []), options),
       transferExits: () => timing.measure('exits', () => getTransferExitResolver(c.env.DB)).catch((error: unknown) => {
         console.error(error)
         degraded = true

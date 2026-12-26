@@ -14,7 +14,7 @@ vi.mock('db/repositories/kv', () => ({
 }))
 vi.mock('db/repositories/stations', () => ({
   StationRepository: class {
-    getByIds = async (ids: string[]) => ids.map(id => ({ id, name: id }))
+    getIndexed = async () => ['KCI-SUD', 'MRTJ-DKA'].map(id => ({ id, name: id, latitude: null, longitude: null }))
   }
 }))
 vi.mock('utils/transfer-exits', async (importOriginal) => {
