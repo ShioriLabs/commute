@@ -217,7 +217,8 @@ function RideCard({ leg, next, exit, stays, ends, timed, onPick }: {
     <div className="flex flex-col">
       <DepartureTiles leg={leg} timed={timed} color={color} onPick={onPick} />
       <div className="relative rounded-xl pt-7" style={{ background: tint }}>
-        <div className="relative pl-11 pr-4 pb-3">
+        {/* Tall enough for the stacked roundels, 24px each with a 4px gap. */}
+        <div className="relative pl-11 pr-4 pb-3" style={{ minHeight: lines.length * 28 + 8 }}>
           {/* The roundels, as the rail's first node. */}
           <span className="absolute z-10 top-0 flex flex-col gap-1 -translate-x-1/2" style={nodeAt}>
             {lines.map(line => (
@@ -226,7 +227,7 @@ function RideCard({ leg, next, exit, stays, ends, timed, onPick }: {
           </span>
           {/* As tall as the roundel. */}
           <p className="min-h-6 flex flex-wrap items-center gap-x-2 font-bold leading-tight">
-            {`Naik ${lines.map(line => line.name).join(' / ')}`}
+            {`Naik ${isTj(leg) ? `Koridor ${lines.map(line => line.code).join(' / ')}` : lines.map(line => line.name).join(' / ')}`}
             {/* Miss it, and there is no train tonight. */}
             {leg.board.lastService ? <span className="text-xs font-bold text-amber-800 bg-amber-100 rounded-full px-2 py-0.5">Terakhir</span> : null}
           </p>
