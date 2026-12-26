@@ -21,7 +21,7 @@ const walk = (from: string, to: string, distanceM = 240): RouteLeg => ({
   type: 'TRANSFER', fromStationId: from, toStationId: to, distanceM, noTap: false
 })
 
-/* Three stops, two trips an hour apart, with real per-stop arrivals. */
+/** Three stops, two trips an hour apart, with real per-stop arrivals. */
 const mrt: TripPattern = {
   lineCode: 'M',
   stationIds: ['MRTJ-LBB', 'MRTJ-FTM', 'MRTJ-BLA'],
@@ -34,13 +34,9 @@ const mrt: TripPattern = {
 const index = (...patterns: TripPattern[]) => buildTripIndex(patterns)
 
 describe('resolveDepartures', () => {
-  /*
-   * LRT Dukuh Atas to Sudirman, then towards Manggarai from platform 2, across
-   * the level crossing (crossing.ts). At AVERAGE pace the 310 m transfer is
-   * 4:19; the crossing shuts 2:00 before a train arrives, which KCI times as
-   * 0:30 before it leaves. So over the crossing a rider must be at the approach
-   * by 2:31 before departure; round by the concourse, 3:29.
-   */
+  // LRT Dukuh Atas to Sudirman, then towards Manggarai from platform 2 (crossing.ts). The 310 m
+  // transfer is 4:19 at AVERAGE. Be at the approach 2:31 before departure to cross, or 3:29 for the
+  // concourse.
   describe('across the level crossing at Sudirman', () => {
     const lrt = (arriveS: number): TripPattern => ({
       lineCode: 'BK',
@@ -75,7 +71,7 @@ describe('resolveDepartures', () => {
       expect(timing?.tripId).toBe('k1010')
     })
 
-    // KA Bandara through Sudirman at about 9:57:36 runs its closure into the 10:00's.
+    // KA Bandara passes at about 9:57:36, and its closure runs into the 10:00's.
     it('goes round by the concourse when a passing train shuts it early', () => {
       const bandara: TripPattern = {
         lineCode: 'A',
@@ -95,7 +91,7 @@ describe('resolveDepartures', () => {
       expect(timeFrom(at(9, 53) + 11)?.tripId).toBe('k1010')
     })
 
-    // At the approach 9:59:19, before the 10:00 leaves; the crossing alone stands between.
+    // At the approach 9:59:19, before the 10:00 leaves. Only the crossing is in the way.
     it('still lists the train the crossing shuts out, as an earlier one', () => {
       const timing = resolveDepartures(legs, index(lrt(at(9, 55)), towardsManggarai), {
         departureS: at(9), dayMask: ALL_DAYS, earlierWithinS: 5 * 60
@@ -120,10 +116,7 @@ describe('resolveDepartures', () => {
     })
   })
 
-  /*
-   * Measured 2 Nov: 8:18 from a Commuter Line door at Sudirman to the LRT
-   * platform at Dukuh Atas, a milk tea left out; the 310 m on the edge says 4:19.
-   */
+  // Timed on 2 Nov: 8:18, door to platform. The edge's 310 m says 4:19.
   describe('a change measured longer than its distance', () => {
     const krl: TripPattern = {
       lineCode: 'C',
@@ -158,7 +151,7 @@ describe('resolveDepartures', () => {
       expect(allowance('SLOW')).toBe(640)
     })
 
-    // Towards BNI City, from the platform exit C lands on: no level crossing either (see crossing.ts).
+    // Towards BNI City, from exit C's own platform: no crossing.
     it('leaves the other way as the distance has it, which nobody has measured', () => {
       const back: TripPattern = {
         lineCode: 'C',
@@ -194,10 +187,7 @@ describe('resolveDepartures', () => {
     expect(timing?.tripId).toBe('m7')
   })
 
-  /*
-   * Use the recorded arrival instead of the departure wherever the feed has
-   * one: 06:09 at FTM, not the 06:10 the train leaves again.
-   */
+  // The recorded arrival at FTM (06:09), not the departure (06:10).
   it('reports a real per-stop arrival where the feed has one', () => {
     const [timing] = resolveDepartures(
       [ride('M', ['MRTJ-LBB', 'MRTJ-FTM'])], index(mrt), { departureS: at(5), dayMask: ALL_DAYS }
@@ -205,11 +195,7 @@ describe('resolveDepartures', () => {
     expect(timing?.arrivalS).toBe(at(6, 9))
   })
 
-  /*
-   * KCI drops arrivals because the source column held the terminus time on
-   * every row. Use the alighting stop departure directly without inventing
-   * dwell.
-   */
+  // KCI has no arrivals. Use the departure, never an invented dwell.
   it('falls back to the departure when no arrival was recorded', () => {
     const kci: TripPattern = {
       lineCode: 'B',
@@ -223,10 +209,7 @@ describe('resolveDepartures', () => {
   })
 
   describe('timing every stop', () => {
-    /*
-     * Boarded mid-pattern, so the slice offset is proven: FTM is index 1 of the
-     * pattern but index 0 of the leg.
-     */
+    // Boards mid-pattern: FTM is index 1 of the pattern, 0 of the leg.
     it('lines the stop times up with the leg, ends matching its own', () => {
       const [timing] = resolveDepartures(
         [ride('M', ['MRTJ-FTM', 'MRTJ-BLA'])], index(mrt), { departureS: at(5), dayMask: ALL_DAYS }
@@ -243,7 +226,7 @@ describe('resolveDepartures', () => {
       expect(timing?.stopsS).toEqual([at(6), at(6, 9), at(6, 19)])
     })
 
-    // No arrivals at all (KCI): the departures stand, never an invented dwell.
+    // No arrivals (KCI), so the departures stand.
     it('falls back to departures where no arrival was recorded', () => {
       const kci: TripPattern = {
         lineCode: 'B',
@@ -262,12 +245,12 @@ describe('resolveDepartures', () => {
       lineCode: 'C',
       stationIds: ['KCI-X', 'KCI-Y'],
       trips: [
-        // 06:20 is unreachable: alighting 06:19 plus a 240m walk lands at 06:22.
+        // Can't be made: alights 06:19, and the 240m walk ends 06:22.
         { id: 'c-early', dayMask: ALL_DAYS, departuresS: [at(6, 20), at(6, 30)] },
         { id: 'c-late', dayMask: ALL_DAYS, departuresS: [at(6, 40), at(6, 50)] }
       ]
     }
-    // The full run LBB -> FTM -> BLA, so one trip covers it and it is timed.
+    // One trip covers all of LBB, FTM and BLA.
     const legs = [
       ride('M', ['MRTJ-LBB', 'MRTJ-FTM', 'MRTJ-BLA']),
       walk('MRTJ-BLA', 'KCI-X'),
@@ -280,23 +263,14 @@ describe('resolveDepartures', () => {
     expect(timings[2]?.tripId).toBe('c-late')
   })
 
-  /*
-   * A change of vehicle takes time, and none of it is recorded anywhere.
-   *
-   * These are the cases that used to quote a connection nobody can make: the
-   * clock only ever moved across a TRANSFER leg, and a change at one station
-   * does not produce one.
-   */
+  // A change at one station has no transfer leg, but still takes time.
   describe('charging for the change', () => {
-    /*
-     * Two lines meeting at one station emit RIDE then RIDE with nothing
-     * between them, matching both a cross-platform change and a service break.
-     */
+    // Two lines at one station: RIDE then RIDE, with nothing between.
     const connecting: TripPattern = {
       lineCode: 'C',
       stationIds: ['MRTJ-FTM', 'KCI-Y'],
       trips: [
-        // Departs the very second the M train gets in at 06:09.
+        // Leaves the second the M train arrives, 06:09.
         { id: 'c-same-second', dayMask: ALL_DAYS, departuresS: [at(6, 9), at(6, 15)] },
         { id: 'c-catchable', dayMask: ALL_DAYS, departuresS: [at(6, 25), at(6, 35)] }
       ]
@@ -310,21 +284,14 @@ describe('resolveDepartures', () => {
       expect(timings[1]?.tripId).toBe('c-catchable')
     })
 
-    /*
-     * Boarding the first vehicle is not a change (the rider is already on the
-     * platform), so do not charge the allowance before it.
-     */
-    /*
-     * A line behind its own gates (KA Bandara at Manggarai) shares the node but
-     * not the paid zone: stepping off one onto the other crosses the gate line,
-     * so it takes the gated allowance (250m, ~3.5 min at AVERAGE), not 100m.
-     */
+    // The first boarding is not a change.
+    // KA Bandara at Manggarai is behind its own gates: charge 250m, not 100m.
     it('charges the gate line on a change onto a separately gated line', () => {
       const gated: TripPattern = {
         lineCode: 'G',
         stationIds: ['MRTJ-FTM', 'KCI-Y'],
         trips: [
-          // 06:09 arrival + 84s paid-zone change makes this; + 209s gated does not.
+          // Makes it with the paid-zone change (84s), not the gated one (209s).
           { id: 'g-close', dayMask: ALL_DAYS, departuresS: [at(6, 11), at(6, 20)] },
           { id: 'g-later', dayMask: ALL_DAYS, departuresS: [at(6, 30), at(6, 40)] }
         ]
@@ -337,15 +304,12 @@ describe('resolveDepartures', () => {
       expect(gatedTimings[1]?.tripId).toBe('g-later')
     })
 
-    /*
-     * Published so a client offering a later train on the first leg applies
-     * the engine's rule instead of guessing its own.
-     */
+    // So clients apply the engine's rule, not their own.
     it('publishes the change it charged into each later ride, and none into the first', () => {
       const legs = [ride('M', ['MRTJ-LBB', 'MRTJ-FTM']), ride('C', ['MRTJ-FTM', 'KCI-Y'])]
       const timings = resolveDepartures(legs, index(mrt, connecting), { departureS: at(5), dayMask: ALL_DAYS })
       expect(timings[0]).not.toHaveProperty('changeBeforeS')
-      // 100m of paid-zone change at 1.2 m/s.
+      // 100m at 1.2 m/s.
       expect(timings[1]?.changeBeforeS).toBe(84)
     })
 
@@ -359,7 +323,7 @@ describe('resolveDepartures', () => {
       const brisk = resolveDepartures(legs, index(mrt, trains), { departureS: at(5), dayMask: ALL_DAYS, walking: 'BRISK' })
       const slow = resolveDepartures(legs, index(mrt, trains), { departureS: at(5), dayMask: ALL_DAYS, walking: 'SLOW' })
       expect(brisk[2]?.changeBeforeS).toBeLessThan(slow[2]!.changeBeforeS!)
-      // Measured from the alighting, not from when the next train happens to leave.
+      // From alighting, not from the next departure.
       expect(brisk[2]!.departureS - brisk[0]!.arrivalS).toBeGreaterThan(brisk[2]!.changeBeforeS!)
     })
 
@@ -370,10 +334,7 @@ describe('resolveDepartures', () => {
       expect(timing?.departureS).toBe(at(6))
     })
 
-    /*
-     * distanceM = 0 means UNMEASURED in this repo, never "no walk at all", so a
-     * zero-distance transfer must still cost the in-station allowance.
-     */
+    // 0 means unmeasured, never "no walk".
     it('floors an unmeasured transfer rather than crossing it instantly', () => {
       const legs = [
         ride('M', ['MRTJ-LBB', 'MRTJ-FTM']),
@@ -384,15 +345,12 @@ describe('resolveDepartures', () => {
       expect(timings[2]?.tripId).toBe('c-catchable')
     })
 
-    /*
-     * The pace is a per-rider input, and the only thing separating these two is
-     * how fast they cross the station.
-     */
+    // Only the walking pace differs.
     it('lets a brisk rider make a connection a slow one misses', () => {
       const tight: TripPattern = {
         lineCode: 'C',
         stationIds: ['KCI-X', 'KCI-Y'],
-        // 06:19 + a 240m walk: 160s brisk lands 06:21:40, 267s slow lands 06:23:27.
+        // From 06:19, the 240m walk ends 06:21:40 at BRISK and 06:23:27 at SLOW.
         trips: [
           { id: 'tight', dayMask: ALL_DAYS, departuresS: [at(6, 22), at(6, 30)] },
           { id: 'next', dayMask: ALL_DAYS, departuresS: [at(6, 45), at(6, 55)] }
@@ -410,10 +368,7 @@ describe('resolveDepartures', () => {
       expect(slow[2]?.tripId).toBe('next')
     })
 
-    /*
-     * The bottom rung is its own pace, not a copy of SLOW. 250m of gated
-     * change from 06:19: 278s at SLOW lands 06:23:38, 358s at SLOWEST 06:24:58.
-     */
+    // From 06:19, 250m ends 06:23:38 at SLOW and 06:24:58 at SLOWEST.
     it('lets a slow rider make a connection the slowest one misses', () => {
       const tight: TripPattern = {
         lineCode: 'C',
@@ -435,16 +390,13 @@ describe('resolveDepartures', () => {
       expect(slowest[2]?.tripId).toBe('next')
     })
 
-    /*
-     * However fast the rider, the doors still have to open and the platform
-     * still has to clear.
-     */
+    // The doors still have to open.
     it('never lets a change take less than a minute', () => {
       const justUnder: TripPattern = {
         lineCode: 'C',
         stationIds: ['MRTJ-FTM', 'KCI-Y'],
         trips: [
-          // 30s after the 06:09 arrival: inside the floor at any pace.
+          // 30s after the arrival: too soon at any pace.
           { id: 'too-soon', dayMask: ALL_DAYS, departuresS: [at(6, 9) + 30, at(6, 20)] },
           { id: 'after-floor', dayMask: ALL_DAYS, departuresS: [at(6, 12), at(6, 22)] }
         ]
@@ -457,11 +409,7 @@ describe('resolveDepartures', () => {
     })
   })
 
-  /*
-   * Which train this is, as the feed signs it. The topology walk in apps/api
-   * cannot tell two trains on one line apart; this can, and only where a trip
-   * was actually resolved.
-   */
+  // Which train this is, as the feed signs it.
   describe('reporting the boarded train', () => {
     const signed: TripPattern = {
       lineCode: 'C',
@@ -476,7 +424,7 @@ describe('resolveDepartures', () => {
       const legs = [ride('C', ['KCI-CUK', 'KCI-JNG'])]
       expect(resolveDepartures(legs, index(signed), { departureS: at(5), dayMask: ALL_DAYS })[0]?.headsign)
         .toBe('Kampung Bandan')
-      // An hour later the same leg is a different train, signed differently.
+      // An hour later it is another train, signed differently.
       expect(resolveDepartures(legs, index(signed), { departureS: at(6, 30), dayMask: ALL_DAYS })[0]?.headsign)
         .toBe('Angke')
     })
@@ -489,11 +437,7 @@ describe('resolveDepartures', () => {
     })
   })
 
-  /*
-   * Setiabudi to Dukuh Atas is the shared LRT Jabodebek trunk: a Cibubur train
-   * carries the rider exactly as a Bekasi one does, so the leg the search named
-   * BK must still be offered the CB that leaves first.
-   */
+  // Setiabudi to Dukuh Atas: a Cibubur train works as well as a Bekasi one.
   describe('a trunk two lines share', () => {
     const trunk = ['LRTJBDB-SET', 'LRTJBDB-DKA']
     const bk: TripPattern = {
@@ -537,7 +481,7 @@ describe('resolveDepartures', () => {
       expect(timing?.lastOfDay).toBeUndefined()
     })
 
-    // A separately gated line shares the track but not the fare.
+    // It shares the track, not the fare.
     it('never swaps onto or off a separately gated line', () => {
       const gatedLines = new Set(['CB'])
       const onto = resolveDepartures(
@@ -551,10 +495,7 @@ describe('resolveDepartures', () => {
     })
   })
 
-  /*
-   * The "all departures" list a rider sees under a leg: the train they catch
-   * and the ones after it, from the same platform and under the same rules.
-   */
+  // The "all departures" list under a leg.
   describe('listing the trains after the caught one', () => {
     const every = (lineCode: string, stationIds: string[], times: number[], extra: Partial<TripPattern['trips'][number]> = {}): TripPattern => ({
       lineCode,
@@ -591,11 +532,7 @@ describe('resolveDepartures', () => {
       expect(timing?.upcoming?.map(d => d.tripId)).toEqual(['C4'])
     })
 
-    /*
-     * A full run and a short-turn interleave at the boarding stop, and the
-     * soonest few can all come from one of them, so read past the first on each
-     * and merge instead of concatenating.
-     */
+    // The soonest few can all come from one pattern, so merge, never concatenate.
     it('merges the patterns that serve the leg, soonest first', () => {
       const full = every('C', ['KCI-A', 'KCI-B', 'KCI-Z'], [at(7), at(7, 30)])
       const shortRun = every('C', ['KCI-A', 'KCI-B'], [at(7, 10), at(7, 20)])
@@ -604,7 +541,7 @@ describe('resolveDepartures', () => {
       expect(timing?.upcoming?.map(d => d.departureS)).toEqual([at(7), at(7, 10), at(7, 20), at(7, 30)])
     })
 
-    // One vehicle reached through two patterns is one train on the platform.
+    // One vehicle on two patterns is one train.
     it('lists a train once when two patterns resolve to it', () => {
       const a = every('C', ['KCI-A', 'KCI-B'], [at(7), at(7, 10)])
       const b: TripPattern = { ...a, stationIds: ['KCI-A', 'KCI-B', 'KCI-Z'], trips: a.trips.map(trip => ({ ...trip, departuresS: [...trip.departuresS, trip.departuresS[1]! + 600] })) }
@@ -638,26 +575,19 @@ describe('resolveDepartures', () => {
       expect(timing?.upcoming?.[0]?.headsign).toBe('Angke')
     })
 
-    /*
-     * A later leg's list starts where the rider actually is: after the ride
-     * before it and the change between, so a train they cannot reach is never
-     * offered as one they could take.
-     */
+    // Never list a train the rider can't reach.
     it('anchors a later leg on the clock the rider reaches its platform', () => {
       const feeder = every('M', ['MRTJ-X', 'KCI-A'], [at(6, 50)])
       const timings = resolveDepartures(
         [ride('M', ['MRTJ-X', 'KCI-A']), ride('C', ['KCI-A', 'KCI-B'])],
         index(feeder, line),
-        // Alights 07:00; the change rules out the 07:00 train.
+        // Alights 07:00, so the change rules out the 07:00.
         { departureS: at(6), dayMask: ALL_DAYS, upcomingPerLeg: 2 }
       )
       expect(timings[1]?.upcoming?.map(d => d.tripId)).toEqual(['C1', 'C2'])
     })
 
-    /*
-     * Every train listed on an earlier leg needs an onward train in the list
-     * after it, or picking it reads as a dead end while the line still runs.
-     */
+    // Every train listed on the leg before needs an onward train here.
     it('runs a later leg on until it covers the previous leg\'s last train', () => {
       const feeder = every('M', ['MRTJ-X', 'KCI-A'], [at(6, 40), at(6, 50), at(7), at(7, 10)])
       const onward = every('C', ['KCI-A', 'KCI-B'], [at(7), at(7, 5), at(7, 10), at(7, 15), at(7, 20), at(7, 25), at(7, 30), at(7, 35), at(7, 40), at(7, 45)])
@@ -666,8 +596,7 @@ describe('resolveDepartures', () => {
         index(feeder, onward),
         { departureS: at(6, 30), dayMask: ALL_DAYS, upcomingPerLeg: 4 }
       )
-      // M3 lands 07:20, so after the change the 07:25 is the first it makes: four would stop at 07:15.
-      // And it lists four the M3 makes (07:25 to 07:40), so a rider picking it still has a full row.
+      // M3 lands 07:20 and first makes the 07:25, so list four from there.
       expect(timings[0]?.upcoming?.at(-1)?.arrivalS).toBe(at(7, 20))
       expect(timings[1]?.upcoming?.map(d => d.tripId)).toEqual(['C0', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8'])
     })
@@ -695,10 +624,7 @@ describe('resolveDepartures', () => {
     })
   })
 
-  /*
-   * OTW pressed at 09.32 while the 09.30 was still holding its doors: trains
-   * run late, so the ones due a moment ago are listed beside the caught one.
-   */
+  // OTW pressed at 09.32 while the 09.30 still has its doors open.
   describe('listing the trains due just before the caught one', () => {
     const every = (lineCode: string, stationIds: string[], times: number[]): TripPattern => ({
       lineCode,
@@ -734,16 +660,13 @@ describe('resolveDepartures', () => {
       expect(withEarlier.map(t => t && { ...t, earlier: undefined })).toEqual(plain.map(t => t && { ...t, earlier: undefined }))
     })
 
-    /*
-     * Boarding the late feeder gets the rider to the change earlier, so the
-     * onward leg reaches back to the train that connection makes.
-     */
+    // The late feeder arrives earlier, so list the train it connects to.
     it('reaches a later leg back to what the earliest earlier train connects to', () => {
       const feeder = every('M', ['MRTJ-X', 'KCI-A'], [at(6, 45), at(6, 55)])
       const timings = resolveDepartures(
         [ride('M', ['MRTJ-X', 'KCI-A']), ride('C', ['KCI-A', 'KCI-B'])],
         index(feeder, line),
-        // M0 (06.45, lands 06.55) is the earlier one; M1 lands 07.05 and makes the 07.10.
+        // M0 lands 06.55; M1 lands 07.05 and makes the 07.10.
         { departureS: at(6, 48), dayMask: ALL_DAYS, earlierWithinS: 300 }
       )
       expect(timings[0]?.earlier?.map(d => d.tripId)).toEqual(['M0'])
@@ -762,13 +685,10 @@ describe('resolveDepartures', () => {
     expect(resolveDepartures(legs, index(weekdayOnly), { departureS: at(5), dayMask: 0b010 })[0]).toBeNull()
   })
 
-  /*
-   * Guards against inventing times for untimed or gapped legs.
-   */
+  // Never invent times for legs with none.
   describe('refusing to invent a time', () => {
     it('leaves a leg untimed when no single trip covers its whole run', () => {
-      // The pattern serves LBB and BLA but not as a contiguous run through FTM,
-      // so a trip on it is not the vehicle this leg describes.
+      // Serves LBB and BLA, but not through FTM in one run.
       const gapped: TripPattern = {
         lineCode: 'M',
         stationIds: ['MRTJ-LBB', 'MRTJ-BLA'],
@@ -788,16 +708,13 @@ describe('resolveDepartures', () => {
       expect(timing).toBeNull()
     })
 
-    /*
-     * Once a leg is untimed, the arrival time at the next leg is unknown, so
-     * do not emit timetable times for subsequent legs.
-     */
+    // The arrival at the next leg is unknown, so leave it untimed.
     it('stops timing every leg after an untimed one', () => {
       const legs = [ride('9C', ['TJ-A', 'MRTJ-LBB']), ride('M', ['MRTJ-LBB', 'MRTJ-FTM'])]
       const timings = resolveDepartures(legs, index(mrt), { departureS: at(5), dayMask: ALL_DAYS })
 
       expect(timings[0]).toBeNull()
-      // M is fully timetabled, and still reports nothing: its start is unknown.
+      // M has a timetable, but its start is unknown.
       expect(timings[1]).toBeNull()
     })
 
@@ -809,11 +726,7 @@ describe('resolveDepartures', () => {
     })
   })
 
-  /*
-   * A journey that crosses midnight keeps monotonic seconds past DAY_S, so
-   * "later" stays a plain numeric comparison. clockOf is what folds it back to
-   * a wall clock for display.
-   */
+  // Seconds run past DAY_S so they always increase. clockOf folds them back.
   describe('crossing midnight', () => {
     const overnight: TripPattern = {
       lineCode: 'B',
@@ -876,20 +789,14 @@ describe('journeyArrivalS', () => {
     expect(journeyArrivalS(legs, timings)).toBe(at(6, 40))
   })
 
-  /*
-   * All-or-nothing. A total that skipped an untimed leg would read as more
-   * certain than the legs it came from.
-   */
+  // Never skip an untimed leg in the total.
   it('reports nothing when any ride leg is untimed', () => {
     const timings = [{ lineCode: 'M', departureS: at(6), arrivalS: at(6, 9), stopsS: [at(6), at(6, 9)], tripId: 'a' }, null, null]
     expect(journeyArrivalS(legs, timings)).toBeNull()
   })
 })
 
-/*
- * Whether the boarded train is the last one that makes this leg tonight. The
- * rider is told because missing it means no journey, not a later one.
- */
+// Whether this is the last train tonight that makes the leg.
 describe('last train of the day', () => {
   const leg = [ride('M', ['MRTJ-LBB', 'MRTJ-FTM', 'MRTJ-BLA'])]
 
@@ -900,10 +807,7 @@ describe('last train of the day', () => {
     expect(late?.lastOfDay).toBe(true)
   })
 
-  /*
-   * A trip that starts after midnight is stored at its clock time (00.13 is
-   * 780), not past DAY_S. It is still later tonight than a 23.50.
-   */
+  // 00.13 is stored as 780, but is still later tonight than 23.50.
   it('counts a trip that starts after midnight as later tonight', () => {
     const night: TripPattern = {
       lineCode: 'M',
@@ -918,7 +822,7 @@ describe('last train of the day', () => {
     expect(timing?.lastOfDay).toBeUndefined()
   })
 
-  // A later short-turn that stops before the rider's station is no help.
+  // It turns short before the rider's stop.
   it('ignores a later trip that does not go far enough', () => {
     const shortTurn: TripPattern = {
       lineCode: 'M',
@@ -930,7 +834,7 @@ describe('last train of the day', () => {
     expect(timing?.lastOfDay).toBe(true)
   })
 
-  // Only trips running on the requested days count as later.
+  // Only count trips on the requested days.
   it('ignores a later trip that does not run that day', () => {
     const weekdayLate: TripPattern = {
       lineCode: 'M',
@@ -945,7 +849,7 @@ describe('last train of the day', () => {
 describe('estimateJourney', () => {
   const bus = (stationIds: string[]) => ride('1', stationIds)
   const tj = ['TJ-A', 'TJ-B', 'TJ-C']
-  // A wait of 5 min and a 20 min ride for any TJ leg; null for anything else.
+  /** A 5 min wait and a 20 min ride for any TJ leg, null for the rest. */
   const estimateUntimed = (leg: Extract<RouteLeg, { type: 'RIDE' }>) =>
     (leg.operator === 'TJ' ? { waitS: 300, rideS: 1200 } : null)
 
@@ -955,7 +859,7 @@ describe('estimateJourney', () => {
   })
 
   it('keeps the clock going into the train after the bus', () => {
-    // Off the bus at 05:45, walk to LBB, catch the 06:00 rather than nothing.
+    // Off the bus at 05:45, walk to LBB, catch the 06:00.
     const legs = [bus(tj), walk('TJ-C', 'MRTJ-LBB'), ride('M', ['MRTJ-LBB', 'MRTJ-FTM'])]
     const estimate = estimateJourney(legs, index(mrt), { departureS: at(5, 20), dayMask: ALL_DAYS, estimateUntimed })
     expect(estimate?.arrivalS).toBe(at(6, 9))
@@ -985,7 +889,7 @@ describe('estimateJourney', () => {
   it('charges the change between two estimated rides', () => {
     const legs = [bus(tj), ride('2', ['TJ-C', 'TJ-D'])]
     const estimate = estimateJourney(legs, index(), { departureS: at(8), dayMask: ALL_DAYS, estimateUntimed })
-    // 25 min, then a change at the same halte, then 25 min more.
+    // 25 min, a change at the same halte, then 25 min more.
     expect(estimate!.arrivalS).toBeGreaterThan(at(8, 50))
   })
 })
@@ -1094,7 +998,7 @@ describe('resolveDepartures between floors at Manggarai', () => {
 })
 
 describe('trains that run on under a new number', () => {
-  // RJW -> KPB as 6011, then on from KPB as 6012 a minute later; 5038 leaves KPB later.
+  // RJW to KPB as 6011, on as 6012 a minute later. 5038 leaves KPB later.
   const inbound: TripPattern = {
     lineCode: 'C',
     stationIds: ['KCI-KMO', 'KCI-RJW', 'KCI-KPB'],

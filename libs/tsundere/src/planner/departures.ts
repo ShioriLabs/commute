@@ -1,27 +1,7 @@
-/*
- * Departure times for a journey the search has already chosen.
- *
- * This runs AFTER `plan`, over materialised legs, and it never changes which
- * route comes back — only what time you catch each vehicle on it.
- *
- * That separation is the whole design, and it is a measurement rather than a
- * preference. Replanning 200 seeded rail pairs at 06:00, 09:00, 12:00, 15:00,
- * 18:00 and 21:00 returned the IDENTICAL route at all six hours for 162 of the
- * 162 pairs that route at all six — 100%, no exceptions. Service hours already
- * exclude the corridors that are shut, and nothing else in the criteria vector
- * moves with the clock. So which way you go is a stable fact and only which
- * vehicle you catch varies, which means the Pareto search needs no time axis to
- * answer the question riders are actually asking.
- *
- * Keeping it out of the search is worth real money. An `arrivalS` axis on
- * Criteria would widen the front, raise bag pressure, and lean on exactly the
- * eviction and termination arguments MAX_SAME_ROUND_REVISITS exists to catch —
- * all to return the same route it already returns.
- *
- * The times are also deliberately NOT cached with the journey: apps/api holds
- * an answer in KV for 20 hours, so a clock time baked into that body would be
- * wrong minutes later. The journey is the cacheable half and this is the
- * per-request half.
+/**
+ * Put departure times on a journey the search already chose. Never change the route here: in 162
+ * rail pairs tested at six hours, the best route never changed. Never cache these times with the
+ * journey, which apps/api keeps for 20 hours.
  */
 
 import type { RouteLeg } from '../router'
@@ -41,25 +21,9 @@ import { DAY_S } from './service-hours'
 import { nextTrip, tripsFrom, type IndexedPattern, type ThroughTrip, type Trip, type TripIndex } from './trips'
 
 /**
- * Walking pace for the gap between two legs, in metres per second.
- *
- * 1.2 m/s is an ordinary unhurried walk, and stays the default so an unstated
- * preference times exactly as it did before this table existed. A modelled
- * allowance, not a measurement — the engine has no duration model at all
- * (`edges.durationSeconds` is null on every row), so this is the same kind of
- * estimate `concourseWalkM` already is, and it is kept here beside its one use
- * rather than presented as network data.
- *
- * It decides only whether a rider makes a given train. Being slightly generous
- * is the safe direction: quoting a connection they cannot catch is worse than
- * quoting the one after it.
- *
- * SLOWEST is someone with a big suitcase, a pram, or a grandparent on their
- * arm.
- *
- * NOT `WALKING_WEIGHTS` from criteria.ts, which are comparison multipliers on
- * the walk axis — dividing this pace by them would put SLOWEST at 0.15 m/s, a
- * pace no one walks. The two tables share a key, not a unit.
+ * Walking pace between legs, in m/s. An estimate that only decides which train a rider makes, so
+ * err on the slow side. SLOWEST is a big suitcase or a pram. Never derive it from
+ * `WALKING_WEIGHTS`, which are not speeds.
  */
 const WALK_PACE_MS: Record<WalkingPreference, number> = {
   BRISK: 1.5,
@@ -68,46 +32,30 @@ const WALK_PACE_MS: Record<WalkingPreference, number> = {
   SLOWEST: 0.7
 }
 
-/** Seconds to cross a distance on foot, at the rider's own pace. */
+/** Seconds to walk a distance. */
 const walkSecondsAt = (distanceM: number, paceMs: number) => Math.ceil(distanceM / paceMs)
 
-/*
- * No change takes less than a minute, however fast the rider walks.
- *
- * The pace calculation below can dip under one on a short hop — 100m at BRISK
- * is 67s — and a sub-minute connection is not one anybody makes: the doors have
- * to open, the platform has to clear, and the next train has to still be there.
- * A floor rather than a larger distance, because the reason it cannot go lower
- * has nothing to do with how far the rider walks.
- */
+/** The least any change takes, however fast the rider: the doors still have to open. */
 const MIN_CHANGE_S = 60
 
-/*
- * Changes that take far longer than their distance, as the metres of walking
- * they take at an AVERAGE pace, so a rider's own pace still scales them.
- *
- * Sudirman to LRT Dukuh Atas is 310 m on the edge, which is 4:19. Timed door to
- * platform it took 8:18 on 2 Nov 2026 and about nine minutes on 19 Oct, so the
- * 09:59 was offered off the 09:54 that nobody could catch. One way only: the
- * other has not been timed. Metres shown to the rider stay the edge's.
+/**
+ * Changes that take far longer than their distance, in metres at AVERAGE pace. Sudirman to LRT
+ * Dukuh Atas is 310 m (4:19), but took 8:18 when timed on 2 Nov 2026. The other way is untimed.
+ * Never show these metres.
  */
 const TIMED_CHANGE_WALK_M: Readonly<Record<string, number>> = {
   'KCI-SUD>LRTJBDB-DKA': 576
 }
 
-/*
- * One flight of stairs to or from a concourse, as level metres at AVERAGE pace
- * (~45 s). The climb alone is ~20-25 s for a ~6 m rise (NFPA 130: 0.25 m/s
- * vertical; Fruin: ~0.57 m/s ascending free flow); the rest is the queue at
- * the foot of packed stairs and escalators, which dominates at Jatinegara and
- * Manggarai.
+/**
+ * One flight of stairs, as level metres at AVERAGE pace (~45 s): 20-25 s of climbing (NFPA 130,
+ * Fruin), the rest queueing.
  */
 const STAIR_FLIGHT_M = 55
 
-/*
- * Stations split into zones a change between costs a walk across, metres at
- * AVERAGE pace. A train's zone comes from its line, else from its platform
- * (PLATFORM_CODES). Measured on the map, not timed.
+/**
+ * Stations where changing zones costs a walk, in metres at AVERAGE pace. The zone comes from the
+ * train's line, else its platform (PLATFORM_CODES). Measured on the map, not timed.
  */
 interface StationZones {
   byLine?: Readonly<Record<string, string>>
@@ -116,20 +64,20 @@ interface StationZones {
   via: StationWalk['via']
 }
 
-/** A change across one station, long enough to tell the rider about. */
+/** A change across one station, long enough to mention. */
 export interface StationWalk {
   via: 'CONCOURSE'
-  /** The whole change, in-station allowance included: the same seconds `changeBeforeS` charges. */
+  /** The whole change, allowance included. Same seconds as `changeBeforeS`. */
   walkS: number
 }
 const STATION_ZONES: Readonly<Record<string, StationZones>> = {
-  // Platforms 1/2 and 5/6: 120 m centre to centre, up to the concourse and down.
+  // Platforms 1/2 and 5/6: 120 m apart, up to the concourse and down.
   'KCI-JNG': {
     byPlatform: { 1: 'MANGGARAI', 2: 'MANGGARAI', 5: 'SENEN', 6: 'SENEN' },
     crossM: 120 + 2 * STAIR_FLIGHT_M,
     via: 'CONCOURSE'
   },
-  // C on floor 1, B on floor 3. Horizontal distance PLACEHOLDER (the in-station 100 m).
+  // C on floor 1, B on floor 3. The horizontal 100 m is a PLACEHOLDER.
   'KCI-MRI': {
     byLine: { C: 'FLOOR_1', B: 'FLOOR_3' },
     crossM: PAID_ZONE_TRANSFER_WALK_M + 2 * STAIR_FLIGHT_M,
@@ -137,18 +85,18 @@ const STATION_ZONES: Readonly<Record<string, StationZones>> = {
   }
 }
 
-/** Which zone of `stationId` a train on `lineCode` uses, or undefined when unknown. */
+/** The zone a train on `lineCode` uses at `stationId`, or undefined when unknown. */
 const zoneOf = (stationId: string, lineCode: string, platform: string | undefined): string | undefined => {
   const zones = STATION_ZONES[stationId]
   if (!zones) return undefined
   return zones.byLine?.[lineCode] ?? (platform === undefined ? undefined : zones.byPlatform?.[platform])
 }
 
-/** Key into `ResolveDeparturesOptions.platforms`; `prevStationId` for platforms that depend on it. */
+/** Key into `ResolveDeparturesOptions.platforms`. Pass `prevStationId` where the platform depends on it. */
 export const platformKey = (stationId: string, lineCode: string, nextStationId: string, prevStationId?: string) =>
   `${stationId}:${lineCode}:${nextStationId}${prevStationId === undefined ? '' : `<${prevStationId}`}`
 
-/** A train's platform: keyed by where it came from first, then by where it goes. */
+/** A train's platform: look up by where it came from, then by where it goes. */
 export const platformOf = (
   platforms: ReadonlyMap<string, string> | undefined,
   stationId: string,
@@ -161,26 +109,9 @@ export const platformOf = (
     ?? platforms.get(platformKey(stationId, lineCode, nextStationId))
 }
 
-/*
- * The in-station time a change takes, over and above any measured walk.
- *
- * Every interchange costs something the timetable does not record: off the
- * train, along the platform, and back to a door. `resolveDepartures` used to
- * charge nothing for it, so a change read as instantaneous — a rider could
- * "catch" a train departing the same second they alighted, and every journey
- * with a change came out short.
- *
- * Taken from the distances `plan.ts` already models rather than invented here:
- * PAID_ZONE_TRANSFER_WALK_M is the circulation a change inside one paid zone
- * costs, and GATED_TRANSFER_WALK_M adds the gate line on top. The search has
- * charged these as `concourseWalkM` since it shipped; this is the same
- * allowance finally reaching the clock.
- *
- * Applied as a FLOOR on a measured walk, never added to it. A surveyed 400m
- * transfer already includes the concourse it crosses, so adding the allowance
- * would bill the rider for it twice; the floor only catches the rows where the
- * measured figure is too small to be real — above all `distanceM = 0`, which in
- * this repo means UNMEASURED and never "no walk at all".
+/**
+ * Seconds a change takes inside the station, from the same allowances plan.ts uses. Apply it as a
+ * floor under a measured walk, never on top. A distance of 0 means unmeasured.
  */
 const changeSecondsAt = (paceMs: number, gated: boolean) =>
   Math.max(
@@ -188,27 +119,20 @@ const changeSecondsAt = (paceMs: number, gated: boolean) =>
     MIN_CHANGE_S
   )
 
-/** The walk between two zones of a station, or undefined when they are the same or either is unknown. */
+/** The walk between two zones, or undefined when they match or one is unknown. */
 const zoneWalk = (stationId: string, from: string | undefined, to: string | undefined, changeS: number, paceMs: number): StationWalk | undefined => {
   if (from === undefined || to === undefined || from === to) return undefined
   const { crossM, via } = STATION_ZONES[stationId]!
   return { via, walkS: Math.max(changeS, walkSecondsAt(crossM, paceMs)) }
 }
 
-/**
- * `LegTiming.stationWalk` for a change with no train times to tell its platforms
- * by: only where the lines alone say it (Manggarai C to B).
- */
+/** The station walk for a change with no train times, when the lines alone tell (Manggarai C to B). */
 export function untimedStationWalk(stationId: string, fromLine: string, toLine: string, walking: WalkingPreference = 'AVERAGE'): StationWalk | undefined {
   const paceMs = WALK_PACE_MS[walking]
   return zoneWalk(stationId, zoneOf(stationId, fromLine, undefined), zoneOf(stationId, toLine, undefined), changeSecondsAt(paceMs, false), paceMs)
 }
 
-/**
- * Seconds a transfer leg takes, platform to platform: the measured walk, or the
- * in-station allowance where the measurement is too small to be real. `noTap`
- * stays inside the paid zone, so it skips the gate line the allowance includes.
- */
+/** Seconds a transfer leg takes, platform to platform. `noTap` skips the gate line. */
 export function transferSeconds(
   leg: Pick<Extract<RouteLeg, { type: 'TRANSFER' }>, 'fromStationId' | 'toStationId' | 'distanceM' | 'noTap'>,
   walking: WalkingPreference = 'AVERAGE'
@@ -221,107 +145,63 @@ export function transferSeconds(
 }
 
 /**
- * When one leg is boarded and left, or null when the timetable cannot say.
- *
- * Index-aligned with the journey's legs, so `timings[i]` describes `legs[i]`.
- * Null is the honest answer for a leg no trip covers, and — see below — for
- * every leg after one, because the clock is no longer known.
- *
- * Seconds since local midnight, and MAY EXCEED DAY_S on a journey that crosses
- * it. The caller converts to a wall clock; this package has no timezone.
+ * When a leg is boarded and left, index-aligned with the legs. Null when no trip covers it, and for
+ * every leg after. Seconds since local midnight; may exceed DAY_S.
  */
 export interface LegTiming {
   departureS: number
   arrivalS: number
-  /**
-   * The boarded trip's time at every stop of the leg, index-aligned with its
-   * `stationIds`: `[0]` is `departureS`, the last is `arrivalS`, and each stop
-   * between takes the same alighting rule as the last (see alightTimeOf).
-   */
+  /** Times at every stop, index-aligned with `stationIds`. The first is `departureS`, the last `arrivalS`. */
   stopsS: number[]
-  /** The trip boarded, for tracing back to the feed. Never parsed here. */
+  /** The trip boarded, for tracing back to the feed. */
   tripId: string
   /**
-   * The shortest change this rider can make into this leg: seconds from
-   * alighting the previous timed ride to the earliest moment they can board
-   * here, walks and in-station allowances included, at their own pace. Absent
-   * on the first ride, which has no change before it.
-   *
-   * Published so a client choosing a later train on an earlier leg can tell
-   * which of `upcoming` it still makes, by the engine's own rule rather than a
-   * copy of it.
+   * The shortest change into this leg, in seconds from the last timed arrival. Absent on the first
+   * ride. Clients use it to tell which of `upcoming` they still make.
    */
   changeBeforeS?: number
-  /** Where that vehicle is signed for, when the feed says. See Trip.headsign. */
+  /** Where the train is signed for. See Trip.headsign. */
   headsign?: string
   /** See LegDeparture.continuesAs. */
   continuesAs?: { stationId: string, tripId: string }
-  /**
-   * The line the boarded trip runs on. Usually the leg's own, but on a trunk
-   * two lines share it can be the other one — see candidatePatterns.
-   */
+  /** The line the trip runs on. On a shared trunk it may not be the leg's. */
   lineCode: string
-  /**
-   * Nothing later on this line tonight goes from this boarding stop to this
-   * alighting stop: miss it and the leg cannot be ridden until tomorrow.
-   * Present only when true.
-   */
+  /** No later train tonight serves this leg. Present only when true. */
   lastOfDay?: true
-  /**
-   * The trains a rider standing on this leg's platform can take, soonest
-   * first: `[0]` is the one caught, the rest leave after it. Present only when
-   * `upcomingPerLeg` asks for it.
-   *
-   * Anchored on the same clock the leg boarded on — after the walk and the
-   * change from the leg before — so every entry is a train this rider can
-   * actually make, and none of them moves the legs that follow.
-   */
+  /** Trains the rider can still take, soonest first; `[0]` is the one caught. Only with `upcomingPerLeg`. */
   upcoming?: LegDeparture[]
   /**
-   * Trains that serve this leg but were due shortly BEFORE the one caught,
-   * soonest first. Present only when `earlierWithinS` asks and one exists.
-   *
-   * Timetable facts about trains already due, offered because trains run
-   * late: a rider who presses OTW at 09.32 can still be on the 09.30 that is
-   * holding its doors. They never move the clock or the caught train. On a
-   * later leg they reach back to what the previous leg's earliest listed
-   * train connects to, so some are trains the caught connection cannot make;
-   * a client tells them apart with `changeBeforeS`, as it does for `upcoming`.
+   * Trains due shortly before the one caught, soonest first, since trains run late. Only with
+   * `earlierWithinS`. On a later leg, check `changeBeforeS`; some can't be made.
    */
   earlier?: LegDeparture[]
   /**
-   * Not from a timetable: an estimate `estimateUntimed` supplied for a leg no
-   * trip covers (see estimateJourney). Only `departureS` and `arrivalS` mean
-   * anything then; `stopsS` is empty and `tripId` is ''. `timeJourney` never
-   * produces one, so a caller that only times never sees it.
+   * An estimate, not a timetable (see estimateJourney). Only `departureS` and `arrivalS` mean
+   * anything. Never set by `timeJourney`.
    */
   estimated?: true
   /**
-   * Boarded across a level crossing (see crossing.ts), and which way round the
-   * rider makes it: over the tracks, or by the concourse because the crossing
-   * will be shut. Present only on a leg behind one. `walkS` is that walk alone,
-   * on top of `changeBeforeS`, which stops at the approach.
+   * Boarded behind a level crossing (see crossing.ts), and which way round. `walkS` is on top of
+   * `changeBeforeS`.
    */
   crossing?: { via: 'CROSSING' | 'CONCOURSE', walkS: number }
-  /** The change into this leg goes across the station (STATION_ZONES). Absent when it is easy or unknown. */
+  /** A change across the station (STATION_ZONES). Absent when easy or unknown. */
   stationWalk?: StationWalk
 }
 
-/** One train that serves a leg's whole run, boarding to alighting. */
+/** One train that serves a leg from boarding to alighting. */
 export interface LegDeparture {
   departureS: number
   arrivalS: number
   tripId: string
-  /** The line the trip runs on, which on a shared trunk may not be the leg's. */
+  /** The line the trip runs on. On a shared trunk it may not be the leg's. */
   lineCode: string
   headsign?: string
-  /** The train changes number at `stationId` and runs on as `tripId`; riders stay on. */
+  /** The train changes number at `stationId` and runs on as `tripId`. Riders stay on. */
   continuesAs?: { stationId: string, tripId: string }
   /**
-   * The latest the previous timed ride can arrive and still make this train,
-   * on the same scale as `arrivalS`. Present only behind a level crossing,
-   * where a fixed `changeBeforeS` cannot say it: whether the crossing is open
-   * depends on the clock, not just the walk. Arriving earlier always makes it.
+   * The latest the previous ride can arrive and still make this train. Only behind a level
+   * crossing, where `changeBeforeS` isn't enough.
    */
   connectByS?: number
 }
@@ -329,62 +209,31 @@ export interface LegDeparture {
 export interface ResolveDeparturesOptions {
   /** When the rider sets off, in seconds since local midnight. */
   departureS: number
-  /**
-   * Days to consider, as the same bitmask the trips carry. The engine never
-   * interprets the bits; apps/api decides which one means Saturday.
-   */
+  /** Days to consider, as the trips' bitmask. The caller defines the bits. */
   dayMask: number
-  /**
-   * How fast this rider crosses a station, which decides which connections they
-   * make. Optional, defaulting to AVERAGE, so every existing caller keeps the
-   * timings it had.
-   *
-   * The same preference `weightsForWalking` takes, and the only place in the
-   * engine where it means a SPEED rather than a ranking — see WALK_PACE_MS.
-   */
+  /** How fast this rider walks. Defaults to AVERAGE. A pace here, not a ranking. */
   walking?: WalkingPreference
   /**
-   * Lines behind their own fare gates at stations they share with other lines.
-   * A change onto or off one of them at the same station crosses a gate line
-   * even though no transfer leg is walked, so it takes the gated allowance.
-   * Line codes only, like every other line set the engine takes.
+   * Lines behind their own fare gates. Changing onto or off one takes the gated allowance, even at
+   * the same station.
    */
   gatedLines?: ReadonlySet<string>
-  /**
-   * How many trains to list per timed leg in `LegTiming.upcoming`, the caught
-   * one included. Absent or below two lists nothing, so the field only appears
-   * for a caller that asked.
-   */
+  /** How many trains to list in `LegTiming.upcoming`, the caught one included. Below two lists nothing. */
   upcomingPerLeg?: number
-  /**
-   * How far before the rider's clock at the first boarding to list trains in
-   * `LegTiming.earlier`, in seconds. Absent or 0 lists nothing.
-   */
+  /** How many seconds back to list trains in `LegTiming.earlier`. 0 lists nothing. */
   earlierWithinS?: number
   /**
-   * For a ride leg no trip covers, an estimate of the wait at its boarding stop
-   * and the ride, given the moment the rider is standing there. Absent, or
-   * returning null, keeps the honest default: the leg and every leg after it
-   * are untimed. Only estimateJourney passes it.
+   * Estimate the wait and ride for a leg no trip covers. Return null to leave it untimed. Only
+   * estimateJourney passes it.
    */
   estimateUntimed?: (leg: Extract<RouteLeg, { type: 'RIDE' }>, atS: number) => { waitS: number, rideS: number } | null
-  /**
-   * The platform a train uses, keyed by `platformKey(station, line, next stop[, previous stop])`.
-   * Field data, so most stations are absent; absent never means "different".
-   */
+  /** Platforms by `platformKey`. Mostly absent, and absent never means "different". */
   platforms?: ReadonlyMap<string, string>
 }
 
-/*
- * Can this pattern carry the whole leg, and where does it board?
- *
- * A leg is a run of hops the search merged because they share a line code
- * (see materialise.ts) — which is not the same as sharing a VEHICLE. The
- * pattern has to serve every stop of that run, in order and consecutively, or
- * the "trip" this would report is really two, and its departure time would be a
- * promise about a train the rider is not on.
- *
- * Returns the boarding index, or -1.
+/**
+ * Where the pattern boards this leg, or -1. It must serve every stop in order and back to back, or
+ * the leg is really two trains.
  */
 function boardingIndexFor(pattern: IndexedPattern, stationIds: readonly string[]): number {
   const start = pattern.stopIndex.get(stationIds[0]!)
@@ -396,21 +245,10 @@ function boardingIndexFor(pattern: IndexedPattern, stationIds: readonly string[]
   return start
 }
 
-/*
- * Every pattern a rider on this leg could board.
- *
- * Not only the leg's own line. The search names ONE line per leg, but where
- * lines share a trunk any of them carries the rider the same way: Setiabudi to
- * Dukuh Atas is ridden on a Cibubur train exactly as on a Bekasi one, and
- * looking only at the named line hid every other train (the 18:45 CB left
- * before the 18:49 BK and was never offered). boardingIndexFor still requires
- * the pattern to serve the leg's stops in order and back to back, so a train
- * that branches off before the alighting stop is refused as before.
- *
- * Keyed on the boarding STOP, and station ids are operator-scoped, so this
- * never crosses to another operator. Separately gated lines never swap in or
- * out: KA Bandara shares KCI track but not its gates or its fare, so a leg on
- * one is not ridden on the other.
+/**
+ * Every pattern a rider on this leg could board, not only the leg's line: on a shared trunk any
+ * line will do. Never swap onto or off a gated line; KA Bandara shares KCI's track but not its
+ * fare.
  */
 function candidatePatterns(
   trips: TripIndex,
@@ -426,15 +264,10 @@ function candidatePatterns(
   return through ? [...direct, through] : direct
 }
 
-/*
- * Trains that change number partway along the leg and carry on (Full Racket at
- * Kampung Bandan), as one pattern over exactly the leg's stops. Built per leg,
- * never stored: a joined run can pass a station twice round a loop, which a
- * stored pattern's stopIndex cannot hold, while the leg's own stops never repeat.
- *
- * Each joined trip keeps the first trip's id (what the rider boards), the second
- * trip's headsign (where the train really goes), and the hand-over in
- * `continuesAs`. No change time is charged: nobody gets off.
+/**
+ * Trains that change number partway and carry on (Full Racket at Kampung Bandan), as one pattern
+ * over the leg's stops. Build per leg; a joined run can pass a station twice. Keeps the first
+ * trip's id and the second's headsign.
  */
 const throughCache = new WeakMap<TripIndex, Map<string, IndexedPattern | null>>()
 
@@ -501,23 +334,16 @@ function throughPattern(trips: TripIndex, stationIds: readonly string[]): Indexe
   return result
 }
 
-/*
- * The time a rider is actually off the vehicle at `index`.
- *
- * `arrivalsS` where the feed records a real per-stop arrival, the departure
- * otherwise. KCI stores the TERMINUS arrival on every row of a trip, so the
- * generator drops those rather than let them read as per-stop times — and the
- * departure from the alighting stop is then the honest figure. Never subtract
- * one from the other to invent a dwell that was never measured.
+/**
+ * When a rider gets off at `index`: the arrival if recorded, else the departure (KCI). Never invent
+ * a dwell.
  */
 const alightTimeOf = (trip: Trip, index: number) =>
   trip.arrivalsS?.[index] ?? trip.departuresS[index]!
 
-/*
- * Riding `trip` over a leg that boards at `boardIndex` on its pattern.
- *
- * The one place a trip becomes a departure, so the train caught and the list
- * beside it can never disagree about when either leaves or arrives.
+/**
+ * One trip as a departure on this leg. The only place this happens, so the caught train and the
+ * list agree.
  */
 const departureOn = (
   trip: Trip,
@@ -533,24 +359,10 @@ const departureOn = (
   ...('continuesAs' in trip ? { continuesAs: (trip as ThroughTrip).continuesAs } : {})
 })
 
-/*
- * The first `limit` trains that serve the whole leg from `afterS`, across every
- * pattern a rider on it could board, soonest first.
- *
- * Up to `limit` from each pattern before merging, because the soonest overall
- * can all come from one of them. Deduplicated by trip: a full run and a
- * short-turn of one line can both resolve to the same vehicle, and that is one
- * train on the platform, not two.
- *
- * Past `limit`, the list runs on until it holds `limit` trains leaving at or
- * after `untilS`: the moment a rider on the previous leg's LAST listed train
- * reaches this platform. Four trains from the caught one is not enough on a
- * later leg once an earlier one can be picked later. From Cakung the 19.41 C
- * reached Dukuh Atas after the LRT list's own 19.57 ended, and read as having
- * no onward train at all while the line ran until 22.00. And one train past
- * `untilS` is not enough either: the web row shows only the trains a pick can
- * make, so whichever train is picked on the leg before, there must be `limit`
- * of them. UPCOMING_CAP_FACTOR bounds it on a trunk running every few minutes.
+/**
+ * The first `limit` trains that serve the leg from `afterS`, soonest first, one entry per trip.
+ * Runs on until `limit` of them leave at or after `untilS`, so any train picked on the previous leg
+ * has a full row. UPCOMING_CAP_FACTOR bounds it.
  */
 function upcomingDepartures(
   trips: TripIndex,
@@ -570,7 +382,7 @@ function upcomingDepartures(
     let taken = 0
     let pastUntil = 0
     for (const trip of tripsFrom(pattern, board, afterS, dayMask)) {
-      // Behind a crossing a train leaving after the rider can still be one they cannot reach.
+      // Behind a crossing, a later train may still be out of reach.
       const cutoff = gate?.cutoffOf(trip, board)
       if (cutoff && afterS > cutoff.cutoffS) continue
       const departure: LegDeparture = withConnectBy(departureOn(trip, pattern.lineCode, board, leg.stationIds.length), cutoff, gate)
@@ -579,10 +391,7 @@ function upcomingDepartures(
       if (++taken >= cap || (taken >= limit && pastUntil >= limit)) break
     }
   }
-  /*
-   * Stable, so on a tie the earlier-listed pattern wins exactly as it does in
-   * the boarding scan, which keeps `[0]` the train resolveDepartures caught.
-   */
+  // Keep the sort stable, so `[0]` is the train resolveDepartures caught.
   found.sort((a, b) => a.departureS - b.departureS)
   const seen = new Set<string>()
   const listed: LegDeparture[] = []
@@ -598,14 +407,10 @@ function upcomingDepartures(
   return listed
 }
 
-/*
- * A leg boarded across a level crossing: each train's cutoff, and how far the
- * rider's clock at the crossing approach sits after the previous ride's
- * arrival, to restate a cutoff on that ride's scale for `connectByS`.
- */
+/** A leg behind a level crossing: each train's cutoff, and how to restate it for `connectByS`. */
 interface CrossingGate {
   cutoffOf: (trip: Trip, boardIndex: number) => CrossingCutoff
-  /** Null when no timed ride came before, so there is no arrival to restate it against. */
+  /** From the last arrival to the approach. Null when no timed ride came before. */
   changeS: number | null
 }
 
@@ -647,14 +452,10 @@ function firstCatchable(
 const withConnectBy = (departure: LegDeparture, cutoff: CrossingCutoff | undefined, gate: CrossingGate | undefined): LegDeparture =>
   cutoff && gate && gate.changeS !== null ? { ...departure, connectByS: cutoff.cutoffS - gate.changeS } : departure
 
-/** How far past `upcomingPerLeg` a later leg's list may run to reach `untilS`, as a multiple of it. */
+/** How far a later leg's list may run on, as a multiple of `upcomingPerLeg`. */
 const UPCOMING_CAP_FACTOR = 4
 
-/*
- * The trains that serve the whole leg leaving in `[fromS, beforeS)`, soonest
- * first, across every pattern a rider on it could board. Deduplicated by trip
- * for the same reason upcomingDepartures is.
- */
+/** Trains that serve the leg in `[fromS, beforeS)`, soonest first, one entry per trip. */
 function earlierDepartures(
   trips: TripIndex,
   leg: Extract<RouteLeg, { type: 'RIDE' }>,
@@ -689,16 +490,8 @@ function earlierDepartures(
 }
 
 /**
- * Put clock times on a journey's legs, as far as the timetable honestly reaches.
- *
- * Walks the legs in order, carrying a running clock: board the first trip on a
- * covering pattern at or after it, ride to the alighting stop, and cross a
- * transfer at walking pace.
- *
- * The moment a ride leg cannot be timed, the clock stops being known — a rider
- * whose second leg has no timetable has no idea when they reach the third — so
- * every later leg is null too. Returning a plausible time there would be
- * inventing one, which is the single thing this file must not do.
+ * Put clock times on a journey's legs. Once a ride can't be timed, leave every later leg null;
+ * never invent a time.
  */
 export function resolveDepartures(
   legs: readonly RouteLeg[],
@@ -708,23 +501,18 @@ export function resolveDepartures(
   const timings: (LegTiming | null)[] = []
   let clockS: number | null = departureS
   const paceMs = WALK_PACE_MS[walking]
-  /*
-   * Whether the leg just handled was a ride, so the next ride knows it is a
-   * CHANGE rather than the start of the journey. Boarding the first vehicle
-   * costs no change time — the rider is already standing on the platform.
-   */
+  // Whether the last leg was a ride, which makes the next one a change.
   let rodePrevious = false
   let previousLine: string | null = null
-  // When the last timed ride arrived, for publishing the change into the next.
+  // When the last timed ride arrived.
   let lastArrivalS: number | null = null
-  // When the last train listed on that ride arrives, so this leg lists far enough.
+  // When its last listed train arrives, so this leg lists far enough.
   let lastListedArrivalS: number | null = null
-  // When the earliest train listed on that ride arrives, earlier ones included,
-  // so this leg's `earlier` reaches back far enough to connect from it.
+  // When its earliest listed train arrives, so `earlier` reaches back far enough.
   let earliestListedArrivalS: number | null = null
-  // The level crossing the last transfer landed the rider in front of, for the next ride only.
+  // The crossing the last transfer landed in front of, for the next ride only.
   let crossingAhead: LevelCrossing | null = null
-  // The station zone the last timed ride arrived in, when known (STATION_ZONES).
+  // The zone the last timed ride arrived in, if known (STATION_ZONES).
   let arrivedZone: string | undefined
 
   for (const leg of legs) {
@@ -747,31 +535,21 @@ export function resolveDepartures(
       continue
     }
 
-    /*
-     * Two rides with no transfer between them is a change of vehicle at one
-     * station — a different line off the same platform, or a service break
-     * where the line code carries on but the train does not. `hopsToLegs` emits
-     * no TRANSFER leg for either, so this is the only place that time can be
-     * charged, and without it the rider "catches" a train leaving the instant
-     * they step off the last one.
-     */
+    // Two rides in a row are a change at one station with no transfer leg. Charge it here, or the
+    // rider catches a train the second they step off.
     let stationWalk: StationWalk | undefined
     if (rodePrevious) {
       const change = changeSecondsAt(paceMs, crossesGate)
-      // Changing zones costs the walk across the station, if longer.
+      // Charge the walk across the station, if longer.
       const station = leg.stationIds[0]!
       const boardZone = zoneOf(station, leg.lineCode, platformOf(platforms, station, leg.lineCode, leg.stationIds[1]))
       stationWalk = zoneWalk(station, arrivedZone, boardZone, change, paceMs)
       clockS += stationWalk?.walkS ?? change
     }
-    // A plain number for the closures below, which TypeScript cannot narrow the loop's `clockS` into.
+    // A constant for the closures below; TypeScript can't narrow `clockS` there.
     const readyS: number = clockS
 
-    /*
-     * Boarding across a level crossing: a train is caught when the rider's
-     * clock at the approach is no later than its cutoff, not merely when it
-     * leaves after them. See crossing.ts.
-     */
+    // Behind a crossing, catch a train by its cutoff, not its departure. See crossing.ts.
     const crossing = crossingBefore && boardsOnFarSide(crossingBefore, leg.stationIds) ? crossingBefore : null
     const gate: CrossingGate | undefined = crossing
       ? crossingGate(trips, crossing, dayMask, paceMs, lastArrivalS === null ? null : readyS - lastArrivalS)
@@ -792,12 +570,7 @@ export function resolveDepartures(
       }
       if (!trip) continue
       const departure: LegDeparture = withConnectBy(departureOn(trip, pattern.lineCode, board, leg.stationIds.length), cutoff, gate)
-      /*
-       * Earliest departure wins across patterns. A stop is often served by a
-       * full run and a short-turn of the same line, and the rider takes
-       * whichever comes first that goes far enough — `boardingIndexFor` has
-       * already established both go far enough.
-       */
+      // Take the earliest across patterns; each one goes far enough.
       if (best === null || departure.departureS < best.departure.departureS) {
         best = { trip, pattern, boardIndex: board, departure, ...(cutoff ? { cutoff } : {}) }
       }
@@ -827,41 +600,28 @@ export function resolveDepartures(
       lastArrivalS = alightS
       lastListedArrivalS = alightS
       arrivedZone = undefined
-      // An estimate has no earlier trains to connect from.
+      // An estimate has no earlier trains.
       earliestListedArrivalS = alightS
       rodePrevious = true
       continue
     }
 
     const { trip, pattern, boardIndex, departure, cutoff } = best
-    // Platforms are keyed on where the train goes next, as the platform table is.
+    // Platforms are keyed by where the train goes next.
     const alightAt = leg.stationIds.at(-1)!
     const trainNext = pattern.stationIds[boardIndex + leg.stationIds.length]
     arrivedZone = zoneOf(alightAt, departure.lineCode,
       platformOf(platforms, alightAt, departure.lineCode, trainNext, leg.stationIds.at(-2)))
-    /*
-     * The previous leg's last listed train, plus the same change this leg was
-     * boarded after. Nothing before the first ride, which has no list to cover.
-     */
+    // The previous leg's last listed train, plus this change.
     const untilS: number = lastListedArrivalS === null || lastArrivalS === null
       ? Number.NEGATIVE_INFINITY
       : lastListedArrivalS + (clockS - lastArrivalS)
     const upcoming: LegDeparture[] | undefined = upcomingPerLeg > 1
       ? upcomingDepartures(trips, leg, clockS, dayMask, gatedLines, upcomingPerLeg, untilS, gate)
       : undefined
-    /*
-     * From the rider's clock less the window on the first ride; on a later one,
-     * from the previous leg's earliest listed train plus the same change this
-     * leg was boarded after, mirroring how `untilS` extends the end. Everything
-     * before the clock is earlier than the caught train, which is the first at
-     * or after it.
-     *
-     * Behind a level crossing it runs up to the caught train instead: a train
-     * leaving after the rider reaches the crossing, but shut out by it, is still
-     * on the platform, and staff at the crossing do sometimes wave people
-     * through. It is listed as earlier, never caught, and its `connectByS` says
-     * the timetable would not make it.
-     */
+    // On the first ride, the clock less the window; later, the previous leg's earliest listed train
+    // plus this change. Behind a crossing, run up to the caught train, so one shut out by the
+    // crossing is listed as earlier.
     const earlierFromS: number = lastArrivalS === null || earliestListedArrivalS === null
       ? clockS - earlierWithinS
       : Math.min(clockS, earliestListedArrivalS + (clockS - lastArrivalS))
@@ -890,27 +650,16 @@ export function resolveDepartures(
   return timings
 }
 
-/*
- * Where the night ends, for deciding whether a departure is "later tonight".
- *
- * A trip that crosses midnight stores its later stops past DAY_S, but one that
- * STARTS after midnight is stored as-is: a 00.13 departure is 780, not 87180.
- * Compared raw, it reads as this morning and a 23.50 boarding looks like the
- * last train when one more is coming. Times before this read as the night
- * before instead. 03.00 clears both the latest last train (01.07) and the
- * earliest first one (03.47) on this network; the web app's service-day
- * rollover uses the same hour.
+/**
+ * When the night ends (03:00). A trip starting after midnight is stored as-is (00:13 is 780), so
+ * read times before this as the night before. Matches the web app's service day.
  */
 const NIGHT_END_S = 3 * 3600
 const nightTime = (s: number) => (s < NIGHT_END_S ? s + DAY_S : s)
 
-/*
- * Is there a later trip tonight that serves this leg?
- *
- * The same candidates the boarding scan considers, which is what makes "last"
- * honest: every pattern on any line sharing the run that goes far enough, on
- * the same days. A later short-turn that stops before the rider's alighting station
- * does not count, because boardingIndexFor already refuses it.
+/**
+ * Whether a later trip tonight serves this leg, on any line that shares the run. One that turns
+ * short doesn't count.
  */
 function hasLaterTrip(
   trips: TripIndex,
@@ -931,14 +680,7 @@ function hasLaterTrip(
   return false
 }
 
-/**
- * When the journey ends, or null unless every ride leg was timed.
- *
- * All-or-nothing on purpose. A total that skipped an untimed leg would be an
- * arrival time for a journey nobody can promise, and it would read as more
- * certain than the legs it was built from — the same reason a leg after an
- * untimed one reports nothing.
- */
+/** When the journey ends, or null unless every ride was timed. */
 export function journeyArrivalS(
   legs: readonly RouteLeg[],
   timings: readonly (LegTiming | null)[]
@@ -953,22 +695,17 @@ export function journeyArrivalS(
   return last
 }
 
-/** A journey's estimated arrival, and how long each estimated leg rides. */
+/** A journey's estimated arrival, and the ride time of each estimated leg. */
 export interface JourneyEstimate {
   arrivalS: number
-  /** Index-aligned with the legs: seconds boarding to alighting on estimated legs, null elsewhere. */
+  /** Ride seconds on estimated legs, null elsewhere. Index-aligned with the legs. */
   rideS: (number | null)[]
 }
 
 /**
- * When a journey probably arrives, timing what the timetable covers and asking
- * `estimateUntimed` for the rest (in practice TransJakarta, which has none).
- *
- * Kept apart from resolveDepartures' callers on purpose: these numbers are
- * estimates and must never be stamped onto legs as times. Null when any ride
- * leg stays untimed (no trip and no estimate, or a later train the estimated
- * clock misses), and when nothing was estimated at all — then the timetable
- * alone already answers and journeyArrivalS is the fact to use.
+ * When a journey probably arrives, estimating what the timetable doesn't cover (TransJakarta).
+ * Never show these as times on a leg. Null when a ride stays untimed or nothing was estimated; use
+ * journeyArrivalS then.
  */
 export function estimateJourney(
   legs: readonly RouteLeg[],
@@ -981,5 +718,5 @@ export function estimateJourney(
   return { arrivalS, rideS: timings.map(t => (t?.estimated ? t.arrivalS - t.departureS : null)) }
 }
 
-/** Seconds since local midnight as a same-day offset, for display. */
+/** Fold into one day, for display. */
 export const clockOf = (seconds: number) => ((seconds % DAY_S) + DAY_S) % DAY_S

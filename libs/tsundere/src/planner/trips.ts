@@ -1,91 +1,36 @@
-/*
- * Trips: when each vehicle runs, as opposed to how often one comes.
- *
- * Timetable layer: when each vehicle runs (distinct from `headwaysS` for
- * approximate waits and `serviceHours` for operating windows).
- *
- * Unused by the search path: `plan` stays headway-based until this layer is
- * proven against the real network (see docs/go-mode.md). This module defines
- * the input shapes and lookup index for loading, testing, and measurement.
- *
- * Same boundary as the rest of the package: times are seconds since local
- * midnight, ids are opaque strings, and nothing here knows what a timezone, an
- * operator or a day of the week is. apps/api resolves those and passes numbers.
+/**
+ * The timetable: input shapes and lookup index. The search never reads it; it stays headway-based.
+ * See docs/go-mode.md.
  */
 
 import { DAY_S } from './service-hours'
 
 /**
- * One vehicle's run over a pattern's stops.
- *
- * `departuresS[i]` is the departure from `TripPattern.stationIds[i]`, so the two
- * arrays are index-aligned and must be the same length.
- *
- * Times MAY EXCEED `DAY_S`. A trip leaving at 23:48 and arriving at 00:23 is
- * stored as 85680 then 87780, never as 85680 then 1380, so that the sequence
- * stays monotonic and "is this departure after that one" is a plain numeric
- * comparison. Take a modulus only when displaying a clock time.
+ * One vehicle's run. `departuresS` is index-aligned with `stationIds`. Times may exceed `DAY_S`
+ * past midnight, so they always increase.
  */
 export interface Trip {
-  /** Opaque identifier, for tracing back to the feed. Never parsed here. */
+  /** Opaque id, for tracing back to the feed. */
   id: string
-  /**
-   * Days this trip runs, as a bitmask the caller defines.
-   *
-   * The engine never interprets the bits; it only tests them against the query
-   * mask. apps/api owns the day-to-bit mapping, matching `ServiceWindow` and
-   * timezones.
-   */
+  /** Days it runs, as a bitmask the caller defines. */
   dayMask: number
-  /**
-   * Where this vehicle is signed for, opaque here.
-   *
-   * A line code identifies a route, not a service: one line can run trains to
-   * two different places from the same platform, and a rider choosing between
-   * departures is choosing between those. The engine never reads it; callers
-   * use it to tell one boarding from another.
-   */
+  /** Where the vehicle is signed for. Opaque; the engine never reads it. */
   headsign?: string
   departuresS: number[]
-  /**
-   * Arrival per stop, or absent where the feed records no real one.
-   *
-   * Absent means UNKNOWN, never "same as the departure". KCI stores the
-   * terminus arrival on every row of a trip, so it is dropped instead of
-   * misread as a per-stop time; callers computing dwell must check presence
-   * instead of assuming zero.
-   */
+  /** Arrival per stop. Absent means unknown (KCI), never "same as the departure". */
   arrivalsS?: number[]
 }
 
-/**
- * A stop sequence shared by several trips (RAPTOR's "route").
- *
- * Not the same thing as a line. Line M runs six of these once short-turns are
- * counted, and grouping trips under the sequence they actually serve is what
- * lets a scan look at a handful of patterns instead of every trip.
- */
+/** A stop sequence several trips share (RAPTOR's "route"). One line can have several. */
 export interface TripPattern {
   lineCode: string
   stationIds: string[]
   trips: Trip[]
 }
 
-/*
- * A pattern's trips, kept sorted by departure from the pattern's first stop.
- *
- * Sorted once at load instead of per query so next-trip lookup is a binary
- * search over the line's trips.
- *
- * Trips on one pattern do not overtake each other in practice, so ordering by
- * the first stop orders them at every stop. That assumption is worth naming
- * because it is what makes the binary search valid at stops other than the
- * first; a feed with overtaking would need a per-stop index instead.
- */
 /**
- * A vehicle that changes trip number mid-run and carries on: trip `fromTripId`
- * reaches `stationId` and leaves it again as `toTripId`, with the same riders
- * on board (KCI Full Racket trains at Kampung Bandan). Opaque ids, like Trip.id.
+ * A vehicle that changes trip number at `stationId` and carries on with its riders (KCI Full Racket
+ * at Kampung Bandan).
  */
 export interface TripContinuation {
   fromTripId: string
@@ -93,45 +38,37 @@ export interface TripContinuation {
   toTripId: string
 }
 
-/** A trip joined across a continuation, built per leg; see departures.ts throughPattern. */
+/** A trip joined across a continuation, per leg. See departures.ts. */
 export interface ThroughTrip extends Trip {
   continuesAs: { stationId: string, tripId: string }
 }
 
+/**
+ * A pattern's trips, sorted by first departure. Assumes trips never overtake; otherwise the binary
+ * search needs an index per stop.
+ */
 export interface IndexedPattern extends TripPattern {
-  /** Position of each station in `stationIds`, for O(1) "does this pattern serve X". */
+  /** Each station's position in `stationIds`. */
   readonly stopIndex: ReadonlyMap<string, number>
 }
 
-/**
- * Patterns indexed for lookup by the stop a rider is standing at.
- *
- * Built once at load, beside the adjacency map, and not exposed outside the
- * package (see README). Callers query departures through the engine handle.
- */
+/** Patterns by stop and by line. Built once at load; keep it private to the package. */
 export interface TripIndex {
-  /** Every pattern, in load order. */
   readonly patterns: readonly IndexedPattern[]
-  /** Patterns calling at a stop. The entry point for a route scan. */
+  /** Patterns that call at a stop. */
   readonly byStop: ReadonlyMap<string, readonly IndexedPattern[]>
-  /** Patterns run by a line, for filtering a scan to lines a rider may board. */
+  /** Patterns a line runs. */
   readonly byLine: ReadonlyMap<string, readonly IndexedPattern[]>
   readonly tripCount: number
-  /** Continuations by the trip that hands over. Empty when none were loaded. */
+  /** Continuations by the trip that hands over. */
   readonly continuations: ReadonlyMap<string, { stationId: string, toTripId: string }>
-  /** Stations where some continuation hands over, to skip the join on every other leg. */
+  /** Stations where a trip hands over, to skip the join elsewhere. */
   readonly continuationStations: ReadonlySet<string>
-  /** Where each continuation's receiving trip runs, by its id. */
+  /** Where each receiving trip runs, by id. */
   readonly continuationTargets: ReadonlyMap<string, readonly { pattern: IndexedPattern, trip: Trip }[]>
 }
 
-/**
- * Build the lookup index over a set of patterns.
- *
- * Invalid generated patterns are dropped instead of throwing so one malformed
- * row cannot fail isolate startup: fewer than two stops, or trips whose times
- * do not match the stop count.
- */
+/** Build the index. Drop bad patterns, never throw, or one bad row stops the API from starting. */
 export function buildTripIndex(patterns: readonly TripPattern[], continuationList: readonly TripContinuation[] = []): TripIndex {
   const indexed: IndexedPattern[] = []
   let tripCount = 0
@@ -139,20 +76,13 @@ export function buildTripIndex(patterns: readonly TripPattern[], continuationLis
   for (const pattern of patterns) {
     if (pattern.stationIds.length < 2) continue
 
-    /*
-     * A trip must have exactly one departure per stop, and its arrivals (when
-     * present) must match length too. A mismatch leaves no safe way to assign
-     * times to stops.
-     */
+    /** Drop trips whose times don't match the stops. */
     const trips = pattern.trips.filter(trip =>
       trip.departuresS.length === pattern.stationIds.length
       && (trip.arrivalsS === undefined || trip.arrivalsS.length === pattern.stationIds.length))
     if (trips.length === 0) continue
 
-    /*
-     * A station can appear twice on one pattern only if a vehicle doubles back,
-     * which no pattern here does. First occurrence wins so the map stays total.
-     */
+    // First occurrence wins. No pattern here visits a stop twice.
     const stopIndex = new Map<string, number>()
     pattern.stationIds.forEach((id, i) => {
       if (!stopIndex.has(id)) stopIndex.set(id, i)
@@ -205,17 +135,7 @@ export function buildTripIndex(patterns: readonly TripPattern[], continuationLis
   }
 }
 
-/**
- * The first trip on `pattern` a rider at `stopIndex` can board at or after
- * `afterS`, or null when the pattern is done for the day.
- *
- * `dayMask` is tested by intersection, so a caller asking for Saturday gets
- * trips that run on Saturday among other days. A zero mask matches nothing.
- *
- * Binary search over the first-stop order (see IndexedPattern), then a short
- * forward walk: the search finds where the boarding stop's times would start,
- * and the walk skips trips filtered out by the day mask.
- */
+/** The first trip a rider at `stopIndex` can board from `afterS`, or null. Any day in `dayMask` counts. */
 export function nextTrip(
   pattern: IndexedPattern,
   stopIndex: number,
@@ -226,13 +146,7 @@ export function nextTrip(
   return null
 }
 
-/**
- * Every trip on `pattern` a rider at `stopIndex` can board at or after
- * `afterS`, soonest first. `nextTrip` is the first of these.
- *
- * Lazy, so a caller asking for the next few departures pays for those few and
- * not for the rest of the day.
- */
+/** Every trip a rider at `stopIndex` can board from `afterS`, soonest first. Lazy. */
 export function * tripsFrom(
   pattern: IndexedPattern,
   stopIndex: number,
@@ -241,12 +155,7 @@ export function * tripsFrom(
 ): Generator<Trip> {
   const { trips } = pattern
 
-  /*
-   * Bound the search by the first stop's time because the array is sorted by
-   * it. A trip leaving its first stop after `afterS` cannot depart a later stop
-   * earlier, but the converse does not hold, so the loop below checks the
-   * actual stop time.
-   */
+  // Start from the first stop's times, which are sorted, then check the actual stop below.
   let low = 0
   let high = trips.length
   while (low < high) {

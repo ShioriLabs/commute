@@ -1,64 +1,40 @@
-/*
- * Counters a caller can hand the planner to find out what the search did.
- *
- * Exposes internal caps and heuristics (maxBagSize, boardings slack, eviction)
- * that otherwise vanish when plan() returns.
- *
- * Plain mutable object with bare numeric fields instead of a callback:
- * Bag.insert is the hot path (36.8% of samples in a profile). A per-insert
- * closure call is megamorphic across call sites, while checking an undefined
- * `instrument` field adds no measurable overhead and allocates nothing.
- *
- * Optional measurement hook; unused in normal routing.
+/**
+ * Counters for what the search did, for benchmarks. Plain fields, not a callback: Bag.insert is the
+ * hot path.
  */
 export interface PlanInstrument {
   // bag pressure
   /** Labels offered to any bag. */
   inserts: number
-  /**
-   * Offers that got past dominance and into the bag.
-   *
-   * Counted before eviction runs, so an immediately evicted label increments
-   * both this and `selfEvictions`. `acceptedInserts - selfEvictions` is the
-   * count that stayed.
-   */
+  /** Offers that beat dominance, counted before eviction. Subtract `selfEvictions` for those that stayed. */
   acceptedInserts: number
-  /** Offers refused because a comparable label already dominated them. */
+  /** Offers dominated by a label already there. */
   rejectedByDominance: number
-  /** Offers refused as an exact duplicate on every axis. */
+  /** Exact duplicates. */
   rejectedByDuplicate: number
-  /** Existing labels compacted away because the newcomer dominated them. */
+  /** Labels removed because a newcomer dominated them. */
   dominatedOut: number
-  /** Offers made to a bag already at maxSize (the cap binding). */
+  /** Offers to a bag already at maxSize. */
   saturatedInserts: number
-  /** Labels dropped purely to respect maxSize. */
+  /** Labels dropped only to respect maxSize. */
   evictions: number
-  /** Evictions where the victim was the label just offered. */
+  /** Evictions of the label just offered. */
   selfEvictions: number
-  /**
-   * Evictions that left the bag holding nothing on the victim's line.
-   *
-   * Dominance is scoped per-line so a rival line cannot delete a line's state,
-   * but eviction ranks across the whole bag and can still drop a line's last
-   * label. This counter measures how often that happens.
-   */
+  /** Evictions that took a line's last label. */
   evictionsLeavingLineEmpty: number
 
   // search shape
-  /**
-   * Edges examined. The unit the planner's own comments already quote (206 vs
-   * 4438 on LRTJBDB-DKA -> LRTJBDB-JTM), so it stays comparable to the record.
-   */
+  /** Edges examined. */
   adjacencyLookups: number
   /** Labels taken off a bag and expanded. */
   labelsExpanded: number
-  /** Hops cut by the boardings slack (heuristic bound, not exact). */
+  /** Hops cut by the boardings slack. A heuristic. */
   boardingsBoundPrunes: number
-  /** Hops cut because a finished journey already dominated them. */
+  /** Hops cut because a finished journey dominates them. */
   targetPrunes: number
-  /** Hops cut for needing a boarding the round budget cannot pay for. */
+  /** Hops cut for needing a boarding past the last round. */
   roundBudgetPrunes: number
-  /** Highest round reached. Says whether maxRounds is binding at all. */
+  /** Highest round reached. Tells whether maxRounds binds. */
   roundsUsed: number
   /** Labels offered to the destination bag. */
   destinationInserts: number

@@ -7,10 +7,9 @@ const edge = (lineCode: string, from: string, to: string, distance = 1000) => ([
   { lineCode, fromStationId: to, toStationId: from, distance }
 ])
 
-/*
- * Two stacked stops that are one place to a rider: KCI-D and MRTJ-P, joined by
- * an 80m walk, like LRT and TransJakarta Rasuna Said. Line X reaches D, line Z
- * leaves from P.
+/**
+ * Two stacked stops that are one place, KCI-D and MRTJ-P, joined by an 80m walk. Line X reaches D;
+ * line Z leaves from P.
  */
 const graph = buildGraph(
   [...edge('X', 'KCI-A', 'KCI-B'), ...edge('X', 'KCI-B', 'KCI-D'), ...edge('Z', 'MRTJ-P', 'MRTJ-Q')],
@@ -40,11 +39,7 @@ describe('plan with place-equivalent endpoints', () => {
     expect(best!.legs[0]!.fromStationId).toBe('KCI-D')
   })
 
-  /*
-   * An "Arah" halte pair where a line calls at one side only (7R at Kali
-   * Grogol). Picking the other side must still offer it, from the side it
-   * actually stops at.
-   */
+  // A line that calls at one side only (7R at Kali Grogol) must show when the rider picks the other.
   it('finds a line that serves only the other side of a directional pair', () => {
     const arah = buildGraph(
       [...edge('7R', 'TJ-NORTH', 'TJ-X'), ...edge('9', 'TJ-SOUTH', 'TJ-Y')],

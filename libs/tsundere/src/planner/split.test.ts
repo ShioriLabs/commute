@@ -16,7 +16,10 @@ const ride = (lineCode: string, stationIds: string[]): RouteLeg => ({
   distanceM: 1000 * (stationIds.length - 1)
 })
 
-// Cikarang to Senen, 2 Dec 2026: through 07:49 arrives 08:44; 07:01 + 6015 from Bekasi arrives 08:08.
+/**
+ * Cikarang to Senen, 2 Dec 2026: the through 07:49 arrives 08:44; 07:01 then 6015 from Bekasi
+ * arrives 08:08.
+ */
 const toSenen = ['KCI-CKR', 'KCI-BKST', 'KCI-BKS', 'KCI-CUK', 'KCI-KLDB', 'KCI-PSE']
 
 const viaManggarai = (bekasiS: number): TripPattern => ({

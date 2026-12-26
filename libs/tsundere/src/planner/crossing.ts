@@ -1,26 +1,9 @@
-/*
- * Level crossings inside a station: a change whose short way runs across the
- * tracks, and is shut whenever a train is about.
- *
- * From LRT Dukuh Atas, exit C lands riders on Sudirman's platform 1, which
- * serves Kampung Bandan and Tanah Abang. Trains towards Manggarai and Bekasi
- * leave from platform 2, across both tracks. The quick way over is a crossing on
- * the platform floor; the other is to walk the platform, up to the concourse and
- * back down. The crossing closes for any train on either track, the rider's own
- * included, and for KA Bandara running through without stopping. So a fixed
- * walk is wrong in both directions: it quotes trains the shut crossing makes
- * impossible, and it cannot say which way round the rider should go.
- *
- * Closure, as the user observed it on site (2026-11-11): shut about one to two
- * minutes before a train arrives or passes, open again about ten seconds after
- * it has gone. "Sometimes I can't pass because I'm blocked by my very own
- * train."
- *
- * The whole thing reduces to one number per train, its CUTOFF: the latest clock
- * at which a rider standing at the crossing approach still catches it. Arriving
- * earlier never hurts, since a rider can always wait on the far platform, so
- * catchability is monotonic in the rider's clock and a client can test it with
- * one comparison instead of redoing this file.
+/**
+ * Level crossings inside a station. At Sudirman, LRT exit C lands on platform 1, and trains towards
+ * Manggarai leave from platform 2, over a crossing that shuts for every train: the rider's own, and
+ * KA Bandara passing through. Seen on site (2026-11-11): shuts one to two minutes before a train,
+ * opens ten seconds after. The other way is round by the concourse. Each train gets a cutoff, the
+ * latest clock at the approach that still catches it; earlier is always fine.
  */
 
 import { tripsFrom, type IndexedPattern, type Trip, type TripIndex } from './trips'
@@ -28,44 +11,37 @@ import { tripsFrom, type IndexedPattern, type Trip, type TripIndex } from './tri
 /** A train running through a station without stopping, timed between its neighbours. */
 export interface PassingLine {
   lineCode: string
-  /** The stop before the crossing station, on the side `fraction` is measured from. */
+  /** The stop before the station; `fraction` is measured from here. */
   from: string
-  /** The stop after it. The two must be back to back on the pattern, in either order. */
+  /** The stop after it. Must be next to `from` on the pattern, in either order. */
   to: string
-  /** How far from `from` towards `to` the crossing sits, as a share of the run time. */
+  /** Where the station sits between `from` and `to`, as a share of the run time. */
   fraction: number
 }
 
 export interface LevelCrossing {
-  /** The transfer leg that lands riders on the near side, as `from>to`. */
+  /** The transfer leg that lands on the near side, as `from>to`. */
   transfer: string
   /** The station the crossing is in. */
   station: string
-  /** Next stops of trains that leave from the FAR platform. Boarding anything else needs no crossing. */
+  /** Next stops of trains from the far platform. Others need no crossing. */
   farSideNextStops: readonly string[]
-  /** Across the tracks, approach to far platform. */
+  /** Metres across the tracks. */
   crossWalkM: number
-  /** Platform length, up to the concourse and back down, in place of the crossing. */
+  /** Metres round by the concourse instead. */
   concourseDetourM: number
-  /** How long before a train arrives or passes the crossing shuts. */
+  /** How long before a train the crossing shuts. */
   leadS: number
-  /** How long after it has gone the crossing opens. */
+  /** How long after a train it opens. */
   clearS: number
-  /** Dwell assumed where the feed has no per-stop arrival (KCI never does). */
+  /** Assumed dwell where the feed has no arrivals (KCI). */
   dwellS: number
   passing: readonly PassingLine[]
 }
 
-/*
- * Every number here is a PLACEHOLDER until the two runs are timed on site:
- * LRT gate to platform 2 over the crossing when it is open, and round by the
- * concourse at an ordinary crowd. Only `leadS` and `clearS` come from
- * observation, and `leadS` takes the cautious end of "one to two minutes".
- *
- * `fraction`: Commuter Line trains take about 4:00 Manggarai to Sudirman out of
- * about 4:30 Manggarai to BNI City, so a through train is near Sudirman nine
- * tenths of the way along. KA Bandara runs faster and without stopping, which
- * this does not model; the 2:10 closure swamps the error.
+/**
+ * PLACEHOLDERS until timed on site; only `leadS` and `clearS` were observed. `fraction` comes from
+ * Commuter Line run times (4:00 of 4:30).
  */
 export const LEVEL_CROSSINGS: readonly LevelCrossing[] = [
   {
@@ -83,23 +59,18 @@ export const LEVEL_CROSSINGS: readonly LevelCrossing[] = [
 
 const BY_TRANSFER = new Map(LEVEL_CROSSINGS.map(crossing => [crossing.transfer, crossing]))
 
-/** The crossing a transfer leg lands riders in front of, if any. */
+/** The crossing a transfer leg lands in front of, if any. */
 export const crossingForTransfer = (fromStationId: string, toStationId: string): LevelCrossing | undefined =>
   BY_TRANSFER.get(`${fromStationId}>${toStationId}`)
 
-/** Whether boarding a leg whose stops are these means crossing to the far platform. */
+/** Whether boarding this leg means crossing to the far platform. */
 export const boardsOnFarSide = (crossing: LevelCrossing, stationIds: readonly string[]): boolean =>
   stationIds[0] === crossing.station && crossing.farSideNextStops.includes(stationIds[1] ?? '')
 
-/** Merged closures, sorted: each `[start, end]` with no gap to the next. */
+/** Merged closures, sorted: each `[start, end]`. */
 type Blocks = readonly (readonly [number, number])[]
 
-/*
- * The closures every train makes, merged into blocks.
- *
- * Memoised per index and day mask: the index is built once at load, and every
- * journey through this crossing on the same day asks the same question.
- */
+/** Every train's closure, merged. Memoised per index and day mask. */
 const blockCache = new WeakMap<TripIndex, Map<string, Blocks>>()
 
 export function closureBlocks(trips: TripIndex, crossing: LevelCrossing, dayMask: number): Blocks {
@@ -115,7 +86,7 @@ export function closureBlocks(trips: TripIndex, crossing: LevelCrossing, dayMask
   const intervals: [number, number][] = []
   const runs = (trip: Trip) => (trip.dayMask & dayMask) !== 0
 
-  // Trains calling at the station, either track: shut from before the arrival until they leave.
+  // Trains that stop here, on either track.
   for (const pattern of trips.byStop.get(crossing.station) ?? []) {
     const at = pattern.stopIndex.get(crossing.station)!
     for (const trip of pattern.trips) {
@@ -126,7 +97,7 @@ export function closureBlocks(trips: TripIndex, crossing: LevelCrossing, dayMask
     }
   }
 
-  // Trains running through.
+  // Trains that pass through.
   for (const passing of crossing.passing) {
     for (const pattern of trips.byLine.get(passing.lineCode) ?? []) {
       const from = pattern.stopIndex.get(passing.from)
@@ -153,7 +124,7 @@ export function closureBlocks(trips: TripIndex, crossing: LevelCrossing, dayMask
   return blocks
 }
 
-/** The block containing `atS`, by binary search, or undefined when the crossing is open then. */
+/** The block containing `atS`, or undefined when the crossing is open. */
 function blockAt(blocks: Blocks, atS: number): readonly [number, number] | undefined {
   let low = 0
   let high = blocks.length
@@ -166,23 +137,18 @@ function blockAt(blocks: Blocks, atS: number): readonly [number, number] | undef
   return block && block[0] <= atS ? block : undefined
 }
 
-/** When a rider at the approach can catch one train, and which way round. */
+/** When a rider at the approach catches one train, and which way. */
 export interface CrossingCutoff {
-  /** The latest clock at the approach that still catches it, either way round. */
+  /** The latest clock that catches it, either way. */
   cutoffS: number
-  /** The latest clock that catches it over the crossing; past this only the concourse does. */
+  /** The latest clock that catches it over the crossing. */
   crossingCutoffS: number
 }
 
-/*
- * The cutoff for one train leaving the far platform at `departureS`.
- *
- * Over the crossing, the rider has to be across before the block that ends with
- * their own train begins: once their train's closure starts, the crossing stays
- * shut until it has gone, and any closure that runs straight into it shuts them
- * out earlier still. They also need the walk across to fit before departure.
- *
- * Round by the concourse, nothing shuts; it just takes longer.
+/**
+ * One train's cutoffs, leaving the far platform at `departureS`. Over the tracks, the rider must
+ * cross before the closure that runs into their own train. The concourse never shuts; it is only
+ * longer.
  */
 export function cutoffFor(
   crossing: LevelCrossing,
@@ -199,15 +165,11 @@ export function cutoffFor(
   return { cutoffS: Math.max(crossingCutoffS, concourseCutoffS), crossingCutoffS }
 }
 
-/** Where a train on `pattern` stops at the crossing station, for its own closure. */
+/** When a train on `pattern` stops at the crossing's station. */
 export const arrivalAt = (crossing: LevelCrossing, trip: Trip, boardIndex: number): number =>
   trip.arrivalsS?.[boardIndex] ?? trip.departuresS[boardIndex]! - crossing.dwellS
 
-/*
- * Trains on `pattern` a rider at the approach at `clockS` can catch, soonest
- * first, with their cutoffs. `tripsFrom` bounds the scan from below: nothing
- * leaving before the rider is even at the approach can be caught.
- */
+/** Trains a rider at the approach at `clockS` can catch, soonest first, with their cutoffs. */
 export function * catchableFrom(
   pattern: IndexedPattern,
   boardIndex: number,

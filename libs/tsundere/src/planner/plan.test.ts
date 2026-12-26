@@ -7,7 +7,7 @@ const edge = (lineCode: string, from: string, to: string, distance = 1000) => ([
   { lineCode, fromStationId: to, toStationId: from, distance }
 ])
 
-// Line X: A-B-C-D. Line Y: C-E. Walk: D <-> P (300m). Line Z: P-Q.
+/** Line X: A-B-C-D. Line Y: C-E. Walk: D <-> P (300m). Line Z: P-Q. */
 const edges = [
   ...edge('X', 'KCI-A', 'KCI-B'),
   ...edge('X', 'KCI-B', 'KCI-C'),
@@ -37,8 +37,7 @@ describe('plan', () => {
     const [best] = plan(graph, 'KCI-A', 'KCI-D')
     const leg = best!.legs[0]!
     expect(leg.type).toBe('RIDE')
-    // The COMPLETE ordered stop list, not just the endpoints —
-    // mergeInterlinedLegs downstream matches this against topology paths.
+    // Every stop, not only the ends; mergeInterlinedLegs needs them.
     expect(leg.type === 'RIDE' && leg.stationIds).toEqual(['KCI-A', 'KCI-B', 'KCI-C', 'KCI-D'])
   })
 
@@ -81,7 +80,7 @@ describe('plan', () => {
       expect(best!.criteria.waitS).toBe(500)
     })
 
-    // A walk boards nothing, so it must not be charged a wait.
+    // A walk boards nothing, so it waits for nothing.
     it('does not charge waiting for a transfer', () => {
       const headwaysS = new Map([['X', 600], ['Z', 600]])
       const [best] = plan(graph, 'KCI-A', 'MRTJ-Q', { headwaysS })
@@ -104,7 +103,7 @@ describe('plan', () => {
       plan(graph, 'KCI-A', 'MRTJ-Q', {
         scoreFare: (legs) => {
           seen.push(legs.length)
-          // A partial journey would not reach the destination.
+          // Must reach the destination.
           expect(legs[legs.length - 1]!.toStationId).toBe('MRTJ-Q')
           return 1000
         }
@@ -125,36 +124,19 @@ describe('plan', () => {
     })
 
     it('finds nothing when the journey needs more boardings than allowed', () => {
-      // A->Q needs two boardings; one round cannot reach it.
+      // Needs two boardings, so one round can't reach it.
       expect(plan(graph, 'KCI-A', 'MRTJ-Q', { maxRounds: 1 })).toEqual([])
     })
 
-    /*
-     * Termination does not depend on bags improving monotonically.
-     *
-     * The worklist re-queues a stop whenever `insert` reports the bag changed,
-     * and that is only a convergence signal while a bag has room. Once full, a
-     * label can be accepted (re-queueing its stop), be evicted by the next
-     * arrival, and then a variant of it can be accepted again — the bag revisits
-     * states it already held and the round never drains.
-     *
-     * On the real network this was the difference between finishing and not:
-     * Pisangan -> Warung Jati ran ~2 acceptances per expansion with 60% of them
-     * later evicted, completed in 29ms at maxBagSize 3, and never terminated at
-     * 4. One extra label per bag. See MAX_SAME_ROUND_REVISITS.
-     *
-     * A small fixture cannot reliably reproduce the cycle — it needs the label
-     * density of a real corridor network — so this asserts the property that
-     * matters rather than the specific pathology: a dense many-line graph with
-     * full bags still returns.
-     */
+    // A full bag can accept, evict and re-accept labels forever (Pisangan to Warung Jati at bag
+    // size 4). A small graph can't reproduce that, so only check that a dense one finishes. See
+    // MAX_SAME_ROUND_REVISITS.
     it('terminates on a dense graph where bags stay saturated', () => {
       const stops = ['A', 'B', 'C', 'D', 'E', 'F']
       const dense = buildGraph(
         stops.flatMap((from, i) =>
           stops.flatMap((to, j) =>
-            // Several parallel lines per pair, each a slightly different length,
-            // so labels are mutually non-dominated and bags fill and churn.
+            // Parallel lines of slightly different lengths, to keep bags full.
             (i >= j ? [] : [0, 1, 2].flatMap(k => edge(`L${i}${j}K${k}`, from, to, 500 + i * 130 + j * 70 + k * 40)))
           )
         ),
@@ -162,8 +144,7 @@ describe('plan', () => {
       )
       const started = performance.now()
       const journeys = plan(dense, 'A', 'F', { maxBagSize: 4 })
-      // Fails by hanging rather than by being slow, so this only has to catch a
-      // runaway — it is three orders of magnitude above the real cost.
+      // Only catches a hang; the real cost is far lower.
       expect(performance.now() - started).toBeLessThan(2000)
       expect(journeys.length).toBeGreaterThan(0)
     })
@@ -180,11 +161,7 @@ describe('plan', () => {
   })
 
   describe('deduplication', () => {
-    /*
-     * Overlapping corridors — TJ 13 / 13E / L13E share a trunk — otherwise
-     * return the same journey once per line code. The rider sees five
-     * identical-looking options; the engine looks broken.
-     */
+    // Otherwise TJ 13 / 13E / L13E return one journey five times.
     it('collapses journeys that differ only by which line served the ride', () => {
       const twins = buildGraph([
         ...edge('P', 'S1', 'S2'),
@@ -195,15 +172,9 @@ describe('plan', () => {
       expect(journeys).toHaveLength(1)
     })
 
-    /*
-     * The same journey split at a different junction is still the same journey.
-     *
-     * Q shadows P along S1..S3 a little more cheaply and then stops, so a rider
-     * who wants S4 has to be on P — but every stop is served by both. Splitting
-     * the ride at S2 or at S3 gives two more renderings of one trip, and the
-     * rider cannot tell any of them apart. Ragunan -> Pasar Santa returned three
-     * of these, all reading "6V", with the genuine one-seat ride missing.
-     */
+    // Q runs beside P for S1 to S3, a little cheaper, then stops. Changing at S2 or S3 is the same
+    // trip to a rider, so return only the one-seat ride. Ragunan to Pasar Santa once returned
+    // three.
     it('collapses journeys that differ only in where the ride was split', () => {
       const shadowed = buildGraph([
         ...edge('P', 'S1', 'S2', 1000),
@@ -229,8 +200,7 @@ describe('plan', () => {
       }])
     })
 
-    // Same stops in the same order is not the same journey when one of them is
-    // walked — the key has to tell a footpath from a ride.
+    // The same stops, but one is walked, so it is another journey.
     it('keeps a journey that walks a stretch another one rides', () => {
       const walkable = buildGraph(
         [...edge('P', 'S1', 'S2', 1000), ...edge('P', 'S2', 'S3', 4000)],
@@ -247,25 +217,15 @@ describe('plan', () => {
   })
 
   describe('labels', () => {
-    /*
-     * Labels drive the result cards, so a wrong one is user-visible in a way a
-     * wrong criteria value is not: "Cheapest" on the dearer option is a lie the
-     * rider acts on.
-     */
+    // Riders act on these, so a wrong one matters.
     it('leaves a lone journey unlabelled', () => {
-      // One journey, one option — it is not "the cheapest of several", it is
-      // the only one. Labelling it would imply a comparison that never happened
-      // and send the rider looking for an alternative that does not exist.
+      // Nothing to compare with.
       const journeys = plan(graph, 'KCI-A', 'KCI-B')
       expect(journeys).toHaveLength(1)
       expect(journeys[0]!.labels).toEqual([])
     })
 
-    /*
-     * A fork with a genuine tradeoff: the direct ride is one boarding but a
-     * 500m walk at the end, the indirect one is two boardings and no walk.
-     * Neither dominates, so both survive to be labelled.
-     */
+    // Direct with a 500m walk, or two boardings and no walk. Neither dominates.
     const forked = buildGraph([
       ...edge('D', 'F-ORIG', 'F-NEAR'),
       ...edge('I', 'F-ORIG', 'F-MID'),
@@ -291,8 +251,7 @@ describe('plan', () => {
     })
 
     it('withholds CHEAPEST when two journeys share the lowest fare', () => {
-      // A tie means neither is "the cheapest one". Two cards both claiming it
-      // would be worse than neither claiming it.
+      /** Neither is the cheapest. */
       const journeys = plan(forked, 'F-ORIG', 'F-DEST', { scoreFare: () => 5000 })
       expect(journeys.length).toBeGreaterThan(1)
       expect(journeys.filter(j => j.labels.includes('CHEAPEST'))).toHaveLength(0)
@@ -305,7 +264,7 @@ describe('plan', () => {
 
     it('labels the cheaper option when fares genuinely differ', () => {
       const journeys = plan(forked, 'F-ORIG', 'F-DEST', {
-        // The walking option is the dear one; the two-boarding option is cheap.
+        // The walking option costs more.
         scoreFare: legs => (legs.some(l => l.type === 'TRANSFER') ? 9000 : 3000)
       })
       const labelled = journeys.filter(j => j.labels.includes('CHEAPEST'))
@@ -314,9 +273,7 @@ describe('plan', () => {
     })
 
     it('ignores walking differences too small to bucket', () => {
-      // 20m apart is the same walk as far as the rider is concerned, and the
-      // dominance test already treats it that way. Labels must agree, or the UI
-      // claims a win the search does not believe in.
+      // 20m is no difference to a rider, or to dominance.
       const near = buildGraph([
         ...edge('P', 'S1', 'S2'),
         ...edge('Q', 'S1', 'S3')
@@ -330,15 +287,8 @@ describe('plan', () => {
   })
 })
 
-/*
- * Line X: A-B-C-D. Line Y: F-E-D. B -> F is a 300m walk.
- *
- * Riding X on to D and changing to Y there is 4000m aboard with no walk.
- * Alighting at B and walking to F is 2700m aboard plus the walk, which by the
- * metre alone (300 + the 250 concourse allowance, at twice riding) undercuts it
- * — the shape newly measured transfers produced on 2026-10-18. WALK_LEG_COST_M
- * is what puts riding on first.
- */
+// X: A-B-C-D. Y: F-E-D. B to F is a 300m walk. Staying on X and changing at D is 4000m; walking
+// from B is 2700m plus the walk, cheaper by the metre. WALK_LEG_COST_M must put riding first.
 describe('walking to a line the vehicle reaches anyway', () => {
   const shortcutGraph = buildGraph(
     [
@@ -362,23 +312,16 @@ describe('walking to a line the vehicle reaches anyway', () => {
 })
 
 describe('defaults', () => {
-  /*
-   * The default bag size is a latency budget, not an algorithmic choice. It was
-   * the free tier's 10ms of CPU; on Workers Paid the platform allows 30s, so
-   * what bounds it now is what a rider will wait for. See the measured table
-   * above DEFAULTS before changing it.
-   */
+  // The default bag size is a latency budget. See DEFAULTS before changing it.
   it('returns only journeys that exist, never padding to maxResults', () => {
-    // Asking for more journeys than the graph can offer must not throw or pad
-    // the result — it simply returns what genuinely exists.
+    // Return what exists; never throw or pad.
     const journeys = plan(graph, 'KCI-A', 'MRTJ-Q', { maxResults: 5 })
     expect(journeys.length).toBeLessThanOrEqual(5)
     expect(journeys.length).toBeGreaterThan(0)
   })
 
   it('still finds a journey needing three boardings', () => {
-    // maxRounds stays at 4 for this reason: trimming it is cheaper than
-    // trimming the bag but makes genuinely multi-boarding journeys unroutable.
+    // Why maxRounds stays at 4.
     const chain = buildGraph([
       ...edge('L1', 'S0', 'S1'),
       ...edge('L2', 'S1', 'S2'),
@@ -390,17 +333,10 @@ describe('defaults', () => {
   })
 })
 
-/*
- * A lollipop line, the shape KCI's Cikarang loop actually has: a stick running
- * in to J, and a loop that leaves J and closes back onto it.
- *
- *   stick:  KCI-S — KCI-J
- *   loop:   KCI-J — KCI-A — KCI-B — KCI-C — KCI-D — KCI-E — KCI-F — KCI-G — KCI-J
- *
- * Every edge is the same line, so a run of them looks like one vehicle to the
- * engine. It is not: a service reaching J off the loop leaves down the stick, so
- * riding G -> J -> A means changing trains at J even though the line code never
- * changes. That is what SERVICE BREAKS express.
+/**
+ * KCI's Cikarang line: a stick into J, and a loop from J back to J (S-J, then J-A-B-C-D-E-F-G-J),
+ * all one line code. A train coming off the loop leaves down the stick, so G to J to A means
+ * changing at J.
  */
 const lollipop = (serviceBreaks: Parameters<typeof buildGraph>[2] = []) => buildGraph(
   [
@@ -418,7 +354,7 @@ const lollipop = (serviceBreaks: Parameters<typeof buildGraph>[2] = []) => build
   serviceBreaks
 )
 
-// Riding the loop past the point where it closes onto the stick.
+/** Riding on past the point where the loop closes. */
 const THROUGH_CLOSURE = [
   { lineCode: 'L', viaStationId: 'KCI-J', fromStationId: 'KCI-G', toStationId: 'KCI-A' },
   { lineCode: 'L', viaStationId: 'KCI-J', fromStationId: 'KCI-A', toStationId: 'KCI-G' }
@@ -426,9 +362,8 @@ const THROUGH_CLOSURE = [
 
 describe('service breaks', () => {
   it('without them, rides straight through the loop closure as one boarding', () => {
-    // The bug this exists to fix: G -> J -> A -> B is 3000m and scores a single
-    // boarding, so it dominates the 5000m way round and the real one-seat ride
-    // is never offered at all.
+    // Without breaks, the 3000m way through J counts as one boarding and hides the real one-seat
+    // ride (5000m).
     const journeys = plan(lollipop(), 'KCI-G', 'KCI-B')
     expect(journeys).toHaveLength(1)
     expect(journeys[0]!.criteria.boardings).toBe(1)
@@ -439,30 +374,26 @@ describe('service breaks', () => {
     const journeys = plan(lollipop(THROUGH_CLOSURE), 'KCI-G', 'KCI-B')
     expect(journeys).toHaveLength(2)
 
-    // The short way still exists — you can make that trip, you just change
-    // trains at J. Banning it would strand anyone travelling between the two
-    // ends of the loop.
+    /** The short way still exists, with a change at J. Never ban it. */
     const short = journeys.find(j => j.criteria.rideDistanceM === 3000)!
     expect(short.criteria.boardings).toBe(2)
     expect(short.legs.map(l => l.type)).toEqual(['RIDE', 'RIDE'])
 
-    // And the genuine one-seat ride, the long way round, is now offered.
+    /** The one-seat ride, the long way round, is now offered. */
     const oneSeat = journeys.find(j => j.criteria.rideDistanceM === 5000)!
     expect(oneSeat.criteria.boardings).toBe(1)
     expect(oneSeat.labels).toContain('FEWEST_CHANGES')
   })
 
   it('leaves the stick-to-loop turn alone', () => {
-    // A service running in off the stick continues onto the loop as one train.
-    // Only the loop-to-loop turn through J is a change.
+    // Stick to loop is one train. Only loop to loop through J is a change.
     const journeys = plan(lollipop(THROUGH_CLOSURE), 'KCI-S', 'KCI-B')
     expect(journeys[0]!.criteria.boardings).toBe(1)
     expect(journeys[0]!.legs).toHaveLength(1)
   })
 
   it('splits the leg where the break falls', () => {
-    // Selected by shape, not position: the long way round ranks first here,
-    // because one fewer boarding also means one fewer expected wait.
+    // Pick by shape, not position; the long way ranks first here.
     const journeys = plan(lollipop(THROUGH_CLOSURE), 'KCI-G', 'KCI-A')
     const journey = journeys.find(j => j.criteria.rideDistanceM === 2000)
     expect(journey).toBeDefined()
@@ -473,20 +404,9 @@ describe('service breaks', () => {
   })
 })
 
-/*
- * A stop served in one direction only, the shape of KCI-PSE (Pasar Senen) on
- * the Cikarang loop. Northbound trains call at it (GST -> PSE -> KMO);
- * southbound ones run straight through, so that direction has one bridged hop
- * KMO -> GST and there is no edge into or out of PSE going south.
- *
- *   JNG <-> GST -> PSE -> KMO <-> KPB
- *            ^______________|
- *
- * Directed edges carry the rule, so nothing here passes a restriction. What
- * they cannot say on their own is that PSE -> KMO -> GST and KMO -> GST -> PSE
- * are U-turns, riding one train out and a different one back. On one line code
- * those look like a single ride, which is what the service breaks are for.
- */
+// KCI-PSE is served northbound only (GST to PSE to KMO); southbound trains run KMO to GST past it.
+// The directed edges carry that. The service breaks catch the U-turns, PSE-KMO-GST and KMO-GST-PSE,
+// which share a line code but need two trains.
 describe('one-way stops', () => {
   const ride = (from: string, to: string, distance: number) => ({ lineCode: 'C', fromStationId: from, toStationId: to, distance })
   const oneWay = (serviceBreaks: Parameters<typeof buildGraph>[2] = []) => buildGraph([
@@ -503,7 +423,7 @@ describe('one-way stops', () => {
   const rides = (journey: Journey) => journey.legs.flatMap(l => l.type === 'RIDE' ? [l.stationIds] : [])
 
   it('alights at the stop from the direction that serves it', () => {
-    // The old endpoint guard forbade exactly this: arriving from GST.
+    // Arriving from GST must work.
     const [best] = plan(oneWay(U_TURNS), 'KCI-JNG', 'KCI-PSE')
     expect(rides(best!)).toEqual([['KCI-JNG', 'KCI-GST', 'KCI-PSE']])
     expect(best!.criteria.boardings).toBe(1)
@@ -528,7 +448,7 @@ describe('one-way stops', () => {
   })
 
   it('would read the U-turn as one train without the breaks', () => {
-    // Why U_TURNS exist: the same journey on bare directed edges is one "ride".
+    // Without the breaks, the U-turn counts as one ride.
     const [best] = plan(oneWay(), 'KCI-KPB', 'KCI-PSE')
     expect(best!.criteria.boardings).toBe(1)
   })

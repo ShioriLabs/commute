@@ -1,11 +1,7 @@
-/*
- * Changing trains part-way along one line.
- *
- * resolveDepartures times a ride with one train covering all of it. This cuts
- * the ride at each stop and times both halves with it, which charges the change
- * like any other back-to-back ride. It also times rides no single train covers
- * (line C the long way round its loop). Per request, never cached.
- * See docs/same-line-changes.md.
+/**
+ * Change trains part-way along one line: cut the ride at each stop and time both halves. Also times
+ * rides no single train covers (line C the long way round). Per request, never cached. See
+ * docs/same-line-changes.md.
  */
 
 import type { RouteLeg } from '../router'
@@ -14,24 +10,24 @@ import type { TripIndex } from './trips'
 
 type RideLeg = Extract<RouteLeg, { type: 'RIDE' }>
 
-// Least slack worth crossing platforms for a train that starts here (a seat).
+/** Least slack worth changing platforms for a train that starts here (a seat). */
 export const ORIGIN_SEAT_MIN_SLACK_S = 6 * 60
 
-// Shorter rides are never worth getting off.
+/** Shorter rides are never worth getting off. */
 const MIN_SPLIT_STOPS = 4
 
 export type ChangeHint = 'ORIGIN_SEAT' | 'SAME_PLATFORM'
 
 export interface RideSplit {
-  /** Index into the ride leg's `stationIds` where the rider changes train. */
+  /** Where the rider changes, as an index into `stationIds`. */
   changeIndex: number
-  /** When the whole journey arrives with this change, seconds since local midnight. */
+  /** When the journey arrives with this change, in seconds since local midnight. */
   arrivalS: number
-  /** Why this stop was picked among equally fast ones, when there is a reason worth telling. */
+  /** Why this stop won a tie, when worth telling. */
   hint?: ChangeHint
 }
 
-/** The ride at `legIndex` cut in two at `changeIndex`; every other leg untouched. */
+/** Cut the ride at `legIndex` in two at `changeIndex`. */
 export function splitLegsAt(legs: readonly RouteLeg[], legIndex: number, changeIndex: number): RouteLeg[] {
   const leg = legs[legIndex] as RideLeg
   const ids = leg.stationIds
@@ -51,7 +47,7 @@ export function splitLegsAt(legs: readonly RouteLeg[], legIndex: number, changeI
   return [...legs.slice(0, legIndex), first, second, ...legs.slice(legIndex + 1)]
 }
 
-/** Whether `tripId` starts its run at `stationId`, i.e. boards there empty. */
+/** Whether `tripId` starts at `stationId`, so it boards empty. */
 function startsAt(trips: TripIndex, tripId: string, stationId: string): boolean {
   return (trips.byStop.get(stationId) ?? []).some(pattern =>
     pattern.stationIds[0] === stationId && pattern.trips.some(trip => trip.id === tripId))
@@ -66,9 +62,8 @@ function nextStopOf(trips: TripIndex, tripId: string, stationId: string): string
 }
 
 /**
- * The stop to change at along ride `legIndex` for the earliest arrival, or null.
- * Ties (same minute) prefer a train starting there with seat slack, then a
- * same-platform change (`options.platforms`), then the latest stop. Gated lines are never split.
+ * Where to change along ride `legIndex` to arrive earliest, or null. On a tie, prefer a train
+ * starting there with slack, then the same platform, then the latest stop. Never split gated lines.
  */
 export function bestRideSplit(
   legs: readonly RouteLeg[],
@@ -98,7 +93,7 @@ export function bestRideSplit(
     const second = timings[legIndex + 1]
     if (arrivalS === null || !first || !second) continue
     if (first.tripId === second.tripId) continue
-    // One train under two numbers (a continuation) is not a change.
+    // A train that changes number is still one train.
     if (trips.continuations.get(first.tripId)?.toTripId === second.tripId) continue
     candidates.push({ changeIndex: k, arrivalS, first, second })
   }
@@ -115,7 +110,7 @@ export function bestRideSplit(
     .at(-1)
   if (originSeat) return { changeIndex: originSeat.changeIndex, arrivalS: originSeat.arrivalS, hint: 'ORIGIN_SEAT' }
 
-  // Both trains on the same platform per the platform table (Cakung westbound: 3/4).
+  /** Same platform, per the platform table (Cakung westbound: 3/4). */
   const samePlatform = fastest
     .filter((c) => {
       const off = platformOf(options.platforms, stopOf(c), c.first.lineCode,

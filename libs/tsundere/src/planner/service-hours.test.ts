@@ -19,11 +19,7 @@ describe('inWindow', () => {
     })
   })
 
-  /*
-   * KCI's Bogor line runs 03:50 until 01:07 the next morning, so a plain
-   * `t >= start && t <= end` matches nothing and closes a line that runs
-   * nearly around the clock.
-   */
+  // KCI's Bogor line runs 03:50 to 01:07, so a plain range check closes it all day.
   describe('a window crossing midnight', () => {
     const overnight: ServiceWindow = [at(3, 50), at(1, 7)]
 
@@ -52,16 +48,9 @@ describe('inWindow', () => {
 })
 
 describe('windowFromDepartures', () => {
-  /*
-   * Line B's real hourly shape, from the production schedules table: 7470
-   * departures with only four between 01:00 and 03:59.
-   *
-   * This fixture is the regression for two rejected approaches at once.
-   * MIN/MAX reports 00:00-23:59 because the line has departures at both ends of
-   * the clock. Percentiles report ~00:18-23:43 for the same reason: the window
-   * wraps midnight, so its two ends sit at opposite ends of a linear sort and
-   * trimming tails cuts real service while still spanning the whole day.
-   * Neither filters anything; both effectively disable the check.
+  /**
+   * Line B's real departures per hour, only four between 01:00 and 03:59. MIN/MAX and percentiles
+   * both return nearly the whole day here.
    */
   const lineB = (() => {
     const perHour: Record<number, number> = {
@@ -71,11 +60,7 @@ describe('windowFromDepartures', () => {
     }
     const times: number[] = []
     for (const [hour, count] of Object.entries(perHour)) {
-      /*
-       * Spread each hour's departures evenly across its 60 minutes. Distinct
-       * times matter: a busy hour that collapsed onto a handful of minutes
-       * would manufacture gaps the real timetable does not have.
-       */
+      // Spread them over the hour, or a busy hour creates gaps the timetable doesn't have.
       const step = Math.max(1, Math.floor(60 / count))
       for (let i = 0; i < count && i * step < 60; i++) times.push(at(Number(hour)) + i * step * 60)
     }
@@ -87,13 +72,12 @@ describe('windowFromDepartures', () => {
     expect(window).not.toBeNull()
     const [startS, endS] = window!
 
-    // The window lands in the small hours at both ends, not on the clock's edges.
+    // Both ends are in the small hours.
     expect(startS).toBeGreaterThanOrEqual(at(1))
     expect(startS).toBeLessThanOrEqual(at(4, 30))
     expect(endS).toBeLessThanOrEqual(at(3))
 
-    // The two answers this method exists to avoid: MIN/MAX gives 00:00-23:59
-    // and percentiles give ~00:18-23:43, both of which filter nothing.
+    // What MIN/MAX would return.
     expect(window).not.toEqual([0, at(23, 59)])
     expect(endS).toBeLessThan(at(4)) // not a full-day span
     expect(startS).toBeGreaterThan(endS) // it crosses midnight
@@ -101,9 +85,9 @@ describe('windowFromDepartures', () => {
 
   it('leaves the dead zone out and keeps the service hours in', () => {
     const window = windowFromDepartures(lineB)!
-    // The middle of the overnight break, whichever side of 03:00 it falls.
+    // The middle of the night break.
     expect(inWindow(at(2), window)).toBe(false)
-    // Daytime service, and the tail that runs past midnight.
+    // Daytime, and after midnight.
     expect(inWindow(at(8), window)).toBe(true)
     expect(inWindow(at(23), window)).toBe(true)
     expect(inWindow(at(0, 30), window)).toBe(true)
@@ -115,10 +99,7 @@ describe('windowFromDepartures', () => {
     expect(windowFromDepartures(times)).toEqual([at(5), at(23, 30)])
   })
 
-  /*
-   * TJ's AMARI night corridors run round the clock. Asserting a window for them
-   * would close a service that never stops.
-   */
+  // AMARI corridors never stop, so never give them a window.
   it('returns null when no gap is long enough to be an overnight break', () => {
     const times = []
     for (let t = 0; t < DAY_S; t += 900) times.push(t)
