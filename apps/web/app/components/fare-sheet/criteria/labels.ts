@@ -31,8 +31,7 @@ export const PAYMENT_METHOD_DESCRIPTIONS: Record<PaymentMethod, string> = {
 }
 
 /**
- * Methods to offer. Leave JakLingko out until we know whether its discount comes off at the gate or
- * as cashback, since that decides which price to show.
+ * Methods to offer. Leave JakLingko out: from 2 January 2027 every card gets its fare at the gate.
  */
 export const OFFERED_PAYMENT_METHODS: PaymentMethod[] = ['STORED_VALUE', 'QRIS_TAP']
 

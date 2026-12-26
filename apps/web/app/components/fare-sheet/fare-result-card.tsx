@@ -164,7 +164,7 @@ function JourneyDetail({ journey, timed, onPick }: {
 }) {
   // Corridor fees are in totalFare, so list them too.
   const fees = feesOf(journey)
-  const promoLabel = journey.segments.find(segment => segment.promoLabel)?.promoLabel
+  const fareLabel = journey.segments.find(segment => segment.fareLabel)?.fareLabel
 
   // Only when every ride has a time; the API then sends `arrivalAt`.
   const boardsAt = ridesOf(journey)[0]?.board.at
@@ -200,9 +200,9 @@ function JourneyDetail({ journey, timed, onPick }: {
         <span>{ formatKm(journey.totalDistanceM) }</span>
       </div>
 
-      {/* Explain an odd total such as Rp1. */}
-      {promoLabel
-        ? <p data-unroll-fade className="mt-2 px-4 text-sm font-semibold text-slate-600">{ promoLabel }</p>
+      {/* Explain an odd fare, such as Rp1. */}
+      {fareLabel
+        ? <p data-unroll-fade className="mt-2 px-4 text-sm font-semibold text-slate-600">{ fareLabel }</p>
         : null}
 
       {journey.segments.length + fees.length > 1

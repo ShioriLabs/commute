@@ -166,7 +166,10 @@ export const DEPARTURE_SLOT_MINUTES = 20
 
 export type TransferDataType = 'INTERNAL' | 'EXTERNAL'
 
-/** How the rider pays. JAKLINGKO prices the MRTJ/LRTJ/TJ part by distance; QRIS_TAP doesn't, and pays full surcharges. */
+/**
+ * How the rider pays. JAKLINGKO gets the integrated MRTJ/LRTJ/TJ fare, and so does STORED_VALUE from
+ * 2 January 2027. QRIS_TAP doesn't, and pays full surcharges.
+ */
 export const PAYMENT_METHODS = {
   STORED_VALUE: 'STORED_VALUE',
   JAKLINGKO: 'JAKLINGKO',

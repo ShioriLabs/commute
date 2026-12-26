@@ -274,7 +274,7 @@ export function assembleJourney(
       from: stationRef(s.fromStationId),
       to: stationRef(s.toStationId),
       fare: s.fare,
-      ...(s.promoLabel ? { promoLabel: s.promoLabel } : {})
+      ...(s.fareLabel ? { fareLabel: s.fareLabel } : {})
     })),
     totalFare: summary.totalFare,
     totalDistanceM: summary.totalDistanceM + internalWalkExtra,

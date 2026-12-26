@@ -219,7 +219,7 @@ app.get(
     parameters: [
       pathParam('from', 'Station ID asal', 'KCI-SUD'),
       pathParam('to', 'Station ID tujuan', 'MRTJ-LBB'),
-      queryParam('paymentMethod', '`STORED_VALUE` kartu uang elektronik (default), `JAKLINGKO` tarif integrasi, atau `QRIS_TAP`'),
+      queryParam('paymentMethod', '`STORED_VALUE` kartu uang elektronik (default), `JAKLINGKO` tarif integrasi, atau `QRIS_TAP`. Mulai 2 Januari 2027 `STORED_VALUE` juga dapat tarif integrasi'),
       queryParam('at', 'Waktu perjalanan, ISO 8601. Dipakai buat tarif peak dan off-peak. Default-nya sekarang', '2026-07-28T08:00:00Z')
     ],
     errors: {
