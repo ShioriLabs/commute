@@ -1,4 +1,4 @@
-import { CUTI_BERSAMA, CUTI_BERSAMA_WEEKEND_OPERATORS, DEPARTURE_SLOT_MINUTES, FareContext, HOLIDAYS, Operator, OPERATORS, SURCHARGED_CORRIDORS, SurchargedCorridor } from '@commute/constants'
+import { CUTI_BERSAMA, CUTI_BERSAMA_WEEKEND_OPERATORS, DEPARTURE_SLOT_MINUTES, FARE_PROMOS, FareContext, FarePromo, HOLIDAYS, Operator, OPERATORS, SURCHARGED_CORRIDORS, SurchargedCorridor } from '@commute/constants'
 import { getAirportFare } from 'operators/kci/airportFares'
 import { APT_CGK_LINE } from 'operators/kci/lines'
 import { getLRTJBDBFare } from 'operators/lrtjbdb/fares'
@@ -41,9 +41,25 @@ export function fareTimeBucket(date: Date): FareTimeBucket {
   return isPeak ? 'peak' : 'offpeak'
 }
 
+const wibDate = (date: Date) => wib(date).toISOString().slice(0, 10)
+
 /** The TransJakarta tariff at a moment. */
 export function tjTariffAt(date: Date): TJTariff {
-  return tjTariffOn(wib(date).toISOString().slice(0, 10))
+  return tjTariffOn(wibDate(date))
+}
+
+/** The promo a rider gets on this operator, if any. */
+export function farePromoFor(operator: string, context: FareContext): FarePromo | undefined {
+  const date = wibDate(context.departureAt)
+  return FARE_PROMOS.find(promo => promo.dates.includes(date)
+    && promo.operators.has(operator as Operator)
+    && (promo.qrisTap || context.paymentMethod !== 'QRIS_TAP'))
+}
+
+/** What prices depend on beyond the day type, for cache keys. Null on the oldest tariff. */
+export function fareRulesKey(date: Date): string | null {
+  const day = wibDate(date)
+  return FARE_PROMOS.some(promo => promo.dates.includes(day)) ? `promo-${day}` : tjTariffOn(day).from
 }
 
 /** Departure time floored to a 20-minute slot, e.g. `0840`, for cache keys. Fares use `fareTimeBucket`. */
@@ -97,6 +113,11 @@ export function atSecondsOfDay(on: Date, secondsS: number): Date {
 }
 
 export function calculateSegmentFare(segment: FareSegmentInput, context: FareContext): number | null {
+  const fare = normalSegmentFare(segment, context)
+  return fare === null ? null : farePromoFor(segment.operator, context)?.fare ?? fare
+}
+
+function normalSegmentFare(segment: FareSegmentInput, context: FareContext): number | null {
   const { operator, distanceM } = segment
   switch (operator) {
     case OPERATORS.KCI.code:

@@ -226,6 +226,10 @@ export const FareSegmentSchema = v.pipe(
     fare: v.pipe(
       v.nullable(v.number()),
       v.description('Tarif dalam rupiah. Null kalau tidak bisa dihitung')
+    ),
+    promoLabel: v.pipe(
+      v.optional(v.string()),
+      v.description('Nama tarif khusus yang lagi berlaku, misalnya Rp1 di hari libur. Tidak ada kalau tarifnya normal')
     )
   }),
   v.title('FareSegment'),

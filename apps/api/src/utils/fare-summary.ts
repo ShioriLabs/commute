@@ -1,5 +1,5 @@
 import { isSeparatelyGated, JAKLINGKO_OPERATORS, OPERATORS, type FareContext, type Operator } from '@commute/constants'
-import { calculateSegmentFare, calculateTransferFare, JAKLINGKO_BASE_FARE, JAKLINGKO_FARE_PER_KM, JAKLINGKO_JOURNEY_CAP, tjTariffAt } from 'utils/fare'
+import { calculateSegmentFare, calculateTransferFare, farePromoFor, JAKLINGKO_BASE_FARE, JAKLINGKO_FARE_PER_KM, JAKLINGKO_JOURNEY_CAP, tjTariffAt } from 'utils/fare'
 import type { RideLeg, RouteLeg } from '@commute/tsundere'
 
 /**
@@ -12,6 +12,7 @@ export interface FareSegment {
   toStationId: string
   distanceM: number
   fare: number | null
+  promoLabel?: string
 }
 
 export interface SurchargedTransfer {
@@ -114,7 +115,8 @@ export function summarizeFares(legs: RouteLeg[], context: FareContext): FareSumm
         distanceM,
         fromStationCode: stationCode(fromStationId),
         toStationCode: stationCode(toStationId)
-      }, context)
+      }, context),
+      promoLabel: farePromoFor(first.operator, context)?.label
     }
   }), context)
 

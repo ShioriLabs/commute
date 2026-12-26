@@ -239,6 +239,27 @@ export const CUTI_BERSAMA: ReadonlySet<string> = new Set([
 /** Operators on weekend timetables and fares on cuti bersama. */
 export const CUTI_BERSAMA_WEEKEND_OPERATORS: ReadonlySet<string> = new Set(['LRTJBDB'])
 
+/** Days when some operators charge a token fare, such as Rp1. */
+export interface FarePromo {
+  dates: readonly string[] // YYYY-MM-DD, Jakarta
+  operators: ReadonlySet<Operator>
+  fare: number // per tap-out
+  label: string
+  /** Whether QRIS Tap gets it too. */
+  qrisTap: boolean
+}
+
+/** Add one entry per announcement. Check the operators each time: 17 August 2026 had KRL too. */
+export const FARE_PROMOS: readonly FarePromo[] = [
+  {
+    dates: ['2026-12-24', '2026-12-25', '2026-12-31', '2027-01-01'],
+    operators: new Set(['MRTJ', 'LRTJ', 'TJ']),
+    fare: 1,
+    label: 'Tarif khusus Natal dan Tahun Baru',
+    qrisTap: true // announcements skip it, but riders do get it
+  }
+]
+
 /**
  * Transfers through a paid area, which charge riders who only walk through. The free south entry to
  * JPM Dukuh Atas is field-verified. KAI's 15-minute limit on the Rp1 rate is not modelled.

@@ -58,10 +58,42 @@ describe('TJ flat fare', () => {
     expect(fare('TJ', 40000)).toBe(3500)
   })
 
-  it('becomes 5000 at midnight in Jakarta on 2 January 2027', () => {
-    expect(fare('TJ', 1000, 'X', 'Y', on('2027-01-01T23:59:59+07:00'))).toBe(3500)
+  it('becomes 5000 on 2 January 2027', () => {
+    expect(fare('TJ', 1000, 'X', 'Y', on('2026-12-30T12:00:00+07:00'))).toBe(3500)
     expect(fare('TJ', 1000, 'X', 'Y', on('2027-01-02T00:00:00+07:00'))).toBe(5000)
     expect(fare('TJ', 40000, 'X', 'Y', on('2027-06-01T12:00:00+07:00'))).toBe(5000)
+  })
+})
+
+describe('promo days', () => {
+  const on = (iso: string, paymentMethod: FareContext['paymentMethod'] = 'STORED_VALUE'): FareContext =>
+    ({ paymentMethod, departureAt: new Date(iso) })
+  const newYear = on('2027-01-01T12:00:00+07:00')
+
+  it('charges Rp1 on MRT, LRT Jakarta and TransJakarta', () => {
+    expect(fare('MRTJ', 0, 'LBB', 'BHI', newYear)).toBe(1)
+    expect(fare('LRTJ', 0, 'X', 'Y', newYear)).toBe(1)
+    expect(fare('TJ', 0, 'X', 'Y', newYear)).toBe(1)
+  })
+
+  it('leaves KRL and LRT Jabodebek at their normal fares', () => {
+    expect(fare('KCI', 10000, 'X', 'Y', newYear)).toBe(3000)
+    expect(fare('LRTJBDB', 0, 'DKA', 'PAN', newYear)).toBe(8500)
+  })
+
+  it('runs from midnight to midnight in Jakarta, on the announced days only', () => {
+    expect(fare('TJ', 0, 'X', 'Y', on('2026-12-30T23:59:59+07:00'))).toBe(3500)
+    expect(fare('TJ', 0, 'X', 'Y', on('2026-12-31T00:00:00+07:00'))).toBe(1)
+    expect(fare('TJ', 0, 'X', 'Y', on('2027-01-01T23:59:59+07:00'))).toBe(1)
+    expect(fare('TJ', 0, 'X', 'Y', on('2027-01-02T00:00:00+07:00'))).toBe(5000)
+  })
+
+  it('covers QRIS Tap too', () => {
+    expect(fare('MRTJ', 0, 'LBB', 'BHI', on('2027-01-01T12:00:00+07:00', 'QRIS_TAP'))).toBe(1)
+  })
+
+  it('keeps an unknown fare unknown', () => {
+    expect(fare('MRTJ', 0, 'ZZ', 'QQ', newYear)).toBeNull()
   })
 })
 

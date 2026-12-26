@@ -108,6 +108,18 @@ describe('summarizeFares: TransJakarta from 2 January 2027', () => {
   })
 })
 
+describe('summarizeFares: promo days', () => {
+  it('labels only the segments the promo covers', () => {
+    const s = summarizeFares([
+      ride('KCI', 'C', 'KCI-BKS', 'KCI-SUDB', 22000),
+      walk('KCI-SUDB', 'MRTJ-DKA', 400),
+      ride('MRTJ', 'M', 'MRTJ-DKA', 'MRTJ-BHI', 800)
+    ], { paymentMethod: 'STORED_VALUE', departureAt: new Date('2026-12-31T12:00:00+07:00') })
+    expect(s.segments.map(x => [x.fare, x.promoLabel])).toEqual([[3000, undefined], [1, 'Tarif khusus Natal dan Tahun Baru']])
+    expect(s.totalFare).toBe(3001)
+  })
+})
+
 describe('summarizeFares: JakLingko integrated fare', () => {
   const jaklingko: FareContext = { paymentMethod: 'JAKLINGKO', departureAt: ctx.departureAt }
 

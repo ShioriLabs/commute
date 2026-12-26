@@ -273,7 +273,8 @@ export function assembleJourney(
       operator: s.operator as OperatorCode,
       from: stationRef(s.fromStationId),
       to: stationRef(s.toStationId),
-      fare: s.fare
+      fare: s.fare,
+      ...(s.promoLabel ? { promoLabel: s.promoLabel } : {})
     })),
     totalFare: summary.totalFare,
     totalDistanceM: summary.totalDistanceM + internalWalkExtra,

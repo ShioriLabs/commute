@@ -4,7 +4,7 @@ import type { Tsundere } from '@commute/tsundere'
 import type { Bindings } from 'app'
 import { KVRepository } from 'db/repositories/kv'
 import { StationRepository } from 'db/repositories/stations'
-import { departureSlot, isCutiBersama, serviceDay, tjTariffAt } from 'utils/fare'
+import { departureSlot, fareRulesKey, isCutiBersama, serviceDay } from 'utils/fare'
 import { stationNamer, type StationNamer, type StationNamerOptions } from 'utils/fare-journey'
 import { Internal, NotFound, Ok } from 'utils/response'
 import { ServerTiming } from 'utils/server-timing'
@@ -15,8 +15,8 @@ import { stripWalkHops } from 'utils/merge-walks'
 // call and the shape.
 
 /**
- * KV key for a journey: endpoint, payment method, service day, 20-minute slot and tariff. The day has
- * no date, so without the tariff an old fare would outlive a price change.
+ * KV key for a journey: endpoint, payment method, service day, 20-minute slot and fare rules. The
+ * day has no date, so without the rules a fare would outlive a price change or a promo.
  */
 export function journeyCacheKey(
   prefix: 'fares' | 'trips' | 'otw',
@@ -28,9 +28,8 @@ export function journeyCacheKey(
   scope?: string
 ): string {
   const day = isCutiBersama(context.departureAt) ? 'CB' : serviceDay(context.departureAt)
-  const tariff = tjTariffAt(context.departureAt).from
   const base = `${prefix}:${fromId}:${toId}:${context.paymentMethod}:${day}:${departureSlot(context.departureAt)}:${apiVersion}`
-  return [base, tariff, scope].filter(Boolean).join(':')
+  return [base, fareRulesKey(context.departureAt), scope].filter(Boolean).join(':')
 }
 
 /** Keep short: the body carries `nextServiceAt`. */
