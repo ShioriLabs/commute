@@ -19,9 +19,8 @@ import { useNetworkStatus } from '~/hooks/network'
 import { useInstall } from '~/contexts/installable'
 import { CARD_STAGGER, NAV_STAGGER, staggerDelay } from 'utils/stagger'
 import clsx from 'clsx'
-import CommuteCard from '~/components/commute-card'
+import CommuteCard, { useHasCommute } from '~/components/commute-card'
 import SavedRouteCard from '~/components/saved-route-card'
-import { commuteOf, useCommutePlaces } from 'utils/commute-places'
 import { entryKey, isSavedRoute, readSavedEntries, type SavedEntry } from 'utils/saved-stations'
 import { HOME_PAGE_DESCRIPTION, HOME_PAGE_TITLE } from '~/lib/page-titles'
 import { splitSponsor } from 'utils/labels'
@@ -419,7 +418,7 @@ export default function Home() {
 
 function HomePage({ outlet }: { outlet: ReactNode }) {
   const [entries] = useState<SavedEntry[]>(readSavedEntries)
-  const hasCommute = commuteOf(useCommutePlaces(), 'OUT') !== null
+  const hasCommute = useHasCommute()
   const networkStatus = useNetworkStatus()
   const { isInstallable, showIOSInstructions, isStandalone, promptInstall } = useInstall()
   const [showInstallBanner, setShowInstallBanner] = useState(() => {

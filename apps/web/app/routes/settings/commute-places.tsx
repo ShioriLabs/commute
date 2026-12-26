@@ -1,4 +1,5 @@
 import { CaretRightIcon, LockSimpleIcon } from '@phosphor-icons/react'
+import clsx from 'clsx'
 import { useMemo, useState } from 'react'
 import { clampMinutes, clearCommutePlaces, formatMinuteOfDay, NO_PLACES, PLACE_LABELS, useCommutePlaces, writeCommutePlaces, type CommutePlace, type CommutePlaces, type PlaceLabel } from 'utils/commute-places'
 import { haptic } from 'utils/haptics'
@@ -34,6 +35,48 @@ function TimeRow({ label, value, onPick }: { label: string, value: number, onPic
         <span className="text-base font-bold figure">{formatMinuteOfDay(value)}</span>
         <CaretRightIcon weight="bold" className="w-4 h-4 shrink-0 text-slate-500" />
       </button>
+    </li>
+  )
+}
+
+/** Monday first. `day` is as in Date. */
+const DAYS = [
+  { day: 1, short: 'Sen', name: 'Senin' },
+  { day: 2, short: 'Sel', name: 'Selasa' },
+  { day: 3, short: 'Rab', name: 'Rabu' },
+  { day: 4, short: 'Kam', name: 'Kamis' },
+  { day: 5, short: 'Jum', name: 'Jumat' },
+  { day: 6, short: 'Sab', name: 'Sabtu' },
+  { day: 0, short: 'Min', name: 'Minggu' }
+]
+
+function DaysRow({ label, value, onChange }: { label: string, value: number[], onChange: (days: number[]) => void }) {
+  return (
+    <li className="px-4 py-3 flex flex-col gap-2">
+      <span className="text-base font-semibold leading-5">{label}</span>
+      <div role="group" aria-label={label} className="grid grid-cols-7 gap-1">
+        {DAYS.map(({ day, short, name }) => {
+          const chosen = value.includes(day)
+          return (
+            <button
+              key={day}
+              type="button"
+              aria-pressed={chosen}
+              title={name}
+              onClick={() => {
+                haptic()
+                onChange(chosen ? value.filter(other => other !== day) : [...value, day].sort())
+              }}
+              className={clsx(
+                'h-10 rounded-lg text-sm font-bold cursor-pointer transition-colors duration-150',
+                chosen ? 'bg-rose-100 text-rose-800' : 'bg-ground text-slate-600'
+              )}
+            >
+              {short}
+            </button>
+          )
+        })}
+      </div>
     </li>
   )
 }
@@ -136,6 +179,19 @@ export default function CommutePlacesSettingsPage() {
             {rowsOf('other', label)}
             <TimeRow label="Jam Masuk" value={places.startsAt} onPick={() => openTime('startsAt')} />
             <TimeRow label="Jam Pulang" value={places.endsAt} onPick={() => openTime('endsAt')} />
+            <DaysRow label={`Hari ke ${label}`} value={places.days} onChange={days => update({ days })} />
+            <li>
+              <label className={`${ROW} text-base font-semibold cursor-pointer`}>
+                <span className="flex-1 min-w-0">Tetap masuk di tanggal merah</span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={places.holidays}
+                  onChange={event => update({ holidays: event.target.checked })}
+                  className="w-5 h-5 shrink-0 accent-brand cursor-pointer"
+                />
+              </label>
+            </li>
           </SettingsGroup>
           {same
             ? <p role="alert" className="mx-4 p-4 rounded-2xl bg-amber-50 text-amber-950 text-sm font-semibold">{`Stasiun rumah sama ${label.toLowerCase()} kamu sama, pilih yang beda ya`}</p>

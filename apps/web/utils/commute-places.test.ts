@@ -6,7 +6,9 @@ const saved: CommutePlaces = {
   other: { stationId: 'KCI-SUD', minutes: 5 },
   label: 'KANTOR',
   startsAt: 8 * 60,
-  endsAt: 16 * 60
+  endsAt: 16 * 60,
+  days: [1, 2, 4],
+  holidays: true
 }
 
 describe('parseCommutePlaces', () => {
@@ -19,8 +21,19 @@ describe('parseCommutePlaces', () => {
   })
 
   it('drops only the bad fields', () => {
-    expect(parseCommutePlaces(JSON.stringify({ ...saved, other: { stationId: 7 }, label: 'GYM', startsAt: 5000, endsAt: '17' })))
+    expect(parseCommutePlaces(JSON.stringify({ ...saved, other: { stationId: 7 }, label: 'GYM', startsAt: 5000, endsAt: '17', days: 'WD', holidays: 1 })))
       .toEqual({ ...NO_PLACES, home: saved.home })
+  })
+
+  it('keeps real days only, and none is allowed', () => {
+    expect(parseCommutePlaces(JSON.stringify({ ...saved, days: [5, 1, 1, 9, 'x'] })).days).toEqual([1, 5])
+    expect(parseCommutePlaces(JSON.stringify({ ...saved, days: [] })).days).toEqual([])
+  })
+
+  it('takes Monday to Friday for places saved before days existed', () => {
+    const { days, holidays, ...old } = saved
+    expect(days && holidays).toBe(true)
+    expect(parseCommutePlaces(JSON.stringify(old))).toMatchObject({ days: [1, 2, 3, 4, 5], holidays: false })
   })
 
   it('keeps minutes whole and within range', () => {
@@ -59,8 +72,9 @@ describe('storage', () => {
 
 describe('nextCommute', () => {
   const at = (day: number, hhmm: string) => Date.parse(`2026-12-${day}T${hhmm}:00+07:00`)
-  const day = { startsAt: 9 * 60, endsAt: 17 * 60 }
-  const night = { startsAt: 18 * 60, endsAt: 6 * 60 }
+  const weekdays = { days: [1, 2, 3, 4, 5], holidays: false }
+  const day = { startsAt: 9 * 60, endsAt: 17 * 60, ...weekdays }
+  const night = { startsAt: 18 * 60, endsAt: 6 * 60, ...weekdays }
 
   it('aims at the start in the morning, and an hour past it', () => {
     expect(nextCommute(at(28, '07:00'), day)).toEqual({ direction: 'OUT', at: at(28, '09:00') })
@@ -79,6 +93,27 @@ describe('nextCommute', () => {
     expect(nextCommute(at(28, '23:00'), night)).toEqual({ direction: 'HOME', at: at(29, '06:00') })
     expect(nextCommute(at(29, '06:30'), night)).toEqual({ direction: 'HOME', at: at(29, '06:00') })
     expect(nextCommute(at(29, '12:00'), night)).toEqual({ direction: 'OUT', at: at(29, '18:00') })
+  })
+
+  // 25 December 2026 is a Friday and a holiday, 28 a Monday.
+  it('is null on a day off, from halfway through the night before', () => {
+    const wfhTuesday = { ...day, days: [1, 3, 4, 5] }
+    expect(nextCommute(at(29, '00:59'), wfhTuesday)).toMatchObject({ direction: 'HOME' })
+    expect(nextCommute(at(29, '01:00'), wfhTuesday)).toBeNull()
+    expect(nextCommute(at(29, '17:30'), wfhTuesday)).toBeNull()
+    expect(nextCommute(at(30, '01:00'), wfhTuesday)).toEqual({ direction: 'OUT', at: at(30, '09:00') })
+    expect(nextCommute(at(28, '07:00'), { ...day, days: [] })).toBeNull()
+  })
+
+  it('goes by the day a night shift starts', () => {
+    const thursday = { ...night, days: [4] }
+    expect(nextCommute(at(25, '05:00'), thursday)).toEqual({ direction: 'HOME', at: at(25, '06:00') })
+    expect(nextCommute(at(25, '16:00'), thursday)).toBeNull()
+  })
+
+  it('skips public holidays unless they go anyway', () => {
+    expect(nextCommute(at(25, '07:00'), day)).toBeNull()
+    expect(nextCommute(at(25, '07:00'), { ...day, holidays: true })).toEqual({ direction: 'OUT', at: at(25, '09:00') })
   })
 })
 

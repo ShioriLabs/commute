@@ -1,3 +1,4 @@
+import { HOLIDAYS } from '@commute/constants'
 import { useSyncExternalStore } from 'react'
 
 // Where the rider lives and goes. Stays on the device: never put it in a URL, a request or a log.
@@ -21,6 +22,10 @@ export interface CommutePlaces {
   startsAt: number
   /** When they can leave it. Before `startsAt` on a night shift. */
   endsAt: number
+  /** The weekdays `startsAt` falls on, 0 for Sunday, in order. */
+  days: number[]
+  /** Go on public holidays too. */
+  holidays: boolean
 }
 
 /** `OUT` is from home to the other place. */
@@ -29,8 +34,9 @@ export type CommuteDirection = 'OUT' | 'HOME'
 const DEFAULT_MINUTES = 10
 export const MAX_MINUTES = 90
 const DAY = 24 * 60
+const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6]
 
-export const NO_PLACES: CommutePlaces = { home: null, other: null, label: 'KANTOR', startsAt: 9 * 60, endsAt: 17 * 60 }
+export const NO_PLACES: CommutePlaces = { home: null, other: null, label: 'KANTOR', startsAt: 9 * 60, endsAt: 17 * 60, days: [1, 2, 3, 4, 5], holidays: false }
 
 export function clampMinutes(minutes: number): number {
   return Number.isFinite(minutes) ? Math.min(MAX_MINUTES, Math.max(0, Math.round(minutes))) : DEFAULT_MINUTES
@@ -54,13 +60,15 @@ export function parseCommutePlaces(raw: string | null): CommutePlaces {
     return NO_PLACES
   }
   if (typeof parsed !== 'object' || parsed === null) return NO_PLACES
-  const { home, other, label, startsAt, endsAt } = parsed as Record<string, unknown>
+  const { home, other, label, startsAt, endsAt, days, holidays } = parsed as Record<string, unknown>
   return {
     home: parsePlace(home),
     other: parsePlace(other),
     label: typeof label === 'string' && Object.hasOwn(PLACE_LABELS, label) ? label as PlaceLabel : NO_PLACES.label,
     startsAt: isMinuteOfDay(startsAt) ? startsAt : NO_PLACES.startsAt,
-    endsAt: isMinuteOfDay(endsAt) ? endsAt : NO_PLACES.endsAt
+    endsAt: isMinuteOfDay(endsAt) ? endsAt : NO_PLACES.endsAt,
+    days: Array.isArray(days) ? ALL_DAYS.filter(day => days.includes(day)) : NO_PLACES.days,
+    holidays: holidays === true
   }
 }
 
@@ -122,16 +130,20 @@ const LATE_GRACE = 60
 /**
  * Which way the rider goes next, and the moment it is about: when to be there (`OUT`), or when they
  * can leave (`HOME`). By Jakarta time. Turns `OUT` again halfway through the time off, so night
- * shifts work too.
+ * shifts work too. Null when that shift starts on a day off.
  */
-export function nextCommute(now: number, { startsAt, endsAt }: Pick<CommutePlaces, 'startsAt' | 'endsAt'>): { direction: CommuteDirection, at: number } {
+export function nextCommute(now: number, { startsAt, endsAt, days, holidays }: Pick<CommutePlaces, 'startsAt' | 'endsAt' | 'days' | 'holidays'>): { direction: CommuteDirection, at: number } | null {
   const minute = Math.floor(now / 60_000)
   const sinceStart = ((minute + 7 * 60) % DAY - startsAt + DAY) % DAY
   const shift = (endsAt - startsAt + DAY) % DAY || DAY
   const at = (minutesFromStart: number) => (minute - sinceStart + minutesFromStart) * 60_000
-  if (sinceStart < Math.min(LATE_GRACE, shift / 2)) return { direction: 'OUT', at: at(0) }
-  if (sinceStart < shift + (DAY - shift) / 2) return { direction: 'HOME', at: at(shift) }
-  return { direction: 'OUT', at: at(DAY) }
+  const ahead = sinceStart >= shift + (DAY - shift) / 2
+  const startAt = at(ahead ? DAY : 0)
+  const startDate = new Date(startAt + 7 * 3_600_000)
+  if (!days.includes(startDate.getUTCDay())) return null
+  if (!holidays && HOLIDAYS.has(startDate.toISOString().slice(0, 10))) return null
+  if (ahead || sinceStart < Math.min(LATE_GRACE, shift / 2)) return { direction: 'OUT', at: startAt }
+  return { direction: 'HOME', at: at(shift) }
 }
 
 /** The trip, with the minutes at each end. Null until both places are set. */

@@ -10,7 +10,7 @@ import { splitSponsor } from 'utils/labels'
 import { RideChain } from '~/components/fare-sheet/journey-chain'
 import { estimatedDurationOf } from '~/components/fare-sheet/journeys'
 import { ridesOf } from '~/components/fare-sheet/steps'
-import { useClock } from '~/hooks/clock'
+import { useClock, useClockValue } from '~/hooks/clock'
 import { useNetworkStatus } from '~/hooks/network'
 import { useOpenRoute } from '~/hooks/open-route'
 import type { LeavePlan } from './leave-plan'
@@ -19,12 +19,19 @@ import { useLeavePlan } from './use-leave-plan'
 /** The direction the rider flipped away from. Kept until the app reopens or the time turns it. */
 let flippedFrom: CommuteDirection | null = null
 
-/** Home's commute card. Nothing until both places are set. */
+/** Whether the card has a trip to show: both places are set, and it isn't a day off. */
+export function useHasCommute(): boolean {
+  const places = useCommutePlaces()
+  return useClockValue(now => commuteOf(places, 'OUT') !== null && nextCommute(now, places) !== null)
+}
+
+/** Home's commute card. See useHasCommute. */
 export default function CommuteCard() {
   const places = useCommutePlaces()
   const now = useClock()
   const [flipped, setFlipped] = useState(flippedFrom)
   const next = nextCommute(now, places)
+  if (!next) return null
   const isFlipped = flipped === next.direction
   const direction = isFlipped ? (next.direction === 'OUT' ? 'HOME' : 'OUT') : next.direction
   const commute = commuteOf(places, direction)
