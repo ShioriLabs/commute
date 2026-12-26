@@ -40,7 +40,7 @@ const lineOgImage = (operator: string, lineCode: string) => `${OG_WORKER_ORIGIN}
 const fareOgImage = (from: string, to: string, search: URLSearchParams) =>
   `${OG_WORKER_ORIGIN}/fare/${encodeURIComponent(from)}/${encodeURIComponent(to)}?${new URLSearchParams([['v', '3'], ...sharedFareParams(search)])}`
 
-/** In lowercase. People never match. */
+/** In lowercase. People never match. Label new bots in @commute/constants' ua-class.ts too. */
 const CRAWLER_UA = [
   'facebookexternalhit',
   'twitterbot',

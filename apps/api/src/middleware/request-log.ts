@@ -1,41 +1,12 @@
+import { classifyUa } from '@commute/constants'
 import { createMiddleware } from 'hono/factory'
+import { routePath } from 'hono/route'
 
 import type { Bindings } from 'app'
 import { EXEMPT_ORIGINS } from './rate-limit'
 
 // Log one structured line per request, for the dashboard's Query Builder. Mount first, so timing
 // covers everything.
-
-/** Keep in step with CRAWLER_UA in apps/web/functions/_middleware.ts. */
-const UA_CLASSES: [label: string, needle: string][] = [
-  ['googlebot', 'googlebot'],
-  ['bingbot', 'bingbot'],
-  ['facebook', 'facebookexternalhit'],
-  ['twitter', 'twitterbot'],
-  ['slack', 'slackbot'],
-  ['discord', 'discordbot'],
-  ['whatsapp', 'whatsapp'],
-  ['telegram', 'telegrambot'],
-  ['linkedin', 'linkedinbot'],
-  ['pinterest', 'pinterest'],
-  ['reddit', 'redditbot'],
-  ['embedly', 'embedly'],
-  ['skype', 'skypeuripreview'],
-  ['applebot', 'applebot'],
-  ['yandex', 'yandex'],
-  ['duckduckbot', 'duckduckbot'],
-  ['baidu', 'baiduspider']
-]
-
-function classifyUa(ua: string | undefined): string {
-  if (!ua) return 'none'
-  const lower = ua.toLowerCase()
-  for (const [label, needle] of UA_CLASSES) {
-    if (lower.includes(needle)) return label
-  }
-  // Browsers always send "Mozilla/"; anything else is its own bucket.
-  return lower.includes('mozilla/') ? 'browser' : 'other'
-}
 
 /** Name the surface a Referer belongs to, from EXEMPT_ORIGINS. */
 function classifyReferer(referer: string | undefined): string {
@@ -66,6 +37,8 @@ export function requestLog() {
       const cf = c.req.raw.cf as IncomingRequestCfProperties | undefined
       console.log(JSON.stringify({
         path: c.req.path,
+        // The route that answered, such as /stations/:operator/:stationCode. Read it after next().
+        pathClass: routePath(c),
         method: c.req.method,
         status: c.res.status,
         ua: c.req.header('User-Agent') ?? null,
