@@ -9,9 +9,12 @@ compatibility_date = "2025-10-18"
 [cache]
 enabled = true
 
-[observability]
+# Never turn invocation logs on: they keep each rider's IP next to the route they searched.
+# src/middleware/request-log.ts logs what we need without it.
+[observability.logs]
 enabled = true
 head_sampling_rate = 0.4
+invocation_logs = false
 
 [[d1_databases]]
 binding = "DB"

@@ -7,9 +7,11 @@ compatibility_date = "2025-10-18"
 compatibility_flags = ["nodejs_compat"]
 
 # As in apps/api.
-[observability]
+# Never turn invocation logs on: they keep each visitor's IP next to what they opened.
+[observability.logs]
 enabled = true
-head_sampling_rate = 0.8
+head_sampling_rate = 0.5
+invocation_logs = false
 
 # For resvg-wasm.
 [[rules]]

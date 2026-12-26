@@ -10,9 +10,11 @@ compatibility_date = "2025-10-18"
 routes = [{ pattern = "shirase.commute.shiorilabs.id", custom_domain = true }]
 
 # As in apps/api. Lower it here first; a map view is many requests.
-[observability]
+# Never turn invocation logs on: they keep each visitor's IP next to what they opened.
+[observability.logs]
 enabled = true
-head_sampling_rate = 0.8
+head_sampling_rate = 0.5
+invocation_logs = false
 
 [vars]
 # Comma-separated: the web app, live and in dev.
