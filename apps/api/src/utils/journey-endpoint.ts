@@ -38,6 +38,42 @@ const CLOSED_CACHE_TTL_S = 5 * 60
 /** For answers missing something decorative. Short, so they heal. */
 const DEGRADED_CACHE_TTL_S = 5 * 60
 
+/** How long KV gets before we build anyway. A hit takes about 5 ms, a first miss about 180. */
+const KV_HEAD_START_MS = 15
+
+/**
+ * The cached value, or a built one. Build early when the lookup is slow, and take whichever answers
+ * first. `keepAlive` lets a build that lost finish: it may be loading something other requests share.
+ */
+export async function cachedOrBuilt<C, B>(
+  lookup: Promise<C | null>,
+  build: () => Promise<B>,
+  keepAlive: (work: Promise<unknown>) => void
+): Promise<{ cached: C } | { built: B }> {
+  type Answer = { cached: C } | { built: B }
+  const hit = lookup.then((cached): Answer | null => cached ? { cached } : null)
+
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const slow = new Promise<'SLOW'>((resolve) => {
+    timer = setTimeout(() => resolve('SLOW'), KV_HEAD_START_MS)
+  })
+  const first = await Promise.race([hit, slow])
+  clearTimeout(timer)
+  if (first !== 'SLOW') return first ?? { built: await build() }
+
+  const work = build().then((built): Answer => ({ built }))
+  keepAlive(work.catch(() => undefined))
+  return Promise.race([
+    hit.then(found => found ?? work),
+    // A failed build can still be saved by a hit.
+    work.catch(async (error: unknown) => {
+      const found = await hit
+      if (found) return found
+      throw error
+    })
+  ])
+}
+
 /** What `build` gets. */
 export interface JourneyBuildTools {
   router: Tsundere
@@ -100,41 +136,28 @@ export async function handleJourneyRequest<T>(
   const kvRepository = new KVRepository(c.env.KV)
   const kvKey = journeyCacheKey(keyPrefix, fromId, toId, context, c.env.API_VERSION, scope?.(c))
 
-  const cached = await timing.measure('kv', () => kvRepository.get<JourneyOutcome<T>>(kvKey))
-  if (cached) {
-    // On a hit, only `kv` shows.
-    c.header('Server-Timing', timing.header())
-    // Replay a cached CLOSED as CLOSED, never as Ok.
-    if (isClosed(cached)) {
-      return c.json(
-        {
-          status: 404,
-          error: {
-            code: 'CLOSED',
-            message: 'No service on this route at that time.',
-            nextServiceAt: cached.nextServiceAt
-          }
-        },
-        404
-      )
-    }
-    // Time on the way out. See `retime`.
-    return c.json(Ok(render(retime ? await retime(cached, c) : cached, c)), 200)
+  // Treat a failed lookup as a miss.
+  const lookup = timing.measure('kv', () => kvRepository.get<JourneyOutcome<T>>(kvKey)).catch((error: unknown) => {
+    console.error(error)
+    return null
+  })
+  /** Skip the write when a slow lookup turns out to be a hit. */
+  const save = async (value: JourneyOutcome<T>, ttl?: number) => {
+    if (await lookup) return
+    await (ttl === undefined ? kvRepository.set(kvKey, value) : kvRepository.set(kvKey, value, ttl))
   }
 
   const stationRepository = new StationRepository(c.env.DB)
   let degraded = false
 
-  try {
+  const buildResult = async (): Promise<JourneyOutcome<T> | 'UNKNOWN_STATION'> => {
     const endpoints = await timing.measure('endpoints', () => stationRepository.getByIds([fromId, toId]))
-    if (endpoints.length < 2) {
-      return c.json(NotFound('UNKNOWN_STATION', 'One or both stations do not exist.'), 404)
-    }
+    if (endpoints.length < 2) return 'UNKNOWN_STATION'
 
     /** Cached per isolate. */
     const router = await timing.measure('graph', () => getRouter(c.env.DB))
 
-    const result = await build({
+    return build({
       router,
       timing,
       context,
@@ -150,14 +173,42 @@ export async function handleJourneyRequest<T>(
         return NO_EXITS
       })
     })
+  }
 
+  try {
+    const answer = await cachedOrBuilt(lookup, buildResult, work => c.executionCtx.waitUntil(work))
+    if ('cached' in answer) {
+      const { cached } = answer
+      // A fast hit shows only `kv`.
+      c.header('Server-Timing', timing.header())
+      // Replay a cached CLOSED as CLOSED, never as Ok.
+      if (isClosed(cached)) {
+        return c.json(
+          {
+            status: 404,
+            error: {
+              code: 'CLOSED',
+              message: 'No service on this route at that time.',
+              nextServiceAt: cached.nextServiceAt
+            }
+          },
+          404
+        )
+      }
+      // Time on the way out. See `retime`.
+      return c.json(Ok(render(retime ? await retime(cached, c) : cached, c)), 200)
+    }
+    const result = answer.built
+    if (result === 'UNKNOWN_STATION') {
+      return c.json(NotFound('UNKNOWN_STATION', 'One or both stations do not exist.'), 404)
+    }
     if (result === null) {
       return c.json(NotFound('NO_ROUTE', 'No route between these stations.'), 404)
     }
 
     // Still a 404, with its own code. Cache briefly, since a line may open inside the slot.
     if (isClosed(result)) {
-      c.executionCtx.waitUntil(kvRepository.set(kvKey, result, CLOSED_CACHE_TTL_S))
+      c.executionCtx.waitUntil(save(result, CLOSED_CACHE_TTL_S))
       c.header('Server-Timing', timing.header())
       return c.json(
         {
@@ -173,7 +224,7 @@ export async function handleJourneyRequest<T>(
     }
 
     // Cache the untimed body.
-    c.executionCtx.waitUntil(degraded ? kvRepository.set(kvKey, result, DEGRADED_CACHE_TTL_S) : kvRepository.set(kvKey, result))
+    c.executionCtx.waitUntil(save(result, degraded ? DEGRADED_CACHE_TTL_S : undefined))
 
     c.header('Server-Timing', timing.header())
     return c.json(Ok(render(retime ? await retime(result, c) : result, c)), 200)
