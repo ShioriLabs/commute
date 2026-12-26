@@ -207,9 +207,8 @@ when am I on board?" with `t + wait budget`, and the ride from the observed
 runtimes. That is `estimateTjLeg` with the arrive-by budget above. Nothing is
 written to `schedules`.
 
-The one place a real phase might exist is the first dispatch from a terminus
-(`tj-observed-timings.md`: weekday firsts at 05:01-05:03). Only worth modelling
-if ward shows it is consistent day to day.
+Measured 2026-12-26, see "Pseudo-timetable test" below: the phase is real at night
+and on some first buses, and still doesn't help arrive-by.
 - Rail legs inside a TJ route stay exact. A TJ → rail route is the interesting
   case: the TJ estimate decides which train is plausibly catchable, and the train
   is a fact. Lead with "naik kereta HH.MM dari X", and give the TJ part as
@@ -331,6 +330,57 @@ cache keeps aggregates, not per-trip passings), ~2 min for 15 days. The replay,
 hole filling and the decided budget are pure, tested helpers in
 `observedHeadways/lateness.ts`. Needs `zstd` on PATH, like every
 observedHeadways reader.
+
+## Pseudo-timetable test (2026-12-26)
+
+Could ward's raw logs, or GTFS, give TJ a usable timetable? **Not for arrive-by.**
+Ward's 11 weekdays, departures near the start of each line and mid-route, collector
+gaps excluded. One-off scripts, not in the repo.
+
+**Do buses leave at the same time every day?** Distance from each bus to the nearest
+one on another day, against the same distance after a random shift. A ratio of 1 is
+chance.
+
+| Near the start, gap between buses | Ratio | Within 2 min | By chance |
+|---|---|---|---|
+| under 10 min | 0.91 | 69% | 63% |
+| 10-15 min | 0.79 | 48% | 28% |
+| 15-20 min | 0.63 | 49% | 15% |
+| 20-30 min | 0.54 | 50% | 9% |
+| 30+ min | 0.62 | 42% | 6% |
+
+- By hour: 08:00 to 20:00 is chance (0.93 to 1.02). 22:00 to 05:00 repeats
+  (0.56 to 0.70), and so does 05:00 (0.78).
+- First bus of the day: 25 of 52 line-directions are within 3 min of their median
+  on at least 3 of 4 days.
+
+**Does following it help?** Slots built from the other days (a bus within 3 min on
+70% of them), then a rider 3 min early on the day left out. Wait in minutes, near the
+start:
+
+| | Slot p50 | Slot p90 | Random p50 | Random p90 |
+|---|---|---|---|---|
+| 00-05, 20-30 min apart | 3.3 | 22.6 | 12.4 | 25.1 |
+| 00-05, 30+ min apart | 3.3 | 32.6 | 17.8 | 36.3 |
+| 22-24, 20-30 min apart | 3.5 | 24.9 | 7.3 | 18.6 |
+
+The typical night is much better, the bad one is not: miss the slot and the wait is
+a full gap. A deadline is set by the bad night, so the budget stays. Slots also
+explain only 38% of sparse buses at 00-05, 45% at 22-24 and 20% at 05-22.
+
+**GTFS** (the 6 Sept feed, `start + k * headway`) is chance everywhere, ratio 1.03
+to 1.15. It has no departures: 752 of 753 rows are `exact_times=0`, the other is
+JAK.20. Following it on a sparse night waits 16.3 min at p50 and 46.7 at p90, the
+same as turning up at random. Its daytime frequencies are good (real gap / GTFS 0.96
+under 15 min), but many 24-hour lines carry one headway all day: on sparse stretches
+at 00-05 it implies a bus every 6 min where the real gap is 28.
+
+**What it could be used for:** a soft hint for night buses on the halte page
+("biasanya lewat sekitar 01.10"), from ward, only for times that repeat. Not built.
+
+**Caveats:** two weeks, ending 2026-10-13. Buses the tracker lost count as missed, so
+p90 is somewhat pessimistic. The current topology was used on the older logs, and 9
+of 58 line-directions had no GTFS match.
 
 ## Search time
 
