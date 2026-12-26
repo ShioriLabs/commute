@@ -10,13 +10,9 @@ const edge = (lineCode: string, from: string, to: string, distance = 1000) => ([
 
 const at = (h: number, m = 0) => h * 3600 + m * 60
 
-/*
- * A miniature of the documented 3am case.
- *
- * DAY is a direct two-stop corridor that shuts at 22:00 (the 13E/9C shape).
- * NIGHT is a longer way round that runs around the clock (Koridor 1 AMARI).
- * By day the direct line wins on every criterion; at 03:00 it is closed, so
- * the valid route is the long way.
+/**
+ * DAY is direct and shuts at 22:00. NIGHT is longer and never shuts (Koridor 1 AMARI), so it must
+ * win at 03:00.
  */
 const edges = [
   ...edge('DAY', 'TJ-A', 'TJ-B', 1000),
@@ -46,10 +42,7 @@ describe('plan with service hours', () => {
     expect(linesOf(best!)).toEqual(['DAY'])
   })
 
-  /*
-   * The bug this whole feature exists to fix: at 03:00 the direct corridor is
-   * shut, so a time-blind search hands the rider a bus that is not running.
-   */
+  // Never offer a bus that isn't running.
   it('falls back to the all-night corridor at 3am', () => {
     const journeys = plan(graph, 'TJ-A', 'TJ-Z', {
       departureS: at(3),
@@ -67,10 +60,7 @@ describe('plan with service hours', () => {
     expect(justAfter.some(j => linesOf(j).includes('DAY'))).toBe(true)
   })
 
-  /*
-   * Absent inputs must behave identically to before service hours existed,
-   * keeping the change additive so the pre-existing plan suite stays valid.
-   */
+  // Without service hours, nothing changes.
   describe('backwards compatibility', () => {
     it('ignores service hours when no departure time is given', () => {
       const [best] = plan(graph, 'TJ-A', 'TJ-Z', { serviceHours })
@@ -85,16 +75,13 @@ describe('plan with service hours', () => {
     it('leaves a line with no window of its own always open', () => {
       const partial = new Map<string, ServiceWindow>([['DAY', DAYTIME]])
       const [best] = plan(graph, 'TJ-A', 'TJ-Z', { departureS: at(3), serviceHours: partial })
-      // NIGHT is absent from the map, so it stays boardable.
+      // NIGHT has no window, so it stays open.
       expect(linesOf(best!)).toEqual(['NIGHT'])
     })
   })
 
-  /*
-   * A window wrapping midnight is the normal shape for rail. Getting the
-   * comparison wrong does not throw; it closes the line at every hour, so we
-   * assert both sides of midnight and the dead zone.
-   */
+  // Normal for rail. A wrong comparison closes the line all day without an error, so check both
+  // sides of midnight.
   describe('a corridor running past midnight', () => {
     const overnight = new Map<string, ServiceWindow>([
       ['DAY', [at(3, 50), at(1, 7)]],
@@ -116,11 +103,7 @@ describe('plan with service hours', () => {
     })
   })
 
-  /*
-   * Boarding is filtered; staying aboard is not. A rider already on a line does
-   * not re-board it at every stop, so a closing line must not sever a ride that
-   * legitimately started while it was open.
-   */
+  // Never cut a ride that started while the line was open.
   it('does not filter the stops a boarded line merely passes through', () => {
     const throughLine = [
       ...edge('THROUGH', 'TJ-A', 'TJ-B'),
@@ -132,7 +115,7 @@ describe('plan with service hours', () => {
       serviceHours: new Map([['THROUGH', DAYTIME]])
     })
     expect(best).toBeDefined()
-    // One boarding at A, riding through B and C without re-boarding.
+    // Boards once at A and rides through B and C.
     expect(best!.criteria.boardings).toBe(1)
     expect(best!.legs).toHaveLength(1)
   })

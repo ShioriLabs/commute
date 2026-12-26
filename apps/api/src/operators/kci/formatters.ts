@@ -1,7 +1,7 @@
 import { Line } from 'models/line'
 import { APT_CGK_LINE, BOGOR_LINE, CIKARANG_LINE, LINES, RANGKASBITUNG_LINE, TANGERANG_LINE, TANJUNG_PRIOK_LINE } from './lines'
 
-// List of stations that has no-space names, i.e Klender Baru is written as KLENDERBARU on the API
+/** Station names the API writes without spaces. */
 const WELL_KNOWN_STATION_NAMES: Record<string, string> = {
   'KLDB': 'Klender Baru',
   'GST': 'Gang Sentiong',
@@ -13,7 +13,7 @@ const WELL_KNOWN_STATION_NAMES: Record<string, string> = {
   'KPB': 'Kampung Bandan',
   'PRP': 'Parung Panjang',
   'SUDB': 'BNI City',
-  // For schedules station, since they don't have codes
+  // Schedule names, which come without codes
   'BANDARASOEKARNOHATTA': 'Bandara Soekarno-Hatta',
   'KAMPUNGBANDAN': 'Kampung Bandan',
   'PARUNGPANJANG': 'Parung Panjang',
@@ -27,41 +27,16 @@ const WELL_KNOWN_STATION_NAMES: Record<string, string> = {
   'CIKARANG VIA MRI': 'Cikarang'
 }
 
-/*
- * Station codes KCI renamed upstream, as `our code -> the feed's code`.
- *
- * The feed stopped serving TTI and GGL in September 2026 and now answers to THI
- * and GRG for the same two stations. Our ids stay put: `KCI-TTI` and `KCI-GGL`
- * are referenced by edges, transfers, topology, headways, station numbering and
- * the data-platform network dump, so renaming them costs eight source files and
- * a data migration to gain nothing a two-line lookup does not.
- *
- * Only the FETCH code changes. Everything written to the database keeps our
- * code, which is why `syncTimetable` maps on the way out and never on the way
- * back in.
- *
- * Why this must exist at all: `syncTimetable` is reached through a route that
- * first checks the station exists locally, so neither name works without it —
- * our code is no longer served upstream, and the feed's code is not a station we
- * hold. Both stations silently stopped refreshing, which is how line Tangerang
- * ended up with a board old enough to still split each train across two
- * tripNumbers and fail trip generation entirely.
- *
- * If KCI renames more stations, add them here. A rename is invisible in the
- * data: `syncStations` writes `sta_id` verbatim, so a renamed station arrives as
- * a NEW row while the old one keeps its schedules and quietly goes stale.
+/**
+ * Our code to the feed's, for stations KCI renamed. Keep our codes in the database and map only
+ * when fetching. Add new renames here; missed ones go stale silently.
  */
 const FEED_STATION_CODES: Record<string, string> = {
   TTI: 'THI', // Tanah Tinggi
   GGL: 'GRG' // Grogol
 }
 
-/**
- * The code to ask the KCI feed for, given one of our station codes.
- *
- * Identity for every station KCI has not renamed, so callers can map
- * unconditionally.
- */
+/** The feed's code for one of ours. */
 export function toFeedStationCode(stationCode: string): string {
   return FEED_STATION_CODES[stationCode] ?? stationCode
 }
@@ -70,15 +45,12 @@ const OUR_STATION_CODES: Record<string, string> = Object.fromEntries(
   Object.entries(FEED_STATION_CODES).map(([ours, feed]) => [feed, ours])
 )
 
-/**
- * Our station code, given the one the KCI feed uses. The inverse of
- * toFeedStationCode, for input keyed by the feed (a browser dump of the API).
- */
+/** Our code for one of the feed's. */
 export function fromFeedStationCode(feedStationCode: string): string {
   return OUR_STATION_CODES[feedStationCode] ?? feedStationCode
 }
 
-// For mapping API line names to our line codes
+/** API line names to our lines. */
 const WELL_KNOWN_LINE_KEY: Record<string, Line> = {
   'COMMUTER LINE CIKARANG': CIKARANG_LINE,
   'COMMUTER LINE BOGOR': BOGOR_LINE,
@@ -92,9 +64,7 @@ export function tryGetFormattedName(code: string, stationName: string) {
   const wellKnownName = WELL_KNOWN_STATION_NAMES[code]
   if (wellKnownName) return wellKnownName
 
-  // Return station name with capitalized each word name. Split on runs of
-  // whitespace and drop empty tokens so leading/trailing/double spaces don't
-  // leak literal "undefined" fragments.
+  // Capitalize each word. Drop empty tokens, or stray spaces become "undefined".
   return stationName.split(/\s+/g)
     .filter(word => word.length > 0)
     .map(word => word === 'UNIV.' ? 'Universitas' : `${word[0]}${word.toLowerCase().substring(1)}`)

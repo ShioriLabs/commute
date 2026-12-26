@@ -1,5 +1,6 @@
 import BackTitlePage from '~/components/back-title-page'
 import PageMain from '../../../components/page-main'
+import { usePageClose } from '~/hooks/page-close'
 /* eslint-disable @stylistic/jsx-one-expression-per-line */
 
 export function meta() {
@@ -9,13 +10,14 @@ export function meta() {
 }
 
 export default function PrivacyPolicySettingsPage() {
+  const handleBack = usePageClose('/settings/legal')
   return (
     <PageMain className="overflow-x-clip">
       <article className="bg-ground w-full min-h-screen pb-8">
-        <BackTitlePage title="Kebijakan Privasi" onBack={() => history.back()}>
+        <BackTitlePage title="Kebijakan Privasi" onBack={handleBack}>
           <div className="mt-8 px-8 text-sm max-w-3xl mx-auto">
             <p className="text-sm font-semibold">
-              Efektif Sejak 10 Oktober 2026
+              Efektif Sejak 25 Desember 2026
             </p>
             <br />
             <br />
@@ -33,6 +35,11 @@ export default function PrivacyPolicySettingsPage() {
               <li><b>Laporan galat.</b> Saat aplikasi Android berhenti mendadak atau tidak merespons, laporan galat dikirim ke <b>Sentry</b>. Laporan ini berisi rincian teknis galat, versi aplikasi, model perangkat, versi sistem operasi, kondisi perangkat (seperti memori, penyimpanan, dan baterai), bahasa dan zona waktu, serta negara asal berdasarkan koneksi, tanpa ID pengguna maupun ID perangkat.</li>
             </ul><br />
             <p>Cloudflare dan Sentry (selanjutnya "Mitra Kami") mengolah data tersebut atas nama Kami.</p>
+            <br />
+            <p>
+              Jika Anda memilih <b>Laporkan masalah</b>, Aplikasi membuka formulir dari <b>Tally</b>. Formulir tersebut menerima tautan halaman yang Anda laporkan, termasuk stasiun asal dan tujuan jika Anda melaporkan sebuah rute.
+              Isi laporan dan kontak (opsional) hanya Kami terima jika Anda mengirimkan formulirnya, dan hanya digunakan untuk menindaklanjuti laporan Anda.
+            </p>
             <br />
             <h2 className="font-bold text-base">2. Lokasi</h2>
             <p>Aplikasi Android meminta izin lokasi hanya saat Anda memakai fitur yang membutuhkannya. Lokasi Anda diolah di perangkat Anda sendiri dan tidak pernah dikirim ke server Kami.</p>
@@ -57,11 +64,12 @@ export default function PrivacyPolicySettingsPage() {
             <br />
             <h2 className="font-bold text-base">4. Penyimpanan dan Keamanan</h2>
             <p>
-              Semua data dikirim melalui koneksi terenkripsi (HTTPS). Data analitik dan catatan server disimpan oleh Cloudflare dan tunduk pada <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" className="text-blue-700 font-semibold">Kebijakan Privasi Cloudflare</a>; catatan server hanya disimpan selama beberapa hari. Laporan galat disimpan oleh Sentry dan tunduk pada <a href="https://sentry.io/privacy/" target="_blank" className="text-blue-700 font-semibold">Kebijakan Privasi Sentry</a>, dan terhapus otomatis paling lama 90 hari. Selain itu, Kami tidak menyimpan data pengguna di server Kami.
+              Semua data dikirim melalui koneksi terenkripsi (HTTPS). Data analitik dan catatan server disimpan oleh Cloudflare dan tunduk pada <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" className="text-blue-700 font-semibold">Kebijakan Privasi Cloudflare</a>; catatan server hanya disimpan selama beberapa hari. Laporan galat disimpan oleh Sentry dan tunduk pada <a href="https://sentry.io/privacy/" target="_blank" className="text-blue-700 font-semibold">Kebijakan Privasi Sentry</a>, dan terhapus otomatis paling lama 90 hari. Laporan yang Anda kirim lewat formulir disimpan oleh Tally dan tunduk pada <a href="https://tally.so/help/privacy-policy" target="_blank" className="text-blue-700 font-semibold">Kebijakan Privasi Tally</a>. Selain itu, Kami tidak menyimpan data pengguna di server Kami.
             </p><br />
             <h2 className="font-bold text-base">5. Hak Pengguna</h2>
             <p>
               Karena Aplikasi tidak memakai akun dan data di atas tidak dapat dikaitkan dengan identitas Anda, Kami tidak dapat menemukan, mengubah, atau menghapus data milik orang tertentu atas permintaan. Data tersebut terhapus otomatis sesuai masa simpan di atas.<br />
+              Pengecualiannya adalah laporan yang Anda kirim lewat formulir. Anda dapat meminta Kami menghapusnya melalui kontak di bawah.<br />
               Data yang tersimpan di perangkat Anda, seperti stasiun dan rute yang disimpan serta catatan perjalanan, dapat Anda hapus kapan saja dengan menghapus data Aplikasi atau mencopot Aplikasi.
             </p><br />
             <h2 className="font-bold text-base">6. Perubahan Kebijakan</h2>

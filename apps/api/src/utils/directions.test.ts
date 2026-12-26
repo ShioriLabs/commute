@@ -9,8 +9,7 @@ import {
   resolveBoundForCode
 } from 'utils/directions'
 
-// Real TOPOLOGY pins the tests to the actual network; expected values come
-// from direction-grouping-simulation.md at the repo root.
+/** Use the real TOPOLOGY. Expected values are in direction-grouping-simulation.md. */
 const DISPLAY: Record<string, string> = {
   CKR: 'Cikarang', TLM: 'Metland Telagamurni', CIT: 'Cibitung', TB: 'Tambun',
   BKST: 'Bekasi Timur', BKS: 'Bekasi', KRI: 'Kranji', CUK: 'Cakung',
@@ -35,7 +34,7 @@ const nameIndex = buildStationNameIndex(
 const membership = buildLineMembershipCount('KCI')
 
 let scheduleId = 0
-// '9' matches no LOOP_TRIP_ROTATIONS rule, so fixtures walk the shortest path.
+/** '9' matches no LOOP_TRIP_ROTATIONS rule, so trips take the shortest path. */
 function schedules(count: number, tripPrefix = '9'): Schedule[] {
   return Array.from({ length: count }, (_, i) => ({
     id: `sched-${scheduleId++}`,
@@ -85,7 +84,7 @@ describe('groupDirections', () => {
     })
 
     expect(groups).toHaveLength(3)
-    // Busiest first: eastbound 160, via-Manggarai 117, via-Pasar Senen 43.
+    // Busiest first: 160, 117, 43.
     expect(groups[0]).toMatchObject({ key: 'KRI:', label: ['Bekasi', 'Cikarang'], nextHopCode: 'KRI' })
     expect(groups[1]).toMatchObject({ key: 'KLDB:MRI', label: ['Manggarai', 'BNI City', 'Kampung Bandan'] })
     expect(groups[2]).toMatchObject({ key: 'KLDB:PSE', label: ['Kramat', 'Pasar Senen', 'Kampung Bandan'] })
@@ -102,7 +101,7 @@ describe('groupDirections', () => {
       ]
     })
     expect(groups).toHaveLength(1)
-    // Farthest-first destinations.
+    // Farthest first.
     expect(groups[0]!.destinations.map(d => d.boundFor)).toEqual(['Kampung Bandan', 'Angke', 'Manggarai'])
   })
 
@@ -177,8 +176,7 @@ describe('groupDirections', () => {
       ]
     })
     const west = groups.find(g => g.nextHopCode === 'AK')!
-    // Angke (71x) does not own the spine; Kampung Bandan (59x) is farther and
-    // qualifies. The 3-train Jakarta Kota diversion joins but never labels.
+    // Kampung Bandan is farther than Angke. Three trains to Jakarta Kota join, but never label.
     expect(west.label).toEqual(['Angke', 'Kampung Bandan'])
     expect(west.destinations.map(d => d.boundFor)).toContain('Jakartakota')
   })
@@ -197,8 +195,7 @@ describe('groupDirections', () => {
   })
 
   it('walks the full spine to the airport terminus', () => {
-    // BST is a real A08 stop, so this is an ordinary in-topology walk: the label
-    // names every station out to the terminus, not a proxied stand-in.
+    // BST is a real stop, so name the stations out to it.
     const groups = group({
       lineCode: 'A',
       stationCode: 'DU',
@@ -276,7 +273,7 @@ describe('loop trips walk the way they run', () => {
       entries: [trips('Bekasi', ['6002', '5506', '5038'])]
     })
     const byHop = Object.fromEntries(groups.map(g => [g.nextHopCode, g.destinations.flatMap(d => d.schedules.map(s => s.tripNumber))]))
-    // 60 runs on toward Angke; 55 toward Rajawali; Half Racket evens go back toward Angke.
+    // 60 goes on to Angke, 55 to Rajawali, Half Racket evens back to Angke.
     expect(byHop).toEqual({ AK: ['6002', '5038'], RJW: ['5506'] })
     expect(groups.find(g => g.nextHopCode === 'AK')!.destinations).toHaveLength(1)
   })

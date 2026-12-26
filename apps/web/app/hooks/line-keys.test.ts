@@ -11,13 +11,7 @@ describe('codeOfLineKey', () => {
     expect(codeOfLineKey('C')).toBe('C')
   })
 
-  /*
-   * A leg can reach the renderer with no line key. SWR persists fare responses
-   * to IndexedDB, so a body cached under an older response shape outlives the
-   * deploy that changed it. Throwing here took down the entire result view over
-   * one unlabelled roundel — "Cannot read properties of undefined (reading
-   * 'split')", observed 2026-08-03.
-   */
+  // An old cached body can lack the key. Never throw on it.
   it('degrades to an empty label instead of throwing on a missing key', () => {
     expect(codeOfLineKey(undefined)).toBe('')
     expect(codeOfLineKey(null)).toBe('')

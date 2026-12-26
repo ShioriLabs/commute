@@ -3,7 +3,7 @@ import { buildTripIndex, nextTrip, type TripPattern } from './trips'
 
 const at = (h: number, m = 0) => h * 3600 + m * 60
 
-/** WD|SAT|SUN, matching the mask apps/api passes. The engine never reads the bits. */
+/** WD|SAT|SUN, the same mask apps/api passes. */
 const WD = 0b100
 const SAT = 0b010
 const ALL_DAYS = 0b111
@@ -56,15 +56,12 @@ describe('buildTripIndex', () => {
     ])
 
     expect(index.byLine.get('M')).toHaveLength(2)
-    // The short-turn does not serve BLA, so a scan from there must not see it.
+    // The short-turn doesn't serve BLA.
     expect(index.byStop.get('MRTJ-BLA')).toHaveLength(1)
     expect(index.byStop.get('MRTJ-FTM')).toHaveLength(2)
   })
 
-  /*
-   * Drop malformed generated input instead of throwing so one bad pattern
-   * cannot take the graph down at isolate start.
-   */
+  // Drop bad input, never throw, or one bad pattern stops the API from starting.
   describe('rejecting input it cannot scan', () => {
     it('drops a pattern with fewer than two stops', () => {
       const index = buildTripIndex([pattern({
@@ -124,7 +121,7 @@ describe('nextTrip', () => {
   })
 
   it('answers for a stop partway along the pattern', () => {
-    // 06:10 at FTM is still catchable; 06:11 is not, so the next is b.
+    // 06:10 at FTM can be caught, 06:11 can't, so the next is b.
     expect(nextTrip(indexed, 1, at(6, 10), ALL_DAYS)?.id).toBe('a')
     expect(nextTrip(indexed, 1, at(6, 11), ALL_DAYS)?.id).toBe('b')
   })
@@ -155,11 +152,7 @@ describe('nextTrip', () => {
     })
   })
 
-  /*
-   * The case the >DAY_S convention exists for. A trip leaving 23:48 and arriving
-   * 00:23 is stored as 85680 -> 87780, never 85680 -> 1380, or the arrival sorts
-   * before the departure it follows and the journey reads backwards.
-   */
+  // 23:48 to 00:23 is stored as 85680 to 87780, never 1380, or it arrives before it leaves.
   describe('a trip crossing midnight', () => {
     const overnight = buildTripIndex([pattern({
       lineCode: 'B',

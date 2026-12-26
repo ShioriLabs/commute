@@ -5,7 +5,7 @@ import { OPERATORS } from '@commute/constants'
 import type { OtwJourney } from '@commute/schemas'
 import { getForegroundColor, getTintFromColor } from 'utils/colors'
 import { lineStroke } from 'utils/oklch'
-import { formatClock, formatDuration, formatEstimate, formatKm, formatRupiah } from 'utils/format'
+import { formatClock, formatDuration, formatEstimate, formatKm, formatFare, formatRupiah } from 'utils/format'
 import { boardsAtOf } from 'utils/journey-key'
 import { formatPlatformCode, joinLabels, shortStationName } from 'utils/labels'
 import ExitBadge from '~/components/exit-badge'
@@ -17,7 +17,7 @@ import { useLines } from '~/hooks/use-lines'
 import { ConnectionNote, optionNote } from './departure-picker'
 import CarPositionHint from './car-position-hint'
 import { RideChain, useLegLines } from './journey-chain'
-import { estimatedDurationOf, walkLength, walkOnlyLength } from './journeys'
+import { estimatedDurationOf, hasLeft, walkLength, walkOnlyLength } from './journeys'
 import { changeBetween, leaveInLabel, tileLead, type TimedLeg } from './leg-departures'
 import { endsOf, rowsOf, type BoardStep, type ChangeItem, type GateStep, type Ride, type TimelineRow } from './steps'
 
@@ -27,7 +27,7 @@ export const CHANGE_HINT_COPY: Record<NonNullable<BoardStep['hint']>, string> = 
 }
 
 const CARD = 'rounded-xl border-2 border-stone-200/40 bg-stone-100/80'
-// The trip's rail, centred on the cards' 16px padding line.
+/** The rail sits on the cards' padding line. */
 const RAIL_PX = 8
 const RAIL_INSET_PX = 16 - RAIL_PX / 2
 const RAIL_CENTRE_PX = RAIL_INSET_PX + RAIL_PX / 2
@@ -38,11 +38,7 @@ const DOTS = {
 }
 const isTj = (leg: Ride) => leg.operator === OPERATORS.TJ.code
 
-/*
- * A leg's lines with the one being ridden first. On a shared trunk (Bekasi /
- * Cibubur) the picked train sets `leg.line` (retimeJourney), so the card, rail
- * and roundels take the colour of the train the rider is actually boarding.
- */
+/** The ridden line first, so colours follow the picked train. */
 function useRiddenLines() {
   const legLines = useLegLines()
   return (leg: Ride) => {
@@ -51,8 +47,7 @@ function useRiddenLines() {
   }
 }
 
-// Rides grow by their time (published, else the TJ estimate); walks are a fixed
-// three dots, so the bar never implies how long a walk takes.
+/** Rides grow with their time. Walks are always three dots. */
 function ProportionBar({ journey }: { journey: OtwJourney }) {
   const legLines = useRiddenLines()
   return (
@@ -78,7 +73,7 @@ function ProportionBar({ journey }: { journey: OtwJourney }) {
   )
 }
 
-/** The detail page's head: the row it was opened from, continued. */
+/** The head of the detail page. */
 export function JourneySummary({ journey }: { journey: OtwJourney }) {
   const now = useClock()
   const boardsAt = boardsAtOf(journey)
@@ -89,25 +84,29 @@ export function JourneySummary({ journey }: { journey: OtwJourney }) {
     <div data-unroll className={clsx(CARD, 'mt-2 px-4 py-3')}>
       <div className="flex items-center gap-3">
         <RideChain journey={journey} />
-        <span className="ml-auto text-sm font-bold text-brand">{journey.totalFare !== null ? formatRupiah(journey.totalFare) : null}</span>
-        <span className="figure text-2xl font-bold tracking-tight">{duration ?? onFoot ?? '—'}</span>
+        <span className="ml-auto text-sm font-bold text-brand">{journey.totalFare !== null ? formatFare(journey.totalFare) : null}</span>
+        <span className="shrink-0 whitespace-nowrap figure text-2xl font-bold tracking-tight">{duration ?? onFoot ?? '—'}</span>
       </div>
       <div className="mt-2 flex items-baseline justify-between gap-2 text-sm font-semibold">
         <span className={clsx(leaveIn && 'text-emerald-700')}>
-          {leaveIn ?? (boardsAt ? `Berangkat ${formatClock(boardsAt)}` : onFoot ? 'Jalan kaki aja' : 'Bus tanpa jadwal')}
+          {leaveIn ?? (boardsAt
+            ? `Berangkat ${formatClock(boardsAt)}`
+            : journey.leaveBy
+              ? `${hasLeft(journey.leaveBy, now) ? 'Harusnya berangkat' : 'Berangkat'} sekitar ${formatClock(journey.leaveBy)}`
+              : onFoot ? 'Jalan kaki aja' : 'Bus tanpa jadwal')}
         </span>
         {journey.arrivalAt ? <span className="text-slate-900">{`Tiba ${formatClock(journey.arrivalAt)}`}</span> : null}
       </div>
+      {/* The duration alone would not reach the deadline. */}
+      {!boardsAt && journey.leaveBy && duration
+        ? <p className="mt-0.5 text-sm font-semibold text-slate-600">Sisa waktunya buat jaga-jaga</p>
+        : null}
       <div className="mt-3"><ProportionBar journey={journey} /></div>
     </div>
   )
 }
 
-/*
- * The trains this leg can be ridden on, as tiles that sit on the card's top
- * edge. They are the picker: tapping one re-times the legs after it. The
- * chosen train is the line's colour; the rest its pale tint.
- */
+/** The trains for this leg, on the card's top edge. Tapping one moves the later legs. */
 function DepartureTiles({ leg, timed, color, onPick }: {
   leg: Ride
   timed: TimedLeg | undefined
@@ -125,10 +124,10 @@ function DepartureTiles({ leg, timed, color, onPick }: {
       </div>
     )
   }
-  // Each train in its own line's colour: on a shared trunk the tiles mix Bekasi and Cibubur.
+  /** Trunks mix lines, so colour each train by its own. */
   const colorOf = (key: string) => lookupLine(key)?.colorCode ?? color
   const elsewhereOf = (headsign: string | undefined) => (headsign && headsign !== leg.headsign ? headsign : null)
-  // One tile naming another destination reserves that line on all, so the row keeps one height.
+  /** Reserve the line on every tile, so the row keeps its height. */
   const anyElsewhere = timed.options.some(option => elsewhereOf(option.departure.headsign))
   return (
     <ul className="relative z-10 -mb-5 -mx-4 px-4 scroll-px-4 flex items-stretch gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Pilih kereta">
@@ -185,18 +184,18 @@ function DepartureTiles({ leg, timed, color, onPick }: {
 function RideCard({ leg, next, exit, stays, ends, timed, onPick }: {
   leg: Ride
   next: Ride | null
-  /** Leaving the station it ends at: still inside it, so still on this card. */
+  /** Leaving the station it ends at. */
   exit: ChangeLine | null
-  /** The next train leaves from this same station. */
+  /** The next train leaves from this station. */
   stays: boolean
-  /** The trip is over where this ride is. */
+  /** The trip ends here. */
   ends: boolean
   timed: TimedLeg | undefined
   onPick: (tripId: string) => void
 }) {
   const [expanded, setExpanded] = useState(false)
   const legLines = useRiddenLines()(leg)
-  // A picked train settles which line of a shared trunk this is; untimed legs still list them all.
+  /** The picked train settles the line; untimed legs list them all. */
   const picked = legLines.filter(line => line.key === timed?.chosen.line)
   const lines = picked.length ? picked : legLines
   const color = lines[0]?.color ?? LINE_COLOR_FALLBACK
@@ -208,8 +207,7 @@ function RideCard({ leg, next, exit, stays, ends, timed, onPick }: {
     ...(leg.board.at === undefined && leg.durationS !== undefined ? [formatEstimate(leg.durationS)] : [])
   ].join(' · ')
 
-  // Rows start at the card's edge, so `left: RAIL_CENTRE_PX` is the rail's middle.
-  // Level with a row's first line, however far its name wraps.
+  // Level with a row's first line, however it wraps.
   const node = 'absolute z-[2] top-[0.5lh] -translate-x-1/2 -translate-y-1/2'
   const nodeAt = { left: RAIL_CENTRE_PX }
   const tint = getTintFromColor(color, 0.16)
@@ -219,23 +217,24 @@ function RideCard({ leg, next, exit, stays, ends, timed, onPick }: {
     <div className="flex flex-col">
       <DepartureTiles leg={leg} timed={timed} color={color} onPick={onPick} />
       <div className="relative rounded-xl pt-7" style={{ background: tint }}>
-        <div className="relative pl-11 pr-4 pb-3">
-          {/* The line's roundel(s), on the band like the first node of the rail. */}
+        {/* Tall enough for the stacked roundels, 24px each with a 4px gap. */}
+        <div className="relative pl-11 pr-4 pb-3" style={{ minHeight: lines.length * 28 + 8 }}>
+          {/* The roundels, as the rail's first node. */}
           <span className="absolute z-10 top-0 flex flex-col gap-1 -translate-x-1/2" style={nodeAt}>
             {lines.map(line => (
               <LineRoundel key={line.key} size="SM" operator={leg.operator} code={line.code} color={line.color as `#${string}`} />
             ))}
           </span>
-          {/* As tall as the roundel, so the line's name centres on it. */}
+          {/* As tall as the roundel. */}
           <p className="min-h-6 flex flex-wrap items-center gap-x-2 font-bold leading-tight">
-            {`Naik ${lines.map(line => line.name).join(' / ')}`}
-            {/* Missing this one means no leg tonight, not a later one. */}
+            {`Naik ${isTj(leg) ? `Koridor ${lines.map(line => line.code).join(' / ')}` : lines.map(line => line.name).join(' / ')}`}
+            {/* Miss it, and there is no train tonight. */}
             {leg.board.lastService ? <span className="text-xs font-bold text-amber-800 bg-amber-100 rounded-full px-2 py-0.5">Terakhir</span> : null}
           </p>
           {lines.length > 1
             ? <p className="text-sm text-slate-900">{isTj(leg) ? 'Naik salah satu bus' : 'Naik salah satu kereta'}</p>
             : null}
-          {/* The filled arrow stands in for "arah". */}
+          {/* The arrow means "arah". */}
           <p className="mt-0.5 flex items-start gap-1 text-sm font-semibold text-slate-900">
             <span className="h-lh flex items-center shrink-0"><ArrowCircleRightIcon weight="fill" aria-hidden className="w-4 h-4" style={{ color: lineStroke(color) }} /></span>
             <span className="sr-only">arah</span>
@@ -246,7 +245,7 @@ function RideCard({ leg, next, exit, stays, ends, timed, onPick }: {
           ))}
         </div>
 
-        {/* Board, ride, alight on the band: hollow where you get on, filled where you get off. */}
+        {/* Hollow where you get on, filled where you get off. */}
         <ol className="relative border-t-2 py-3 flex flex-col gap-2" style={{ borderColor: getTintFromColor(color, 0.3) }}>
           <li className="relative pl-11 pr-4 flex items-baseline gap-3">
             <span aria-hidden className={clsx(node, 'w-4 h-4 rounded-full bg-white border-4')} style={{ ...nodeAt, borderColor: lineStroke(color) }} />
@@ -277,17 +276,16 @@ function RideCard({ leg, next, exit, stays, ends, timed, onPick }: {
           {expanded
             ? intermediate.map((stop, index) => (
                 <li key={stop.id} className="relative pl-11 pr-4 flex items-baseline gap-3 text-sm text-slate-900">
-                  {/* A stop passed through: a dot on the band. */}
+                  {/* A stop on the way. */}
                   <span aria-hidden className={clsx(node, 'w-1.5 h-1.5 rounded-full bg-white')} style={nodeAt} />
                   <span className="flex-1 min-w-0">{stop.name}</span>
-                  {/* stopTimes is index-aligned with `stops`; intermediate starts one in. */}
+                  {/* stopTimes matches `stops`, so these start at one. */}
                   <span className="figure shrink-0 text-slate-900 tabular-nums">{leg.stopTimes?.[index + 1] ? formatClock(leg.stopTimes[index + 1]!) : ''}</span>
                 </li>
               ))
             : null}
           <li className="relative pl-11 pr-4 flex items-baseline gap-3">
-            {/* The line's colour stops at the node: what follows is painted over the rest of it.
-                Solid grey means still in the station; an exit's row is a gap-2 below. */}
+            {/* End the colour at the node. Solid grey: still in the station. */}
             {ends
               ? null
               : exit || stays
@@ -313,22 +311,19 @@ function RideCard({ leg, next, exit, stays, ends, timed, onPick }: {
   )
 }
 
-// One stretch of the trip's rail, the full height of its step so the stretches
-// meet: solid in a line's colour on a ride, solid grey changing inside a station,
-// dotted grey outside. Above card
-// backgrounds, under nodes and tiles.
+/** A stretch of rail: coloured on a ride, solid grey in a station, dotted outside. */
 function RailStretch({ color, dotted = false, end = false, top, bottom }: {
   color?: string
   dotted?: boolean
   end?: boolean
-  // Explicit extents, in px from the step's top / bottom edge (a negative top reaches into the step above).
+  /** In px from the step's edges. A negative top reaches into the step above. */
   top?: number
   bottom?: number
 }) {
   return (
     <span
       aria-hidden
-      // Only a ride's top is ever bare: its bottom runs into the next stretch or under a node.
+      // Only a ride's top is ever bare.
       className={clsx('absolute z-[1]', color && !end && 'rounded-t-full', top === undefined && 'top-0', bottom === undefined && (end ? 'h-6' : 'bottom-0'))}
       style={{
         ...(top !== undefined ? { top } : {}),
@@ -343,15 +338,14 @@ function RailStretch({ color, dotted = false, end = false, top, bottom }: {
   )
 }
 
-// The step cards' border-2: an absolute `left` inside them starts past it.
+/** Absolute `left` starts inside the card's border. */
 const CARD_BORDER_PX = 2
-// A ride step's alight row, up from the step's bottom: its pb-3 and the stop list's py-3.
+/** From the step's bottom to its alight row. */
 const ALIGHT_ROW_FROM_BOTTOM_PX = 12 + 12
-// The middle of a change's first mark: its list's py-2 and half a mark.
+/** To the middle of a change's first mark. */
 const FIRST_MARK_PX = 8 + 12
 
-// A step's mark on the rail: the walker, the ticket, the pin. `bordered`: inside a border-2 card.
-// `className` sets the top, level with the first line beside it.
+/** A mark on the rail. `bordered`: inside a card with a border. */
 function RailNode({ children, className, bordered = true }: { children: ReactNode, className: string, bordered?: boolean }) {
   return (
     <span
@@ -367,7 +361,7 @@ function RailNode({ children, className, bordered = true }: { children: ReactNod
   )
 }
 
-// The step's destination, as a ride names its direction: the filled arrow stands in for "ke".
+/** The step's destination; the arrow means "ke". */
 function Toward({ name }: { name: string }) {
   return (
     <p className="mt-0.5 flex items-start gap-1 text-sm font-semibold text-slate-900">
@@ -393,7 +387,7 @@ interface ChangeLine {
   detail?: ReactNode
 }
 
-/** One thing to do between two rides, in words. */
+/** One thing to do between rides. */
 function lineOf(item: ChangeItem, after: Ride | null): ChangeLine {
   switch (item.kind) {
     case 'GATE': {
@@ -459,7 +453,7 @@ function GapNote({ gap }: { gap: { gapS: number, tight: boolean } | null }) {
   )
 }
 
-/** Changing vehicles without leaving the station. */
+/** Changing without leaving the station. */
 function SpotChange({ row, after, gap }: { row: TimelineRow & { type: 'CHANGE' }, after: Ride, gap: { gapS: number, tight: boolean } | null }) {
   const { platform, hint } = after.board
   const walk = row.spot?.walk
@@ -481,15 +475,15 @@ function SpotChange({ row, after, gap }: { row: TimelineRow & { type: 'CHANGE' }
   )
 }
 
-/** A station's gate on the rail, white like the line roundels. */
+/** A gate on the rail. */
 function GateMark({ out }: { out: boolean }) {
   const Icon = out ? SignOutIcon : SignInIcon
   return <RailNode bordered={false} className="top-0 bg-white text-ink border-2 border-slate-400"><Icon weight="bold" className="w-3.5 h-3.5" /></RailNode>
 }
 
-/** Changing stations, in order: a mark for every gate and one for setting off on foot. */
+/** Changing stations: a mark per gate, and one for walking. */
 function ChangeList({ items, after, gap }: { items: ChangeItem[], after: Ride | null, gap: { gapS: number, tight: boolean } | null }) {
-  // The change's time belongs to its walk; a paid corridor has three, so the first.
+  /** Put the time on the walk, the first of them for a paid corridor. */
   const walkAt = Math.max(0, items.findIndex(item => item.kind === 'WALK'))
   const gates = items.map(item => (item.kind === 'GATE' ? item.step.type : item.kind === 'FEE' ? 'EXIT' : null))
   return (
@@ -500,8 +494,7 @@ function ChangeList({ items, after, gap }: { items: ChangeItem[], after: Ride | 
         const inside = gates.slice(0, index + 1).filter(Boolean).at(-1) === 'ENTER'
         return (
           <li key={line.key} className="relative pl-11 pr-4">
-            {/* Over the dots while inside a station: past this list's py-2 and the step's pb-3 to
-                the train, which also overlaps the next line's stretch so no seam shows. */}
+            {/* Cover the dots while inside a station, and overlap the next stretch. */}
             {inside
               ? <span aria-hidden className="absolute z-[1] top-3 -bottom-5 bg-slate-400" style={{ left: RAIL_INSET_PX, width: RAIL_PX }} />
               : null}
@@ -520,18 +513,14 @@ function ChangeList({ items, after, gap }: { items: ChangeItem[], after: Ride | 
   )
 }
 
-/** The way out of the station a ride ends at, which its own card shows. */
+/** The way out, shown in the ride's own card. */
 function exitAfter(ride: TimelineRow | undefined, change: TimelineRow | undefined): ChangeItem | null {
   if (ride?.type !== 'RIDE' || change?.type !== 'CHANGE' || change.spot) return null
   const first = change.items[0]
   return first?.kind === 'GATE' && first.step.type === 'EXIT' ? first : null
 }
 
-/*
- * The trip as steps on one rail: a card per ride (its trains on top), what to do
- * between rides, the destination last. Steps touch (spacing is padding inside
- * each) so their rail stretches join into one line.
- */
+/** The trip on one rail. Steps must touch, or the rail breaks; use padding, not gaps. */
 export function JourneyCards({ journey, timed, onPick }: {
   journey: OtwJourney
   timed: TimedLeg[]
@@ -552,7 +541,7 @@ export function JourneyCards({ journey, timed, onPick }: {
           const gap = before && after ? changeBetween(journey, timed, before.id, after.id) : null
           return (
             <li key={index} className="relative pb-3">
-              {/* Picks up where the previous ride's last row leaves the rail. */}
+              {/* From where the last ride left the rail. */}
               <RailStretch dotted={!row.spot} top={before ? -ALIGHT_ROW_FROM_BOTTOM_PX : FIRST_MARK_PX} />
               {row.spot && after
                 ? <SpotChange row={row} after={after} gap={gap} />
@@ -564,8 +553,7 @@ export function JourneyCards({ journey, timed, onPick }: {
         const exit = exitAfter(row, rows[index + 1])
         return (
           <li key={ride.id} className="relative pb-3">
-            {/* Down to the alight row, which ends it on its node; straight into the pin
-                when it is the last ride. */}
+            {/* Down to the alight row, or into the pin on the last ride. */}
             <RailStretch color={colorOf(ride)} bottom={index === rows.length - 1 ? undefined : ALIGHT_ROW_FROM_BOTTOM_PX} />
             <RideCard
               leg={ride}

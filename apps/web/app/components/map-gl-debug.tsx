@@ -3,24 +3,15 @@ import clsx from 'clsx'
 import type { Renderer } from '../lib/map-renderer'
 import type { RecoveryState } from '../lib/map-context-recovery'
 
-// Instrumentation for the map's GPU memory and context-loss handling.
-//
-// Gated behind the same 7-tap gesture that unlocks the map itself (see
-// isMapGlDebugEnabled in hooks/secret-features.ts) rather than a query param:
-// this only reproduces in the installed PWA, which runs without an address bar,
-// so `?debug=…` is unreachable exactly where it's needed. Context loss
-// otherwise takes half an hour of real memory pressure to trigger.
+/** Tools for GPU memory and context loss. Unlocked by 7 taps, since the installed app has no address bar. */
 export interface MapGlDebugApi {
-  // Force the context loss the recovery path exists for. This is the whole
-  // point of the hatch: WEBGL_lose_context reproduces in one call what
-  // otherwise needs a backgrounded phone under memory pressure.
+  /** Force a context loss, to test recovery. */
   lose(): void
   restore(): void
   isLost(): boolean
-  // Run the release-on-hide path without actually backgrounding the app.
+  /** Release tiles as if hidden. */
   releaseTiles(): void
-  // The rendered transform. The camera lives in refs, so this is the only
-  // scripted way to observe flights or map world→screen coordinates.
+  /** The camera, for scripts. */
   camera(): { tx: number, ty: number, scale: number }
   stats(): {
     kind: Renderer['kind'] | null
@@ -31,22 +22,17 @@ export interface MapGlDebugApi {
     recovery: RecoveryState
     attempts: number
     contextLost: boolean
-    // Tile loads queued, and decoded tiles waiting on an upload slot. Watch
-    // these through a pinch to tune the pacing: a queue that stays deep means
-    // the limits are too tight for the device.
+    /** Tiles waiting to load or upload. A deep queue means the limits are too tight. */
     queued: number
     ready: number
-    // Cumulative ms in texImage2D + generateMipmap.
+    /** Total ms in texImage2D and generateMipmap. */
     uploadMs: number
-    // 95th percentile of the last few seconds of rAF intervals, in ms. The
-    // number a paced upload is supposed to protect: the mean hides a single
-    // 200 ms stall, the p95 does not.
+    /** 95th percentile frame time in ms. The mean hides stalls. */
     frameP95: number
   }
 }
 
-// Publishes the API on `window` so it's reachable over chrome://inspect against
-// an installed PWA, where there's no other way in.
+/** Put the API on `window`, for chrome://inspect. */
 export function useMapGlDebugApi(enabled: boolean, api: MapGlDebugApi) {
   useEffect(() => {
     if (!enabled) return
@@ -62,11 +48,7 @@ interface PanelProps {
   api: MapGlDebugApi
 }
 
-// On-screen twin of the console API, for verifying on a phone with no laptop
-// attached — DevTools has no usable GPU-memory readout, and
-// performance.measureUserAgentSpecificMemory() needs cross-origin isolation
-// this app doesn't have. The renderer's own byte count is exact for the tiles,
-// which are the part that matters.
+/** The same on screen, for a phone alone. Exact for tiles only. */
 export function MapGlDebugPanel({ api }: PanelProps) {
   const [stats, setStats] = useState(() => api.stats())
 
@@ -87,7 +69,7 @@ export function MapGlDebugPanel({ api }: PanelProps) {
         <span>{`${stats.megabytes.toFixed(0)} MiB`}</span>
       </div>
       <div className="mt-1 flex gap-3 text-slate-400">
-        {/* Amber past ~33 ms: two frames' budget, i.e. a visible hitch. */}
+        {/* Amber above 33 ms, a visible hitch. */}
         <span className={clsx(stats.frameP95 > 33 && 'text-amber-300')}>
           {`p95 ${stats.frameP95.toFixed(1)}ms`}
         </span>

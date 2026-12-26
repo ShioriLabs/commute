@@ -1,11 +1,4 @@
-// The operator roster for the cakupan beat. Unlike the other overlays this one
-// is not anchored to a station: the subject is the whole network, so the panel
-// sits in the open column and the map does the pointing by lighting one
-// operator's lines at a time.
-//
-// RAIL ONLY, on purpose. The baked map excludes TransJakarta (see
-// generateDataPlatformNetwork.ts), so the roster filters TJ out of the live
-// /operators response rather than listing a row the map never lights.
+/** The operator list for the cakupan beat. Rail only, since the map leaves TransJakarta out. */
 import type { FrameContext } from '../gl/renderer'
 import type { HighlightId } from '../scene/network-scene'
 import type { OperatorSummary } from '../data/network-types'
@@ -19,7 +12,7 @@ type State
 export interface CoveragePanel {
   setVisible(v: boolean): void
   setState(s: State): void
-  /** Which operator the map is currently lighting, so the roster can mark it. */
+  /** The operator the map is lighting. */
   setActiveOperator(code: string): void
   update(ctx: FrameContext): void
   dispose(): void
@@ -30,9 +23,7 @@ const FLOAT_CLASS
     + 'bg-plate/95 shadow-xl shadow-black/40 backdrop-blur-sm will-change-transform'
 const DOCK_CLASS = 'w-full overflow-hidden border border-line bg-plate'
 
-// The four rail operators the map actually draws, in the order the beat cycles
-// them, paired with the highlight set each one lights. Keyed by operator code so
-// the live roster can be sorted and filtered against exactly this list.
+/** The map's operators in cycle order, each with its highlight set. */
 export const RAIL_OPERATOR_CYCLE: readonly { code: string, highlight: HighlightId }[] = [
   { code: 'KCI', highlight: 'rail-kci' },
   { code: 'MRTJ', highlight: 'rail-mrtj' },
@@ -42,17 +33,7 @@ export const RAIL_OPERATOR_CYCLE: readonly { code: string, highlight: HighlightI
 
 const RAIL_CODES = new Set(RAIL_OPERATOR_CYCLE.map(o => o.code))
 
-/**
- * Drops everything the map doesn't draw and orders the rest to match the beat's
- * cycle.
- *
- * Two filters, not one. Dropping non-rail operators removes TransJakarta, but
- * the API also reports rail lines the map leaves out — KCI's 'A' (Soekarno-Hatta
- * airport) is excluded from the bake for being skip-stop and near-black on the
- * dark ground. Listing it would put a line in the roster that never lights, and
- * make the footer read "10 lin" under copy that says 9. `drawnLineCodes` comes
- * from the baked network, so the roster can only ever claim what is on screen.
- */
+/** Drop operators and lines the map doesn't draw, then sort by the cycle. */
 export function toRailRoster(
   operators: OperatorSummary[],
   drawnLineCodes: ReadonlySet<string>
@@ -97,8 +78,7 @@ export function createCoveragePanel(
 
   function operatorHTML(op: OperatorSummary): string {
     const active = op.code === activeOperator
-    // The lit operator is stated by opacity, not by a badge: the map is already
-    // saying which one it is, and a second marker would compete with it.
+    /** Mark the lit operator by opacity only. */
     const swatches = op.lines
       .map(l => `<span class="h-1.5 w-4 rounded-full" style="background:${escapeHTML(l.colorCode)}"></span>`)
       .join('')
@@ -125,7 +105,7 @@ export function createCoveragePanel(
       )
     }
     if (state.kind === 'error') {
-      return `<div class="px-4 py-4 text-[12px] text-white/50">Gagal muat daftar operator.</div>`
+      return `<div class="px-4 py-4 text-[12px] text-white/50">Gagal muat daftar operator</div>`
     }
 
     const rows = state.operators.map(operatorHTML).join('')
@@ -170,14 +150,7 @@ export function createCoveragePanel(
     }
     if (docked) return
 
-    // Not anchored to a station: the subject is the whole network. Park the
-    // panel in the open right half, vertically centred, so it holds still while
-    // the map cycles operators underneath it.
-    //
-    // 0.78 rather than dead-centre of the half: the network is pushed right at
-    // this beat (to keep MRT Jakarta out from under the copy plate, see the
-    // cakupan pose), so the panel hugs the edge to leave that half as clear as it
-    // can while still sitting opposite the copy.
+    // Hold still in the open right half, hugging the edge.
     const w = card.offsetWidth || 280
     const h = card.offsetHeight || 220
     const x = Math.round(ctx.viewportW * 0.78 - w / 2)

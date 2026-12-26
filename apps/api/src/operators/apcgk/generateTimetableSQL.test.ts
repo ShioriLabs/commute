@@ -17,7 +17,7 @@ describe('parseTimetableFilename', () => {
   })
 
   it('rejects an unknown destination code', () => {
-    // T2 is an intermediate stop, never a terminus.
+    // T2 is never a terminus.
     expect(parseTimetableFilename('T1_KLB_T2.csv')).toHaveProperty('error')
   })
 
@@ -72,10 +72,7 @@ describe('buildTimetableSQL', () => {
     expect(DEST_BOUND_FOR.T3).toBe('Terminal 3')
   })
 
-  /*
-   * Intermediate stations carry both directions, so a station-wide delete would
-   * wipe the opposite board on every regeneration.
-   */
+  // A station-wide delete would wipe the other direction.
   it('scopes the delete to one station+line+direction', () => {
     const sql = buildTimetableSQL('SHIA', 'KLB', 'T1', ['06:07:00'])
     expect(sql).toContain('DELETE FROM schedules WHERE id LIKE \'APCGK-SHIA-KLB-%-T1\';')
@@ -88,8 +85,7 @@ describe('buildTimetableSQL', () => {
   })
 
   it('carries the line code onto every row', () => {
-    // 7 = every day: the airport people-mover publishes one board, so its rows
-    // are stamped as running all week rather than carrying a day distinction.
+    // 7 is every day.
     expect(buildTimetableSQL('T2', 'KLB', 'T3', ['06:05:00'])).toContain('\'KLB\', 7, CURRENT_TIMESTAMP')
   })
 })

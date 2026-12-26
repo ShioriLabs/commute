@@ -15,22 +15,12 @@ import { computeColumnScales } from './observedHeadways/scale'
 import { dayFiles } from './observedHeadways/snapshots'
 import { baseHeadways } from '../../utils/headways'
 
-/*
- * Stage 1 of the observed-headway model: aggregate ward's archives per day
- * (cached), fit the smoothed estimators, backtest them against GTFS, and, if
- * the chosen model beats GTFS, write apps/api/src/db/data/headways.observed.ts.
- *
- *   pnpm --filter api fit:headways --dir <archive dir> [--cache <dir>] [--days N]
- *     [--out <file>] [--no-write] [--force]
- *
- * <dir> is ward's daily archives (see observedHeadways/snapshots.ts). The cache
- * holds one small JSON per day, so a nightly run only reads new archives.
- * The runtime reads the output through utils/observedHeadways.ts (the planner
- * and the station headway endpoint); see docs/adr/ward-collector.md.
- */
+// Fit observed headways from ward's archives, backtest them and write headways.observed.ts if they
+// beat GTFS. Run `pnpm --filter api fit:headways --dir <archive dir> [--cache <dir>] [--days N]
+// [--out <file>] [--no-write] [--force]`. See docs/adr/ward-collector.md.
 
 const OUT_PATH = `${__dirname}/../data/headways.observed.ts`
-/** M1 must beat M2 by more than this (median |log error|) to be preferred. */
+/** Prefer M1 only when it beats M2 by this much (median |log error|). */
 const M1_MARGIN = 0.02
 
 const { values: args } = parseArgs({
@@ -66,8 +56,7 @@ async function loadDays(dir: string, cacheDir: string, limit?: number): Promise<
         && cached.fingerprint === fingerprint
         && JSON.stringify(cached.source) === JSON.stringify(source)
       if (same) {
-        // The day type is recomputed, not trusted: a holiday list that gained a
-        // date since the aggregate was written must move that day to WE.
+        // Recompute the day type, in case the holiday list changed.
         out.push({ ...cached.aggregate, dayType: dayTypeOf(day) })
         continue
       }
@@ -103,7 +92,7 @@ async function main() {
   const specs: ModelSpec[] = [
     gtfsRawSpec(gtfs),
     gtfsScaledSpec(gtfs),
-    // What a rider is shown instead of the model: the baseline vouching uses.
+    // What a rider sees without the model.
     shippedFallbackSpec({
       base: (day, key) => baseHeadways(day).get(key),
       baseDir: key => DIRECTIONAL_HEADWAYS_S[key],
@@ -115,9 +104,7 @@ async function main() {
   ]
   const names = specs.map(s => s.name)
 
-  // What ships is M2, judged against the fallback that would be shown instead
-  // (day-aware, two scales, capped), over every bucket BOTH predicted, sparse
-  // ones included, so a cell is vouched on the stops it will be applied to.
+  // Judge M2 against the fallback it would replace, on every bucket both predict.
   const focus = { model: 'M2 factor', baseline: 'shipped fallback' }
   const loo = backtest(days, specs, gtfs, 'loo', undefined, focus)
   const looWd = backtest(days, specs, gtfs, 'loo', 'WD', focus)
@@ -146,10 +133,9 @@ async function main() {
     console.log(`  ${columnDayType(c)} ${String(columnHour(c)).padStart(2)}  frequent ${f} n=${String(row.frequent.n).padStart(5)} ${meanDev(row.frequent)}  sparse ${sp} n=${String(row.sparse.n).padStart(5)} ${meanDev(row.sparse)}`)
   }
 
-  // ── choose and gate ────────────────────────────────────────────────────────
+  // choose and gate
   const m2 = loo.models['M2 factor']!
-  // The best key-hour model: pooled (M0) or any shrinkage (M1). The overlay
-  // format only carries M2, so a clear winner here means "revisit the format".
+  /** The best key-hour model. A clear win here means the output format needs rethinking. */
   const keyHour = [
     { name: 'M0 pooled', ...loo.models['M0 pooled']! },
     ...SHRINK_KAPPAS.map(k => ({ name: `M1 k=${k}`, ...loo.models[`M1 k=${k}`]! }))
@@ -179,33 +165,27 @@ async function main() {
   if (args['no-write']) return
 
   const model = fitFactorised(pool)
-  // The base is exactly what the planner would use for the day, so each scale
-  // multiplies the same kind of number it was measured against.
+  /** Scale against exactly what the planner would use that day. */
   const scales = computeColumnScales(
     model,
     (day, key) => baseHeadways(day).get(key),
     key => DIRECTIONAL_HEADWAYS_S[key],
     vouched
   )
-  // The model's profile is a rate (arrivals per second at an average stop);
-  // everything below works in headway seconds, which is what ships.
+  /** The model works in rates; convert to headway seconds. */
   const own = new Map([...model.profile].map(([id, perSecond]) => [id, 1 / perSecond] as const))
-  // The cells that ship: each is judged by its own stratum, so a vouched column
-  // can ship only its frequent cells (or only its sparse ones).
+  // Judge each cell by its own stratum.
   const shipped = selectShippedCells(model.profile, strata)
   const unshippedSparse = [...model.profile].filter(([id, perSecond]) => !shipped.has(id) && vouched.has(Number(id.split('|')[1])) && 1 / perSecond >= SPARSE_HEADWAY_S).length
   const unshippedFrequent = [...model.profile].filter(([id, perSecond]) => !shipped.has(id) && vouched.has(Number(id.split('|')[1])) && 1 / perSecond < SPARSE_HEADWAY_S).length
   console.log(`\nprofile cells: ${model.profile.size} fitted, ${shipped.size} ship; held back inside vouched columns: ${unshippedSparse} sparse, ${unshippedFrequent} frequent`)
-  // Only the cells that ship are measured; interpolation fills between those,
-  // and is then checked against what the model itself saw in the hours it fills.
+  /** Interpolate only between cells that ship. */
   const measured = new Map([...own].filter(([id]) => shipped.has(id)))
-  // Columns with enough healthy days to fit a profile: a line-direction missing
-  // from one of them barely ran, which is not the same as a blind hour.
+  /** Columns with enough healthy days. A line missing here barely ran. */
   const dataColumns = new Set(
     Array.from({ length: COLUMNS }, (_, c) => c).filter(c => pool.daysOk[c]! >= MIN_COLUMN_DAYS)
   )
-  // Cells whose stratum was scored and lost: the fallback is the measured better
-  // answer there, so interpolation must not fill them back in.
+  // Never interpolate over cells the backtest rejected.
   const heldBack = heldBackCells(model.profile, loo)
   const { accepted: interpolated, rejectedColumns, deviations, vetoedCells, sparseVetoed, heldBackDropped } = rejectConflicting(
     interpolateProfiles(measured),
@@ -214,8 +194,7 @@ async function main() {
     dataColumns,
     heldBack
   )
-  // Show every column's margin, so a borderline one is visible to whoever reviews
-  // the refit rather than discovered when it flips.
+  // Print every margin, so a borderline column is visible.
   console.log(`\ninterpolation vs the model's own values (median |log|; tolerance ${CONFLICT_TOLERANCE.toFixed(2)}, cell veto ${CELL_VETO.toFixed(2)}):`)
   for (const [c, deviation] of [...deviations].sort(([a], [b]) => a - b)) {
     const margin = CONFLICT_TOLERANCE - deviation
@@ -240,7 +219,7 @@ async function main() {
     backtestLines: [summary('Leave-one-day-out', loo), summary('Rolling next-day', rolling)]
   })
   fs.writeFileSync(args.out!, text)
-  // Factors ship only with a shipped profile cell of their line-direction (render.ts).
+  /** Ship factors only alongside a profile cell of their line-direction. */
   const shippedLineDirs = new Set([...shipped].map(id => id.slice(0, id.lastIndexOf('|'))))
   const factorsShipped = [...model.factor.keys()].filter(k => shippedLineDirs.has(`${k.slice(0, k.indexOf('@'))}@${k.slice(-1)}`)).length
   console.log(`wrote ${args.out} (${shipped.size} of ${model.profile.size} profile cells vouched, ${factorsShipped} of ${model.factor.size} stop factors, ${scales.filter(s => s.measured).length}/${scales.length} scale columns measured, ${interpolated.size} interpolated profile cells)`)

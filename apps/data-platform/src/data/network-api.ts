@@ -1,10 +1,4 @@
-// Fetches for the fare, station-detail, and API beats. Same contract as
-// departures-api.ts (module-level TTL cache + in-flight dedupe + envelope
-// unwrap), factored into one helper because there are now several endpoints
-// rather than one.
-//
-// Payloads here are static reference data, so the TTL is generous — re-entering
-// a beat on the same visit never refetches.
+/** Fetch fares, stations and operators, with a long in-memory cache. */
 import { API_BASE_URL } from '../env'
 import type { APIEnvelope } from './schedules-types'
 import type { FareResult, OperatorSummary, StationDetail, StationTransfer } from './network-types'
@@ -40,10 +34,7 @@ function getJSON<T>(path: string): Promise<T> {
   return req
 }
 
-// The tarif beat: Blok M -> Dukuh Atas on the MRT, the corridor the map
-// highlights at that beat. A short central run rather than the full line — it
-// stays legible on a portrait viewport, where the whole Lebak Bulus -> Bundaran
-// HI diagonal had to shrink until the plate covered most of it.
+/** The tarif beat. Keep in step with the map's highlight. A short run stays readable on phones. */
 export const FARE_FROM = 'MRTJ-BLM'
 export const FARE_TO = 'MRTJ-DKA'
 
@@ -51,8 +42,7 @@ export function fetchCorridorFare(): Promise<FareResult> {
   return getJSON<FareResult>(`/fares/${FARE_FROM}/${FARE_TO}`)
 }
 
-// The info-stasiun + API beats: Rasuna Said. Operator and code are UPPERCASE in
-// the path (lowercase 404s).
+/** The station and API beats: Rasuna Said. Lowercase codes 404. */
 export const STATION_OPERATOR = 'LRTJBDB'
 export const STATION_CODE = 'RAS'
 
@@ -66,15 +56,10 @@ export function fetchStationTransfers(): Promise<StationTransfer[]> {
   )
 }
 
-// The rute beat: Pancoran -> Pasar Minggu, a real cross-operator journey the
-// router solves as LRT Jabodebek -> a 600 m walk at Cikoko -> KRL Lin Bogor.
-// Chosen over a longer pair (Lebak Bulus -> Bekasi also routes across operators)
-// because it spans only ~7 km, so the camera can sit close enough for both legs
-// and their two line colours to stay distinct.
-//
-// The station chain is mirrored as a highlight set in network-scene.ts; keep the
-// two in step. The fetch supplies the numbers, so fares and distances can never
-// drift from the API even though the geometry is baked.
+/**
+ * The rute beat: LRT, a walk at Cikoko, then KRL. Keep in step with the highlight set in
+ * network-scene.ts.
+ */
 export const ROUTE_FROM = 'LRTJBDB-PAN'
 export const ROUTE_TO = 'KCI-PSM'
 
@@ -82,9 +67,7 @@ export function fetchJourney(): Promise<FareResult> {
   return getJSON<FareResult>(`/fares/${ROUTE_FROM}/${ROUTE_TO}`)
 }
 
-// The cakupan beat: every operator with its lines. Returns all five, including
-// TransJakarta, which the rail-only map does not draw — the roster filters it
-// out (toRailRoster in overlay/coverage-panel.ts) rather than the API.
+/** The cakupan beat. Includes TransJakarta; the panel filters it out. */
 export function fetchOperators(): Promise<OperatorSummary[]> {
   return getJSON<OperatorSummary[]>('/operators')
 }

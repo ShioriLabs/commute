@@ -1,10 +1,6 @@
-/*
- * Official MRT Jakarta OD fare matrix (rupiah), keyed by our station codes
- * (see MRTJ_STATIONS_BY_SLUG in @commute/constants). MRTJ fares are published
- * per station pair, not formula-derived. Each unordered pair is stored once
- * in south->north order; getMRTJFare falls back to the reverse direction.
- * Source: published MRTJ tariff table (Rp 3.000-14.000), cross-checked
- * 2026-07-06; unchanged since 2019.
+/**
+ * MRT Jakarta fares per station pair, checked 2026-07-06. Each pair is stored once, south to north;
+ * getMRTJFare tries both ways.
  */
 export const MRTJ_FARES: Record<string, Record<string, number>> = {
   LBB: { FTM: 4000, CPR: 5000, HJN: 6000, BLA: 7000, BLM: 8000, SSM: 9000, SNY: 10000, IST: 11000, BNH: 12000, STB: 13000, DKA: 14000, BHI: 14000 },

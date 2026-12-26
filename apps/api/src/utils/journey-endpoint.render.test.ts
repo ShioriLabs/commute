@@ -15,7 +15,7 @@ vi.mock('db/repositories/kv', () => ({
 }))
 vi.mock('db/repositories/stations', () => ({
   StationRepository: class {
-    getByIds = async (ids: string[]) => ids.map(id => ({ id, name: id }))
+    getIndexed = async () => ['KCI-SUD', 'MRTJ-DKA'].map(id => ({ id, name: id, latitude: null, longitude: null }))
   }
 }))
 
@@ -23,7 +23,7 @@ const { handleJourneyRequest } = await import('utils/journey-endpoint')
 
 const context = { paymentMethod: 'STORED_VALUE', departureAt: new Date('2026-07-20T08:00:00+07:00') } as unknown as FareContext
 
-/* /otw sends another shape than it caches, so the cached and the fresh path must both convert, and only on the way out. */
+// Convert on both paths, cached and fresh.
 describe('handleJourneyRequest render', () => {
   const build = vi.fn(async () => ({ route: 'r' }))
   const app = new Hono<{ Bindings: never }>()

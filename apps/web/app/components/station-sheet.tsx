@@ -22,44 +22,31 @@ interface StationSheetProps {
   code: string | null
   onClose: () => void
   onDismissStart?: () => void
-  // Map-only: primes the map's pick-a-departure mode. Passed through to
-  // StationContent's "Petunjuk Arah" button, composed with an animated close.
+  /** Map only: use this station as that end, after the sheet closes. */
   onSelectDeparture?: (end: 'from' | 'to') => void
   onIsolateLine?: (key: string) => void
-  /*
-   * Phone map: float the header over the map, its scrim washed in these colours
-   * (the station's lines; empty = neutral). Undefined keeps the header in the
-   * sheet.
-   */
+  /** Float the header in these colours. Undefined keeps it in the sheet. */
   floatingTints?: readonly string[]
   onFloatingHeaderHeight?: (px: number) => void
-  /*
-   * Phone map: the route pill outside the sheet that rides up with it and
-   * becomes this station's OTW. `onFrame` feeds it the sheet's height each
-   * frame; `onDockChange` says whether this sheet has a dock to ride to;
-   * `otwOpen` / `onOtwOpenChange` / `otwTriggerOutside` hand the docked
-   * actions a trigger that lives on the map instead of in the row.
+  /**
+   * The route pill that rides up with the sheet and becomes OTW. It gets the height each frame,
+   * whether there is a dock, and the open state.
    */
   onFrame?: (heightPx: number, progress: number, dockCentreY: number | null, otwTarget: DockTarget | null) => void
   onDockChange?: (docked: boolean) => void
   otwOpen?: boolean
   onOtwOpenChange?: (open: boolean) => void
   otwTriggerOutside?: boolean
-  // Map-only: isolate a line on the map. Closes the sheet on the way, like the
-  // departure action, so the isolate it just produced is actually visible.
+  // Closes the sheet, so the line can be seen.
 }
 
 export default function StationSheet({ operator, code, onClose, onDismissStart, onSelectDeparture, onIsolateLine, floatingTints, onFloatingHeaderHeight, onFrame, onDockChange, otwOpen, onOtwOpenChange, otwTriggerOutside }: StationSheetProps) {
   const open = !!(operator && code)
 
-  // The surface unmounts the instant `open` flips false, so closing via the
-  // parent's state would skip the exit animation. The animated close handle is
-  // only surfaced to the header render prop — capture it so the departure
-  // action can lerp the sheet away like the X button does.
+  /** Close from inside, so the exit plays. */
   const animatedCloseRef = useRef<() => void>(() => {})
   const stack = usePaneStack()
-  // useMemo, not an inline arrow: StationContent is memoized against snap-drag
-  // re-renders and this prop participates in its shallow compare.
+  /** useMemo, since StationContent compares props. */
   const handleSelectDeparture = useMemo(() => (onSelectDeparture
     ? (end: 'from' | 'to') => {
         onSelectDeparture(end)
@@ -67,19 +54,7 @@ export default function StationSheet({ operator, code, onClose, onDismissStart, 
       }
     : undefined), [onSelectDeparture])
 
-  /*
-   * Same memo reasoning as above: StationContent compares this shallowly.
-   *
-   * Only closes the sheet when the line REPLACES it, which is the no-deck case.
-   * With a deck the line is pushed OVER this station: closing would clear the
-   * map's selection, which changes the deck's baseKey and collapses the very
-   * card that was just pushed — no stack, and the line card disappears as fast
-   * as it arrived.
-   *
-   * The animated close still has to run on the replacing path: the map clears
-   * `selectedStation`, and a state change from outside flips `open` off, which
-   * DetailSurface reports as a close without animating.
-   */
+  /** Same here. Close only without a deck; closing under one would collapse the card just pushed. */
   const handleIsolateLine = useMemo(() => (onIsolateLine
     ? (key: string) => {
         onIsolateLine(key)
@@ -87,15 +62,10 @@ export default function StationSheet({ operator, code, onClose, onDismissStart, 
       }
     : undefined), [onIsolateLine, stack?.canPush])
 
-  /*
-   * On a phone with the floating header, OTW and the pin dock above the sheet
-   * instead of sitting in its content, and Jadwal goes (the full page keeps
-   * it). The desktop pane keeps them inline. The id is the map's own
-   * `OPERATOR-CODE`, the same one the departure action pins.
-   */
+  // Dock on phones. Jadwal stays on the full page.
   const isDesktop = useIsDesktop()
   const docked = !!floatingTints && !isDesktop
-  // Desktop with the rail stepped aside: SidePane floats the header, and the pills float under it.
+  // The rail is gone, so the header and pills float.
   const railYielded = useContext(RailYieldedContext)
   const desktopFloat = !!floatingTints && isDesktop && railYielded
   useEffect(() => {
@@ -109,7 +79,7 @@ export default function StationSheet({ operator, code, onClose, onDismissStart, 
       onDismissStart={onDismissStart}
       ariaLabel="Detail stasiun"
       onFrame={onFrame}
-      // The desktop header's tint fades into the body; a rule would cut it.
+      // A rule would cut the tint.
       headerDivider={docked}
       floatingHeader={floatingTints ? { tints: floatingTints } : undefined}
       dock={operator && code && (docked || desktopFloat)
@@ -142,7 +112,7 @@ export default function StationSheet({ operator, code, onClose, onDismissStart, 
               onSelectDeparture={handleSelectDeparture}
               onIsolateLine={handleIsolateLine}
               dockedActions={docked}
-              // Desktop card: the forecast moved into the header.
+              // The header shows the crowding.
               densityInHeader={!docked}
               actionsElsewhere={desktopFloat}
             />
@@ -160,23 +130,13 @@ interface StationPaneHeaderProps {
   operator: string
   code: string
   onClose: () => void
-  /** Present when this station is a card pushed over another one: shows a back
-   * affordance, and `onClose` then means "dismiss the whole deck". */
+  /** Set when stacked. `onClose` then closes the whole deck. */
   onBack?: () => void
-  /*
-   * In the phone map's floating header (the docked sheet). There it:
-   * - carries the crowd forecast under the name, where it reads as the
-   *   station's own status; the content drops its copy (StationContent
-   *   `dockedActions`)
-   * - drops the open-full-page button: dragging the sheet up already becomes
-   *   the station page, in place
-   * Off elsewhere: the desktop pane and pushed cards keep both as they were.
-   */
+  /** Floating: shows the crowding, no open-page button. */
   docked?: boolean
 }
 
-// Exported so a station pushed onto the pane stack gets the same header as the
-// base card rather than a near-copy of it.
+/** Exported for the pane stack. */
 export function StationPaneHeader({ operator, code, onClose, onBack, docked }: StationPaneHeaderProps) {
   const densityRange = useStationDensity(operator, code)
   const { header } = useStationHeader(operator, code)
@@ -255,16 +215,10 @@ export function StationPaneHeader({ operator, code, onClose, onBack, docked }: S
   )
 }
 
-// Past this a 3xl name wraps to three lines in the 400px card (as page-header.tsx).
+/** Longer names wrap to three lines in the card. */
 const LONG_NAME_CHARS = 20
 
-/*
- * The desktop card's header, as the phone's station sheet: tinted with every
- * line's colour, roundels over a large name in the blended ink, a long sponsor
- * on its own line, the crowd forecast under it. The tint is a layer that bleeds
- * over SidePane's header padding, so the frame itself is untouched. The actions
- * follow as pills at the top of the body (StationPillActions).
- */
+/** Roundels over a large name, tinted with the lines' colours. The tint bleeds over SidePane's padding. */
 function DesktopStationHeader({ operator, code, onClose, onBack, isLoading, lines, name, sponsor, densityRange }: {
   operator: string
   code: string
@@ -284,7 +238,7 @@ function DesktopStationHeader({ operator, code, onClose, onBack, isLoading, line
       {!floating && <div aria-hidden className="absolute -inset-x-6 -inset-y-4 -z-10" style={{ background: pageTitleBackdrop(tints) }} />}
       <div className="flex items-start gap-2">
         {onBack && <PaneBackButton onClick={onBack} />}
-        {/* Stacked, the back takes this row and the roundels drop under it */}
+        {/* The back button takes this row */}
         <div className="flex-1 min-w-0 pt-1">
           {onBack
             ? null
@@ -315,7 +269,7 @@ function DesktopStationHeader({ operator, code, onClose, onBack, isLoading, line
   )
 }
 
-// The station page's large title, for the docked sheet at full.
+/** The large title once the sheet is at full. */
 function StationPageTitle({ operator, code }: { operator: string, code: string }) {
   const densityRange = useStationDensity(operator, code)
   const { header } = useStationHeader(operator, code)

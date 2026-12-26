@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { KVRepository } from 'db/repositories/kv'
 
-// Minimal KVNamespace fake — only get/put/delete are exercised.
+/** Fake KVNamespace with get, put and delete. */
 function makeKV() {
   return {
     get: vi.fn(),

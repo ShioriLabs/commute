@@ -1,25 +1,7 @@
-// Test harness that runs the real public/service-worker.js in Node.
-//
-// The worker can't be imported: it's a plain script that reads service-worker
-// globals at load time and registers listeners as its only side effect. So it
-// gets evaluated through `new Function` with every global it touches injected as
-// a parameter — the same trick service-worker-assets.test.ts uses on the
-// declaration block, extended to the whole file.
-//
-// Two things are deliberately asymmetric, and both matter:
-//
-//   - Requests are duck-typed plain objects, not real `Request` instances.
-//     `new Request(url, { mode: 'navigate' })` throws by spec, so a navigation
-//     request is impossible to construct. The worker only reads `.url`,
-//     `.method`, `.mode` and `.destination`, so a plain object is both
-//     sufficient and the only option.
-//   - Responses are real `Response` objects, so `.ok`, `.status`, `.headers.get`
-//     and `.clone()` behave exactly as they do in a browser.
-//
-// Cached responses are stored frozen (status + headers + bytes) and thawed into
-// a fresh Response on every read. Real CacheStorage hands out a new Response
-// each time; keeping one instance around would let a second read fail with
-// "body already consumed" and produce failures that look like cache misses.
+/**
+ * Runs the real public/service-worker.js in Node, with fake globals. Requests are plain objects,
+ * since a navigation Request can't be built. Responses are real, and copied on every read.
+ */
 
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -32,7 +14,7 @@ export const HOSTNAME = 'commute.test'
 export const ORIGIN = `https://${HOSTNAME}`
 export const API_ORIGIN = `https://api.${HOSTNAME}`
 
-/** The subset of Request the worker actually reads. */
+/** What the worker reads. */
 export interface RequestLike {
   url: string
   method: string
@@ -47,7 +29,7 @@ interface StoredResponse {
   body: ArrayBuffer
 }
 
-// Statuses the Response constructor refuses to pair with a body.
+/** These can't have a body. */
 const NULL_BODY_STATUS = new Set([204, 205, 304])
 
 async function freeze(response: Response): Promise<StoredResponse> {
@@ -79,12 +61,10 @@ interface CacheQueryOptions {
 }
 
 class FakeCache {
-  // Insertion-ordered, which is what the worker's FIFO trimming relies on.
+  /** In order; the worker trims the oldest. */
   readonly entries = new Map<string, StoredResponse>()
 
-  // The worker sometimes puts under a bare pathname string (real CacheStorage
-  // resolves those against the worker's scope), so normalise everything to an
-  // absolute href before it becomes a key.
+  /** Turn bare paths into full URLs. */
   private key(request: RequestLike | string): string {
     const url = typeof request === 'string' ? request : request.url
     return new URL(url, ORIGIN).href
@@ -107,9 +87,7 @@ class FakeCache {
       throw new TypeError('Request method is unsupported')
     }
     const href = this.key(request)
-    // Re-insert rather than overwrite in place: the spec removes the matching
-    // entry and appends the new pair, so a rewritten key moves to the back of
-    // the FIFO. The worker's trim relies on that ordering.
+    // Remove and add again, so it moves to the back as in the spec.
     this.entries.delete(href)
     this.entries.set(href, await freeze(response))
   }
@@ -122,10 +100,7 @@ class FakeCache {
     return [...this.entries.keys()].map(url => ({ url, method: 'GET' }))
   }
 
-  // Deliberately no addAll. The worker pre-caches through its own precacheTiles
-  // instead, because addAll takes no RequestInit and so cannot be kept off the
-  // HTTP disk cache — which is the bug that made tiles immortal. Faking an API
-  // the worker must never use again is how someone reintroduces it.
+  // Never add addAll; the worker must use precacheTiles.
 }
 
 class FakeCacheStorage {
@@ -163,8 +138,7 @@ function toMatcher(pattern: string | RegExp | Matcher): Matcher {
   if (typeof pattern === 'function') return pattern
   if (pattern instanceof RegExp) return url => pattern.test(url)
   if (pattern.includes('://')) return url => url === pattern
-  // A bare path matches on pathname, so a `?cache-bust=` suffix can't make a
-  // route silently stop matching — that would hide the very bug we're pinning.
+  // Match the path only, so `?cache-bust=` doesn't break a route.
   return url => new URL(url).pathname === pattern
 }
 
@@ -179,11 +153,11 @@ export interface Clock {
 }
 
 export interface FetchDispatch {
-  /** False when the worker declined to intercept (plain `return`). */
+  /** False when the worker let it through. */
   respondWithCalled: boolean
-  /** What was handed to respondWith, or undefined when it wasn't called. */
+  /** Undefined when it wasn't called. */
   response: Promise<Response | undefined>
-  /** Settles once every waitUntil the handler registered has finished. */
+  /** Wait for every waitUntil. */
   drain: () => Promise<void>
 }
 
@@ -191,14 +165,7 @@ export interface FakeClient {
   messages: unknown[]
 }
 
-/**
- * The worker's own cache-identity constants, read out of the evaluated source.
- *
- * Tests assert against these rather than string literals because CACHE_NAME is
- * now derived from TILE_BUILD, which scripts/build-map-tiles.ts rewrites on
- * every re-tile. A hardcoded 'pwa-cache-v5-20f1255a' in a test would go stale
- * the first time the tiles are regenerated.
- */
+/** The worker's own cache names. Never write them in a test; a re-tile changes them. */
 export interface WorkerNames {
   CACHE_NAME: string
   TILE_BUILD: string
@@ -211,15 +178,15 @@ export interface Harness {
   caches: FakeCacheStorage
   names: WorkerNames
   clock: Clock
-  /** Every fetch the worker made, in order. */
+  /** In order. */
   calls: FetchCall[]
   clients: FakeClient[]
   warnings: unknown[][]
-  /** Register a network responder. Later routes win, so tests can override. */
+  /** Later routes win. */
   route: (pattern: string | RegExp | Matcher, responder: Responder) => void
-  /** Put a response into a named cache without going through the worker. */
+  /** Put a response in a cache directly. */
   seed: (cacheName: string, url: string, response: Response) => Promise<void>
-  /** Absolute hrefs currently held by a cache, in insertion order. */
+  /** URLs in a cache, oldest first. */
   cached: (cacheName: string) => Promise<string[]>
   dispatchFetch: (request: RequestLike) => FetchDispatch
   dispatchInstall: () => Promise<void>
@@ -269,8 +236,7 @@ export function createHarness(): Harness {
     for (let i = routes.length - 1; i >= 0; i--) {
       if (routes[i].match(url)) return routes[i].responder(url, init)
     }
-    // Nothing registered: behave like a host with no such file rather than like
-    // a network failure, so an unrouted URL fails loudly and specifically.
+    // A 404, so a missing route is easy to spot.
     return new Response('not routed', { status: 404 })
   }
 
@@ -314,9 +280,7 @@ export function createHarness(): Harness {
   }
 
   const source = readFileSync(path.join(PUBLIC_DIR, 'service-worker.js'), 'utf8')
-  // The trailing `return` hands back the cache-identity constants. Everything in
-  // the worker is a function-scoped `const`, and its last statement is an
-  // addEventListener call, so appending a return is safe and needs no parsing.
+  /** Append a return, to read the cache names. */
   const factory = new Function(
     'self', 'caches', 'fetch', 'console', 'setTimeout', 'clearTimeout',
     `${source}\n;return { CACHE_NAME, TILE_BUILD, SHELL_CACHE, ASSET_CACHE, API_CACHE }`
@@ -374,13 +338,11 @@ export function createHarness(): Harness {
         }
       })
       return {
-        // respondWith must be called synchronously during the handler, so by
-        // the time control returns here it either happened or never will.
+        // respondWith must be called right away.
         respondWithCalled: responded !== undefined,
         response: responded ?? Promise.resolve(undefined),
         async drain() {
-          // waitUntil can be called after an await, so keep settling until the
-          // queue stops growing rather than snapshotting it once.
+          // waitUntil can be called late, so keep waiting.
           for (let i = 0; i < 20; i++) {
             const before = waits.length
             await Promise.allSettled([...waits])

@@ -1,38 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import { MAX_SCALE, clampTransform, minScaleFor } from './map-clamp-transform'
 
-/*
- * The clamp is the single gate every camera write passes through, so a mistake
- * here is not one broken feature but a broken map: drag, inertia, pinch,
- * double-tap, fly-to and fit-bounds all land on it.
- *
- * The inset argument is what lets the desktop side pane's 432px band be panned
- * clear of, and getting it wrong is quiet in exactly the way
- * map-surface-inset.test.ts describes — the map still draws, just with the
- * westernmost stations stuck underneath the pane where nothing can reach them.
- */
+// Every camera change goes through this.
 
-// The real FDTJ artwork (public/maps/fdtj/manifest.json viewBox) and the real
-// pane band (SIDE_PANE_OCCUPIED_PX), so the numbers below are the ones that
-// actually ship rather than round stand-ins.
+/** The real map and pane sizes. */
 const MAP_W = 9513.57
 const MAP_H = 6726.88
 const PANE = 432
-// A typical desktop viewport.
+/** A typical desktop. */
 const VW = 1440
 const VH = 900
-// A portrait phone, where the HEIGHT is the binding axis — the opposite of the
-// desktop viewport above, and the whole reason the sheet band needs its own
-// cases rather than being assumed symmetric with the pane's.
+/** On a phone, the height is the tight side. */
 const PW = 390
 const PH = 844
-// PEEK_FRACTION * PH: the band a peeked BottomSheet occupies.
+/** PEEK_FRACTION * PH */
 const PEEK = Math.round(PH * 0.3)
 
 describe('minScaleFor', () => {
   it('covers the viewport so no letterbox bars appear', () => {
-    // max(1440/9513.57, 900/6726.88): the scaled map is never smaller than
-    // the viewport on either axis.
+    // The map always covers the screen.
     const s = minScaleFor(VW, VH, MAP_W, MAP_H)
     expect(MAP_W * s).toBeGreaterThanOrEqual(VW - 1e-6)
     expect(MAP_H * s).toBeGreaterThanOrEqual(VH - 1e-6)
@@ -42,30 +28,17 @@ describe('minScaleFor', () => {
     expect(minScaleFor(0, 0, MAP_W, MAP_H)).toBe(0.01)
   })
 
-  /*
-   * Deliberately NOT inset-aware, and the test is here to keep it that way.
-   * Threading the pane band through the width term looks like the obvious way
-   * to buy pan slack at minimum zoom, but max() takes whichever axis binds —
-   * on this viewport the width does, so subtracting the band would LOWER the
-   * floor and let the artwork shrink away from the edges it must cover. The
-   * slack comes from clampTransform's shifted upper bound instead.
-   */
+  // Never make this know about the pane, or the map stops covering the screen.
   it('takes whichever axis binds, width included', () => {
     expect(minScaleFor(VW, VH, MAP_W, MAP_H)).toBeCloseTo(VW / MAP_W, 10)
     expect(VW / MAP_W).toBeGreaterThan(VH / MAP_H)
   })
 
-  /*
-   * The mirror of the case above, and the reason the sheet band must not be
-   * subtracted from the height term either. On a portrait phone the height
-   * binds by roughly 3x, so an inset-aware floor would let the map shrink
-   * NARROWER than the screen — white bars down both sides, which is worse than
-   * the stranding it would be trying to fix.
-   */
+  // The same for the sheet.
   it('takes whichever axis binds, height included, on a portrait phone', () => {
     expect(minScaleFor(PW, PH, MAP_W, MAP_H)).toBeCloseTo(PH / MAP_H, 10)
     expect(PH / MAP_H).toBeGreaterThan(PW / MAP_W)
-    // What subtracting the sheet band would have cost: a lower floor.
+    // What subtracting the sheet would give.
     expect(minScaleFor(PW, PH - PEEK, MAP_W, MAP_H))
       .toBeLessThan(minScaleFor(PW, PH, MAP_W, MAP_H))
   })
@@ -81,7 +54,7 @@ describe('clampTransform', () => {
     })
 
     it('never lets the left edge come inside the viewport', () => {
-      // Asking to push the map right by 500px is refused outright.
+      // Too far right.
       expect(clampTransform({ tx: 500, ty: 0, scale: min }, VW, VH, MAP_W, MAP_H, min).tx).toBe(0)
     })
 
@@ -98,7 +71,7 @@ describe('clampTransform', () => {
     })
 
     it('centres an axis whose scaled map is smaller than the viewport', () => {
-      // Force the smaller-than-viewport branch with a tiny map.
+      // A map smaller than the screen.
       const out = clampTransform({ tx: 999, ty: 999, scale: 1 }, VW, VH, 400, 300, 0.01)
       expect(out.tx).toBe((VW - 400) / 2)
       expect(out.ty).toBe((VH - 300) / 2)
@@ -112,18 +85,18 @@ describe('clampTransform', () => {
     })
 
     it('brings Tangerang out from under the pane', () => {
-      // KCI-TNG sits at world x ~232 — inside the 432px band at any real zoom.
+      // Under the pane at any zoom.
       const tangerangX = 232
       const scale = min
-      // Ask to centre it in the band left visible beside the pane.
+      // Centre it beside the pane.
       const wanted = PANE + (VW - PANE) / 2 - tangerangX * scale
       const { tx } = clampTransform({ tx: wanted, ty: 0, scale }, VW, VH, MAP_W, MAP_H, min, PANE)
-      // Its screen x must land right of the pane, which is the whole point.
+      // Right of the pane.
       expect(tangerangX * scale + tx).toBeGreaterThan(PANE)
     })
 
     it('is what today’s clamp would have refused', () => {
-      // The same request with no inset pins to 0 and leaves Tangerang hidden.
+      // Without the inset, Tangerang stays hidden.
       const tangerangX = 232
       const scale = min
       const wanted = PANE + (VW - PANE) / 2 - tangerangX * scale
@@ -133,15 +106,13 @@ describe('clampTransform', () => {
     })
 
     it('still clamps the right edge flush to the true viewport edge', () => {
-      // Nothing covers the right, so the inset must not pull it in.
+      // Nothing covers the right.
       const scale = min
       const { tx } = clampTransform({ tx: -1e6, ty: 0, scale }, VW, VH, MAP_W, MAP_H, min, PANE)
       expect(tx).toBeCloseTo(VW - MAP_W * scale, 10)
     })
 
-    // Scoped to the PANE deliberately: the y axis is not inset-free in general,
-    // it is only untouched by this band. The sheet's own band moves it, which
-    // the phone block below covers.
+    // Only the pane; the sheet does move it.
     it('the pane band leaves the vertical axis alone', () => {
       const withPane = clampTransform({ tx: 0, ty: -500, scale: 0.5 }, VW, VH, MAP_W, MAP_H, min, PANE)
       const without = clampTransform({ tx: 0, ty: -500, scale: 0.5 }, VW, VH, MAP_W, MAP_H, min)
@@ -151,16 +122,11 @@ describe('clampTransform', () => {
     it('centres a too-small map inside the visible band, not the whole viewport', () => {
       const out = clampTransform({ tx: 999, ty: 0, scale: 1 }, VW, VH, 400, 300, 0.01, PANE)
       expect(out.tx).toBe(PANE + (VW - PANE - 400) / 2)
-      // Which is well right of where it would sit with no pane.
+      // Further right than without a pane.
       expect(out.tx).toBeGreaterThan((VW - 400) / 2)
     })
 
-    /*
-     * The worst case, and the one the rider actually reported: at minimum zoom
-     * the scaled map exactly fills the viewport, so with no inset there is not
-     * a single pixel of pan slack and the west end is unreachable rather than
-     * merely covered.
-     */
+    // The map fills the screen exactly, so nothing could move.
     it('buys pan slack at minimum zoom, where there was none', () => {
       const scale = min
       expect(MAP_W * scale).toBeCloseTo(VW, 6)
@@ -169,14 +135,14 @@ describe('clampTransform', () => {
 
       const freed = clampTransform({ tx: 9999, ty: 0, scale }, VW, VH, MAP_W, MAP_H, min, PANE)
       expect(freed.tx).toBe(PANE)
-      // Both western terminals clear the pane at the most zoomed-out view.
+      // Both western ends are clear of the pane.
       for (const worldX of [232 /* KCI-TNG */, 334]) {
         expect(worldX * scale + freed.tx).toBeGreaterThan(PANE)
       }
     })
 
     it('degrades gracefully when the inset is wider than the viewport', () => {
-      // Narrow desktop window: the band cannot take more than the viewport has.
+      // A narrow window.
       const out = clampTransform({ tx: 5000, ty: 0, scale: min }, 300, VH, MAP_W, MAP_H, min, PANE)
       expect(Number.isFinite(out.tx)).toBe(true)
       expect(out.tx).toBeLessThanOrEqual(300)
@@ -192,19 +158,18 @@ describe('clampTransform', () => {
     })
 
     it('brings Bogor out from under the sheet', () => {
-      // KCI-BOO is the southern terminus, at world y ~6557 — under the sheet at
-      // any real zoom, the way Tangerang sits under the desktop pane.
+      // Under the sheet at any zoom.
       const bogorY = 6556.9
       const scale = min
-      // Ask to centre it in the strip left visible above the sheet.
+      // Centre it above the sheet.
       const wanted = (PH - PEEK) / 2 - bogorY * scale
       const { ty } = clampTransform({ tx: 0, ty: wanted, scale }, PW, PH, MAP_W, MAP_H, min, 0, PEEK)
-      // Its screen y must land above the sheet's top edge, which is the point.
+      // Above the sheet's edge.
       expect(bogorY * scale + ty).toBeLessThan(PH - PEEK)
     })
 
     it('is what today’s clamp would have refused', () => {
-      // The same request with no band pins to 0 and leaves Bogor underneath.
+      // Without the band, Bogor stays hidden.
       const bogorY = 6556.9
       const scale = min
       const wanted = (PH - PEEK) / 2 - bogorY * scale
@@ -214,7 +179,7 @@ describe('clampTransform', () => {
     })
 
     it('still clamps the top edge flush to the true viewport edge', () => {
-      // Nothing covers the top of a phone, so the band must not pull it in.
+      // Nothing covers the top.
       const { ty } = clampTransform({ tx: 0, ty: 1e6, scale: min }, PW, PH, MAP_W, MAP_H, min, 0, PEEK)
       expect(ty).toBe(0)
     })
@@ -225,26 +190,15 @@ describe('clampTransform', () => {
       expect(withSheet.tx).toBe(without.tx)
     })
 
-    /*
-     * The asymmetry with the x axis, and the one most likely to be "fixed" back
-     * into a bug: the visible strip on y starts at the top and only ends early,
-     * so there is no leading offset. Adding one would push the map down behind
-     * the sheet — the opposite of what the band is for.
-     */
+    // Never add an offset at the top; that pushes the map behind the sheet.
     it('centres a too-small map in the strip above the sheet, with no leading offset', () => {
       const out = clampTransform({ tx: 0, ty: 999, scale: 1 }, PW, PH, 200, 300, 0.01, 0, PEEK)
       expect(out.ty).toBe((PH - PEEK - 300) / 2)
-      // Which is well above where it would sit with no sheet.
+      // Higher than without a sheet.
       expect(out.ty).toBeLessThan((PH - 300) / 2)
     })
 
-    /*
-     * The phone's version of the worst case, and it is sharper than the
-     * desktop one: at minimum zoom on a portrait phone the HEIGHT is the
-     * binding axis, so the scaled map fills the viewport exactly and there is
-     * not one pixel of vertical slack. A station under a peeked sheet is not
-     * merely covered — no gesture can bring it out, because ty is pinned to 0.
-     */
+    // The map fills the height exactly, so nothing could move.
     it('buys vertical pan slack at minimum zoom, where there was none', () => {
       const scale = min
       expect(MAP_H * scale).toBeCloseTo(PH, 6)
@@ -253,8 +207,7 @@ describe('clampTransform', () => {
 
       const freed = clampTransform({ tx: 0, ty: -9999, scale }, PW, PH, MAP_W, MAP_H, min, 0, PEEK)
       expect(freed.ty).toBeCloseTo(-PEEK, 10)
-      // The southern terminals clear the sheet at the most zoomed-out view.
-      // KCI-BOO (Bogor) and KCI-CTA (Citayam), the deep south of the artwork.
+      // Bogor and Citayam, the far south.
       for (const worldY of [6556.9, 6557.3]) {
         expect(worldY * scale + freed.ty).toBeLessThan(PH - PEEK)
       }
@@ -274,11 +227,7 @@ describe('clampTransform', () => {
       expect(explicit).toEqual(omitted)
     })
 
-    /*
-     * Both bands at once. Crossing the breakpoint with a surface open passes
-     * through this state for a commit, and it is the case that would catch
-     * either bound leaking onto the other axis.
-     */
+    // Both at once, as when crossing the breakpoint.
     it('applies both bands without either bound leaking onto the other axis', () => {
       const deskMin = minScaleFor(VW, VH, MAP_W, MAP_H)
       const out = clampTransform(
@@ -290,11 +239,7 @@ describe('clampTransform', () => {
   })
 })
 
-/*
- * The phone's floating station header: a band off the TOP, mirror of the
- * sheet. Without it a station near the north edge is framed under the header
- * that names it, with no pan able to bring it out.
- */
+// For the phone's header.
 describe('clampTransform top band', () => {
   const HEADER = 104
   const phoneMin = minScaleFor(PW, PH, MAP_W, MAP_H)

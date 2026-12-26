@@ -1,79 +1,50 @@
-// Recovery controller for a lost WebGL context.
-//
-// The browser takes the map's GL context away when it needs the memory back —
-// almost always while the PWA is sitting in the background — and by spec it
-// won't hand one over again unless the page asks. A canvas whose context is
-// lost renders as Chromium's broken-canvas glyph: the sad face users were
-// seeing on resume.
-//
-// Recovery means building a fresh context, and *when* matters more than it
-// looks:
-//   - Doing it inline from the `webglcontextlost` handler returns null. Blink is
-//     still tearing the drawing buffer down at that point.
-//   - Doing it while the page is hidden returns null too, and would be wasted
-//     work even if it didn't.
-//   - Doing it immediately after a GPU process crash returns null, because the
-//     GPU process hasn't come back yet.
-// So: wait for visible, then back off. Hence a state machine and not a loop.
-//
-// It gives up after a handful of attempts on purpose. Blink blacklists WebGL for
-// a page that keeps losing its context ("Rats! WebGL hit a snag"), and a
-// blacklisted page draws the *same* broken-canvas glyph with no way back except
-// a reload. Hammering would turn a recoverable failure into a permanent one.
+/**
+ * Rebuilds a lost WebGL context, once visible and with a backoff. Building too early returns null.
+ * Gives up on purpose, since browsers block pages that keep trying.
+ */
 
 export type RecoveryState =
-  // Context is healthy (or has never been lost).
+  // Healthy.
   | 'idle'
-  // Context is gone; waiting for the page to be visible before trying.
+  // Lost, waiting to be visible.
   | 'lost'
-  // Visible, waiting out the backoff before the next attempt.
+  // Waiting out the backoff.
   | 'armed'
-  // A rebuild is in flight; waiting to hear whether it worked.
+  // Rebuilding.
   | 'attempting'
-  // Out of attempts. Only reset() leaves this state.
+  // Gave up. Only reset() leaves this.
   | 'fatal'
 
-// One entry per attempt, so the length doubles as the attempt cap.
+/** One entry per attempt. */
 export const RECOVERY_BACKOFF_MS = [250, 750, 2000, 5000, 10000]
 export const MAX_RECOVERY_ATTEMPTS = RECOVERY_BACKOFF_MS.length
-// How long a rebuilt context has to survive before it counts as a real
-// recovery and the attempt counter goes back to zero.
+/** A context must last this long to reset the count. */
 export const RECOVERY_STABLE_MS = 30_000
 
 export interface RecoveryController {
   state(): RecoveryState
   attempts(): number
-  // The context is gone. Safe to call repeatedly and from more than one
-  // detector: on resume the queued `webglcontextlost` event and the
-  // visibilitychange check both fire, in no guaranteed order, and must
-  // collapse into a single recovery.
+  /** The context is gone. Safe to call twice; two detectors report the same loss. */
   notifyLost(): void
-  // The page became visible. Releases a recovery that was waiting on it.
+  /** The page is visible again. */
   notifyVisible(): void
-  // A rebuild produced a working renderer.
+  /** The rebuild worked. */
   notifyAttemptSucceeded(): void
-  // A rebuild threw, or produced no usable context.
+  /** The rebuild failed. */
   notifyAttemptFailed(): void
-  // Start over from a clean slate — the retry button out of 'fatal'.
+  /** Start over, from the retry button. */
   reset(): void
-  // Lifecycle, and it must be used as a symmetric pair from an effect. React
-  // can disconnect a subtree's passive effects and reconnect them later without
-  // the component ever unmounting (Suspense, <Activity>), so a controller that
-  // only had a teardown hook would be silently dead for the rest of the
-  // session — which is exactly the bug that made the first cut of this never
-  // recover. activate() therefore has to be able to resume a recovery, not just
-  // start one.
+  /** Use as a pair in an effect. React can run it again without unmounting, so it must also resume. */
   activate(): void
   deactivate(): void
 }
 
 export interface RecoveryDeps {
-  // Build a new renderer against a new canvas. Must eventually call back with
-  // notifyAttemptSucceeded() or notifyAttemptFailed().
+  /** Build a new renderer, then report success or failure. */
   rebuild(): void
   isPageVisible(): boolean
   onStateChange?(state: RecoveryState): void
-  // Injectable so tests can drive the clock.
+  /** For tests. */
   setTimer?(fn: () => void, ms: number): number
   clearTimer?(id: number): void
 }
@@ -85,8 +56,7 @@ export function createRecoveryController(deps: RecoveryDeps): RecoveryController
   let state: RecoveryState = 'idle'
   let attempts = 0
   let timer: number | null = null
-  // Starts true so a loss reported between render and the activating effect
-  // isn't dropped.
+  // True, so a loss before the effect isn't missed.
   let active = true
 
   function transition(next: RecoveryState) {
@@ -113,8 +83,7 @@ export function createRecoveryController(deps: RecoveryDeps): RecoveryController
     }, delay)
   }
 
-  // Shared by the initial loss and by every failed attempt: try now if we can,
-  // otherwise park in 'lost' until the page comes back to the foreground.
+  /** Try now, or wait to be visible. */
   function scheduleOrPark() {
     if (deps.isPageVisible()) {
       arm()
@@ -130,8 +99,7 @@ export function createRecoveryController(deps: RecoveryDeps): RecoveryController
 
     notifyLost() {
       if (!active) return
-      // Anything other than 'idle' means a recovery is already under way (or we
-      // have given up), so a second detector reporting the same loss is a no-op.
+      // Already recovering, or gave up.
       if (state !== 'idle') return
       scheduleOrPark()
     },
@@ -146,10 +114,7 @@ export function createRecoveryController(deps: RecoveryDeps): RecoveryController
       if (!active) return
       cancelTimer()
       transition('idle')
-      // The attempt counter is deliberately *not* zeroed here. A context that
-      // is handed back and taken away again a second later would otherwise
-      // retry forever at the shortest backoff — the exact behaviour that gets a
-      // page's WebGL blacklisted. Only a context that survives a while counts.
+      // Never reset the count here, or a flapping context retries forever.
       if (attempts > 0) {
         timer = setTimer(() => {
           timer = null
@@ -178,9 +143,7 @@ export function createRecoveryController(deps: RecoveryDeps): RecoveryController
 
     activate() {
       active = true
-      // Pick a recovery back up rather than assume a clean start: this runs
-      // again after any reconnect, and a loss reported while inactive would
-      // otherwise sit here forever.
+      // Resume; a loss may have come while inactive.
       if (state === 'lost' || state === 'armed') scheduleOrPark()
     },
 

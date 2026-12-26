@@ -1,30 +1,14 @@
 import type { LineTopology } from './topology'
 
-/*
- * Poster corrections for TransJakarta BRT corridors, layered OVER the GTFS-derived
- * TJ_TOPOLOGY (db/data/topology.tj.ts). Each entry replaces the same-lineCode entry
- * from the generated topology.
- *
- * These corridors are the ones the GTFS feed reconstructs wrong — terminus loops,
- * one-way splits, corridor conflation, feed-only extra stops, and dropped B-code
- * haltes (Manggarai Temporer, Simpang Pramuka). They are authored VERBATIM from the
- * official transjakarta.co.id route diagrams (see refresh-images/k*.md) and are the
- * source of truth checked by db/data/topology.tj.test.ts.
- *
- * path = toward-bottom run (both-ways + toward-bottom-only stops, top→bottom);
- * pathReverse = toward-top run (both-ways + toward-top-only, bottom→top). Symmetric
- * corridors carry path only. Directional-platform haltes keep one `…S` code per
- * direction. cumM is cumulative haversine metres (0-based per leg) from feed coords,
- * so generateEdgesSQL prices these corridors from the GTFS shapes instead and uses
- * cumM only for haltes with no live coordinates.
- *
- * This file is hand-maintained; the GTFS generator does NOT emit or read it.
+/**
+ * Hand-kept corrections from transjakarta.co.id diagrams, replacing the same line in TJ_TOPOLOGY.
+ * `path` runs top to bottom, `pathReverse` bottom to top; symmetric corridors have `path` only. See
+ * refresh-images/k*.md.
  */
 export const TJ_TOPOLOGY_OVERRIDES: LineTopology[] = [
   {
     operator: 'TJ',
     lineCode: '1',
-    // OVERRIDE: poster diagram (transjakarta.co.id)
     path: [
       { station: 'H00093P', pos: '', cumM: 0 },
       { station: 'H00132P', pos: '', cumM: 174 },
@@ -75,7 +59,6 @@ export const TJ_TOPOLOGY_OVERRIDES: LineTopology[] = [
   {
     operator: 'TJ',
     lineCode: '2',
-    // OVERRIDE: poster diagram (transjakarta.co.id)
     path: [
       { station: 'H00131P', pos: '', cumM: 0 },
       { station: 'H00006P', pos: '', cumM: 617 },
@@ -120,7 +103,6 @@ export const TJ_TOPOLOGY_OVERRIDES: LineTopology[] = [
   {
     operator: 'TJ',
     lineCode: '2A',
-    // OVERRIDE: poster diagram (transjakarta.co.id)
     path: [
       { station: 'H00184P', pos: '', cumM: 0 },
       { station: 'H00011P', pos: '', cumM: 1269 },
@@ -178,7 +160,6 @@ export const TJ_TOPOLOGY_OVERRIDES: LineTopology[] = [
   {
     operator: 'TJ',
     lineCode: '3',
-    // OVERRIDE: poster diagram (transjakarta.co.id)
     path: [
       { station: 'H00094P', pos: '', cumM: 0 },
       { station: 'H00169P', pos: '', cumM: 1081 },
@@ -199,7 +180,6 @@ export const TJ_TOPOLOGY_OVERRIDES: LineTopology[] = [
   {
     operator: 'TJ',
     lineCode: '3F',
-    // OVERRIDE: poster diagram (transjakarta.co.id)
     path: [
       { station: 'H00094P', pos: '', cumM: 0 },
       { station: 'H00169P', pos: '', cumM: 1081 },
@@ -241,7 +221,6 @@ export const TJ_TOPOLOGY_OVERRIDES: LineTopology[] = [
   {
     operator: 'TJ',
     lineCode: '4',
-    // OVERRIDE: poster diagram (transjakarta.co.id)
     path: [
       { station: 'H00184P', pos: '', cumM: 0 },
       { station: 'H00152P', pos: '', cumM: 561 },
@@ -286,7 +265,6 @@ export const TJ_TOPOLOGY_OVERRIDES: LineTopology[] = [
   {
     operator: 'TJ',
     lineCode: '4D',
-    // OVERRIDE: poster diagram (transjakarta.co.id)
     path: [
       { station: 'H00184P', pos: '', cumM: 0 },
       { station: 'H00152P', pos: '', cumM: 561 },
@@ -340,7 +318,6 @@ export const TJ_TOPOLOGY_OVERRIDES: LineTopology[] = [
   {
     operator: 'TJ',
     lineCode: '5C',
-    // OVERRIDE: poster diagram (transjakarta.co.id)
     path: [
       { station: 'H00171P', pos: '', cumM: 0 },
       { station: 'H00013P', pos: '', cumM: 664 },
@@ -390,7 +367,6 @@ export const TJ_TOPOLOGY_OVERRIDES: LineTopology[] = [
   {
     operator: 'TJ',
     lineCode: '6',
-    // OVERRIDE: poster diagram (transjakarta.co.id)
     path: [
       { station: 'H00191P', pos: '', cumM: 0 },
       { station: 'H00044P', pos: '', cumM: 1271 },
@@ -436,7 +412,6 @@ export const TJ_TOPOLOGY_OVERRIDES: LineTopology[] = [
   {
     operator: 'TJ',
     lineCode: '6A',
-    // OVERRIDE: poster diagram (transjakarta.co.id)
     path: [
       { station: 'H00006P', pos: '', cumM: 0 },
       { station: 'H00267S', pos: '', cumM: 478 },
@@ -487,7 +462,6 @@ export const TJ_TOPOLOGY_OVERRIDES: LineTopology[] = [
   {
     operator: 'TJ',
     lineCode: '6B',
-    // OVERRIDE: poster diagram (transjakarta.co.id)
     path: [
       { station: 'H00006P', pos: '', cumM: 0 },
       { station: 'H00267S', pos: '', cumM: 478 },
@@ -535,7 +509,6 @@ export const TJ_TOPOLOGY_OVERRIDES: LineTopology[] = [
   {
     operator: 'TJ',
     lineCode: '7F',
-    // OVERRIDE: poster diagram (transjakarta.co.id)
     path: [
       { station: 'H00092P', pos: '', cumM: 0 },
       { station: 'H00141P', pos: '', cumM: 485 },
@@ -584,7 +557,6 @@ export const TJ_TOPOLOGY_OVERRIDES: LineTopology[] = [
   {
     operator: 'TJ',
     lineCode: '9A',
-    // OVERRIDE: poster diagram (transjakarta.co.id)
     path: [
       { station: 'H00171P', pos: '', cumM: 0 },
       { station: 'H00013P', pos: '', cumM: 664 },
@@ -631,7 +603,6 @@ export const TJ_TOPOLOGY_OVERRIDES: LineTopology[] = [
   {
     operator: 'TJ',
     lineCode: '9C',
-    // OVERRIDE: poster diagram (transjakarta.co.id)
     path: [
       { station: 'H00173P', pos: '', cumM: 0 },
       { station: 'H00060P', pos: '', cumM: 582 },
@@ -671,7 +642,6 @@ export const TJ_TOPOLOGY_OVERRIDES: LineTopology[] = [
   {
     operator: 'TJ',
     lineCode: '12',
-    // OVERRIDE: poster diagram (transjakarta.co.id)
     path: [
       { station: 'H00240P', pos: '', cumM: 0 },
       { station: 'H00051P', pos: '', cumM: 1138 },
@@ -720,7 +690,6 @@ export const TJ_TOPOLOGY_OVERRIDES: LineTopology[] = [
   {
     operator: 'TJ',
     lineCode: '14',
-    // OVERRIDE: poster diagram (transjakarta.co.id)
     path: [
       { station: 'H00273P', pos: '', cumM: 0 },
       { station: 'H00287P', pos: '', cumM: 484 },

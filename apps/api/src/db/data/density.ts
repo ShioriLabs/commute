@@ -1,13 +1,6 @@
-/*
- * Forecast platform crowding per station, day type and hour.
- *
- * GENERATED, do not edit by hand; re-run `pnpm --filter api generate:density -- --remote`.
- *
- * Each day is two 24-character strings, index = hour (WIB): the low and high
- * end of the model's range. 0 Lengang, 1 Ramai, 2 Padat, 3 Sangat Padat, and
- * '-' for no estimate (no or thin service). A modelled ESTIMATE from schedules,
- * ridership anchors and rider curves; never a live measurement.
- * Model: db/scripts/density/, rationale: docs/station-density.md.
+/**
+ * Forecast crowding per station, day type and hour: two 24-character strings, low and high.
+ * GENERATED, re-run `pnpm --filter api generate:density -- --remote`. See docs/station-density.md.
  */
 export interface DensityDay { min: string, max: string }
 

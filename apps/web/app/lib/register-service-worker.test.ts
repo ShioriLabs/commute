@@ -49,8 +49,7 @@ function setup(overrides: Partial<ServiceWorkerDeps> & { controlled?: boolean } 
     reloads: () => reloads,
     updates: () => updates,
     storedCount: () => stored,
-    // Registration resolves asynchronously, so tests that depend on it need the
-    // microtask queue drained first. A macrotask tick is the simplest way.
+    // Wait for the registration.
     ready: () => new Promise(resolve => setTimeout(resolve, 0))
   }
 }
@@ -62,8 +61,7 @@ describe('registerServiceWorker', () => {
     expect(harness.reloads()).toBe(0)
   })
 
-  // A first visit installs the worker, which claims the page and fires
-  // controllerchange. Reloading there would reload every new user once.
+  // The first install must not reload the page.
   it('does not reload when the page had no controller at load', () => {
     const harness = setup({ controlled: false })
     harness.fireControllerChange()
@@ -96,8 +94,7 @@ describe('registerServiceWorker', () => {
     expect(harness.storedCount()).toBe(1)
   })
 
-  // Storage can throw outright in private mode. No usable guard means no
-  // automatic reload, because an unbounded loop is the worse failure.
+  // Without storage, never reload, or it could loop.
   it('does not reload when the reload guard is unreadable', () => {
     const harness = setup({
       controlled: true,

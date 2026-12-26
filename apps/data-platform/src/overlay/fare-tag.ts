@@ -1,8 +1,4 @@
-// The fare tag for the tarif beat. A sibling of the PIDS departures flyout
-// (overlay/departures.ts) — same square plate, same per-frame anchoring against
-// the renderer's own camera matrix — but a different instrument: a price tag on
-// one corridor rather than a departure board. Anchored to Bundaran HI, the
-// destination end of the highlighted MRT run.
+/** Price tag for the tarif beat, anchored to the MRT corridor. */
 import type { FrameContext } from '../gl/renderer'
 import type { Vec3 } from '../scene/network-scene'
 import type { FareResult } from '../data/network-types'
@@ -20,22 +16,18 @@ export interface FareTag {
   dispose(): void
 }
 
-// Anchored at the corridor's midpoint, so the tag centres on the line rather
-// than hanging off an endpoint. Sits just below the anchor line so it doesn't
-// crowd the roundels above it.
+/** From the corridor's midpoint, just below the line. */
 const OFFSET_X = 18
 const OFFSET_Y = 14
 
-// Fallback only. The priced line's real colour is passed in by main.ts from the
-// baked network (see theme/line-colors.ts on why the hex is not duplicated here).
+/** main.ts passes the line's real colour. */
 const FALLBACK_COLOR = 'var(--color-accent)'
 
 function rupiah(n: number): string {
   return `Rp${n.toLocaleString('id-ID')}`
 }
 
-// "Lebak Bulus Bank Syariah Indonesia" -> "Lebak Bulus". Station names carry
-// sponsor suffixes; the tag is narrow and the sponsor isn't the point.
+/** Drop the sponsor: "Lebak Bulus Bank Syariah Indonesia" to "Lebak Bulus". */
 function shortName(name: string): string {
   return name
     .replace(/\s+(Bank\s+\w+|BNI|BCA|Mandiri|Indomaret|Mastercard|TUKU|Astra|Bank Syariah Indonesia|Bank DKI)\b.*$/i, '')
@@ -65,8 +57,7 @@ export function createFareTag(
 
   let visible = false
   let state: State = { kind: 'loading' }
-  // See departures.ts: the first placement must land with transitions off, or
-  // the card visibly slides in from the overlay origin at (0,0).
+  // Place without a transition first, or it slides in.
   let placed = false
 
   function bodyHTML(): string {
@@ -79,7 +70,7 @@ export function createFareTag(
       )
     }
     if (state.kind === 'error') {
-      return `<div class="px-3.5 py-4 text-[12px] text-white/50">Gagal muat tarif.</div>`
+      return `<div class="px-3.5 py-4 text-[12px] text-white/50">Gagal muat tarif</div>`
     }
 
     const f = state.fare
@@ -114,9 +105,7 @@ export function createFareTag(
 
   function update(ctx: FrameContext): void {
     const p = ctx.project([anchorWorld.x, anchorWorld.y, anchorWorld.z], ctx.viewportW, ctx.viewportH)
-    // project() reports (0,0) for points behind the camera and reuses a stale
-    // matrix before the camera is first driven; either would park the tag in the
-    // viewport corner. Require a real projected position, not just p.visible.
+    // project() gives (0,0) behind the camera or before it moves.
     const anchored = Number.isFinite(p.x) && Number.isFinite(p.y) && !(p.x === 0 && p.y === 0)
     const show = visible && p.visible && anchored && ctx.progress > 0.6
     if (!show) {
@@ -127,10 +116,7 @@ export function createFareTag(
 
     const x = Math.round(p.x)
     const y = Math.round(p.y)
-    // Prefer sitting to the anchor's upper-right, but clamp into the viewport.
-    // A plain left/right flip isn't enough: on a narrow screen the tag is wide
-    // relative to the viewport, so neither side clears the edge and it has to
-    // slide rather than jump.
+    // Prefer the upper right, then clamp into the viewport.
     const w = card.offsetWidth || 200
     const h = card.offsetHeight || 64
     const cardX = clamp(x + OFFSET_X, 8, ctx.viewportW - w - 8)
@@ -151,8 +137,7 @@ export function createFareTag(
     card.style.opacity = '1'
     card.style.transform = cardTransform
 
-    // Reach from the roundel to wherever the (possibly clamped) card landed.
-    // Hidden when the card overlaps the anchor, where a stub would just be noise.
+    // Hidden when the card overlaps its anchor.
     const reach = cardX - x
     if (reach > 6) {
       connector.style.opacity = '0.5'

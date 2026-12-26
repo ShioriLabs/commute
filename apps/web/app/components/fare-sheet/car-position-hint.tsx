@@ -9,10 +9,10 @@ import CarPositionTrain from './car-position-train'
 import { useLegLines } from './journey-chain'
 import type { Ride } from './steps'
 
-// Back to front: positions are relative to the way the train runs, drawn to the right.
+/** Back to front; trains run to the right. */
 const THIRDS = [[CarPosition.BACK, 'Belakang'], [CarPosition.MIDDLE, 'Tengah'], [CarPosition.FRONT, 'Depan']] as const
 
-/** Where on the train to board so the way out, or the next train, is close. */
+/** Where to board to be near the exit or next train. */
 export default function CarPositionHint({ ride, next, color }: { ride: Ride, next: Ride | null, color: string }) {
   const legLines = useLegLines()
   const { carPosition, carPositionFor } = ride.board
@@ -31,7 +31,7 @@ export default function CarPositionHint({ ride, next, color }: { ride: Ride, nex
       </p>
       <div className="w-60 max-w-full" aria-hidden>
         <div className="grid grid-cols-3">
-          {/* What the spot is close to, over the middle of the lit thirds. */}
+          {/* What it is close to, over the lit thirds. */}
           <span className="flex flex-col items-center" style={{ gridColumn: `${lit[0]! + 1} / ${lit.at(-1)! + 2}` }}>
             {reason?.type === 'EXIT'
               ? <ExitBadge code={reason.ref} />

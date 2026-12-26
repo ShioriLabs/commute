@@ -12,38 +12,32 @@ import { collapseSnap } from '~/lib/collapse-snap'
 export type RouteEnd = 'origin' | 'destination'
 
 interface Collapse {
-  // The page's scroller (or the window past it): its first `delta` px of scroll fold the card.
+  /** The scroller. Its first `delta` px fold the card. */
   scrollRef: RefObject<HTMLElement | null>
   criteria: FareCriteria
-  // The arrow's colour: the answer's first ridden line, as on the fare sheet's folded box.
+  /** The arrow's colour, from the first ridden line. */
   accent: string
 }
 
 interface Props {
   origin: PickableStation | null
   destination: PickableStation | null
-  // The end being typed into, or null while both are just showing.
+  /** The end being typed, or null. */
   armed: RouteEnd | null
   query: string
   onQueryChange: (value: string) => void
   onArm: (end: RouteEnd) => void
   onCancel: () => void
   onSwap: () => void
-  // Leaves route picking, back to the plain search bar.
+  /** Back to the plain search bar. */
   onClose: () => void
-  // The card's bottom row: the criteria bar, attached.
+  /** The criteria bar. */
   footer?: ReactNode
-  // With an answer showing: scrolling folds the card into the O/D summary.
+  /** With an answer, scrolling folds the card. */
   collapse?: Collapse
 }
 
-/*
- * The search bar, turned into the Dari/Ke pair.
- *
- * Same card as FarePanel's, with one difference: the end being filled becomes
- * the text input, and the search page's own list below answers it. FarePanel
- * keeps its copy because /fare and the map still pick over the dialog.
- */
+/** The search bar as a Dari/Ke pair. The armed end is the input, and the page's list answers it. */
 export default function RouteSelector({ collapse, ...props }: Props) {
   if (!collapse || !props.origin || !props.destination) return <Card {...props} />
   return <Collapsible {...props} origin={props.origin} destination={props.destination} collapse={collapse} />
@@ -51,7 +45,7 @@ export default function RouteSelector({ collapse, ...props }: Props) {
 
 function Card({ origin, destination, armed, query, onQueryChange, onArm, onCancel, onSwap, onClose, footer, morph = false }: Omit<Props, 'collapse'> & { morph?: boolean }) {
   return (
-    <div data-od-card={morph ? '' : undefined} className={clsx('text-halo flex flex-col rounded-xl border-2 divide-y-2 divide-stone-200/60 overflow-hidden', morph ? 'border-transparent' : 'border-stone-200/40')}>
+    <div data-od-card={morph ? '' : undefined} data-swap-box={morph ? undefined : ''} className={clsx('text-halo flex flex-col rounded-xl border-2 divide-y-2 divide-stone-200/60 overflow-hidden', morph ? 'border-transparent' : 'border-stone-200/40')}>
       <div data-od-rows className="relative flex flex-col divide-y divide-stone-200/60">
         <StationField
           label="Dari"
@@ -75,9 +69,7 @@ function Card({ origin, destination, armed, query, onQueryChange, onArm, onCance
           wide
           morph={morph ? 'to' : undefined}
         />
-        {/* Both controls ride the card's right edge, straddling the divider:
-          swap acts on the pair, close on the whole selector, so neither
-          belongs to one row. The fields reserve room for them (`wide`). */}
+        {/* On the divider, since they act on both rows. The fields leave room (`wide`). */}
         <div data-flip-out={morph ? '' : undefined} className="absolute right-2 top-1/2 -translate-y-1/2 z-[1] flex items-center gap-1">
           <button
             type="button"
@@ -102,12 +94,7 @@ function Card({ origin, destination, armed, query, onQueryChange, onArm, onCance
   )
 }
 
-/*
- * The card folding into the fare sheet's O/D summary over the first `delta` px
- * of scroll (--od-p on the nearest [data-od-host]). Its layout height never
- * changes, so the answer below doesn't jump; the frame, clip and the host's
- * background shrink instead, keeping the card's bottom on the answer's top.
- */
+/** Fold the card over the first `delta` px (--od-p). Never change its layout height, or the answer jumps. */
 function Collapsible({ collapse, ...props }: Omit<Props, 'collapse' | 'origin' | 'destination'> & { origin: PickableStation, destination: PickableStation, collapse: Collapse }) {
   const { scrollRef, criteria, accent } = collapse
   const rootRef = useRef<HTMLDivElement>(null)
@@ -142,9 +129,9 @@ function Collapsible({ collapse, ...props }: Omit<Props, 'collapse' | 'origin' |
       }
       apply()
     }
-    // The sheet scrolls the section; standalone /search scrolls the window past it.
+    /** The sheet scrolls its section, /search the window. */
     const scrolled = () => scroller.scrollTop + Math.max(0, -scroller.getBoundingClientRect().top)
-    // The section scrolls when it can, else the window carries the rest.
+    /** The section scrolls first, then the window. */
     const snap = collapseSnap({
       scrolled,
       distance: () => delta,
@@ -166,10 +153,10 @@ function Collapsible({ collapse, ...props }: Omit<Props, 'collapse' | 'origin' |
     const observer = new ResizeObserver(measure)
     observer.observe(root)
     observer.observe(folded)
-    // A swap or a new pick changes the names without resizing the card.
+    // A swap changes names without a resize.
     const texts = new MutationObserver(measure)
     texts.observe(root, { childList: true, characterData: true, subtree: true })
-    // Measured against a fallback font, the names would be held too narrow.
+    // A fallback font measures too narrow.
     document.fonts?.addEventListener('loadingdone', measure)
     scroller.addEventListener('scroll', apply, { passive: true })
     window.addEventListener('scroll', apply, { passive: true })
@@ -189,6 +176,7 @@ function Collapsible({ collapse, ...props }: Omit<Props, 'collapse' | 'origin' |
     <div
       ref={rootRef}
       data-od-collapsible
+      data-swap-box
       data-flip-root
       className="relative pointer-events-auto"
       style={{ clipPath: 'inset(0 0 calc(var(--od-p, 0) * var(--od-delta, 0px)) 0 round 12px)' }}

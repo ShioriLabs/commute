@@ -1,8 +1,4 @@
-/*
- * Vector tile plumbing for shirase's build scripts: read the basemap extract,
- * decode a layer, encode tiles with point, line and polygon layers, and write
- * them out as PMTiles (via MBTiles and the pinned go-pmtiles).
- */
+/** Read, decode, encode and write vector tiles for the build scripts. */
 
 import { execFileSync } from 'node:child_process'
 import { closeSync, openSync, readdirSync, readSync, rmSync } from 'node:fs'
@@ -17,7 +13,7 @@ const PMTILES_BIN = path.join(SHIRASE_DIR, '.tools', 'pmtiles-1.31.2', 'pmtiles'
 
 // Projection.
 
-/** Fractional tile position of a lon/lat at a zoom. */
+/** A lon/lat as a fractional tile position. */
 export function project(lon, lat, zoom) {
   const n = 2 ** zoom
   const s = Math.sin((lat * Math.PI) / 180)
@@ -29,7 +25,7 @@ export function unproject(fx, fy, zoom) {
   return [(fx / n) * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - (2 * fy) / n))) * 180) / Math.PI]
 }
 
-/** Ground metres across one tile at a zoom, at the latitude of tile row y. */
+/** Ground metres across a tile in row y. */
 export function tileMetres(zoom, y) {
   const [, lat] = unproject(0, y + 0.5, zoom)
   return (40075016.686 * Math.cos((lat * Math.PI) / 180)) / 2 ** zoom
@@ -55,7 +51,7 @@ export class FileSource {
   close() { closeSync(this.fd) }
 }
 
-/** The newest basemap extract in data/ (named for its build date). */
+/** The newest extract in data/, by the date in its name. */
 export function newestBasemap() {
   const names = readdirSync(DATA_DIR).filter(f => /^[a-z0-9-]+-\d{8}\.pmtiles$/.test(f)).sort()
   if (names.length === 0) throw new Error('No basemap extract in data/; run `extract -- --write` first.')
@@ -112,11 +108,7 @@ function decodeValue(buf) {
 
 const unzig = n => (n % 2 === 1 ? -(n + 1) / 2 : n / 2)
 
-/*
- * One layer's features: [{ type, props, rings }], where `rings` is the
- * geometry's parts in tile units (points, line parts, or polygon rings in
- * order). Also returns the layer's extent.
- */
+/** A layer's features and extent. `rings` holds points, lines or rings, in tile units. */
 export function decodeLayer(tile, name) {
   const t = reader(tile)
   while (!t.done) {
@@ -167,7 +159,7 @@ export function decodeLayer(tile, name) {
   return { extent: 4096, features: [] }
 }
 
-/** Road lines of the basemap's `roads` layer: [{ props, lines }], tile units. */
+/** The `roads` layer, in tile units. */
 export function decodeRoads(tile) {
   return decodeLayer(tile, 'roads').features
     .filter(f => f.type === 2)
@@ -192,7 +184,7 @@ const bytes = (out, number, data) => {
   for (const b of data) out.push(b)
 }
 
-/** Twice the signed area by the surveyor's formula in tile coordinates (y down). */
+/** Twice the signed area, y down. */
 export function ringArea(ring) {
   let sum = 0
   for (let i = 0; i < ring.length; i++) {
@@ -203,13 +195,9 @@ export function ringArea(ring) {
   return sum
 }
 
-/*
- * Geometry commands for one feature.
- *   type 1: rings = [[x, y], ...] points
- *   type 2: rings = lines
- *   type 3: rings = polygons, each [outer, ...holes]. The MVT spec wants an
- *           exterior ring with positive area (by ringArea, y down) and holes
- *           negative; rings are rewound here instead of being trusted.
+/**
+ * Geometry commands for one feature. type 1: points, type 2: lines, type 3: polygons as [outer,
+ * ...holes]. Rewinds rings to suit the MVT spec.
  */
 function geometry(type, parts) {
   const out = []
@@ -258,10 +246,7 @@ function geometry(type, parts) {
   return out
 }
 
-/*
- * One Mapbox Vector Tile. layers: [{ name, features: [{ type, parts, props }] }]
- * with integer coordinates in `extent` units.
- */
+/** Encode a vector tile. Coordinates are integers in `extent` units. */
 export function encodeTile(layers, extent = 4096) {
   const tile = []
   for (const { name, features } of layers) {
@@ -316,13 +301,9 @@ export function encodeTile(layers, extent = 4096) {
 
 // Writing PMTiles.
 
-/*
- * Tiles straight to disk as they are built: an MBTiles file written as it
- * goes, converted to PMTiles with the pinned go-pmtiles at the end. Holding
- * every tile until the end took the jp-roads build to its 4 GB heap limit.
- *
- * meta: MBTiles metadata (name, minzoom, maxzoom, bounds, center,
- * attribution, json). add() takes encoded, uncompressed tiles.
+/**
+ * Write tiles to disk as they come, then convert with go-pmtiles. Keeping them in memory runs out
+ * of heap. add() takes uncompressed tiles.
  */
 export class PmtilesWriter {
   constructor(file, meta) {
@@ -340,7 +321,7 @@ export class PmtilesWriter {
   }
 
   add({ z, x, y, data }) {
-    // MBTiles rows count from the bottom (TMS).
+    // MBTiles rows count from the bottom.
     this.insert.run(z, x, 2 ** z - 1 - y, gzipSync(data))
     this.count++
     this.bytes += data.length

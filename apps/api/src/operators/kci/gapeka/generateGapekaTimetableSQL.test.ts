@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildSQL, convertGapeka, formatTime, stopsOf, type GapekaRow, type GapekaTrip } from './generateGapekaTimetableSQL'
 
-// Verbatim from KA 809 (Commuter Line BST) Bogor - Duri, GAPEKA 2026 p.854.
+/** KA 809 Bogor - Duri, verbatim from GAPEKA 2026 p.854. */
 const KA_809: GapekaRow[] = [
   [1, 'BOO', '-', '04:52:00'], [2, 'CLT', 'Ls', '05:00:00'], [3, 'BJD', 'Ls', '05:05:00'],
   [4, 'CTA', 'Ls', '05:11:00'], [5, 'DP', 'Ls', '05:17:00'], [6, 'DPB', '05:20:00', '05:22:00'],
@@ -24,7 +24,7 @@ describe('stopsOf', () => {
 
   it('places a Berh stop with no printed time between its neighbours', () => {
     const sudb = stopsOf(trip('809', 'BOO', 'DU', KA_809)).find(s => s.station === 'SUDB')!
-    // MRI leaves 06:00, Tanah Abang passes 06:10, SUDB is 2 of 4 rows along.
+    // MRI leaves 06:00 and Tanah Abang passes 06:10; SUDB is 2 of 4 rows along.
     expect(formatTime(sudb.departure)).toBe('06:05:00')
   })
 

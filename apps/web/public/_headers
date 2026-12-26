@@ -1,42 +1,20 @@
-# Rules must not overlap. Cloudflare Pages *appends* when two rules match the
-# same path, so a /maps/* catch-all plus a per-file override emits a doubled
-# `Cache-Control: ...immutable, public, max-age=300` — the override never wins.
-# Anything under /maps/ not matched here falls back to the Pages default
-# (max-age=0, must-revalidate), which errs toward fresh rather than frozen.
+# Rules must never overlap; Pages adds both values. Unmatched paths are always revalidated.
 /assets/*
   Cache-Control: public, max-age=2592000, immutable
-# The roundel's PT Sans subsets. These live in public/ so their filenames are
-# not build-hashed, but the bytes are a fixed subset of a released font and only
-# change if the character set is regenerated — at which point the file must be
-# renamed, since `immutable` means a client will never re-fetch this path.
+# Not hashed, so rename a font file when it changes.
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
-# Tiles and preview keep stable filenames across builds, so `immutable` here is
-# only safe because the renderer requests them with `?v=<manifest.build>` — a
-# content hash that changes whenever build:map-tiles regenerates them (see
-# createTileSource in app/lib/map-renderer-tile-source.ts). Without that query
-# these URLs are frozen at the edge for a year: that is how an 8x8 build ended
-# up served as 4x4 pixels at the 16 overlapping coordinates.
-#
-# manifest.json below stays short-lived and revalidated, so a client picks up
-# the new hash within minutes and every tile URL turns over with it.
-#
-# The service worker's tile cache is named after the same hash, and
-# build:map-tiles stamps it in automatically — nothing to bump by hand. That
-# used to be a manual step, and skipping it meant CacheStorage answered every
-# `?v=` request out of the previous build's bytes for good, because cacheFirst
-# matches with ignoreSearch. See TILE_BUILD in public/service-worker.js.
+# Safe only because these are requested with `?v=<manifest.build>`. See tileUrl() in
+# app/lib/map-renderer-tile-source.ts, and TILE_BUILD in public/service-worker.js.
 /maps/fdtj/tile-*
   Cache-Control: public, max-age=31536000, immutable
 /maps/fdtj/preview.webp
   Cache-Control: public, max-age=31536000, immutable
-# The map's version pointer — mutable, so it must never be immutable.
+# Says which build is live, so never immutable.
 /maps/fdtj/manifest.json
   Cache-Control: public, max-age=300, must-revalidate
-# The Android app's copies of the map's data (appMapData in vite.config.ts):
-# tap targets, traced lines and corridors. Stable names that change with every
-# edit or rebuild, so revalidated like the manifest; the web itself reads the
-# hashed /assets/ copies.
+# The Android app's copies of the map's data (appMapData in vite.config.ts). Stable names, so
+# revalidated; the web reads the hashed /assets/ copies.
 /maps/fdtj/points.json
   Cache-Control: public, max-age=300, must-revalidate
 /maps/fdtj/label-points.json
@@ -45,24 +23,13 @@
   Cache-Control: public, max-age=300, must-revalidate
 /maps/fdtj/map-corridors.json
   Cache-Control: public, max-age=300, must-revalidate
-# The SPA shell. `/` needs its own rule: Pages matches _headers against the
-# request path, and a navigation to the site root has path `/`, which the
-# /index.html rule does not match — that rule was inert on its own.
-#
-# These are no-cache rather than short-lived because the service worker fetches
-# navigations with a plain fetch(request). It has to: building a Request from
-# one whose mode is "navigate" downgrades the mode to "same-origin" per the
-# Fetch spec, so an init object can't be passed to force freshness. That leaves
-# the browser's HTTP cache as the only gate on shell staleness, and a stale
-# shell points at /assets/<hash> files a new deploy has already removed.
+# The shell. `/` needs its own rule. A stale shell points to files that are gone.
 /
   Cache-Control: no-cache
 /index.html
   Cache-Control: no-cache
 /settings/*
   Cache-Control: no-cache
-# The worker script. Browsers already bypass the HTTP cache for the update check
-# and register() passes updateViaCache: 'none', but stating it means an update
-# check can never be answered from a stale intermediary.
+# Never serve a stale worker.
 /service-worker.js
   Cache-Control: no-cache

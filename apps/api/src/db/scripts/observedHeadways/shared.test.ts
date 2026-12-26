@@ -1,17 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { TjChain } from '../../../utils/tjHops'
-import { enumerateSharedSets, mergedCells, MIN_SHARED_GAPS, pooledSharedCv, sharedKey, type SharedSet } from './shared'
+import { enumerateSharedSets, keyByRunningLines, mergedCells, MIN_SHARED_GAPS, pooledSharedCv, sharedKey, type SharedSet } from './shared'
 
 describe('enumerateSharedSets', () => {
   const sets = enumerateSharedSets()
   const at = (stop: string, next: string) => sets.filter(s => s.stop === `TJ-${stop}` && s.next === `TJ-${next}`).map(s => s.lines.join(','))
 
-  /*
-   * Karet Kuningan (H00098P) -> Kuningan Madya (H00114P) -> Setiabudi
-   * Integritas (H00215P): 4D runs the first hop back toward Pulo Gadung but
-   * turns for Halimun before the second, so it is in the set boarding at Karet
-   * Kuningan and gone once the ride reaches Integritas.
-   */
+  // 4D turns off at Kuningan Madya, so it leaves the set after the first hop.
   it('narrows a set where a line leaves the stretch', () => {
     expect(at('H00098P', 'H00114P')).toContain('13E,4D,6,6A,L13E')
     expect(at('H00098P', 'H00114P')).toContain('13E,6,6A,L13E')
@@ -43,10 +38,26 @@ describe('enumerateSharedSets', () => {
   })
 })
 
+describe('keyByRunningLines', () => {
+  it('names a cell by the lines that run that day type, and drops a set left with one', () => {
+    expect([...keyByRunningLines(new Map([
+      ['WD:3:TJ-A>TJ-B|13E,6,L13E', 0.8],
+      ['WE:3:TJ-A>TJ-B|13E,6,L13E', 0.7],
+      ['WD:3:TJ-A>TJ-B|13E,L13E', 0.6]
+    ]))]).toEqual([['WD:3:TJ-A>TJ-B|6,L13E', 0.8], ['WE:3:TJ-A>TJ-B|13E,6', 0.7]])
+  })
+
+  it('prefers the cell measured under the final name, in either order', () => {
+    const exact = ['WE:3:TJ-A>TJ-B|13,13E', 0.4] as const
+    const stray = ['WE:3:TJ-A>TJ-B|13,13E,L13E', 0.3] as const
+    for (const cells of [[exact, stray], [stray, exact]]) expect([...keyByRunningLines(new Map(cells))]).toEqual([exact])
+  })
+})
+
 describe('mergedCells', () => {
   const set: SharedSet = { stop: 'TJ-A', next: 'TJ-B', lines: ['X', 'Y'], members: ['X@TJ-A@F', 'Y@TJ-A@F'] }
   const healthy = { contains: () => false, overlaps: () => false }
-  // Noon WIB on some day, so every arrival lands in the 10-16 block.
+  // Noon WIB, inside the 10-16 block.
   const noon = Date.UTC(2026, 9, 14, 5, 0, 0)
   const every = (offsetS: number) => Array.from({ length: 20 }, (_, i) => noon + (i * 600 + offsetS) * 1000)
   const cvOf = (c: number[]) => {
@@ -84,10 +95,7 @@ describe('pooledSharedCv', () => {
     expect(cv.has('WD:4:k')).toBe(false)
   })
 
-  /*
-   * Perfectly even service in each block, at different headways: pooled across
-   * blocks it would read as uneven (CV 0.6 here), so it never is.
-   */
+  // Each block is even; pooled, they would look uneven.
   it('never pools across blocks, which would turn two even headways into false unevenness', () => {
     const cv = pooledSharedCv([
       { dayType: 'WD', cells: { k: { 2: cell(MIN_SHARED_GAPS, 300), 3: cell(MIN_SHARED_GAPS, 1200) } } }

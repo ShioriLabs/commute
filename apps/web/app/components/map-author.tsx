@@ -24,22 +24,19 @@ export function AuthorOverlay({
 }: AuthorOverlayProps) {
   const editing = editingId !== null ? points.find(p => p.id === editingId) : null
 
-  // Draft state — the ID input is buffered so partial typing (e.g. "SUDB" mid-
-  // way to "SUDBA") doesn't clobber an existing pill with the same prefix.
-  // Committed on Done / Enter; reverted on Esc / panel close.
+  // Buffer the ID, so typing "SUDBA" doesn't clash with "SUDB". Saved on Enter, dropped on Esc.
   const [draftId, setDraftId] = useState('')
   useEffect(() => {
     setDraftId(editing?.id ?? '')
   }, [editing?.id])
 
-  // Project a world point to screen-space CSS pixels using the rendered
-  // transform — same math the renderer uses, kept in JS for the floating UI.
+  /** World to screen, as the renderer does it. */
   const project = (worldX: number, worldY: number) => ({
     x: worldX * rendered.scale + rendered.tx,
     y: worldY * rendered.scale + rendered.ty
   })
 
-  // Update a non-ID field immediately (no collision risk).
+  /** Fields other than the ID save at once. */
   const updateEditingField = (patch: Partial<Omit<Point, 'id'>>) => {
     if (!editing) return
     onChange(points.map(p => (p.id === editing.id ? { ...p, ...patch } : p)))
@@ -274,10 +271,7 @@ function clampUI(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v))
 }
 
-// Author-mode tap handler. Returns true if it handled the tap (placed or
-// selected a pill), false if the caller should fall through to normal
-// hit-test logic. Called from map.tsx only when authorMode is true (and
-// authorMode itself is gated by import.meta.env.DEV).
+/** Handle a tap in author mode. True when used. Dev only. */
 export function handleAuthorTap(args: {
   worldX: number
   worldY: number
@@ -299,7 +293,7 @@ export function handleAuthorTap(args: {
     setEditingId(hit.id)
     return
   }
-  // Empty space: finish a pending capsule extension or drop a new circle.
+  // Finish a capsule, or add a circle.
   if (editingId !== null) {
     const idx = pointsRef.current.findIndex(p => p.id === editingId)
     if (idx >= 0) {

@@ -17,7 +17,7 @@ import {
   vouchedStrata
 } from './runtimes'
 
-// Six stops 1 km apart: hops 0 and 4 are terminus hops, 1..3 interior.
+/** Six stops 1 km apart; hops 0 and 4 touch a terminus. */
 const geometry = lineGeometry([{
   operator: 'TJ',
   lineCode: 'T',
@@ -50,13 +50,13 @@ describe('lineGeometry', () => {
 })
 
 describe('fitRuntimes', () => {
-  // Midday (block 3) fully observed; the AM peak (block 2) has only full trips, 1.5x slower.
+  // Midday is observed; the AM peak has only full trips, 1.5x slower.
   const pool = poolTrips([day({
     hops: {
       'T@F|1|3': times(MIN_HOP_N, 100),
       'T@F|2|3': times(MIN_HOP_N, 120),
       'T@F|3|3': times(MIN_HOP_N, 140),
-      'T@F|0|3': times(MIN_HOP_N, 900) // layover-laden origin hop: never OBSERVED
+      'T@F|0|3': times(MIN_HOP_N, 900) // origin hop with layover, never OBSERVED
     },
     trips: { 'T@F|3': times(MIN_TRIPS + 5, 360), 'T@F|2': times(MIN_TRIPS, 540) }
   })])
@@ -69,7 +69,7 @@ describe('fitRuntimes', () => {
 
   it('prices terminus hops at the bucket pace of the chosen cells', () => {
     const fit = fitRuntimes(pool, geometry)
-    // (100 + 120 + 140) s over 3 km -> 120 s per km.
+    // 360 s over 3 km is 120 s per km.
     expect(fit.hops.get('WD|T@F|0|3')).toEqual({ s: 120, p75: 120, basis: 'DISTANCE' })
     expect(fit.hops.get('WD|T@F|4|3')).toEqual({ s: 120, p75: 120, basis: 'DISTANCE' })
   })
@@ -116,7 +116,7 @@ describe('vouchedStrata', () => {
 })
 
 describe('fitWindows', () => {
-  // 2026-10-07 is a Wednesday; WIB = UTC+7.
+  /** 2026-10-07 is a Wednesday. */
   const at = (date: string, hhmm: string) => Date.parse(`${date}T${hhmm}:00+07:00`)
   const edge = (date: string, first: string, last: string, over: Partial<Edge> = {}): Edge =>
     ({ first: at(date, first), last: at(date, last), firstOk: true, lastOk: true, count: 50, night: false, ...over })
@@ -157,7 +157,7 @@ describe('renderRuntimes', () => {
       range: { from: '20261006', to: '20261008' },
       dayCounts: { WD: 3, SAT: 0, SUN: 0 }
     })
-    // Evaluate the generated module: strip the TS-only syntax and read the objects back.
+    // Strip the TypeScript syntax and read the objects back.
     const js = text
       .replace(/^\/\*[\s\S]*?\*\/\n/, '')
       .replace(/\/\*\*[\s\S]*?\*\//g, '')
@@ -204,7 +204,7 @@ describe('tripBias', () => {
 
 describe('renderPlannerRuntimes', () => {
   it('lays cells out by hop position, with 0 for a missing cell and null for an empty block', () => {
-    // Hop 2 seen, but too thinly for a cell (with no sightings at all it would be a mismatch, DISTANCE-priced).
+    // Hop 2 is seen, but too rarely for a cell.
     const pool = poolTrips([day({ hops: { 'T@F|1|3': times(MIN_HOP_N, 100), 'T@F|2|3': times(3, 500), 'T@F|3|3': times(MIN_HOP_N, 140) } })])
     const fit = fitRuntimes(pool, geometry)
     const text = renderPlannerRuntimes({ fit, bias: new Map([['WD|T@F|3', 1.04]]), geometry, range: { from: '20261006', to: '20261008' } })
@@ -219,7 +219,7 @@ describe('renderPlannerRuntimes', () => {
     const line = TJ_RUNTIMES['T@F']!
     expect(line.stops).toEqual(['TJ-A', 'TJ-B', 'TJ-C', 'TJ-D', 'TJ-E', 'TJ-F'])
     expect(line.metres).toEqual([1000, 1000, 1000, 1000, 1000])
-    // Hop 2 has no cell; the terminus hops are DISTANCE-priced at (100 + 140) / 2 km.
+    // Hop 2 has no cell; terminus hops are priced by distance.
     expect(line.WD[3]).toEqual({ s: [120, 100, 0, 140, 120], p75: [120, 100, 0, 140, 120], bias: 1.04 })
     expect(line.WD[2]).toBeNull()
   })

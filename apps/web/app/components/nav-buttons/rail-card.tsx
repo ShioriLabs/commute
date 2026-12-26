@@ -1,18 +1,15 @@
 import type { ReactNode } from 'react'
 import clsx from 'clsx'
 
-/*
- * A rail card face without the sheet morph, for desktop home where the card
- * opens the right pane instead. Same shape as SheetButton's card.
- */
+/** A rail card without the morph, for desktop home. Same shape as SheetButton's card. */
 export default function RailCard({ title, subtitle, icon, onClick, onIntent, accent = false, className }: {
   title: string
   subtitle: ReactNode
   icon: ReactNode
   onClick: () => void
-  // Hover or focus: a good moment to warm what the click will need.
+  /** On hover or focus, to warm what the click needs. */
   onIntent?: () => void
-  // The primary card's pink face, as SheetButton's `accent`.
+  /** The primary card's pink face. */
   accent?: boolean
   className?: string
 }) {

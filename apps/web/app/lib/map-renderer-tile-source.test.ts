@@ -2,11 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Manifest } from './map-renderer'
 import { createTileSource } from './map-renderer-tile-source'
 
-// Tile filenames are stable across builds, and Cloudflare serves everything
-// under /maps/fdtj/tile-* as `immutable, max-age=31536000`. When the grid moved
-// 4x4 -> 8x8 the 16 overlapping URLs kept returning year-old bytes from the
-// edge while manifest.json (max-age=300) updated — a new manifest pointing at
-// stale tiles. These tests pin the `?v=<build>` stamp that fixes it.
+// The edge keeps tiles for a year, so each build needs its own URLs.
 
 const manifest: Manifest = {
   version: '2026-06a',
@@ -29,8 +25,7 @@ function stubFetch() {
       text: async () => '<svg/>'
     } as unknown as Response
   }))
-  // createImageBitmap isn't implemented in the test environment; the URL is
-  // what these tests assert on, so a stub bitmap is enough.
+  // Missing here; only the URL matters.
   vi.stubGlobal('createImageBitmap', vi.fn(async () => ({
     width: 1, height: 1, close: () => {}
   } as unknown as ImageBitmap)))
@@ -58,7 +53,7 @@ describe('tile source URL versioning', () => {
 
   it('stamps the SVG fallback URL', async () => {
     const urls = stubFetch()
-    // Tier 4 has no raster, so this takes the SVG path.
+    // Tier 4 has no raster, so it uses the SVG.
     const src = createTileSource({ manifest, baseUrl: '/maps/fdtj/' })
     await src.loadTile(0, 1, 4)
     expect(urls[0]).toBe('/maps/fdtj/tile-0-1.svg?v=abc12345')
@@ -73,8 +68,7 @@ describe('tile source URL versioning', () => {
     const rebuilt = { ...manifest, build: 'def67890' }
     await createTileSource({ manifest: rebuilt, baseUrl: '/maps/fdtj/' }).loadTile(0, 0, 1)
 
-    // Same tile, different build -> different URL, so the edge cannot serve the
-    // previous build's bytes from its year-long immutable entry.
+    // A new build means a new URL.
     expect(first[0]).not.toBe(second[0])
     expect(second[0]).toContain('?v=def67890')
   })
@@ -84,14 +78,13 @@ describe('tile source URL versioning', () => {
     const legacy: Manifest = { ...manifest }
     delete legacy.build
     await createTileSource({ manifest: legacy, baseUrl: '/maps/fdtj/' }).loadTile(0, 0, 1)
-    // A pre-`build` manifest must still resolve — unversioned, exactly as before.
+    // An old manifest has no `build`.
     expect(urls[0]).toBe('/maps/fdtj/tile-0-0@1x.webp')
   })
 
   it('matches the build hash in the shipped manifest', async () => {
     const shipped = (await import('../../public/maps/fdtj/manifest.json')).default as Manifest
-    // Guards against shipping tiles whose manifest lost its stamp — that alone
-    // would re-expose every tile URL to the year-long edge cache.
+    // Without a build, tiles go stale.
     expect(shipped.build).toMatch(/^[0-9a-f]{8}$/)
   })
 })

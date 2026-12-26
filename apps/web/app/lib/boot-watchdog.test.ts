@@ -9,15 +9,10 @@ import {
 } from './boot-watchdog'
 import { RECOVERY_STORAGE_KEY } from './register-service-worker'
 
-// What register-service-worker writes to *its* key when a new worker takes over
-// a controlled page. The watchdog keys its budget separately, so this must not
-// affect it — see 'still recovers after a worker-update reload'.
+/** The updater's own count, apart from the watchdog's. */
 const SW_UPDATE_RELOADS_SPENT = 1
 
-// The watchdog ships as an inline classic script, so it can't be imported. It
-// reads everything off a single `w` parameter precisely so it can be driven
-// here against a fake window — the same new Function trick the service worker
-// tests use.
+// An inline script, so run its text against a fake window.
 
 interface FakeElement {
   id: string
@@ -54,11 +49,11 @@ function createElement(id: string): FakeElement {
 function setup(options: {
   onLine?: boolean
   storage?: 'ok' | 'throws'
-  /** Seeds the watchdog's own reload budget. */
+  /** The watchdog's own count. */
   stored?: string
-  /** Seeds the service-worker updater's separate reload budget. */
+  /** The updater's count. */
   swStored?: string
-  /** Simulates a failure detected while <head> is still parsing. */
+  /** Fails while <head> is still parsing. */
   bodyParsed?: boolean
 } = {}) {
   const elements = new Map<string, FakeElement>([
@@ -78,9 +73,7 @@ function setup(options: {
   let reloads = 0
   let unregisters = 0
   const store = new Map<string, string>()
-  // Seeds the *watchdog's* own budget key. Tests that need to simulate the
-  // service-worker updater having spent its budget seed `swStored` instead —
-  // the two are deliberately independent.
+  // Only the watchdog's. Use `swStored` for the updater's.
   if (options.stored !== undefined) store.set(BOOT_RECOVERY_STORAGE_KEY, options.stored)
   if (options.swStored !== undefined) store.set(RECOVERY_STORAGE_KEY, options.swStored)
 
@@ -181,8 +174,7 @@ function setup(options: {
       bodyParsed = true
       for (const handler of documentListeners.DOMContentLoaded || []) handler()
     },
-    // Recovery chains a few promises before reloading; a macrotask tick drains
-    // them without depending on how many there are.
+    // Wait for every promise.
     settle: () => new Promise(resolve => globalThis.setTimeout(resolve, 0))
   }
 }
@@ -196,7 +188,7 @@ describe('boot watchdog', () => {
 
     expect(harness.reloads()).toBe(0)
     expect(harness.panel.hidden).toBe(true)
-    // A successful boot resets the budget for the next session.
+    // A good start resets it.
     expect(harness.stored()).toBeUndefined()
   })
 
@@ -210,8 +202,7 @@ describe('boot watchdog', () => {
     expect(harness.panel.hidden).toBe(true)
   })
 
-  // The whole loop-safety story: a slow connection produces a timeout routinely,
-  // and reloading on it would make a slow load worse rather than better.
+  // Never reload on a timeout alone, or a slow connection loops.
   it('shows the retry UI without reloading when only the timeout fires', async () => {
     const harness = setup()
     harness.fireBootTimeout()
@@ -233,15 +224,13 @@ describe('boot watchdog', () => {
     expect(harness.deletedCaches).toEqual(RECOVERABLE_CACHES)
   })
 
-  // The tile set is the one thing recovery must never cost the user.
+  // Never clear the tiles.
   it('never clears the map tile cache', async () => {
     const harness = setup()
     harness.fireRejection()
     await harness.settle()
 
-    // Matched by prefix rather than by exact name: the tile cache is now
-    // `pwa-cache-v5-<build>` and rotates on every re-tile, so pinning one
-    // literal here would quietly go vacuous the first time the tiles changed.
+    // By prefix, since the name changes with the tiles.
     expect(harness.deletedCaches.some(name => name.startsWith('pwa-cache'))).toBe(false)
   })
 
@@ -297,12 +286,7 @@ describe('boot watchdog', () => {
     expect(harness.message.textContent).toBe(BOOT_FALLBACK_COPY.failed)
   })
 
-  // The scenario that produced the 504-stale-asset console: a deploy lands on a
-  // live tab, the new worker claims it, and register-service-worker reloads once
-  // — spending from its own budget. The reloaded page is still the *old* shell
-  // (the HTTP cache had it), so the SW answers its chunk requests with a stale
-  // 504 and posts commute:stale-shell. The watchdog must still have a life left
-  // to spend, or the tab is stranded on the retry panel for good.
+  // The updater's reload must not use up the watchdog's.
   it('still recovers after a worker-update reload has already happened', async () => {
     const harness = setup({ swStored: String(SW_UPDATE_RELOADS_SPENT) })
     harness.fireStaleShellMessage()
@@ -329,10 +313,7 @@ describe('boot watchdog', () => {
     expect(harness.message.textContent).toBe(BOOT_FALLBACK_COPY.offline)
   })
 
-  // The watchdog runs in <head>, and a modulepreload in that same <head> can
-  // fail before <body> exists. Revealing the panel then would find nothing,
-  // and because fail() has already latched, the splash would stay up forever —
-  // the exact hang this whole thing exists to prevent.
+  // It can fail before <body> exists.
   it('still reveals the retry UI when the failure precedes the body', async () => {
     const harness = setup({ bodyParsed: false, stored: '1' })
     harness.fireRejection()

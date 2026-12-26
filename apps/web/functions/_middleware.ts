@@ -12,48 +12,35 @@ import {
   linePageTitle,
   stationPageDescription,
   stationPageTitle,
+  timetablePageDescription,
+  timetablePageTitle,
   vocabFor
 } from '../app/lib/page-titles'
+import { canonicalPath } from '../app/lib/canonical'
+import { fareEmbed } from '../app/lib/discord-embed'
+import { fetchSharedFare, modesOf, sharedFareParams, type SharedFare } from '../app/lib/shared-fare'
+import { formatRupiah } from '../utils/format'
+import { timetableDestinations } from '../app/lib/timetable-directions'
 
-/**
- * Pages Function middleware: crawler-facing SEO for the client-rendered SPA.
- *
- * The app is a client-rendered SPA (ssr: false), so every route serves the same
- * index.html shell: a spinner `<body>` plus the static tags from app/root.tsx.
- * Crawlers don't run JS, so:
- *   - Link-preview crawlers (Discord/WhatsApp/…) only ever see generic OG tags.
- *   - Search crawlers (Googlebot/Bingbot) see no indexable body content, so the
- *     deep station/line/hub pages never rank for queries like "jadwal krl".
- *
- * For crawler UAs this middleware serves the normal shell via ctx.next() and,
- * using HTMLRewriter, (1) rewrites the <head> title + description + OG/Twitter
- * tags and (2) appends a lightweight, text-only crawlable block plus JSON-LD to
- * the <body> - all from live API data (already KV-read-through with D1
- * fallback). Humans pass straight through untouched.
- *
- * It also serves /sitemap.xml (built from the API) for every UA.
- */
+// SEO for the client-rendered app. Crawlers get the shell with real tags, a text block and JSON-LD
+// from the API; people get it untouched. Also serves /sitemap.xml.
 
 interface Env {
   API_BASE_URL: string
 }
 
 const SITE_ORIGIN = 'https://commute.shiorilabs.id'
-// Prerendered per-item cards (see scripts/build-og-images.ts). Station files are
-// keyed by station id (OPERATOR-CODE); hubs by slug.
-const stationOgImage = (id: string) => `${SITE_ORIGIN}/img/og/stations/${id}.png`
-const hubOgImage = (slug: string) => `${SITE_ORIGIN}/img/og/hubs/${slug}.png`
-// Line files are keyed OPERATOR-LINECODE (e.g. KCI-C).
-const lineOgImage = (operator: string, lineCode: string) => `${SITE_ORIGIN}/img/og/lines/${operator}-${lineCode}.png`
 const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/img/og-image.png`
-// Fare cards can't be prerendered (arbitrary station pairs); the commute-og
-// worker generates them on demand from the two full station ids.
+/** apps/opengraph draws these. */
 const OG_WORKER_ORIGIN = 'https://og.commute.shiorilabs.id'
-const fareOgImage = (from: string, to: string) => `${OG_WORKER_ORIGIN}/fare/${encodeURIComponent(from)}/${encodeURIComponent(to)}`
+const stationOgImage = (id: string) => `${OG_WORKER_ORIGIN}/station/${encodeURIComponent(id)}?v=1`
+const hubOgImage = (slug: string) => `${OG_WORKER_ORIGIN}/hub/${encodeURIComponent(slug)}?v=1`
+const lineOgImage = (operator: string, lineCode: string) => `${OG_WORKER_ORIGIN}/line/${encodeURIComponent(operator)}/${encodeURIComponent(lineCode)}?v=1`
+/** Raise `v` when the design changes; chat apps cache it. */
+const fareOgImage = (from: string, to: string, search: URLSearchParams) =>
+  `${OG_WORKER_ORIGIN}/fare/${encodeURIComponent(from)}/${encodeURIComponent(to)}?${new URLSearchParams([['v', '3'], ...sharedFareParams(search)])}`
 
-// Lowercased substrings matched against the User-Agent of known crawlers (link
-// previews + search engines). Humans never match, so they skip the API
-// subrequest entirely.
+/** In lowercase. People never match. Label new bots in @commute/constants' ua-class.ts too. */
 const CRAWLER_UA = [
   'facebookexternalhit',
   'twitterbot',
@@ -71,49 +58,43 @@ const CRAWLER_UA = [
   'applebot',
   'yandex',
   'duckduckbot',
-  'baiduspider'
+  'baiduspider',
+  // AI assistants. None run JS.
+  'oai-searchbot',
+  'chatgpt-user',
+  'gptbot',
+  'claude-searchbot',
+  'claude-user',
+  'claudebot',
+  'perplexitybot',
+  'perplexity-user',
+  'meta-externalagent',
+  'meta-externalfetcher'
 ]
 
-// Per-operator vocabulary ("KRL", "Stasiun", ...) and the page titles live in
-// app/lib/page-titles.ts, shared with the app: Google indexes the title the SPA
-// sets after rendering, so the two must say the same thing.
+// Titles are in app/lib/page-titles.ts, since Google indexes the app's title.
 
 interface OgData {
   title: string
   description: string
   image: string
-  // Optional extra HTML injected into <body> for search crawlers: an <h1> +
-  // text content + JSON-LD. Absent for link-preview-only pages.
+  /** An <h1>, text and JSON-LD for search crawlers. Absent for link previews. */
   bodyHtml?: string
+  /** For Discord only. */
+  discordEmbed?: string | null
 }
 
-/*
- * Response subsets, derived from @commute/schemas rather than hand-declared.
- *
- * Only the fields this file renders are picked — a crawler needs a name and a
- * line list, not amenities or coordinates — but `Pick` ties them to the real
- * definitions, so a reshape that drops or renames one breaks the build here.
- * Hand-copied shapes did not: this file silently read `station.lines.map(l =>
- * l.name)` for a while after `lines` became a string array.
- *
- * The imports are type-only, so nothing is added to the bundle. (Wrangler
- * resolves them fine; an older comment here claimed a Pages Function could not
- * import from the workspace, which is no longer true.)
- */
+/** Picked from @commute/schemas, so a changed field breaks the build. Import types only. */
 type APILine = Pick<Line, 'name' | 'lineCode' | 'colorCode' | 'searchable'>
 
-/** `officialName` is the operator's own spelling; kept as a search/SEO alias. */
+/** `officialName` is a search alias. */
 type APIStation = Pick<Station, 'id' | 'name' | 'lines' | 'officialName' | 'searchable'>
 
 type APIHub = Pick<Hub, 'name' | 'heroImage' | 'kind'> & {
   members: APIStation[]
 }
 
-/*
- * A `directional` hub is one TransJakarta halte split by direction, so its
- * copy talks about buses and a halte, never "stasiun terintegrasi" (crossing
- * sides needs a tap-out).
- */
+/** A `directional` hub is a halte, never "stasiun terintegrasi". */
 export function hubCopy(hub: Pick<APIHub, 'name' | 'kind'>, memberNames: string) {
   if (hub.kind === 'directional') {
     return {
@@ -137,22 +118,15 @@ type APILineDetail = Pick<LineDetail, 'operator' | 'line'> & {
   segments: { stations: { name?: string }[] }[]
 }
 
-/*
- * `KCI:C` -> `C`. Grouped timetables carry line keys; resolving them to full
- * names would mean fetching /operators on every crawl, and the bare code reads
- * fine in a heading a crawler consumes.
- */
+/** `KCI:C` to `C`. Names would need another request. */
 function lineLabel(key: string): string {
   return key.split(':')[1] ?? key
 }
 
-/*
- * The `?compact=1` grouped timetable. `label` is narrowed to a string because
- * this file joins it before rendering, unlike the app which keeps the array.
- */
+/** From `?compact=1`. */
 type GroupedLineTimetable = Pick<CompactGroupedTimetable, 'line'> & {
   timetable: {
-    label: string
+    label: string[]
     destinations: Pick<
       CompactGroupedTimetable['timetable'][number]['destinations'][number],
       'boundFor' | 'via' | 'schedules'
@@ -174,9 +148,7 @@ function isCrawler(ua: string | null): boolean {
   return CRAWLER_UA.some(bot => lower.includes(bot))
 }
 
-// Minimal HTML-escaping for text interpolated into injected markup. HTMLRewriter
-// escapes attribute values (AttrSetter) and title text (TextSetter) for us, but
-// bodyHtml is appended as raw HTML so it must be escaped here.
+/** Escape text for bodyHtml, which is added raw. HTMLRewriter escapes the rest. */
 function esc(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -185,26 +157,25 @@ function esc(value: string): string {
     .replace(/"/g, '&quot;')
 }
 
-// The compact timetable returns each departure as minutes since local midnight
-// (e.g. 327 -> "05:27") for the crawlable markup and JSON-LD.
+/** Minutes since midnight to "05:27". */
 function departureTime(minute: number): string {
   const hours = Math.floor(minute / 60)
   const minutes = minute % 60
   return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
 }
 
-// Build the crawlable body block + JSON-LD for a station. Kept text-only and
-// visually hidden so it never affects the human SPA (which hydrates over it).
+/** The hidden text and JSON-LD for a station. */
 function buildStationBody(
   station: APIStation,
   operator: string,
   code: string,
-  timetable: GroupedLineTimetable[] | null
+  timetable: GroupedLineTimetable[] | null,
+  // For the timetable page: every departure.
+  full = false
 ): string {
   const name = station.name
   const vocab = vocabFor(operator)
-  // `lines` are operator-qualified keys (`KCI:C`); the bare code is what a
-  // crawler needs, and resolving names would mean an extra /operators fetch.
+  // `KCI:C` to `C`; names would need another request.
   const lineNames = station.lines.map(lineLabel)
 
   const lineItems = lineNames.map(n => `<li>${esc(n)}</li>`).join('')
@@ -226,7 +197,7 @@ function buildStationBody(
           if (times.length === 0) continue
           const via = dest.via ? ` (via ${esc(dest.via)})` : ''
           rows.push(
-            `<li>Arah ${esc(dest.boundFor)}${via}: ${esc(times.slice(0, 8).join(', '))}</li>`
+            `<li>Arah ${esc(dest.boundFor)}${via}: ${esc((full ? times : times.slice(0, 8)).join(', '))}</li>`
           )
           for (const t of times.slice(0, 4)) {
             scheduleLd.push({
@@ -243,7 +214,7 @@ function buildStationBody(
       }
     }
     if (blocks.length > 0) {
-      departuresSection = `<h2>Jadwal keberangkatan berikutnya</h2>${blocks.join('')}`
+      departuresSection = `<h2>${full ? 'Jam keberangkatan' : 'Jadwal keberangkatan berikutnya'}</h2>${blocks.join('')}`
     }
   }
 
@@ -252,14 +223,14 @@ function buildStationBody(
     '@type': operator === 'TJ' ? 'BusStation' : 'TrainStation',
     'name': `${vocab.stop} ${name}`,
     'identifier': `${operator}-${code}`,
-    'url': `${SITE_ORIGIN}/stations/${operator}/${code}`,
+    'url': `${SITE_ORIGIN}/stations/${operator}/${code}${full ? '/timetable' : ''}`,
     'address': { '@type': 'PostalAddress', 'addressRegion': 'Jabodetabek', 'addressCountry': 'ID' },
     ...(scheduleLd.length > 0 ? { event: scheduleLd } : {})
   }
 
   return (
     `<section aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">`
-    + `<h1>Jadwal ${vocab.mode} ${vocab.stop} ${esc(name)} (${esc(code)})</h1>`
+    + `<h1>Jadwal ${full ? 'Lengkap ' : ''}${vocab.mode} ${vocab.stop} ${esc(name)} (${esc(code)})</h1>`
     + `<p>Lihat jadwal dan jam keberangkatan ${vocab.vehicle} di ${vocab.stop} ${esc(name)} kagak pake ribet dan gratis di Commute.</p>`
     + linesSection
     + departuresSection
@@ -324,42 +295,64 @@ function buildHubBody(hub: APIHub, slug: string, memberNames: string): string {
   )
 }
 
-/*
- * /fare copy, generic or for one station pair.
- *
- * People search "tarif KRL" far more than "Commuter Line", but both appear in
- * queries, so the generic copy carries "KRL Commuter Line". Without either in
- * the description Google built the snippet from the picker's UI text instead
- * ("DariPilih stasiun. KeTARawa Buaya..."). The generic title and description
- * come from page-titles.ts, shared with the app's meta(), which is what Google
- * indexes after rendering.
- *
- * A pair names its mode only when both ends share one ("Tarif KRL Bogor ke
- * Tebet"); a KRL-to-MRT pair has no single mode word that fits.
+/**
+ * /fare's copy, for all or one pair. Keep both "KRL" and "Commuter Line". Name the mode only when
+ * both ends share it. The generic part is in page-titles.ts.
  */
 interface FarePairEnd {
   name: string
   operator: string
 }
-export function fareCopy(pair?: { from: FarePairEnd, to: FarePairEnd }) {
+const PAID_WITH: Record<string, string> = {
+  JAKLINGKO: 'tarif integrasi JakLingko',
+  QRIS_TAP: 'QRIS Tap'
+}
+export function fareCopy(pair?: { from: FarePairEnd, to: FarePairEnd, price?: SharedFare | null, paymentMethod?: string | null }) {
   if (!pair) {
     return {
       title: FARE_PAGE_TITLE,
       heading: 'Cek Tarif KRL Commuter Line, MRT, LRT, dan TransJakarta',
-      description: FARE_PAGE_DESCRIPTION
+      description: FARE_PAGE_DESCRIPTION,
+      answer: null
     }
   }
-  const { from, to } = pair
-  const mode = from.operator === to.operator ? `${vocabFor(from.operator).mode} ` : ''
-  return {
+  const { from, to, price, paymentMethod } = pair
+  const modes = modesOf(price?.rides ?? [])
+  const only = modes.length === 1
+    ? modes[0]
+    : from.operator === to.operator ? vocabFor(from.operator).mode : null
+  const mode = only ? `${only} ` : ''
+  const copy = {
     title: `Cek Tarif ${mode}${from.name} ke ${to.name} - Commute`,
     heading: `Tarif ${mode}${from.name} ke ${to.name}`,
-    description: `Cek tarif ${mode}dari ${from.name} ke ${to.name} kagak pake ribet, biar pas tap out gak ada drama saldo kurang`
+    description: `Cek tarif ${mode}dari ${from.name} ke ${to.name} kagak pake ribet, biar pas tap out kagak pake drama saldo kurang`,
+    answer: null
+  }
+  if (!price) return copy
+  if (price.fare === 0) {
+    return {
+      ...copy,
+      description: `Naik ${listModes(modes)} dari ${from.name} ke ${to.name} gratis, jadi kagak pake drama saldo kurang`,
+      answer: `Tarif dari ${from.name} ke ${to.name} naik ${listModes(modes)}: gratis.`
+    }
+  }
+
+  const amount = price.peakFare === null
+    ? formatRupiah(price.fare)
+    : `${formatRupiah(price.peakFare)} pas jam sibuk dan ${formatRupiah(price.fare)} di luar jam sibuk`
+  return {
+    ...copy,
+    description: `Tarif ${mode}dari ${from.name} ke ${to.name} ${amount}, jadi pas tap out kagak pake drama saldo kurang`,
+    answer: `Tarif dari ${from.name} ke ${to.name} naik ${listModes(modes)}: ${amount}, sekali jalan pake ${PAID_WITH[paymentMethod ?? ''] ?? 'kartu uang elektronik'}.`
+      + (price.peakFare === null ? '' : ' Jam sibuk LRT Jabodebek itu hari kerja jam 06.00-09.00 dan 16.00-20.00.')
   }
 }
 
-// Crawlable body for /fare. Without it the only text a crawler finds is the
-// station picker's UI, which is what ended up as the search snippet.
+const listModes = (modes: string[]) => modes.length > 1
+  ? `${modes.slice(0, -1).join(', ')} lalu ${modes.at(-1)}`
+  : modes.join('')
+
+/** Without it, Google quotes the station picker. */
 export function buildFareBody(copy: ReturnType<typeof fareCopy>): string {
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -375,21 +368,18 @@ export function buildFareBody(copy: ReturnType<typeof fareCopy>): string {
   return (
     `<section aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">`
     + `<h1>${esc(copy.heading)}</h1>`
-    + `<p>${esc(copy.description)}</p>`
+    + `<p>${esc(copy.answer ?? copy.description)}</p>`
     + `<p>Hitung tarif antarstasiun KRL Commuter Line Jabodetabek, MRT Jakarta, LRT Jakarta, LRT Jabodebek, dan TransJakarta. Cek dulu saldo kartu cukup sebelum tap in. Gratis di Commute.</p>`
     + `</section>`
-    // `<` escaped so a name can never close the script element early.
+    // Escape `<`, or a name could close the script.
     + `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>`
   )
 }
 
 async function resolveOg(pathname: string, searchParams: URLSearchParams, env: Env): Promise<OgData | null> {
-  // NOTE: the homepage "/" is intentionally not handled here. Under the current
-  // deploy the static index.html shadows this middleware for "/", so a "/" case
-  // would never run. Station/line/hub/fare paths have no shadowing asset and are
-  // handled normally below. See the sitemap for how "/" is still discoverable.
+  // "/" never gets here; index.html answers it.
 
-  // Static pages need no API lookup - resolve before the API_BASE_URL guard.
+  // No API needed.
   if (pathname === '/map') {
     return {
       title: MAP_PAGE_TITLE,
@@ -409,21 +399,35 @@ async function resolveOg(pathname: string, searchParams: URLSearchParams, env: E
       const [fromOp, fromCode] = fromId.split('-')
       const [toOp, toCode] = toId.split('-')
 
-      const [fromStation, toStation] = await Promise.all([
+      const [fromStation, toStation, price, operators] = await Promise.all([
         fetchJson<APIStation>(`${base}/stations/${encodeURIComponent(fromOp)}/${encodeURIComponent(fromCode)}`),
-        fetchJson<APIStation>(`${base}/stations/${encodeURIComponent(toOp)}/${encodeURIComponent(toCode)}`)
+        fetchJson<APIStation>(`${base}/stations/${encodeURIComponent(toOp)}/${encodeURIComponent(toCode)}`),
+        fetchSharedFare(base, fromId, toId, searchParams),
+        fetchJson<OperatorWithLines[]>(`${base}/operators`)
       ])
 
       if (fromStation && toStation) {
         const copy = fareCopy({
           from: { name: fromStation.name, operator: fromOp },
-          to: { name: toStation.name, operator: toOp }
+          to: { name: toStation.name, operator: toOp },
+          price,
+          paymentMethod: searchParams.get('paymentMethod')
         })
+        const lineNames = Object.fromEntries((operators ?? []).flatMap(operator =>
+          operator.lines.map(line => [`${operator.code}:${line.lineCode}`, line.name])
+        ))
         return {
           title: copy.title,
           description: copy.description,
-          image: fareOgImage(fromId, toId),
-          bodyHtml: buildFareBody(copy)
+          image: fareOgImage(fromId, toId, searchParams),
+          bodyHtml: buildFareBody(copy),
+          discordEmbed: price && fareEmbed({
+            from: { name: fromStation.name, url: `${SITE_ORIGIN}/stations/${encodeURIComponent(fromOp)}/${encodeURIComponent(fromCode)}` },
+            to: { name: toStation.name },
+            fareUrl: `${SITE_ORIGIN}${pathname}?${searchParams}`,
+            price,
+            lineNames
+          })
         }
       }
     }
@@ -472,21 +476,23 @@ async function resolveOg(pathname: string, searchParams: URLSearchParams, env: E
     }
   }
 
-  const stationMatch = pathname.match(/^\/stations\/([^/]+)\/([^/]+)$/)
+  const stationMatch = pathname.match(/^\/stations\/([^/]+)\/([^/]+)(\/timetable)?$/)
   if (stationMatch) {
     const operator = decodeURIComponent(stationMatch[1])
     const code = decodeURIComponent(stationMatch[2])
+    const full = !!stationMatch[3]
     const [station, timetable] = await Promise.all([
       fetchJson<APIStation>(`${base}/stations/${encodeURIComponent(operator)}/${encodeURIComponent(code)}`),
       fetchJson<GroupedLineTimetable[]>(`${base}/stations/${encodeURIComponent(operator)}/${encodeURIComponent(code)}/timetable/grouped?compact=1`)
     ])
     if (!station) return null
     const name = station.name
+    const destinations = full ? timetableDestinations(timetable ?? [], code) : []
     return {
-      title: stationPageTitle(operator, name, code),
-      description: stationPageDescription(operator, name),
+      title: full ? timetablePageTitle(operator, name, code, destinations) : stationPageTitle(operator, name, code),
+      description: full ? timetablePageDescription(operator, name, destinations) : stationPageDescription(operator, name),
       image: stationOgImage(station.id),
-      bodyHtml: buildStationBody(station, operator, code, timetable)
+      bodyHtml: buildStationBody(station, operator, code, timetable, full)
     }
   }
 
@@ -504,31 +510,15 @@ async function fetchJson<T>(url: string): Promise<T | null> {
   }
 }
 
-/*
- * Whether an item is worth putting in front of a crawler.
- *
- * Routing-only items — TJ feeder stops, and the feeder lines they sit on —
- * carry `searchable: false`. Their pages resolve to nothing, so the SPA shell
- * answers under a 200 with its generic title; because that shell is identical
- * for every such path, a batch of them reads to Google as one page duplicated
- * many times rather than as many missing pages. Sixty-eight TJ lines were
- * indexed exactly that way.
- *
- * `=== false` rather than a truthiness check, because the flag is optional on
- * Line: producers that trim it (SearchableLine) leave it undefined, and reading
- * absent as unsearchable would drop those from the sitemap entirely. Stations
- * always carry it.
+/**
+ * Leave out unsearchable pages, or Google sees many copies of one. `=== false`, since the flag is
+ * optional.
  */
 export function isCrawlablePage(item: { searchable?: boolean }): boolean {
   return item.searchable !== false
 }
 
-/*
- * The sitemap's URL list, given already-fetched API data.
- *
- * Split from the fetching so the selection rules are testable without a
- * network: `stationLists` is positional, one entry per operator.
- */
+/** The sitemap's URLs. Apart from fetching, for tests. `stationLists` has one entry per operator. */
 export function sitemapUrls(
   operators: APIOperator[],
   stationLists: (APIStation[] | null)[],
@@ -548,10 +538,13 @@ export function sitemapUrls(
     }
     for (const station of stationLists[i] ?? []) {
       if (!isCrawlablePage(station)) continue
-      // station.id is OPERATOR-CODE; the route path is /stations/:operator/:code.
-      // TJ halte codes contain hyphens, so only the first segment is dropped.
+      // OPERATOR-CODE; TJ codes have hyphens, so drop only the first part.
       const code = station.id.split('-').slice(1).join('-')
       urls.add(`${SITE_ORIGIN}/stations/${op.code}/${code}`)
+      // TJ has no timetable, nor does a station without lines.
+      if (op.code !== 'TJ' && station.lines.length > 0) {
+        urls.add(`${SITE_ORIGIN}/stations/${op.code}/${code}/timetable`)
+      }
     }
   })
 
@@ -562,16 +555,14 @@ export function sitemapUrls(
   return [...urls]
 }
 
-// Build /sitemap.xml from live API data: core pages + every crawlable station,
-// line, and hub. Cached in the Cloudflare edge cache since it fans out to
-// several API calls and rarely changes.
+/** /sitemap.xml from the API, cached at the edge. */
 async function buildSitemap(env: Env): Promise<string> {
   const base = env.API_BASE_URL
 
   let urls: string[] = sitemapUrls([], [], [])
   if (base) {
     const operators = await fetchJson<APIOperator[]>(`${base}/operators`) ?? []
-    // Stations per operator + lines from the operator payload + hubs, fetched in parallel.
+    /** In parallel. */
     const [stationLists, hubs] = await Promise.all([
       Promise.all(
         operators.map(op => fetchJson<APIStation[]>(`${base}/stations/${encodeURIComponent(op.code)}`))
@@ -587,59 +578,30 @@ async function buildSitemap(env: Env): Promise<string> {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`
 }
 
-/*
- * Build output that must never be answered by the SPA fallback.
- *
- * `not_found_handling = "single-page-application"` turns a 404 for a missing
- * /assets/<hash>.js into a 200 text/html. On its own that only breaks the one
- * request — but public/_headers stamps /assets/* with
- * `max-age=2592000, immutable`, so Cloudflare's edge caches that HTML under a
- * JS URL for thirty days. Every later visitor to the same edge node then gets
- * HTML for a module, fails the strict MIME check, and the app never hydrates.
- *
- * That is not hypothetical: it happened to /assets/manifest-f354457b.js during
- * a deploy, when the shell went live a moment before its assets did. A request
- * landed in that window, the fallback answered, and the poisoned entry outlived
- * the deploy that caused it. Purging the cache was the only way out.
- *
- * The window is inherent to deploying — assets and the shell referencing them
- * cannot go live atomically — so the fix is to make the fallback uncacheable
- * for these paths rather than to try to close it.
- */
-// Exported for app/lib/asset-fallback-guard.test.ts. Pages Functions have no
-// test runner of their own here, and these two predicates are the whole
-// decision — worth pinning even though the handler around them isn't covered.
+// Never let the SPA fallback answer a missing asset. The edge would cache HTML as JS for 30 days
+// and break the app.
+/** Exported for app/lib/asset-fallback-guard.test.ts. */
 export const HASHED_ASSET_PATH = /^\/assets\/.+\.(?:js|mjs|css|json|map)$/
 export const HTML_CONTENT_TYPE = /^\s*text\/html/i
 
-/** True when `next()` answered a hashed-asset request with the SPA fallback. */
+/** True when a missing asset got HTML. */
 export function isFallbackForAsset(pathname: string, contentType: string | null): boolean {
   return HASHED_ASSET_PATH.test(pathname) && HTML_CONTENT_TYPE.test(contentType ?? '')
 }
 
-// Exported for functions/_middleware.test.ts, same reasoning as above: the
-// handler itself needs caches.default/HTMLRewriter (wrangler pages dev only),
-// but the cache key and TTL it picks are plain functions worth pinning.
+// Exported for functions/_middleware.test.ts.
 
-/** caches.default key for a crawler page's rewritten HTML, namespaced so it can never collide with a shell cached under the same URL. */
+/** The cache key for a crawler page's data. Namespaced, so it never clashes with a shell. */
 export function crawlerOgCacheKey(pathname: string, search: string): Request {
-  return new Request(`${SITE_ORIGIN}/__crawler-og${pathname}${search}`)
+  return new Request(`${SITE_ORIGIN}/__crawler-data${pathname}${search}`)
 }
 
-/** Edge-cache TTL (seconds) for a crawler page, mirroring the API's own freshness classes (middleware/cache-control.ts MAX_AGE). */
+/** In seconds. Keep in step with MAX_AGE in the API's middleware/cache-control.ts. */
 export function crawlerOgMaxAge(pathname: string): number {
   return pathname === '/fare' ? 600 : 3600
 }
 
-/*
- * A 404 with `no-store`, in place of the SPA fallback's cacheable 200 HTML.
- *
- * 404 rather than a 5xx because the asset genuinely is not there, and it is
- * what the browser's module loader and the service worker's own
- * `isSpaFallbackPoison` check already expect. `no-store` is the load-bearing
- * part: it keeps this response out of the edge cache and the browser's, so the
- * next request after the deploy settles gets the real file.
- */
+/** A 404 that is never cached. `no-store` is what matters. */
 function assetNotFound(): Response {
   return new Response('', {
     status: 404,
@@ -650,7 +612,7 @@ function assetNotFound(): Response {
   })
 }
 
-// Overwrite the `content` attribute of a matched <meta> element.
+/** Sets a <meta>'s `content`. */
 class AttrSetter {
   constructor(private readonly value: string) {}
   element(element: Element) {
@@ -658,8 +620,7 @@ class AttrSetter {
   }
 }
 
-// Replace the text content of a matched element (e.g. <title>). `text: false`
-// keeps the value plain text so names with & or < can't break markup.
+/** Sets an element's text. `text: false` escapes it. */
 class TextSetter {
   constructor(private readonly value: string) {}
   element(element: Element) {
@@ -667,7 +628,7 @@ class TextSetter {
   }
 }
 
-// Append raw HTML inside a matched element (used to inject crawlable body content).
+/** Adds raw HTML inside an element. */
 class HtmlAppender {
   constructor(private readonly html: string) {}
   element(element: Element) {
@@ -679,9 +640,7 @@ export const onRequest: PagesFunction<Env> = async (ctx) => {
   const { request, next, env } = ctx
   const url = new URL(request.url)
 
-  // Ahead of everything else: a content-hashed asset must never be answered
-  // with the SPA fallback's cacheable HTML. Only the response is inspected, so
-  // a real asset costs one comparison and is passed through untouched.
+  // First. Real assets pass straight through.
   if (HASHED_ASSET_PATH.test(url.pathname)) {
     const res = await next()
     return isFallbackForAsset(url.pathname, res.headers.get('content-type'))
@@ -689,11 +648,11 @@ export const onRequest: PagesFunction<Env> = async (ctx) => {
       : res
   }
 
-  // Scanner probes get a fake page and a rickroll, never the SPA shell.
+  // Scanners get a fake page.
   const trap = matchTrap(url.pathname)
   if (trap) return trapResponse(trap, request.method)
 
-  // Sitemap is served for every UA, built from the API and edge-cached.
+  // For everyone.
   if (url.pathname === '/sitemap.xml') {
     const cache = caches.default
     const cacheKey = new Request(`${SITE_ORIGIN}/sitemap.xml`)
@@ -710,40 +669,36 @@ export const onRequest: PagesFunction<Env> = async (ctx) => {
     return res
   }
 
-  // Fast path: humans and non-crawlers get the untouched SPA shell.
+  // People get the shell as it is.
   if (!isCrawler(request.headers.get('user-agent'))) {
     return next()
   }
 
-  /*
-   * Crawler responses are edge-cached on the final rewritten HTML, keyed on
-   * the URL. Without this, every crawl of the same station/line/hub/fare page
-   * re-runs resolveOg()'s fetch()es into the API worker - and unlike a human's
-   * one-off page load, a crawler re-hits the same URLs constantly, so this was
-   * the actual source of a KV read spike (the API has no cache ahead of its
-   * own KV reads; see middleware/cache-control.ts on the API side, which only
-   * shapes *downstream* caching, not this worker-to-worker call). Same
-   * caches.default read-through pattern as /sitemap.xml above.
-   *
-   * Keyed on the crawler-og namespace rather than the bare request so this can
-   * never collide with any other cache entry keyed on the same URL (e.g. a
-   * human-facing cache of the plain SPA shell, if one is ever added).
-   */
+  // Cache the data, never the page, which names a build's assets. Without it, every crawl reads KV.
   const ogCache = caches.default
   const ogCacheKey = crawlerOgCacheKey(url.pathname, url.search)
   const cachedOg = await ogCache.match(ogCacheKey)
-  if (cachedOg) return cachedOg
+  const og = cachedOg
+    ? await cachedOg.json<OgData>()
+    : await resolveOg(url.pathname, url.searchParams, env)
+  if (og && !cachedOg) {
+    ctx.waitUntil(ogCache.put(ogCacheKey, Response.json(og, {
+      headers: { 'cache-control': `public, max-age=${crawlerOgMaxAge(url.pathname)}` }
+    })))
+  }
 
-  const og = await resolveOg(url.pathname, url.searchParams, env)
-
-  // Not a handled path, or the lookup failed - serve defaults, no rewrite.
   const res = await next()
-  if (!og) return res
-
   const contentType = res.headers.get('content-type') ?? ''
   if (!contentType.includes('text/html')) return res
 
-  let rewriter = new HTMLRewriter()
+  const canonical = `${SITE_ORIGIN}${canonicalPath(url.pathname, url.search)}`
+  const head = new HTMLRewriter()
+    .on('head', new HtmlAppender(`<link rel="canonical" href="${esc(canonical)}">`))
+
+  // Not ours, or the lookup failed.
+  if (!og) return head.transform(res)
+
+  let rewriter = head
     .on('title', new TextSetter(og.title))
     .on('meta[name="description"]', new AttrSetter(og.description))
     .on('meta[property="og:title"]', new AttrSetter(og.title))
@@ -758,16 +713,14 @@ export const onRequest: PagesFunction<Env> = async (ctx) => {
     rewriter = rewriter.on('body', new HtmlAppender(og.bodyHtml))
   }
 
-  const rewritten = rewriter.transform(res)
+  // Escape `<`, or a name could close the script.
+  if (og.discordEmbed && request.headers.get('user-agent')?.toLowerCase().includes('discordbot')) {
+    const json = og.discordEmbed.replace(/</g, '\\u003c')
+    rewriter = rewriter.on('head', new HtmlAppender(`<script id="discord:component-embed" type="application/json">${json}</script>`))
+  }
 
-  const maxAge = crawlerOgMaxAge(url.pathname)
-  const cachedRes = new Response(await rewritten.clone().arrayBuffer(), {
-    headers: {
-      'content-type': 'text/html; charset=utf-8',
-      'cache-control': `public, max-age=${maxAge}`
-    }
-  })
-  ctx.waitUntil(ogCache.put(ogCacheKey, cachedRes))
-
+  // The shell's ETag no longer fits.
+  const rewritten = new Response(rewriter.transform(res).body, res)
+  rewritten.headers.delete('etag')
   return rewritten
 }

@@ -12,7 +12,7 @@ export interface PinnedTransfer {
   toExit: ExitRef | null
 }
 
-// A malformed column reads as unrecorded rather than failing the request.
+/** Treat a malformed column as unrecorded. */
 export function parseSigns(raw: string | null): ExitSign[] | null {
   if (!raw) return null
   try {
@@ -27,11 +27,7 @@ export function toExitRef(exit: Pick<StationExit, 'id' | 'ref' | 'name' | 'signs
   return { id: exit.id, ref: exit.ref, name: exit.name, signs: parseSigns(exit.signs) }
 }
 
-/*
- * A pin is only trusted when the exit belongs to the station it is pinned on
- * (ids are `${stationId}:${ref}`); the foreign key alone would let a seed typo
- * show another station's door.
- */
+/** Trust a pin only when the exit belongs to that station. */
 export function ownedExit(exitId: string | null | undefined, stationId: string | null | undefined): exitId is string {
   return !!exitId && !!stationId && exitId.startsWith(`${stationId}:`)
 }
@@ -54,8 +50,7 @@ export class StationExitRepository extends Repository {
     return rows.map(({ signs, ...row }) => ({ ...row, signs: parseSigns(signs) }))
   }
 
-  // Resolves exit ids to refs in one query. Unknown ids are simply absent, so a
-  // dangling pin degrades to the exit-less wording instead of failing a request.
+  /** Resolve exit ids in one query. Unknown ids are left out. */
   async getRefsByIds(ids: string[]) {
     const unique = [...new Set(ids)]
     if (unique.length === 0) return new Map<string, ExitRef>()
@@ -67,11 +62,7 @@ export class StationExitRepository extends Repository {
     return new Map(rows.map(row => [row.id, toExitRef(row)]))
   }
 
-  // Every INTERNAL transfer with at least one exit pinned, the exits resolved in
-  // the same query. A join rather than a second `id IN (...)` lookup: that binds
-  // one parameter per exit, and D1 caps a statement at 100, so the pin count
-  // would have been a hidden limit on every uncached trips request.
-  // A pin whose exit row is gone joins to NULL and simply comes back unpinned.
+  /** INTERNAL transfers with a pinned exit. Use a join: D1 caps a statement at 100 parameters. */
   async getPinnedTransfers(): Promise<PinnedTransfer[]> {
     const rows = await db(this.d1)
       .selectFrom('transfers')

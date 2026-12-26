@@ -3,45 +3,26 @@ import type { DayType } from './aggregate'
 import { blockLabel, type DayTrips, RUNTIME_BLOCKS } from './dayTrips'
 import { quote } from './render'
 
-/*
- * Observed TJ run times and service windows from reconstructed trips
- * (docs/tj-observed-timings.md). Estimated quantities, not a timetable.
- *
- * Each (line, direction, hop) × day type × hour block gets, in order:
- *   OBSERVED  at least MIN_HOP_N directly observed hop times: their median.
- *   SCALED    the hop's OBSERVED value in the line-direction's best-covered
- *             block, times the ratio of full-trip medians between the blocks.
- *             This carries the weekday peaks, where few hops are seen whole but
- *             full trips still are.
- *   DISTANCE  terminus hops (never measurable: see dayTrips.ts) and hops never
- *             seen in any block: metres at the line-direction's pace in that
- *             bucket, from its other cells.
- * Anything else is left out; the consumer keeps its own fallback. A whole
- * (day type, block, basis) stratum is dropped when the leave-one-day-out
- * backtest does not show it beating a constant-speed-per-line baseline.
- */
+// Fit TJ run times and service windows. A hop is OBSERVED (its median), SCALED from the
+// best-covered block, or DISTANCE at the line's pace. Drop strata the backtest doesn't vouch for.
+// See docs/tj-observed-timings.md.
 
 export const MIN_HOP_N = 30
-/** Full trips a block needs before its trip median can scale hops. */
+/** Full trips a block needs to scale hops. */
 export const MIN_TRIPS = 10
-/** Share of interior hops with a cell before a bucket's pace may price DISTANCE hops. */
+/** Share of hops with a cell before a pace may price the rest. */
 export const MIN_PACE_SHARE = 0.5
-/** Held-out hops a (day, hop, block) needs to be a truth bucket. */
+/** Held-out hops a truth bucket needs. */
 export const MIN_HELD_OUT_HOPS = 5
-/** Held-out full trips a (day, line-direction, block) needs to be a truth bucket. */
+/** Held-out full trips a truth bucket needs. */
 export const MIN_HELD_OUT_TRIPS = 3
-/** Truth buckets a stratum needs before the backtest can vouch for it. */
+/** Truth buckets a stratum needs to be vouched for. */
 export const MIN_STRATUM_BUCKETS = 50
-/**
- * The largest correction a line-direction's summed hop medians may take. Hop
- * times skew right, so the sum of their medians undershoots the median of the
- * sum (3-5% on full trips); a much larger gap means the hops and the trips
- * disagree for another reason, and is not one to paper over.
- */
+/** Cap on correcting summed medians. A bigger gap has another cause. */
 export const MAX_TRIP_BIAS = 1.15
 /** First and last buses must agree this closely across days. */
 export const WINDOW_AGREE_S = 1800
-/** Stop-1 passings a day needs to count as the line running that day, not a stray bus. */
+/** Passings a day needs to count as service. */
 export const MIN_DAY_PASSINGS = 10
 
 const DAY_TYPES: readonly DayType[] = ['WD', 'WE']
@@ -53,18 +34,18 @@ const quantile = (s: readonly number[], q: number) => s[Math.min(s.length - 1, M
 const median = (xs: readonly number[]) => quantile(sorted(xs), 0.5)
 const naturalCompare = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true })
 
-// ── geometry ──
+// geometry
 
 export interface LineGeometry {
-  /** Station ids in travel order, pass-throughs excluded (as `buildOrder`). */
+  /** Station ids in travel order, without pass-throughs. */
   stops: string[]
-  /** Metres of hop i (stops[i] -> stops[i + 1]), from TOPOLOGY's cumM; undefined where unknown. */
+  /** Metres of hop i, from cumM. Undefined where unknown. */
   hopMetres: (number | undefined)[]
 }
 
 type TopologyLine = Pick<LineTopology, 'operator' | 'lineCode' | 'path' | 'pathReverse'>
 
-/** `${line}@${dir}` -> stops and hop lengths, in the same stop order `buildOrder` uses. */
+/** `${line}@${dir}` to stops and hop lengths, ordered as `buildOrder`. */
 export function lineGeometry(topology: readonly TopologyLine[]): Map<string, LineGeometry> {
   const out = new Map<string, LineGeometry>()
   for (const line of topology) {
@@ -90,12 +71,12 @@ export function lineGeometry(topology: readonly TopologyLine[]): Map<string, Lin
   return out
 }
 
-// ── pooling ──
+// pooling
 
 export interface TripPool {
-  /** `${dt}|${line}@${dir}|${hop}|${block}` -> hop seconds. */
+  /** `${dt}|${line}@${dir}|${hop}|${block}` to hop seconds. */
   hops: Map<string, number[]>
-  /** `${dt}|${line}@${dir}|${block}` -> stop 1 to second-to-last seconds. */
+  /** `${dt}|${line}@${dir}|${block}` to trip seconds. */
   trips: Map<string, number[]>
 }
 
@@ -113,7 +94,7 @@ export function poolTrips(days: readonly DayTrips[]): TripPool {
   return pool
 }
 
-// ── fit ──
+// fit
 
 export interface HopCell {
   s: number
@@ -128,11 +109,11 @@ export interface TripCell {
 }
 
 export interface RuntimeFit {
-  /** `${dt}|${line}@${dir}|${hop}|${block}` -> cell. */
+  /** `${dt}|${line}@${dir}|${hop}|${block}` to cell. */
   hops: Map<string, HopCell>
-  /** `${dt}|${line}@${dir}|${block}` -> full-trip time, where at least MIN_TRIPS were seen. */
+  /** `${dt}|${line}@${dir}|${block}` to full-trip time. */
   trips: Map<string, TripCell>
-  /** `${line}@${dir}` -> interior hops never seen in any bucket while a neighbour was seen often. */
+  /** Hops never seen while a neighbour often was. */
   mismatches: Map<string, number[]>
 }
 
@@ -140,11 +121,7 @@ export type StratumFilter = (dt: DayType, block: number, basis: Basis) => boolea
 
 const hopKey = (dt: DayType, ld: string, hop: number, block: number) => `${dt}|${ld}|${hop}|${block}`
 
-/**
- * Interior hops (1 .. hopCount-2) with no observation at all, next to one seen
- * at least MIN_HOP_N times: the buses never report that stop pair, so the
- * topology probably disagrees with the route they run.
- */
+/** Hops never reported next to a well-seen one. The topology is probably wrong there. */
 function findMismatches(pool: TripPool, ld: string, hopCount: number): number[] {
   const total = (i: number) => {
     let n = 0
@@ -209,7 +186,7 @@ export function fitRuntimes(
           }
         }
 
-        // Pace from the cells chosen above, for the hops nobody can measure.
+        // Pace for the hops nobody can measure.
         let seconds = 0, seconds75 = 0, metres = 0, priced = 0
         for (const [i, cell] of chosen) {
           const m = geo.hopMetres[i]
@@ -233,7 +210,7 @@ export function fitRuntimes(
   return fit
 }
 
-// ── backtest ──
+// backtest
 
 export interface StratumScore {
   dt: DayType
@@ -250,17 +227,12 @@ export interface TripScore {
   block: number
   buckets: number
   model: number
-  /** The same sum corrected by `tripBias` from the training days. */
+  /** The same, corrected by `tripBias`. */
   biased: number
   baseline: number
 }
 
-/**
- * Full-trip median ÷ the sum of its interior hop medians, per
- * `${dt}|${line}@${dir}|${block}`, clamped to [1, MAX_TRIP_BIAS]. Only where
- * the bucket has a trip cell and every interior hop priced; elsewhere absent
- * (a consumer takes 1).
- */
+/** Full-trip median over the sum of its hop medians, clamped to [1, MAX_TRIP_BIAS]. */
 export function tripBias(
   fit: RuntimeFit,
   geometry: ReadonlyMap<string, LineGeometry>,
@@ -288,10 +260,7 @@ export function tripBias(
   return out
 }
 
-/**
- * The baseline: one pace per line-direction (median seconds per metre over all
- * its interior hops), what a speed class per line would give at best.
- */
+/** The baseline: one pace per line-direction. */
 function linePaces(pool: TripPool, geometry: ReadonlyMap<string, LineGeometry>): Map<string, number> {
   const paces = new Map<string, number[]>()
   for (const [key, xs] of pool.hops) {
@@ -380,12 +349,7 @@ export function backtest(days: readonly DayTrips[], geometry: ReadonlyMap<string
   return { strata: strata.sort((a, b) => byStratum(a, b) || a.basis.localeCompare(b.basis)), trips: trips.sort(byStratum) }
 }
 
-/**
- * The strata the backtest vouches for. DISTANCE cannot be scored (nobody sees
- * those hops), so it rides on the block's measured strata: it ships when the
- * cells its pace is computed from do, which `fitRuntimes` enforces by pricing
- * only from cells that passed this filter.
- */
+/** Strata that beat the baseline. DISTANCE can't be scored, so it ships with its block's measured strata. */
 export function vouchedStrata(strata: readonly StratumScore[]): StratumFilter {
   const ok = new Set(strata
     .filter(s => s.buckets >= MIN_STRATUM_BUCKETS && s.model < s.baseline)
@@ -393,33 +357,29 @@ export function vouchedStrata(strata: readonly StratumScore[]): StratumFilter {
   return (dt, block, basis) => basis === 'DISTANCE' || ok.has(`${dt}|${block}|${basis}`)
 }
 
-/**
- * The (day type, block) strata where the backtest shows the trip-sum bias
- * helping. On four weekend days it can overfit and make sums worse; there the
- * plain sum ships.
- */
+/** Strata where the trip bias helps; elsewhere it can overfit. */
 export function vouchedBias(trips: readonly TripScore[]): (dt: DayType, block: number) => boolean {
   const ok = new Set(trips.filter(t => t.biased < t.model).map(t => `${t.dt}|${t.block}`))
   return (dt, block) => ok.has(`${dt}|${block}`)
 }
 
-// ── service windows ──
+// service windows
 
 export type WindowDay = 'WD' | 'SAT' | 'SUN'
 
 export interface WindowCell {
-  /** Seconds since WIB midnight of the first / last stop-1 passing. */
+  /** Seconds since WIB midnight. */
   first?: number
   last?: number
-  /** Buses seen at stop 1 in the small hours (NIGHT_HOURS) on enough days. */
+  /** Seen in NIGHT_HOURS on enough days. */
   allDay?: true
-  /** Trusted days behind the value (the smaller side when both edges agree). */
+  /** Trusted days behind the value. */
   days: number
 }
 
 const secOfDay = (t: number) => Math.round(((t + 7 * 3_600_000) % 86_400_000) / 1000)
 
-/** The median of the values within WINDOW_AGREE_S of the median, when enough of them agree. */
+/** Median of the values that agree within WINDOW_AGREE_S, when there are enough. */
 function agreed(xs: readonly number[], minDays: number): { value: number, days: number } | undefined {
   if (xs.length < minDays) return undefined
   const m = median(xs)
@@ -428,13 +388,7 @@ function agreed(xs: readonly number[], minDays: number): { value: number, days: 
   return { value: median(near), days: near.length }
 }
 
-/**
- * First and last bus per line-direction and service day, from edges the
- * collector was healthy around, on days the line really ran (MIN_DAY_PASSINGS).
- * Weekdays need 3 agreeing days; the sample has only two of each weekend day,
- * so those need both. A line with night service on as many days is allDay: its
- * per-day first and last are just the archive's midnight cut.
- */
+/** First and last bus per line-direction and day. Needs 3 agreeing weekdays or both weekend days. */
 export function fitWindows(days: readonly DayTrips[]): Map<string, Partial<Record<WindowDay, WindowCell>>> {
   const edges = new Map<string, { firsts: number[], lasts: number[], ran: number, nights: number }>()
   for (const day of days) {
@@ -471,7 +425,7 @@ export function fitWindows(days: readonly DayTrips[]): Map<string, Partial<Recor
   return out
 }
 
-// ── render ──
+// render
 
 export interface RuntimesInput {
   fit: RuntimeFit
@@ -520,38 +474,10 @@ export function renderRuntimes(input: RuntimesInput): string {
     rows.sort((a, b) => naturalCompare(a[0], b[0])).map(([k, v]) => `${indent}${quote(k)}: ${v}`).join(',\n')
 
   return [
-    '/*',
-    ' * Observed TransJakarta run times and service windows, from trips',
-    ' * reconstructed out of ward\'s vehicle snapshots.',
-    ' *',
-    ' * GENERATED — do not edit by hand; re-run `pnpm --filter api fit:tj-runtimes`.',
-    ' * See scripts/fitTjRuntimes.ts, observedHeadways/runtimes.ts and',
-    ' * docs/tj-observed-timings.md. Nothing at runtime reads this yet: it is the',
-    ' * measured input for docs/router-time-objective.md.',
-    ' *',
-    ' * OBSERVED_HOP_S[`${dayType}:${block}:${line}@${dir}:${fromStation}>${toStation}`]',
-    ' * = [median s, p75 s, basis] for one hop between adjacent stops, from the',
-    ' * moment a bus passes the first stop to the moment it passes the next: ride',
-    ' * plus dwell. dayType is WD (Mon-Fri) or WE (Sat, Sun, holidays); block is a',
-    ' * WIB hour range from OBSERVED_RUNTIME_BLOCKS. Basis:',
-    ` *   OBSERVED  median of at least ${MIN_HOP_N} hop times seen directly.`,
-    ' *   SCALED    the hop\'s observed time in its line-direction\'s best-covered',
-    ' *             block, times that block\'s full-trip ratio to this one.',
-    ' *   DISTANCE  terminus hops (unmeasurable: the last is never seen, the first',
-    ' *             holds the layover) and hops the buses never report: metres at',
-    ' *             the line-direction\'s pace in that bucket.',
-    ' * A missing key means no estimate; keep whatever the caller used before. The',
-    ' * leave-one-day-out backtest drops whole (dayType, block, basis) strata that',
-    ' * do not beat one constant speed per line.',
-    ' *',
-    ' * OBSERVED_TRIP_S[`${dayType}:${block}:${line}@${dir}`] = [median s, p75 s, n]:',
-    ' * stop 1 to the second-to-last stop, from full trips.',
-    ' *',
-    ' * OBSERVED_SERVICE_WINDOWS[`${line}@${dir}`][WD | SAT | SUN]: the first and',
-    ' * last stop-1 passing in seconds since WIB midnight, medians over days the',
-    ' * collector was healthy around them; `days` is how many agreed (weekdays',
-    ' * need 3, weekend days both of the 2 in the sample). allDay = buses from just',
-    ' * after midnight to just before it.',
+    '/**',
+    ' * Observed TransJakarta run times and service windows from ward\'s snapshots. GENERATED, re-run',
+    ' * `pnpm --filter api fit:tj-runtimes`. Not read at runtime. See scripts/fitTjRuntimes.ts and',
+    ' * docs/tj-observed-timings.md.',
     ' */',
     '',
     `export const OBSERVED_RUNTIME_BLOCKS = [${RUNTIME_BLOCKS.map((_, b) => quote(blockLabel(b))).join(', ')}] as const`,
@@ -562,7 +488,7 @@ export function renderRuntimes(input: RuntimesInput): string {
     `  days: { WD: ${input.dayCounts.WD}, SAT: ${input.dayCounts.SAT}, SUN: ${input.dayCounts.SUN} },`,
     `  minHopN: ${MIN_HOP_N},`,
     `  minTrips: ${MIN_TRIPS},`,
-    '  /** Interior hops never reported while a neighbour was: likely topology disagreements. */',
+    '  // Hops never reported while a neighbour was: likely topology disagreements.',
     '  mismatchedHops: {',
     table(mismatchRows, '    '),
     '  } as Record<string, readonly string[]>',
@@ -592,7 +518,7 @@ export function renderRuntimes(input: RuntimesInput): string {
   ].join('\n')
 }
 
-// ── compact planner table ──
+// compact planner table
 
 export interface PlannerRuntimesInput {
   fit: RuntimeFit
@@ -601,12 +527,7 @@ export interface PlannerRuntimesInput {
   range: { from: string, to: string }
 }
 
-/**
- * The slice of the fit the worker reads (utils/observedRuntimes.ts), laid out
- * by position so it costs a fraction of OBSERVED_HOP_S: per line-direction its
- * stops and hop metres, and per day type a bucket per block holding every hop's
- * median and p75 (0 where there is no cell) and the trip-sum bias.
- */
+/** The slice utils/observedRuntimes.ts reads, laid out by position. 0 means no cell. */
 export function renderPlannerRuntimes(input: PlannerRuntimesInput): string {
   const rows: [string, string][] = []
   for (const [ld, geo] of input.geometry) {
@@ -640,21 +561,10 @@ export function renderPlannerRuntimes(input: PlannerRuntimesInput): string {
   rows.sort((a, b) => naturalCompare(a[0], b[0]))
 
   return [
-    '/*',
-    ' * Observed TransJakarta run times, compact, for the trip planner\'s estimates.',
-    ' *',
-    ' * GENERATED — do not edit by hand; re-run `pnpm --filter api fit:tj-runtimes`.',
-    ' * The same vouched cells as runtimes.observed.ts (see there and',
-    ' * docs/tj-observed-timings.md), laid out by position: read through',
-    ' * utils/observedRuntimes.ts, never directly.',
-    ' *',
-    ' * TJ_RUNTIMES[`${line}@${dir}`]: `stops` in travel order, `metres[i]` for hop',
-    ' * i (stops[i] -> stops[i + 1], 0 = unknown), and per day type (WD; WE = Sat,',
-    ' * Sun, holidays) one bucket per TJ_RUNTIME_BLOCKS entry, null when the block',
-    ' * has no cell at all. In a bucket `s[i]` / `p75[i]` are hop i\'s median and',
-    ' * p75 seconds, passing to passing (ride plus dwell), 0 where there is no cell;',
-    ' * `bias` is the full-trip median over the sum of the interior hop medians',
-    ` * (1 to ${MAX_TRIP_BIAS}), the correction for summing right-skewed medians.`,
+    '/**',
+    ' * Observed TransJakarta run times, compact, for the trip planner. GENERATED, re-run `pnpm --filter',
+    ' * api fit:tj-runtimes`. Read through utils/observedRuntimes.ts, never directly. See',
+    ' * docs/tj-observed-timings.md.',
     ' */',
     '',
     `export const TJ_RUNTIME_BLOCKS = [${RUNTIME_BLOCKS.map((_, b) => quote(blockLabel(b))).join(', ')}] as const`,

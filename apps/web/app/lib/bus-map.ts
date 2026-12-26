@@ -1,12 +1,6 @@
-/*
- * Peta Bus data: app/data/bus-map.json, generated from the TransJakarta GTFS
- * feed by `pnpm --filter api generate:bus-map` (apps/api/src/db/scripts/
- * generateBusMap.ts, which owns the rules for what gets drawn). The types here
- * mirror that generator's output; change both together.
- *
- * Kept free of any map library so the decoding and the halte index are plain,
- * testable functions, and so nothing here drags MapLibre into a bundle that
- * only wanted the data.
+/**
+ * Peta Bus data. Re-run `pnpm --filter api generate:bus-map`, and keep these types in step with
+ * generateBusMap.ts. Never import a map library here.
  */
 
 export type BusMapLineKind = 'BRT' | 'AUI' | 'RAIL'
@@ -16,9 +10,9 @@ export interface BusMapLine {
   name: string
   /** BRT koridor, Angkutan Umum Integrasi (the non-BRT "NBRT" lines), or a rail line (code `KCI:C`, no stops). */
   kind: BusMapLineKind
-  /** `#RRGGBB`, the feed's route_color. */
+  /** `#RRGGBB`. */
   color: string
-  /** Encoded polylines (Google, precision 5): the pieces that together draw the line once. */
+  /** Encoded polylines that draw the line once. */
   shapes: string[]
   /** [shapes] laid onto the roads themselves (busMapRoads.ts), piece for piece: what to draw the line with. Precision 6. */
   drawn: string[]
@@ -65,10 +59,8 @@ export interface BusMap {
 
 export type LngLat = [number, number]
 
-/*
- * Google's encoded polyline format, precision 5, to [lng, lat] pairs (GeoJSON
- * order; the encoding itself stores latitude first). Same algorithm as the
- * API's utils/polyline.ts, which encodes it.
+/**
+ * Google's encoded polyline to [lng, lat]. See
  * https://developers.google.com/maps/documentation/utilities/polylinealgorithm
  */
 export function decodePolyline(encoded: string, precision = 5): LngLat[] {
@@ -96,7 +88,7 @@ export function decodePolyline(encoded: string, precision = 5): LngLat[] {
   return out
 }
 
-/** Halte code -> the codes of every line calling there, in the map's line order. */
+/** Halte to its lines, in the map's order. */
 export function linesByHalte(map: BusMap): Map<string, string[]> {
   const index = new Map<string, string[]>()
   for (const line of map.lines) {

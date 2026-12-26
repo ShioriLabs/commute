@@ -1,5 +1,6 @@
 import BackTitlePage from '~/components/back-title-page'
 import PageMain from '../../../components/page-main'
+import { usePageClose } from '~/hooks/page-close'
 /* eslint-disable @stylistic/jsx-one-expression-per-line */
 
 export function meta() {
@@ -59,10 +60,11 @@ const rootDevDependencies = [
 ]
 
 export default function OSSAttributionsSettingsPage() {
+  const handleBack = usePageClose('/settings/legal')
   return (
     <PageMain className="overflow-x-clip">
       <article className="bg-ground w-full min-h-screen pb-8">
-        <BackTitlePage title="Atribusi Kode Sumber Terbuka" onBack={() => history.back()}>
+        <BackTitlePage title="Atribusi Kode Sumber Terbuka" onBack={handleBack}>
           <div className="mt-8 px-8 text-sm wrap-break-word max-w-3xl mx-auto">
             <p>
               <b>Commute</b> menggunakan berbagai <i>library open-source</i> ajaib untuk membuat <b>Commute</b> menjadi sebuah Aplikasi yang nyata.

@@ -1,17 +1,10 @@
 import clsx from 'clsx'
 
-/**
- * A station exit as MRTJ and KAI sign it, in the Jak Lingko colour roles: the
- * code in signage navy on exit yellow, set in the roundel face.
- *
- * The ref is shown as stored, which is the signed text ('D', 'Utara'), so a long
- * ref stretches the square into a pill rather than being cut down to one letter.
- */
+/** A station exit as signed: navy on yellow. Show the ref as stored; long ones stretch into a pill. */
 export default function ExitBadge({ code, className, tone = 'default' }: {
   code: string
   className?: string
-  // `inverse` for a badge sitting on the yellow sign itself, where the yellow
-  // badge would vanish: the board prints it the other way round there.
+  /** `inverse` for use on the yellow sign. */
   tone?: 'default' | 'inverse'
 }) {
   return (

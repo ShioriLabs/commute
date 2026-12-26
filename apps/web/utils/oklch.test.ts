@@ -11,7 +11,7 @@ describe('hexToOklch', () => {
   })
 
   it('matches reference OKLCH for sRGB primaries', () => {
-    // Reference values from the OKLab paper / CSS Color 4 sample code.
+    // From the OKLab paper and CSS Color 4.
     const red = hexToOklch('#ff0000')!
     expect(red.l).toBeCloseTo(0.628, 2)
     expect(red.c).toBeCloseTo(0.2577, 2)
@@ -104,7 +104,7 @@ describe('lineInk', () => {
   })
 
   it('gives agreeing lines a deep tone of their shared hue', () => {
-    // Two TJ corridor greens.
+    // Two TJ greens.
     const ink = parse(lineInk(['#1fa149', '#4cb050'])!)
     expect(ink.l).toBe(40)
     expect(ink.h).toBeGreaterThan(130)

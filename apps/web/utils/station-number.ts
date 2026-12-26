@@ -1,14 +1,6 @@
-/*
- * Station numbers are drawn as the line's prefix stacked over the stop's
- * position, the way the FDTJ map prints them. Splitting the two halves is the
- * only logic involved, so it lives here rather than in the roundel components
- * that render it (line-roundel.tsx and line-strip/station-row.tsx both use it).
- */
+/** Split a station number for its roundel: the prefix above, the position below. */
 
-// Rail: 'C13' -> { prefix: 'C', num: '13' }; 'b23' -> { prefix: 'b', num: '23' }.
-// TransJakarta numbers are corridor-sequence with no letter, so they split on
-// the hyphen instead: '13-4' -> { prefix: '13', num: '4' }. Without that branch
-// the whole string lands in `num` and overflows the roundel.
+/** 'C13' to C and 13. TJ splits at the hyphen: '13-4' to 13 and 4. */
 export function splitStationNumber(stationNumber: string): { prefix: string, num: string } {
   const brt = stationNumber.match(/^(\d+)-(.+)$/)
   if (brt) return { prefix: brt[1]!, num: brt[2]! }

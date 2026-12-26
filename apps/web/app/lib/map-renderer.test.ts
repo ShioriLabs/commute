@@ -33,26 +33,18 @@ import {
   type Tier
 } from './map-renderer'
 
-// pickTier decides how many texels the GPU holds per drawn pixel, so it is the
-// lever on tile memory: one tier step is a 4x change in bytes per tile. These
-// tests pin the boundaries, especially the half-res tier that serves the
-// zoomed-out band where the whole grid is resident at once.
+// One tier is four times the memory.
 
 describe('pickTier', () => {
   it('serves the zoomed-out band from the half-res tier', () => {
-    // A 360px 3x-DPR phone between the preview handoff and ~4x zoom sits at
-    // scale*dpr ~0.14-0.45. Full-size tiles there are minified 2.2-7x, so the
-    // half-res texture still supplies more texels than the screen shows.
-    // currentTier is 2 (zooming back out), not 0.5: passing the expected answer
-    // in as the current tier lets the hysteresis branch return it unchanged, so
-    // the assertion would hold even if the tier floor were still 1.
+    // The current tier is 2, so hysteresis can't hide a mistake.
     for (const target of [0.142, 0.2, 0.284, 0.4, 0.454]) {
       expect(pickTier(target / 3, 3, 2)).toBe(0.5)
     }
   })
 
   it('promotes to tier 1 once half-res would be under-sampled', () => {
-    // Past 0.5 texels per pixel the half-res tile is genuinely too coarse.
+    // Beyond 0.5, that tier is too coarse.
     expect(pickTier(0.6 / 3, 3, 0.5)).toBe(1)
     expect(pickTier(1 / 3, 3, 0.5)).toBe(1)
   })
@@ -63,34 +55,28 @@ describe('pickTier', () => {
   })
 
   it('never returns a tier below the half-res floor, however far out the view is', () => {
-    // Fit-to-screen is ~0.11 on a phone, and the map can be pinched smaller
-    // still. There is no tier below 0.5 to fall back to.
-    // Asserts the literal 0.5, not MIN_TIER: comparing the function against the
-    // same constant it reads would pass even if the floor regressed. Likewise
-    // currentTier is 2 so hysteresis can't stand in for the floor.
+    // Nothing is below 0.5. The number itself, not MIN_TIER.
     for (const target of [0.11, 0.05, 0.001]) {
       expect(pickTier(target / 3, 3, 2)).toBe(0.5)
     }
   })
 
   it('honours the maxTier cap', () => {
-    // Small viewports and low-core devices cap at 2; canvas2d caps at 1.
+    // Small screens stop at 2, Canvas2D at 1.
     expect(pickTier(4 / 3, 3, 1, 2)).toBe(2)
     expect(pickTier(4 / 3, 3, 1, 1)).toBe(1)
     expect(pickTier(4 / 3, 3, 1, MAX_TIER)).toBe(4)
   })
 
   it('holds the current tier just past a boundary rather than flapping', () => {
-    // Hysteresis: a pinch hovering on the threshold must not thrash between
-    // tiers, since every flip is a fetch, decode and upload.
+    // Never flip back and forth at the edge.
     expect(pickTier(1.05 / 3, 3, 1)).toBe(1)
-    // Comfortably past it, the upgrade goes through.
+    // Past it, so upgrade.
     expect(pickTier(1.5 / 3, 3, 1)).toBe(2)
   })
 
   it('downgrades immediately when zooming back out', () => {
-    // No hysteresis on the way down — holding a finer tier than the view needs
-    // is exactly the leak that pinned tiles at tier 2 after a zoom-out.
+    // Always downgrade at once.
     expect(pickTier(0.2 / 3, 3, 2)).toBe(0.5)
     expect(pickTier(0.8 / 3, 3, 2)).toBe(1)
   })
@@ -107,9 +93,7 @@ describe('tileBudgetBytes', () => {
   const TIER2_TILE = Math.round(2378 * 1682 * 2 * (4 / 3)) // ~10.7 MB, RGB565 + mips
 
   it('never falls below what is currently on screen', () => {
-    // evictTiles refuses to drop visible tiles, so a budget under the working
-    // set is not a tighter policy — it is a sweep that finds nothing droppable
-    // and overshoots silently. The floor makes the number honest.
+    // Never below what is on screen.
     const budget = tileBudgetBytes({
       visibleTiles: 8,
       tileBytes: TIER2_TILE,
@@ -146,9 +130,7 @@ describe('tileBudgetBytes', () => {
     })
     expect(lowRam).toBe(LOW_MEMORY_CEILING_BYTES)
 
-    // A generous deviceMemory must not lift a phone ceiling: the signal is
-    // quantised, capped at 8 and absent on iOS, so it cannot support inventing
-    // headroom.
+    // deviceMemory is unreliable, so it never raises a phone's limit.
     const plentyOfRam = tileBudgetBytes({
       ...args,
       ceilingBytes: PHONE_TILE_BUDGET_CEILING_BYTES,
@@ -158,9 +140,7 @@ describe('tileBudgetBytes', () => {
   })
 
   it('gives a tier-4 desktop working set room the old flat cap did not', () => {
-    // Tier 4 tiles take the runtime SVG path, keep their alpha and upload as
-    // RGBA: ~85 MB each. Four visible is ~341 MB, which the retired 192 MB
-    // constant could only overshoot.
+    // Tier 4 is RGBA, about 85 MB each.
     const tier4Tile = Math.round(4757 * 3363 * 4 * (4 / 3))
     const budget = tileBudgetBytes({
       visibleTiles: 4,
@@ -183,34 +163,29 @@ describe('renderDpr', () => {
   })
 
   it('falls back to 1 for values a browser should never report', () => {
-    // resize() multiplies the canvas backing store by this, so a 0 or NaN here
-    // is a zero-sized (or invalid) drawing buffer, not merely a soft map.
+    // It sizes the canvas, so never 0 or NaN.
     expect(renderDpr(0)).toBe(1)
     expect(renderDpr(-2)).toBe(1)
     expect(renderDpr(NaN)).toBe(1)
-    // Infinity is nonsense rather than "very sharp", so it takes the same
-    // conservative fallback as NaN instead of clamping to the ceiling.
+    // Same as NaN.
     expect(renderDpr(Infinity)).toBe(1)
     expect(renderDpr(undefined)).toBe(1)
   })
 
   it('drops the 0.333-0.5 scale band from tier 2 to tier 1', () => {
-    // The memory win that pays for the clamp: at dpr 3 this band resolves to
-    // tier 2 (10.7 MB/tile), at the clamped dpr to tier 1 (2.67 MB/tile).
-    // currentTier 2 so the hysteresis branch can't mask a downgrade.
+    // Tier 2 at dpr 3, tier 1 once clamped.
     expect(pickTier(0.4, 3, 2, 2)).toBe(2)
     expect(pickTier(0.4, renderDpr(3), 2, 2)).toBe(1)
   })
 })
 
-// Walks are drawn as dots along an octilinear path: one 45° diagonal, then a
-// straight run into the next stop, dots spaced evenly across the bend.
+// One 45° part, then straight, with even dots.
 
 describe('octilinearPath', () => {
   it('goes diagonal first, then straight, at a real angle', () => {
     expect(octilinearPath(0, 0, 200, 60)).toEqual([[0, 0], [60, 60], [200, 60]])
     expect(octilinearPath(0, 0, -70, -190)).toEqual([[0, 0], [-70, -70], [-70, -190]])
-    // 4.9° off vertical is past the tolerance: a small but real bend.
+    // 4.9° is more than the tolerance, so it bends.
     expect(octilinearPath(0, 0, -18, 209)).toEqual([[0, 0], [-18, 18], [-18, 209]])
   })
 
@@ -256,8 +231,7 @@ describe('roundCorners', () => {
   })
 
   it('replaces a corner with an arc of the given radius, tangent to both runs', () => {
-    // 90° corner at (100, 0), radius 20: the arc runs (80, 0) → (100, 20)
-    // around (80, 20).
+    // From (80, 0) to (100, 20), around (80, 20).
     const out = roundCorners([[0, 0], [100, 0], [100, 100]], 20)
     expect(out[0]).toEqual([0, 0])
     expect(out[out.length - 1]).toEqual([100, 100])
@@ -270,7 +244,7 @@ describe('roundCorners', () => {
   })
 
   it('shrinks the radius to fit a short run', () => {
-    // 90° corner with 10-unit runs: the arc may use only 5 of each.
+    // The corner may use only half of each side.
     const out = roundCorners([[0, 0], [10, 0], [10, 10]], 60)
     const arc = out.slice(1, -1)
     expect(arc[0][0]).toBeCloseTo(5)
@@ -296,7 +270,7 @@ describe('dotPolyline', () => {
   })
 
   it('spaces dots by arc length across a bend', () => {
-    // Two 10-unit legs meeting at a right angle, spacing 5: the corner is s=10.
+    // The corner is at s=10.
     const dots = dotPolyline([[0, 0], [10, 0], [10, 10]], 5)
     expect(dots).toHaveLength(5)
     expect(dots[2].x).toBeCloseTo(10)
@@ -306,9 +280,7 @@ describe('dotPolyline', () => {
   })
 })
 
-// routeDrawItems flattens a RouteOverlay into an ordered paint list — casing
-// under color under pins — that both renderers rasterize verbatim, so the two
-// paths can't drift apart stylistically.
+// One list for both renderers.
 
 describe('routeDrawItems', () => {
   const lastIndexWhere = (items: ReturnType<typeof routeDrawItems>, pred: (item: ReturnType<typeof routeDrawItems>[number]) => boolean) => {
@@ -341,17 +313,13 @@ describe('routeDrawItems', () => {
     const items = routeDrawItems(overlay)
     const discs = items.filter(i => i.ax === i.bx && i.ay === i.by)
     expect(discs.length).toBeGreaterThanOrEqual(4) // ≥ disc + inner per pin
-    // Identified by the route's own half-width rather than by "not a disc":
-    // the arrow glyphs inside a pin are non-degenerate capsules too, and they
-    // legitimately come after everything here.
+    /** By the route's width, since the arrows are capsules too. */
     const lastSegment = lastIndexWhere(items, i => i.r === 7 || i.r === 7 + ROUTE_CASING_EXTRA_WORLD)
     expect(items.indexOf(discs[0])).toBeGreaterThan(lastSegment)
     expect(discs.every(i => i.ax === 0 || i.ax === 200)).toBe(true)
   })
 
-  // The ends carry a direction glyph: up where the journey starts, down where
-  // it finishes. Screen y grows downward, so an up arrow's tip is the SMALLEST
-  // y in the glyph — the easy thing to get backwards.
+  // Up at the start, down at the end. y grows downward.
   it('points the origin arrow up and the destination arrow down', () => {
     const items = routeDrawItems(overlay)
     const glyphAt = (x: number) => items.filter(i => i.ax !== i.bx || i.ay !== i.by).filter(i => Math.abs(i.ax - x) <= 12 && Math.abs(i.bx - x) <= 12)
@@ -361,30 +329,28 @@ describe('routeDrawItems', () => {
     expect(originGlyph).toHaveLength(3) // shaft + two barbs
     expect(destGlyph).toHaveLength(3)
 
-    // The shaft is the vertical stroke; the barbs meet at its tip.
+    /** The shaft is vertical; the barbs meet at its tip. */
     const tipY = (glyph: typeof items, dir: 'up' | 'down') =>
       dir === 'up' ? Math.min(...glyph.flatMap(i => [i.ay, i.by])) : Math.max(...glyph.flatMap(i => [i.ay, i.by]))
-    // Both barbs terminate at the tip, which is what makes it read as a point.
+    // Both barbs end at the tip.
     const originTip = tipY(originGlyph, 'up')
     expect(originGlyph.filter(i => i.ay === originTip || i.by === originTip)).toHaveLength(3)
     const destTip = tipY(destGlyph, 'down')
     expect(destGlyph.filter(i => i.ay === destTip || i.by === destTip)).toHaveLength(3)
 
-    // And the two glyphs are mirror images, not the same arrow twice.
+    // Mirrored, not the same.
     expect(originTip - 0).toBeLessThan(0)
     expect(destTip - 0).toBeGreaterThan(0)
   })
 
   it('keeps the pin footprint inside the bbox margin the model promises', () => {
-    // Every pin item, glyph strokes included: the model pads the bbox by the
-    // pin radius, so anything reaching past that would be clipped by a camera
-    // fit that framed the route exactly.
+    // The camera only allows for the pin's radius.
     const margin = ROUTE_PIN_RADIUS_WORLD + ROUTE_CASING_EXTRA_WORLD
     for (const item of routeDrawItems(overlay)) {
       for (const [x, y] of [[item.ax, item.ay], [item.bx, item.by]] as const) {
         const nearOrigin = Math.hypot(x - 0, y - 0) <= margin
         const nearDest = Math.hypot(x - 200, y - 0) <= margin
-        // Segments run between the two, so only assert on pin-local geometry.
+        // Skip the route itself.
         if (!nearOrigin && !nearDest) continue
         const cx = nearOrigin ? 0 : 200
         expect(Math.hypot(x - cx, y - 0) + item.r).toBeLessThanOrEqual(margin)
@@ -393,19 +359,13 @@ describe('routeDrawItems', () => {
   })
 })
 
-/*
- * Tap resolution is tiered — station, then hub, then label — and a closer shape
- * in a lower tier never wins. The shapes genuinely overlap on this map, so the
- * order is what decides which one a tap opens.
- */
+// Station, then hub, then label, whatever is closer.
 describe('hitTest', () => {
   const dot = (id: string, x: number, y: number, r = 12): Point =>
     ({ id, ax: x, ay: y, bx: x, by: y, r })
 
   it('prefers a station pill over the hub region containing it', () => {
-    // A hub region and its member pills overlap by construction: a tap on a
-    // member must open that station, and only the gaps between members open
-    // the hub.
+    // Only the gaps between stations open the hub.
     const hub: Point = { id: 'HUB-DKA', ax: 0, ay: 0, bx: 100, by: 0, r: 60 }
     const station = dot('KCI-SUD', 50, 0)
     const hit = hitTest(50, 0, [hub, station], 0)
@@ -420,10 +380,7 @@ describe('hitTest', () => {
   })
 
   it('prefers a station pill over a label covering it', () => {
-    // The reason the label tier exists: a name is far the largest shape on the
-    // map and routinely covers markers belonging to other stations. Ranking by
-    // distance alone would let it swallow the pill drawn on top of it — here
-    // the tap is dead centre of the label and still opens the station.
+    // A name can cover other stations, so markers win.
     const label: Point = { id: 'LBL-KCI-SUD', station: 'KCI-SUD', ax: 0, ay: 0, bx: 200, by: 0, r: 40 }
     const other = dot('KCI-SUDB', 100, 0)
     const hit = hitTest(100, 0, [label, other], 0)
@@ -457,24 +414,21 @@ describe('labelAnchorPoint', () => {
     ({ id: `LBL-${station}`, station, ax: x - 60, ay: y, bx: x + 60, by: y, r: 20 })
 
   it('resolves a label to the marker it names', () => {
-    // A name can sit hundreds of world units from its dot, so the spotlight and
-    // the camera have to follow the marker rather than the text.
+    // The name can be far from its marker.
     const marker = dot('KCI-SUD', 500, 500)
     const other = dot('KCI-SUDB', 10, 10)
     expect(labelAnchorPoint(label('KCI-SUD', 0, 0), [marker, other])).toBe(marker)
   })
 
   it('picks the nearest marker when a halte is drawn twice', () => {
-    // Flyover Jatinegara and Tanjung Priok each have a second shape carrying
-    // the `-b` suffix; the label belongs to whichever it was extracted beside.
+    // Take the marker nearest the label.
     const near = dot('TJ-H00037C', 40, 0)
     const far = dot('TJ-H00037C-b', 900, 0, 'TJ-H00037C')
     expect(labelAnchorPoint(label('TJ-H00037C', 0, 0), [far, near])).toBe(near)
   })
 
   it('ignores hub regions and other labels', () => {
-    // A hub is not the station's marker, and another label is not a marker at
-    // all — either would put the halo somewhere the station is not.
+    // Never a hub or another label.
     const marker = dot('KCI-SUD', 300, 0)
     const hub: Point = { id: 'HUB-DKA', station: 'KCI-SUD', ax: 0, ay: 0, bx: 0, by: 0, r: 50 }
     const twin = label('KCI-SUD', 5, 0)
@@ -482,20 +436,13 @@ describe('labelAnchorPoint', () => {
   })
 
   it('falls back to the label when its station has no marker', () => {
-    // Better a spotlight on the words than a tap that silently does nothing.
+    // Better than nothing.
     const lbl = label('KCI-SUD', 0, 0)
     expect(labelAnchorPoint(lbl, [dot('KCI-OTHER', 10, 10)])).toBe(lbl)
   })
 })
 
-/*
- * The selection treatment: the map fades toward white everywhere except a
- * cutout around the tapped node.
- *
- * These pin the two things that are easy to break by "simplifying" later — that
- * a route and a selection combine by max() rather than summing, and that the
- * cutout rides the same feather the halo is drawn against.
- */
+// A route and a selection use the larger fade, never the sum.
 describe('mapTreatment', () => {
   const sel = (fadeAlpha: number): SelectionOverlay => ({
     ax: 100, ay: 100, bx: 100, by: 100, r: 20, cr: 20,
@@ -509,7 +456,7 @@ describe('mapTreatment', () => {
     const t = mapTreatment(null, null)
     expect(t.fade).toBe(0)
     expect(t.desaturate).toBe(0)
-    // feather 0 is what disables the cutout in both renderers.
+    // 0 turns the hole off.
     expect(t.feather).toBe(0)
     expect(t.cuts).toHaveLength(0)
   })
@@ -525,16 +472,13 @@ describe('mapTreatment', () => {
   })
 
   it('keeps fade and desaturate in proportion mid-animation', () => {
-    // Scaled off the fade's progress rather than animated separately, so the
-    // map does not briefly go grey before it goes pale.
+    // It follows the fade.
     const t = mapTreatment(sel(SELECTION_FADE_MAX / 2), null)
     expect(t.desaturate).toBeCloseTo(SELECTION_DESATURATE_MAX / 2)
   })
 
   it('fades once, not twice, when a selection lands on a shown route', () => {
-    // The trap this exists to stop: two fades toward white summing into a blank
-    // page. max() also keeps the map from visibly REGAINING contrast as the
-    // spotlight fades in over an already-faded route.
+    // Never add them up, or the page turns white.
     const t = mapTreatment(sel(SELECTION_FADE_MAX), routeFrame(ROUTE_FADE_MAX, ROUTE_DESATURATE_MAX))
     expect(t.fade).toBe(Math.max(ROUTE_FADE_MAX, SELECTION_FADE_MAX))
     expect(t.fade).toBeLessThanOrEqual(1)
@@ -548,8 +492,7 @@ describe('mapTreatment', () => {
   })
 
   it('cuts no hole for a route on its own', () => {
-    // A route deliberately fades the whole map: its capsules are drawn at full
-    // strength on top, so there is nothing to protect underneath.
+    // The route is drawn on top, so no hole is needed.
     const t = mapTreatment(null, routeFrame(ROUTE_FADE_MAX, ROUTE_DESATURATE_MAX))
     expect(t.fade).toBe(ROUTE_FADE_MAX)
     expect(t.feather).toBe(0)
@@ -557,32 +500,20 @@ describe('mapTreatment', () => {
   })
 
   it('drops the cutout once the selection has faded out', () => {
-    // A spotlight mid-exit at fadeAlpha 0 must not leave a hole punched in a
-    // route's fade after the station is gone.
+    // At 0, it must not leave a hole.
     const t = mapTreatment(sel(0), routeFrame(ROUTE_FADE_MAX, ROUTE_DESATURATE_MAX))
     expect(t.feather).toBe(0)
     expect(t.cuts).toHaveLength(0)
   })
 
-  /*
-   * The route animates two things on separate clocks: `alpha` carries its own
-   * capsules and pins, `fade`/`desaturate` carry the map-wide treatment. They
-   * turn on at different moments — a deep link draws its pins before the fare
-   * lands, and the map is not dimmed until there is a polyline to dim it for.
-   *
-   * So the map-wide terms are read straight off the frame. Gating them on
-   * `alpha` is what made the treatment snap: it tied the dim to the wrong ramp
-   * at both ends.
-   */
+  // `alpha` is the route, `fade` the map. They start at different times.
   it('takes the map-wide fade from the frame, not from the overlay alpha', () => {
-    // Pins drawn (alpha 1) with no polyline yet: the map is left alone because
-    // the frame says so, not because alpha does.
+    // Pins only, so the map stays as it is.
     const pinsOnly = mapTreatment(null, { alpha: 1, scrimAlpha: 0, desaturate: 0, fade: 0 })
     expect(pinsOnly.fade).toBe(0)
     expect(pinsOnly.desaturate).toBe(0)
 
-    // And the mirror: a dim still ramping out after the capsules have gone is
-    // honoured rather than dropped on the frame alpha reaches 0.
+    // The map can still be fading when the route is gone.
     const dimOutliving = mapTreatment(null, {
       alpha: 0, scrimAlpha: 0,
       desaturate: ROUTE_DESATURATE_MAX / 2, fade: ROUTE_FADE_MAX / 2
@@ -592,38 +523,27 @@ describe('mapTreatment', () => {
   })
 
   it('carries a route fade mid-ramp rather than rounding it to on or off', () => {
-    // The whole point of the scrim having its own progress: partial values have
-    // to survive to the renderers, or the treatment is a boolean again.
+    // Values in between must reach the renderers.
     const t = mapTreatment(null, routeFrame(ROUTE_FADE_MAX * 0.25, ROUTE_DESATURATE_MAX * 0.25))
     expect(t.fade).toBeCloseTo(ROUTE_FADE_MAX * 0.25)
     expect(t.desaturate).toBeCloseTo(ROUTE_DESATURATE_MAX * 0.25)
   })
 
-  /*
-   * Isolating a line from an open station sheet used to snap: the corridor's
-   * holes were gated on `isolateFade > 0`, so they arrived at full extent on
-   * the first frame of a 350ms fade. The radii now track the fade's own
-   * progress, which is what makes the lit region open along the line instead
-   * of appearing whole.
-   */
+  // The holes follow the fade, or they appear at once.
   const isoShape = { ax: 0, ay: 0, bx: 400, by: 0, r: 20, cr: 6 }
   const iso = (fadeAlpha: number, openProgress = 1) => ({
     shapes: [isoShape], fadeAlpha, openProgress
   })
 
   it('fades the isolate cutout in rather than showing it whole', () => {
-    // openProgress is what the holes track, NOT fadeAlpha. The two are separate
-    // because the fade is seeded from whatever is already drawn (so isolating
-    // over a station spotlight does not dip), which would otherwise report the
-    // geometry as fully arrived on its first frame.
+    // openProgress, not fadeAlpha, which can start full.
     const early = mapTreatment(null, null, iso(SELECTION_FADE_MAX, 0.01))
     expect(early.cuts).toHaveLength(1)
     expect(early.cuts[0].alpha).toBeCloseTo(0.01)
   })
 
   it('never scales the geometry — a corridor fades, it does not thin', () => {
-    // Scaling r would narrow the stroke to a hairline, which reads as the line
-    // shrinking rather than fading. The shape is always its true size.
+    // Always at full width.
     for (const pr of [0.01, 0.5, 1]) {
       const c = mapTreatment(null, null, iso(SELECTION_FADE_MAX, pr)).cuts[0]
       expect(c.r).toBe(isoShape.r)
@@ -641,8 +561,7 @@ describe('mapTreatment', () => {
   })
 
   it('starts transparent even when the fade starts at full strength', () => {
-    // The exact station -> line case: the map is already dimmed for the
-    // station, so the isolate inherits that fade and only the alpha moves.
+    // The map is already faded, so only the alpha moves.
     const t = mapTreatment(sel(SELECTION_FADE_MAX), null, iso(SELECTION_FADE_MAX, 0))
     const line = t.cuts.find(c => c.bx === 400)
     expect(line?.alpha).toBe(0)
@@ -659,12 +578,7 @@ describe('mapTreatment', () => {
     expect(mapTreatment(null, null, iso(0)).cuts).toHaveLength(0)
   })
 
-  /*
-   * Switching lines: the outgoing corridor closes while the incoming one opens,
-   * so the two cross rather than the first vanishing on the frame the second
-   * appears. Both ride in the same overlay because the cut mask unions
-   * overlapping shapes — a stop on both lines stays lit throughout.
-   */
+  // One closes while the other opens. A shared stop stays lit.
   const outShape = { ax: 0, ay: 200, bx: 400, by: 200, r: 20, cr: 6 }
 
   it('draws the outgoing line alongside the incoming one', () => {
@@ -686,7 +600,7 @@ describe('mapTreatment', () => {
     const outgoing = (t: ReturnType<typeof at>) => t.cuts.find(c => c.ay === 200)!.alpha ?? 1
     expect(incoming(late)).toBeGreaterThan(incoming(early))
     expect(outgoing(late)).toBeLessThan(outgoing(early))
-    // Both keep their true width the whole way across.
+    // Always at full width.
     expect(late.cuts.every(c => c.r === 20)).toBe(true)
   })
 
@@ -704,26 +618,20 @@ describe('mapTreatment', () => {
   })
 
   it('keeps a selection cutout at full size while an isolate grows', () => {
-    // The station halo is already at rest; only the line is arriving. Scaling
-    // both would shrink the halo the rider is looking at.
+    // Only the line is arriving.
     const t = mapTreatment(sel(SELECTION_FADE_MAX), null, iso(SELECTION_FADE_MAX, 0.1))
     const halo = t.cuts.find(c => c.ax === 100 && c.ay === 100)
     expect(halo?.r).toBe(20)
   })
 
-  /*
-   * The mirror of the isolate case. Selecting a station while a line is
-   * isolated inherits that fade, so the halo has to open on its own progress
-   * or it appears at full size against dimming that never changes.
-   */
+  // The same the other way: only the station is arriving.
   it('fades the selection cutout in rather than showing it whole', () => {
     const early = mapTreatment(
       { ...sel(SELECTION_FADE_MAX), openProgress: 0.01 }, null
     )
     expect(early.cuts).toHaveLength(1)
     expect(early.cuts[0].alpha).toBeCloseTo(0.01)
-    // Full size throughout — a halo that grew would read as the marker
-    // inflating rather than the highlight arriving.
+    // Always at full size.
     expect(early.cuts[0].r).toBe(20)
   })
 
@@ -737,7 +645,7 @@ describe('mapTreatment', () => {
   })
 
   it('starts the selection transparent even when the fade is already up', () => {
-    // The exact line -> station case: the map is already dimmed for the line.
+    // The map is already faded for the line.
     const t = mapTreatment(
       { ...sel(SELECTION_FADE_MAX), openProgress: 0 }, null,
       iso(SELECTION_FADE_MAX, 1)
@@ -760,23 +668,17 @@ describe('mapTreatment', () => {
   })
 
   it('defaults a selection with no openProgress to fully opaque', () => {
-    // Back-compat: a caller that never sets it keeps the old behaviour.
+    // When it isn't set.
     const c = mapTreatment(sel(SELECTION_FADE_MAX), null).cuts[0]
     expect(c.alpha ?? 1).toBe(1)
     expect(c.r).toBe(20)
   })
 })
 
-/*
- * The cutout mask and the halo are drawn from one boundary — the GLSL shader
- * and pointToShapeDistance are the same rounded-rect SDF. These assert the mask
- * the shader computes over that distance, so a change to the feather cannot
- * silently move the node's edge away from the ring drawn around it.
- */
+// The shader and pointToShapeDistance use the same shape.
 describe('selection cutout mask', () => {
   const p: Point = { id: 'KCI-SUD', ax: 100, ay: 100, bx: 100, by: 100, r: 20 }
-  // The smoothstep(0, feather, d) the tile shader applies: 0 keeps the artwork
-  // at full strength, 1 lets the fade through.
+  /** As in the shader: 0 keeps the map, 1 fades it. */
   const keep = (x: number, y: number) => {
     const d = pointToShapeDistance(x, y, p)
     const t = Math.max(0, Math.min(1, d / SPOTLIGHT_FEATHER_WORLD))
@@ -788,8 +690,7 @@ describe('selection cutout mask', () => {
   })
 
   it('still holds it at the shape edge', () => {
-    // Inside the shape the distance is negative, so the node never picks up any
-    // of the fade regardless of how far in it is.
+    // Negative inside, so never faded.
     expect(keep(119, 100)).toBe(0)
   })
 
@@ -804,9 +705,7 @@ describe('selection cutout mask', () => {
   })
 })
 
-// The halo settles from outside the shape onto its edge. Pinned because the
-// cutout work sits on the same constants and a collateral edit here would
-// detach the ring from the node it marks.
+// Ends on the shape's edge.
 describe('ringOffsetWorld', () => {
   it('starts wide and settles in', () => {
     expect(ringOffsetWorld(0)).toBe(RING_MAX_OFFSET_WORLD)
@@ -816,11 +715,7 @@ describe('ringOffsetWorld', () => {
   })
 })
 
-/*
- * The station's name, cleared alongside its dot. The mirror of
- * labelAnchorPoint, and it has to agree with it: a tap on a name resolves to
- * the marker, and that marker must resolve back to the same name.
- */
+// The opposite of labelAnchorPoint. They must agree.
 describe('markerLabelPoint', () => {
   const dot = (id: string, x: number, y: number, station?: string): Point =>
     ({ id, station, ax: x, ay: y, bx: x, by: y, r: 12 })
@@ -834,8 +729,7 @@ describe('markerLabelPoint', () => {
   })
 
   it('returns null when the station has no name drawn', () => {
-    // Five points have none — four display-only hubs and KCI-BST. The cutout is
-    // then just the marker, which is the pre-existing behaviour.
+    // Without a name, only the marker.
     const marker = dot('KCI-BST', 0, 0)
     expect(markerLabelPoint(marker, [marker, label('KCI-SUD', 100, 0)])).toBeNull()
   })
@@ -848,8 +742,7 @@ describe('markerLabelPoint', () => {
   })
 
   it('resolves the twin drawn beside a duplicated halte', () => {
-    // A halte drawn twice carries a `-b` marker; each should take the label it
-    // was extracted beside, not the other one's.
+    // Each `-b` marker takes its own label.
     const a = dot('TJ-H00037C', 0, 0)
     const b = dot('TJ-H00037C-b', 900, 0, 'TJ-H00037C')
     const la = label('TJ-H00037C', 60, 0, 'LBL-TJ-H00037C')
@@ -859,14 +752,13 @@ describe('markerLabelPoint', () => {
   })
 
   it('never returns a label for a label', () => {
-    // Guards the fallback path: a label standing in for itself must not then
-    // resolve a second cutout onto its own words.
+    // A label never has a label.
     const lbl = label('KCI-SUD', 0, 0)
     expect(markerLabelPoint(lbl, [lbl])).toBeNull()
   })
 
   it('round-trips with labelAnchorPoint', () => {
-    // The two must agree, or a tap on a name would clear a different name.
+    // Both ways must agree.
     const marker = dot('KCI-SUD', 0, 0)
     const lbl = label('KCI-SUD', 120, 0)
     const points = [marker, lbl]
@@ -875,8 +767,7 @@ describe('markerLabelPoint', () => {
   })
 })
 
-// The label rides through mapTreatment as a SECOND hole, never merged into the
-// marker's — a single shape spanning both would clear the map between them.
+// Always its own hole, never one shape for both.
 describe('mapTreatment label cutout', () => {
   const withLabel = (label: SelectionOverlay['label']): SelectionOverlay => ({
     ax: 0, ay: 0, bx: 0, by: 0, r: 12, cr: 12,
@@ -886,12 +777,11 @@ describe('mapTreatment label cutout', () => {
   it('carries the label as its own shape', () => {
     const t = mapTreatment(withLabel({ ax: 200, ay: 0, bx: 260, by: 0, r: 20, cr: 6 }), null)
     expect(t.cuts).toHaveLength(2)
-    // Geometry matched field by field rather than as a whole object: cuts also
-    // carry an alpha now, and this assertion is about the label's shape.
+    // By field, since cuts also have an alpha.
     expect(t.cuts).toContainEqual(
       expect.objectContaining({ ax: 200, ay: 0, bx: 260, by: 0, r: 20, cr: 6 })
     )
-    // The marker's own cutout is untouched by the label's presence.
+    // The marker's own hole stays.
     expect(t.cuts.find(c => c.r === 12)).toBeDefined()
   })
 

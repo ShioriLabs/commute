@@ -1,16 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { FareContext } from '@commute/constants'
-import { calculateSegmentFare, calculateTransferFare, departureSlot, fareTimeBucket, LRTJBDB_FARE_CAP_OFFPEAK, LRTJBDB_FARE_CAP_PEAK, resolveCorridorMerges, secondsSinceLocalMidnight, serviceDay, wibIsoString } from 'utils/fare'
+import { calculateSegmentFare, calculateTransferFare, departureSlot, fareTimeBucket, isCutiBersama, LRTJBDB_FARE_CAP_OFFPEAK, LRTJBDB_FARE_CAP_PEAK, resolveCorridorMerges, secondsSinceLocalMidnight, serviceDay, wibIsoString } from 'utils/fare'
 import type { RouteLeg } from '@commute/tsundere'
 
 const ctx: FareContext = { paymentMethod: 'STORED_VALUE', departureAt: new Date('2026-07-18T08:00:00+07:00') }
-// LRTJBDB cap depends on the time bucket, so pin explicit peak/off-peak contexts
-// rather than relying on ctx's day (2026-07-18 is a Saturday → off-peak).
+/** The LRTJBDB cap depends on the time. */
 const peakCtx: FareContext = { paymentMethod: 'STORED_VALUE', departureAt: new Date('2026-07-20T08:00:00+07:00') } // Mon 08:00 WIB
 const offpeakCtx: FareContext = { paymentMethod: 'STORED_VALUE', departureAt: new Date('2026-07-20T12:00:00+07:00') } // Mon 12:00 WIB
 
-// Wraps calculateSegmentFare with a fixed default context so per-call fares are
-// unaffected by context in step 1.
+/** With a default context. */
 const fare = (operator: string, distanceM: number, from = 'X', to = 'Y', context: FareContext = ctx) =>
   calculateSegmentFare({ operator, distanceM, fromStationCode: from, toStationCode: to } as Parameters<typeof calculateSegmentFare>[0], context)
 
@@ -53,16 +51,55 @@ describe('LRTJ flat fare', () => {
 })
 
 describe('TJ flat fare', () => {
+  const on = (iso: string): FareContext => ({ paymentMethod: 'STORED_VALUE', departureAt: new Date(iso) })
+
   it('is 3500 regardless of distance', () => {
     expect(fare('TJ', 1000)).toBe(3500)
     expect(fare('TJ', 40000)).toBe(3500)
+  })
+
+  it('becomes 5000 on 2 January 2027', () => {
+    expect(fare('TJ', 1000, 'X', 'Y', on('2026-12-30T12:00:00+07:00'))).toBe(3500)
+    expect(fare('TJ', 1000, 'X', 'Y', on('2027-01-02T00:00:00+07:00'))).toBe(5000)
+    expect(fare('TJ', 40000, 'X', 'Y', on('2027-06-01T12:00:00+07:00'))).toBe(5000)
+  })
+})
+
+describe('promo days', () => {
+  const on = (iso: string, paymentMethod: FareContext['paymentMethod'] = 'STORED_VALUE'): FareContext =>
+    ({ paymentMethod, departureAt: new Date(iso) })
+  const newYear = on('2027-01-01T12:00:00+07:00')
+
+  it('charges Rp1 on MRT, LRT Jakarta and TransJakarta', () => {
+    expect(fare('MRTJ', 0, 'LBB', 'BHI', newYear)).toBe(1)
+    expect(fare('LRTJ', 0, 'X', 'Y', newYear)).toBe(1)
+    expect(fare('TJ', 0, 'X', 'Y', newYear)).toBe(1)
+  })
+
+  it('leaves KRL and LRT Jabodebek at their normal fares', () => {
+    expect(fare('KCI', 10000, 'X', 'Y', newYear)).toBe(3000)
+    expect(fare('LRTJBDB', 0, 'DKA', 'PAN', newYear)).toBe(8500)
+  })
+
+  it('runs from midnight to midnight in Jakarta, on the announced days only', () => {
+    expect(fare('TJ', 0, 'X', 'Y', on('2026-12-30T23:59:59+07:00'))).toBe(3500)
+    expect(fare('TJ', 0, 'X', 'Y', on('2026-12-31T00:00:00+07:00'))).toBe(1)
+    expect(fare('TJ', 0, 'X', 'Y', on('2027-01-01T23:59:59+07:00'))).toBe(1)
+    expect(fare('TJ', 0, 'X', 'Y', on('2027-01-02T00:00:00+07:00'))).toBe(5000)
+  })
+
+  it('covers QRIS Tap too', () => {
+    expect(fare('MRTJ', 0, 'LBB', 'BHI', on('2027-01-01T12:00:00+07:00', 'QRIS_TAP'))).toBe(1)
+  })
+
+  it('keeps an unknown fare unknown', () => {
+    expect(fare('MRTJ', 0, 'ZZ', 'QQ', newYear)).toBeNull()
   })
 })
 
 describe('LRTJBDB matrix fare with cap', () => {
   it('prices from the official matrix, not the edge distance', () => {
-    // Dukuh Atas -> Pancoran is 8500 on the published table; the 5549m of
-    // traced track would price it at 9200 and the old haversine at 7800.
+    // The published table's price, not one by distance.
     expect(fare('LRTJBDB', 5549, 'DKA', 'PAN', peakCtx)).toBe(8500)
     expect(fare('LRTJBDB', 1, 'DKA', 'PAN', peakCtx)).toBe(8500)
   })
@@ -118,8 +155,7 @@ describe('fare context (payment method inert; departure time affects LRT cap)', 
   const jaklingkoPeak: FareContext = { paymentMethod: 'JAKLINGKO', departureAt: new Date('2026-07-20T08:00:00+07:00') } // Mon peak
 
   it('KCI, MRTJ and TJ fares are unaffected by payment method or departure time', () => {
-    // LRTJBDB is intentionally excluded — its cap is now time-dependent (see above).
-    // TJ's JakLingko cap is a journey-level concern (summarizeFares), not per-segment.
+    // LRTJBDB's cap is tested above; TJ's applies per journey.
     for (const args of [['KCI', 54800], ['MRTJ', 15700, 'LBB', 'BHI'], ['TJ', 40000]] as const) {
       const [op, dist, from, to] = args
       expect(fare(op, dist, from, to, offpeakWeekend)).toBe(fare(op, dist, from, to, ctx))
@@ -128,7 +164,7 @@ describe('fare context (payment method inert; departure time affects LRT cap)', 
   })
 
   it('payment method alone does not change the LRT cap (only time does)', () => {
-    // Same peak instant, differing only in payment method → identical until step 4.
+    // Same moment, different payment method.
     const storedValuePeak: FareContext = { paymentMethod: 'STORED_VALUE', departureAt: jaklingkoPeak.departureAt }
     expect(fare('LRTJBDB', 0, 'DKA', 'HAR', jaklingkoPeak)).toBe(fare('LRTJBDB', 0, 'DKA', 'HAR', storedValuePeak))
   })
@@ -177,7 +213,7 @@ describe('departureSlot', () => {
   })
 
   it('reads the Jakarta wall clock, not UTC', () => {
-    // 2026-07-20T01:00:00Z is 08:00 WIB — the slot follows the local clock.
+    // 08:00 WIB.
     expect(departureSlot(new Date('2026-07-20T01:00:00Z'))).toBe('0800')
   })
 
@@ -209,7 +245,7 @@ describe('calculateTransferFare (Dukuh Atas priced corridor)', () => {
   })
 
   it('returns null for an ordinary (free) walking transfer', () => {
-    // MRT↔KCI Sudirman is a free walk, not the paid corridor.
+    // MRT to KCI Sudirman is free.
     expect(calculateTransferFare('MRTJ-DKA', 'KCI-SUD', withMethod('STORED_VALUE'))).toBeNull()
     expect(calculateTransferFare('KCI-BKS', 'KCI-JAKK', withMethod('QRIS_TAP'))).toBeNull()
   })
@@ -223,31 +259,31 @@ describe('calculateTransferFare — Sudirman passerby surcharge', () => {
     ({ type: 'TRANSFER', fromStationId: from, toStationId: to, distanceM: 300, noTap: false })
 
   it('drops the surcharge when a KCI ride arrives at KCI-SUD before the corridor (Kranji shape)', () => {
-    // [KCI ride ->KCI-SUD] [corridor KCI-SUD->LRT DKA]: transfer.from is the gate, prev is the KCI ride.
+    // The gate is `from`, so look at prev.
     const surcharge = calculateTransferFare('KCI-SUD', 'LRTJBDB-DKA', ctx, { prev: rideLeg('KCI', 'KCI-KRI', 'KCI-SUD'), next: null })
     expect(surcharge).toBeNull()
   })
 
   it('drops the surcharge in the reverse direction when a KCI ride departs KCI-SUD after the corridor', () => {
-    // [corridor LRT DKA->KCI-SUD] [KCI ride KCI-SUD->...]: transfer.to is the gate, next is the KCI ride.
+    // The gate is `to`, so look at next.
     const surcharge = calculateTransferFare('LRTJBDB-DKA', 'KCI-SUD', ctx, { prev: null, next: rideLeg('KCI', 'KCI-SUD', 'KCI-KRI') })
     expect(surcharge).toBeNull()
   })
 
   it('still charges when the approach to KCI-SUD is a walk, not a KCI ride (MRT passerby)', () => {
-    // [MRT ride] [walk MRTJ-DKA->KCI-SUD] [corridor KCI-SUD->LRT DKA]: prev of the corridor is the WALK.
+    // The corridor's prev is the walk.
     const surcharge = calculateTransferFare('KCI-SUD', 'LRTJBDB-DKA', ctx, { prev: walkLeg('MRTJ-DKA', 'KCI-SUD'), next: null })
     expect(surcharge?.fare).toBe(1)
   })
 
   it('still charges for a non-KCI ride at the gate', () => {
-    // An MRT ride touching KCI-SUD (hypothetical) is not the through operator.
+    // MRT is not the through operator.
     const surcharge = calculateTransferFare('KCI-SUD', 'LRTJBDB-DKA', ctx, { prev: rideLeg('MRTJ', 'MRTJ-DKA', 'KCI-SUD'), next: null })
     expect(surcharge?.fare).toBe(1)
   })
 
   it('still charges when the KCI ride is on the far (non-gated) side of the transfer', () => {
-    // A KCI ride sitting as `next` while the gate is the transfer's `from` must be ignored.
+    // The gate is `from`, so ignore `next`.
     const surcharge = calculateTransferFare('KCI-SUD', 'LRTJBDB-DKA', ctx, { prev: walkLeg('MRTJ-DKA', 'KCI-SUD'), next: rideLeg('KCI', 'LRTJBDB-DKA', 'X') })
     expect(surcharge?.fare).toBe(1)
   })
@@ -261,7 +297,7 @@ describe('resolveCorridorMerges', () => {
     ({ type: 'TRANSFER', fromStationId: from, toStationId: to, distanceM, noTap: false })
 
   it('merges a surcharged corridor + chained free walk (Setiabudi → GI shape)', () => {
-    // LRT ride → [corridor LRTJBDB-DKA→KCI-SUD, Rp1] → [free walk KCI-SUD→MRTJ-DKA] → MRT ride
+    // LRT ride, paid corridor, free walk, MRT ride.
     const legs: RouteLeg[] = [
       ride('LRTJBDB', 'LRTJBDB-SET', 'LRTJBDB-DKA'),
       walk('LRTJBDB-DKA', 'KCI-SUD', 310), // corridor (surcharged)
@@ -281,19 +317,18 @@ describe('resolveCorridorMerges', () => {
   })
 
   it('does not merge a lone surcharged corridor with no adjacent free walk', () => {
-    // ...→ [corridor KCI-SUD→LRTJBDB-DKA] end (routing to LRT DKA itself)
     const legs: RouteLeg[] = [
-      ride('KCI', 'KCI-BKS', 'KCI-SUD'), // waiver would apply here → not surcharged anyway
+      ride('KCI', 'KCI-BKS', 'KCI-SUD'), // already waived
       walk('KCI-SUD', 'LRTJBDB-DKA', 310)
     ]
     expect(resolveCorridorMerges(legs, ctx).size).toBe(0)
   })
 
   it('does not merge when the corridor is waived (through-rider, no fee)', () => {
-    // KCI ride into KCI-SUD → corridor: waived, so nothing to merge even if a walk followed.
+    // Waived, so there is nothing to merge.
     const legs: RouteLeg[] = [
       ride('KCI', 'KCI-KRI', 'KCI-SUD'),
-      walk('KCI-SUD', 'LRTJBDB-DKA', 310), // corridor, but waived (prev is KCI ride)
+      walk('KCI-SUD', 'LRTJBDB-DKA', 310), // waived after a KCI ride
       ride('LRTJBDB', 'LRTJBDB-DKA', 'LRTJBDB-RAS')
     ]
     expect(resolveCorridorMerges(legs, ctx).size).toBe(0)
@@ -309,9 +344,9 @@ describe('serviceDay', () => {
   const on = (iso: string) => serviceDay(new Date(iso))
 
   it('reads the day in Jakarta time, not UTC', () => {
-    // 22:00 UTC Friday is already Saturday in WIB (+7).
+    // Already Saturday in WIB.
     expect(on('2026-07-24T22:00:00Z')).toBe('SAT')
-    // 18:00 UTC Saturday is still Saturday locally, just before midnight.
+    // Still Saturday in WIB, just before midnight.
     expect(on('2026-07-25T16:59:00Z')).toBe('SAT')
   })
 
@@ -322,22 +357,27 @@ describe('serviceDay', () => {
     expect(on('2026-07-26T09:00:00+07:00')).toBe('SUN')
   })
 
-  /*
-   * Public holidays run a Sunday-shaped service, so they resolve to SUN even on
-   * a weekday. The list is hand-maintained because the TJ feed ships no
-   * calendar_dates.txt to import.
-   */
+  // Holidays run Sunday service.
   it('treats a listed national holiday as a Sunday', () => {
-    // Hari Kemerdekaan 2026 falls on a Monday.
+    // A Monday.
     expect(on('2026-08-17T09:00:00+07:00')).toBe('SUN')
-    // Christmas Day 2026 falls on a Friday.
+    // A Friday.
     expect(on('2026-12-25T09:00:00+07:00')).toBe('SUN')
-    // New Year's Day 2027 falls on a Friday.
+    // A Friday.
     expect(on('2027-01-01T09:00:00+07:00')).toBe('SUN')
   })
 
-  // A holiday nobody added degrades to the weekday it lands on, which is
-  // exactly the behaviour before the list existed.
+  it('treats cuti bersama as a Sunday for LRT Jabodebek only', () => {
+    const at = new Date('2026-12-24T19:10:00+07:00')
+    expect(serviceDay(at, 'LRTJBDB')).toBe('SUN')
+    expect(serviceDay(at, 'KCI')).toBe('WD')
+    expect(serviceDay(at)).toBe('WD')
+    expect(fareTimeBucket(at)).toBe('offpeak')
+    expect(isCutiBersama(at)).toBe(true)
+    expect(isCutiBersama(new Date('2026-12-23T19:10:00+07:00'))).toBe(false)
+  })
+
+  // Falls back to its weekday.
   it('treats an unlisted holiday as its ordinary weekday', () => {
     expect(on('2028-08-17T09:00:00+07:00')).toBe('WD')
   })
@@ -351,7 +391,7 @@ describe('secondsSinceLocalMidnight', () => {
   })
 
   it('does not read the UTC clock', () => {
-    // 20:00 UTC is 03:00 the next day in WIB — the hour the 3am case turns on.
+    // 03:00 the next day in WIB.
     expect(secondsSinceLocalMidnight(new Date('2026-07-19T20:00:00Z'))).toBe(3 * 3600)
   })
 })
@@ -361,10 +401,7 @@ describe('wibIsoString', () => {
     expect(wibIsoString(new Date('2026-09-06T05:00:00+07:00'))).toBe('2026-09-06T05:00:00+07:00')
   })
 
-  /*
-   * The point of the offset form: a rider reads this. 22:00 UTC is 05:00 the
-   * next morning in Jakarta, and "come back at 05:00" is the useful sentence.
-   */
+  // Riders read this, so show Jakarta time.
   it('renders a UTC instant as the Jakarta time a rider would read', () => {
     expect(wibIsoString(new Date('2026-09-05T22:00:00Z'))).toBe('2026-09-06T05:00:00+07:00')
   })

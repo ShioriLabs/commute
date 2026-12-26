@@ -8,11 +8,7 @@ import zlib from 'node:zlib'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { type Collector, startCollector } from './collect.ts'
 
-/*
- * The spike's fake-feed scenarios, against a local SSE server that behaves
- * like the relay: a `connected` event on join, a vehicles-gz snapshot, the
- * last snapshot replayed to new clients, and a close after each snapshot.
- */
+// Run against a local SSE server that behaves like the relay.
 
 type Behaviour = (res: http.ServerResponse, connection: number) => void
 
@@ -42,8 +38,7 @@ const until = async (check: () => boolean, timeoutMs = 5_000) => {
   }
 }
 
-// gapMs sits above the 250ms reconnect-after-data delay, as the real 90s sits
-// above the relay's 30s cadence: an ordinary per-snapshot reconnect is no gap.
+/** Keep gapMs above the 250ms reconnect delay. */
 async function start(now: () => number = Date.now) {
   const port = (server.address() as AddressInfo).port
   collector = startCollector(
@@ -73,7 +68,7 @@ afterEach(async () => {
 
 describe('collector', () => {
   it('treats the relay closing after each snapshot as normal: no gap, replays deduped', async () => {
-    // Each connection: replay the previous snapshot, send a new one, close.
+    // Replay the previous snapshot, send a new one, close.
     behaviour = (res, n) => {
       if (n > 1) res.write(snapshotEvent(`bus-${n - 1}`))
       res.end(snapshotEvent(`bus-${n}`))
@@ -89,7 +84,7 @@ describe('collector', () => {
   })
 
   it('reconnects a stream that goes silent and records the hole as a gap', async () => {
-    // Connection 1 sends one snapshot then stalls without closing.
+    // Send one snapshot, then stall without closing.
     behaviour = (res, n) => {
       if (n === 1) res.write(snapshotEvent('before-stall'))
       else res.end(snapshotEvent(`after-${n}`))
@@ -105,7 +100,7 @@ describe('collector', () => {
   it('reconnects after a suspend (clock jump) even though the socket never errored', async () => {
     let offset = 0
     behaviour = (res, n) => {
-      if (n === 1) res.write(snapshotEvent('before-sleep')) // held open, like a socket dead after suspend
+      if (n === 1) res.write(snapshotEvent('before-sleep')) // held open, like a dead socket after a suspend
       else res.end(snapshotEvent(`after-${n}`))
     }
     await start(() => Date.now() + offset)

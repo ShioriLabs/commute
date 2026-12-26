@@ -14,7 +14,7 @@ export { DOCK_CENTRE_PX }
 const FULL_FRACTION = 0.9
 const OPEN_HOLD_MS = 200
 const SHEET_FADE_PX = 32
-// Keep map.tsx's DOCK_RESERVE_PX in step.
+/** Keep in step with DOCK_RESERVE_PX in map.tsx. */
 const DOCK_CENTRE_PX = 16
 const LERP_TAU = 80
 const NOMINAL_FRAME_MS = 1000 / 60
@@ -37,34 +37,30 @@ export interface BottomSheetProps {
   onClose: () => void
   onDismissStart?: () => void
   ariaLabel: string
-  // Read when `open` flips true only.
+  /** Only read when opening. */
   initialSnap?: 'peek' | 'full'
   header: (close: () => void) => ReactNode
   children: (ready: boolean) => ReactNode
   floatingHeader?: { tints: readonly string[] }
-  // With a floating header: the page's large title, at the top of the body. The sheet then rises to the screen top.
+  /** With a floating header: the page's large title. The sheet then rises to the top. */
   pageTitle?: ReactNode
-  // The sheet's collapsed state on the map (the fare chip): drawn over the sheet below peek height,
-  // moved by --chip-q (height / peek) onto [data-open-twin] in the body, which takes over at peek.
+  /** The sheet's collapsed state (the fare chip), drawn below peek. Lands on [data-open-twin]. */
   morphFrom?: ReactNode
-  // Desktop only (SidePane): a control the card grows out of and shrinks back into, as a box morph.
+  /** Desktop only: the control the card grows from. */
   openFrom?: MorphOrigin
-  // Lets a drag that starts on the collapsed state drive the sheet's height.
+  /** Desktop only: buttons beside the card. */
+  beside?: (close: () => void) => ReactNode
+  /** Lets a drag on the collapsed state move the sheet. */
   externalDragRef?: MutableRefObject<ExternalDrag | null>
   headerDivider?: boolean
-  // A line's colour: tints the header region (not with a floating header,
-  // whose scrim is already the line's).
+  /** Tints the header region. Not with a floating header. */
   headerTint?: string
   onFloatingHeaderHeight?: (px: number) => void
   dock?: ReactNode
   onFrame?: (heightPx: number, progress: number, dockCentreY: number | null, otwTarget: DockTarget | null) => void
 }
 
-/*
- * Pairs [data-morph] pieces of the floating header with the page title's, and
- * writes each peek piece's distance to its page spot. The page title's root
- * sits at the screen's top-left at full, the header's at all times.
- */
+/** Pair the header's [data-morph] pieces with the title's, and write their distances. */
 function measureMorphs(header: HTMLElement, block: HTMLElement) {
   const headerRoot = header.closest<HTMLElement>('[data-floating-header]') ?? header
   for (const from of header.querySelectorAll<HTMLElement>('[data-morph]')) {
@@ -74,18 +70,15 @@ function measureMorphs(header: HTMLElement, block: HTMLElement) {
   }
 }
 
-/** A page-row button's screen rect once the sheet is at full, and its start and end corner radii. */
+/** A row button's rect and corners once the sheet is at full. */
 export interface DockTarget { x: number, y: number, w: number, h: number, rs: number, re: number }
 
-/*
- * Pairs the dock's pills with the docked page row's buttons (data-dock-morph)
- * and writes each pill's start and end size; the dock root rides down by the
- * row's distance from the dock centre. Returns the row OTW's rect for a pill
- * that lives outside the sheet (the map's), or null.
+/**
+ * Pair the dock's pills with the row's buttons and write both sizes. Returns OTW's rect for a pill
+ * outside the sheet, or null.
  */
 function measureDock(sheet: HTMLElement, body: HTMLElement, slot: HTMLElement | null, layers: HTMLElement): DockTarget | null {
-  // From screen rects, not offsetTop (whole pixels: a half-pixel jump at the swap), with the
-  // translates in between taken back out. At full only the body's lift over the drag strip remains.
+  // Read rects, less any translate; offsetTop rounds.
   const sheetBox = sheet.getBoundingClientRect()
   const targetOf = (el: HTMLElement): DockTarget => {
     const box = el.getBoundingClientRect()
@@ -96,7 +89,7 @@ function measureDock(sheet: HTMLElement, body: HTMLElement, slot: HTMLElement | 
       tx += parseFloat(x) || 0
       ty += parseFloat(y) || 0
     }
-    // Corners read, not assumed: the row is a connected group, so each button's two sides differ.
+    // Read the corners; each button's sides differ.
     const style = getComputedStyle(el)
     return {
       x: box.left - sheetBox.left - tx,
@@ -118,7 +111,7 @@ function measureDock(sheet: HTMLElement, body: HTMLElement, slot: HTMLElement | 
   const otwTarget = rowOtw ? targetOf(rowOtw) : null
   const root = slot?.querySelector<HTMLElement>('[data-dock-root]')
   if (!root) return otwTarget
-  // Natural pill sizes, with the morph's sizing off for the read.
+  // Turn the morph's sizing off to measure.
   root.dataset.dockMeasuring = ''
   const pieces: Array<[HTMLElement | null, DockTarget | null]> = [
     [root.querySelector<HTMLElement>('[data-dock-otw]'), otwTarget],
@@ -143,7 +136,7 @@ function measureDock(sheet: HTMLElement, body: HTMLElement, slot: HTMLElement | 
   }
   delete root.dataset.dockMeasuring
   root.style.setProperty('--dock-dy', `${dy ?? 0}px`)
-  // The map's pill stands in for a hidden dock OTW only.
+  // The map's pill only stands in for a hidden OTW.
   return root.querySelector('[data-dock-otw]') ? null : otwTarget
 }
 
@@ -156,18 +149,15 @@ export interface ExternalDrag {
 export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, initialSnap, header, children, floatingHeader, onFloatingHeaderHeight, dock, onFrame, headerDivider = true, headerTint, pageTitle, morphFrom, externalDragRef }: BottomSheetProps) {
   const [snap, setSnap] = useState<SnapState>('closed')
   const [viewportH, setViewportH] = useState(0)
-  // The body renders as a transition on open while the slide holds at the
-  // bottom, up to OPEN_HOLD_MS. Rendering it any other way (sync, on landing,
-  // mid-slide, hidden) either dropped frames or showed the skeleton.
+  // Render the body as a transition while the slide holds. Anything else drops frames or shows the skeleton.
   const [contentReady, setContentReady] = useState(false)
   const [holdExpired, setHoldExpired] = useState(false)
   const [, startContentTransition] = useTransition()
   const sheetRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
-  // Wraps every layer (display: contents) so CSS variables reach them all.
+  // display: contents, so the CSS variables reach every layer.
   const layersRef = useRef<HTMLDivElement>(null)
-  // The only source of truth for height. A state mirror flashes stale values
-  // on release, because the map re-renders mid-drag.
+  // The only source for the height. State would flash stale values mid-drag.
   const heightRef = useRef(0)
 
   const initialSnapRef = useLatest(initialSnap)
@@ -223,38 +213,37 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
 
   const dockSlotRef = useRef<HTMLDivElement>(null)
   const otwTargetRef = useRef<DockTarget | null>(null)
-  // Read through a ref: the lerp loop keeps the applyHeight it started with,
-  // and a stale fullPx would jump when the floating header resizes mid-slide.
-  const geometryRef = useRef({ peekPx, fullPx, viewportH, floatingPx, open })
-  geometryRef.current = { peekPx, fullPx, viewportH, floatingPx, open }
-  // Writes to the DOM directly, never through React state, so frames don't
-  // re-render the body.
+  // Read through a ref; the loop would keep a stale fullPx.
+  const geometryRef = useRef({ peekPx, fullPx, viewportH, floatingPx, open, morphActive })
+  geometryRef.current = { peekPx, fullPx, viewportH, floatingPx, open, morphActive }
+  /** Write to the DOM, never through state. */
   const applyHeight = (h: number) => {
     heightRef.current = h
-    const { peekPx, fullPx, viewportH, open } = geometryRef.current
+    const { peekPx, fullPx, viewportH, open, morphActive } = geometryRef.current
     const p = Math.max(0, Math.min(1, (h - peekPx) / Math.max(1, fullPx - peekPx)))
     if (sheetRef.current) sheetRef.current.style.transform = `translateY(${fullPx - h}px)`
     const layers = layersRef.current?.style
+    // Each one restyles all that inherits it. Add new ones to the cut-off in app.css.
     layers?.setProperty('--sheet-progress', String(p))
-    layers?.setProperty('--sheet-h', `${h}px`)
-    layers?.setProperty('--vh', `${viewportH}px`)
-    layers?.setProperty('--peek-h', `${peekPx}px`)
-    layers?.setProperty('--chip-q', String(Math.max(0, Math.min(1, h / Math.max(1, peekPx)))))
     layers?.setProperty('--sheet-top', `${Math.max(0, viewportH - h)}px`)
-    // Closed sheets stay mounted and re-apply 0 on render; only the open one reports.
+    if (morphActive) {
+      layers?.setProperty('--vh', `${viewportH}px`)
+      layers?.setProperty('--peek-h', `${peekPx}px`)
+      layers?.setProperty('--chip-q', String(Math.max(0, Math.min(1, h / Math.max(1, peekPx)))))
+    }
+    // Closed sheets stay mounted, so only the open one reports.
     if (open && onFrameRef.current) {
       const dock = dockSlotRef.current?.getBoundingClientRect()
       onFrameRef.current(h, p, dock ? dock.top + dock.height / 2 : null, otwTargetRef.current)
     }
   }
 
-  // Re-apply before paint on every render, or the render after release
-  // paints one frame at the pre-drag position.
+  // Apply before paint, or a frame shows the old position.
   useLayoutEffect(() => {
     applyHeight(heightRef.current)
   })
 
-  // Guards against the initial-mount close firing onDismissStart/onClose.
+  // The first close on mount must not fire onClose.
   const wasOpenRef = useRef(false)
   useEffect(() => {
     if (snap !== 'closed') wasOpenRef.current = true
@@ -267,13 +256,12 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
     sheetRef, bodyRef, heightRef, applyHeight, lerpWakeRef, snap, setSnap, open, viewportH, peekPx, fullPx
   })
 
-  // Parks while a gesture owns the height and once settled; lerpWakeRef restarts it.
+  // Stops during a gesture and once settled; lerpWakeRef restarts it.
   useEffect(() => {
     if (viewportH === 0) return
     let raf = 0
     let scheduled = false
-    // On the rAF clock, reset only on a wake: resetting on every reschedule
-    // made step sizes wander, a stutter with no dropped frames.
+    // Use the rAF clock and reset only on a wake, or the motion stutters.
     let last: number | null = null
     const requestTick = () => {
       if (scheduled) return
@@ -294,7 +282,7 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
       const delta = targetPx - current
       if (Math.abs(delta) < 0.5) {
         if (current !== targetPx) applyHeight(targetPx)
-        // Not while holding: that would mount the body synchronously.
+        // Not while holding; that mounts the body at once.
         if (snap !== 'closed' && !holding) setContentReady(true)
         if (snap === 'closed' && current <= 0.5 && wasOpenRef.current) {
           wasOpenRef.current = false
@@ -329,7 +317,7 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
     const observer = new ResizeObserver(update)
     observer.observe(block)
     observer.observe(header)
-    // Content can change in place (an Arah switch, data at the same height).
+    // Content can change in place.
     let raf = 0
     const mutations = new MutationObserver(() => {
       cancelAnimationFrame(raf)
@@ -350,7 +338,7 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
     if (!externalDragRef) return
     externalDragRef.current = {
       start: (clientY) => {
-        // The finger leads from the first frame; the open hold would pin the sheet at 0.
+        // Follow the finger at once; the hold would pin it at 0.
         setHoldExpired(true)
         externalDrag.start(clientY)
       },
@@ -362,8 +350,7 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
     if (externalDragRef) externalDragRef.current = null
   }, [externalDragRef])
 
-  // Where the twins sit inside the sheet; below peek the body is unmoved, so on screen
-  // they are at (vh - sheet height) + this, which the ghost tracks per frame in CSS.
+  // Where the twins sit in the sheet; the ghost follows them in CSS.
   useLayoutEffect(() => {
     const sheet = sheetRef.current
     const body = bodyRef.current
@@ -379,7 +366,7 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
         layers.style.setProperty(`--twin-${key}-w`, `${twin.offsetWidth}px`)
         layers.style.setProperty(`--twin-${key}-h`, `${twin.offsetHeight}px`)
       }
-      // The box's colours come from its surroundings (tinted sheets remap stone/slate), which the ghost is outside of.
+      // Copy the box's colours; the ghost is outside the tinted sheet.
       const card = body.querySelector<HTMLElement>('[data-open-twin="card"]')
       if (card) {
         const style = getComputedStyle(card)
@@ -413,7 +400,7 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
     if (dockSlotRef.current) mutations.observe(dockSlotRef.current, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-otw-open', 'data-saved'] })
     const resize = new ResizeObserver(schedule)
     resize.observe(sheet)
-    // A pin toggle moves the row's pin out over 300ms (connected group); the targets settle when it ends.
+    /** Measure again once the pin has moved. */
     const settled = (event: TransitionEvent) => {
       if (event.propertyName.startsWith('margin')) schedule()
     }
@@ -485,10 +472,10 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
           )}
           style={{
             ...(floatingHeader ? { '--jump-bar-bg': 'color-mix(in srgb, var(--color-ground) 55%, transparent)' } : {}),
-            // Always full height and translated, so dragging never relayouts the body.
+            // Full height, moved by translate, so a drag never relays out.
             height: fullPx,
             willChange: 'transform',
-            // Native pan-y would steal the pointer stream mid-drag.
+            // Native pan-y would take the pointer.
             touchAction: 'none'
           }}
           {...sheetHandlers}
@@ -546,11 +533,10 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
             onScroll={pageMode ? handlePageScroll : undefined}
             className="flex-1 overflow-y-auto overscroll-contain"
             style={{
-            // Otherwise native scrolling double-counts our manual scroll.
+            // Or native scrolling counts twice.
               touchAction: 'none',
-              // Rises over the drag strip as the sheet fills; reaches as far past
-              // the foot so at full it still ends at the screen's bottom edge.
-              ...(floatingHeader ? { translate: `0 calc(var(--sheet-progress, 0) * -${SHEET_FADE_PX}px)`, marginBottom: -SHEET_FADE_PX } : {})
+              // Rises over the drag strip, and still ends at the screen's bottom.
+              ...(floatingHeader ? { translate: `0 calc(var(--sheet-progress, 0) * -${SHEET_FADE_PX}px)`, willChange: 'translate', marginBottom: -SHEET_FADE_PX } : {})
             }}
           >
             {pageMode
@@ -558,8 +544,10 @@ export default function BottomSheet({ open, onClose, onDismissStart, ariaLabel, 
                   <div
                     ref={pageShiftRef}
                     style={{
-                      // Translated, not collapsed, so the rise never reflows: at peek the title sits above the body's top.
+                      // Translate, never collapse, so nothing reflows.
                       'translate': '0 calc((var(--sheet-progress, 0) - 1) * var(--page-title-h, 0px))',
+                      // Its own layer, or every frame repaints the body.
+                      'willChange': 'translate',
                       '--station-sticky-top': `${PAGE_BAR_PX}px`
                     } as React.CSSProperties}
                   >

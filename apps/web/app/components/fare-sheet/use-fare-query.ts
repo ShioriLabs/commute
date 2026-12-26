@@ -5,6 +5,7 @@ import useSWR from 'swr'
 import { fetcher } from 'utils/fetcher'
 import { useSearchables } from '~/hooks/use-searchables'
 import {
+  LEAVE_NOW,
   DEFAULT_FARE_CRITERIA,
   criteriaToPersist,
   readFareCriteria,
@@ -12,94 +13,67 @@ import {
   type FareCriteria
 } from 'utils/fare-criteria'
 import { FARE_SWR_CONFIG, tripApiUrl } from 'utils/fare-api'
-import { isStaleDeparture, msUntilDepartureStale } from 'utils/departure-time'
+import { isStaleDeparture, msUntilDepartureStale, stepOf } from 'utils/departure-time'
 import { recordRecentRoute } from 'utils/recents'
 import { resolveStationId, toPickableStations, type PickableStation } from './pickable-station'
 import { FARE_PAGE_TITLE } from '~/lib/page-titles'
 
-/** Leading words of the tab title on the surfaces that own one. */
+/** The tab title's first words. */
 const DOCUMENT_TITLE_PREFIX = 'Cek Tarif'
 
-// /fare's title before a pair is picked. Lives in page-titles.ts, shared with
-// the middleware, because Google indexes the rendered title.
+// The title without a pair. Shared with the middleware in page-titles.ts.
 export { FARE_PAGE_TITLE }
 
 export interface FareQueryOptions {
-  // Station ids to preselect, from a `/fare?from=&to=` deep link. Applied once,
-  // the first time at least one side resolves — see deepLinkApplied. The search
-  // sheet passes nothing: coupling it to the router's search params would let
-  // unrelated param changes stomp the user's selection.
+  /** Ids from a `/fare?from=&to=` link, applied once. */
   initialPair?: { fromId: string | null, toId: string | null }
-  /*
-   * Externally-owned pair. The hook stops holding the pair itself: origin and
-   * destination resolve from these ids, and a pick or swap reports through
-   * onStateChange instead of setting local state.
-   *
-   * The map needs this because the pair has three writers there — the picker, a
-   * station tap on the canvas, and the chip's clear — and its copy must outlive
-   * the fare sheet, which unmounts on close.
-   *
-   * Mutually exclusive with initialPair: a controlled pair is never a one-shot
-   * seed, so the deep-link latch is skipped entirely.
+  /**
+   * A pair owned by the caller, as on the map. Picks report through onStateChange. Never use with
+   * initialPair.
    */
   controlledPair?: { fromId: string | null, toId: string | null }
-  // Called whenever the pair or criteria change, so the caller can mirror both
-  // into the URL. Only /fare does this. One callback rather than two because
-  // they share a query string: writing either separately clobbers the other.
+  /** Called on any change. One callback, since pair and criteria share a URL. */
   onStateChange?: (fromId: string | null, toId: string | null, criteria: FareCriteria) => void
-  // Criteria named by the incoming URL, which beat stored preferences for this
-  // visit. Applied once, like initialPair.
+  /** Criteria from the URL, applied once. They beat stored ones for this visit. */
   initialCriteria?: Partial<FareCriteria>
-  // Whether to drive document.title from the selection. On for the standalone
-  // routes, where the title is the page's; off in the search sheet, which owns
-  // its own title.
+  /** Set document.title. Off in the search sheet. */
   syncDocumentTitle?: boolean
 }
 
 export interface FareQuery {
   origin: PickableStation | null
   destination: PickableStation | null
-  /*
-   * The pair the fare is actually fetched for, as raw station ids.
-   *
-   * Not the same thing as `origin`/`destination` being set: those are resolved
-   * against the search index for display, and the index legitimately omits some
-   * stops (TJ topology-only halte). So an id can price correctly while its field
-   * still reads "Pilih stasiun" — gate anything about the *fare* on these, and
-   * only anything about the station's name on the resolved objects.
+  /**
+   * The ids the fare is fetched for. Some stops are missing from the index, so check these for
+   * anything about the fare.
    */
   pairFromId: string | null
   pairToId: string | null
   pickerTarget: 'origin' | 'destination'
   pickerOpen: boolean
   openPickerFor: (target: 'origin' | 'destination') => void
-  // Set the target without raising the dialog — see the implementation.
+  /** Set the target without opening the dialog. */
   aimPickerAt: (target: 'origin' | 'destination') => void
   closePicker: () => void
-  /*
-   * Fill an end. `target` beats `pickerTarget` when given: the search page
-   * picks and aims in one handler ("Dari Sini"), and aiming first would leave
-   * this reading the target from before that render.
-   */
+  /** Fill an end. Pass `target` when aiming in the same handler; `pickerTarget` is stale then. */
   handleSelect: (station: PickableStation, target?: 'origin' | 'destination') => void
   handleSwap: () => void
-  // Empty both ends, for a surface that backs out of route picking.
+  /** Empty both ends. */
   resetPair: () => void
-  // Fill both ends in one go, for a recent route tapped back into the selector.
-  // Two handleSelect calls in one tick would each read the pair from before.
+  /** Fill both ends at once. Two handleSelect calls would each read the old pair. */
   setPair: (origin: PickableStation, destination: PickableStation) => void
   pickableStations: PickableStation[]
   criteria: FareCriteria
   setCriteria: (criteria: FareCriteria) => void
   fare: StandardResponse<OtwResult> | undefined
+  /** Unset while a retry loads. */
   error: unknown
   isLoading: boolean
+  /** Ask again after an error. */
+  retry: () => void
 }
 
-// The fare query state machine, shared by the /fare route and the search sheet's
-// route mode. Owns the station pair, the picker, and the fare fetch; renders
-// nothing. Both call sites go through the same useSWR key, so SWR dedupes across
-// them.
+/** The fare query's state: the pair, the picker and the fetch. Renders nothing. */
 export function useFareQuery({
   initialPair,
   controlledPair,
@@ -108,78 +82,45 @@ export function useFareQuery({
   syncDocumentTitle = false
 }: FareQueryOptions = {}): FareQuery {
   const controlled = controlledPair !== undefined
-  // The prebuilt search index, shared with the search sheet through the same
-  // SWR key, so opening both surfaces costs one fetch. It carries everything
-  // the picker needs — see pickable-station.ts.
+  // Shared with the search sheet, so it is fetched once.
   const { searchables } = useSearchables()
-  // Only used when uncontrolled; a controlled caller owns the pair and these
-  // stay null. Resolution of the controlled ids happens below, once the station
-  // index has been built.
+  // Stay null when the caller controls the pair.
   const [originState, setOriginState] = useState<PickableStation | null>(null)
   const [destinationState, setDestinationState] = useState<PickableStation | null>(null)
-  // Which field is being picked never resets on close, so the picker title
-  // stays correct while the dialog animates out.
+  // Never reset on close, or the title changes mid-animation.
   const [pickerTarget, setPickerTarget] = useState<'origin' | 'destination'>('origin')
   const [pickerOpen, setPickerOpen] = useState(false)
 
-  /*
-   * Criteria start at the defaults and are replaced by stored preferences after
-   * mount — never read storage in a useState initializer: first paint must not
-   * depend on it.
-   *
-   * `criteriaReady` gates the fare fetch. Without it a deep-linked pair resolves
-   * against the default criteria, fires a request, and then fires a second one
-   * the moment the stored criteria land — showing the rider a price under a
-   * payment method they did not choose, however briefly.
-   */
+  // Read storage after mount, never in the initializer. `criteriaReady` holds the fetch, or a wrong
+  // price shows first.
   const [criteria, setCriteriaState] = useState<FareCriteria>(DEFAULT_FARE_CRITERIA)
   const [criteriaReady, setCriteriaReady] = useState(false)
   const criteriaFromUrl = useRef(initialCriteria)
 
   useEffect(() => {
-    // The URL wins over storage for this visit: following a shared fare link
-    // must show the sender's number, and an ?operator= entry point must open
-    // already scoped. Deliberately not written back — reading someone else's
-    // link should not silently change your own default. setCriteria enforces
-    // the other half of that, via criteriaToPersist.
+    // The URL wins for this visit, and is never stored.
     setCriteriaState({ ...readFareCriteria(), ...criteriaFromUrl.current })
     setCriteriaReady(true)
   }, [])
 
-  /*
-   * Keep the handlers below memoized. FarePanel stays mounted, just hidden,
-   * behind the search sheet's mode toggle, so plain declarations hand it a new
-   * prop surface on every keystroke typed in STATION mode and re-render a panel
-   * nobody is looking at.
-   */
+  /** Keep these memoized; the panel stays mounted while hidden. */
   const openPickerFor = useCallback((target: 'origin' | 'destination') => {
     setPickerTarget(target)
     setPickerOpen(true)
   }, [])
-  /*
-   * Aim the picker without opening the dialog.
-   *
-   * The map's desktop rail searches inline, so it needs the target — which is
-   * what handleSelect reads to decide which end a station fills — without the
-   * full-screen sheet that openPickerFor also raises. Opening that over a rail
-   * on a desktop map would cover the map the rider is picking from.
-   */
+  /** Aim without the dialog, for the map's inline search. */
   const aimPickerAt = useCallback((target: 'origin' | 'destination') => {
     setPickerTarget(target)
   }, [])
   const closePicker = useCallback(() => setPickerOpen(false), [])
 
-  // No filtering needed: the index is already Jabodetabek-only and excludes the
-  // topology-only stops (TJ feeder/non-BRT) that would balloon the picker to
-  // ~2,300 rows.
+  /** The index already leaves out unsearchable stops. */
   const allPickableStations = useMemo(
     () => toPickableStations(searchables),
     [searchables]
   )
 
-  // The operator criterion narrows what the picker offers. Deep links resolve
-  // against the UNFILTERED list below, so a stored filter can never make a
-  // shared link fail to open.
+  /** Narrowed by operator. Links use the full list. */
   const pickableStations = useMemo(
     () => (criteria.operator
       ? allPickableStations.filter(station => station.operator === criteria.operator)
@@ -187,14 +128,9 @@ export function useFareQuery({
     [allPickableStations, criteria.operator]
   )
 
-  /*
-   * Controlled ids resolved into stations for display. Against the UNFILTERED
-   * list, like the deep-link latch: a stored operator filter must never make an
-   * already-chosen endpoint vanish from its own field.
-   *
-   * A null here is not necessarily an error — the id can be real while the
-   * search index is still loading, or while it legitimately does not carry that
-   * stop. The fare fetch keys on the raw ids below for exactly that reason.
+  /**
+   * From the full list, so a filter can't hide a chosen end. Null while loading, or for a stop the
+   * index lacks.
    */
   const controlledOrigin = useMemo(
     () => (controlledPair?.fromId ? resolveStationId(allPickableStations, controlledPair.fromId) : null),
@@ -207,60 +143,30 @@ export function useFareQuery({
   const origin = controlled ? controlledOrigin : originState
   const destination = controlled ? controlledDestination : destinationState
 
-  // Declared after the pair is derived, not up with the other memoized handlers:
-  // it reports the current pair alongside the new criteria, and under the
-  // controlled-pair model that pair only exists once the ids above resolve.
+  /** Declared here, since it reports the current pair. */
   const setCriteria = useCallback((next: FareCriteria) => {
     setCriteriaState(next)
-    // Persist what the rider chose, not what the URL handed them — otherwise
-    // the first criteria change on an ?operator= link would bake that scope
-    // into their own stored preference. criteriaFromUrl is a ref, so this stays
-    // out of the dep array and the callback keeps its stable identity.
+    // Store what the rider chose, never what the URL set.
     writeFareCriteria(criteriaToPersist(next, criteriaFromUrl.current))
     onStateChange?.(origin?.id ?? null, destination?.id ?? null, next)
   }, [onStateChange, origin?.id, destination?.id])
 
-  /*
-   * A picked departure follows the clock once it has passed.
-   *
-   * parseFareCriteria already drops a stale instant on the way IN, so a stored
-   * 08.40 never comes back tomorrow. What it cannot cover is the page staying
-   * open across the boundary: pick 19.40, leave the tab, and at 20.00 the chip
-   * still reads 19.40 while the request underneath prices a departure nobody
-   * can board. This is the same rule applied to a session that outlives its own
-   * choice.
-   *
-   * Timed to the end of the current slot rather than polled by the minute. The
-   * slot is the grid the cache can distinguish (see DEPARTURE_SLOT_MINUTES), so
-   * a departure is genuinely valid until its slot ends and a finer tick would
-   * spend wakeups to learn nothing. Re-arms whenever fareTime changes, which
-   * includes its own reset to `'now'`.
-   *
-   * Through setCriteria, not setCriteriaState: that persists the correction and
-   * fires onStateChange, so /fare's URL drops its own stale `?at=` instead of
-   * leaving a shareable link to a train that has gone.
-   *
-   * visibilitychange as well as the timer, because a backgrounded tab's timers
-   * are throttled and "switch away, come back later" is the common shape of
-   * this. Both paths re-check rather than assume — a timer that fired early
-   * must not reset a departure that is still good.
-   */
-  const fareTime = criteria.fareTime
+  // Reset a chosen time once its slot has passed, on a timer and on return to the tab. Go through
+  // setCriteria, so storage and the URL follow.
+  const { fareTime, timeMode } = criteria
   useEffect(() => {
     if (fareTime === 'now') return
 
     const refresh = () => {
-      if (!isStaleDeparture(fareTime)) return false
-      setCriteria({ ...criteria, fareTime: 'now' })
+      if (!isStaleDeparture(fareTime, new Date(), stepOf(timeMode))) return false
+      setCriteria({ ...criteria, ...LEAVE_NOW })
       return true
     }
-    // Already overtaken by the time this mounted — a tab restored from the
-    // background, or criteria that arrived from a URL mid-slot.
+    // Already past on mount.
     if (refresh()) return
 
-    // The boundary arithmetic lives in departure-time.ts, where it is tested
-    // against a fixed clock rather than only through this effect.
-    const dueIn = msUntilDepartureStale(fareTime)
+    // Tested in departure-time.ts.
+    const dueIn = msUntilDepartureStale(fareTime, new Date(), stepOf(timeMode))
     if (dueIn === null) return
     const timer = window.setTimeout(refresh, dueIn)
 
@@ -273,25 +179,20 @@ export function useFareQuery({
       window.clearTimeout(timer)
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [fareTime, criteria, setCriteria])
+  }, [fareTime, timeMode, criteria, setCriteria])
 
-  // Deep link applies once, not on every change of the incoming pair.
-  // onPairChange rewrites the query string as the user picks stations, which
-  // feeds back into initialPair on the /fare route — without the latch a pick
-  // would be immediately overwritten by the params it had just written.
+  // Once only, or a pick is overwritten by the URL it just wrote.
   const deepLinkApplied = useRef(false)
   const fromId = initialPair?.fromId ?? null
   const toId = initialPair?.toId ?? null
 
   useEffect(() => {
-    // A controlled pair is the caller's live state, not a seed to apply once.
+    // The caller's live state, not a seed.
     if (controlled) return
     if (deepLinkApplied.current) return
     if ((!fromId && !toId) || allPickableStations.length === 0) return
 
-    // Apply whichever side resolves: a to-only link fills the destination and
-    // leaves the origin to the picker, and a full link with one bogus id still
-    // applies the valid half rather than nothing.
+    // Apply whichever side is valid.
     const fromStation = fromId ? resolveStationId(allPickableStations, fromId) : null
     const toStation = toId ? resolveStationId(allPickableStations, toId) : null
     if (!fromStation && !toStation) return
@@ -301,7 +202,7 @@ export function useFareQuery({
     if (toStation) setDestinationState(toStation)
   }, [allPickableStations, fromId, toId, controlled])
 
-  // "Cek Tarif Bekasi ke Blok A - Commute". /fare is the only titled surface.
+  // "Cek Tarif Bekasi ke Blok A - Commute".
   useEffect(() => {
     if (!syncDocumentTitle) return
     if (origin && destination) {
@@ -311,23 +212,15 @@ export function useFareQuery({
     }
   }, [origin, destination, syncDocumentTitle])
 
-  /*
-   * Built through the shared helpers so this key is byte-identical to the map's
-   * — the two surfaces must share one SWR entry, or the chip and the sheet can
-   * show different prices for one route.
-   *
-   * Keyed on the controlled ids rather than the resolved stations: those ids can
-   * arrive before the search index does (a /map?from=&to= deep link), and the
-   * price must not wait on the picker's data.
-   */
+  // Use the shared helpers, so the map gets the same SWR entry. Key on ids, which can arrive before
+  // the index.
   const keyFromId = controlled ? controlledPair?.fromId ?? null : origin?.id ?? null
   const keyToId = controlled ? controlledPair?.toId ?? null : destination?.id ?? null
   const fareUrl = criteriaReady ? tripApiUrl(keyFromId, keyToId, criteria) : null
-  const { data: fare, error, isLoading }
+  const { data: fare, error, isLoading, mutate }
     = useSWR<StandardResponse<OtwResult>>(fareUrl, fetcher, FARE_SWR_CONFIG)
 
-  // A pair becomes a recent once it has actually answered, not on every pick:
-  // a half-made selection or a failed lookup is not a trip worth offering back.
+  // Remember a pair once it has an answer.
   const answered = fare?.data !== undefined
   useEffect(() => {
     if (answered && keyFromId && keyToId && keyFromId !== keyToId) {
@@ -335,13 +228,7 @@ export function useFareQuery({
     }
   }, [answered, keyFromId, keyToId])
 
-  /*
-   * The one place the pair moves. Uncontrolled keeps the both-ends guard it has
-   * always had: /fare's writeUrl is the consumer, and a half pair there is a
-   * deep-link state rather than a pick. Controlled always reports, because the
-   * caller IS the store — a half pair has to reach it or a single-ended pin
-   * would never draw.
-   */
+  /** The only place the pair moves. A controlled caller always hears of it, half pairs too. */
   const commitPair = useCallback((
     nextOrigin: PickableStation | null,
     nextDestination: PickableStation | null
@@ -366,7 +253,7 @@ export function useFareQuery({
     let newDestination = destination
 
     if ((target ?? pickerTarget) === 'origin') {
-      // Picking the other end's station swaps instead of dead-ending on SAME_STATION.
+      // Picking the other end's station swaps them.
       if (station.id === destination?.id) newDestination = origin
       newOrigin = station
     } else {
@@ -377,11 +264,7 @@ export function useFareQuery({
     commitPair(newOrigin, newDestination)
   }, [origin, destination, pickerTarget, commitPair])
 
-  /*
-   * Not through commitPair: its both-ends guard would swallow an uncontrolled
-   * reset, and a cleared pair is not a pick worth reporting to /fare's URL.
-   * Controlled callers own the pair, so they still hear about it.
-   */
+  /** Not through commitPair, which ignores half pairs. */
   const resetPair = useCallback(() => {
     if (controlled) {
       onStateChange?.(null, null, criteria)
@@ -409,7 +292,9 @@ export function useFareQuery({
     criteria,
     setCriteria,
     fare,
-    error,
-    isLoading
+    // SWR keeps the old error until the retry answers.
+    error: isLoading ? undefined : error,
+    isLoading,
+    retry: () => { void mutate() }
   }
 }

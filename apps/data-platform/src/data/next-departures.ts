@@ -1,15 +1,10 @@
-// Computes the next N upcoming departures from a full daily grouped timetable,
-// relative to the current Asia/Jakarta time. Works entirely in minutes-since-
-// midnight (the compact wire format), which sidesteps the device-timezone and
-// cross-midnight Date juggling in apps/web/utils/schedules.ts.
+/** The next departures from a full day's timetable, in Jakarta minutes since midnight. */
 import { jakartaMinutesSinceMidnight } from './time-jakarta'
 import type { CompactLineGroupedTimetable } from './schedules-types'
 import { lineCodeOf, type LineDictionary } from './network-types'
 
 const MINUTES_PER_DAY = 24 * 60
-// Departures within this window render as a relative countdown ("Sekarang" /
-// "<n> mnt"); further out they show absolute HH:MM. Mirrors the web app's
-// RELATIVE_DEPARTURE_WINDOW_MINUTES.
+/** Show a countdown inside this window, the time beyond it. Matches the web app. */
 const RELATIVE_WINDOW_MIN = 15
 
 export interface DepartureRow {
@@ -19,11 +14,11 @@ export interface DepartureRow {
   boundFor: string
   via: string | null
   platformCode: string | null
-  /** Minutes from now until departure (0..MINUTES_PER_DAY), for sorting. */
+  /** Minutes until departure, for sorting. */
   minutesUntil: number
-  /** Absolute departure time, "HH:MM" in Jakarta wall-clock. */
+  /** "HH:MM", Jakarta time. */
   time: string
-  /** Relative label when within the window, else null (show `time`). */
+  /** Countdown label, or null to show `time`. */
   relative: string | null
 }
 
@@ -41,17 +36,12 @@ function relativeLabel(minutesUntil: number): string | null {
   return minutesUntil <= 1 ? 'Sekarang' : `${minutesUntil} mnt`
 }
 
-// Forward distance in minutes from `now` to a scheduled minute-of-day, wrapping
-// past midnight so late-night viewers still see tomorrow's first trains.
+/** Minutes ahead, wrapping past midnight. */
 function forwardDelta(nowMin: number, schedMin: number): number {
   return ((schedMin - nowMin) % MINUTES_PER_DAY + MINUTES_PER_DAY) % MINUTES_PER_DAY
 }
 
-/*
- * `lines` resolves the timetable's operator-qualified line keys (`KCI:B`) to a
- * name and colour. Passed in rather than fetched here so this stays pure — see
- * buildLineDictionary in network-types.
- */
+/** `lines` resolves keys to names and colours. See buildLineDictionary. */
 export function nextDepartures(
   timetable: CompactLineGroupedTimetable,
   count: number,

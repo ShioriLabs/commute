@@ -1,7 +1,4 @@
-/*
- * The pages, panes and sheets the browser checks open (a11y-audit.ts,
- * theme-regression.ts), and how to bring each one up. Needs the dev servers running.
- */
+/** The pages, panes and sheets the browser checks open, and how. Needs the dev servers running. */
 import type { Browser, BrowserContext, Page } from 'playwright'
 
 export type Viewport = 'phone' | 'desktop'
@@ -9,9 +6,9 @@ export interface Scenario {
   name: string
   viewports: Viewport[]
   path: string
-  // Brings the page into the state to audit; throws when it can't.
+  /** Get the page ready. Throw when it can't. */
   open?: (page: Page, context: BrowserContext) => Promise<void>
-  // Also audits this subtree alone, so a sheet's findings aren't buried in the page's.
+  /** Also check this part alone. */
   scope?: string | Partial<Record<Viewport, string>>
 }
 
@@ -24,7 +21,7 @@ function departureToday(hour: number, now: Date): string {
 
 async function tapMap(page: Page, viewport: Viewport) {
   await page.waitForTimeout(2500)
-  // The map opens centred on the Manggarai pill.
+  // The map opens on Manggarai.
   const size = page.viewportSize()!
   if (viewport === 'phone') await page.touchscreen.tap(195, 422)
   else await page.mouse.click(size.width / 2, size.height / 2)
@@ -46,7 +43,7 @@ async function dragSheetFull(page: Page, context: BrowserContext) {
   }
   await touch('touchEnd')
   await page.waitForTimeout(1500)
-  // The drag past full scrolls the page by whatever momentum was left.
+  // Undo what the drag scrolled.
   await page.evaluate(() => {
     for (const scroller of document.querySelectorAll('[role=dialog] .overflow-y-auto')) scroller.scrollTop = 0
   })
@@ -75,7 +72,7 @@ const settingsPages = [
   'legal/oss-attributions', 'legal/creative-assets-attributions', 'legal/data-attributions', 'about', 'support',
   'android-prereg'
 ]
-// Home's right column while a pane page shows in it (the feed beside it is hidden).
+/** Home's right column with a page in it. */
 const DESKTOP_PANE = 'main > div > div.flex-1:not(.hidden)'
 const BOTH: Viewport[] = ['phone', 'desktop']
 
@@ -127,7 +124,7 @@ export const SCENARIOS: Scenario[] = [
       const chip = page.locator('.touch-none', { has: page.locator('[aria-label="Hapus rute dari peta"]') }).first()
       const box = await chip.boundingBox()
       if (!box) throw new Error('no fare chip to open')
-      // Right of centre: the chip's left holds the remove button.
+      // The remove button is on the left.
       await page.mouse.click(box.x + box.width * 0.7, box.y + box.height / 2)
       await page.waitForTimeout(1800)
     },
@@ -165,7 +162,7 @@ const SAVED = ['KCI-MRI', 'MRTJ-DKA', { type: 'ROUTE', from: 'KCI-MRI', to: 'KCI
 const viewports = new WeakMap<Page, Viewport>()
 const viewportOf = (page: Page) => viewports.get(page) ?? 'phone'
 
-// `now` is the page's idea of today, for a caller that freezes its clock.
+/** For callers that freeze the clock. */
 export async function newContext(browser: Browser, viewport: Viewport, scenario: Scenario, now = new Date(), theme = 'light'): Promise<BrowserContext> {
   const empty = scenario.name === 'home-empty'
   const context = viewport === 'phone'
@@ -179,15 +176,9 @@ export async function newContext(browser: Browser, viewport: Viewport, scenario:
   return context
 }
 
-/*
- * Waits out sheet and morph motion before anything is measured: no finite
- * animation or transition still running, and every dialog, tab and pane holding
- * still for three frames. Sampling a sheet mid-fade reads text blended with the
- * scrim, which APCA then reports as a failure the settled page doesn't have.
- * Looping animations (pulses, skeletons) never end, so they don't count.
- */
+/** Wait until nothing moves, or text is read half faded. Looping animations don't count. */
 async function settle(page: Page, timeoutMs = 8000) {
-  // Source text, like APCA_COLLECT: tsx's name helpers don't exist in the page.
+  // As text; tsx's helpers don't exist in the page.
   await page.evaluate(`(async (limit) => {
     const started = performance.now()
     const frame = () => new Promise(resolve => requestAnimationFrame(() => resolve()))
@@ -213,7 +204,7 @@ async function settle(page: Page, timeoutMs = 8000) {
   })(${timeoutMs})`)
 }
 
-/** Opens the scenario on a fresh page and waits until it holds still. Throws when it can't be reached. */
+/** Open on a fresh page and wait until it is still. Throws when it can't. */
 export async function openScenario(context: BrowserContext, page: Page, scenario: Scenario, viewport: Viewport, base: string) {
   viewports.set(page, viewport)
   await page.goto(`${base}${scenario.path}`, { waitUntil: 'networkidle', timeout: 30000 })

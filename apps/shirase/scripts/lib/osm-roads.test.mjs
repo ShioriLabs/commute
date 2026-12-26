@@ -23,8 +23,7 @@ describe('openOsmRoads', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'osm-roads-'))
   afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
-  // One primary road straight across the edge between tiles (x, y) and (x + 1, y),
-  // two ways joined: 2 lanes, then 3.
+  // A road across a tile edge: 2 lanes, then 3.
   const [fx, fy] = project(106.83, -6.22, 15)
   const [x, y] = [Math.floor(fx), Math.floor(fy)]
   const at = tx => unproject(tx, y + 0.5, 15)
@@ -42,12 +41,12 @@ describe('openOsmRoads', () => {
     const left = roads.tile(x, y, 4096, 64).features[0].lines[0]
     const right = roads.tile(x + 1, y, 4096, 64).features[0].lines[0]
     roads.close()
-    // Left tile's last point (64 past its edge) is right tile's x = 64 - 4096... in world terms the same:
+    /** The same point seen from both tiles. */
     const world = (tx, [px, py]) => [tx + px / 4096, y + py / 4096]
     const [lx, ly] = world(x, left.at(-1))
     const [rx, ry] = world(x + 1, right[0])
     expect(Math.abs(ly - ry) * 4096).toBeLessThan(1e-6)
-    // Both clips stop exactly 64 units past their own tile edge.
+    // Both stop 64 units past their edge.
     expect((lx - (x + 1)) * 4096).toBeCloseTo(64, 6)
     expect((rx - (x + 1)) * 4096).toBeCloseTo(-64, 6)
   })
@@ -58,7 +57,7 @@ describe('openOsmRoads', () => {
     const runs = tile.lanesFor(tile.features[0].lines[0])
     roads.close()
     expect(runs.map(r => r.lanes)).toEqual([2, 3])
-    // The change sits at the joint, 0.2 of a tile into the right tile.
+    // The change is at the joint.
     expect(runs[0].to - 64).toBeCloseTo(0.2 * 4096, 0)
   })
 })

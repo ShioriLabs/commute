@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import busMapJson from '../data/bus-map.json'
 import { decodePolyline, linesByHalte, type BusMap } from './bus-map'
 
-// JSON imports type tuples as arrays, so the cast goes through unknown.
+/** JSON gives arrays, not tuples. */
 const busMap = busMapJson as unknown as BusMap
 
 describe('decodePolyline', () => {
@@ -41,11 +41,7 @@ describe('linesByHalte', () => {
   })
 })
 
-/*
- * The committed data, checked for the invariants the map will lean on. A
- * failure here means the generator or the feed changed shape, not that the map
- * is wrong, so fix generateBusMap.ts and regenerate.
- */
+// When this fails, fix generateBusMap.ts and run it again.
 describe('bus-map.json', () => {
   it('has the integrasi lines alongside the BRT', () => {
     expect(busMap.lines.some(l => l.kind === 'BRT')).toBe(true)
@@ -60,7 +56,7 @@ describe('bus-map.json', () => {
     }
   })
 
-  // West to Merak: the KCI rail dots include the Rangkasbitung-Merak line.
+  // West to Merak, for the Rangkasbitung line.
   it('keeps every coordinate inside Jabodetabek and Banten', () => {
     const inside = ([lng, lat]: [number, number]) => lng > 105.9 && lng < 107.3 && lat > -6.8 && lat < -5.85
     for (const line of busMap.lines) {

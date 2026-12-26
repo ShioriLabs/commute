@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { TOPOLOGY } from 'db/data/topology'
 import { computeHeadsignCode } from 'utils/headsign'
 
-// Real TOPOLOGY pins the tests to the actual network (see directions.test.ts).
+// Use the real TOPOLOGY.
 describe('computeHeadsignCode', () => {
   it('resolves both directions on a linear line (MRT)', () => {
     expect(computeHeadsignCode('MRTJ', 'M', ['BLA', 'BLM', 'SSM'])).toEqual({ code: 'BHI', viaCode: null })
@@ -33,17 +34,14 @@ describe('computeHeadsignCode', () => {
   })
 
   it('stops loop walks at the mid-loop service termini (Angke/Kampung Bandan)', () => {
-    // Westbound through Manggarai is bound for Angke — must not leak
-    // "Cikarang" by circling the loop and exiting the mouth.
+    // Must not circle the loop and say "Cikarang".
     expect(computeHeadsignCode('KCI', 'C', ['MRI', 'SUD'])).toEqual({ code: 'AK', viaCode: null })
-    // Pasar Senen side terminates at Kampung Bandan.
+    // The Pasar Senen side ends at Kampung Bandan.
     expect(computeHeadsignCode('KCI', 'C', ['GST', 'PSE'])).toEqual({ code: 'KPB', viaCode: null })
   })
 
   it('resolves a leg that runs through a one-way stop without calling', () => {
-    // Southbound trains pass Pasar Senen (served northbound only), so the leg
-    // reaches Gang Sentiong straight from Kemayoran. PSE must not read as a
-    // second way forward from GST.
+    // PSE is passed southbound, so it must not look like a fork at GST.
     expect(computeHeadsignCode('KCI', 'C', ['KMO', 'GST'])).toEqual({ code: 'CKR', viaCode: null })
     expect(computeHeadsignCode('KCI', 'C', ['KPB', 'RJW', 'KMO', 'GST'])).toEqual({ code: 'CKR', viaCode: null })
   })
@@ -53,12 +51,34 @@ describe('computeHeadsignCode', () => {
   })
 
   it('adds the loop side as via when boarding outside the loop', () => {
-    // From the stick both sides depart the same way at Jatinegara; the rider
-    // must board the right train.
+    // Both sides leave Jatinegara the same way.
     expect(computeHeadsignCode('KCI', 'C', ['CUK', 'KLDB', 'BUA', 'KLD', 'JNG', 'POK', 'KMT', 'GST', 'PSE']))
       .toEqual({ code: 'KPB', viaCode: 'PSE' })
     expect(computeHeadsignCode('KCI', 'C', ['CUK', 'KLDB', 'BUA', 'KLD', 'JNG', 'MTR', 'MRI', 'SUD']))
       .toEqual({ code: 'AK', viaCode: 'MRI' })
+  })
+
+  // These lines call at different stops each way, which the graph sees as a fork.
+  it('reads the terminus of a corridor from the stop list for that direction', () => {
+    const terminus = (line: string, codes: string[]) => computeHeadsignCode('TJ', line, codes)
+    // Kuningan Madya to Karet Kuningan.
+    expect(terminus('L13E', ['H00114P', 'H00098P'])).toEqual({ code: 'H00190P', viaCode: null })
+    expect(terminus('L13E', ['H00098P', 'H00114P'])).toEqual({ code: 'H00118P', viaCode: null })
+  })
+
+  it('signs 13 for CBD Ciledug, not the turnaround past it', () => {
+    // Tegal Mampang to Rawa Barat.
+    expect(computeHeadsignCode('TJ', '13', ['H00246P', 'H00192P'])?.code).toBe('H00031P')
+  })
+
+  it('gives every ride on a corridor with two stop lists a direction', () => {
+    const missing = TOPOLOGY.filter(line => line.pathReverse).flatMap(line => [line.path, line.pathReverse!].flatMap((list) => {
+      const codes = list.map(stop => stop.station)
+      return codes.flatMap((from, i) => codes.slice(i + 1)
+        .filter((_, k) => computeHeadsignCode(line.operator, line.lineCode, codes.slice(i, i + k + 2)) === null)
+        .map(to => `${line.lineCode} ${from}>${to}`))
+    }))
+    expect(missing).toEqual([])
   })
 
   it('returns null for lines without topology', () => {

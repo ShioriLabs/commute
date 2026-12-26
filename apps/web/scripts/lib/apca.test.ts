@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { apcaContrast, requiredLc } from './apca'
 
 describe('apcaContrast', () => {
-  // The APCA-W3 reference values.
+  // APCA-W3's own values.
   it.each([
     [[0x88, 0x88, 0x88], [0xff, 0xff, 0xff], 63.056469930209424],
     [[0xff, 0xff, 0xff], [0x88, 0x88, 0x88], -68.54146436644962],

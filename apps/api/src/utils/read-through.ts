@@ -1,15 +1,12 @@
 import type { Context } from 'hono'
 import type { Bindings } from 'app'
 import { KVRepository } from 'db/repositories/kv'
+import { cachedOrBuilt } from 'utils/cached-or-built'
 import { Ok } from 'utils/response'
 
-/*
- * KV read-through for a JSON endpoint: serve the cached value if there is one,
- * otherwise run `load` and cache what it returns off the request path.
- *
- * `load` may return a Response (a 404, say) to short-circuit; that is sent
- * as-is and never cached. `shouldCache` lets an empty result skip the write so
- * a transient miss isn't pinned for the TTL.
+/**
+ * Serve from KV, else run `load` and cache the result. When KV is slow, `load` starts early; see
+ * cachedOrBuilt. A Response is sent as is, uncached. `shouldCache` can skip an empty result.
  */
 export async function readThrough<T>(
   c: Context<{ Bindings: Bindings }>,
@@ -19,15 +16,28 @@ export async function readThrough<T>(
 ): Promise<Response> {
   const kv = new KVRepository(c.env.KV)
 
-  const cached = await kv.get(key)
-  if (cached) return c.json(Ok(cached), 200)
+  // Treat a failed lookup as a miss.
+  const lookup = kv.get(key).catch((error: unknown) => {
+    console.error(error)
+    return null
+  })
 
-  const loaded = await load()
-  if (loaded instanceof Response) return loaded
+  const answer = await cachedOrBuilt(lookup, load, work => c.executionCtx.waitUntil(work))
+  if ('cached' in answer) return c.json(Ok(answer.cached), 200)
+
+  const loaded = answer.built
+  if (loaded instanceof Response) {
+    // It may be an error, so let a slow hit replace it.
+    const cached = await lookup
+    return cached ? c.json(Ok(cached), 200) : loaded
+  }
 
   const value = loaded as Exclude<T, Response>
   if (shouldCache(value)) {
-    c.executionCtx.waitUntil(kv.set(key, value))
+    c.executionCtx.waitUntil(lookup.then(async (cached) => {
+      // Skip the write when a slow lookup turns out to be a hit.
+      if (!cached) await kv.set(key, value)
+    }))
   }
 
   return c.json(Ok(loaded), 200)

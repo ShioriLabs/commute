@@ -11,6 +11,7 @@ import BackTitlePage from '~/components/back-title-page'
 import { StationRoundels, useStationLines } from '~/components/station-roundels'
 import { splitSponsor } from 'utils/labels'
 import PageMain from '../../components/page-main'
+import { usePageClose } from '~/hooks/page-close'
 
 export function meta() {
   return [
@@ -22,7 +23,7 @@ interface ItemProps {
   id: string
   isSaved: boolean
   onSaveButtonClick: (id: string) => void
-  // Ends of the list disable the matching chevron rather than wrapping around.
+  /** The ends disable a chevron, never wrap. */
   isFirst: boolean
   isLast: boolean
   onMove: (id: string, offset: -1 | 1) => void
@@ -48,8 +49,7 @@ function RowSkeleton() {
   )
 }
 
-// One row: the text, then reorder chevrons and remove. A removed row turns into
-// an undo line until the page is left.
+/** The text, then move and remove. A removed row offers undo until the page is left. */
 function ItemRow({ label, removedLabel, id, isSaved, isFirst, isLast, onMove, onSaveButtonClick, children }: ItemProps & {
   label: string
   removedLabel: string
@@ -114,7 +114,7 @@ function SavedStationItem(props: ItemProps) {
   if (station.isLoading) return <RowSkeleton />
   if (station.error || !data) return null
 
-  // The sponsor stays with the name; the operator comes after.
+  // The sponsor stays with the name.
   const { name, sponsor } = splitSponsor(data.name)
   return (
     <ItemRow {...props} label={data.name} removedLabel={name}>
@@ -128,8 +128,7 @@ function SavedStationItem(props: ItemProps) {
   )
 }
 
-// Names come from the search index rather than two /stations fetches per row;
-// it is already cached for the search sheet.
+/** Names come from the search index, already cached. */
 function SavedRouteItem({ route, ...props }: ItemProps & { route: SavedRoute }) {
   const { searchables, isLoading } = useSearchables()
   const lookup = (stationId: string) => searchables.find(item => item.type === 'STATION' && item.data?.['station-id'] === stationId)
@@ -138,8 +137,7 @@ function SavedRouteItem({ route, ...props }: ItemProps & { route: SavedRoute }) 
 
   if (!from || !to) {
     if (isLoading) return <RowSkeleton />
-    // A pair whose station left the index (a retired stop) still has to be
-    // removable here, so it falls back to its ids instead of loading forever.
+    // Fall back to the ids, so a closed station can still be removed.
     const fallback = `${route.from} → ${route.to}`
     return (
       <ItemRow {...props} label={`rute ${fallback}`} removedLabel={fallback}>
@@ -168,6 +166,7 @@ function SavedRouteItem({ route, ...props }: ItemProps & { route: SavedRoute }) 
 }
 
 export default function SavedStationsSettingsPage() {
+  const handleBack = usePageClose('/settings')
   const [stations, setStations] = useState<SavedStationObject[]>([])
   const [isReady, setIsReady] = useState(false)
   const [isDirty, setIsDirty] = useState(false)
@@ -197,8 +196,7 @@ export default function SavedStationsSettingsPage() {
     setIsDirty(true)
   }
 
-  // Order is what the search sheet's pin pills follow, so a move is a change
-  // like any other and commits on leaving the page.
+  /** Saved on leaving, like any other change. */
   const handleMove = (id: string, offset: -1 | 1) => {
     setStations((prevStations) => {
       const from = prevStations.findIndex(station => station.id === id)
@@ -209,7 +207,7 @@ export default function SavedStationsSettingsPage() {
 
   return (
     <PageMain className="bg-ground w-full min-h-screen pb-8">
-      <BackTitlePage title="Disimpan" onBack={() => history.back()}>
+      <BackTitlePage title="Disimpan" onBack={handleBack}>
         <div className="max-w-3xl mx-auto">
           {!isReady
             ? (

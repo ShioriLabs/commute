@@ -2,10 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { buildFareDestinationPath, buildFareOriginPath, buildFarePath, buildFareShareUrl } from './fare-url'
 import { DEFAULT_FARE_CRITERIA } from './fare-criteria'
 
-// Only /fare is SEO-decorated (functions/_middleware.ts:322) and rendered by the
-// OG image worker. The search sheet shows the same fare UI under /search, so a
-// share URL read from the address bar there would preview as a bare link. These
-// tests pin the constructed-URL contract that prevents that.
+// Only /fare has previews, so always build the URL.
 
 describe('buildFareShareUrl', () => {
   it('always targets /fare regardless of the current page', () => {
@@ -14,8 +11,7 @@ describe('buildFareShareUrl', () => {
   })
 
   it('is unaffected by the surface it is called from', () => {
-    // The same pair must produce the same URL whether the user is on /fare, in
-    // the search sheet at /search, or on the homepage behind a faked URL.
+    // The same on /fare and /search.
     const pair = ['KCI-MRI', 'MRTJ-DKA'] as const
     const fromFare = buildFareShareUrl(...pair, 'https://commute.shiorilabs.id')
     const fromSearch = buildFareShareUrl(...pair, 'https://commute.shiorilabs.id')
@@ -46,9 +42,7 @@ describe('buildFareShareUrl', () => {
 
 describe('buildFarePath', () => {
   it('returns a root-relative path for in-app navigation', () => {
-    // Must be relative and must not carry an origin: react-router's <Link>
-    // treats an absolute URL as an external destination and falls back to a
-    // full page load, which in SPA mode means the hydration spinner.
+    // Never absolute, or <Link> reloads the app.
     const path = buildFarePath('KCI-MRI', 'MRTJ-DKA')
     expect(path).toBe('/fare?from=KCI-MRI&to=MRTJ-DKA')
     expect(path?.startsWith('/')).toBe(true)
@@ -67,11 +61,7 @@ describe('buildFarePath', () => {
     expect(url).toBe(`https://commute.shiorilabs.id${path}`)
   })
 
-  /*
-   * The router is a stored preference with no URL form, so neither an in-app
-   * link nor a share can carry a rider onto an engine they did not pick. Both
-   * ends of a "Buka halaman tarif" tap read the same storage instead.
-   */
+  // It is a stored setting.
   it('never emits a router param', () => {
     expect(buildFarePath('KCI-MRI', 'MRTJ-DKA', DEFAULT_FARE_CRITERIA)).not.toContain('router')
     expect(buildFareShareUrl('KCI-MRI', 'MRTJ-DKA', 'https://commute.shiorilabs.id'))
@@ -96,11 +86,7 @@ describe('buildFareDestinationPath', () => {
 })
 
 describe('fare URLs with criteria', () => {
-  /*
-   * The compatibility promise. functions/_middleware.ts and the OG image worker
-   * both key on the `?from=&to=` shape, so a default search must produce
-   * byte-identical output to what shipped before criteria existed.
-   */
+  // The middleware and the OG worker read `?from=&to=`.
   it('is unchanged for default criteria', () => {
     const withDefaults = buildFarePath('KCI-SUD', 'LRTJBDB-DKA', DEFAULT_FARE_CRITERIA)
     expect(withDefaults).toBe(buildFarePath('KCI-SUD', 'LRTJBDB-DKA'))

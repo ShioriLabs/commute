@@ -1,17 +1,19 @@
 name = "commute-og"
 main = "src/app.ts"
-# Dev ports are fixed per app; see docs/dev-ports.md before changing one.
+# Fixed; see docs/dev-ports.md.
 dev.port = 3001
 dev.inspector_port = 9231
 compatibility_date = "2025-10-18"
 compatibility_flags = ["nodejs_compat"]
 
-# See apps/api/wrangler.toml for the 0.8 rationale — same tradeoff here.
-[observability]
+# As in apps/api.
+# Never turn invocation logs on: they keep each visitor's IP next to what they opened.
+[observability.logs]
 enabled = true
-head_sampling_rate = 0.8
+head_sampling_rate = 0.5
+invocation_logs = false
 
-# Bundle .wasm imports (the resvg-wasm module) as WebAssembly.Module.
+# For resvg-wasm.
 [[rules]]
 type = "CompiledWasm"
 globs = ["**/*.wasm"]

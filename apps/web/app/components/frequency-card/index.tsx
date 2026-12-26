@@ -5,33 +5,16 @@ import { getForegroundColor, getTintFromColor } from 'utils/colors'
 import { lineStroke } from 'utils/oklch'
 import { codeOfLineKey, operatorOfLineKey, useLines } from '~/hooks/use-lines'
 
-/*
- * How often each corridor passes this halte.
- *
- * One list, not a card per corridor. LineCard earns its card because it wraps a
- * whole departure board — direction headers, platform badges, several rows of
- * times. A headway is a single short phrase, so the same treatment gave four
- * corridors four pieces of chrome around four lines of text.
- *
- * But the row still has to be a LINE first and a list item second. Every
- * line-bearing surface in this app is tinted from its own line colour —
- * LineCard, the search cards, the line strip all run through getTintFromColor —
- * because the colour is how a rider picks their corridor out before reading a
- * word of it. A flat grey list reads as generic UI; this tints per row instead
- * of per card, so four corridors stay four colours inside one panel.
- *
- * TransJakarta publishes no timetable, so this is the honest floor under one: a
- * frequency, never an arrival. The copy has to keep saying so.
- */
+// How often each corridor passes this halte, one tinted row each. A frequency, never an arrival;
+// the copy must say so.
 
-// "tiap" keeps it a frequency: a bare "~7 mnt" chip reads as the boards' arrival countdown.
-// The tilde: values are averages across a corridor's variants, clamped at a two-minute floor.
+/** "tiap" and "~" mark it as an average frequency, not a countdown. */
 export function formatHeadway(seconds: number): string {
   const minutes = Math.max(1, Math.round(seconds / 60))
   return `tiap ~${minutes} mnt`
 }
 
-// The corridor's whole window, so never a "last bus". Absent means unknown, never 24 jam.
+/** The corridor's hours, never a "last bus". Absent means unknown. */
 export function serviceHoursLabel(hours: HeadwayRow['serviceHours']): string | null {
   if (!hours) return null
   if ('allDay' in hours) return '24 jam'
@@ -39,7 +22,7 @@ export function serviceHoursLabel(hours: HeadwayRow['serviceHours']): string | n
   return `${dotted(hours.start)}–${dotted(hours.end)}`
 }
 
-// Only the exceptions get a label; Sunday-only stays distinct from "akhir pekan" (7T, 8A).
+/** Label exceptions only. Sunday-only is not "akhir pekan". */
 export function dayLabel(days: HeadwayRow['days']): string | null {
   if (!days || days.length === 3) return null
   const set = new Set(days)
@@ -74,12 +57,7 @@ function Frequency({ row, lineColor }: { row: HeadwayRow, lineColor: string }) {
   )
 }
 
-/*
- * One corridor: its name, and one row per direction when the API labels them
- * (also a single labelled row: a one-way stop must not read as both ways).
- * "Koridor N" for TJ, since the roundel already carries the code and the long
- * route name says less than the direction rows under it.
- */
+/** A corridor, with a row per labelled direction. A one-way stop gets its label too. */
 function CorridorRows({ rows }: { rows: readonly HeadwayRow[] }) {
   const { line: lookupLine } = useLines()
   const first = rows[0]!
@@ -119,14 +97,47 @@ function CorridorRows({ rows }: { rows: readonly HeadwayRow[] }) {
   )
 }
 
-interface Props {
-  rows: readonly HeadwayRow[]
+function CorridorBox({ groups }: { groups: readonly HeadwayRow[][] }) {
+  return (
+    <ul className="rounded-xl overflow-hidden shadow-lg">
+      {groups.map(group => <CorridorRows key={group[0]!.line} rows={group} />)}
+    </ul>
+  )
 }
 
-export default function FrequencyList({ rows }: Props) {
+interface Props {
+  rows: readonly HeadwayRow[]
+  /** Two boxes, once there are enough corridors. */
+  split?: boolean
+}
+
+/** Fewest corridors for two boxes. */
+const SPLIT_FROM = 4
+
+/** Cut in order, where both sides have about the same rows. */
+function columnsOf(groups: HeadwayRow[][]): HeadwayRow[][][] {
+  if (groups.length < SPLIT_FROM) return [groups]
+  /** One row each, plus one per direction. */
+  const heights = groups.map(group => (group.length > 1 || group[0]!.boundFor ? 1 + group.length : 1))
+  const total = heights.reduce((sum, height) => sum + height, 0)
+  let cut = 1
+  let left = 0
+  let closest = Infinity
+  heights.slice(0, -1).forEach((height, index) => {
+    left += height
+    const gap = Math.abs(total - 2 * left)
+    if (gap < closest) {
+      closest = gap
+      cut = index + 1
+    }
+  })
+  return [groups.slice(0, cut), groups.slice(cut)]
+}
+
+export default function FrequencyList({ rows, split }: Props) {
   if (rows.length === 0) return null
 
-  // A corridor's direction rows arrive adjacent and share a `line`.
+  // A corridor's rows come together.
   const byLine: HeadwayRow[][] = []
   for (const row of rows) {
     const last = byLine[byLine.length - 1]
@@ -136,9 +147,13 @@ export default function FrequencyList({ rows }: Props) {
 
   return (
     <section aria-label="Frekuensi kendaraan di halte ini">
-      <ul className="rounded-xl overflow-hidden shadow-lg">
-        {byLine.map(group => <CorridorRows key={group[0]!.line} rows={group} />)}
-      </ul>
+      {split
+        ? (
+            <div className="grid grid-cols-2 gap-4 items-start">
+              {columnsOf(byLine).map(column => <CorridorBox key={column[0]![0]!.line} groups={column} />)}
+            </div>
+          )
+        : <CorridorBox groups={byLine} />}
       <p className="mt-3 px-1 text-sm text-gray-600">
         Hanya perkiraan. Harap cek layar halte atau tanyakan pramusapa
       </p>

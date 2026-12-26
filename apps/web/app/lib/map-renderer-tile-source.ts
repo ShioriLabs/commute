@@ -1,23 +1,8 @@
 import type { Manifest, Tier } from './map-renderer'
 import type { RasterizeRequest, RasterizeResponse } from './map-renderer-worker'
 
-/*
- * Tile-source abstraction shared by both Canvas2D and WebGL renderers.
- *
- * Resolution order for a tile at a given tier:
- *   1. If manifest.raster lists this tier, fetch the pre-rasterized WebP and
- *      decode via createImageBitmap. This is the hot path on mobile — no SVG
- *      parse, no main-thread drawImage.
- *   2. Otherwise, fetch the SVG text on the main thread (so the SW cache is
- *      consulted) and hand it to the OffscreenCanvas worker, which decodes
- *      and rasterizes off-thread.
- *   3. If the worker isn't available (very old Safari without Worker or
- *      OffscreenCanvas), rasterize synchronously on the main thread as a
- *      last resort.
- *
- * Output is always an ImageBitmap, which both ctx.drawImage and
- * gl.texImage2D consume directly.
- */
+// Tiles for both renderers: the WebP when the manifest has it, else the SVG in a worker, else on
+// the main thread. Always an ImageBitmap.
 
 type Bitmap = ImageBitmap
 
@@ -37,8 +22,7 @@ class RasterWorker {
     if (!canUseWorker) return null
     if (this.worker) return this.worker
     try {
-      // Vite resolves this `new URL(..., import.meta.url)` to a built worker
-      // bundle (see https://vite.dev/guide/features.html#web-workers).
+      // Vite builds this worker. See https://vite.dev/guide/features.html#web-workers.
       this.worker = new Worker(
         new URL('./map-renderer-worker.ts', import.meta.url),
         { type: 'module' }
@@ -52,7 +36,7 @@ class RasterWorker {
         else p.reject(new Error(e.data.error))
       })
       this.worker.addEventListener('error', (e) => {
-        // Reject all pending so callers fall back to the sync path.
+        // Fail all, so callers use the main thread.
         for (const p of this.pending.values()) {
           p.reject(new Error(e.message || 'worker error'))
         }
@@ -87,8 +71,7 @@ class RasterWorker {
 }
 
 async function rasterizeSvgSync(svgText: string, w: number, h: number): Promise<Bitmap> {
-  // Fallback for environments without Worker/OffscreenCanvas. Still decodes
-  // off-thread via createImageBitmap, just doesn't isolate the resize.
+  // Without a worker. Still decodes off the main thread.
   const blob = new Blob([svgText], { type: 'image/svg+xml' })
   return await createImageBitmap(blob, {
     resizeWidth: w,
@@ -104,12 +87,7 @@ export interface TileSourceOptions {
 
 export interface LoadedTile {
   bitmap: Bitmap
-  // Whether every pixel is fully opaque, which decides how cheaply the renderer
-  // can store it. The pre-rasterized WebPs are opaque because build-map-tiles.ts
-  // fills the canvas white before drawing (scripts/build-map-tiles.ts:309), and
-  // they carry no alpha channel at all. Rasterizing an SVG at runtime does not
-  // do that — those tiles keep a transparent background — so they must not be
-  // stored in a format that drops alpha.
+  /** Whether it has no transparency. WebPs don't; SVGs drawn at runtime do, so never drop their alpha. */
   opaque: boolean
 }
 
@@ -124,21 +102,11 @@ export function createTileSource({ manifest, baseUrl }: TileSourceOptions): Tile
   const tileH = manifest.tileSize.h
   const rasterTiers = new Set<Tier>(manifest.raster?.tiers ?? [])
 
-  // Tile filenames are stable across builds (`tile-0-0@1x.webp` names a
-  // different image after a re-tile), and _headers serves everything under
-  // /maps/fdtj/tile-* as `immutable, max-age=31536000`. Without a version in
-  // the URL the edge is entitled to serve the previous build's bytes for a
-  // year — which is precisely what happened when the grid went 4x4 -> 8x8: the
-  // manifest updated (max-age=300) while the 16 overlapping tile URLs kept
-  // returning cached 4x4 pixels.
-  //
-  // The stamp comes from the manifest, so a cached manifest and its tiles move
-  // together: whichever manifest a client holds, its `build` selects the
-  // matching tiles.
+  // Versioned by the manifest's build, or a year-old tile can show after a re-tile.
   const cacheBust = manifest.build ? `?v=${manifest.build}` : ''
   const assetUrl = (file: string) => `${baseUrl}${file}${cacheBust}`
   const worker = new RasterWorker()
-  // Cache SVG text per (r,c) so tier upgrades don't re-fetch.
+  // The SVG once per tile, for every tier.
   const svgTextCache = new Map<string, Promise<string>>()
 
   async function fetchText(url: string): Promise<string> {

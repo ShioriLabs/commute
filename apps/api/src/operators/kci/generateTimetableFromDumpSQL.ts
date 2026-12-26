@@ -9,15 +9,9 @@ import { fromFeedStationCode } from './formatters'
 import { toTimetableRows } from './sync'
 
 /*
- * KCI timetable from a browser dump of kci.id, as SQL.
+ * Turn a browser dump of kci.id into SQL; the site blocks non-browser clients.
  *
- * kci.id now blocks every non-browser client on its schedule paths — the page
- * and `/api/krl/schedules` alike, while `/api/krl/stations` still answers — and
- * keys the block on how the client connects, not on its headers: a curl copied
- * header-for-header from Edge is still refused. So the live /sync path cannot
- * reach the board any more, and the data comes from a dump taken in a real
- * browser instead: open kci.id/perjalanan-krl/jadwal-kereta, and in DevTools'
- * console run
+ * Open kci.id/perjalanan-krl/jadwal-kereta and run this in the DevTools console:
  *
  *   const xhr = { headers: { 'X-Requested-With': 'XMLHttpRequest' } }
  *   const st = await (await fetch('/api/krl/stations', xhr)).json()
@@ -34,36 +28,20 @@ import { toTimetableRows } from './sync'
  *   a.download = `kci-dump-${new Date().toISOString().slice(0, 10)}.json`
  *   a.click()
  *
- * The 1.5s gap keeps it at a person's pace; ~110 stations take about three
- * minutes.
- *
- * The board changes with GAPEKA, a few times a year, so a dump per timetable
- * change is the whole job; this is not meant to run on a schedule.
- *
- * Rows go through toTimetableRows, the same conversion /sync uses, so a dump
- * writes exactly what a live sync would have. The SQL mirrors
- * StationRepository.insertTimetable statement for statement, with one deliberate
- * difference, noted on the DELETE below.
- *
- * Usage:
- *   pnpm --filter api generate:kci-timetable <path/to/kci-dump-YYYY-MM-DD.json>
+ * Then run `pnpm --filter api generate:kci-timetable <path/to/kci-dump-YYYY-MM-DD.json>`.
  */
 
 const OUTPUT_SQL_PATH = path.resolve(__dirname, '../../db/scripts/kci_timetable.sql')
 
-/** What the console snippet saves. Each schedules entry is the raw API body. */
+/** What the console snippet saves. */
 export interface KCIDump {
   fetchedAt: string
-  /** The raw /api/krl/stations body, which carries each station's region. */
+  /** Carries each station's region. */
   stations?: { data?: { sta_id: string, group_wil: number }[] }
   schedules: Record<string, unknown>
 }
 
-/*
- * Jabodetabek's `group_wil`, the same value syncStations maps to REGIONS.CGK.
- * The feed also carries Bandung (2) and Yogyakarta (6), which this app does not
- * route, so their boards are left out of the SQL entirely.
- */
+/** `group_wil` of Jabodetabek. Leave out other regions. */
 const JABODETABEK_GROUP = 0
 
 export interface DumpBoard {
@@ -73,27 +51,17 @@ export interface DumpBoard {
 
 export interface DumpConversion {
   boards: DumpBoard[]
-  /** Feed codes whose response was not a success, so their board is untouched. */
+  /** Feed codes whose request failed. Keep their board. */
   failed: string[]
-  /** Feed codes that answered with no departures, also left untouched. */
+  /** Feed codes without departures. Keep their board. */
   empty: string[]
-  /** Feed codes outside Jabodetabek, skipped on purpose. */
+  /** Feed codes outside Jabodetabek. */
   outsideRegion: string[]
-  /** Trips moved off the feed's line onto the one their stops actually run, see relabelOffLineTrips. */
+  /** Trips moved to the line they really run on. */
   relabelled: { tripNumber: string, from: string, to: string }[]
 }
 
-/*
- * The feed names a trip's line after its trainset, not after the track it runs.
- * A Rangkasbitung set working Manggarai → Sudirman → Tanah Abang → Angke comes
- * through as COMMUTER LINE RANGKASBITUNG, though that corridor is the Cikarang
- * loop's (the feed's own colour for it is Cikarang blue). Stored as R, it shows
- * up as an R departure to Angke on Tanah Abang's board.
- *
- * So the whole dump is checked trip by trip: a trip whose stops do not all lie
- * on its labelled line, but do all lie on exactly one other line, moves to that
- * line. Anything less clear-cut keeps the feed's label.
- */
+/** Relabel a trip when its stops fit exactly one other line; the feed names lines after the trainset. */
 function relabelOffLineTrips(boards: DumpBoard[]): DumpConversion['relabelled'] {
   const stationsOf = new Map(TOPOLOGY
     .filter(topology => topology.operator === OPERATORS.KCI.code)
@@ -111,7 +79,7 @@ function relabelOffLineTrips(boards: DumpBoard[]): DumpConversion['relabelled'] 
   for (const [tripNumber, rows] of rowsByTrip) {
     const lineCode = rows[0]!.lineCode
     const labelled = lineCode ? stationsOf.get(lineCode) : undefined
-    // NUL and mixed-label trips are not ours to guess at.
+    // Don't guess at NUL or mixed labels.
     if (!labelled || rows.some(row => row.lineCode !== lineCode)) continue
     if (rows.every(row => labelled.has(row.stationId))) continue
 
@@ -125,22 +93,11 @@ function relabelOffLineTrips(boards: DumpBoard[]): DumpConversion['relabelled'] 
   return relabelled
 }
 
-/*
- * Every board in the dump, keyed back to OUR station codes.
- *
- * Failed and empty responses are reported rather than written: insertTimetable
- * leaves a station's existing board in place on an empty success, and a failed
- * fetch never reaches it at all, so neither may wipe a board here either.
- */
+/** Every board, keyed by our codes. Never let a failed or empty response wipe a board. */
 export function convertDump(dump: KCIDump): DumpConversion {
   const result: DumpConversion = { boards: [], failed: [], empty: [], outsideRegion: [], relabelled: [] }
 
-  /*
-   * Region by station, from the list in the same dump. Checked under our code as
-   * well as the feed's, because the list can lag a rename: in October 2026 it
-   * still said GGL for Grogol while the schedules API only answered to GRG.
-   * A dump without a station list skips no one, as /sync never filtered either.
-   */
+  /** Region by station. Check our code and the feed's, since the list can lag a rename. */
   const groupOf = new Map((dump.stations?.data ?? []).map(station => [station.sta_id, station.group_wil]))
 
   for (const [feedCode, body] of Object.entries(dump.schedules)) {
@@ -154,7 +111,7 @@ export function convertDump(dump: KCIDump): DumpConversion {
     if (!rows) result.failed.push(feedCode)
     else if (rows.length === 0) result.empty.push(feedCode)
     else {
-      // One row per id, last wins, exactly as insertTimetable dedupes.
+      /** One row per id, last wins, like insertTimetable. */
       const deduped = [...new Map(rows.map(row => [row.id, row])).values()]
       result.boards.push({ stationCode, rows: deduped })
     }
@@ -177,20 +134,9 @@ export function buildTimetableSQL(boards: DumpBoard[], fetchedAt: string): strin
       + ` ${literal(row.estimatedArrival)}, ${literal(row.boundFor)}, ${literal(row.lineCode)}, ${DAY_MASK_ALL}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`)
 
     return `-- ${stationId}: ${rows.length} departures\n`
-      /*
-       * Unlike insertTimetable, line A is spared. The airport service left this
-       * feed for its own booking app and is written by
-       * generateBasoettaTimetableSQL at MRI/SUDB/DU/RW/BPR, at the same day
-       * mask; a station-wide delete here would wipe it, and nothing in this
-       * dump would put it back.
-       */
+      // Spare line A; generateBasoettaTimetableSQL owns those rows.
       + `DELETE FROM schedules WHERE stationId = '${esc(stationId)}' AND dayMask = ${DAY_MASK_ALL} AND lineCode <> 'A';\n`
-      /*
-       * Guarded on the station existing, as insertTimetable is: the feed lists
-       * stations we do not carry, and their rows must not land orphaned.
-       * Chunked so no one statement nears D1's size limit; the busiest boards
-       * run past 300 departures.
-       */
+      // Skip stations we don't carry, and chunk under D1's size limit.
       + chunkArray(values, INSERT_CHUNK_ROWS).map(chunk =>
         'INSERT INTO schedules (id, stationId, tripNumber, estimatedDeparture, estimatedArrival, boundFor, lineCode, dayMask, createdAt, updatedAt)\n'
         + 'SELECT * FROM (VALUES\n'
@@ -221,7 +167,7 @@ function main(): void {
   const dump = JSON.parse(fs.readFileSync(dumpPath, 'utf-8')) as KCIDump
   const { boards, failed, empty, outsideRegion, relabelled } = convertDump(dump)
 
-  // A dump where nothing converted is a broken dump, not an empty network.
+  // Nothing converted means a broken dump.
   if (boards.length === 0) {
     console.error(`No usable boards in ${dumpPath} (${failed.length} failed, ${empty.length} empty)`)
     process.exit(1)

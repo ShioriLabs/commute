@@ -5,43 +5,9 @@ import { haversineMeters } from '../../utils/geo'
 import { stopLists } from '../../utils/edgeChain'
 import { simplify, type LngLat } from '../../utils/polyline'
 
-/*
- * Physical track geometry for every rail adjacency in TOPOLOGY, traced out of
- * OpenStreetMap.
- *
- * Output is one GeoJSON FeatureCollection per operator in data/geometry/, one
- * LineString per pair of CONSECUTIVE stops in a stop list — pass-through and
- * one-way stops included, because a bridged hop still runs over their track.
- * A segment belongs to the station pair, not the line: track several lines run
- * on (MRI-SUDB on A and C, the LRT Jabodebek trunk on BK and CB) is stored
- * once and lists every line in `lines`. A line is a chain of segments, and a
- * hop's geometry is the segments it covers concatenated.
- *
- * How a segment is traced: the OSM running lines for the operator's mode are
- * built into an undirected graph, each station is projected onto its nearest
- * track segment, and the shortest path along the rails between the two
- * projections is the geometry. Yards, sidings and spurs cost five times their
- * length so a path can't shortcut through a depot, and the Whoosh high-speed
- * line is left out because it is tagged as ordinary main-line rail.
- *
- * That path follows one OSM running line, so on double track it sits on one
- * side of the track bed. Each point is then moved to the middle of the bed
- * (TrackGraph.bedShift, smoothed by centreTrace()) so the drawn line sits where a
- * map reader expects it.
- *
- * `lengthM` is measured on the full-resolution trace, before centring. Simplify only for
- * shipping, never before measuring — simplification cuts curves and shortens
- * the distance.
- *
- * The traced geometry is derived from OpenStreetMap data, © OpenStreetMap
- * contributors, available under the Open Database License (ODbL 1.0,
- * https://www.openstreetmap.org/copyright). Every output file carries that
- * attribution, and so must anything that ships it.
- *
- * The raw OSM extract is cached beside this script (gitignored); pass
- * --refresh to re-download it. Run:
- *   pnpm --filter api generate:track-geometry [--refresh]
- */
+// Trace rail geometry between consecutive stops from OpenStreetMap (ODbL, keep the attribution)
+// into data/geometry/. Measure before simplifying. Run `pnpm --filter api generate:track-geometry
+// [--refresh]`.
 
 const OUTPUT_DIR = `${__dirname}/../data/geometry`
 const OSM_CACHE = `${__dirname}/osm_rail.json`
@@ -51,12 +17,11 @@ const OVERPASS_URLS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter'
 ]
-// Jabodetabek, from Rangkasbitung to Cikarang and Bogor to Tanjung Priok.
+/** Rangkasbitung to Cikarang, Bogor to Tanjung Priok. */
 const BBOX = '-6.75,106.15,-5.95,107.25'
 const OVERPASS_QUERY = `[out:json][timeout:180];way["railway"~"^(rail|light_rail|subway)$"](${BBOX});out body qt;>;out skel qt;`
 
-// Foreign members on each FeatureCollection, so the ODbL notice travels with
-// the data rather than living only in this script.
+/** Ship the ODbL notice with the data. */
 const OSM_ATTRIBUTION = [
   `"attribution":${JSON.stringify('© OpenStreetMap contributors')}`,
   `"license":${JSON.stringify('ODbL-1.0 (https://www.openstreetmap.org/copyright)')}`
@@ -69,67 +34,46 @@ const MODE: Record<string, string> = {
   LRTJBDB: 'light_rail',
   APCGK: 'light_rail'
 }
-// Station and yard tracks. OSM often breaks the running line through a
-// station and carries it on tracks tagged like these, so they stay in the graph
-// to close those gaps — at a cost high enough that a path never prefers them
-// over a running line. Stations are never snapped onto them.
+/** Station and yard tracks. Keep them to close gaps, at a high cost; never snap stations onto them. */
 const SERVICE_TRACK = new Set(['yard', 'siding', 'spur', 'depot'])
 const SERVICE_TRACK_COST = 5
-// Way ends this close together are the same track drawn as two pieces that
-// were never joined at a shared node.
+/** Join way ends this close; they are the same track. */
 const JOIN_GAP_M = 15
-// How much further than its nearest running line a parallel line may be and
-// still count as passing the same station (see TrackGraph.snap).
+/** How much farther a parallel line may be and still pass the station. */
 const PARALLEL_TRACK_M = 25
-// Metres per degree of latitude.
+/** Metres per degree of latitude. */
 const DEG_M = 111_320
-// Running lines of the same line this close side by side are one track bed
-// (double track, quadruple track, the loops through a station) and are centred
-// on together. Wide enough to span an island platform with room to spare: a station whose
-// tracks spread past it puts a kink in the line, snapping back onto one track.
+/** Tracks this close share one bed. Must span an island platform. */
 const TRACK_BED_GAP_M = 30
-// Furthest a parallel running line is looked for, either side of the path.
+/** How far to look for a parallel line, each side. */
 const MAX_BED_HALF_WIDTH_M = 40
-// Running lines whose bearings differ by less than this count as parallel.
+/** Lines within this angle count as parallel. */
 const PARALLEL_COS = Math.cos((20 * Math.PI) / 180)
-// A parallel line counts only where it runs abeam of the point, not off past
-// the end of one of its segments.
+/** Count a parallel line only abeam of the point. */
 const ABEAM_TOLERANCE_M = 3
-// The trace is resampled this often before centring, so a change in bed width
-// ramps across many points instead of jumping between two OSM nodes.
+/** Resample this often, so bed width changes ramp. */
 const SAMPLE_M = 5
-// Median radius, along the trace, that irons out spikes where the nearest
-// running line under a point is briefly a crossover or a turnout leg.
+/** Median radius along the trace, against crossover spikes. */
 const SPIKE_RADIUS_M = 15
-// Moving-average radius, along the trace, that ramps the line across a change
-// in bed width, and the distance over which a segment's ends ease onto their
-// stations' centred points.
+/** Moving-average radius along the trace, also used to ease ends onto stations. */
 const RAMP_RADIUS_M = 60
-// A sideways move of the centred line bigger than this between two samples is
-// a change in bed width, to be ramped: a track joining or leaving the bed moves
-// the centre half a track spacing (2m or more) at once. Smaller moves are the
-// line curving, or tracks spreading apart gradually (Kalayang's ~0.5m a
-// sample), and are kept.
+/** Sideways steps above this are bed width changes and get ramped; smaller ones are curves. */
 const BED_STEP_M = 1
-// Douglas-Peucker tolerance that thins the resampled, centred line again.
+/** Douglas-Peucker tolerance for the centred line. */
 const OUTPUT_SIMPLIFY_M = 0.5
-// Spatial index cell for the running-line segments, in degrees (~55m).
+/** Grid cell for track segments, in degrees (~55m). */
 const GRID_DEG = 0.0005
 
-// A station further than this from its line's track is a bad coordinate or a
-// missing OSM way, not a real offset.
+/** Farther than this means a bad coordinate or a missing OSM way. */
 const MAX_SNAP_M = 150
-// Track length over straight-line distance. Above this the shortest path has
-// almost certainly wandered onto another line.
+/** Above this ratio, the path has probably wandered onto another line. */
 const MAX_DETOUR_RATIO = 1.5
-// Track length against published chainage (cumM).
+/** Track length against published chainage. */
 const MAX_CHAINAGE_DRIFT = 0.1
 
 interface Coord { lat: number, lng: number }
 
-// One piece of track between two OSM nodes. `name` is the way's line name
-// ("Jalur Kereta Api Jakarta Kota–Bogor"), when OSM gives one; `layer` is its
-// OSM layer, '0' when untagged.
+/** Track between two OSM nodes, with its line name and layer. */
 interface TrackSegment { a: number, b: number, name?: string, layer: string }
 
 interface OsmElement {
@@ -145,8 +89,7 @@ async function loadOsm(refresh: boolean): Promise<OsmElement[]> {
   if (!refresh && fs.existsSync(OSM_CACHE)) {
     return (JSON.parse(fs.readFileSync(OSM_CACHE, 'utf-8')) as { elements: OsmElement[] }).elements
   }
-  // The public Overpass instances shed load with an HTML error page, so try
-  // each mirror a few times before giving up.
+  // Overpass sheds load with an HTML error page, so retry each mirror.
   for (let attempt = 0; attempt < 3; attempt++) {
     for (const url of OVERPASS_URLS) {
       const res = await fetch(url, {
@@ -163,9 +106,7 @@ async function loadOsm(refresh: boolean): Promise<OsmElement[]> {
   throw new Error('Overpass refused every attempt; try again later')
 }
 
-// Live coordinates, falling back to the seed CSV for stations the API does not
-// list — the LRTJ pass-through stops are searchable = 0 and so absent there,
-// but their track is still on the line.
+/** Live coordinates, or the seed CSV for stations the API doesn't list. */
 async function loadCoords(): Promise<Map<string, Coord>> {
   const res = await fetch(STATIONS_URL)
   if (!res.ok) throw new Error(`stations fetch failed: ${res.status}`)
@@ -182,22 +123,17 @@ async function loadCoords(): Promise<Map<string, Coord>> {
   return map
 }
 
-/*
- * The running lines of one mode as an undirected graph. Node ids are OSM node
- * ids; projected station points are added later with negative ids.
- */
+/** Running lines of one mode, as an undirected graph. Station points get negative ids. */
 class TrackGraph {
   readonly pos = new Map<number, Coord>()
   readonly adj = new Map<number, Map<number, number>>()
-  // Running-line segments only: the candidates a station may snap onto.
+  /** Candidates a station may snap onto. */
   readonly segments: TrackSegment[] = []
-  // The tracks a track bed is measured across: the running lines, plus the
-  // numbered station tracks OSM tags as sidings (Manggarai's 1 and 4, which
-  // the Cikarang line calls at).
+  /** Running lines plus numbered station tracks, for measuring the bed. */
   readonly bedSegments: TrackSegment[] = []
-  // Spliced-in projection nodes take negative ids so they never collide with OSM's.
+  /** Negative, so it never collides with OSM ids. */
   private nextId = -1
-  // Bed segments by grid cell, built on first use by bedShift().
+  /** Built on first use by bedShift(). */
   private grid: Map<string, TrackSegment[]> | null = null
 
   constructor(elements: OsmElement[], railway: string) {
@@ -228,9 +164,7 @@ class TrackGraph {
     this.joinGaps(wayEnds)
   }
 
-  // Bridges way ends that sit within JOIN_GAP_M of another way's end but
-  // share no node with it. Quadratic over way ends, which number in the low
-  // thousands.
+  /** Bridge way ends within JOIN_GAP_M that share no node. */
   private joinGaps(ends: number[]): void {
     const unique = [...new Set(ends)]
     for (let i = 0; i < unique.length; i++) {
@@ -249,8 +183,7 @@ class TrackGraph {
     return haversineMeters(pa.lat, pa.lng, pb.lat, pb.lng)
   }
 
-  // `cost` scales the routing weight only; lengths are measured from the
-  // coordinates afterwards.
+  /** `cost` affects routing only; lengths are measured later. */
   private link(a: number, b: number, cost: number): void {
     const w = this.distance(a, b) * cost
     if (!this.adj.has(a)) this.adj.set(a, new Map())
@@ -261,19 +194,9 @@ class TrackGraph {
     }
   }
 
-  /*
-   * Projects a point onto the track and splices it into the graph, returning
-   * the new node and how far the point was from the track.
-   *
-   * The point lands on its nearest running line, and is also tied to every
-   * other running line within PARALLEL_TRACK_M of that. A station on double
-   * track sits between two lines, and snapping to only one of them forces a
-   * path arriving on the other to run past the station to the next crossover
-   * and come back — 330m each way at Ciracas. The ties are a few metres long,
-   * so the worst a path picks up is a jog across the track bed.
-   *
-   * Projection is done in a local equirectangular plane, which is exact
-   * enough at station scale.
+  /**
+   * Splice a point into the graph at its nearest running line. Tie it to parallel lines too, or
+   * paths detour to the next crossover.
    */
   snap(p: Coord): { id: number, offsetM: number } {
     const kx = Math.cos((p.lat * Math.PI) / 180)
@@ -307,22 +230,9 @@ class TrackGraph {
     return { id: ids[0]!, offsetM: nearest.d }
   }
 
-  /*
-   * How far, in degrees, p moves to reach the middle of the track bed under it.
-   *
-   * The running lines parallel to the nearest one and abeam of p are measured
-   * as signed offsets across the track. Only tracks on the same OSM layer and
-   * of the same named line count, so Manggarai's ground-level platforms don't
-   * share a bed with the elevated Bogor line above them, and a corridor running alongside another (the Tanah Abang split, the
-   * approach to Jakarta Kota) stays on its own pair instead of drifting into
-   * the gap between them. A track OSM leaves unnamed counts with any line.
-   * Starting from p's own track, the bed takes in every line within
-   * TRACK_BED_GAP_M of the bed so far, and p moves to the middle of the
-   * outermost two. Single track has nothing alongside and stays where it is.
-   *
-   * Also returns the across-track unit vector (east, north), zero when there
-   * is no track near p. This is the raw shift at one point; centreTrace()
-   * smooths it along a trace.
+  /**
+   * How far p moves to reach the middle of its track bed, with the across-track unit vector. Count
+   * only tracks on the same layer and named line.
    */
   bedShift(p: Coord): BedShift {
     const kx = Math.cos((p.lat * Math.PI) / 180)
@@ -340,7 +250,7 @@ class TrackGraph {
     }).filter(f => Number.isFinite(f.ux))
     if (feet.length === 0) return { dLat: 0, dLng: 0, nx: 0, ny: 0 }
     const own = feet.reduce((x, y) => (y.d < x.d ? y : x))
-    // Across-track unit vector, perpendicular to the point's own track.
+    // Unit vector across the track.
     const nx = -own.uy, ny = own.ux
 
     const offsets = [0]
@@ -365,7 +275,7 @@ class TrackGraph {
     return { dLat: (shift * ny) / DEG_M, dLng: (shift * nx) / (DEG_M * kx), nx, ny }
   }
 
-  // Bed segments with any part within MAX_BED_HALF_WIDTH_M of p.
+  /** Bed segments near p. */
   private nearbySegments(p: Coord): TrackSegment[] {
     if (!this.grid) {
       this.grid = new Map()
@@ -457,8 +367,7 @@ class MinHeap {
 
 interface BedShift { dLat: number, dLng: number, nx: number, ny: number }
 
-// A trace resampled every SAMPLE_M, with each point's distance along it and
-// raw bed shift.
+/** A trace resampled every SAMPLE_M, with distances and raw shifts. */
 interface Sampled { points: Coord[], along: number[], shifts: BedShift[] }
 
 function sampleTrace(graph: TrackGraph, line: Coord[]): Sampled {
@@ -477,8 +386,7 @@ function sampleTrace(graph: TrackGraph, line: Coord[]): Sampled {
   return { points, along, shifts: points.map(p => graph.bedShift(p)) }
 }
 
-// The values within `radius` of each index along the trace, reduced
-// coordinate by coordinate with `f`.
+/** Reduce the values within `radius` of each index with `f`. */
 function alongWindow(along: number[], values: Coord[], radius: number, f: (xs: number[]) => number): Coord[] {
   let lo = 0
   let hi = 0
@@ -497,18 +405,9 @@ function median(xs: number[]): number {
 }
 const mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length
 
-/*
- * A sampled trace moved onto its track bed's centreline, before its ends are
- * eased onto their stations (pinEnds).
- *
- * Each point first moves by its raw shift. Those centred points are already
- * continuous where the trace hops tracks at a crossover, since both tracks
- * share one centre, so the smoothing works on them and not on the shifts.
- * A short median over the coordinates drops one-point spikes without pulling
- * curves inwards. Then every sideways step bigger than BED_STEP_M, where the
- * bed gains or loses a track, is collected, and replaced by its moving
- * average: the step becomes a ramp, and curves, which never step, are left
- * alone.
+/**
+ * Centre a trace on its track bed: shift, drop spikes with a median, then ramp steps bigger than
+ * BED_STEP_M.
  */
 function centreTrace({ points, along, shifts }: Sampled): Coord[] {
   const raw = points.map((p, i) => ({ lat: p.lat + shifts[i]!.dLat, lng: p.lng + shifts[i]!.dLng }))
@@ -532,9 +431,7 @@ function centreTrace({ points, along, shifts }: Sampled): Coord[] {
   }))
 }
 
-// A centred trace with its ends eased, over RAMP_RADIUS_M, onto the given
-// station points, which every segment ending at a station shares, so
-// consecutive segments join end to end.
+/** Ease a trace's ends onto its station points, so segments join. */
 function pinEnds(line: Coord[], along: number[], start: Coord, end: Coord): Coord[] {
   const total = along[along.length - 1]!
   const first = line[0]!
@@ -556,8 +453,7 @@ interface Segment {
   lines: Set<string>
 }
 
-// Consecutive stops of every stop list, keyed by unordered station pair so
-// shared track is traced once. The first line to list a pair sets its order.
+/** Consecutive stops, keyed by unordered pair, so shared track is traced once. */
 function collectSegments(lines: LineTopology[]): Map<string, Segment> {
   const segments = new Map<string, Segment>()
   for (const line of lines) {
@@ -598,7 +494,7 @@ async function main(): Promise<void> {
   const problems: string[] = []
   const report: string[] = []
   const byOperator = new Map<string, unknown[]>()
-  // Traced segments, centred once every station's shift is known.
+  // Centre once every station's shift is known.
   const traced: { seg: Segment, fromId: string, toId: string, lengthM: number, sampled: Sampled, ends: [string, string] }[] = []
 
   for (const seg of segments.values()) {
@@ -608,8 +504,7 @@ async function main(): Promise<void> {
     const fromId = `${seg.operator}-${seg.from.station}`
     const toId = `${seg.operator}-${seg.to.station}`
 
-    // Each station is projected once per mode, so every segment touching it
-    // starts from the same point and consecutive segments join end to end.
+    // Project each station once per mode, so segments meet at one point.
     const ends: number[] = []
     for (const id of [fromId, toId]) {
       const key = `${mode}:${id}`
@@ -663,8 +558,7 @@ async function main(): Promise<void> {
     })
   }
 
-  // Each station's point is the median of where the segments ending there
-  // centre it, so one segment's odd end can't pin the others.
+  /** Use the median end point, so one odd segment can't move a station. */
   const centred = traced.map(t => centreTrace(t.sampled))
   const stationEnds = new Map<string, Coord[]>()
   traced.forEach(({ ends }, i) => {
@@ -692,7 +586,7 @@ async function main(): Promise<void> {
   fs.mkdirSync(OUTPUT_DIR, { recursive: true })
   for (const [operator, features] of byOperator) {
     const file = `${OUTPUT_DIR}/${operator.toLowerCase()}.geojson`
-    // One feature per line keeps diffs readable when a single segment is redrawn.
+    /** One feature per line, for readable diffs. */
     const body = features.map(f => JSON.stringify(f)).join(',\n')
     fs.writeFileSync(file, `{"type":"FeatureCollection",${OSM_ATTRIBUTION},"features":[\n${body}\n]}\n`)
     console.log(`Wrote ${features.length} segments to ${file}`)

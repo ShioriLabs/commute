@@ -1,16 +1,6 @@
 /// <reference lib="webworker" />
-/*
- * Off-main-thread SVG -> ImageBitmap rasterizer.
- *
- * The main thread fetches the SVG text (so it picks up the page's cache /
- * service worker), then posts it here. The worker decodes via createImageBitmap
- * (off the main thread) and draws onto an OffscreenCanvas at the requested
- * pixel size, transferring the resulting ImageBitmap back.
- *
- * Used as the fallback path when a tile tier has no pre-rasterized WebP
- * available (e.g. tier 4 on desktop, or any tier in dev before the build
- * script has produced raster tiles).
- */
+// Turns SVG text into a bitmap off the main thread, for tiers without a WebP. The page fetches it,
+// to use its cache.
 
 export interface RasterizeRequest {
   id: number
@@ -37,8 +27,7 @@ ctx.addEventListener('message', async (event: MessageEvent<RasterizeRequest>) =>
   const { id, svgText, w, h } = event.data
   try {
     const blob = new Blob([svgText], { type: 'image/svg+xml' })
-    // createImageBitmap with explicit resize bypasses the synchronous SVG draw
-    // path entirely; the browser handles decoding off the main thread.
+    // Resizes while decoding, off the main thread.
     const bitmap = await createImageBitmap(blob, {
       resizeWidth: w,
       resizeHeight: h,

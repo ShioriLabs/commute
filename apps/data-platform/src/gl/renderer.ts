@@ -1,7 +1,4 @@
-// The render loop: owns rAF, the single per-frame view-projection matrix, and
-// the four instanced passes (field, lit dots, trains, stations). Exposes camera
-// target control, highlight mix, and an onFrame(project) hook so HTML overlays
-// (labels, PIDS flyout) reposition against the exact same matrix — no drift.
+/** The render loop. Overlays position through onFrame, with the same matrix. */
 import * as twgl from 'twgl.js'
 import type { Camera, Vec3Tuple } from './camera'
 import { createPrograms } from './programs'
@@ -31,9 +28,7 @@ const DRAW_IN_MS = 1700
 const MAX_DPR = 2
 
 const STATION_COLOR: Vec3Tuple = [0xcb / 255, 0xd0 / 255, 0xda / 255]
-// Brand accent, so the page closes in its own colour. Derived from the single
-// ACCENT_HEX constant rather than re-typed here, so it cannot drift from
-// --color-accent in style.css.
+/** The brand accent. */
 const LOGO_COLOR: Vec3Tuple = hexToRgbFloat(ACCENT_HEX)
 
 export interface ProjectFn {
@@ -58,34 +53,24 @@ export interface Renderer {
   stop(): void
   resize(): void
   /**
-   * Re-derives the viewport at the TOP of each frame for the next `ms`, for use
-   * while the canvas box is animating. Callers must not drive resize() from
-   * their own rAF: resizing reallocates (and so clears) the drawing buffer, and
-   * a second callback lands after this one's draw, blanking the canvas for the
-   * whole animation. Ordering the resize before the draw is the point.
+   * Follow the canvas box for `ms`, resizing before each draw. Never call resize() from your own
+   * rAF; it clears the canvas.
    */
   trackBox(ms: number): void
-  /** Sets the topology-emphasis target (0 = none, 1 = full). Eased each frame. */
+  /** Highlight strength, 0 to 1. Eased. */
   setHighlightMix(target: number): void
-  /**
-   * Chooses WHICH subject the emphasis applies to. Cheap to call repeatedly —
-   * re-uploads only when the id actually changes. Swap while the mix is near 0,
-   * or the emphasis visibly jumps from one subject to another.
-   */
+  /** What to highlight. Swap while the mix is near 0, or it jumps. */
   setHighlightSet(id: HighlightId): void
-  /** Reveals the wordmark lit into the dot field (0 = dark, 1 = full). Eased. */
+  /** Light the wordmark, 0 to 1. Eased. */
   setLogoMix(target: number): void
-  /**
-   * Drives the JPM unfold (0 = flat on the lattice, 1 = full structure). The
-   * target is scroll-derived by the director; easing here keeps scrubbing smooth.
-   */
+  /** Unfold the JPM structure, 0 to 1. Eased. */
   setJpmMorph(target: number): void
   dispose(): void
 }
 
 interface TrainState {
-  routeIndex: number // index into scene.trainRoutes
-  pos: number // index into that route's points
+  routeIndex: number // into scene.trainRoutes
+  pos: number // into the route's points
 }
 
 export function createRenderer(opts: {
@@ -94,7 +79,7 @@ export function createRenderer(opts: {
   scene: NetworkScene
   camera: Camera
   reduceMotion: boolean
-  /** The JPM structure, if the corridor's stations exist in the baked network. */
+  /** Null when its stations aren't in the network. */
   jpm?: JpmScene | null
   onFrame?: (ctx: FrameContext) => void
 }): Renderer {
@@ -106,7 +91,7 @@ export function createRenderer(opts: {
   const stationPass: HighlightablePass = buildStationPass(gl, programs, scene)
   const jpmPass: InstancedPass | null = jpm ? buildJpmPass(gl, programs, jpm) : null
 
-  // Trains: TRAINS_PER_LINE per line route, staggered start positions.
+  // Stagger the trains on each line.
   const trainStates: TrainState[] = []
   const trainColorList: number[] = []
   scene.trainRoutes.forEach((route, ri) => {
@@ -138,9 +123,9 @@ export function createRenderer(opts: {
   let logoTarget = 0
   let jpmMix = 0
   let jpmTarget = 0
-  // Counts buffer re-uploads so tests can assert this isn't happening per frame.
+  // For tests: must not grow every frame.
   let highlightUploads = 0
-  // Wall-clock deadline for sampling the canvas box every frame; see trackBox().
+  // Follow the box until then. See trackBox().
   let trackBoxUntil = 0
 
   function resize(): void {
@@ -150,12 +135,7 @@ export function createRenderer(opts: {
     viewportH = rect.height
     const w = Math.round(viewportW * dpr)
     const h = Math.round(viewportH * dpr)
-    // Assigning canvas.width/height REALLOCATES the drawing buffer even when the
-    // value is unchanged, which is far too expensive to do per frame. The band
-    // transition calls this every frame while the box animates (see applyBand in
-    // main.ts), so the guard is what makes that affordable: viewportW/H above are
-    // still refreshed each call, so the projection tracks the box continuously
-    // while the buffer is only reallocated on a real size change.
+    // Assigning a canvas size reallocates the buffer, even when equal.
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w
       canvas.height = h
@@ -194,7 +174,7 @@ export function createRenderer(opts: {
       }
       lastTrainStep = now
     }
-    // Pack current positions.
+    // Pack the positions.
     for (let i = 0; i < trainStates.length; i++) {
       const t = trainStates[i]!
       const p = scene.trainRoutes[t.routeIndex]!.points[t.pos]!
@@ -206,10 +186,7 @@ export function createRenderer(opts: {
   }
 
   function frame(now: number): void {
-    // BEFORE the draw, never after. resize() reallocates the drawing buffer on a
-    // real size change, and reallocation clears it — so a resize that lands
-    // after this frame's draw presents an empty canvas. Doing it here also means
-    // the aspect below is sampled at the same instant the frame is drawn.
+    // Resize before drawing; afterwards it would clear the frame.
     if (now < trackBoxUntil) resize()
 
     if (!startTime) {
@@ -223,8 +200,7 @@ export function createRenderer(opts: {
     const elapsed = now - startTime
     const progress = reduceMotion ? 1 : Math.min(elapsed / DRAW_IN_MS, 1)
 
-    // Ease highlight + camera. (Reduced-motion camera snapping is driven by the
-    // section director via camera.snap(); here we just advance the ease.)
+    // Reduced motion snaps from the director.
     const hT = 1 - Math.exp(-dt / 200)
     highlightMix += (highlightTarget - highlightMix) * (reduceMotion ? 1 : hT)
     logoMix += (logoTarget - logoMix) * (reduceMotion ? 1 : hT)
@@ -239,12 +215,11 @@ export function createRenderer(opts: {
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA) // premultiplied alpha
 
-    // Projection scale for the clip-space billboards: a world radius r maps to
-    // clip offset r*u_proj, giving NDC offset r*u_proj/w (shrinks with distance).
+    // World radius to clip offset.
     const tanHalf = Math.tan(camera.pose.fovY / 2)
     const uProj: [number, number] = [1 / (tanHalf * aspect), 1 / tanHalf]
 
-    // 1) Faint field.
+    // 1. The field.
     gl.useProgram(programs.field.program)
     twgl.setBuffersAndAttributes(gl, programs.field, fieldPass.vao)
     twgl.setUniforms(programs.field, {
@@ -257,7 +232,7 @@ export function createRenderer(opts: {
     })
     twgl.drawBufferInfo(gl, fieldPass.vao, gl.TRIANGLE_STRIP, fieldPass.vao.numElements, 0, fieldPass.instanceCount)
 
-    // 2) Lit line dots.
+    // 2. Line dots.
     gl.useProgram(programs.dot.program)
     twgl.setBuffersAndAttributes(gl, programs.dot, dotPass.vao)
     twgl.setUniforms(programs.dot, {
@@ -265,14 +240,12 @@ export function createRenderer(opts: {
       u_proj: uProj,
       u_progress: progress,
       u_highlightMix: highlightMix,
-      // the mute LEADS the unfold: the map is fully grey before the
-      // structure finishes rising
+      // fully grey before the structure finishes rising
       u_muteMix: Math.min(1, jpmMix * 1.4)
     })
     twgl.drawBufferInfo(gl, dotPass.vao, gl.TRIANGLE_STRIP, dotPass.vao.numElements, 0, dotPass.instanceCount)
 
-    // 3) Trains (hop dot-to-dot) — only after the draw-in is half done, and
-    // faded out entirely while the jpm beat holds the stage.
+    // 3. Trains, once half drawn in and outside the jpm beat.
     if (trainPass && progress > 0.5 && jpmMix < 0.999) {
       stepTrains(now)
       gl.useProgram(programs.train.program)
@@ -286,10 +259,7 @@ export function createRenderer(opts: {
       twgl.drawBufferInfo(gl, trainPass.vao, gl.TRIANGLE_STRIP, trainPass.vao.numElements, 0, trainPass.count)
     }
 
-    // 4) JPM structure — only while its beat has begun the unfold. At mix 0 the
-    // pass draws nothing (its flat seeds sit in the corridor's dark gap, and the
-    // map there must stay pixel-identical to a neighbouring corridor). Before
-    // the stations so roundels keep sitting above everything.
+    // 4. The JPM structure, only once unfolding. Draw it below the stations.
     if (jpmPass && jpmMix > 0.001) {
       gl.useProgram(programs.jpm.program)
       twgl.setBuffersAndAttributes(gl, programs.jpm, jpmPass.vao)
@@ -301,7 +271,7 @@ export function createRenderer(opts: {
       twgl.drawBufferInfo(gl, jpmPass.vao, gl.TRIANGLE_STRIP, jpmPass.vao.numElements, 0, jpmPass.instanceCount)
     }
 
-    // 5) Stations + interchanges (drawn last so roundels sit above line dots).
+    // 5. Stations, on top.
     gl.useProgram(programs.station.program)
     twgl.setBuffersAndAttributes(gl, programs.station, stationPass.vao)
     twgl.setUniforms(programs.station, {
@@ -337,8 +307,7 @@ export function createRenderer(opts: {
   }
 
   function trackBox(ms: number): void {
-    // Extend, never shorten: a second band flip mid-transition must not cut the
-    // first one's tracking short.
+    // Extend, never shorten.
     trackBoxUntil = Math.max(trackBoxUntil, performance.now() + ms)
   }
 
@@ -359,10 +328,7 @@ export function createRenderer(opts: {
     dispose
   }
 
-  // Dev-only introspection for the headed-browser checks. Defined via
-  // defineProperty rather than an object-literal getter inside a spread —
-  // spreading INVOKES a getter and copies its value, which would freeze this at
-  // its pre-render snapshot.
+  // For browser checks in dev. Use defineProperty; a spread would freeze the getter.
   if (import.meta.env.DEV) {
     Object.defineProperty(api, 'debugHighlight', {
       get: () => ({ set: highlightSet, uploads: highlightUploads })

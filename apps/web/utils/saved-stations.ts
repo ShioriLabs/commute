@@ -1,14 +1,8 @@
 const STORAGE_KEY = 'saved-stations'
 
-/*
- * One ordered list holds both things a rider can pin: a station, stored as its
- * bare id string, and a Dari→Ke pair, stored as an object. Mixed rather than two
- * keys because home renders them as one list in the rider's own order, and a
- * pair is directional, so the morning and evening trips are two entries.
- *
- * The key keeps its old name on purpose. Every list written before pairs
- * existed is already a valid list of this shape, so there is no migration, and
- * renaming it would need a read-the-old-key shim that could never be deleted.
+/**
+ * Saved stations (plain ids) and pairs (objects) in one ordered list. Never rename the key; old
+ * lists are still valid.
  */
 export interface SavedRoute {
   type: 'ROUTE'
@@ -22,7 +16,7 @@ export function isSavedRoute(entry: SavedEntry): entry is SavedRoute {
   return typeof entry !== 'string'
 }
 
-// Identity for React keys and equality: a station is its id, a pair its ends.
+/** A station's id, or a pair's ends. */
 export function entryKey(entry: SavedEntry): string {
   return isSavedRoute(entry) ? `ROUTE:${entry.from}>${entry.to}` : entry
 }
@@ -34,8 +28,7 @@ function isEntry(value: unknown): value is SavedEntry {
   return route.type === 'ROUTE' && typeof route.from === 'string' && typeof route.to === 'string'
 }
 
-// Unreadable or non-array values read as empty; unknown entries are dropped
-// rather than failing the whole list.
+/** Empty when unreadable. Unknown entries are dropped. */
 export function readSavedEntries(): SavedEntry[] {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')
@@ -45,7 +38,7 @@ export function readSavedEntries(): SavedEntry[] {
   }
 }
 
-// Fired on window after every write, for views showing the list beside the one that changed it.
+/** Fired after every write. */
 export const SAVED_ENTRIES_EVENT = 'saved-entries-change'
 
 export function writeSavedEntries(entries: readonly SavedEntry[]): void {
@@ -53,15 +46,12 @@ export function writeSavedEntries(entries: readonly SavedEntry[]): void {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(SAVED_ENTRIES_EVENT))
 }
 
-// The station ids alone, for the station page's save button and the search
-// sheet's stars.
+/** Only the stations. */
 export function readSavedStations(): string[] {
   return readSavedEntries().filter((entry): entry is string => !isSavedRoute(entry))
 }
 
-// Returns the station ids as written, so callers can set state from it
-// directly. Toggles against the full list: rewriting from the station-only view
-// would silently drop every saved pair.
+/** Returns the stations. Edits the whole list, or saved pairs are lost. */
 export function toggleSavedStation(id: string): string[] {
   const saved = readSavedEntries()
   const next = saved.includes(id) ? saved.filter(entry => entry !== id) : [...saved, id]
@@ -74,7 +64,7 @@ export function isRouteSaved(from: string, to: string): boolean {
   return readSavedEntries().some(entry => entryKey(entry) === key)
 }
 
-// Returns whether the pair is saved afterwards.
+/** Whether it is saved now. */
 export function toggleSavedRoute(from: string, to: string): boolean {
   const route: SavedRoute = { type: 'ROUTE', from, to }
   const key = entryKey(route)
@@ -84,8 +74,7 @@ export function toggleSavedRoute(from: string, to: string): boolean {
   return !wasSaved
 }
 
-// A copy of `list` with the entry at `from` moved to `to`. Out-of-range targets
-// return the list unchanged, so the ends never wrap around.
+/** A copy with one entry moved. Unchanged when out of range. */
 export function moveEntry<T>(list: readonly T[], from: number, to: number): T[] {
   if (from < 0 || from >= list.length || to < 0 || to >= list.length || from === to) return [...list]
   const next = [...list]

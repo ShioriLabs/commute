@@ -1,6 +1,5 @@
 """
-Clip an OSM extract to the basemap's bounds: every way with a node inside
-them, with all of its nodes, so roads crossing the edge stay whole.
+Clip an OSM extract to the basemap's bounds. Ways that cross the edge stay whole.
 
     python3 scripts/clip-osm.py data/osm/java-latest.osm.pbf data/osm/jabodetabek.osm.pbf
 """

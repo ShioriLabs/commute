@@ -1,19 +1,14 @@
 import { type HealthGate, SCOPE_FRESH_MS, isHealthy } from './health'
 import type { Gap, Obs, SnapshotRecord } from './snapshots'
 
-/** Silence between snapshots longer than this is a gap (collector restarts, missing days). */
+/** A longer silence than this is a gap. */
 export const SILENCE_GAP_MS = 90_000
-/** The relay replays the latest snapshot on reconnect; a second one this soon is that replay. */
+/** A second snapshot this soon is the relay's replay. */
 export const REPLAY_WINDOW_MS = 5_000
 
-/*
- * Folds a stream of snapshot records into per-vehicle observation series and
- * the stretches that cannot be trusted.
- *
- * Observations are deduped on the relay's own update time, so a vehicle that
- * sat frozen across ten snapshots contributes one observation, not ten.
- * Unhealthy snapshots and silences are recorded as gaps; consecutive stale
- * snapshots extend one gap rather than stacking.
+/**
+ * Fold snapshots into per-vehicle series and gaps. Dedupe on the relay's update time, so a frozen
+ * vehicle counts once.
  */
 export class SnapshotCollector {
   readonly series = new Map<string, Obs[]>()
@@ -28,7 +23,7 @@ export class SnapshotCollector {
   private prevHealthy = true
 
   constructor(
-    /** Line codes in scope; vehicles on other routes are ignored. */
+    // Lines in scope.
     private readonly routes: ReadonlySet<string>,
     private readonly gate: HealthGate
   ) {}
@@ -58,7 +53,7 @@ export class SnapshotCollector {
       list.push({ t: upd, route, next: next ? next.split('-')[0]! : '' })
     }
 
-    // Spike-era data kept the relay's replayed duplicate; it has zero fresh by construction.
+    // Skip the relay's replay.
     if (this.prevSnapT && rec.t - this.prevSnapT < REPLAY_WINDOW_MS) return
     if (this.prevSnapT && rec.t - this.prevSnapT > SILENCE_GAP_MS) {
       this.gaps.push({ k: 'gap', from: this.prevSnapT, to: rec.t, why: 'silence' })
@@ -67,7 +62,7 @@ export class SnapshotCollector {
     if (!healthy && this.prevSnapT) {
       this.degradedSnaps++
       const last = this.gaps.at(-1)
-      // Extend a running stale stretch rather than stacking one gap per snapshot.
+      // Extend the running stale stretch.
       if (!this.prevHealthy && last?.why === 'stale') last.to = rec.t
       else this.gaps.push({ k: 'gap', from: this.prevSnapT, to: rec.t, why: 'stale' })
     }

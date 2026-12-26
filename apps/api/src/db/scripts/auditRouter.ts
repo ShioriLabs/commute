@@ -11,34 +11,9 @@ import {
 } from './benchShared'
 import { airportExclusion } from 'utils/airport'
 
-/*
- * Measure what the planner RETURNS, over the same sample benchRouter times.
- *
- * The sibling of benchRouter, and the answer to a question timing cannot reach:
- * a change that costs 2x is only worth it if it finds journeys the old one
- * missed, and until now nothing counted those. The caps are documented as lossy
- * (see Bag.maxSize) but the size of the loss has never been measured, so every
- * argument about widening the search has been an argument about adjectives.
- *
- * Run:
- *   pnpm --filter api tsx ./src/db/scripts/auditRouter.ts
- *   pnpm --filter api tsx ./src/db/scripts/auditRouter.ts --save audit.json
- *   pnpm --filter api tsx ./src/db/scripts/auditRouter.ts --baseline audit.json
- *   pnpm --filter api tsx ./src/db/scripts/auditRouter.ts --bag 8 --slack 2
- *
- * Deliberately shares benchShared with benchRouter rather than loading its own
- * graph: an accuracy delta and a timing delta are only comparable when they
- * describe the same 300 pairs on the same network. It also runs WITHOUT
- * scoreFare, matching benchRouter — pricing changes which journeys win the
- * CHEAPEST label but not which ones the search finds, and leaving it out keeps
- * the two scripts measuring one variable.
- *
- * Child-process supervision is copied in shape from benchRouter for the same
- * reason it exists there: some ODs never finish, and an audit that hangs on pair
- * 47 says nothing about 48-299. A pair that never answers is itself a result
- * here — see the timed-out set in the report, which is a hard gate on any
- * configuration, since a percentile is only computed over pairs that ANSWERED.
- */
+// Measure what the planner returns, on benchRouter's sample. Run `pnpm --filter api tsx
+// ./src/db/scripts/auditRouter.ts [--save audit.json] [--baseline audit.json] [--bag 8] [--slack
+// 2]`.
 
 const DEFAULT_TIMEOUT_MS = 4000
 
@@ -47,7 +22,7 @@ interface Audit {
   from: string
   to: string
   journeys: number
-  /** Stops visited and where the walks fall, per journey — the rider-visible shape. */
+  /** Stops visited and where the walks fall. */
   fingerprint: string
   counters: PlanInstrument
 }
@@ -56,15 +31,7 @@ interface Baseline { pairs: [string, { journeys: number, fingerprint: string }][
 
 interface Options { pairs: number, seed: number, timeoutMs: number, bag?: number, slack?: number, rounds?: number }
 
-/*
- * The stops a journey visits and which of them it walks between.
- *
- * Mirrors plan.ts's own journeyPath, which is module-private and should stay
- * that way — the library exports what a caller cannot compute itself, and this
- * is computable from the legs it already returns. Blind to line codes on
- * purpose, so "the same trip on a different corridor" is one shape, matching how
- * the planner dedupes.
- */
+/** A journey's stops and walks, ignoring line codes. Mirror plan.ts's journeyPath. */
 function fingerprintOf(journeys: { legs: RouteLeg[] }[]): string {
   return journeys.map((journey) => {
     const path: string[] = []
@@ -84,7 +51,7 @@ function fingerprintOf(journeys: { legs: RouteLeg[] }[]): string {
   }).sort().join(' | ')
 }
 
-// ── child ────────────────────────────────────────────────────────────────────
+// child
 
 function runChild(startIndex: number, skip: Set<number>, options: Options): void {
   const { router, edges } = loadNetwork()
@@ -97,20 +64,19 @@ function runChild(startIndex: number, skip: Set<number>, options: Options): void
     const counters = newInstrument()
     const journeys = router.findRoutes(from, to, {
       instrument: counters,
-      // Line A is loaded but only offered for airport journeys, as in the API.
+      // Exclude line A except for airport journeys, as the API does.
       excludeLines: airportExclusion(from, to),
       ...(options.bag !== undefined ? { maxBagSize: options.bag } : {}),
       ...(options.rounds !== undefined ? { maxRounds: options.rounds } : {})
     })
 
     const line: Audit = { index, from, to, journeys: journeys.length, fingerprint: fingerprintOf(journeys), counters }
-    // Synchronous, for the same reason as benchRouter: the parent's deadline is
-    // armed by these lines arriving, so buffering would look like a hang.
+    // Write synchronously; the parent's deadline waits on these lines.
     writeFileSync(1, `${JSON.stringify(line)}\n`)
   }
 }
 
-// ── parent ───────────────────────────────────────────────────────────────────
+// parent
 
 async function auditAll(options: Options): Promise<{ results: Audit[], timedOut: number[] }> {
   const results: Audit[] = []
@@ -118,15 +84,7 @@ async function auditAll(options: Options): Promise<{ results: Audit[], timedOut:
   let next = 0
 
   for (;;) {
-    /*
-     * The last index THIS child reported, not the highest ever seen.
-     *
-     * A global max is wrong once any pair has been skipped: it stays pinned at
-     * the furthest result from an earlier child, so every later timeout resolves
-     * to the same `stuck` index, which is then skipped again, forever. The
-     * symptom is a --skip list with one index repeated hundreds of times and a
-     * run that never ends.
-     */
+    // The last index from this child only. A global max would skip the same pair forever.
     let lastInChild = -1
     const outcome = await new Promise<'done' | 'timeout'>((resolve) => {
       const child = spawn(process.execPath, [
@@ -143,13 +101,7 @@ async function auditAll(options: Options): Promise<{ results: Audit[], timedOut:
 
       let buffer = ''
       let timer: NodeJS.Timeout
-      /*
-       * EVERY child pays process start and graph load before its first line, not
-       * just the first one — a resumed child loads the whole network again. Arming
-       * the real budget before anything has been reported therefore kills healthy
-       * children and records pairs as non-terminating that answer fine, which is
-       * the worst possible failure for a script whose timed-out set is a gate.
-       */
+      /** Give every child time to load the graph before its first line. */
       const arm = () => {
         clearTimeout(timer)
         timer = setTimeout(() => {
@@ -186,7 +138,7 @@ async function auditAll(options: Options): Promise<{ results: Audit[], timedOut:
   }
 }
 
-// ── reporting ────────────────────────────────────────────────────────────────
+// reporting
 
 const COUNTER_KEYS = Object.keys(newInstrument()) as (keyof PlanInstrument)[]
 
@@ -311,11 +263,7 @@ async function main(): Promise<void> {
     console.log(`  more journeys   ${gained}`)
     console.log(`  fewer journeys  ${lost}`)
     console.log(`  result set changed at all  ${changedShape}`)
-    /*
-     * A changed result set is not by itself an improvement — it has to be read.
-     * A wider bag can just as easily surface a near-duplicate as a genuinely
-     * different option, and only a person looking at the journeys can tell.
-     */
+    // Read these by hand; a changed result isn't always better.
     if (examples.length > 0) {
       console.log('\nchanged (first 10, inspect these rather than trusting the count):')
       for (const line of examples) console.log(line)

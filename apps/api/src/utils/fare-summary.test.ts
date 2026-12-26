@@ -3,8 +3,7 @@ import type { FareContext } from '@commute/constants'
 import { summarizeFares } from 'utils/fare-summary'
 import type { RouteLeg } from '@commute/tsundere'
 
-// Default single-tap context; step 1 fares don't depend on it, so a fixed value
-// keeps these assertions stable.
+/** Default context; the day and method don't matter for most fares. */
 const ctx: FareContext = { paymentMethod: 'STORED_VALUE', departureAt: new Date('2026-07-18T08:00:00+07:00') }
 
 const ride = (operator: string, lineCode: string, from: string, to: string, distanceM: number): RouteLeg =>
@@ -24,7 +23,7 @@ describe('summarizeFares', () => {
     const s = summarizeFares([ride('KCI', 'B', 'KCI-BOO', 'KCI-MRI', 44000), ride('KCI', 'A', 'KCI-MRI', 'KCI-BST', 36000)], ctx)
     expect(s.segments.map(x => x.fare)).toEqual([5000, 85000])
     expect(s.totalFare).toBe(90000)
-    // No walk was taken, so the rider-facing transfer count is unchanged.
+    // No walk, so no transfer.
     expect(s.transferCount).toBe(0)
   })
 
@@ -54,8 +53,7 @@ describe('summarizeFares', () => {
   })
 
   it('a noTap walk does not start a new fare — same-operator legs price as one run', () => {
-    // Simpang Kuningan <-> Underpass Kuningan shape: TJ ride, gateless underpass
-    // walk, TJ ride. Should price as a single flat TJ fare, not two.
+    // A gateless underpass between two TJ rides is one flat fare.
     const s = summarizeFares([ride('TJ', '9', 'TJ-H00100P', 'TJ-H00113P', 2000), walk('TJ-H00113P', 'TJ-H00115P', 304, true), ride('TJ', '6', 'TJ-H00115P', 'TJ-H00120P', 2000)], ctx)
     expect(s.segments).toHaveLength(1)
     expect(s.totalFare).toBe(3500)
@@ -83,23 +81,122 @@ describe('summarizeFares legSegments', () => {
   })
 })
 
-describe('summarizeFares — JakLingko journey cap', () => {
-  const jaklingko: FareContext = { paymentMethod: 'JAKLINGKO', departureAt: ctx.departureAt }
+describe('summarizeFares: TransJakarta from 2 January 2027', () => {
+  const next: FareContext = { paymentMethod: 'STORED_VALUE', departureAt: new Date('2027-01-04T08:00:00+07:00') }
+  const twoBuses = [ride('TJ', '1', 'TJ-H1', 'TJ-H2', 5000), walk('TJ-H2', 'TJ-H3', 400), ride('TJ', '2', 'TJ-H3', 'TJ-H4', 5000)]
 
-  // Integrated multimodal: MRT (LBB→BHI = 14000) → walk → TJ (3500) → walk → TJ
-  // (3500). Uncapped 21000 across two participating operators (MRTJ + TJ).
-  const integratedJourney = (): RouteLeg[] => [
-    ride('MRTJ', 'M', 'MRTJ-LBB', 'MRTJ-BHI', 15700),
-    walk('MRTJ-BHI', 'TJ-H1', 400),
-    ride('TJ', '1', 'TJ-H1', 'TJ-H2', 5000),
-    walk('TJ-H2', 'TJ-H3', 400),
-    ride('TJ', '2', 'TJ-H3', 'TJ-H4', 5000)
+  it('charges the first tap only', () => {
+    const s = summarizeFares(twoBuses, next)
+    expect(s.segments.map(x => x.fare)).toEqual([5000, 0])
+    expect(s.totalFare).toBe(5000)
+  })
+
+  it('tops up later taps by distance once another operator joins', () => {
+    const s = summarizeFares([
+      ride('TJ', '1', 'TJ-H1', 'TJ-H2', 5000),
+      walk('TJ-H2', 'MRTJ-DKA', 400),
+      ride('MRTJ', 'M', 'MRTJ-DKA', 'MRTJ-BHI', 800),
+      walk('MRTJ-BHI', 'TJ-H3', 400),
+      ride('TJ', '2', 'TJ-H3', 'TJ-H4', 5000)
+    ], next)
+    // 5.8 km is 4000, already paid; 10.8 km is 5250.
+    expect(s.segments.map(x => x.fare)).toEqual([5000, 0, 250])
+    expect(s.totalFare).toBe(5250)
+  })
+
+  /** The JakLingko trial of 26 December 2026. */
+  const trial = [
+    ride('TJ', '1', 'TJ-H1', 'TJ-H2', 1000),
+    walk('TJ-H2', 'TJ-B1', 100),
+    ride('TJ', '4C', 'TJ-B1', 'TJ-B2', 8000),
+    walk('TJ-B2', 'LRTJ-RWM', 300),
+    ride('LRTJ', 'S', 'LRTJ-RWM', 'LRTJ-MGI', 5000),
+    walk('LRTJ-MGI', 'MRTJ-STB', 2700),
+    ride('MRTJ', 'M', 'MRTJ-STB', 'MRTJ-SSM', 5000)
   ]
 
-  it('caps the participating portion at 10000 under JakLingko', () => {
-    const s = summarizeFares(integratedJourney(), jaklingko)
-    expect(s.segments.reduce((sum, x) => sum + (x.fare ?? 0), 0)).toBe(21000) // per-segment stays uncapped
-    expect(s.totalFare).toBe(10000) // MRTJ+TJ+TJ all integrated → whole thing capped
+  it('matches every tap of the JakLingko trial', () => {
+    const s = summarizeFares(trial, next)
+    expect(s.segments.map(x => x.fare)).toEqual([5000, 0, 1000, 1250])
+    expect(s.segments.map(x => x.fareLabel)).toEqual([undefined, undefined, 'Tarif integrasi', 'Tarif integrasi'])
+    expect(s.totalFare).toBe(7250)
+  })
+
+  it('keeps QRIS Tap on separate fares', () => {
+    expect(summarizeFares(trial, { ...next, paymentMethod: 'QRIS_TAP' }).totalFare).toBe(16000)
+  })
+
+  it('refunds nothing when the dear ride comes first', () => {
+    const s = summarizeFares([
+      ride('MRTJ', 'M', 'MRTJ-LBB', 'MRTJ-SSM', 9000),
+      walk('MRTJ-SSM', 'TJ-H1', 400),
+      ride('TJ', '13', 'TJ-H1', 'TJ-H2', 7000)
+    ], next)
+    expect(s.segments.map(x => x.fare)).toEqual([9000, 0])
+  })
+
+  it('never charges a tap above the separate fares, nor the journey above 10000', () => {
+    const mrtThenBus = (busM: number) => summarizeFares([
+      ride('MRTJ', 'M', 'MRTJ-BHI', 'MRTJ-DKA', 800),
+      walk('MRTJ-DKA', 'TJ-H1', 400),
+      ride('TJ', '1', 'TJ-H1', 'TJ-H2', busM)
+    ], next).totalFare
+    expect(mrtThenBus(40000)).toBe(8000)
+    expect(summarizeFares([
+      ride('LRTJ', 'S', 'LRTJ-A', 'LRTJ-B', 12000),
+      walk('LRTJ-B', 'TJ-H1', 400),
+      ride('TJ', '1', 'TJ-H1', 'TJ-H2', 30000),
+      walk('TJ-H2', 'MRTJ-DKA', 400),
+      ride('MRTJ', 'M', 'MRTJ-DKA', 'MRTJ-BHI', 800)
+    ], next).totalFare).toBe(10000)
+  })
+
+  it('leaves KRL out of it', () => {
+    const s = summarizeFares([
+      ride('KCI', 'C', 'KCI-BKS', 'KCI-SUDB', 22000),
+      walk('KCI-SUDB', 'TJ-H1', 400),
+      ride('TJ', '1', 'TJ-H1', 'TJ-H2', 5000)
+    ], next)
+    expect(s.segments.map(x => x.fare)).toEqual([3000, 5000])
+  })
+
+  it('still charges every tap before then', () => {
+    expect(summarizeFares(twoBuses, ctx).totalFare).toBe(7000)
+  })
+})
+
+describe('summarizeFares: promo days', () => {
+  it('labels only the segments the promo covers', () => {
+    const s = summarizeFares([
+      ride('KCI', 'C', 'KCI-BKS', 'KCI-SUDB', 22000),
+      walk('KCI-SUDB', 'MRTJ-DKA', 400),
+      ride('MRTJ', 'M', 'MRTJ-DKA', 'MRTJ-BHI', 800)
+    ], { paymentMethod: 'STORED_VALUE', departureAt: new Date('2026-12-31T12:00:00+07:00') })
+    expect(s.segments.map(x => [x.fare, x.fareLabel])).toEqual([[3000, undefined], [1, 'Tarif khusus Natal dan Tahun Baru']])
+    expect(s.totalFare).toBe(3001)
+  })
+})
+
+describe('summarizeFares: JakLingko integrated fare', () => {
+  const jaklingko: FareContext = { paymentMethod: 'JAKLINGKO', departureAt: ctx.departureAt }
+
+  /** MRT 14000, TJ 3500, TJ 3500: 21000 separately. */
+  const integratedJourney = (busM = 5000): RouteLeg[] => [
+    ride('MRTJ', 'M', 'MRTJ-LBB', 'MRTJ-BHI', 15700),
+    walk('MRTJ-BHI', 'TJ-H1', 400),
+    ride('TJ', '1', 'TJ-H1', 'TJ-H2', busM),
+    walk('TJ-H2', 'TJ-H3', 400),
+    ride('TJ', '2', 'TJ-H3', 'TJ-H4', busM)
+  ]
+
+  it('caps the integrated part at 10000', () => {
+    const s = summarizeFares(integratedJourney(10000), jaklingko)
+    expect(s.segments.reduce((sum, x) => sum + (x.fare ?? 0), 0)).toBe(21000) // segments keep their own fares
+    expect(s.totalFare).toBe(10000) // 35.7 km is 11500 before the cap
+  })
+
+  it('adds up the distance of every integrated ride', () => {
+    expect(summarizeFares(integratedJourney(), jaklingko).totalFare).toBe(9000) // 25.7 km, so 26
   })
 
   it('does not cap the same journey under stored value', () => {
@@ -107,9 +204,8 @@ describe('summarizeFares — JakLingko journey cap', () => {
     expect(s.totalFare).toBe(21000)
   })
 
-  it('charges non-integrated legs (KCI) in full on TOP of the capped portion', () => {
-    // KCI (54800m = 6000, NOT integrated) → walk → MRT (14000) → walk → TJ (3500).
-    // Integrated portion = MRT+TJ = 17500 → capped to 10000; KCI 6000 rides on top.
+  it('charges non-integrated legs (KCI) in full on top of the integrated part', () => {
+    // MRT and TJ are 20.7 km, so 21; KCI's 6000 is on top.
     const s = summarizeFares([
       ride('KCI', 'C', 'KCI-BOO', 'KCI-SUDB', 54800),
       walk('KCI-SUDB', 'MRTJ-LBB', 400),
@@ -117,7 +213,7 @@ describe('summarizeFares — JakLingko journey cap', () => {
       walk('MRTJ-BHI', 'TJ-H1', 400),
       ride('TJ', '1', 'TJ-H1', 'TJ-H2', 5000)
     ], jaklingko)
-    expect(s.totalFare).toBe(6000 + 10000) // KCI full + capped MRT/TJ
+    expect(s.totalFare).toBe(6000 + 7750)
   })
 
   it('does NOT cap a KCI-only journey even split by a walk (KCI not integrated)', () => {
@@ -130,8 +226,7 @@ describe('summarizeFares — JakLingko journey cap', () => {
   })
 
   it('does NOT cap a KCI + LRTJBDB journey (neither is integrated)', () => {
-    // Both operators sit outside JakLingko, so no cap despite being multimodal.
-    // KCI 22000m = 3000; LRTJBDB DKA->JTM (20000 on the table) off-peak Sat capped at 10000.
+    // Neither operator is in JakLingko, so no cap.
     const s = summarizeFares([
       ride('KCI', 'C', 'KCI-BKS', 'KCI-SUDB', 22000),
       walk('KCI-SUDB', 'LRTJBDB-DKA', 400),
@@ -141,18 +236,37 @@ describe('summarizeFares — JakLingko journey cap', () => {
   })
 
   it('does NOT cap a single participating-operator journey (MRT LBB→BHI)', () => {
-    // MRT Lebak Bulus → Bundaran HI = 14000, one operator. Integrated fare needs
-    // >1 participating mode, so this stays 14000 regardless of card.
+    // One operator only, so no integrated fare.
     const s = summarizeFares([ride('MRTJ', 'M', 'MRTJ-LBB', 'MRTJ-BHI', 15700)], jaklingko)
     expect(s.totalFare).toBe(14000)
   })
 
-  it('leaves an under-cap integrated journey at its real total', () => {
-    // MRT (BHI→DKA = 3000) → walk → TJ (3500) = 6500, integrated but under cap.
+  it('prices the integrated part by distance', () => {
+    // 5.8 km, so 6: 2500 + 250 * 6.
     const s = summarizeFares([
       ride('MRTJ', 'M', 'MRTJ-BHI', 'MRTJ-DKA', 800),
       walk('MRTJ-DKA', 'TJ-H1', 400),
       ride('TJ', '1', 'TJ-H1', 'TJ-H2', 5000)
+    ], jaklingko)
+    expect(s.totalFare).toBe(4000)
+  })
+
+  it('matches the official example', () => {
+    // MRT Lebak Bulus to ASEAN, 9 km, then TJ CSW to Puri Beta, 7 km.
+    const legs = [
+      ride('MRTJ', 'M', 'MRTJ-LBB', 'MRTJ-SSM', 9000),
+      walk('MRTJ-SSM', 'TJ-H1', 400),
+      ride('TJ', '13', 'TJ-H1', 'TJ-H2', 7000)
+    ]
+    expect(summarizeFares(legs, jaklingko).totalFare).toBe(6500)
+  })
+
+  it('never charges more than the separate fares', () => {
+    // 3000 + 3500 beats 2500 + 250 * 31, capped at 10000.
+    const s = summarizeFares([
+      ride('MRTJ', 'M', 'MRTJ-BHI', 'MRTJ-DKA', 800),
+      walk('MRTJ-DKA', 'TJ-H1', 400),
+      ride('TJ', '1', 'TJ-H1', 'TJ-H2', 30000)
     ], jaklingko)
     expect(s.totalFare).toBe(6500)
   })
@@ -168,8 +282,7 @@ describe('summarizeFares — JakLingko journey cap', () => {
 })
 
 describe('summarizeFares — Dukuh Atas priced corridor', () => {
-  // MRT → free walk → paid corridor (KCI-SUD↔LRTJBDB-DKA) → LRT.
-  // MRT DKA→BHI = 3000; LRTJBDB DKA→SET (off-peak Sat) = 5000.
+  /** MRT 3000, free walk, paid corridor, LRT 5000. */
   const corridorJourney = (): RouteLeg[] => [
     ride('MRTJ', 'M', 'MRTJ-BHI', 'MRTJ-DKA', 800),
     walk('MRTJ-DKA', 'KCI-SUD', 90), // free
@@ -194,15 +307,14 @@ describe('summarizeFares — Dukuh Atas priced corridor', () => {
   it('leaves ordinary free-walk journeys with no priced transfers', () => {
     const s = summarizeFares([ride('KCI', 'C', 'KCI-A', 'KCI-B', 10000), walk('KCI-B', 'KCI-C'), ride('KCI', 'T', 'KCI-C', 'KCI-D', 10000)], ctx)
     expect(s.surchargedTransfers).toHaveLength(0)
-    expect(s.totalFare).toBe(6000) // unchanged from the free-walk test above
+    expect(s.totalFare).toBe(6000) // as with the free walk above
   })
 
   it('drops the surcharge when the rider transits KCI-SUD by KCI train (Kranji → LRT shape)', () => {
-    // KCI ride into KCI-SUD → corridor → LRT ride: already inside Sudirman's
-    // gates, so no passerby surcharge. KCI 17500m = 3000; LRTJBDB DKA->RAS = 5700.
+    // Already inside Sudirman's gates, so no surcharge. KCI 3000, LRT 5700.
     const s = summarizeFares([
       ride('KCI', 'C', 'KCI-KRI', 'KCI-SUD', 17500),
-      walk('KCI-SUD', 'LRTJBDB-DKA', 310), // corridor, but no surcharge (prev is a KCI ride)
+      walk('KCI-SUD', 'LRTJBDB-DKA', 310), // no surcharge after a KCI ride
       ride('LRTJBDB', 'BK', 'LRTJBDB-DKA', 'LRTJBDB-RAS', 900)
     ], { paymentMethod: 'STORED_VALUE', departureAt: ctx.departureAt })
     expect(s.surchargedTransfers).toHaveLength(0)

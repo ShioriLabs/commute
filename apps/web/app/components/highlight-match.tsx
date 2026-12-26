@@ -1,5 +1,4 @@
-// Highlights the first case-insensitive substring hit of `query` inside
-// `text` (pure-fuzzy matches render plain).
+/** Highlight the first match of `query`, ignoring case. Fuzzy matches stay plain. */
 export default function HighlightMatch({ text, query }: { text: string, query?: string }) {
   if (!query) return <>{text}</>
   const matchIndex = text.toLowerCase().indexOf(query.toLowerCase())

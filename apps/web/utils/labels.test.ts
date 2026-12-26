@@ -17,8 +17,7 @@ describe('joinLabels', () => {
 })
 
 describe('formatPlatformCode', () => {
-  // Stations sign an island platform as a range ("1/2"), so the separator is
-  // tightened rather than spaced like a label join.
+  // Shown tight, as on signs.
   it('replaces the slash in a platform range', () => {
     expect(formatPlatformCode('1/2')).toBe('1·2')
     expect(formatPlatformCode('3/4')).toBe('3·4')

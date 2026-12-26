@@ -1,18 +1,9 @@
 import type { Passing } from './arrivals'
 import type { Dir } from './snapshots'
 
-/*
- * One bus's passings cut into trips: runs along one line and direction with
- * the stop index only going up. Run times and first/last buses are read off
- * these (docs/tj-observed-timings.md).
- *
- * A trip may have holes: stops whose passing was never seen because the relay
- * went stale or two observations were too far apart. Its end-to-end time is
- * still real (both ends were seen), so holes don't split it. Only adjacent,
- * directly observed passings make a hop time; see `hops`.
- */
+// Cut a bus's passings into trips. Trips may have holes; only adjacent, seen passings make a hop time.
 
-/** Consecutive passings further apart than this are two trips (a layover, a bus parked mid-route). */
+/** Passings farther apart than this are two trips. */
 export const TRIP_BREAK_MS = 30 * 60_000
 
 export interface Trip {
@@ -44,19 +35,14 @@ export function splitTrips(passings: readonly Passing[], breakMs = TRIP_BREAK_MS
 export interface Hop {
   route: string
   dir: Dir
-  /** Index of the stop the hop leaves; it ends at `from + 1`. */
+  /** Index of the stop the hop leaves. */
   from: number
   /** Passing time at `from`, ms. */
   t: number
   durationMs: number
 }
 
-/**
- * Passing-to-passing times between adjacent stops. A passing is the moment
- * `next_stops` moves on, so this is departure to departure: the ride plus the
- * dwell at the next stop. Both ends must come from a single-stop step (span 1),
- * otherwise the time was spread evenly by interpolation rather than seen.
- */
+/** Times between adjacent stops, departure to departure. Skip interpolated passings (span above 1). */
 export function hops(trip: Trip, unhealthy?: { overlaps: (from: number, to: number) => boolean }): Hop[] {
   const out: Hop[] = []
   const list = trip.passings

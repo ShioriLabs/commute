@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { findDiscs, nearestDisc, sameKind } from './map-discs'
 import type { Raster } from './map-pdf'
 
-// Grey background, black ring of outer radius `ro`, white inside radius `ri`.
+/** A black ring on grey, white inside `ri`. */
 function ring(size: number, scale: number, cx: number, cy: number, ro: number, ri: number, glyph = false): Raster {
   const w = size * scale
   const data = new Uint8Array(w * w * 3).fill(240)

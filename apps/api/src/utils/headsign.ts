@@ -6,25 +6,18 @@ import { findTopology } from 'utils/topology'
 import { memoize } from 'utils/memo'
 import { lineKey } from 'utils/ids'
 
-// Mid-loop service termini. Cikarang-loop trains terminate at Kampung Bandan
-// (via Pasar Senen) or Angke (via Manggarai), not at a graph terminus, so the
-// direction walk must stop there instead of circling out the mouth. Service
-// knowledge, kept beside LOOP_DISCRIMINATORS in utils/directions.ts.
+/** Where loop trains end mid-loop. See LOOP_DISCRIMINATORS in utils/directions.ts. */
 const LOOP_SERVICE_TERMINI: Record<string, string[]> = {
   'KCI:C': ['KPB', 'AK']
 }
 
 export interface Headsign {
   code: string
-  // Set when the boarding station is outside the loop and the terminus is a
-  // mid-loop one, so "Kampung Bandan" reads "Kampung Bandan via Pasar Senen".
+  /** Set when boarding outside the loop for a stop inside it. */
   viaCode: string | null
 }
 
-// Trunk spine: the topology path extended by its continuation branch (the
-// first non-loop branch off the trunk's end — Bogor past Citayam), mirroring
-// classifyBranch in utils/topology.ts. Used to break junction forks toward
-// the mainline service.
+/** The trunk plus its continuation branch. Mirror classifyBranch in utils/topology.ts. */
 function buildTrunkSpine(topology: LineTopology): string[] {
   const spine = topology.path.map(stop => stop.station)
   const firstNonLoop = (topology.branches ?? []).find(branch => !branch.closeTo)
@@ -34,10 +27,7 @@ function buildTrunkSpine(topology: LineTopology): string[] {
   return spine
 }
 
-// Stops a train runs through without calling, keyed by the bridged hop
-// `from>to` (see Stop.serves). The line graph still joins such a stop to both
-// neighbours, so a leg that skipped it would otherwise find it as a second way
-// forward and give up at a phantom fork.
+/** Stops passed without calling, by hop `from>to`. Without these, the walk finds a false fork. */
 const bridgedStopsCache = new Map<string, Map<string, string[]>>()
 function bridgedStops(lineKey: string, topology: LineTopology): Map<string, string[]> {
   return memoize(bridgedStopsCache, lineKey, () => {
@@ -51,10 +41,24 @@ function bridgedStops(lineKey: string, topology: LineTopology): Map<string, stri
   })
 }
 
-// The terminus a leg's train heads toward, found by extending the leg's
-// travel direction along the line graph until the line ends or a mid-loop
-// service terminus is reached. Null when no single direction can be resolved:
-// off-topology lines, walks that close a loop, or ambiguous junction forks.
+/**
+ * Where a leg's bus ends, for a line with its own stop list each way. The merged graph forks where
+ * the lists differ, so read the list. A list can run past the terminus to turn around (13 at CBD
+ * Ciledug), so stop where the other direction starts.
+ */
+function listedTerminus(topology: LineTopology, stationCodes: string[]): string | null {
+  if (!topology.pathReverse) return null
+  const [out, back] = [topology.path, topology.pathReverse].map(list => list.map(stop => stop.station)) as [string[], string[]]
+  for (const [list, other] of [[out, back], [back, out]] as const) {
+    const start = list.findIndex((_, i) => stationCodes.every((code, j) => list[i + j] === code))
+    if (start === -1) continue
+    const ahead = list.slice(start + stationCodes.length - 1)
+    return ahead.includes(other[0]!) ? other[0]! : ahead.at(-1)!
+  }
+  return null
+}
+
+/** Follow a leg's direction to its terminus. Null for unknown lines, closed loops and unclear forks. */
 export function computeHeadsignCode(
   operator: Operator,
   lineCode: string,
@@ -63,6 +67,8 @@ export function computeHeadsignCode(
   if (stationCodes.length < 2) return null
   const topology = findTopology(operator, lineCode)
   if (!topology) return null
+  const listed = listedTerminus(topology, stationCodes)
+  if (listed) return { code: listed, viaCode: null }
 
   const graph = getLineGraph(operator, lineCode, topology)
   let prev = stationCodes[stationCodes.length - 2]!
@@ -84,12 +90,11 @@ export function computeHeadsignCode(
   }
 
   const finish = (code: string): Headsign => {
-    // Boarding inside the loop already fixes the side; no via needed.
+    // Boarding inside the loop already fixes the side.
     if (!serviceTermini.has(code) || loopInterior.has(stationCodes[0]!)) {
       return { code, viaCode: null }
     }
-    // Entering through the mouth, both sides of the loop depart the same way,
-    // so the via is what tells the rider which train to board.
+    /** Both sides leave the same way, so name the via. */
     const via = (LOOP_DISCRIMINATORS[key] ?? [])
       .find(discriminator => discriminator !== code && visited.has(discriminator))
     return { code, viaCode: via ?? null }
@@ -98,16 +103,15 @@ export function computeHeadsignCode(
   for (let step = 0; step <= graph.adjacency.size; step++) {
     if (serviceTermini.has(current)) return finish(current)
     const forward = (graph.adjacency.get(current) ?? []).filter(code => code !== prev)
-    if (forward.length === 0) return finish(current) // reached the line's terminus
+    if (forward.length === 0) return finish(current) // the line's terminus
     const candidates = forward.filter(code => !visited.has(code))
-    if (candidates.length === 0) return null // walk closed a loop
+    if (candidates.length === 0) return null // closed a loop
 
     let next: string
     if (candidates.length === 1) {
       next = candidates[0]!
     } else {
-      // Junction fork (Citayam): follow the mainline; ambiguous forks (loop
-      // mouths like Jatinegara) get no headsign.
+      // Follow the mainline at a fork; give up when it isn't clear.
       const index = spine.indexOf(current)
       const mainline = candidates.filter(code =>
         index !== -1 && (spine[index - 1] === code || spine[index + 1] === code)

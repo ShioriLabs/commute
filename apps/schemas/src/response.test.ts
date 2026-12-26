@@ -36,7 +36,7 @@ describe('StandardResponse', () => {
   })
 
   it('still supports optional chaining, so existing call sites keep working', () => {
-    // Typed as the union (like a fetch result before narrowing).
+    // Type as the union, like an un-narrowed fetch result.
     const responses: StandardResponse<{ name: string }>[] = [
       { status: 200, data: { name: 'BNI City' } },
       { status: 404, error: { code: 'NOT_FOUND', message: 'Not found' } }
@@ -53,7 +53,7 @@ describe('StandardResponse', () => {
       error: { code: 'NOT_FOUND', message: 'Not found' }
     }
 
-    // The guarantee is compile-time; at runtime the object still exists.
+    // Only types enforce this; the object still exists at runtime.
     expect(both.status).toBe(200)
   })
 

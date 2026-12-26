@@ -1,7 +1,7 @@
 interface Props {
   mode: 'OFFLINE' | 'NO_DATA' | 'ERROR' | 'NO_SCHEDULE'
   onRetry?: () => void
-  // Override the mode's default copy (e.g. station-specific messages).
+  /** Override the default copy. */
   title?: string
   message?: string
 }
@@ -19,16 +19,14 @@ const COPY = {
     title: 'Jadwal Tidak Tersedia',
     message: 'Silakan coba lagi beberapa saat lagi'
   },
-  // Operators without a published timetable (e.g. TransJakarta) — not an error.
+  // Not an error: some operators publish no timetable.
   NO_SCHEDULE: {
     title: 'Jadwal Tidak Tersedia',
     message: 'Lihat papan keberangkatan atau tanyakan pramusapa'
   }
 } as const
 
-// Per-mode illustration. NO_SCHEDULE shows a TJ officer beside an empty
-// departure board (mirrors the "check the board / ask an officer" copy); the
-// other states keep the station/magnifying-glass image.
+/** NO_SCHEDULE shows an officer by an empty board. */
 const ILLUSTRATION = {
   NO_SCHEDULE: {
     src: 'no_schedule',

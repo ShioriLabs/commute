@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CompactLineGroupedTimetable } from '@commute/schemas'
-import { buildGroups, destinationMarks, directionName, formatHourMinute, hourBlocks, serviceDayMidnight, type DepartureRow } from './grid'
+import { buildGroups, destinationMarks, hourBlocks, serviceDayMidnight, type DepartureRow } from './grid'
 
 const row = (boundFor: string, minute: number): DepartureRow => ({ key: `${boundFor}:${minute}`, tripNumber: null, boundFor, via: null, minute, sortKey: minute })
 
@@ -75,14 +75,7 @@ describe('serviceDayMidnight', () => {
   })
 })
 
-describe('formatHourMinute', () => {
-  it('wraps minutes past midnight', () => {
-    expect(formatHourMinute(24 * 60 + 5)).toBe('00.05')
-    expect(formatHourMinute(19 * 60 + 6)).toBe('19.06')
-  })
-})
-
-describe('directionName', () => {
+describe('group names', () => {
   it('uses the hand-written name most departures fall under', () => {
     const [group] = buildGroups([{
       line: 'KCI:B',
@@ -94,16 +87,20 @@ describe('directionName', () => {
     expect(group.name).toBe('Bogor & Nambo')
   })
 
-  it('honours through stops', () => {
-    const directions = [
-      { name: 'Manggarai & Kampung Bandan', termini: ['Kampung Bandan'], through: ['Manggarai'] },
-      { name: 'Pasar Senen & Kampung Bandan', termini: ['Kampung Bandan'], through: ['Pasar Senen'] }
-    ]
-    expect(directionName([row('Kampung Bandan', 1)], ['Pasar Senen', 'Kampung Bandan'], directions)).toBe('Pasar Senen & Kampung Bandan')
+  it('leaves out places the station is already past, and names tabs by what each serves', () => {
+    const tab = (key: string, label: string[], trips: Record<string, number>) => ({
+      key, label, platformCode: null,
+      destinations: Object.entries(trips).map(([boundFor, count]) => ({ boundFor, via: null, schedules: Array.from({ length: count }, (_, i) => [null, 300 + i]) }))
+    })
+    const names = (code: string, timetable: unknown[]) =>
+      buildGroups([{ line: 'KCI:B', timetable }] as never, new Date(2026, 11, 14), () => undefined, code).map(g => g.name)
+    expect(names('BJD', [tab('n', ['Jakarta Kota'], { 'Jakarta Kota': 20, 'Depok': 16 }), tab('s', ['Bogor'], { Bogor: 30 })])).toEqual(['Jakarta Kota', 'Bogor'])
+    expect(names('CTA', [tab('b', ['Bogor'], { Bogor: 30 }), tab('n', ['Nambo'], { Nambo: 9 })])).toEqual(['Bogor', 'Nambo'])
   })
 
   it('falls back to the last label on uncurated lines', () => {
-    expect(directionName([row('Lebak Bulus', 1)], ['Lebak Bulus'], [])).toBeNull()
+    const [group] = buildGroups([{ line: 'MRTJ:M', timetable: [{ key: 'a', label: ['Blok A', 'Lebak Bulus'], platformCode: null, destinations: [{ boundFor: 'Lebak Bulus', via: null, schedules: [[null, 60]] }] }] }] as never, new Date(2026, 11, 14), () => undefined)
+    expect(group.name).toBe('Lebak Bulus')
   })
 })
 

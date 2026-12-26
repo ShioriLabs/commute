@@ -2,13 +2,12 @@ import { THROUGH_RUNNING } from '@commute/constants'
 import type { TripContinuation } from '@commute/tsundere'
 import type { TripPattern } from 'db/data/trips'
 
-// A hand-over longer than this is a different working, not the same train running on.
+/** A longer gap is a different train. */
 const MAX_HAND_OVER_S = 15 * 60
 
-/*
- * Trains that change number mid-run and carry on (THROUGH_RUNNING): trip N
- * ends its pattern at the station, N+1 starts one there, on an overlapping day,
- * leaving 0-15 min after N arrives.
+/**
+ * Trains that change number and carry on: trip N ends here and N+1 leaves within MAX_HAND_OVER_S.
+ * See THROUGH_RUNNING.
  */
 export function buildContinuations(patterns: readonly TripPattern[]): TripContinuation[] {
   const continuations: TripContinuation[] = []

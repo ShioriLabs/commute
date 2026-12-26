@@ -63,7 +63,7 @@ describe('groupAmenities', () => {
       { type: 'ESCALATOR_PAID' },
       { type: 'LOCKERS', text: 'Dekat pintu A' }
     ])
-    // No complete pair here (no nursing room, no lift), so nothing is lifted.
+    // No complete pair, so nothing moves up.
     expect(groups.map(g => g.name)).toEqual(['Mushola', 'Eskalator', 'Toilet', 'Loker'])
     expect(groups[3]?.variants).toEqual([{ label: null, accessible: false, text: 'Dekat pintu A' }])
   })

@@ -1,20 +1,20 @@
 import type { ReactNode } from 'react'
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { getTintFromColor } from 'utils/colors'
 import { rankSearchables } from './rank-searchables'
 import type { Searchable } from '@commute/schemas'
 import { useSearchables } from '~/hooks/use-searchables'
-import { CaretRightIcon, MagnifyingGlassIcon, NavigationArrowIcon, PencilSimpleIcon, PushPinIcon, XCircleIcon } from '@phosphor-icons/react'
+import { MagnifyingGlassIcon, NavigationArrowIcon, PencilSimpleIcon, PushPinIcon, XCircleIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
 import { clearHistory, mergeHistory, readRecentRoutes, readRecents, recordRecent, type HistoryItem, type RecentEntry, type RecentRoute } from 'utils/recents'
 import { entryKey, isSavedRoute, readSavedEntries, readSavedStations, SAVED_ENTRIES_EVENT, toggleSavedRoute, toggleSavedStation } from 'utils/saved-stations'
-import { buildFarePath } from 'utils/fare-url'
 import { haptic } from 'utils/haptics'
 import { LIST_STAGGER, staggerDelay } from 'utils/stagger'
 import FarePanel from '~/components/fare-sheet/fare-panel'
 import CriteriaBar from '~/components/fare-sheet/criteria/criteria-bar'
 import { resolveStationId } from '~/components/fare-sheet/pickable-station'
+import FareShareButton from '~/components/fare-sheet/fare-share-button'
 import SaveRouteButton from '~/components/fare-sheet/save-route-button'
 import { useFareQuery } from '~/components/fare-sheet/use-fare-query'
 import { useLines } from '~/hooks/use-lines'
@@ -25,12 +25,10 @@ import FoldedPairNames from '~/components/fare-sheet/folded-pair-names'
 import { LINE_COLOR_FALLBACK } from '~/components/transit-geometry'
 import RouteSelector, { type RouteEnd } from './route-selector'
 import { usePane } from '~/components/desktop-pane'
+import { useReducedMotion } from '~/hooks/reduced-motion'
+import { SwapBoxMorph } from '~/lib/swap-box-morph'
 
-// Resolves mixed station/hub entries against the prebuilt index (already
-// fetched by the parent, so SWR serves this from cache), preserving the given
-// order. Ids live in `data`: 'station-id' or 'hub-id', matching
-// RecentEntry.type. Memoized because the idle state is gated on the live
-// query, so it re-renders on the keystroke that opens a search.
+/** Stations and hubs from the index, in the given order. Memoized, since this renders on a keystroke. */
 function useResolved(items: RecentEntry[], searchables: Searchable[]) {
   const byId = useMemo(() => {
     const index = new Map<string, Searchable>()
@@ -48,15 +46,16 @@ function useResolved(items: RecentEntry[], searchables: Searchable[]) {
 
 const asStations = (ids: string[]): RecentEntry[] => ids.map(id => ({ type: 'STATION', id }))
 
-// Pinned stations as a sideways row of tiles, tinted from each station's first line.
-// The pencil goes to the settings page, the one place pins are reordered.
-// `grid`: desktop's Temukan panel, where a mouse wheel can't scroll a sideways row.
+/**
+ * Pinned stations as tiles. Reorder them in settings. `grid` for desktop, where a wheel can't
+ * scroll sideways.
+ */
 function PinnedRail({ ids, searchables, onClick, grid = false }: { ids: string[], searchables: Searchable[], onClick: (e: React.MouseEvent<HTMLAnchorElement>) => void, grid?: boolean }) {
   const entries = useMemo(() => asStations(ids), [ids])
   const saved = useResolved(entries, searchables)
   const pane = usePane()
   if (saved.length === 0) return null
-  // In desktop home's pane, Settings opens there too.
+  /** On desktop, open Settings in the pane. */
   const openInPane = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (!pane || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
@@ -101,8 +100,7 @@ function PinnedRail({ ids, searchables, onClick, grid = false }: { ids: string[]
 
 const PIN_ROUNDELS = 4
 
-// A section's small title, its text lined up with the text inside the boxes below.
-// `flush`: in desktop's panel, whose boxes have no side margin of their own.
+/** A section's title, lined up with the text below. `flush` in desktop's panel. */
 function SectionHeading({ title, flush = false, children }: { title: string, flush?: boolean, children?: ReactNode }) {
   return (
     <div className={clsx('flex items-center justify-between', flush ? 'px-4' : 'px-8')}>
@@ -112,13 +110,9 @@ function SectionHeading({ title, flush = false, children }: { title: string, flu
   )
 }
 
-/*
- * Stations and routes as one history, newest first (see mergeHistory).
- *
- * The same list serves both halves of the page. Searching, a station row links
- * to its page and carries the OTW pill. Picking a route end, it fills the armed
- * field instead, and only stations that can be a fare end are offered. A route
- * row fills both ends either way.
+/**
+ * Stations and routes, newest first. While picking, only stations that can be an end, and rows fill
+ * it. A route fills both.
  */
 function HistoryList({
   items,
@@ -138,7 +132,7 @@ function HistoryList({
 }: {
   items: HistoryItem[]
   searchables: Searchable[]
-  // Set while an end is armed: only these station ids are offered.
+  /** Set while picking: offer only these. */
   pickableIds: ReadonlySet<string> | null
   savedIds: ReadonlySet<string>
   savedRouteKeys: ReadonlySet<string>
@@ -183,7 +177,7 @@ function HistoryList({
   const picking = pickableIds !== null
 
   return (
-    <article className="mt-6 max-w-3xl mx-auto">
+    <article data-swap-anchor className="mt-6 max-w-3xl mx-auto">
       <SectionHeading title="Terakhir Dicari">
         <button type="button" onClick={onClear} className="text-sm font-bold text-brand cursor-pointer">
           Hapus
@@ -214,7 +208,7 @@ function HistoryList({
           const saved = savedRouteKeys.has(entryKey({ type: 'ROUTE', from: route.from, to: route.to }))
           const label = `${from.title} ke ${to.title}`
           const accent = (from.type === 'LINE' ? from.line : from.lines[0])?.colorCode ?? LINE_COLOR_FALLBACK
-          // Same row frame as SearchableItem, so the two kinds read as one list.
+          // Match SearchableItem's row.
           return (
             <li
               key={`route:${route.from}>${route.to}`}
@@ -234,8 +228,7 @@ function HistoryList({
                 onClick={() => onToggleSaveRoute(route)}
                 aria-label={saved ? `Hapus rute ${label} dari simpanan` : `Simpan rute ${label}`}
                 aria-pressed={saved}
-                // Same pin as the station rows, so a pinned route and a pinned
-                // station read as the same state.
+                // Match the station rows' pin.
                 className={clsx(
                   'shrink-0 w-11 h-11 rounded-full flex items-center justify-center cursor-pointer transition-colors duration-150 ease',
                   saved ? 'text-brand' : 'text-slate-500 hover:text-slate-600'
@@ -255,10 +248,9 @@ type HistoryRow
   = | { kind: 'place', searchable: Searchable }
     | { kind: 'route', route: RecentRoute, from: Searchable, to: Searchable }
 
-// Rail lines grouped by operator, linking to their line pages. Fed by the index's
-// LINE entries, which exclude TJ (no line pages without topology).
+/** Rail lines by operator. TJ has no line pages. */
 function LineGroups({ searchables, className, flush = false }: { searchables: Searchable[], className?: string, flush?: boolean }) {
-  // Memoized: scans the whole index, and the idle state re-renders on the keystroke that leaves it.
+  /** Memoized; it scans the whole index. */
   const groups = useMemo(() => {
     const byOperator = new Map<string, Array<Extract<Searchable, { type: 'LINE' }>>>()
     for (const searchable of searchables) {
@@ -296,41 +288,31 @@ function LineGroups({ searchables, className, flush = false }: { searchables: Se
   )
 }
 
+/** Solid behind the card, fading below it. */
+const HEADER_BACKDROP = 'bg-linear-to-t from-transparent to-ground to-[1rem]'
+
 interface Props {
-  // Header slots so Dialog-bound components (DialogTitle, CloseButton) stay in
-  // the sheet wrapper — this component must also render standalone on /search.
+  /** Slots, so Dialog parts stay in the sheet. This also renders on /search. */
   title: ReactNode
   closeButton: ReactNode
-  // In desktop home's pane: as wide as the pane, not the screen.
+  /** As wide as the pane. */
   inPane?: boolean
 }
 
 export default function SearchContent({ title, closeButton, inPane = false }: Props) {
-  // One request, already in `Searchable` shape — stations (directional pairs
-  // folded), hubs and lines. Replaces the /stations + /hubs + /operators
-  // fan-out this used to do, and the index it used to rebuild on every mount.
+  // One request for stations, hubs and lines.
   const { searchables, isLoading } = useSearchables()
   const [searchQuery, setSearchQuery] = useState<string>('')
-  // Keep the input instant while the fuzzy filter runs against a
-  // lower-priority, deferred copy of the query — the index is several hundred
-  // searchables and scoring every keystroke synchronously was janking the field.
+  // Filter on a deferred query, so typing stays fast.
   const deferredQuery = useDeferredValue(searchQuery)
   const [history, setHistory] = useState<HistoryItem[]>([])
   const [savedStations, setSavedStations] = useState<string[]>([])
   const [savedRouteKeys, setSavedRouteKeys] = useState<ReadonlySet<string>>(() => new Set())
-  /*
-   * Null while searching. Set, the search bar is the Dari/Ke selector, and
-   * `armed` is the end the list below is filling (null once both are set and
-   * the answer is showing).
-   *
-   * Not persisted: the page always opens on the search bar, and OTW is one tap
-   * from any station row or from beside the field.
-   */
+  // Null while searching; otherwise the bar is the Dari/Ke pair and `armed` is the end to fill. Never stored.
   const [route, setRoute] = useState<{ armed: RouteEnd | null } | null>(null)
-  // The station row opened onto "Dari Sini" / "Ke Sini", if any.
+  // The row showing "Dari Sini" and "Ke Sini".
   const [otwOpenId, setOtwOpenId] = useState<string | null>(null)
-  // No initialPair and no onPairChange: this surface never reads or writes
-  // `?from=&to=`. Only /fare does, because only /fare is SEO-decorated.
+  // Never uses `?from=&to=`; only /fare does.
   const fareQuery = useFareQuery()
   const {
     origin,
@@ -343,28 +325,26 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
     resetPair,
     setPair
   } = fareQuery
-  const fareSharePath = buildFarePath(origin?.id, destination?.id, fareQuery.criteria)
+
+  // Lifted, so sharing names the route on screen.
+  const [selectedJourney, setSelectedJourney] = useState(0)
+  useEffect(() => setSelectedJourney(0), [fareQuery.fare])
 
   const routeMode = route !== null
   const pairComplete = !!pairFromId && !!pairToId
-  /*
-   * The end being filled. A route with an empty end always has one armed, even
-   * if `route.armed` says otherwise (Escape on a half pair, say): the list
-   * below has to be filling something.
-   */
+  // A route with an empty end always has one armed.
   const armed: RouteEnd | null = !routeMode
     ? null
     : route.armed ?? (!pairFromId ? 'origin' : !pairToId ? 'destination' : null)
   const picking = armed !== null
   const showAnswer = routeMode && !picking && pairComplete
-  // A recent pair would overwrite the end already filled, so only places once one is set.
+  /** With one end set, only places; a route would overwrite it. */
   const visibleHistory = useMemo(
     () => pairFromId || pairToId ? history.filter(item => item.kind === 'place') : history,
     [history, pairFromId, pairToId]
   )
 
-  // Only stations that can be a fare end, narrowed by the operator criterion
-  // the same way the picker dialog is.
+  /** Stations that can be an end, for the chosen operator. */
   const pickableIds = useMemo(
     () => new Set(pickableStations.map(station => station.id)),
     [pickableStations]
@@ -372,8 +352,7 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
 
   const idle = searchQuery.length < 2
   useEffect(() => {
-    // Re-read on each return to the idle list: the route just answered, and any
-    // pin set on its result, both happened while this list was hidden.
+    // Read again on return, since both may have changed.
     if (!idle) return
     setHistory(mergeHistory(readRecents(), readRecentRoutes()))
     setSavedRouteKeys(new Set(readSavedEntries().filter(isSavedRoute).map(entryKey)))
@@ -385,8 +364,20 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
 
   const searchInputRef = useRef<HTMLInputElement>(null)
   const scrollRef = useRef<HTMLElement>(null)
+  const [boxMorph] = useState(() => new SwapBoxMorph())
+  const reducedMotion = useReducedMotion()
+  /** Call right before swapping the bar and the card. */
+  const captureBox = useCallback(() => {
+    if (scrollRef.current) boxMorph.capture(scrollRef.current)
+  }, [boxMorph])
+  const reducedMotionRef = useRef(reducedMotion)
+  reducedMotionRef.current = reducedMotion
+  useLayoutEffect(() => {
+    if (scrollRef.current) boxMorph.play(scrollRef.current, reducedMotionRef.current)
+  }, [boxMorph, routeMode])
+  useEffect(() => () => boxMorph.stop(), [boxMorph])
   const { line: lookupLine } = useLines()
-  // The folded card's arrow: the answer's first ridden line, as FarePanel's folded box.
+  /** The first ridden line's colour. */
   const accent = useMemo(() => {
     const board = fareQuery.fare?.data?.journeys[0]?.steps.find(step => step.type === 'BOARD')
     return (board ? lookupLine(board.line)?.colorCode : undefined) ?? LINE_COLOR_FALLBACK
@@ -394,8 +385,7 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
 
   const filteredSearchables = useMemo(() => rankSearchables(searchables, deferredQuery), [deferredQuery, searchables])
 
-  // Picking an end, only stations that can be one. Filtered after ranking so
-  // the order matches what the same query shows while searching.
+  /** Filter after ranking, to keep the order. */
   const visibleResults = useMemo(
     () => (picking
       ? filteredSearchables.filter(searchable => pickableIds.has(searchable.data?.['station-id'] ?? ''))
@@ -403,19 +393,7 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
     [filteredSearchables, picking, pickableIds]
   )
 
-  /*
-   * The idle-state rails wait one frame before mounting.
-   *
-   * This sheet is opened by the homepage card's morph, and everything under it
-   * mounts in the single commit that opens the dialog — measured at ~173ms at
-   * 4x CPU, all of it landing before the transition even starts, which is where
-   * that open's dropped frames came from. The input is what the tap was for;
-   * the rails below are not, and they carry the bulk of the nodes.
-   *
-   * rAF rather than a timer: it yields exactly once, so the rails land on the
-   * very next frame instead of at a guessed delay. Same idea as the fare
-   * picker's INITIAL_ROWS/renderAll staging, one step instead of two.
-   */
+  // Wait a frame for the rails, or opening drops frames.
   const [railsMounted, setRailsMounted] = useState(false)
   useEffect(() => {
     const raf = requestAnimationFrame(() => setRailsMounted(true))
@@ -425,8 +403,7 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
   const savedIds = useMemo(() => new Set(savedStations), [savedStations])
 
   useEffect(() => {
-    // Only on the search bar: in route mode the armed field takes the caret
-    // itself (StationField), and stealing it back 250ms later would fight it.
+    // Not in route mode, where the field takes focus itself.
     if (routeMode) return
     const timer = setTimeout(() => {
       if (searchInputRef.current) {
@@ -436,7 +413,7 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
     return () => clearTimeout(timer)
   }, [searchInputRef, routeMode])
 
-  // Stable identity so memoized SearchableItem rows don't re-render per keystroke.
+  /** Stable, so rows don't re-render while typing. */
   const handleSearchClick = useCallback((e: React.MouseEvent<HTMLAnchorElement>) => {
     const { stationId, hubId } = e.currentTarget.dataset
     if (stationId) {
@@ -446,8 +423,7 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
     }
   }, [])
 
-  // Stable for the same reason. The id rides on the button's dataset, and the
-  // returned list is what storage now holds, so the pills follow at once.
+  /** Stable too. Returns what storage now holds. */
   const handleToggleSave = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
     const { stationId } = e.currentTarget.dataset
     if (!stationId) return
@@ -466,11 +442,7 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
     setHistory([])
   }, [])
 
-  /*
-   * Fill one end, then move on to whichever end is still empty. Picking the
-   * other end's station swaps (handleSelect's rule), which leaves both filled,
-   * so "the other end" is checked against what it held before the pick.
-   */
+  /** Fill an end, then go to the empty one. Check against the old pair, since a swap fills both. */
   const fillEnd = useCallback((stationId: string, end: RouteEnd) => {
     const station = resolveStationId(pickableStations, stationId)
     if (!station) return
@@ -493,9 +465,10 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
     const { stationId, end } = e.currentTarget.dataset
     if (!stationId || (end !== 'origin' && end !== 'destination')) return
     haptic()
+    captureBox()
     setOtwOpenId(null)
     fillEnd(stationId, end)
-  }, [fillEnd])
+  }, [fillEnd, captureBox])
 
   const handlePick = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
     const { stationId } = e.currentTarget.dataset
@@ -509,60 +482,54 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
     const to = resolveStationId(pickableStations, recent.to)
     if (!from || !to) return
     haptic()
+    captureBox()
     setPair(from, to)
     setOtwOpenId(null)
     setRoute({ armed: null })
     setSearchQuery('')
-  }, [pickableStations, setPair])
+  }, [pickableStations, setPair, captureBox])
 
-  // Carries whatever was typed into Dari: the rider may have been looking for
-  // the station they are starting from.
+  /** Keep what was typed as Dari. */
   const handleStartRoute = useCallback(() => {
     haptic()
+    captureBox()
     setOtwOpenId(null)
     setRoute({ armed: 'origin' })
-  }, [])
+  }, [captureBox])
 
   const handleExitRoute = useCallback(() => {
+    captureBox()
     resetPair()
     setRoute(null)
     setSearchQuery('')
-  }, [resetPair])
+  }, [resetPair, captureBox])
 
   const handleArm = useCallback((end: RouteEnd) => {
     setRoute({ armed: end })
     setSearchQuery('')
   }, [])
 
-  // Backs out of the field, but only to a complete pair: with an end still
-  // empty there is nothing to show but the list that fills it.
+  /** Back out only to a complete pair. */
   const handleCancelArm = useCallback(() => {
     setSearchQuery('')
     if (pairComplete) setRoute({ armed: null })
   }, [pairComplete])
 
-  // scrollbar-gutter: results grow and shrink per keystroke; without the
-  // reserved gutter the whole sheet shifts sideways each time the list
-  // crosses one screen tall on classic-scrollbar platforms.
+  // Reserve the scrollbar's space, or the sheet shifts while typing.
   return (
     <section ref={scrollRef} className={clsx('bg-ground overflow-y-auto pb-4 scrollbar-gutter-stable', inPane ? 'w-full h-dvh no-row-entrance' : 'w-screen h-full')}>
-      {/* z-index matters twice here. `sticky` alone does not raise an element
-          above later siblings, so without one the content below scrolls
-          *through* this header. And it has to beat z-[1], not merely have one:
-          the selector's swap button and FarePanel's controls carry z-[1], so a
-          header at the same level loses to them on paint order. */}
+      {/* Must beat z-[1], which the swap button and FarePanel use. */}
       <div
         data-od-host
-        className={clsx('px-4 pb-4 sticky top-0 z-2 max-w-3xl mx-auto', inPane ? 'pt-6' : 'pt-8', showAnswer ? 'pointer-events-none' : 'bg-ground')}
+        data-swap-host
+        className={clsx('px-4 pb-4 sticky top-0 z-2 max-w-3xl mx-auto', inPane ? 'pt-6' : 'pt-8', showAnswer ? 'pointer-events-none' : HEADER_BACKDROP)}
       >
-        {/* Folding, the card keeps its layout height; the white stops where it visibly ends. */}
+        {/* Folding keeps the layout height, so stop the white where the card ends. */}
         {showAnswer
-          ? <div aria-hidden className="absolute inset-x-0 top-0 -z-10 bg-ground" style={{ height: 'calc(100% - var(--od-p, 0) * var(--od-delta, 0px))' }} />
+          ? <div aria-hidden className={`absolute inset-x-0 top-0 -z-10 ${HEADER_BACKDROP}`} style={{ height: 'calc(100% - var(--od-p, 0) * var(--od-delta, 0px))' }} />
           : null}
-        {/* Boxes (the search bar, the Dari/Ke card, pinned chips) sit at the
-            header's px-4; the title row is text, so it takes another px-4 to
-            line up with the text inside them. */}
-        {/* In desktop's pane the panel carries the title and the way out. */}
+        {/* The title is text, so pad it once more to match the boxes' text. */}
+        {/* On desktop, the panel has the title and close. */}
         {inPane
           ? null
           : (
@@ -571,7 +538,7 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
                 { closeButton }
               </div>
             )}
-        <div className={clsx(!inPane && 'mt-4')}>
+        <div data-swap-stage className={clsx('relative', !inPane && 'mt-4')}>
           {routeMode
             ? (
                 <RouteSelector
@@ -589,14 +556,13 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
                 />
               )
             : (
-                /* OTW sits inside the field, Google Maps style: the field is
-                   where a trip starts either way, and a second box beside it
-                   read as a separate control. */
+                // OTW inside the field, as in Google Maps.
                 <div className="flex gap-2">
                   <div className="relative flex-1 min-w-0">
                     <MagnifyingGlassIcon weight="bold" className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500 pointer-events-none" />
                     <input
                       id="search-input"
+                      data-swap-box
                       className={clsx(
                         'w-full ps-11 py-2.5 rounded-full bg-stone-100/80 border-2 border-stone-200/40 focus:outline-stone-300/60',
                         searchQuery.length > 0 ? 'pe-11' : 'pe-4'
@@ -640,35 +606,36 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
 
       {showAnswer
         ? (
-            // The sticky header's padding already spaces the answer from the card.
-            <div className="px-4 pb-4 max-w-3xl mx-auto *:first:mt-0">
+            // The header's padding already spaces this.
+            <div data-swap-below className="px-4 pb-4 max-w-3xl mx-auto *:first:mt-0">
               <FarePanel
                 query={fareQuery}
                 fields={false}
-                footer={fareSharePath
-                  ? (
-                      <div className="mt-4 flex gap-2">
-                        <Link
-                          to={fareSharePath}
-                          className="grow flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-stone-100/80 border-2 border-stone-200/40 font-bold cursor-pointer"
-                        >
-                          Buka halaman tarif
-                          <CaretRightIcon weight="bold" className="w-4 h-4" />
-                        </Link>
-                        <SaveRouteButton
-                          fromId={pairFromId}
-                          toId={pairToId}
-                          className="shrink-0 w-13 flex items-center justify-center rounded-xl bg-stone-100/80 border-2 border-stone-200/40 cursor-pointer"
-                        />
-                      </div>
-                    )
-                  : null}
+                selectedIndex={selectedJourney}
+                onSelectIndex={setSelectedJourney}
+                footer={(
+                  <div className="mt-4 flex gap-2">
+                    <SaveRouteButton
+                      fromId={pairFromId}
+                      toId={pairToId}
+                      labelled
+                      className="grow flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-stone-100/80 border-2 border-stone-200/40 font-bold cursor-pointer"
+                    />
+                    <FareShareButton
+                      fromId={pairFromId}
+                      toId={pairToId}
+                      criteria={fareQuery.criteria}
+                      journeyKey={fareQuery.fare?.data?.journeys[selectedJourney]?.key}
+                      className="shrink-0 w-13 flex items-center justify-center rounded-xl bg-stone-100/80 border-2 border-stone-200/40 cursor-pointer"
+                    />
+                  </div>
+                )}
               />
             </div>
           )
         : (
-            // Same as the answer: the sticky header's padding spaces the first section.
-            <div className="*:first:mt-0">
+            // The header's padding already spaces this.
+            <div data-swap-below className="*:first:mt-0">
               {idle && railsMounted
                 ? (
                     <>
@@ -731,10 +698,7 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
                             key={`${searchable.type}:${searchable.to}`}
                             searchable={searchable}
                             onClick={handleSearchClick}
-                            // Deferred on purpose: passing the live query would force every
-                            // row to re-render at urgent priority on each keystroke, blocking
-                            // the input — the exact jank useDeferredValue exists to avoid.
-                            // It also matches the list, which is filtered by deferredQuery.
+                            // Deferred, or every row re-renders per keystroke. Must match the list.
                             query={deferredQuery}
                             index={index}
                             saved={savedIds.has(stationId)}
@@ -769,10 +733,7 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
   )
 }
 
-/*
- * Desktop home's left panel while Temukan is in the pane: the pinned stations
- * as tiles, then the line list, both moved out of the pane.
- */
+/** Desktop: the pinned tiles and the lines, moved out of the pane. */
 export function TemukanPanel() {
   const { searchables } = useSearchables()
   const [savedStations, setSavedStations] = useState<string[]>([])

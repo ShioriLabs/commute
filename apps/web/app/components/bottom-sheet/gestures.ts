@@ -14,7 +14,7 @@ const WHEEL_SNAP_LOCK_MS = 350
 const SCROLL_MOMENTUM_TAU = 325
 const SCROLL_MIN_VELOCITY = 0.02 // px/ms
 
-// pending: pressed, not yet moved far enough to pick drag or scroll.
+/** pending: pressed, not yet a drag or scroll. */
 type Gesture =
   | { mode: 'pending', pointerId: number, y: number, startHeight: number, fromHandle: boolean }
   | { mode: 'drag', y: number, startHeight: number }
@@ -34,14 +34,12 @@ interface SheetGestureOptions {
   fullPx: number
 }
 
-// The sheet is touch-action: none, so it drives both its own height and its
-// body's scroll by hand, including the fling.
+/** The sheet is touch-action: none, so it moves and scrolls by hand, fling included. */
 export function useSheetGestures({ sheetRef, bodyRef, heightRef, applyHeight, lerpWakeRef, snap, setSnap, open, viewportH, peekPx, fullPx }: SheetGestureOptions) {
   const gestureRef = useRef<Gesture | null>(null)
   const velocityRef = useRef<Array<{ t: number, y: number }>>([])
   const suppressClickRef = useRef(false)
-  // Chrome drops the first click up to ~1s after a fling (tap suppression),
-  // so a clean tap with no click is clicked on the browser's behalf.
+  // Chrome drops the first click after a fling, so click for it.
   const tapRef = useRef<{ target: HTMLElement, x: number, y: number, at: number, pointerId: number } | null>(null)
   const pendingTapRef = useRef<HTMLElement | null>(null)
   const momentumRef = useRef(0)
@@ -97,10 +95,9 @@ export function useSheetGestures({ sheetRef, bodyRef, heightRef, applyHeight, le
     }
     suppressClickRef.current = false
     armTap(e)
-    // A second finger doesn't take over a gesture already under way.
+    // A second finger never takes over.
     if (gestureRef.current && gestureRef.current.mode !== 'pending') return
-    // No pointer capture until the drag commits: capturing here would retarget
-    // the click and break taps on links and buttons inside the sheet.
+    // Capture only once dragging, or taps on links break.
     gestureRef.current = {
       mode: 'pending',
       pointerId: e.pointerId,
@@ -119,7 +116,7 @@ export function useSheetGestures({ sheetRef, bodyRef, heightRef, applyHeight, le
       const wanted = g.startHeight - (e.clientY - g.y)
       applyHeight(clampHeight(wanted))
       pushVelocity(e.timeStamp, e.clientY)
-      // Pushed past full: hand off to scrolling the body.
+      // Past full: scroll the body.
       if (wanted > fullPx && bodyRef.current) {
         gestureRef.current = { mode: 'scroll', pointerId: e.pointerId, lastY: e.clientY }
         if (snap !== 'full') setSnap('full')
@@ -134,7 +131,7 @@ export function useSheetGestures({ sheetRef, bodyRef, heightRef, applyHeight, le
       const dy = e.clientY - g.lastY
       g.lastY = e.clientY
       if (!body) return
-      // Pulled down at the top: hand off to dragging the sheet.
+      // Pulled down at the top: drag the sheet.
       if (dy > 0 && body.scrollTop <= 0) {
         gestureRef.current = { mode: 'drag', y: e.clientY, startHeight: fullPx }
         velocityRef.current = []
@@ -229,9 +226,7 @@ export function useSheetGestures({ sheetRef, bodyRef, heightRef, applyHeight, le
     setSnap(nextSnap)
   }
 
-  // Wheel snaps on the first notch rather than following distance, then
-  // swallows the rest of the burst. Native listener: React's onWheel is
-  // passive, so preventDefault would not work there.
+  // Snap on the first notch and swallow the rest. Native listener, since React's is passive.
   useEffect(() => {
     const body = bodyRef.current
     if (!body) return
@@ -258,14 +253,10 @@ export function useSheetGestures({ sheetRef, bodyRef, heightRef, applyHeight, le
     }
     body.addEventListener('wheel', onWheel, { passive: false })
     return () => body.removeEventListener('wheel', onWheel)
-    // `open`: the body only exists while open, so the listener attaches then.
+    // The body only exists while open.
   }, [fullPx, peekPx, open, bodyRef, heightRef, lerpWakeRef, setSnap])
 
-  /*
-   * A drag that began outside the sheet (the map's fare chip, its collapsed
-   * state): the sheet opens from 0 and follows. Released by projection to the
-   * nearest of closed, peek and full, since it starts below peek.
-   */
+  /** A drag that starts on the map's fare chip. Released to the nearest of closed, peek and full. */
   const externalDrag = {
     start: (clientY: number) => {
       gestureRef.current = { mode: 'drag', y: clientY, startHeight: heightRef.current }
@@ -316,7 +307,7 @@ export function useSheetGestures({ sheetRef, bodyRef, heightRef, applyHeight, le
         e.preventDefault()
         e.stopPropagation()
       },
-      // A native link drag would cancel the pointer stream.
+      // A link drag would cancel the pointer.
       onDragStart: (e: React.DragEvent) => e.preventDefault()
     },
     headerTapHandlers: {

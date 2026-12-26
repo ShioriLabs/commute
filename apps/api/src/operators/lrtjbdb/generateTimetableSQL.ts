@@ -2,27 +2,14 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { LINES } from './lines'
 
-/*
- * Batch CSV -> SQL generator for the hand-transcribed LRT Jabodebek
- * timetables (source: official @lrt_jabodebek Instagram schedule posters —
- * there is no public API). Reads every `<STATION>_<LINE>_<DEST>_<DAY>.csv` in
- * ./timetables (one departure per line, H:MM or HH:MM) and overwrites the
- * committed `lrtjbdb_<STATION>_<LINE>_<DEST>_<DAY>_timetable.sql` files in
- * db/scripts, so `git diff` is the transcription review. See
- * ./timetables/README.md for the workflow and transcription checklist.
- *
- * The `<DAY>` slot is REQUIRED, not optional-defaulting-to-weekday. LRT
- * Jabodebek publishes a separate weekend timetable, and an optional slot would
- * let a weekend file that lost its suffix load as weekday data and wipe the
- * real weekday board — a silent, total loss of a hand-transcribed poster. A
- * required slot turns that into a parse error before anything is written.
- */
+// Generate the LRT Jabodebek timetables from ./timetables/`<STATION>_<LINE>_<DEST>_<DAY>.csv` into
+// db/scripts. `<DAY>` is required, so a weekend file can't wipe weekday rows. See
+// ./timetables/README.md.
 
 const INPUT_DIR = path.join(__dirname, 'timetables')
 const OUTPUT_DIR = path.resolve(__dirname, '../../db/scripts')
 
-// boundFor uses the terminus's sponsored display name (stations.formattedName)
-// — keep in sync with lrtjbdb_stations_insert.sql when a sponsor changes.
+/** The terminus's sponsored name. Keep in step with lrtjbdb_stations_insert.sql. */
 export const DEST_BOUND_FOR: Record<string, string> = {
   DKA: 'Dukuh Atas Bank Syariah Indonesia',
   JTM: 'Jatimulya',
@@ -31,13 +18,7 @@ export const DEST_BOUND_FOR: Record<string, string> = {
 
 const LINE_CODES = new Set<string>(LINES.map(line => line.lineCode))
 
-/*
- * Day types a poster can cover, and the `schedules.dayMask` each writes.
- *
- * WD is Monday-Friday and WE is the whole weekend: LRT Jabodebek publishes one
- * weekend timetable, not a Saturday one and a Sunday one, so splitting them
- * here would invent a distinction the operator does not make.
- */
+/** Day types a poster covers. There is one weekend board. */
 export const DAY_MASKS: Record<string, number> = { WD: 0b100, WE: 0b011 }
 
 export interface TimetableFileKey {
@@ -73,9 +54,7 @@ export function parseTimetableFilename(basename: string): TimetableFileKey | { e
   return { station, line, dest, day }
 }
 
-// Zero-padding is a deliberate fix: the previously committed SQL stored
-// unpadded hours ('6:18:00') and timetables sort lexically on
-// estimatedDeparture, so 6am departures sorted after 11pm ones.
+/** Always zero-pad: timetables sort as text. */
 export function normalizeTime(raw: string): string | null {
   const match = raw.trim().match(/^([01]?\d|2[0-3]):([0-5]\d)$/)
   if (!match?.[1] || !match[2]) return null
@@ -83,17 +62,8 @@ export function normalizeTime(raw: string): string | null {
 }
 
 /**
- * Network-wide trip numbers, derived from poster column order. The source
- * posters are trip matrices (columns = trains), and each CSV preserves that
- * column order, so line k of every station's CSV in a direction is the same
- * physical train — no correlation needed, unlike the MRTJ sync. This only
- * holds while every trip serves every station; main() enforces it by
- * requiring equal departure counts across a direction's CSVs.
- *
- * Numbering mirrors the MRTJ convention: towards the central terminus
- * (Dukuh Atas) even, away odd, ordered by origin departure; Bekasi line
- * takes the 1000-series and Cibubur the 2000-series so trunk stations
- * (SET..CWG) serving both lines never collide.
+ * First trip number per direction, following CSV line order: even towards Dukuh Atas, odd away;
+ * 1000s for Bekasi, 2000s for Cibubur.
  */
 export const TRIP_NUMBER_BASE: Record<string, number> = {
   BK_DKA: 1000,
@@ -114,16 +84,7 @@ export function buildTimetableSQL(station: string, line: string, dest: string, d
     return `('${id}', '${stationId}', '${tripNumber}', '${time}', '${time}', '${boundFor}', '${line}', ${dayMask}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`
   })
 
-  /*
-   * The delete makes re-applying a file safe on an already-loaded station
-   * (a resync would otherwise hit primary-key conflicts). Scoped by id
-   * pattern rather than boundFor: ids are stable while boundFor labels
-   * change on terminus re-sponsoring, which would strand old rows.
-   *
-   * The day sits in the id for the same reason it sits in the pattern: a file
-   * must clear only the rows it is about to replace. Without it, loading the
-   * weekend board would delete the weekday one — the pattern would match both.
-   */
+  // Clear only this file's rows, by id pattern. Sponsors change boundFor, so don't match on it.
   const clearStatement = `DELETE FROM schedules WHERE id LIKE '${stationId}-${line}-${day}-%-${dest}';\n`
   const insertStatement = 'INSERT INTO schedules (id, stationId, tripNumber, estimatedDeparture, estimatedArrival, boundFor, lineCode, dayMask, createdAt, updatedAt) VALUES\n'
   const switchTimetableSynced = `UPDATE stations SET timetableSynced = 1 WHERE id = '${stationId}';\n`
@@ -190,15 +151,10 @@ function main() {
     parsedFiles.push({ key, times })
   }
 
-  // Trip numbers are assigned by CSV line index, which identifies the same
-  // train across stations only if every trip serves every station. A count
-  // mismatch within a direction means a short-working or a transcription
-  // slip — refuse to number rather than misalign silently.
+  // Trip numbers follow the CSV line, so refuse when stations disagree on the count.
   const countsByDirection = new Map<string, Set<number>>()
   for (const { key, times } of parsedFiles) {
-    // Partitioned by DAY as well as direction: a weekday board and a weekend
-    // board legitimately run different numbers of trips, and comparing them
-    // would report every station as disagreeing with itself.
+    // Compare within a day type; weekend counts differ.
     const direction = `${key.line}_${key.dest}_${key.day}`
     const counts = countsByDirection.get(direction) ?? new Set()
     counts.add(times.length)
@@ -226,8 +182,7 @@ function main() {
   const expected = expectedCombos()
   const missing = [...expected].filter(combo => !transcribed.has(combo)).sort()
   console.log(`\nTranscribed ${transcribed.size}/${expected.size} station/line/direction/day combos.`)
-  // Reported per day so the weekend backlog is a number rather than something
-  // to count by eye against the checklist.
+  // Report per day, to show what is left to transcribe.
   for (const day of Object.keys(DAY_MASKS)) {
     const done = [...transcribed].filter(combo => combo.endsWith(`_${day}`)).length
     console.log(`  ${day}: ${done}`)

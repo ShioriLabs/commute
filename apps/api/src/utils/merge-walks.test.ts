@@ -39,7 +39,7 @@ describe('roundWalkM', () => {
   })
 
   it('judges the band on the sum, not on how it rounds', () => {
-    // 480 is under 500, so it goes to 500 on the 50 step; 520 is over, so 600.
+    // Steps of 50 up to 500, then 100.
     expect(roundWalkM(480)).toBe(500)
     expect(roundWalkM(520)).toBe(600)
   })
@@ -93,7 +93,7 @@ describe('mergeConsecutiveWalks', () => {
 
 describe('the hops behind a merged walk', () => {
   it('keeps each hop\'s raw distance, unmeasured ones included', () => {
-    // 0 means UNMEASURED: it is exactly the hop the timing must still floor.
+    // 0 means unmeasured. Keep it, so timing applies the floor.
     const { legs } = mergeConsecutiveWalks([walk('A', 'B', 0), walk('B', 'C', 300)])
     expect(hopsOf(legs[0]!)).toEqual([0, 300])
   })
@@ -110,7 +110,7 @@ describe('the hops behind a merged walk', () => {
     expect(body.legs[0]).not.toHaveProperty('hopsM')
     expect(body.journeys[0]!.legs[0]).not.toHaveProperty('hopsM')
     expect(body.journeys[0]!.totalFare).toBe(0)
-    // The cached original is untouched; the timing still needs it.
+    // The original keeps its hops for timing.
     expect(hopsOf(merged[0]!)).toEqual([100, 100])
   })
 })

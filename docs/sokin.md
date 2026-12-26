@@ -255,7 +255,7 @@ implementation:
    destination-only OG card. Buildable today on the existing to-only flow.
    Android: learn the Sokin link.
 2. **Timed Sokin.** After `arrive-by.md` phase 1 (rail). The optional time picker
-   and `jam` in the link. TJ routes get "sekitar" once arrive-by phase 2 ships.
+   and `jam` in the link. TJ routes get "sekitar" (built 2026-12-26).
 3. **"Pakai lokasiku" on web**, whenever the web app gets geolocation (exists on
    Android already).
 4. **Any address**, after POIs. A sqid can't carry an address, so this is where a

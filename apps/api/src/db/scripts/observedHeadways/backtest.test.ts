@@ -12,12 +12,7 @@ import {
 } from './backtest'
 import { column } from './fit'
 
-/*
- * Synthetic days with a known truth: every key at the column runs a fixed
- * headway, so the exact expectation is the count. `quiet` keys had training
- * arrivals but none on the day they are scored, which is the sparse case the
- * old |log| score could never see.
- */
+/** Days with a fixed headway per key. `quiet` keys don't run on the scored day. */
 function day(
   date: string,
   keys: Record<string, number | undefined>,
@@ -75,7 +70,7 @@ describe('strata', () => {
   })
 
   it('scores a key with training arrivals but none on the held-out day (the sparse case)', () => {
-    // QUIET runs on four days and is absent on the fifth: that fold scores it as zero.
+    /** QUIET misses the fifth day, so that fold scores it as zero. */
     const history = dates.map((d, i) => day(d, { ...manyStops(10, 300), 'T@TJ-QUIET@F': i === 4 ? undefined : 1800 }))
     const result = backtest(history, [exact, wrong], gtfs, 'loo', undefined, focus)
     const withQuiet = result.strata![column('WD', 10)]!
@@ -94,14 +89,14 @@ describe('strata', () => {
   })
 
   it('vouches a stratum only with enough buckets and a lower deviance', () => {
-    // 40 stops x 5 days of loo = 200 frequent buckets: past the bar.
+    /** 40 stops x 5 days is 200 frequent buckets, enough to judge. */
     const history = dates.map(d => day(d, manyStops(40, 300)))
     const result = backtest(history, [exact, wrong], gtfs, 'loo', undefined, focus)
     const verdict = vouchedStrata(result).get(column('WD', 10))
     expect(result.strata![column('WD', 10)]!.frequent.n).toBeGreaterThanOrEqual(MIN_VALIDATION_BUCKETS)
     expect(verdict).toEqual({ frequent: true, sparse: false })
 
-    // The same model against a baseline that is better is not vouched, however many buckets.
+    // A better baseline wins, however many buckets.
     const reversed = backtest(history, [wrong, exact], gtfs, 'loo', undefined, { model: 'wrong', baseline: 'exact' })
     expect(vouchedStrata(reversed).has(column('WD', 10))).toBe(false)
   })
@@ -114,21 +109,19 @@ describe('strata', () => {
   })
 
   it('judges the sparse stratum on its own, so frequent wins cannot carry it', () => {
-    // exact wins the frequent keys; on the sparse ones `bad` predicts correctly and `exact` is the loser.
+    /** `exact` wins the frequent keys and loses the sparse ones. */
     const sparseBad = { name: 'sparseBad', fit: () => ({ headway: (key: string) => (key.includes('SPARSE') ? 900 : 300) }) }
     const sparseGood = { name: 'sparseGood', fit: () => ({ headway: (key: string) => (key.includes('SPARSE') ? 1800 : 600) }) }
     const history = dates.map(d => day(d, { ...manyStops(40, 300), ...manyStops(40, 1800, 'SPARSE') }))
     const result = backtest(history, [sparseBad, sparseGood], gtfs, 'loo', undefined, { model: 'sparseBad', baseline: 'sparseGood' })
     const verdict = vouchedStrata(result).get(column('WD', 10))
-    // sparseBad predicts 900 (>= the threshold, so sparse) and is worse than sparseGood's 1800 there;
-    // it predicts 300 on frequent keys, better than 600.
+    // sparseBad loses the sparse keys and wins the frequent ones.
     expect(verdict?.frequent).toBe(true)
     expect(verdict?.sparse).toBe(false)
   })
 
   it('puts a key in the stratum of the cell that ships for it, when the model says which', () => {
-    // The stop's own value is sparse (1000 s), but it ships as part of a 300 s
-    // line-direction profile, so that is the verdict that applies to it.
+    /** Judge the stop by its line's profile, not its own value. */
     const factored = { name: 'factored', fit: () => ({ headway: () => 1000, stratumHeadway: () => 300 }) }
     const history = dates.map(d => day(d, manyStops(40, 1000)))
     const row = backtest(history, [factored, wrong], gtfs, 'loo', undefined, { model: 'factored', baseline: 'wrong' }).strata![column('WD', 10)]!
@@ -169,17 +162,14 @@ describe('selectShippedCells', () => {
 })
 
 describe('the with-buses guard', () => {
-  // A model that predicts less service than the fallback everywhere wins every
-  // empty bucket. Quiet keys run on exactly one of the five days, so each is empty
-  // in the four folds that hold another day out; the always-running keys are the
-  // ones that expose it.
+  /** Predicting less service wins every empty bucket; only running keys expose it. */
   const underPredicts = { name: 'under', fit: () => ({ headway: () => 1800 }) }
   const fallback = { name: 'fallback', fit: () => ({ headway: () => 300 }) }
   const quiet = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`T@TJ-Q${i}@F`, 300]))
 
   const history = dates.map((d, i) => {
     const keys: Record<string, number | undefined> = { ...manyStops(40, 300) }
-    // 400 quiet keys, each present on exactly one day (rotating).
+    // 400 quiet keys, each present on one day.
     for (const [key, headway] of Object.entries(quiet(400))) {
       const n = Number(key.slice(key.indexOf('Q') + 1, key.indexOf('@F')))
       keys[key] = n % 5 === i ? headway : undefined
@@ -191,9 +181,9 @@ describe('the with-buses guard', () => {
     const result = backtest(history, [underPredicts, fallback], gtfs, 'loo', undefined, { model: 'under', baseline: 'fallback' })
     const sparse = result.strata![column('WD', 10)]!.sparse
     expect(sparse.n).toBeGreaterThanOrEqual(MIN_VALIDATION_BUCKETS)
-    // It wins pooled (the empties) ...
+    // Wins overall, thanks to empty buckets...
     expect(sparse.devModel).toBeLessThan(sparse.devBaseline)
-    // ... and loses where buses ran.
+    // ...and loses where buses ran.
     expect(sparse.nBuses).toBeGreaterThan(0)
     expect(sparse.devModelBuses / sparse.nBuses).toBeGreaterThan(sparse.devBaselineBuses / sparse.nBuses)
   })
@@ -204,8 +194,7 @@ describe('the with-buses guard', () => {
   })
 
   it('still vouches a model that is better where buses ran', () => {
-    // Sparse keys that genuinely run every 30 minutes, predicted correctly, against a baseline
-    // that says every 50: better pooled and better where buses ran, so it must ship.
+    /** Rare but real service, predicted correctly, must ship. */
     const sparseKeys = dates.map(d => day(d, manyStops(40, 1800, 'SPARSE')))
     const right = { name: 'right', fit: () => ({ headway: () => 1800 }) }
     const wrong = { name: 'wrong', fit: () => ({ headway: () => 3000 }) }
@@ -216,7 +205,7 @@ describe('the with-buses guard', () => {
 
 describe('heldBackCells', () => {
   const history = dates.map(d => day(d, { ...manyStops(40, 300), ...manyStops(40, 1800, 'SPARSE') }))
-  // Wins frequent, loses sparse (it says 900 where the truth and the baseline say 1800).
+  /** Wins frequent, loses sparse. */
   const sparseBad = { name: 'sparseBad', fit: () => ({ headway: (key: string) => (key.includes('SPARSE') ? 900 : 300) }) }
   const sparseGood = { name: 'sparseGood', fit: () => ({ headway: (key: string) => (key.includes('SPARSE') ? 1800 : 600) }) }
   const result = backtest(history, [sparseBad, sparseGood], gtfs, 'loo', undefined, { model: 'sparseBad', baseline: 'sparseGood' })

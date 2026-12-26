@@ -7,7 +7,7 @@ describe('getMRTJFare', () => {
   })
 
   it('falls back to the reverse direction', () => {
-    // FTM->LBB is not stored; the reverse LBB->FTM (4000) should be used.
+    // Not stored, so use the reverse.
     expect(getMRTJFare('FTM', 'LBB')).toBe(4000)
   })
 

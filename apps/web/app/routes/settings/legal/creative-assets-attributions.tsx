@@ -1,5 +1,6 @@
 import BackTitlePage from '~/components/back-title-page'
 import PageMain from '../../../components/page-main'
+import { usePageClose } from '~/hooks/page-close'
 /* eslint-disable @stylistic/jsx-one-expression-per-line */
 
 export function meta() {
@@ -9,10 +10,11 @@ export function meta() {
 }
 
 export default function CreativeAssetsAttributionsSettingsPage() {
+  const handleBack = usePageClose('/settings/legal')
   return (
     <PageMain className="overflow-x-clip">
       <article className="bg-ground w-full min-h-screen pb-8">
-        <BackTitlePage title="Atribusi Aset Kreatif" onBack={() => history.back()}>
+        <BackTitlePage title="Atribusi Aset Kreatif" onBack={handleBack}>
           <div className="mt-8 px-8 text-sm wrap-break-word max-w-3xl mx-auto">
             <p>
               <b>Commute</b> menggunakan aset-aset kreatif berikut untuk memberikan sentuhan ajaib dari sisi visual. Kami berterima kasih kepada para kreator yang telah menyediakan aset-aset ini secara terbuka untuk digunakan oleh publik.

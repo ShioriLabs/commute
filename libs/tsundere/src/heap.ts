@@ -1,16 +1,6 @@
-/*
- * A binary min-heap, used for Dijkstra's priority queue in `findRoute`.
- *
- * Replaces an O(V) linear scan over `dist` (O(V^2) search); the graph is 369
- * nodes and would grow again if the dormant TJ feeders are re-enabled. Gives
- * O(log V) pops and O(E log V) search.
- *
- * No decrease-key: Dijkstra pushes improved costs as new entries (lazy
- * deletion) and skips visited nodes on pop. Avoids tracking per-node heap
- * positions; duplicates are bounded by the edge count.
- *
- * Two parallel arrays instead of `{ item, priority }` objects avoid a wrapper
- * allocation per push in the router hot loop.
+/**
+ * Binary min-heap for findRoute. No decrease-key: push a node again at its lower cost and skip
+ * visited nodes on pop. Keep the two parallel arrays; they avoid an object per push.
  */
 export class MinHeap<T> {
   private readonly items: T[] = []
@@ -64,7 +54,7 @@ export class MinHeap<T> {
       const left = index * 2 + 1
       if (left >= length) break
       const right = left + 1
-      // Descend toward the smaller child, so the parent ends up below both.
+      // Sink toward the smaller child.
       const child = right < length && this.priorities[right]! < this.priorities[left]! ? right : left
       if (this.priorities[child]! >= priority) break
       this.items[index] = this.items[child]!

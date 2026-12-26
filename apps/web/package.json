@@ -2,12 +2,13 @@
   "name": "@commute/web",
   "private": true,
   "type": "module",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "scripts": {
     "build": "react-router build",
     "dev": "react-router dev",
     "test": "vitest run",
     "test:morphs": "tsx scripts/morph-regression.ts",
+    "test:nav": "tsx scripts/navigation-regression.ts",
     "test:theme": "tsx scripts/theme-regression.ts",
     "test:a11y": "tsx scripts/a11y-audit.ts",
     "start": "react-router-serve ./build/server/index.js",
@@ -20,8 +21,7 @@
     "build:map-skeleton": "tsx scripts/build-map-skeleton.ts",
     "build:map-lines": "tsx scripts/build-map-lines.ts",
     "build:label-points": "tsx scripts/build-label-points.ts",
-    "map:update": "tsx scripts/map-update.ts",
-    "build:og": "tsx scripts/build-og-images.ts"
+    "map:update": "tsx scripts/map-update.ts"
   },
   "dependencies": {
     "@cloudflare/vite-plugin": "^1.72.4",

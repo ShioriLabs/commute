@@ -4,7 +4,7 @@ import { Envelope } from './common'
 import {
   CompactGroupedTimetableSchema,
   GroupedTimetableSchema,
-  ScheduleSchema,
+  ScheduleRowSchema,
   StationSchema,
   TransferSchema
 } from './station'
@@ -13,20 +13,9 @@ import { LineDetailSchema, OperatorWithLinesSchema } from './line'
 import { FareResultSchema } from './fare'
 import { SearchableIndexSchema } from './searchable'
 
-/*
- * Validates schemas against live production responses.
- *
- * Caught three prior divergences in the OpenAPI spec: `Transfer.notes` typed as
- * non-null (null in 13 of 15 rows), a flattened Transfer union, and non-null
- * `FareSegment.fare`.
- *
- * Set LIVE=1 to run (skipped by default so offline/CI environments pass).
- */
+// Validate schemas against live responses. Set LIVE=1 to run.
 
-/*
- * Defaults to production. Override SCHEMAS_BASE (e.g. `LIVE=1
- * SCHEMAS_BASE=http://localhost:3020`) to check local changes before deploy.
- */
+/** Set SCHEMAS_BASE to check a local API. */
 const BASE = process.env.SCHEMAS_BASE ?? 'https://api.commute.shiorilabs.id'
 const live = process.env.LIVE === '1'
 
@@ -51,8 +40,8 @@ const CASES: [string, v.GenericSchema][] = [
   ['/stations', v.array(StationSchema)],
   ['/stations/MRTJ', v.array(StationSchema)],
   ['/stations/KCI/SUD', StationSchema],
-  ['/stations/KCI/SUD/timetable', v.array(ScheduleSchema)],
-  ['/stations/KCI/SUD/timetable/C', v.array(ScheduleSchema)],
+  ['/stations/KCI/SUD/timetable', v.array(ScheduleRowSchema)],
+  ['/stations/KCI/SUD/timetable/C', v.array(ScheduleRowSchema)],
   ['/stations/KCI/SUD/timetable/grouped', v.array(GroupedTimetableSchema)],
   ['/stations/KCI/SUD/timetable/grouped?compact=1', v.array(CompactGroupedTimetableSchema)],
   ['/stations/KCI/SUD/transfers', v.array(TransferSchema)],
@@ -74,10 +63,7 @@ describe.skipIf(!live)('schemas match production', () => {
   }, 30_000)
 })
 
-/*
- * Checks every station row instead of a sample (`latitude` is null in only 17
- * of 393 rows, so single-station checks miss rare nulls).
- */
+// Check every row; nulls are too rare to sample.
 describe.skipIf(!live)('every station parses', () => {
   it('validates all rows from /stations', async () => {
     const payload = await fetchJson('/stations') as { data: unknown[] }

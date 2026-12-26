@@ -35,7 +35,6 @@ export async function syncStations(d1: D1Database) {
     })
   })
 
-  // Save to database
   await new StationRepository(d1).insertMany(stations)
 
   return stations
@@ -89,7 +88,7 @@ export async function syncTimetable(d1: D1Database, stationCode: string) {
         id: `${stationId}-${time}-PGD-BOUND`,
         boundFor: 'Pegangsaan Dua',
         estimatedDeparture: `${time}:00`,
-        estimatedArrival: '00:00:00', // currently unused, TODO calculate by predefined timing
+        estimatedArrival: '00:00:00', // unused, TODO calculate
         lineCode: 'S',
         stationId: stationId,
         tripNumber: `${stationId}-${time}-PGD-BOUND`
@@ -103,7 +102,7 @@ export async function syncTimetable(d1: D1Database, stationCode: string) {
         id: `${stationId}-${time}-VEL-BOUND`,
         boundFor: 'Velodrome',
         estimatedDeparture: `${time}:00`,
-        estimatedArrival: '00:00:00', // currently unused, TODO calculate by predefined timing
+        estimatedArrival: '00:00:00', // unused, TODO calculate
         lineCode: 'S',
         stationId: stationId,
         tripNumber: `${stationId}-${time}-VEL-BOUND`
@@ -111,8 +110,7 @@ export async function syncTimetable(d1: D1Database, stationCode: string) {
     }
   }
 
-  // Every day: the scraped schedule page publishes one timetable with no day
-  // dimension, so that is what is stored. No weekend variant is known to exist.
+  // Every day; the page has no day types.
   await new StationRepository(d1).insertTimetable(stationId, timetable, DAY_MASK_ALL)
 
   return timetable

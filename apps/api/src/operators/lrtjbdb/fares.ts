@@ -1,19 +1,7 @@
-/*
- * Official LRT Jabodebek OD fare matrix (rupiah), keyed by our station codes.
- * Peak tariff (jam sibuk); off-peak is this table capped at
- * LRTJBDB_FARE_CAP_OFFPEAK, which reproduces the published off-peak table
- * exactly, so only one table is kept.
- *
- * LRT Jabodebek fares follow 5000 for the first km + 700 per started km, but
- * on the operator's own station distances, not the physical track: priced off
- * edge distances, 120 of 306 peak pairs came out wrong even with track traced
- * from OpenStreetMap (Halim and Kuningan sit at different points on their
- * scale). Hence a matrix, like MRTJ.
- *
- * Each unordered pair is stored once, in the order the official table lists
- * stations (Bekasi line, then Cibubur branch); getLRTJBDBFare falls back to the
- * reverse direction. The published table is symmetric.
- * Source: https://lrtjabodebek.kai.id/informasi-tarif, transcribed 2026-10-09.
+/**
+ * LRT Jabodebek peak fares, from lrtjabodebek.kai.id/informasi-tarif (2026-10-09). Off-peak is this
+ * capped at LRTJBDB_FARE_CAP_OFFPEAK. Keep the matrix; distances don't reproduce it. Each pair is
+ * stored once.
  */
 export const LRTJBDB_FARES: Record<string, Record<string, number>> = {
   DKA: { SET: 5000, RAS: 5700, KUA: 7100, PAN: 8500, CKK: 9900, CIL: 10600, CWG: 11300, HAL: 13400, JBU: 16200, CK1: 18300, CK2: 19000, BEK: 20000, JTM: 20000, HAR: 20000, KAM: 16200, CRC: 17600, TMI: 14800 },

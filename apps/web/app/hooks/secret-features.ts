@@ -1,23 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
 
-// The map's GPU/context-loss instrumentation — the on-screen tile/memory panel
-// and `window.__mapDebug`. It hides behind an obscure gesture in Settings →
-// Tentang rather than a URL because an installed PWA runs without an address
-// bar, so there's no way to type an unlisted route. On iOS a standalone PWA
-// also gets its own storage jar, so setting the flag in Safari would not carry
-// into the installed app, which is exactly where the instrumentation is needed.
-//
-// The same gesture now reveals the experimental line-isolation toggle. One
-// hidden door rather than two: a second gesture for every unfinished feature
-// gets forgotten, and this one is already documented where it is performed.
+/**
+ * The map's debug panel, line isolation and `window.__mapDebug`. Unlocked by a gesture in Tentang,
+ * since an installed app has no address bar.
+ */
 const MAP_GL_DEBUG_KEY = 'map-gl-debug'
 
 function readFlag(key: string): boolean {
   try {
     return localStorage.getItem(key) === 'true'
   } catch {
-    // Storage throws in a partitioned or locked-down context. Not a reason to
-    // take the page down with it — treat it as "off".
+    // Blocked storage counts as off.
     return false
   }
 }
@@ -30,7 +23,7 @@ function writeFlag(key: string, value: boolean) {
   }
 }
 
-// Whether the map should expose its renderer instrumentation. Always on in dev.
+/** Always on in dev. */
 export function isMapGlDebugEnabled(): boolean {
   return import.meta.env.DEV || readFlag(MAP_GL_DEBUG_KEY)
 }
@@ -38,9 +31,7 @@ export function isMapGlDebugEnabled(): boolean {
 export function useMapGlDebug() {
   const [isEnabled, setIsEnabled] = useState(false)
 
-  // Read after mount rather than in the initial state: this tree renders on
-  // the server too, where localStorage doesn't exist. Off is the correct first
-  // paint either way, so there's no flash of a revealed panel.
+  // Read after mount; the server has no localStorage.
   useEffect(() => {
     setIsEnabled(readFlag(MAP_GL_DEBUG_KEY))
   }, [])

@@ -1,10 +1,12 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { expect, it } from 'vitest'
 
-// White and hex classes don't follow the theme. Use ground, paper, raised, edge or ink (app.css).
-// Listed here: what has to look the same in every theme, and how many lines use it.
+/**
+ * White and hex classes ignore the theme; use ground, paper, raised, edge or ink. The exceptions,
+ * and how many lines use them.
+ */
 const FIXED: Record<string, number> = {
-  // Roundels and station nodes
+  // Roundels and station dots
   'app/components/line-roundel.tsx': 1,
   'app/components/line-strip/station-row.tsx': 2,
   'app/components/fare-sheet/journey-cards.tsx': 4,
@@ -14,7 +16,7 @@ const FIXED: Record<string, number> = {
   // On the brand pink
   'app/components/nav-buttons/rail-card.tsx': 1,
   'app/components/nav-buttons/sheet-button.tsx': 1,
-  // The map and the train artwork
+  // The map and the trains
   'app/routes/map.tsx': 1,
   'app/routes/settings/android-prereg.tsx': 1,
   'app/components/map-gl-debug.tsx': 1

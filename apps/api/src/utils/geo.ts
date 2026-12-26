@@ -2,11 +2,7 @@ const EARTH_RADIUS_M = 6_371_000
 
 const toRad = (deg: number): number => (deg * Math.PI) / 180
 
-/**
- * Great-circle distance between two lat/lng points, in metres. Used as a
- * fallback edge weight where no published track distance exists. Note this is a
- * straight-line lower bound — real track is longer, especially on curves/loops.
- */
+/** Great-circle distance in metres. Real track is longer. */
 export function haversineMeters(
   aLat: number,
   aLng: number,

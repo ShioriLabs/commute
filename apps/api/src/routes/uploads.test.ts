@@ -5,12 +5,7 @@ import type { Bindings } from 'app'
 
 import { MAX_TRIP_LOG_BYTES, TRIP_LOG_RETENTION_DAYS, tripLogKey, UPLOADS_FLAG_KEY } from './uploads'
 
-/*
- * The upload is anonymous, so its validation is the whole of its security.
- * These pin the boundaries a client could push on: who picks the key, how big
- * a body can get (declared or not), what a body must look like, and what about
- * the uploader ends up stored.
- */
+// Validation is the upload's only security: pin the key, the size, the format and what gets stored.
 
 interface Put {
   key: string
@@ -25,7 +20,7 @@ const fakeBucket = (puts: Put[] = []) => ({
   }
 }) as unknown as R2Bucket
 
-/** KV holding only the uploads flag; `null` means the key is absent. */
+/** KV with only the uploads flag. `null` means no key. */
 const fakeKV = (flag: string | null) => ({
   get: async (key: string) => (key === UPLOADS_FLAG_KEY ? flag : null)
 }) as unknown as KVNamespace
@@ -38,7 +33,7 @@ const zstd = (size = 64) => {
 
 const upload = (body: BodyInit | null, headers: Record<string, string> = {}, puts: Put[] = [], flag: string | null = 'open') =>
   app.fetch(
-    // `duplex` is what Node requires to send a stream body; Workers ignore it.
+    // Node needs `duplex` to send a stream.
     new Request('http://localhost/uploads/trips', { method: 'POST', body, headers, duplex: 'half' } as RequestInit),
     { TRIP_LOGS: fakeBucket(puts), KV: fakeKV(flag) } as unknown as Bindings
   )
@@ -49,7 +44,7 @@ const withLength = (bytes: Uint8Array, extra: Record<string, string> = {}) => ({
   ...extra
 })
 
-/** A body whose length is only known by reading it, like a chunked upload. */
+/** A body with no declared length. */
 const streamOf = (bytes: Uint8Array, chunk = 64 * 1024) => new ReadableStream<Uint8Array>({
   start(controller) {
     for (let i = 0; i < bytes.byteLength; i += chunk) controller.enqueue(bytes.slice(i, i + chunk))
@@ -58,10 +53,7 @@ const streamOf = (bytes: Uint8Array, chunk = 64 * 1024) => new ReadableStream<Ui
 })
 
 describe('POST /uploads/trips', () => {
-  /*
-   * Closed is the default. A fresh environment, or one where the key was
-   * deleted, must refuse before reading a byte.
-   */
+  // Closed by default; refuse before reading a byte.
   it.each([
     ['the flag is absent', null],
     ['the flag is anything but open', 'closed'],
@@ -165,7 +157,7 @@ describe('POST /uploads/trips', () => {
 })
 
 describe('tripLogKey', () => {
-  // 18:30 UTC is 01:30 the next day in Jakarta, and the archive is dated by Jakarta.
+  // 01:30 the next day in Jakarta.
   it('dates the key by the Jakarta wall clock', () => {
     expect(tripLogKey(new Date('2026-10-08T18:30:00Z'), 'abc')).toBe('trips/2026/10/09/abc.ndjson.zst')
   })

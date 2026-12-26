@@ -21,7 +21,7 @@ const member = (operator: string, code: string, officialName: string, lines: str
   lines
 })
 
-// Pancoran as the API returns it: LRT first, then both TJ sides, Timur first.
+/** As the API returns it: the LRT, then TJ, Timur first. */
 const pancoran = [
   member('LRTJBDB', 'PAN', 'Pancoran', ['LRTJBDB:BK', 'LRTJBDB:CB']),
   member('TJ', 'H00198S', 'Pancoran Arah Timur', ['TJ:9']),

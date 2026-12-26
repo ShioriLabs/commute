@@ -1,8 +1,4 @@
-/*
- * A minimal GTFS CSV reader: the TransJakarta feed quotes fields that contain
- * commas, so a plain split is not enough. Copied from generateTJSQL.ts, where
- * the original lives alongside three more copies in the other GTFS scripts.
- */
+/** Minimal GTFS CSV reader. Handles quoted commas. */
 export function parseCSV(text: string): Record<string, string>[] {
   const rows: string[][] = []
   let field = ''

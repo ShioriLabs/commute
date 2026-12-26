@@ -12,7 +12,7 @@ describe('chainHops', () => {
   })
 
   it('bridges a forward-only stop in the reverse direction', () => {
-    // Pasar Senen: GST -> PSE -> KMO stops there, KMO -> GST runs through.
+    // PSE is served northbound only.
     expect(summary([stop('GST'), stop('PSE', 'forward'), stop('KMO')])).toEqual([
       'GST->PSE', 'PSE->KMO',
       'KMO->GST via PSE'
@@ -34,7 +34,7 @@ describe('chainHops', () => {
   })
 
   it('lets opposite-direction stops sit next to each other', () => {
-    // A TJ-style split: B served one way, C the other, on the same street.
+    // B is served one way, C the other.
     expect(summary([stop('A'), stop('B', 'forward'), stop('C', 'reverse'), stop('D')])).toEqual([
       'A->B', 'B->D via C',
       'D->C', 'C->A via B'
@@ -51,7 +51,7 @@ describe('chainHops', () => {
   })
 
   it('bridges a run of pass-through stops both ways', () => {
-    // LRTJ: Rawamangun -> Manggarai runs through S08-S10 without calling.
+    /** Rawamangun -> Manggarai passes S08-S10 without calling. */
     const through = (station: string): Stop => ({ station, pos: station, passThrough: true })
     expect(summary([stop('VEL'), stop('RWM'), through('PKA'), through('KYM'), through('MAT'), stop('MGI')])).toEqual([
       'VEL<->RWM', 'RWM<->MGI via PKA,KYM,MAT'
@@ -63,8 +63,7 @@ describe('chainHops', () => {
   })
 })
 
-// The Cikarang loop in miniature: a stick into JNG, a loop branch closing back
-// onto it, and PSE served in the branch's written direction only.
+/** The Cikarang loop in miniature, with PSE served one way. */
 const lollipop = {
   operator: 'KCI' as const,
   lineCode: 'C',
@@ -83,8 +82,7 @@ describe('stopLists', () => {
 
 describe('oneWayTurns', () => {
   it('names the two U-turns a one-way stop creates, and nothing else', () => {
-    // PSE -> KMO -> GST: out on a northbound train, back on a southbound one.
-    // KMO -> GST -> PSE: out southbound past PSE, back northbound to call there.
+    // Overshoot one way, then return to call at PSE.
     expect(oneWayTurns(lollipop)).toEqual([
       { from: 'PSE', via: 'KMO', to: 'GST' },
       { from: 'KMO', via: 'GST', to: 'PSE' }

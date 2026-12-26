@@ -2,15 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { buildPlaceIndex, endpointsFor, placeOf } from 'utils/places'
 
 describe('buildPlaceIndex', () => {
-  // Only `integrated` and `directional` hubs reach here (getPlaceMemberIds);
-  // `hub`-kind complexes like Cawang are filtered out before.
+  // Only `integrated` and `directional` hubs reach this; `hub` ones are filtered out earlier.
   const index = buildPlaceIndex([
     ['LRTJBDB-RAS', 'TJ-RAS'], // integrated
-    ['LRTJBDB-PAN', 'TJ-PAN-T'], // integrated, holding one side of a halte pair
+    ['LRTJBDB-PAN', 'TJ-PAN-T'], // integrated, with one side of a halte pair
     ['TJ-GGL-S', 'TJ-GGL-U'], // directional
     ['TJ-PAN-B', 'TJ-PAN-T'], // directional, overlapping the integrated hub
-    ['TJ-CKK-B', 'TJ-CKK-T'], // directional, nested in the Cawang `hub`
-    ['TJ-LONE'] // a one-member group is no place at all
+    ['TJ-CKK-B', 'TJ-CKK-T'], // directional, inside the Cawang `hub`
+    ['TJ-LONE'] // one member is no place
   ])
 
   it('makes an integrated hub one place', () => {

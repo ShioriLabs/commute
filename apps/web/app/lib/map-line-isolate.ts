@@ -1,11 +1,4 @@
-/*
- * Turning a line's baked geometry into the shapes punched out of the fade.
- *
- * The tracing happened at build time (scripts/build-map-lines.ts), so this is a
- * lookup and an assembly, not a match. Kept out of the renderers because both
- * consume the same list through mapTreatment, and out of map.tsx because it is
- * pure enough to test on its own.
- */
+/** The shapes kept clear when one line is shown. Traced at build time by scripts/build-map-lines.ts. */
 
 import type { CutShape, Point } from './map-renderer'
 import { isLabelPoint, pointCornerRadius, pointStationId } from './map-renderer'
@@ -22,12 +15,7 @@ export interface LineGeometry {
   code: string
   name: string
   color: string
-  /*
-   * The artwork ink the line was traced against, present only where the sheet
-   * draws it in a colour its brand does not name. Nothing here reads it — the
-   * overlay and the cut-outs use the brand colour — but it ships so the
-   * shipped-data audit can judge a trace against the ink it was matched on.
-   */
+  /** The colour the line was traced with. Only for the data audit. */
   inkColor?: string
   r: number
   segments: LineSegmentGeometry[]
@@ -42,17 +30,7 @@ export interface LinesManifest {
   lines: LineGeometry[]
 }
 
-/*
- * Every shape held at full strength when this line is isolated: the traced
- * stroke, each station's marker, and each station's name.
- *
- * The names are in for the same reason they are in a station selection — a line
- * held sharp while the words naming its stops go pale is half an answer, and on
- * a small marker the name carries most of the identity.
- *
- * Edges become capsules with cr === r, which degenerates the rounded rect to a
- * capsule and matches how the route overlay draws its own segments.
- */
+/** The line, its markers and their names. An edge is a capsule, so cr equals r. */
 export function lineCutShapes(
   line: LineGeometry,
   points: readonly Point[],
@@ -62,9 +40,7 @@ export function lineCutShapes(
   for (const p of points) {
     if (isLabelPoint(p)) continue
     const stationId = pointStationId(p)
-    // First alias wins, but an exact id always beats an alias — the same rule
-    // the tracer and the route overlay use, so all three agree on which shape a
-    // twice-drawn station means.
+    // An exact id beats an alias, then the first alias. The same rule everywhere.
     if (p.id === stationId || !markerByStation.has(stationId)) markerByStation.set(stationId, p)
   }
   const labelByStation = new Map<string, Point>()
@@ -81,8 +57,7 @@ export function lineCutShapes(
       shapes.push({ ax, ay, bx, by, r: line.r, cr: line.r })
     }
     for (const stationId of segment.markers) {
-      // Branches share their junction station with the trunk, so dedupe rather
-      // than punching the same hole twice.
+      // Branches share a station with the trunk.
       if (seen.has(stationId)) continue
       seen.add(stationId)
       const marker = markerByStation.get(stationId)
@@ -108,15 +83,7 @@ export function findLine(manifest: LinesManifest | undefined, key: string): Line
   return manifest?.lines.find(l => l.key === key)
 }
 
-/*
- * The lines whose geometry passes near a world point, nearest first.
- *
- * Used to resolve a tap on a corridor stroke. Returns line KEYS rather than one
- * answer because an interlined trunk genuinely carries several, and the artwork
- * draws a corridor's two directions as separate strokes — both of which belong
- * to the same line, so keying by line collapses them and only a real ambiguity
- * survives to be disambiguated.
- */
+/** Lines near a point, nearest first. For taps on a stroke; several can share it. */
 export function linesNear(
   manifest: LinesManifest | undefined,
   x: number,
@@ -148,23 +115,7 @@ function pointToSegmentDistance(px: number, py: number, ax: number, ay: number, 
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy))
 }
 
-/**
- * Where a starting fade should pick up from.
- *
- * A fade that begins at zero while the map is ALREADY dimmed reads as a dip:
- * the outgoing treatment falls faster than the incoming one rises, the two are
- * reconciled with a max(), and the map briefly brightens in the middle of one
- * gesture. Seeding from whatever is currently drawn removes that.
- *
- * beginIsolate already did this for a previous isolate, so line-to-line was
- * smooth. It did not account for a station spotlight, which is why isolating a
- * line from an open station sheet dipped: the spotlight drops over 220ms while
- * the isolate climbs over 350ms, so max() sagged to about 0.41 of a 0.6 fade
- * around the 110ms mark before recovering.
- *
- * Takes the fades already drawn and returns the highest, because that is the
- * one the rider can currently see.
- */
+/** Start a fade from what is already drawn, or the map brightens for a moment. */
 export function seedFadeFrom(...drawn: readonly (number | null | undefined)[]): number {
   let seed = 0
   for (const fade of drawn) {

@@ -3,11 +3,7 @@ import { TOPOLOGY } from './topology'
 import { TJ_STATION_NUMBERS } from './topology.tj.numbers'
 import { chainHops } from '../../utils/edgeChain'
 
-/*
- * Data integrity for the FDTJ "Peta Integrasi Jakarta" 2026-08 import: the
- * official TransJakarta halte numbers, and the unbuilt-stop rule that keeps
- * announced-but-unopened stations out of the routing graph.
- */
+// Check the poster's halte numbers, and that unbuilt stops stay out of routing.
 
 const tjLines = TOPOLOGY.filter(l => l.operator === 'TJ')
 const allStops = (l: (typeof TOPOLOGY)[number]) => [
@@ -27,7 +23,7 @@ describe('TJ station numbers', () => {
       for (const stop of allStops(line)) {
         if (stop.pos === '') continue
         expect(stop.pos, `${line.lineCode}:${stop.station}`).toMatch(/^\d{1,2}-\d{1,3}$/)
-        // '13-4' may only appear on corridor 13 — the number encodes the line.
+        // The number names the corridor.
         expect(stop.pos.split('-')[0]).toBe(line.lineCode)
       }
     }
@@ -35,7 +31,7 @@ describe('TJ station numbers', () => {
 
   it('never gives one corridor the same number twice', () => {
     for (const line of tjLines) {
-      // path/pathReverse legitimately repeat a stop, so compare per station.
+      // A stop can repeat across directions, so compare per station.
       const byStation = new Map<string, string>()
       for (const s of allStops(line)) {
         if (s.pos) byStation.set(s.station, s.pos)
@@ -47,8 +43,7 @@ describe('TJ station numbers', () => {
   })
 
   it('numbers the trunk corridors the poster prints', () => {
-    // The map numbers haltes per trunk corridor (1..14); the service variants
-    // that share those haltes (3F, 9C, L13E …) carry no numbers of their own.
+    /** Only trunk corridors are numbered. */
     const numbered = tjLines
       .filter(l => allStops(l).some(s => s.pos !== ''))
       .map(l => l.lineCode)
@@ -59,8 +54,7 @@ describe('TJ station numbers', () => {
   })
 
   it('matches the haltes hand-verified in docs/fdtj-map-points.md', () => {
-    // These are the worked examples in that doc; getting them wrong means the
-    // marker/name matching has regressed.
+    // Worked examples from docs/fdtj-map-points.md.
     expect(TJ_STATION_NUMBERS['1:H00014P']).toBe('1-1') // Blok M
     expect(TJ_STATION_NUMBERS['1:H00266P']).toBe('1-2') // Kejaksaan Agung
     expect(TJ_STATION_NUMBERS['9:H00164P']).toBe('9-25') // Penjaringan
@@ -71,9 +65,7 @@ describe('TJ station numbers', () => {
 
 describe('unbuilt stops', () => {
   it('carries LRT Jakarta Phase 1B as open track', () => {
-    // Phase 1B (S07-S11) entered revenue service 2026-08-26. The stops stay
-    // asserted here because the graph now depends on them: dropping one would
-    // silently sever Velodrome from Manggarai rather than fail loudly.
+    /** Dropping one would cut Velodrome off from Manggarai. */
     const s = TOPOLOGY.find(l => l.operator === 'LRTJ' && l.lineCode === 'S')!
     expect(s.path.map(p => p.pos)).toEqual([
       'S01', 'S02', 'S03', 'S04', 'S05', 'S06', 'S07', 'S08', 'S09', 'S10', 'S11'
@@ -82,8 +74,7 @@ describe('unbuilt stops', () => {
   })
 
   it('runs LRT Jakarta through S09-S10 without severing Pramuka from Manggarai', () => {
-    // Pramuka (S08) calls again from 2026-11-11; Matraman and Proklamasi are
-    // still passed through until their entrance stairs are finished.
+    /** Matraman and Proklamasi aren't open yet. */
     const s = TOPOLOGY.find(l => l.operator === 'LRTJ' && l.lineCode === 'S')!
     expect(s.path.filter(p => p.passThrough).map(p => p.pos)).toEqual(['S09', 'S10'])
     const hops = chainHops(s.path)
@@ -94,9 +85,7 @@ describe('unbuilt stops', () => {
   })
 
   it('never places an unbuilt stop between two open ones', () => {
-    // generateEdgesSQL drops any adjacency touching an unbuilt stop, so an
-    // unbuilt stop in the MIDDLE of a line would sever it. They may only ever
-    // extend a line's tail.
+    // Unbuilt stops may only extend a tail; inside a line they would cut it.
     for (const line of TOPOLOGY) {
       const flags = line.path.map(s => s.unbuilt === true)
       const firstUnbuilt = flags.indexOf(true)

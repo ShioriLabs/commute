@@ -2,25 +2,13 @@ import type { FareJourneyDeparture, OtwJourney } from '@commute/schemas'
 import { boardsAtOf } from 'utils/journey-key'
 import { liveDeparturesOf } from '~/components/fare-sheet/journeys'
 
-/*
- * The rows a saved pair shows on home: one per route, soonest first, each with
- * the trains on it that have not left yet.
- *
- * The planner orders journeys by how sensible the ROUTE is, and its answer is
- * cached per 20-minute slot, so the body can still hold boardings that left a
- * few minutes ago. Home is a "when is my train" surface rather than a "which
- * way" one, so it re-sorts by the next live boarding and drops a route only
- * once every train it carries has gone.
- *
- * Untimed journeys (any TransJakarta first leg) have no clock to sort on and
- * cannot go stale, so they follow the timed rows in the planner's own order,
- * with no departures. A route whose service has ended for the night is not a
- * row at all: the API marks it with `resumesAt`, and offering it untimed would
- * read as rideable.
+/**
+ * One row per route, by its next live boarding, since cached trains may have left. Untimed routes
+ * follow in the planner's order. Leave out routes with `resumesAt`; they are over.
  */
 export interface UpcomingRow {
   journey: OtwJourney
-  /** Live boardings, soonest first; `[0]` is the one the row leads with. Empty when untimed. */
+  /** Soonest first. Empty when untimed. */
   departures: FareJourneyDeparture[]
 }
 
@@ -28,7 +16,7 @@ export function upcomingJourneys(journeys: readonly OtwJourney[], now: number, l
   const timed: UpcomingRow[] = []
   const untimed: UpcomingRow[] = []
   for (const journey of journeys) {
-    // Done for the night: not a row, see resumeTimeOf.
+    // Over for the night. See resumeTimeOf.
     if (journey.departures?.resumesAt) continue
     if (boardsAtOf(journey) === null) {
       untimed.push({ journey, departures: [] })
@@ -41,11 +29,7 @@ export function upcomingJourneys(journeys: readonly OtwJourney[], now: number, l
   return [...timed, ...untimed].slice(0, limit)
 }
 
-/*
- * When the pair can be ridden again, for "Udahan · mulai lagi HH.MM": the
- * earliest restart among the routes that have ended. Null when none says, in
- * which case the card shows "Udahan" alone.
- */
+/** The earliest restart, for "mulai lagi HH.MM". Null when none says. */
 export function resumeTimeOf(journeys: readonly OtwJourney[]): string | null {
   let earliest: string | null = null
   for (const journey of journeys) {

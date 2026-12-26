@@ -6,6 +6,7 @@ import { clearRecentRoutes, clearRecents, readRecentRoutes, readRecents } from '
 import { cacheStore } from '~/lib/idb-cache-provider'
 import BackTitlePage from '~/components/back-title-page'
 import PageMain from '../../components/page-main'
+import { usePageClose } from '~/hooks/page-close'
 
 export function meta() {
   return [
@@ -65,6 +66,7 @@ async function clearSWRCache() {
 }
 
 export default function ManageDataSettingsPage() {
+  const handleBack = usePageClose('/settings')
   const [recentlySearchedCount, setRecentlySearchedCount] = useState(0)
   const [savedStationsCount, setSavedStationsCount] = useState(0)
   const [cacheSize, setCacheSize] = useState(0)
@@ -129,7 +131,7 @@ export default function ManageDataSettingsPage() {
 
   return (
     <PageMain className="bg-ground w-full min-h-screen pb-8">
-      <BackTitlePage title="Atur Data" onBack={() => history.back()}>
+      <BackTitlePage title="Atur Data" onBack={handleBack}>
         <div className="max-w-3xl mx-auto">
           <ul className="mx-4 rounded-2xl bg-stone-100 divide-y divide-gap overflow-hidden">
             <DataEntryItem

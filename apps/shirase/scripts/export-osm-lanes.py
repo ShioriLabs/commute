@@ -1,14 +1,6 @@
 """
-Lane data for the road bake (scripts/build-jp-roads.mjs), from raw OSM.
-
-Protomaps' tiles drop `lanes` and `width`, so they come from an OSM extract
-(Geofabrik's Java extract, or the Jabodetabek clip of it in data/osm):
-every main road (motorway..tertiary and their ramps) tagged with `lanes`,
-with its `width`, `lanes:forward`/`backward` and geometry, inside the
-basemap's bounds, written as JSON the bake matches to its tile roads.
-
-Residential and smaller streets are left on their class's cross-section:
-few are tagged (~13%) and 3.25 m lanes would make them too wide.
+Export the main roads' `lanes` and `width`, which Protomaps drops, from raw OSM to JSON for the
+bake (scripts/build-jp-roads.mjs). Never add smaller streets; few are tagged and they get too wide.
 
 Needs pyosmium (not a Node package): pip install --target <dir> osmium,
 then run with PYTHONPATH=<dir>.

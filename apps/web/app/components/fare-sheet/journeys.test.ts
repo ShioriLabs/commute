@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { Line, OtwJourney } from '@commute/schemas'
+import type { Line, OtwJourney, OtwResult } from '@commute/schemas'
 import { JOURNEY_LABELS, JOURNEY_LABEL_DESCRIPTIONS } from './journey-labels'
-import { ENDPOINT_ROUNDEL_MAX, endpointRoundelLines, estimatedDurationOf, liveDeparturesOf, sortJourneyLabels, walkOnlyLength } from './journeys'
+import { arriveByNoticeOf, ENDPOINT_ROUNDEL_MAX, endpointRoundelLines, estimatedDurationOf, liveDeparturesOf, sortJourneyLabels, walkOnlyLength } from './journeys'
 import { otwJourney, station } from './steps.fixture'
 
 describe('sortJourneyLabels', () => {
@@ -28,12 +28,7 @@ describe('journey label copy', () => {
     }
   })
 
-  /*
-   * The engine has no timetable and no duration model. Copy that reads as a
-   * time promise ("tercepat", "sampai 20 menit lagi") would claim something it
-   * cannot compute, which is the rule utils/fare-criteria.ts sets out. Guard it
-   * here so a later copy edit has to argue with a failing test.
-   */
+  // See utils/fare-criteria.ts.
   it('never promises a duration or an arrival time', () => {
     const forbidden = /cepat|menit|jam |tiba|sampai lebih/i
     for (const [key, text] of Object.entries({ ...JOURNEY_LABELS, ...JOURNEY_LABEL_DESCRIPTIONS })) {
@@ -46,28 +41,19 @@ describe('endpointRoundelLines', () => {
   const line = (lineCode: string): Line => ({ name: `Lin ${lineCode}`, lineCode, colorCode: '#25B8EB' })
   const station = (...codes: string[]) => ({ operator: 'KCI' as const, sortedLines: codes.map(line) })
 
-  /*
-   * Routed: the journey has named the line, so the stack collapses to it. The
-   * other lines serving the stop are not part of this trip, and saying which
-   * one is ridden is the whole point of the roundel.
-   */
+  // The ridden line alone.
   it('shows the ridden line alone once a route exists', () => {
     const ridden = { line: line('C'), operator: 'KCI' }
     expect(endpointRoundelLines(station('A', 'B', 'C'), ridden)).toEqual([ridden])
   })
 
-  // Unrouted: nothing has picked a line yet, so the row says what the stop is
-  // rather than implying one of its lines was chosen.
+  // No line is chosen yet, so show what the stop has.
   it('stacks the stop\'s own lines when nothing is routed', () => {
     const stacked = endpointRoundelLines(station('A', 'B'), null)
     expect(stacked.map(l => l.line.lineCode)).toEqual(['A', 'B'])
   })
 
-  /*
-   * Juanda serves 11. Past three the discs behind the anchor stop resolving as
-   * separate marks, so a fourth adds width without adding a fact — see
-   * ENDPOINT_ROUNDEL_MAX.
-   */
+  // See ENDPOINT_ROUNDEL_MAX.
   it('caps the stack at three', () => {
     expect(endpointRoundelLines(station('1', '2', '3', '4', '5'), null)).toHaveLength(3)
   })
@@ -77,13 +63,12 @@ describe('endpointRoundelLines', () => {
     expect(stacked.map(l => l.line.lineCode)).toEqual(['7T', '10', '13'])
   })
 
-  // Every roundel in a stack is the stop's own, so they all take its operator.
+  // They all take the stop's operator.
   it('signs a stacked roundel with the stop\'s operator', () => {
     expect(endpointRoundelLines(station('A'), null)[0]!.operator).toBe('KCI')
   })
 
-  // The row draws its placeholder dot off an empty stack; it must never get a
-  // list of undefineds to map over.
+  // Never a list of undefined.
   it('says nothing when there is no station and no route', () => {
     expect(endpointRoundelLines(null, null)).toEqual([])
     expect(endpointRoundelLines(station(), null)).toEqual([])
@@ -94,22 +79,13 @@ describe('endpointRoundelLines cap', () => {
   const line = (lineCode: string): Line => ({ name: `Lin ${lineCode}`, lineCode, colorCode: '#25B8EB' })
   const station = (...codes: string[]) => ({ operator: 'KCI' as const, sortedLines: codes.map(line) })
 
-  /*
-   * The fare panel's fields have less room to grow into than the map rail's
-   * rows, so they ask for a shallower stack. The default stays the rail's.
-   */
+  // The panel has less room than the rail.
   it('takes a caller-supplied cap', () => {
     expect(endpointRoundelLines(station('1', '2', '3', '4'), null, 2)).toHaveLength(2)
     expect(endpointRoundelLines(station('1', '2', '3', '4'), null)).toHaveLength(ENDPOINT_ROUNDEL_MAX)
   })
 
-  /*
-   * The ANCHOR is the last entry — the one drawn on top, and the only one whose
-   * code can be read. Capping off the front keeps it, so a stop signs itself the
-   * same way in the panel as on the map rail; capping off the back would promote
-   * a different line to the readable slot and make the two surfaces disagree
-   * about the same station.
-   */
+  // The last one is on top and readable, so cut from the front.
   it('keeps the anchor when it caps', () => {
     const capped = endpointRoundelLines(station('7T', '10', '13'), null, 2)
     expect(capped.map(l => l.line.lineCode)).toEqual(['10', '13'])
@@ -121,8 +97,7 @@ describe('endpointRoundelLines cap', () => {
     expect(anchorOf(2)).toBe(anchorOf())
   })
 
-  // A routed end is one line whatever the cap says: the cap is about how many of
-  // a STOP's lines to show, and a ride has already answered that with one.
+  // A ridden end is always one line.
   it('does not apply the cap to a ridden line', () => {
     const ridden = { line: line('C'), operator: 'KCI' }
     expect(endpointRoundelLines(station('A', 'B', 'C'), ridden, 2)).toEqual([ridden])
@@ -146,7 +121,7 @@ describe('liveDeparturesOf', () => {
     ])
   })
 
-  // A body held for a whole slot: the card's own train has gone, the next has not.
+  // The card's own train has gone, the next has not.
   it('drops the trains that have already left', () => {
     const journey = timed(at('07:55'), { departures: { byBoard: [], more: [{ departureAt: at('08:06') }] } })
     expect(liveDeparturesOf(journey, now).map(d => d.departureAt)).toEqual([at('08:06')])
@@ -166,7 +141,7 @@ describe('estimatedDurationOf', () => {
     expect(estimatedDurationOf(otwJourney([{}], { estimate: { durationS: 2700, fromS: 0 } }))).toBe('±45 mnt')
   })
 
-  // A train-then-bus card counts from boarding the train, like a timed card.
+  // Count from the train.
   it('counts from the first boarding when a timed ride opens the journey', () => {
     expect(estimatedDurationOf(otwJourney([{}], { estimate: { durationS: 3000, fromS: 480 } }))).toBe('±42 mnt')
   })
@@ -185,5 +160,38 @@ describe('walkOnlyLength', () => {
   })
   it('is null once there is something to ride', () => {
     expect(walkOnlyLength(otwJourney([[walk(90)], {}]))).toBeNull()
+  })
+})
+
+describe('arriveByNoticeOf', () => {
+  const at = (hhmm: string) => `2026-12-28T${hhmm}:00+07:00`
+  const leaving = (hhmm: string, late?: true) => otwJourney([{ at: at(hhmm), arrivesAt: at('08:20') }], late && { late })
+  const bus = otwJourney([{ line: 'TJ:1' }])
+  const busBy = (hhmm: string) => otwJourney([{ line: 'TJ:1' }], { leaveBy: at(hhmm) })
+  const answer = (journeys: OtwJourney[], arriveBy: string | undefined = at('08:30')): OtwResult =>
+    ({ from: station('KCI-A'), to: station('KCI-B'), journeys, arriveBy })
+  const notice = (result: OtwResult, now: string) => arriveByNoticeOf(result, Date.parse(at(now)))
+
+  it('says nothing while a train still makes it', () => {
+    expect(notice(answer([leaving('07:42'), leaving('07:20')]), '07:30')).toBeNull()
+  })
+  it('names the last train once it has left, buses or not', () => {
+    expect(notice(answer([leaving('07:42'), leaving('07:20'), bus]), '07:50')).toEqual({ kind: 'MISSED', departureAt: at('07:42') })
+  })
+  it('says when no train arrives that early', () => {
+    expect(notice(answer([leaving('04:00', true), bus]), '03:30')).toEqual({ kind: 'LATE', arriveBy: at('08:30') })
+  })
+  it('says nothing while a bus still makes it, even with every train gone or late', () => {
+    expect(notice(answer([leaving('07:42'), busBy('07:50')]), '07:45')).toBeNull()
+    expect(notice(answer([busBy('07:50'), leaving('04:00', true)]), '07:45')).toBeNull()
+    expect(notice(answer([leaving('07:42'), busBy('07:30')]), '07:35')).toBeNull()
+  })
+  it('names the latest bus time once it is too late, trains first', () => {
+    expect(notice(answer([busBy('07:15'), busBy('07:25')]), '07:30')).toEqual({ kind: 'MISSED_BUS', leaveBy: at('07:25') })
+    expect(notice(answer([leaving('07:20'), busBy('07:25')]), '07:30')).toEqual({ kind: 'MISSED', departureAt: at('07:20') })
+  })
+  it('stays quiet for buses without a time, and for a normal answer', () => {
+    expect(notice(answer([bus]), '07:50')).toBeNull()
+    expect(arriveByNoticeOf({ ...answer([leaving('07:42')]), arriveBy: undefined }, Date.parse(at('09:00')))).toBeNull()
   })
 })

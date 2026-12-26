@@ -1,7 +1,12 @@
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import { cors } from 'hono/cors'
-import { renderFareCard } from './render'
-import type { FareResult as SharedFareResult } from '@commute/schemas'
+import { classifyUa } from '@commute/constants'
+import { renderFareCard, renderLineCard, renderStopCard, type ChainLine } from './render'
+import type { OperatorWithLines, Station } from '@commute/schemas'
+import { vocabFor } from '../../web/app/lib/page-titles'
+import { sortLineKeysForDisplay } from '../../web/app/utils/lines'
+import { fetchSharedFare } from '../../web/app/lib/shared-fare'
+import { formatFare, formatRupiah } from '../../web/utils/format'
 
 export interface Bindings {
   API_URL: string
@@ -17,61 +22,20 @@ interface StandardResponse<T = unknown> {
   }
 }
 
-/*
- * Only the fields the card renders. `Pick` from the shared definition rather
- * than a hand-copy, so a fare reshape breaks the build instead of the image.
- */
-type FareResult = Pick<SharedFareResult, 'from' | 'to' | 'totalFare'>
-
-// Generic branded fallback served whenever we can't render a real fare card.
-// Crawlers must always get a valid image, never a 4xx/5xx.
+/** Fallback card. Always give crawlers a valid image. */
 const DEFAULT_OG_IMAGE = 'https://commute.shiorilabs.id/img/og-image.png'
 
-// Full station IDs look like OPERATOR-CODE (e.g. KCI-BOO, MRTJ-BLA). Cheap
-// shape guard before hitting the API; real existence is checked by the fares call.
+/** Match OPERATOR-CODE ids before calling the API. */
 const STATION_ID = /^[A-Z0-9]+-[A-Z0-9-]+$/
+
+const stationPath = (id: string) => {
+  const [operator, ...code] = id.split('-')
+  return `/stations/${operator}/${code.join('-')}`
+}
 
 const app = new Hono<{ Bindings: Bindings }>()
 
-// Same substrings as CRAWLER_UA in apps/web/functions/_middleware.ts / the
-// classifier in apps/api/src/middleware/request-log.ts, kept inline rather
-// than shared: one route in this worker, not worth a cross-app dependency.
-// This worker exists purely to serve OG images to link-preview bots, so which
-// bot it is matters more here than almost anywhere else in the system.
-const UA_CLASSES: [label: string, needle: string][] = [
-  ['facebook', 'facebookexternalhit'],
-  ['twitter', 'twitterbot'],
-  ['slack', 'slackbot'],
-  ['discord', 'discordbot'],
-  ['whatsapp', 'whatsapp'],
-  ['telegram', 'telegrambot'],
-  ['googlebot', 'googlebot'],
-  ['bingbot', 'bingbot'],
-  ['linkedin', 'linkedinbot'],
-  ['pinterest', 'pinterest'],
-  ['reddit', 'redditbot'],
-  ['embedly', 'embedly'],
-  ['skype', 'skypeuripreview'],
-  ['applebot', 'applebot'],
-  ['yandex', 'yandex']
-]
-
-function classifyUa(ua: string | undefined): string {
-  if (!ua) return 'none'
-  const lower = ua.toLowerCase()
-  for (const [label, needle] of UA_CLASSES) {
-    if (lower.includes(needle)) return label
-  }
-  return lower.includes('mozilla/') ? 'browser' : 'other'
-}
-
-/*
- * One structured log line per request: path, status, timing, and who sent it.
- * Same reasoning as apps/api/src/middleware/request-log.ts (written after a
- * KV read spike turned out to be crawler traffic hitting a chain with no
- * cache in front of it) - this worker sits downstream of the same crawlers,
- * so it gets the same treatment.
- */
+// Log one structured line per request.
 app.use('*', async (c, next) => {
   const start = performance.now()
   await next()
@@ -109,8 +73,7 @@ app.use('*', cors({
   allowMethods: ['GET', 'POST', 'OPTIONS']
 }))
 
-// Short-cache redirect to the generic image. Kept brief so a transient API/render
-// outage doesn't get cached for a week.
+/** Redirect to the generic image, cached briefly so an outage doesn't stick. */
 function fallback(): Response {
   return new Response(null, {
     status: 302,
@@ -121,38 +84,26 @@ function fallback(): Response {
   })
 }
 
-app.get('/fare/:from/:to', async (ctx) => {
-  const from = ctx.req.param('from')
-  const to = ctx.req.param('to')
+type Ctx = Context<{ Bindings: Bindings }>
+type Get = <T>(path: string) => Promise<T | null>
 
-  if (!STATION_ID.test(from) || !STATION_ID.test(to) || from === to) {
-    return fallback()
-  }
+const DAY = 86400
 
-  // Edge-cache read-through: repeat crawler hits for the same pair skip the
-  // wasm rasterization entirely. Same pattern as the sitemap in the web middleware.
+/** Draw once per URL, then serve from the edge. `draw` returns null when there is nothing to draw. */
+async function picture(ctx: Ctx, draw: (get: Get) => Promise<{ png: Uint8Array, maxAge: number } | null>): Promise<Response> {
   const cache = caches.default
   const cacheKey = new Request(ctx.req.url)
   const hit = await cache.match(cacheKey)
   if (hit) return hit
 
   try {
-    const url = new URL(`/fares/${encodeURIComponent(from)}/${encodeURIComponent(to)}`, ctx.env.API_URL)
-    const res = await fetch(url.href)
-    if (!res.ok) return fallback()
-
-    const body = await res.json<StandardResponse<FareResult>>()
-    const fromName = body.data?.from?.name
-    const toName = body.data?.to?.name
-    if (body.error || !fromName || !toName) return fallback()
-
-    const png = await renderFareCard(fromName, toName)
-
-    const image = new Response(png, {
-      headers: {
-        'content-type': 'image/png',
-        'cache-control': 'public, max-age=86400, s-maxage=604800'
-      }
+    const drawn = await draw(async <T>(path: string) => {
+      const res = await fetch(new URL(path, ctx.env.API_URL), { headers: { Origin: 'https://commute.shiorilabs.id' } })
+      return res.ok ? (await res.json<StandardResponse<T>>()).data ?? null : null
+    })
+    if (!drawn) return fallback()
+    const image = new Response(drawn.png, {
+      headers: { 'content-type': 'image/png', 'cache-control': `public, max-age=${drawn.maxAge}` }
     })
     ctx.executionCtx.waitUntil(cache.put(cacheKey, image.clone()))
     return image
@@ -160,6 +111,80 @@ app.get('/fare/:from/:to', async (ctx) => {
     console.error(error)
     return fallback()
   }
+}
+
+async function lineResolver(get: Get): Promise<(key: string) => ChainLine> {
+  const operators = await get<OperatorWithLines[]>('/operators')
+  const colors = new Map((operators ?? []).flatMap(({ code, lines }) => lines.map(line => [`${code}:${line.lineCode}`, line.colorCode])))
+  return (key) => {
+    const [operator = '', code = ''] = key.split(':')
+    // Match the app's fallback for unknown lines.
+    return { operator, code, color: colors.get(key) ?? '#888888' }
+  }
+}
+
+app.get('/fare/:from/:to', (ctx) => {
+  const { from, to } = ctx.req.param()
+  if (!STATION_ID.test(from) || !STATION_ID.test(to) || from === to) return fallback()
+
+  return picture(ctx, async (get) => {
+    const [fromStation, toStation, fare, line] = await Promise.all([
+      get<Station>(stationPath(from)),
+      get<Station>(stationPath(to)),
+      fetchSharedFare(ctx.env.API_URL, from, to, new URL(ctx.req.url).searchParams),
+      lineResolver(get)
+    ])
+    if (!fromStation || !toStation) return null
+    const png = await renderFareCard({
+      from: fromStation.name,
+      to: toStation.name,
+      chain: (fare?.rides ?? []).map(ride => ride.lines.map(line)),
+      price: fare && formatFare(fare.fare),
+      detail: fare && fare.peakFare !== null ? `${formatRupiah(fare.peakFare)} pas jam sibuk` : null
+    })
+    // Cache a day, or minutes when the fare lookup failed.
+    return { png, maxAge: fare ? DAY : 300 }
+  })
 })
+
+app.get('/station/:id', (ctx) => {
+  const id = ctx.req.param('id')
+  if (!STATION_ID.test(id)) return fallback()
+
+  return picture(ctx, async (get) => {
+    const [station, line] = await Promise.all([get<{ name: string, operator: string | { code: string }, lines: string[] }>(stationPath(id)), lineResolver(get)])
+    if (!station) return null
+    const operator = id.split('-')[0] ?? ''
+    const png = await renderStopCard({
+      heading: `Cek Jadwal ${vocabFor(operator).stop}`,
+      name: station.name,
+      lines: sortLineKeysForDisplay(station.lines, operator).map(line)
+    })
+    return { png, maxAge: 7 * DAY }
+  })
+})
+
+app.get('/hub/:slug', ctx => picture(ctx, async (get) => {
+  const [hub, line] = await Promise.all([
+    get<{ name: string, kind: string, lines: string[] }>(`/hubs/${encodeURIComponent(ctx.req.param('slug'))}`),
+    lineResolver(get)
+  ])
+  if (!hub) return null
+  const isBus = (key: string) => key.startsWith('TJ:')
+  const png = await renderStopCard({
+    heading: `Cek Jadwal ${hub.kind === 'directional' ? 'Halte' : 'Stasiun'}`,
+    name: hub.name,
+    lines: [...hub.lines.filter(key => !isBus(key)), ...sortLineKeysForDisplay(hub.lines.filter(isBus), 'TJ')].map(line)
+  })
+  return { png, maxAge: 7 * DAY }
+}))
+
+app.get('/line/:operator/:code', ctx => picture(ctx, async (get) => {
+  const { operator, code } = ctx.req.param()
+  const detail = await get<{ line: { name: string, colorCode: string } }>(`/lines/${encodeURIComponent(operator)}/${encodeURIComponent(code)}`)
+  if (!detail) return null
+  const png = await renderLineCard({ line: { operator, code, color: detail.line.colorCode }, name: operator === 'APCGK' ? 'Kalayang Soetta' : detail.line.name })
+  return { png, maxAge: 7 * DAY }
+}))
 
 export default app

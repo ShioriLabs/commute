@@ -11,11 +11,7 @@ describe('chainsOf', () => {
     expect(r!.hops).toEqual([['TJ-C', 'TJ-B'], ['TJ-B', 'TJ-A']])
   })
 
-  /*
-   * C is served going F only, so R runs D -> B -> A past it. chainHops already
-   * walks that in R order; reversing it again would put B -> A first and narrow
-   * a shared set against the wrong end of the ride.
-   */
+  // C is served in F only. chainHops already walks R in order, so never reverse it again.
   it('keeps a one-way list\'s R walk in its own travel order', () => {
     const [, r] = chainsOf(line([
       { station: 'A', pos: '' },
@@ -29,7 +25,7 @@ describe('chainsOf', () => {
 
 describe('tjDirOf', () => {
   it('names the direction a real line runs a hop in, and nothing for a hop it lacks', () => {
-    // 4D toward Pulo Gadung runs Karet Kuningan -> Kuningan Madya, then turns off for Halimun.
+    // 4D turns off for Halimun after Kuningan Madya.
     expect(tjDirOf('4D', 'TJ-H00098P', 'TJ-H00114P')).toBe('R')
     expect(tjDirOf('4D', 'TJ-H00114P', 'TJ-H00215P')).toBeUndefined()
   })

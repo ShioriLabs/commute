@@ -5,6 +5,7 @@ import CommuteLogotype from 'public/img/logotype.svg'
 import { useMapGlDebug } from '~/hooks/secret-features'
 import BackTitlePage from '~/components/back-title-page'
 import PageMain from '../../components/page-main'
+import { usePageClose } from '~/hooks/page-close'
 
 export function meta() {
   return [
@@ -14,13 +15,12 @@ export function meta() {
 
 declare const __APP_VERSION__: string
 
-// Taps on the version line needed to turn on the map's renderer
-// instrumentation. Stays silent for the first few so it can't be stumbled into
-// by an idle tap; the counter is component state, so leaving the page resets it.
+/** Taps on the version to unlock the map's debug tools. Silent at first; resets on leaving. */
 const UNLOCK_TAP_COUNT = 7
 const TAPS_BEFORE_HINT = 4
 
 export default function AboutSettingsPage() {
+  const handleBack = usePageClose('/settings')
   const { isEnabled, setEnabled } = useMapGlDebug()
   const [tapCount, setTapCount] = useState(0)
 
@@ -40,7 +40,7 @@ export default function AboutSettingsPage() {
 
   return (
     <PageMain className="bg-ground w-full min-h-screen pb-8">
-      <BackTitlePage title="Tentang" onBack={() => history.back()}>
+      <BackTitlePage title="Tentang" onBack={handleBack}>
         <div className="mt-4 max-w-3xl mx-auto bg-ground px-8">
           <img src={CommuteLogotype} className="h-12" alt="Commute" />
           <h2 className="text-lg mt-4 font-bold text-brand">Aplikasi Jadwal Kereta Buat Anak Jakarta</h2>
@@ -59,9 +59,7 @@ export default function AboutSettingsPage() {
           </p><br />
           <p>Suka sama Commute? <Link to="/settings/support" className="text-brand font-semibold">Dukung di sini</Link></p>
           <div className="block mt-8 font-mono text-slate-600">
-            {/* Deliberately styled as plain text — cursor-default so it doesn't
-              advertise itself, select-none so rapid taps don't raise the mobile
-              text-selection callout instead of registering. */}
+            {/* Plain text on purpose. select-none, so fast taps don't select it. */}
             <button type="button" onClick={handleVersionTap} className="text-left cursor-default select-none">
               @commute/web {__APP_VERSION__}
             </button><br />

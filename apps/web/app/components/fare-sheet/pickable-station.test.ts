@@ -27,15 +27,14 @@ describe('toPickableStations', () => {
       name: 'Ancol',
       operator: 'KCI',
       lines: [line('Tanjung Priuk')],
-      // Display order precomputed here so rows don't sort inside their JSX.
+      // Sorted here, not in each row.
       sortedLines: [line('Tanjung Priuk')],
       score: 42,
       keywords: ['ancol', 'ac']
     })
   })
 
-  // The index is shared with the search sheet, which also indexes hubs and
-  // lines. Neither can be an endpoint of a fare.
+  // Neither can be an end.
   it('drops hubs and lines', () => {
     const hub: ResolvedSearchableHub = {
       type: 'HUB',
@@ -68,8 +67,7 @@ describe('toPickableStations', () => {
 })
 
 describe('foldedSiblingIds', () => {
-  // The 15 directional TJ pairs. Both directions must be priceable, which is
-  // the whole reason `station-ids` exists.
+  // Both directions must have a fare.
   it('returns the members folded away behind the primary', () => {
     const folded = item({
       title: 'Kali Grogol',
@@ -102,13 +100,7 @@ describe('resolveStationId', () => {
     expect(found?.id).toBe('TJ-H00061S')
   })
 
-  /*
-   * The one that matters. The two directions are separate boarding points on
-   * opposite sides of a road, and 6 of the 15 pairs price differently: Ciliwung
-   * to Ancol is Rp 6.500 from one side and Rp 11.500 from the other. Resolving
-   * a shared link to the primary would quietly answer a different question and
-   * show a confidently wrong fare.
-   */
+  // The two sides can cost differently: Ciliwung to Ancol is Rp 6.500 or Rp 11.500.
   it('keeps the requested id when it resolves via a folded sibling', () => {
     const found = resolveStationId(stations, 'TJ-H00062S')
     expect(found?.name).toBe('Ciliwung')
@@ -120,14 +112,7 @@ describe('resolveStationId', () => {
   })
 })
 
-/*
- * Search quality, pinned against the server-built keywords.
- *
- * The picker used to score `name`, `officialName` and `code` as three separate
- * fields. `keywords` flattens them into one list, so these assert the cases that
- * motivated the old per-field weighting still resolve — a flattening that
- * quietly lost "BNI City finds Sudirman Baru" would be a real regression.
- */
+/** The server's keywords must still find what the old fields did. */
 function bestScore(station: PickableStation, query: string): number {
   return Math.min(...station.keywords.map(keyword => keywordScore(keyword, query)))
 }
@@ -136,7 +121,7 @@ describe('search quality over flattened keywords', () => {
   const stations = toPickableStations([
     item({
       title: 'BNI City',
-      // The server lowercases and includes the operator's own spelling.
+      // In lowercase, with the operator's spelling.
       keywords: ['bni city', 'sudirman baru', 'sud'],
       data: { 'station-id': 'KCI-SUD' }
     }),
@@ -162,7 +147,7 @@ describe('search quality over flattened keywords', () => {
   })
 
   it('still tolerates a typo', () => {
-    // The tuned case: threshold 5 is what lets "dukuj" reach "dukuh atas".
+    // Threshold 5 lets "dukuj" find "dukuh atas".
     expect(search('dukuj atas')).toContain('Dukuh Atas BNI')
   })
 

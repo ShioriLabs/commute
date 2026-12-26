@@ -1,29 +1,17 @@
-/*
- * Pure pieces of the arrive-by lateness backtest (docs/arrive-by.md, "Lateness
- * backtest"; driver in db/scripts/analyzeArriveByLateness.ts).
- *
- * The backtest asks: a rider reaches a TJ stop at t and needs to be at a later
- * stop of the same line-direction. Which real bus do they board, and when do
- * they get there? Ward gives per-trip stop passings; these helpers turn them
- * into that answer without touching files.
- */
+/** Pure helpers for the arrive-by lateness backtest. See docs/arrive-by.md. */
 
-/** One trip's passing times, ms, keyed by stop index along its direction. */
+/** A trip's passing times (ms), by stop index. */
 export type TripTimes = Map<number, number>
 
-/** Every trip's passing at one stop, sorted by time. */
+/** Passings at one stop, by time. */
 export type StopPassings = { t: number, at: TripTimes }[]
 
-/** Holes longer than this stay holes: the bus is as likely to have left service as to have driven on. */
+/** Leave longer holes; the bus may have left service. */
 export const FILL_MAX_MS = 20 * 60_000
 
 /**
- * Interpolate passings missing between two seen ones of the same trip, by stop
- * index. `extractPassings` drops observation gaps over 5 min, so without this a
- * quarter of the buses driving through a leg look like they never passed its
- * board or alight stop, and the replay makes the rider wait for the next one.
- *
- * Mutates `at`; returns how many passings it added.
+ * Interpolate passings missing inside a trip, or the replay skips real buses. Mutates `at`, returns
+ * how many were added.
  */
 export function fillHoles(at: TripTimes, maxGapMs: number = FILL_MAX_MS): number {
   const seen = [...at.keys()].sort((a, b) => a - b)
@@ -45,15 +33,7 @@ export type ReplayResult =
   | { kind: 'inactive' }
   | { kind: 'noBus', skipped: number }
 
-/**
- * The first bus passing the boarding stop at or after `t` that goes on to reach
- * stop `alight`. Buses that end before it (short-turns, or a trip that stops
- * reporting) are skipped, as a rider bound further would skip them.
- *
- * `inactive` when no bus passed the boarding stop in the `activeWithinMs` before
- * `t`: before the line starts, or tracking had died. Those moments say nothing
- * about waiting, so the caller drops them.
- */
+/** First bus from `t` that reaches `alight`. `inactive` when no bus passed in the `activeWithinMs` before. */
 export function replay(
   atBoard: StopPassings,
   t: number,
@@ -76,17 +56,4 @@ export function replay(
     skipped++
   }
   return { kind: 'noBus', skipped }
-}
-
-/** Planner headway at or above which a single headway of wait is budgeted rather than 1.5. */
-export const ARRIVE_BY_LONG_HEADWAY_S = 20 * 60
-
-/**
- * The arrive-by budget for one TJ leg, decided 2026-11-24: 1.5 × headway of wait
- * on frequent lines, 1 × at 20 min and over, plus the p75 ride. Backtested at
- * ~7.5% late per leg. Long-headway lines run closer to their headway, so 1.5×
- * there leaves riders half an hour early for 2% late.
- */
-export function arriveByBudgetS(headwayS: number, rideP75S: number): number {
-  return (headwayS >= ARRIVE_BY_LONG_HEADWAY_S ? 1 : 1.5) * headwayS + rideP75S
 }

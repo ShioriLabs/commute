@@ -1,25 +1,15 @@
-/*
- * Roads for one z15 tile from data/osm/roads.sqlite (scripts/export-osm-roads.py),
- * in the shape decodeRoads gives for a basemap tile: [{ props, lines }] in
- * tile units. Each road is projected from its own lon/lat and clipped to the
- * tile plus `edge`, so neighbouring tiles cut the same road from the same
- * unquantised line and agree where they overlap (Protomaps' per-tile geometry
- * jogged ~0.3 m at every tile edge).
- *
- * Lanes come with the roads, exactly: each road keeps the lanes of the ways it
- * was joined from, so lanesFor(line) gives a line's lane runs without matching.
+/**
+ * A tile's roads from data/osm/roads.sqlite, shaped like decodeRoads. Cut from the raw lines, so
+ * neighbouring tiles agree. Lanes come along with each road.
  */
 import { DatabaseSync } from 'node:sqlite'
 import { project } from './tiles.mjs'
 
-/* Road kinds whose OSM lane counts set their width (residential stays on its class). */
+/** Kinds whose lane count sets their width. */
 const LANE_KINDS = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary',
   'motorway_link', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link'])
 
-/*
- * A polyline clipped to [lo, hi]², by segment (Liang-Barsky), each output
- * point carrying the source segment it came from.
- */
+/** Clip a polyline to [lo, hi]², keeping each point's source segment. */
 export function clipLine(points, lo, hi) {
   const parts = []
   let current = null
@@ -62,11 +52,7 @@ export function openOsmRoads(file) {
   const query = db.prepare('SELECT r.props AS props, r.coords AS coords, r.spans AS spans FROM tiles t JOIN roads r ON r.id = t.road WHERE t.x = ? AND t.y = ?')
   return {
     close: () => db.close(),
-    /*
-     * The tile's roads ({ props, lines }, decodeRoads' shape), and lanesFor:
-     * the raw lane runs of one of those lines ({ from, to, lanes, width } in
-     * tile units along it), or null.
-     */
+    /** The tile's roads, and lanesFor: a line's lane runs, or null. */
     tile(x, y, extent, edge, zoom = 15) {
       const features = []
       const runsOf = new Map()

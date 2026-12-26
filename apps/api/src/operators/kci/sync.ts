@@ -50,24 +50,13 @@ export async function syncStations(d1: D1Database, token?: string) {
     stations.push(transformedStation)
   }
 
-  // Save to database
   await new StationRepository(d1).insertMany(stations)
 
   return stations
 }
 
-/*
- * One station's board from a KCI schedules response, or null when the response
- * is not a success.
- *
- * Split from the fetch so a saved response converts exactly as a live one does.
- * kci.id now blocks non-browser clients on its schedule paths, so a board can
- * arrive as a dump taken in a real browser (see generateTimetableFromDumpSQL)
- * as well as from /sync, and both must produce the same rows.
- *
- * `stationCode` is OURS, not the feed's: every id written stays on it so a KCI
- * rename never reaches the database. See FEED_STATION_CODES.
- */
+// Convert one KCI schedules response, or null on failure. Shared by /sync and browser dumps.
+// `stationCode` is ours; see FEED_STATION_CODES.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function toTimetableRows(stationCode: string, json: any): NewSchedule[] | null {
   if (json?.status !== 200 || !Array.isArray(json.data)) return null
@@ -75,8 +64,7 @@ export function toTimetableRows(stationCode: string, json: any): NewSchedule[] |
   const timetable: NewSchedule[] = []
 
   for (const schedule of json.data) {
-    // The feed occasionally prefixes dest with a literal "undefined "
-    // (seen on R-line Parung Panjang workings).
+    // The feed sometimes prefixes dest with "undefined ".
     const dest = String(schedule.dest ?? '').replace(/^undefined\s+/i, '')
     timetable.push({
       id: `${OPERATORS.KCI.code}-${stationCode}-${schedule.train_id}`,
@@ -93,7 +81,7 @@ export function toTimetableRows(stationCode: string, json: any): NewSchedule[] |
 }
 
 export async function syncTimetable(d1: D1Database, stationCode: string, token?: string) {
-  // Ask the feed for ITS code; toTimetableRows stores against OURS.
+  // Fetch by the feed's code, store by ours.
   const feedStationCode = toFeedStationCode(stationCode)
   const response = await fetch(
     `https://kci.id/api/krl/schedules?stationid=${feedStationCode}&timefrom=00:00&timeto=23:59`,
@@ -110,12 +98,7 @@ export async function syncTimetable(d1: D1Database, stationCode: string, token?:
   const timetable = toTimetableRows(stationCode, await response.json())
   if (!timetable) return []
 
-  /*
-   * Every day: the KCI feed carries no day dimension at all — it answers for
-   * whichever day it is asked — so this board is the only one we hold and it is
-   * what we know. Whether Commuter Line runs a distinct weekend timetable is an
-   * open question that needs a GAPEKA check, not an assumption made here.
-   */
+  // Store for every day; the feed has no day types.
   return await new StationRepository(d1)
     .insertTimetable(`${OPERATORS.KCI.code}-${stationCode}`, timetable, DAY_MASK_ALL)
 }

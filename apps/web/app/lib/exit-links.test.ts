@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { isLiteSurface, resolveExitFor } from './exit-links'
+import { canonicalUrlFor, isLiteSurface, resolveExitFor } from './exit-links'
 
-// `resolveExitFor` takes the flag rather than reading IS_LITE, so both builds
-// are covered here without stubbing import.meta.env. The one thing these tests
-// cannot check is that the call sites pass the right flag — that is what
-// `resolveExit`'s one-line body is for.
+// Takes the flag, so both builds are tested.
 
 describe('isLiteSurface', () => {
   it.each([
@@ -24,8 +21,7 @@ describe('isLiteSurface', () => {
   })
 
   it('does not treat a route that merely starts with a surface name as hosted', () => {
-    // '/mapping' is not '/map'. Prefix matching has to respect the segment
-    // boundary or an unrelated future route silently stops funnelling out.
+    // '/mapping' is not '/map'.
     expect(isLiteSurface('/mapping')).toBe(false)
     expect(isLiteSurface('/fares-legacy')).toBe(false)
   })
@@ -70,5 +66,16 @@ describe('resolveExitFor', () => {
         href: 'https://commute.shiorilabs.id/search?q=manggarai'
       })
     })
+  })
+})
+
+describe('canonicalUrlFor', () => {
+  it('points lite copies at the full app, and leaves its own surfaces alone', () => {
+    expect(canonicalUrlFor('/lines/KCI/B', true)).toBe('https://commute.shiorilabs.id/lines/KCI/B')
+    expect(['/', '/map', '/fare', '/fare?from=KCI-SUD&to=KCI-MRI'].map(path => canonicalUrlFor(path, true))).toEqual([null, null, null, null])
+  })
+
+  it('always claims the page on the full app', () => {
+    expect(canonicalUrlFor('/fare', false)).toBe('https://commute.shiorilabs.id/fare')
   })
 })

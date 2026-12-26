@@ -32,13 +32,13 @@ describe('lineCutShapes', () => {
 
   it('holds the traced stroke, the markers and the names', () => {
     const shapes = lineCutShapes(manifest.lines[0], points, labels)
-    // 3 edges + 3 markers + 2 labels (KCI-C has no name drawn).
+    // 3 edges, 3 markers and 2 labels.
     expect(shapes).toHaveLength(8)
     expect(shapes.filter(s => s.r === 12.5)).toHaveLength(3)
   })
 
   it('punches a junction station once, not once per branch', () => {
-    // KCI-B is the last stop of the trunk and the first of the ramp.
+    // KCI-B is in both segments.
     const shapes = lineCutShapes(manifest.lines[0], points, [])
     const markers = shapes.filter(s => s.r === 12)
     expect(markers).toHaveLength(3)
@@ -47,8 +47,7 @@ describe('lineCutShapes', () => {
   it('draws edges as capsules', () => {
     const shapes = lineCutShapes(manifest.lines[0], points, [])
     const edge = shapes[0]
-    // cr === r degenerates the rounded rect to a capsule, matching how the route
-    // overlay draws its own segments.
+    // A plain capsule, like the route's.
     expect(edge.cr).toBe(edge.r)
   })
 
@@ -68,8 +67,7 @@ describe('linesNear', () => {
   })
 
   it('returns every line sharing a trunk, nearest first', () => {
-    // An interlined trunk genuinely carries several lines, and there is no
-    // information in the geometry to prefer one. The caller disambiguates.
+    // Nothing tells them apart, so the caller asks.
     const shared: LinesManifest = {
       ...manifest,
       lines: [
@@ -81,8 +79,7 @@ describe('linesNear', () => {
   })
 
   it('collapses the two direction-strokes of one line to a single candidate', () => {
-    // The artwork draws each direction separately, ~22 units apart. Both belong
-    // to the same line, so keying by line means no chooser appears.
+    // Two strokes of one line, so no chooser.
     const twin: LinesManifest = {
       ...manifest,
       lines: [{
@@ -119,8 +116,7 @@ describe('seedFadeFrom', () => {
   })
 
   it('picks up from a holding station spotlight', () => {
-    // The reported dip: isolating a line from an open station sheet started the
-    // isolate at 0 while the spotlight was still drawn at 0.6.
+    // It used to dip from 0.6 to 0.
     expect(seedFadeFrom(0, 0.6)).toBe(0.6)
   })
 

@@ -5,8 +5,7 @@ import { firstDeparture, isServiceOver, lastDepartures, nextServiceDayOf, restar
 const hm = (h: number, m: number) => h * 60 + m
 const row = (minute: number): CompactSchedule => [null, minute]
 
-// A Bogor-line-shaped night: runs 03:50 until 01:07 the next morning.
-// Every 20 minutes through the day, then the late tail.
+/** Like the Bogor line: 03:50 until 01:07. */
 const overnight = [
   ...Array.from({ length: 60 }, (_, i) => hm(3, 50) + i * 20),
   hm(23, 52), hm(0, 0), hm(0, 34), hm(1, 7)
@@ -14,7 +13,7 @@ const overnight = [
 
 describe('serviceDayOf', () => {
   it('keeps the night on the day it started', () => {
-    // 00:30 Saturday is still Friday night's service.
+    // Still Friday's service.
     expect(serviceDayOf(new Date('2026-10-03T00:30:00'))).toBe('WD')
     expect(serviceDayOf(new Date('2026-10-03T03:00:00'))).toBe('SAT')
     expect(serviceDayOf(new Date('2026-10-04T01:00:00'))).toBe('SAT')
@@ -22,10 +21,18 @@ describe('serviceDayOf', () => {
   })
 
   it('runs holidays as Sunday', () => {
-    // 2026-05-01, Hari Buruh, is a Friday.
+    // Hari Buruh, a Friday.
     expect(serviceDayOf(new Date('2026-05-01T12:00:00'))).toBe('SUN')
-    // The small hours after it are still the holiday's service.
+    // Still the holiday's service.
     expect(serviceDayOf(new Date('2026-05-02T00:30:00'))).toBe('SUN')
+  })
+
+  it('runs cuti bersama as Sunday for LRT Jabodebek only', () => {
+    const at = new Date('2026-12-24T19:10:00')
+    expect(serviceDayOf(at, 'LRTJBDB')).toBe('SUN')
+    expect(serviceDayOf(at, 'KCI')).toBe('WD')
+    expect(serviceDayOf(at)).toBe('WD')
+    expect(nextServiceDayOf(new Date('2026-12-23T19:10:00'), 'LRTJBDB')).toBe('SUN')
   })
 })
 
@@ -49,7 +56,7 @@ describe('lastDepartures', () => {
 
   it('counts two departures in the same minute once, still giving n distinct times', () => {
     const start = serviceStartMinute(overnight)!
-    // The last train duplicated, as a repeated timetable row would be.
+    // The last train, twice.
     const doubled = [...overnight.map(row), row(hm(1, 7))]
     expect(lastDepartures(doubled, start).map(r => r[1]))
       .toEqual([hm(0, 0), hm(0, 34), hm(1, 7)])
@@ -81,10 +88,10 @@ describe('isServiceOver', () => {
 
 describe('restarting', () => {
   it('names the next service day, holidays included', () => {
-    // Friday night, before and after midnight: tomorrow is Saturday either way.
+    // Tomorrow is Saturday either way.
     expect(nextServiceDayOf(new Date('2026-10-02T23:30:00'))).toBe('SAT')
     expect(nextServiceDayOf(new Date('2026-10-03T01:30:00'))).toBe('SAT')
-    // Thursday 30 April 2026: the Friday after is Hari Buruh.
+    // The Friday after is Hari Buruh.
     expect(nextServiceDayOf(new Date('2026-04-30T22:00:00'))).toBe('SUN')
   })
 

@@ -57,8 +57,7 @@ describe('findJourneyByKey', () => {
     expect(findJourneyByKey(rows, 'B.CUK-MRI')).toBe(1)
   })
 
-  // Not an error: a route can legitimately vanish between the sender's request
-  // and the recipient's, and the caller falls back to the first row.
+  // The caller then shows the first.
   it('returns null for a route that is no longer offered', () => {
     expect(findJourneyByKey(rows, 'M.LBB-BHI')).toBeNull()
   })

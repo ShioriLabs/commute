@@ -1,48 +1,28 @@
 import type { WalkingPreference } from '@commute/tsundere'
 
-/*
- * Real journeys whose answer someone has checked, for the route regression
- * suite (trips.regression.test.ts).
- *
- * Every case says WHY its expectation is right — a rider's report, a decision,
- * a data fact — because a case without a reason is just a recording of today's
- * output, and re-recording it when it fails teaches nothing. When one fails,
- * read the reason before touching the expectation: either the data changed and
- * the case needs a new answer, or the router regressed and the case did its job.
- *
- * Shapes are deliberately partial. Assert what makes the route right or wrong
- * (where the walk is, how many vehicles), not every line code: TJ's sibling
- * corridors (9 / 9A, 13 / L13E) trade places on the same stops whenever a
- * headway moves, and pinning them would fail on changes nobody cares about.
- */
+// Journeys someone has checked, each with a reason. When one fails, read the reason before changing
+// the expectation. Assert only what makes the route right; TJ's sibling lines swap freely.
 
-/** Part of a journey to look for. Every field given must hold; omitted fields are not checked. */
+/** Part of a journey to look for. Omitted fields are not checked. */
 export interface RouteShape {
-  /**
-   * Lines ridden, in order, after merging consecutive hops on one line. An
-   * entry may list alternatives as `9|9A`.
-   */
+  /** Lines ridden, in order. Give alternatives as `9|9A`. */
   rides?: string[]
-  /** A line ridden anywhere in the journey. */
+  /** A line ridden anywhere. */
   usesLine?: string
-  /**
-   * Every walk in the journey, in order, each as the stations it passes:
-   * `[from, to]`, or `[from, via, to]` for a chain of walk hops through a stop.
-   * `[]` means the journey does not walk at all.
-   */
+  /** Every walk, in order, as the stations it passes. `[]` means no walking. */
   walks?: string[][]
-  /** One walk the journey must contain, as in `walks`. */
+  /** One walk it must contain. */
   hasWalk?: string[]
   maxBoardings?: number
 }
 
 export interface RouteCase {
   name: string
-  /** Where the expectation comes from. Required: see the note above. */
+  /** Where the expectation comes from. */
   why: string
   from: string
   to: string
-  /** ISO time with offset. Defaults to a weekday mid-morning, see DEFAULT_AT. */
+  /** ISO time with offset. Defaults to DEFAULT_AT. */
   at?: string
   walking?: WalkingPreference
   modes?: 'rail'
@@ -50,16 +30,13 @@ export interface RouteCase {
   first?: RouteShape
   /** The top journey matches none of these. */
   firstNot?: RouteShape[]
-  /** Each of these matches some journey offered, at any rank. */
+  /** Each matches some journey offered. */
   offers?: RouteShape[]
-  /** No journey offered matches any of these. */
+  /** No journey offered matches these. */
   never?: RouteShape[]
 }
 
-/*
- * Wednesday 10:00 WIB: every daytime line running, past the morning peak so
- * headways are ordinary. A case about night service or a weekend sets its own.
- */
+/** A weekday mid-morning, after the peak. */
 export const DEFAULT_AT = '2026-10-14T10:00:00+07:00'
 
 export const ROUTE_CASES: RouteCase[] = [

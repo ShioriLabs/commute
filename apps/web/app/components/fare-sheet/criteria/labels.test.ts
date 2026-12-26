@@ -14,9 +14,7 @@ import {
 } from './labels'
 
 describe('criteria labels', () => {
-  // The Record<PaymentMethod, string> type already enforces this at build time;
-  // this catches the case where the constants gain a method and someone
-  // satisfies the compiler with an empty string.
+  // Catches an empty string, which the type allows.
   it('labels and describes every payment method the constants define', () => {
     for (const method of Object.keys(PAYMENT_METHODS)) {
       expect(PAYMENT_METHOD_LABELS[method as keyof typeof PAYMENT_METHODS]).toBeTruthy()
@@ -25,12 +23,7 @@ describe('criteria labels', () => {
     }
   })
 
-  /*
-   * JakLingko must stay out of the offered list until fare-summary.ts's cap is
-   * reworked to min(2500 + 250/km, 10000). Offering it would make a
-   * known-incorrect fare selectable and shareable. If someone adds it back,
-   * this should fail and send them to read that comment first.
-   */
+  // Keep it out until fare-summary.ts's cap is right.
   it('does not offer JakLingko while its cap is known-incorrect', () => {
     expect(OFFERED_PAYMENT_METHODS).not.toContain('JAKLINGKO')
     expect(OFFERED_PAYMENT_METHODS).toEqual(['STORED_VALUE', 'QRIS_TAP'])
@@ -57,12 +50,7 @@ describe('criteria labels', () => {
     }
   })
 
-  /*
-   * The short forms exist to fit a chip segment beside two others. A long one
-   * defeats the point — the row was rebuilt from four wrapping chips into one
-   * segmented chip precisely to buy that width back, so this guards the
-   * constraint rather than the wording.
-   */
+  // They share a chip with two others.
   it('keeps the chip-segment labels short', () => {
     for (const preference of WALKING_PREFERENCES) {
       expect(WALKING_SHORT_LABELS[preference].length).toBeLessThanOrEqual(8)
@@ -72,14 +60,7 @@ describe('criteria labels', () => {
     }
   })
 
-  /*
-   * Never a duration, in any walking copy.
-   *
-   * Walk times are deliberately not shown for this setting, so "5 menit lebih
-   * lama" would promise a number the result never displays. These describe the
-   * rider's situation instead. Catches a well-meaning rewrite that reaches for
-   * minutes to sound concrete.
-   */
+  // Never minutes; the app doesn't show walk times here.
   it('never promises a duration in walking copy', () => {
     for (const preference of WALKING_PREFERENCES) {
       expect(WALKING_DESCRIPTIONS[preference]).not.toMatch(/menit|jam\b|mnt/i)

@@ -9,10 +9,7 @@ import { HubSchema } from '@commute/schemas'
 
 const app = new Hono<{ Bindings: Bindings }>()
 
-/*
- * `score` is our search ranking, not a fact about the hub: the searchables index
- * reads it off the repository, consumers never see it.
- */
+/** `score` is our search ranking; never send it. */
 type RepositoryHub = Awaited<ReturnType<HubRepository['getBySlug']>>
 function toPublicHub(hub: NonNullable<RepositoryHub>) {
   return {
@@ -30,7 +27,7 @@ app.get(
   '/',
   doc({
     summary: 'Daftar pumpunan moda',
-    description: 'Beberapa stasiun yang dianggap satu tempat karena saling terhubung. Dukuh Atas, misalnya, mencakup Sudirman, BNI City, plus stasiun MRT dan LRT-nya. Diurutkan dari yang paling ramai.',
+    description: 'Kumpulan stasiun yang saling terhubung, seperti Dukuh Atas. Urut dari yang paling ramai',
     tag: 'Pumpunan Moda',
     data: v.array(HubSchema)
   }),
@@ -50,11 +47,11 @@ app.get(
   '/:slug',
   doc({
     summary: 'Detail pumpunan moda',
-    description: 'Satu pumpunan moda lengkap dengan stasiun-stasiun di dalamnya.',
+    description: 'Satu pumpunan moda dengan stasiun di dalamnya',
     tag: 'Pumpunan Moda',
     data: HubSchema,
-    parameters: [pathParam('slug', 'Kunci URL pumpunan moda, bisa diambil dari `/hubs`.', 'dukuh-atas')],
-    errors: { 404: 'Tidak ada pumpunan moda dengan slug tersebut.' }
+    parameters: [pathParam('slug', 'Slug dari `/hubs`', 'dukuh-atas')],
+    errors: { 404: 'Pumpunan moda tidak ditemukan' }
   }),
   async (c) => {
     const slug = c.req.param('slug')

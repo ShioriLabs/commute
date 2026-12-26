@@ -8,36 +8,33 @@ import MapSearchSuggestions, { MapSearchResults } from './map-search-suggestions
 import { recordRecent } from 'utils/recents'
 
 interface MapRailPillProps {
-  // A station picked from the bar: opens it on the map, the same as tapping its marker.
+  /** Open a station picked from the bar. */
   onSearchStation: (stationId: string) => void
-  // The dropdown's on-screen life, so the map can lift the rail over an open card.
+  /** Lifts the rail over an open card while searching. */
   onSearchingChange?: (searching: boolean) => void
-  // The OTW pill: opens the map's OTW card, which grows out of the bar it is handed.
+  /** Opens the OTW card, which grows from the bar. */
   onOtw: (bar: HTMLElement) => void
-  // The bar's place is held but nothing drawn: the OTW card's box morph stands in for it.
+  /** Keep the space; the card's morph stands in. */
   barHidden?: boolean
-  // The searchable set, for the list shown when there is nothing saved or recent.
+  /** For the list when nothing is saved or recent. */
   stations: PickableStation[]
 }
 
-// The bar's height. With the rail's 12px margins it makes up RAIL_PILL_RESERVED_PX (12 + 52 + 12 = 76).
+/** Part of RAIL_PILL_RESERVED_PX (12 + 52 + 12). */
 const PILL_HEIGHT_PX = 52
-// Between the bar and OTW. The bar fills the rest of the 432px column, and all of it when focused.
+/** Between the bar and OTW. The bar takes the rest. */
 const OTW_ROW_GAP_PX = 8
-// The OTW pill's insides: the icon's left inset centres it in the 52px square.
+/** Centres the icon in the 52px square. */
 const OTW_ICON = 20
 const OTW_PAD_L = (PILL_HEIGHT_PX - OTW_ICON) / 2
 const OTW_GAP = 8
 const OTW_PAD_R = 20
 
-// Glass at rest; opaque with the list out, where the artwork behind would fight the names.
+/** Opaque with the list open, so names stay readable. */
 const SURFACE_CLASS = 'rounded-2xl bg-ground/90 backdrop-blur shadow-lg'
 const SEARCH_SURFACE_CLASS = 'rounded-2xl bg-ground shadow-lg'
 
-/*
- * The desktop map's top-left row: a station search bar and the OTW pill beside it.
- * Desktop only; phones have the corner button and the route chip.
- */
+/** Desktop: a search bar with OTW beside it. */
 export default function MapRailPill({ onSearchStation, onSearchingChange, onOtw, barHidden = false, stations }: MapRailPillProps) {
   const reduced = useReducedMotion()
   const [stationQuery, setStationQuery] = useState('')
@@ -45,7 +42,7 @@ export default function MapRailPill({ onSearchStation, onSearchingChange, onOtw,
   const rowRef = useRef<HTMLDivElement>(null)
   const barRef = useRef<HTMLDivElement>(null)
 
-  // The OTW label's own width, so the pill animates between exact numbers.
+  // For animating between exact widths.
   const labelRef = useRef<HTMLSpanElement>(null)
   const [labelWidth, setLabelWidth] = useState(0)
   const otwIdleWidth = labelWidth ? OTW_PAD_L + OTW_ICON + OTW_GAP + labelWidth + OTW_PAD_R : PILL_HEIGHT_PX
@@ -57,12 +54,7 @@ export default function MapRailPill({ onSearchStation, onSearchingChange, onOtw,
     void document.fonts?.ready.then(measure)
   }, [])
 
-  /*
-   * The dropdown's two phases: mounted (the list exists) and open (the clip is
-   * out). Opening mounts first and opens a frame later so there is a closed
-   * state to animate from; closing shuts the clip and unmounts on its
-   * transitionend (at once under reduced motion, where none fires).
-   */
+  // Mount first and open a frame later; unmount once closed.
   const [searchMounted, setSearchMounted] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   useEffect(() => {
@@ -87,11 +79,11 @@ export default function MapRailPill({ onSearchStation, onSearchingChange, onOtw,
     ro.observe(el)
     return () => ro.disconnect()
   }, [searchMounted])
-  // Opens once the list has a height, so the slide starts from its own top edge.
+  // Open once the list has a height.
   const measuredOpen = searching && searchMounted && searchBodyHeight > 0
   useEffect(() => {
     if (!measuredOpen || searchOpen) return
-    // Commit the closed offset first: on a first mount the height can land in the same frame.
+    // Apply the closed position first, or it doesn't animate.
     searchBodyRef.current?.getBoundingClientRect()
     let inner = 0
     const outer = requestAnimationFrame(() => {
@@ -102,7 +94,7 @@ export default function MapRailPill({ onSearchStation, onSearchingChange, onOtw,
       cancelAnimationFrame(inner)
     }
   }, [measuredOpen, searchOpen])
-  // Cleared once the list has closed, so it doesn't swap results for suggestions mid-collapse.
+  // Keep the query until the list has closed.
   useEffect(() => {
     if (!searchMounted) setStationQuery('')
   }, [searchMounted])
@@ -132,7 +124,7 @@ export default function MapRailPill({ onSearchStation, onSearchingChange, onOtw,
             onChange={e => setStationQuery(e.target.value)}
             onFocus={() => setSearching(true)}
             onBlur={(e) => {
-              // Picking a row moves focus into the list; anything else closes it.
+              // Focus moving into the list keeps it open.
               if (!rowRef.current?.contains(e.relatedTarget as Node | null)) stopSearching()
             }}
             onKeyDown={(e) => {
@@ -147,7 +139,7 @@ export default function MapRailPill({ onSearchStation, onSearchingChange, onOtw,
           />
         </div>
 
-        {/* The clip carries the measured height and the list slides down inside it; it stays mounted until the clip has shut. */}
+        {/* The clip has the height; the list slides inside. */}
         {searchMounted
           ? (
               <div
@@ -163,7 +155,7 @@ export default function MapRailPill({ onSearchStation, onSearchingChange, onOtw,
                   style={{ transform: searchOpen || reduced ? 'translateY(0)' : `translateY(-${searchBodyHeight}px)` }}
                 >
                   <div className="border-t border-slate-100">
-                    {/* Under two letters: Temukan's saved and recent stations; then its ranked matches. */}
+                    {/* Saved and recent under two letters, then results. */}
                     {stationQuery.trim().length < 2
                       ? (
                           <MapSearchSuggestions
@@ -179,7 +171,7 @@ export default function MapRailPill({ onSearchStation, onSearchingChange, onOtw,
           : null}
       </div>
 
-      {/* Shrinks to its icon while the bar grows into the room. One property animates: the width, between exact numbers. */}
+      {/* Shrinks to its icon while the bar grows. Animates only the width. */}
       <button
         type="button"
         onClick={() => {

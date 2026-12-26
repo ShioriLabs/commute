@@ -1,3 +1,4 @@
+import ReportIssueLink from '~/components/report-issue-link'
 import type { Route } from './+types/line'
 import { useEffect, useMemo } from 'react'
 import useSWR from 'swr'
@@ -11,6 +12,7 @@ import LineRoundel from '~/components/line-roundel'
 import EmptyState from '~/components/empty-state'
 import { useNetworkStatus } from '~/hooks/network'
 import { linePageDescription, linePageTitle } from '~/lib/page-titles'
+import { servedTitleOr } from '~/lib/boot-title'
 import { usePageClose } from '~/hooks/page-close'
 import { LineStripSkeleton } from '~/components/skeletons'
 
@@ -21,17 +23,13 @@ const swrConfig = {
   shouldRetryOnError: false
 }
 
-// A route-param title rather than a "loading" placeholder: the SPA shell's
-// crawler-rewritten title is replaced on hydration, and the real name only
-// arrives after an API fetch, so a placeholder here is what Google indexes
-// whenever its render snapshot wins that race.
-// The description needs the API data, so the page renders its own <meta>
-// (React 19 hoists it into <head>) instead of meta() returning one. The
-// middleware's crawler description is replaced on hydration, so without this
-// Google indexed the generic site description. See station.tsx.
-export function meta({ params }: Route.MetaArgs) {
+/**
+ * Never title it "loading"; Google may index it. The page renders its own description once loaded.
+ * See station.tsx.
+ */
+export function meta({ params, location }: Route.MetaArgs) {
   return [
-    { title: linePageTitle(params.operator, params.lineCode, null) }
+    { title: servedTitleOr(location.pathname, linePageTitle(params.operator, params.lineCode, null)) }
   ]
 }
 
@@ -78,8 +76,9 @@ export default function LinePage({ params }: Route.ComponentProps) {
             onRetry={() => void mutate()}
           />
         )}
-        {/* Keyed per line so branch-view state resets when navigating between lines. */}
+        {/* Keyed by line, to reset the branch. */}
         {!isLoading && detail && <LineStrip key={`${params.operator}-${params.lineCode}`} detail={detail} />}
+        {!isLoading && <ReportIssueLink page={`/lines/${params.operator}/${params.lineCode}`} className="mt-8 mx-4" />}
       </div>
     </main>
   )

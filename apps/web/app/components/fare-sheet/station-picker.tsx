@@ -16,26 +16,23 @@ import HighlightMatch from '~/components/highlight-match'
 import LineRoundel from '~/components/line-roundel'
 import { useIsEmbed } from '~/hooks/use-is-embed'
 
-// Rows mounted right after the slide settles; comfortably past the fold.
-// The long tail mounts once the stagger has finished so its React commit
-// never steals frames from anything visible.
+/** Rows to mount first. The rest follow after the stagger. */
 const INITIAL_ROWS = 20
 
-// Every first-mounted row staggers, on a tight step: a tall window shows all 20, and a cap
-// below that left a blank band between the last waiting row and the plain ones under it.
+/** Stagger every first row, or a gap shows. */
 const PICKER_STAGGER: StaggerOptions = { step: 10, maxIndex: INITIAL_ROWS - 1 }
 
 const StationRow = memo(function StationRow({ station, index, selected, query, onSelect }: {
   station: PickableStation
   index: number
   selected: boolean
-  // Deferred query for highlighting; must match the list's filter pass.
+  /** For highlighting. Must match the list's query. */
   query?: string
   onSelect: (station: PickableStation) => void
 }) {
   return (
     <li
-      // The first-mounted rows stagger; the tail mounts plain and skips offscreen paint via content-visibility.
+      // The rest mount plain and skip offscreen paint.
       className={index < INITIAL_ROWS ? 'search-result-enter' : '[content-visibility:auto] [contain-intrinsic-size:auto_56px]'}
       style={index < INITIAL_ROWS ? { animationDelay: staggerDelay(index, PICKER_STAGGER) } : undefined}
     >
@@ -76,18 +73,16 @@ export default function StationPickerDialog({ open, title, stations, selectedId,
   open: boolean
   title: string
   stations: PickableStation[]
-  // Station currently chosen for the field being picked, shown tinted.
+  /** Shown tinted. */
   selectedId?: string | null
   onClose: () => void
   onSelect: (station: PickableStation) => void
 }) {
   const [query, setQuery] = useState('')
-  // Input stays instant; the fuzzy scan over the full station list runs
-  // against a deferred query so typing doesn't jank (same as the search sheet).
+  // Search on a deferred query, so typing stays fast.
   const deferredQuery = useDeferredValue(query)
   const [recentIds, setRecentIds] = useState<string[]>([])
-  // Same trick as BottomSheet: the station list mounts only after the
-  // slide-up settles — painting ~150 rows mid-transform drops frames.
+  // Mount the list after the slide, or frames drop.
   const [ready, setReady] = useState(false)
   const [renderAll, setRenderAll] = useState(false)
   const searchInputRef = useRef<HTMLInputElement>(null)
@@ -99,19 +94,15 @@ export default function StationPickerDialog({ open, title, stations, selectedId,
       setRenderAll(false)
       return
     }
-    // Fresh state per open: last pick's query/filter shouldn't leak into
-    // this one (and resetting here, not on select, keeps the list stable
-    // while the panel slides out).
+    // Reset on opening, not on select, which would change the list as it leaves.
     setQuery('')
-    // Re-read on every open, not once on mount: this dialog outlives its
-    // openings, and the rail's list writes the same store while it is closed.
+    // Read on every open; the rail writes it too.
     setRecentIds(readRecentPicks())
-    // The spring slide is visually home well before its 300ms end.
+    /** Nearly home well before 300ms. */
     const readyTimer = setTimeout(() => setReady(true), 180)
-    // Focus after the slide settles: popping the keyboard mid-animation
-    // resizes the viewport and stutters the transform.
+    /** Focus after the slide; the keyboard resizes the viewport. */
     const focusTimer = setTimeout(() => searchInputRef.current?.focus(), 350)
-    // Stagger ends at ~620ms (180 + 19 × 10ms delay + 250ms animation).
+    /** The stagger ends at about 620ms. */
     const renderAllTimer = setTimeout(() => setRenderAll(true), 650)
     return () => {
       clearTimeout(readyTimer)
@@ -130,8 +121,7 @@ export default function StationPickerDialog({ open, title, stations, selectedId,
     [recentIds, stations]
   )
 
-  // Stable across keystrokes (only changes on pick) so memoized StationRows
-  // don't re-render while typing.
+  /** Must be stable, or rows re-render while typing. */
   const handleSelect = useCallback((station: PickableStation) => {
     haptic()
     setRecentIds(current => recordRecentPick(station.id, current))
@@ -141,18 +131,12 @@ export default function StationPickerDialog({ open, title, stations, selectedId,
 
   return (
     <Dialog open={open} onClose={onClose} className="relative z-modal">
-      {/* Dark scrim (not white like elsewhere) so the sheet edge and slide-up
-          read against the fare page peeking behind it. */}
+      {/* Dark, to set the sheet apart from the page behind. */}
       <DialogBackdrop transition className="fixed inset-0 bg-slate-950/25 duration-300 ease-out data-closed:opacity-0" />
       <div className="fixed inset-0 flex w-screen items-end">
         <DialogPanel
           transition
-          // ease-ios-spring (app.css), shared with the criteria sheets and the
-          // map/home entrance animations: it front-loads the travel and settles,
-          // which reads as weight rather than a polite decelerate. The scrim
-          // above stays ease-out — see criteria/criterion-sheet.tsx.
-          //
-          // dvh vs vh: see fare.tsx / use-is-embed.ts.
+          // For dvh vs vh, see fare.tsx and use-is-embed.ts.
           className={clsx(
             'bg-ground w-screen overflow-y-auto [scrollbar-gutter:stable] rounded-t-3xl will-change-transform transition duration-300 ease-ios-spring data-closed:translate-y-full',
             isEmbed ? 'h-[calc(100vh-0.75rem)]' : 'h-[calc(100dvh-0.75rem)]'
@@ -218,8 +202,7 @@ export default function StationPickerDialog({ open, title, stations, selectedId,
                 station={station}
                 index={index}
                 selected={station.id === selectedId}
-                // Deferred on purpose: the live query would force every row to
-                // re-render at urgent priority on each keystroke.
+                // Deferred, or every row re-renders per keystroke.
                 query={deferredQuery.length >= 2 ? deferredQuery : undefined}
                 onSelect={handleSelect}
               />

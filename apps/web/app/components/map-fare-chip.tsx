@@ -3,7 +3,7 @@ import { ArrowRightIcon, CaretDownIcon, CaretUpIcon, XIcon } from '@phosphor-ico
 import clsx from 'clsx'
 import type { OtwJourney } from '@commute/schemas'
 import type { FareCriteria } from 'utils/fare-criteria'
-import { formatClock, formatDuration, formatRupiah } from 'utils/format'
+import { formatClock, formatDuration, formatFare } from 'utils/format'
 import { boardsAtOf } from 'utils/journey-key'
 import { lineScrim } from 'utils/oklch'
 import { useClock } from '~/hooks/clock'
@@ -15,7 +15,7 @@ import { estimatedDurationOf, walkOnlyLength } from './fare-sheet/journeys'
 import { ridesOf } from './fare-sheet/steps'
 
 export interface ChipRect { x: number, y: number, w: number, h: number }
-// Where the chip's card and its folded pair sit on screen, for the sheet's open morph.
+/** Where the card and names are, for the morph. */
 export interface ChipRects { card: ChipRect, pair: ChipRect }
 
 interface BodyProps {
@@ -26,9 +26,9 @@ interface BodyProps {
   onOpen?: () => void
   onClear?: () => void
   pairRef?: Ref<HTMLSpanElement>
-  // The ghost draws the names itself, so they can travel on their own.
+  /** The ghost draws the names. */
   hidePair?: boolean
-  // Desktop: the card opens below the search row, so the caret points down.
+  /** Desktop: the caret points down. */
   opensDown?: boolean
 }
 
@@ -48,7 +48,7 @@ function ChipBody({ endpoints, journey, hasError, isLoading, onOpen, onClear, pa
   const onFoot = journey ? walkOnlyLength(journey) : null
   const lead = boardsAt
     ? (minutesAway! <= 0 ? 'Sekarang' : live ? `${minutesAway} mnt lagi` : formatClock(boardsAt))
-    : onFoot ?? 'Tanpa jadwal'
+    : journey?.leaveBy ? `Sekitar ${formatClock(journey.leaveBy)}` : onFoot ?? 'Tanpa jadwal'
   const duration = journey && (boardsAt && journey.arrivalAt ? formatDuration(boardsAt, journey.arrivalAt) : estimatedDurationOf(journey))
   const unavailable = hasError || (!isLoading && journey?.totalFare == null)
 
@@ -58,7 +58,7 @@ function ChipBody({ endpoints, journey, hasError, isLoading, onOpen, onClear, pa
       <div className="px-4 pt-2 pb-3 flex flex-col gap-2">
         <div className="flex items-start gap-2">
           <button type="button" onClick={onOpen} className="flex-1 min-w-0 pt-1 text-left cursor-pointer">
-            {/* Held at two lines while the names resolve, so nothing below jumps. */}
+            {/* Two lines even while loading, so nothing jumps. */}
             {endpoints.from && endpoints.to
               ? (
                   <span ref={pairRef} className={clsx('block', hidePair && 'invisible')}>
@@ -102,7 +102,7 @@ function ChipBody({ endpoints, journey, hasError, isLoading, onOpen, onClear, pa
                     {journey && (
                       <span className="shrink-0 flex flex-col items-end gap-1">
                         <RideChain journey={journey} />
-                        <span className="text-sm font-bold text-slate-700">{formatRupiah(journey.totalFare!)}</span>
+                        <span className="text-sm font-bold text-slate-700">{formatFare(journey.totalFare!)}</span>
                       </span>
                     )}
                   </>
@@ -125,26 +125,26 @@ function ChipBody({ endpoints, journey, hasError, isLoading, onOpen, onClear, pa
 }
 
 interface MapFareChipProps extends Omit<BodyProps, 'onOpen' | 'pairRef' | 'hidePair'> {
-  // With the chip's own element, for the desktop card's box morph.
+  /** `el` is for the desktop morph. */
   onOpen: (rects: ChipRects | null, el: HTMLElement | null) => void
   onClear: () => void
-  // The card's height, for the corner buttons above it and the camera's bottom inset.
+  /** For the buttons above it and the camera. */
   onHeight?: (px: number) => void
-  // Back from the sheet's close morph: the ghost already stands where this lands.
+  /** The ghost already stands here, so skip the entrance. */
   instant?: boolean
-  // Dragged up, the chip is the sheet's collapsed state: these hand the drag to the sheet.
+  /** Hand a drag to the sheet. */
   onDragStart?: (rects: ChipRects, clientY: number) => void
   onDragMove?: (clientY: number, t: number) => void
   onDragEnd?: () => void
-  // The ghost has taken over mid-drag.
+  /** The ghost has taken over. */
   hidden?: boolean
-  // Desktop: laid out but not drawn, while the card's box morph stands in for it.
+  /** Desktop: keep the space, draw nothing. */
   ghosted?: boolean
-  // Desktop: in flow in the rail column, under the search row.
+  /** Desktop: under the search row. */
   docked?: 'phone' | 'desktop'
 }
 
-// Upward travel before a press on the chip becomes a drag of the sheet.
+/** Upward travel before a press becomes a drag. */
 const DRAG_START_PX = 8
 
 const rectOf = (node: Element): ChipRect => {
@@ -152,11 +152,7 @@ const rectOf = (node: Element): ChipRect => {
   return { x: box.left, y: box.top, w: box.width, h: box.height }
 }
 
-/*
- * The drawn route while the OTW sheet or card is closed: the OTW sheet's
- * folded pair and option-row summary as one card. The only way back into the
- * sheet, so the whole card opens it; the X is a sibling.
- */
+/** The drawn route while the sheet is closed. The whole card opens it. */
 export default function MapFareChip({ onOpen, onHeight, instant = false, onDragStart, onDragMove, onDragEnd, hidden = false, ghosted = false, docked = 'phone', ...body }: MapFareChipProps) {
   const ref = useRef<HTMLDivElement>(null)
   const drag = useRef<{ y: number, id: number, active: boolean } | null>(null)
@@ -177,7 +173,7 @@ export default function MapFareChip({ onOpen, onHeight, instant = false, onDragS
   const open = () => onOpen(rects(), ref.current)
 
   const onPointerDown = (event: React.PointerEvent) => {
-    // The map below captures the pointer for panning, as with its other chrome.
+    // The map would capture the pointer.
     event.stopPropagation()
     if ((event.target as HTMLElement).closest('[aria-label="Hapus rute dari peta"]')) return
     drag.current = { y: event.clientY, id: event.pointerId, active: false }
@@ -222,11 +218,11 @@ export default function MapFareChip({ onOpen, onHeight, instant = false, onDragS
       }}
       className={clsx(
         'z-map-chrome bg-ground overflow-hidden touch-none',
-        // Desktop: the search bar's corners and shadow, the column it sits in.
+        // Match the search bar.
         docked === 'desktop' ? 'relative mt-3 rounded-2xl shadow-lg' : 'absolute inset-x-3 bottom-3 rounded-3xl shadow-xl',
         !instant && 'map-chrome-enter',
         hidden && 'opacity-0',
-        // Visibility, not opacity: map-chrome-enter fills forwards and would outrank an opacity class.
+        // Use visibility; the entrance outranks an opacity class.
         ghosted && 'invisible'
       )}
     >
@@ -237,17 +233,11 @@ export default function MapFareChip({ onOpen, onHeight, instant = false, onDragS
 
 const Q = 'var(--chip-q, 0)'
 const lerp = (from: number, to: string) => `calc(${from}px + ${Q} * (${to} - ${from}px))`
-// A twin's top on screen once the sheet is at peek, where the ghost hands over. Aiming at its live
-// spot instead sent the names down first: early in a rise the box is still below the screen.
+/** The twin's top once at peek. Its live spot starts below the screen. */
 const liveY = (key: string, fallback: number) =>
   `(var(--vh) - var(--peek-h) + var(--twin-${key}-offy, calc(${fallback}px - var(--vh) + var(--peek-h))))`
 
-/*
- * The chip standing in for the folded Dari/Ke box while the sheet is below
- * peek: its card reshapes onto the box and its names onto the box's names,
- * arriving where the box sits at peek as the sheet gets there (--chip-q = height / peek).
- * Everything else on the card fades early; the box's own settings line and caret fade in late.
- */
+/** The chip becoming the Dari/Ke box as the sheet rises to peek (--chip-q). */
 export function MapFareChipGhost({ rects, criteria, ...body }: Omit<BodyProps, 'onOpen' | 'onClear' | 'pairRef' | 'hidePair'> & { rects: ChipRects, criteria: FareCriteria }) {
   const { card, pair } = rects
   const { accent } = useAccent(body.journey)
@@ -259,9 +249,9 @@ export function MapFareChipGhost({ rects, criteria, ...body }: Omit<BodyProps, '
     height: lerp(card.h, `var(--twin-card-h, ${card.h}px)`),
     translate: `calc(${Q} * (var(--twin-card-x, ${card.x}px) - ${card.x}px)) calc(${Q} * (${liveY('card', card.y)} - ${card.y}px))`,
     borderRadius: `calc(24px - ${Q} * 12px)`,
-    // Late, as the box is see-through: early on the card is still over the map, not the sheet.
+    // Late, since the box is see-through over the map.
     backgroundColor: `color-mix(in srgb, var(--twin-card-bg, var(--color-ground)) calc(${Q} * ${Q} * ${Q} * ${Q} * 100%), var(--color-ground))`,
-    // The chip floats, the folded box sits flat.
+    // The chip floats, the box is flat.
     boxShadow: [
       `inset 0 0 0 calc(${Q} * 2px) color-mix(in srgb, var(--twin-card-border, transparent) calc(${Q} * 100%), transparent)`,
       `0 20px 25px -5px rgb(0 0 0 / calc(0.1 * (1 - ${Q})))`,
@@ -274,7 +264,7 @@ export function MapFareChipGhost({ rects, criteria, ...body }: Omit<BodyProps, '
         <div className="pointer-events-none" style={{ width: card.w, opacity: `clamp(0, 1 - 3 * ${Q}, 1)` }}>
           <ChipBody {...body} hidePair />
         </div>
-        {/* The box's caret: its border, padding and margin from the top right. */}
+        {/* The box's caret. */}
         <CaretDownIcon data-open-ghost-tint weight="bold" aria-hidden className="absolute right-4.5 top-4.5 w-4 h-4 text-slate-500" style={late} />
       </div>
       {body.endpoints.from && body.endpoints.to && (

@@ -1,48 +1,27 @@
 import { sharedKey, tjChains, tjHopLines, type Dir, type TjChain } from '../../../utils/tjHops'
+import { linesOffOn } from '../../../utils/service-days'
 import type { Cell, DayType } from './aggregate'
 import { RUNTIME_BLOCKS } from './dayTrips'
 import { wibHour } from './health'
 
-/*
- * Waiting on a stretch several TransJakarta lines share, where any of their
- * buses will do (docs/tj-observed-timings.md, "Shared stretches").
- *
- * The lines' bus counts add up exactly when their streams are merged, so the
- * shared headway needs no fit: it is 1 / Σ(1 / h_i) from the per-line model.
- * What does need measuring is how unevenly the merged buses come. Lines on one
- * road are held up by the same traffic and can arrive together, which leaves the
- * long gaps a rider is most likely to land in; that shows up as the merged
- * stream's CV, and only there.
- *
- * Pure, so it is testable without archives: the set enumeration reads the
- * topology, and the gap cells read arrival times already extracted.
- */
+// Measure how unevenly buses come where several TJ lines share a stretch. The merged headway is
+// just 1 / Σ(1 / h_i); only the CV needs data. See docs/tj-observed-timings.md.
 
-/** One stop, the way out of it, and the lines a rider boarding there can take for some ride onward. */
+/** A stop, the way out, and the lines a rider can take from it. */
 export interface SharedSet {
   /** Full station id. */
   stop: string
-  /**
-   * The next stop, which says which way: the same lines pass a median halte in
-   * both directions, and those are two different streams of buses.
-   */
+  /** Next stop, which gives the direction. */
   next: string
   /** Line codes, sorted. */
   lines: string[]
-  /** `${line}@${stop}@${dir}`, the arrival keys merged for this set. */
+  /** `${line}@${stop}@${dir}` keys merged for this set. */
   members: string[]
 }
 
 export { sharedKey }
 
-/**
- * Every (stop, line set) the search can charge a shared wait for.
- *
- * The engine's rule, applied to the same hops it has edges for: boarding at a
- * stop, the set is every line with the hop to the next stop, narrowed at each
- * further hop to the lines that run it too. Each distinct set of two or more
- * lines, per stop and first hop, is one entry.
- */
+/** Every set of lines the search can charge a shared wait for, per stop and first hop. */
 export function enumerateSharedSets(chains: readonly TjChain[] = tjChains(), hopLines = tjHopLines()): SharedSet[] {
   const out = new Map<string, SharedSet>()
   for (const chain of chains) {
@@ -70,20 +49,15 @@ export const blockAt = (t: number) => {
   return RUNTIME_BLOCKS.findIndex(([a, b]) => hour >= a && hour < b)
 }
 
-/** What gap cells need of the day's unhealthy time (health.ts `intervals`). */
+/** What gap cells need of the day's unhealthy time. */
 export interface Unhealthy {
   contains: (t: number) => boolean
   overlaps: (a: number, b: number) => boolean
 }
 
 /**
- * Gaps between consecutive arrivals of a set's merged stream, per runtime
- * block, as `[n, g, Σh, Σh²]` cells (aggregate.ts `Cell`).
- *
- * Buses of two lines passing within seconds of each other are two arrivals a
- * few seconds apart: the rate is right and the near-zero gap is exactly the
- * clustering the CV is for. A gap that spans unhealthy time is dropped, as in
- * the per-line aggregation, because an unseen bus may sit inside it.
+ * Gaps between arrivals of the merged stream, per block, as `[n, g, Σh, Σh²]`. Drop gaps over
+ * unhealthy time.
  */
 export function mergedCells(
   arrivals: ReadonlyMap<string, readonly number[]>,
@@ -111,18 +85,33 @@ export function mergedCells(
   return out
 }
 
-/** Pooled gaps behind a shipped CV. The same floor as the per-line profile CV. */
-export const MIN_SHARED_GAPS = 30
+/** The lines of a set that run on a day type. The search pools only these. */
+export function linesRunning(dayType: DayType, lines: readonly string[]): string[] {
+  const days = dayType === 'WD' ? ['WD'] as const : ['SAT', 'SUN'] as const
+  return lines.filter(line => days.some(day => !linesOffOn(day).has(line)))
+}
 
 /**
- * CV of the merged gaps, pooled over days per day type and block, only where a
- * cell has MIN_SHARED_GAPS gaps.
- *
- * Never pooled across blocks. A day's blocks run different headways, and gaps
- * from 10-minute and 25-minute hours pooled together read as uneven service
- * that no single hour has: all-day cells put the median CV at 1.3-1.5 where
- * the daytime blocks sit at 0.84-0.95.
+ * Name each cell by the lines that run that day, or the search misses it. A line that is off adds
+ * no arrivals, so the CV stands. Drop sets left with one line. A cell measured under its final name
+ * wins.
  */
+export function keyByRunningLines(cv: ReadonlyMap<string, number>): Map<string, number> {
+  const out = new Map<string, number>()
+  for (const [key, value] of cv) {
+    const [stretch, lines] = key.split('|') as [string, string]
+    const running = linesRunning(key.slice(0, 2) as DayType, lines.split(','))
+    if (running.length < 2) continue
+    const name = `${stretch}|${running.join(',')}`
+    if (name === key || !cv.has(name)) out.set(name, value)
+  }
+  return out
+}
+
+/** Gaps needed to ship a CV. */
+export const MIN_SHARED_GAPS = 30
+
+/** CV of merged gaps per day type and block. Never pool across blocks; it fakes uneven service. */
 export function pooledSharedCv(days: readonly { dayType: DayType, cells: Record<string, Record<number, Cell>> }[]): Map<string, number> {
   const sums = new Map<string, [g: number, sumH: number, sumH2: number]>()
   const add = (id: string, c: Cell) => {

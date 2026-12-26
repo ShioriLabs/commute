@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util'
 import { SERVICE_HOURS, type ServiceDay } from '../data/service-hours'
 import { TOPOLOGY } from '../data/topology'
-import { estimateTjLeg, blockAt } from '../../utils/observedRuntimes'
+import { blockAt, budgetWaitS, estimateTjLeg } from '../../utils/observedRuntimes'
 import { plannerHeadways } from '../../utils/observedHeadways'
 import { expectedWaitS } from '../../utils/tjWaits'
 import { dayTypeOf, serviceDayOf } from './observedHeadways/aggregate'
@@ -9,32 +9,14 @@ import { buildOrder, DEFAULT_ARRIVAL_OPTIONS, extractPassings } from './observed
 import { SnapshotCollector } from './observedHeadways/collector'
 import { RUNTIME_BLOCKS, blockLabel } from './observedHeadways/dayTrips'
 import { DEFAULT_GATE, intervals } from './observedHeadways/health'
-import { arriveByBudgetS, fillHoles, replay, type StopPassings, type TripTimes } from './observedHeadways/lateness'
+import { fillHoles, replay, type StopPassings, type TripTimes } from './observedHeadways/lateness'
 import { dayFiles, lines, type SnapshotRecord } from './observedHeadways/snapshots'
 import { splitTrips } from './observedHeadways/trips'
 import type { ServiceWindow } from '@commute/tsundere'
 
-/*
- * Arrive-by lateness backtest for TransJakarta legs (docs/arrive-by.md,
- * "Lateness backtest"). Builds nothing: it reports how often each wait + ride
- * budget would have made a rider late, against the buses ward actually saw.
- *
- *   pnpm --filter api analyze:arrive-by --dir <archive dir> [--days N]
- *
- * For every line-direction, up to BOARDS_PER_LD boarding stops × SPANS stops of
- * ride, and a rider reaching the boarding stop every STEP_MIN minutes, it
- * replays the first real bus that reaches the alighting stop
- * (observedHeadways/lateness.ts) and scores the planner's own estimators for
- * that moment against it. Re-run after every `fit:tj-runtimes`: the budget
- * leans on those run times.
- *
- * Single-line replay: on a shared stretch a rider could also board an
- * interlining line, so wait is scored against the boarded line's own model, not
- * the pooled one. Conservative there. Reads the raw snapshots directly (the
- * dayTrips cache keeps aggregates only, not per-trip passings), ~2 min for 15
- * days. Needs `zstd` on PATH for .zst archives, like every observedHeadways
- * reader.
- */
+// Check how often each time budget would make a TransJakarta rider late, against ward's logs. Run
+// `pnpm --filter api analyze:arrive-by --dir <archive dir> [--days N]` after every
+// `fit:tj-runtimes`. Needs `zstd`. See docs/arrive-by.md.
 
 const { values: args } = parseArgs({
   options: {
@@ -46,15 +28,16 @@ const { values: args } = parseArgs({
 const STEP_MIN = 10
 const SPANS = [3, 8, 15]
 const BOARDS_PER_LD = 6
-const FROM_H = 4
-const TO_H = 23
+const FROM_H = 0
+const TO_H = 24
 const REPLAY = { maxWaitMs: 2 * 3600_000, activeWithinMs: 3600_000 }
-/** A sample is dropped when the collector was unhealthy anywhere from this long before the rider arrives until they alight. */
+/** Drop samples where the collector was unhealthy from this long before arrival until alighting. */
 const HEALTH_LEAD_MS = 15 * 60_000
 
 interface Sample {
   dt: 'WD' | 'WE'
   block: number
+  hour: number
   line: string
   span: number
   /** Planner headway at the boarding stop, s. */
@@ -73,7 +56,7 @@ function serviceHoursFor(day: ServiceDay): Map<string, ServiceWindow> {
   let resolved = serviceHoursCache.get(day)
   if (!resolved) {
     resolved = new Map()
-    // Same resolution as fares.ts serviceHoursMap: the specific day, then ALL.
+    // Match fares.ts serviceHoursMap: the specific day, then ALL.
     for (const [line, byDay] of Object.entries(SERVICE_HOURS)) {
       const window = byDay[day] ?? byDay.ALL
       if (window) resolved.set(line, window)
@@ -104,7 +87,8 @@ const minutes = (s: number) => (s / 60).toFixed(1).padStart(5)
 const e50 = (s: Sample) => s.ew + s.rideMedian
 const e75 = (s: Sample) => s.ew + s.rideP75
 const hP75 = (s: Sample) => s.h + s.rideP75
-const decided = (s: Sample) => arriveByBudgetS(s.h, s.rideP75)
+/** What `budgetTjLeg` allows, for a rider who takes this line only, as the replay does. */
+const decided = (s: Sample) => budgetWaitS(s.line, s.h) + s.rideP75
 
 async function main() {
   if (!args.dir) throw new Error('--dir <archive dir> is required')
@@ -128,7 +112,7 @@ async function main() {
     const overlapsGap = (from: number, to: number) =>
       from < collector.t0 || to > collector.t1 || unhealthy.some(([x, y]) => x < to && y > from)
 
-    // `${line}@${dir}` -> stop index -> every trip's passing there, by time.
+    // `${line}@${dir}` to stop index to every passing there, by time.
     const byLineDir = new Map<string, Map<number, StopPassings>>()
     for (const list of collector.series.values()) {
       for (const trip of splitTrips(extractPassings(list, order, DEFAULT_ARRIVAL_OPTIONS))) {
@@ -158,7 +142,7 @@ async function main() {
       for (const passings of stops.values()) for (const p of passings) tripsHere.add(p.at)
 
       for (const span of SPANS) {
-        // Interior stops only: stop 0 carries the layover, the last hop is never seen.
+        // Interior stops only: the first hop has the layover, the last is never seen.
         const lastBoard = codes.length - 2 - span
         if (lastBoard < 1) continue
         const boards = [...new Set(Array.from({ length: BOARDS_PER_LD }, (_, k) =>
@@ -166,7 +150,7 @@ async function main() {
 
         for (const board of boards) {
           const alight = board + span
-          // Holes left after filling: buses seen on both sides of the leg with no passing at one end.
+          // Holes left after filling: buses seen on both sides but missing at one end.
           for (const at of tripsHere) {
             let before = false, after = false
             for (const index of at.keys()) {
@@ -221,6 +205,7 @@ async function main() {
             samples.push({
               dt: dayType,
               block: blockAt(clockS),
+              hour: Math.floor(minute / 60),
               line: lineCode,
               span,
               ...estimate,
@@ -248,7 +233,7 @@ function report(
 
   console.log('\nLate rate, % of rider arrival times where the real trip took longer than the budget')
   console.log('  E50 = bunched wait + median ride (what /trips estimates today); E75 = bunched wait + p75 ride')
-  console.log('  H75 = 1 headway + p75 ride; ARR = arriveByBudgetS (1.5h, or 1h at 20+ min, + p75 ride)')
+  console.log('  H75 = 1 headway + p75 ride; ARR = the budget arrive-by uses (budgetWaitS + p75 ride)')
   console.log('  ratio = actual / E50 quantiles; +min = minutes over E50 to be on time at p90 / p95\n')
   console.log('dt  block        n    E50   E75   H75   ARR | r.p50 r.p75 r.p90 r.p95 |  +p90  +p95 | wait>h')
   for (const dt of ['WD', 'WE'] as const) {
@@ -271,7 +256,7 @@ function report(
     ['1.5h + p75', s => 1.5 * s.h + s.rideP75],
     ['2h + p75', s => 2 * s.h + s.rideP75],
     ['2h + 1.15*p75', s => 2 * s.h + 1.15 * s.rideP75],
-    ['arriveByBudgetS', decided]
+    ['arrive-by', decided]
   ]
   const slices: [string, (s: Sample) => boolean][] = [
     ['all', () => true],
@@ -296,6 +281,12 @@ function report(
     console.log(name.padEnd(18) + cells.join(''))
   }
 
+  console.log('\nLate rate by hour of the wait, under the arrive-by budget')
+  for (let hour = FROM_H; hour < TO_H; hour++) {
+    const xs = samples.filter(s => s.hour === hour)
+    if (xs.length > 0) console.log(`  ${String(hour).padStart(2, '0')}  ${String(xs.length).padStart(6)} ${pct(xs, s => s.actual > decided(s))}`)
+  }
+
   const byLine = new Map<string, Sample[]>()
   for (const s of samples) {
     let xs = byLine.get(s.line)
@@ -306,7 +297,7 @@ function report(
     .filter(([, xs]) => xs.length >= 500)
     .map(([line, xs]) => ({ line, n: xs.length, late: xs.filter(s => s.actual > decided(s)).length / xs.length }))
     .sort((a, b) => b.late - a.late)
-  console.log('\nLines latest under arriveByBudgetS (>= 500 samples)')
+  console.log('\nLines latest under the arrive-by budget (>= 500 samples)')
   for (const row of rows.slice(0, 12)) console.log(`  ${row.line.padEnd(6)} ${String(row.n).padStart(6)}  ${(row.late * 100).toFixed(1)}%`)
   console.log(`  ... ${rows.length} lines; median line ${(100 * quantile(rows.map(r => r.late), 0.5)).toFixed(1)}%`)
 }

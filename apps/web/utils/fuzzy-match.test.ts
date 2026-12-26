@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { filterBestTier, keywordScore, popularityTerm, SCORE_THRESHOLD, substringEditDistance } from './fuzzy-match'
 
-// Brute-force reference: minimum plain levenshtein between the needle and
-// every substring of the haystack. The production Sellers DP must agree.
+/** A slow but simple version to compare with. */
 function naiveLevenshtein(a: string, b: string): number {
   const dp: number[][] = Array.from({ length: a.length + 1 }, () =>
     Array(b.length + 1).fill(0)
@@ -22,7 +21,7 @@ function naiveLevenshtein(a: string, b: string): number {
 }
 
 function naiveSubstringDistance(haystack: string, needle: string): number {
-  let best = needle.length // empty-substring match
+  let best = needle.length // nothing matches
   for (let start = 0; start <= haystack.length; start++) {
     for (let end = start; end <= haystack.length; end++) {
       best = Math.min(best, naiveLevenshtein(haystack.slice(start, end), needle))
@@ -87,7 +86,7 @@ describe('keywordScore', () => {
   it('allows 1 edit for 4-5 char queries', () => {
     expect(keywordScore('karet', 'kart')).toBe(1)
     expect(keywordScore('dukuh atas bni', 'dukuj')).toBe(1)
-    // 2 edits is over budget at this length
+    // 2 edits is too many here
     expect(keywordScore('karet', 'kaxx')).toBe(Infinity)
   })
 
@@ -98,9 +97,7 @@ describe('keywordScore', () => {
   })
 
   it('scores whole-word typos better than window-only matches', () => {
-    // "karrt" is 1 edit from the word "karet" but also 1 edit from the
-    // window "kart" inside "jakarta" — the whole-word typo must win so
-    // popularity can't push Jakarta Kota above Karet.
+    // A whole word beats a part, or Jakarta Kota comes before Karet.
     expect(keywordScore('karet', 'karrt')).toBe(1)
     expect(keywordScore('jakarta kota', 'karrt')).toBe(3)
     expect(keywordScore('jakarta kota', 'karrt') - keywordScore('karet', 'karrt'))
@@ -108,11 +105,9 @@ describe('keywordScore', () => {
   })
 
   it('scores typos of word-boundary prefixes in the word tier', () => {
-    // Sponsor-suffixed names: a typo'd multi-word query must rank the
-    // sponsored sibling ("Lebak Bulus Bank Syariah Indonesia") in the same
-    // tier as the short-named station, or the tier filter hides it.
+    // A sponsor in the name must not matter.
     expect(keywordScore('lebak bulus bank syariah indonesia', 'lebak bulur')).toBe(1)
-    // But a name that merely CONTAINS the phrase mid-string stays window tier.
+    // In the middle, it still counts less.
     expect(keywordScore('underpass lebak bulus', 'lebak bulur')).toBe(3)
   })
 
@@ -121,21 +116,18 @@ describe('keywordScore', () => {
   })
 
   it('scores window-only matches within budget as distance + 2', () => {
-    // "atas bnj" starts mid-keyword: no word, prefix, or whole-keyword
-    // candidate is within budget — only the window "atas bni" (1 edit).
+    // Only a part, "atas bni", matches.
     expect(keywordScore('dukuh atas bni', 'atas bnj')).toBe(3)
   })
 
   it('keeps every reachable tier under SCORE_THRESHOLD', () => {
-    // Max window tier (2 edits -> 4) + max popularity term (1) must not
-    // survive the filter; min window tier must.
+    // The worst match must be left out, the next one kept.
     expect(SCORE_THRESHOLD).toBe(5)
     expect(keywordScore('dukuh atas bni', 'atas bnj')).toBeLessThan(SCORE_THRESHOLD)
   })
 
   it('bounds the popularity term to [0, 1]', () => {
-    // The tier gap is only >= the popularity span while this holds, so an
-    // out-of-range score from the index must not widen it.
+    // It must stay between 0 and 1.
     expect(popularityTerm(undefined)).toBe(0)
     expect(popularityTerm(0)).toBe(0)
     expect(popularityTerm(100)).toBe(1)
@@ -154,20 +146,19 @@ describe('filterBestTier', () => {
   const scoreOf = (item: { matchScore: number }) => item.matchScore
 
   it('drops corrected results when exact matches exist', () => {
-    // The "karet" case: 3 substring hits must hide the window matches
-    // (Fatmawati Indomaret, Jakarta Kota, ...).
+    // "karet" must not show Fatmawati Indomaret.
     const items = [{ matchScore: 0 }, { matchScore: 0 }, { matchScore: 3 }, { matchScore: 4 }]
     expect(filterBestTier(items, scoreOf)).toEqual([{ matchScore: 0 }, { matchScore: 0 }])
   })
 
   it('drops window matches when whole-word typo matches exist', () => {
-    // The "karrt" case: Karet (word tier) must hide the "jakarta" windows.
+    // "karrt" must not show Jakarta Kota.
     const items = [{ matchScore: 1 }, { matchScore: 2 }, { matchScore: 3 }]
     expect(filterBestTier(items, scoreOf)).toEqual([{ matchScore: 1 }, { matchScore: 2 }])
   })
 
   it('keeps window matches when they are all there is', () => {
-    // The "dukuh ats" case: cross-word windows are the only results.
+    // "dukuh ats" only matches across words.
     const items = [{ matchScore: 3 }, { matchScore: 4 }]
     expect(filterBestTier(items, scoreOf)).toEqual(items)
   })

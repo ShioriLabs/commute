@@ -3,15 +3,8 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import * as readline from 'node:readline'
 
-/*
- * Reading ward's snapshot files (apps/ward, docs/adr/ward-collector.md).
- *
- * <dir> holds daily archives (snap-YYYYMMDD.ndjson.zst, from
- * `pnpm --filter @commute/ward pull`) and/or hourly files
- * (snap-YYYYMMDD-HH.ndjson.gz). When a day has an archive its hourly files are
- * ignored. Files are streamed line by line so memory stays flat however many
- * days are read.
- */
+// Read ward's snapshots, streaming. A day's archive (.zst) replaces its hourly files. See
+// docs/adr/ward-collector.md.
 
 export type Tuple = [string, string, string, number, number, number, number]
 export type Snap = { k: 's', t: number, v: Tuple[] }
@@ -27,7 +20,7 @@ export interface DayFiles {
   files: string[]
 }
 
-/** One entry per day, oldest first; a day's archive replaces its hourly files. */
+/** One entry per day, oldest first. */
 export function dayFiles(dir: string): DayFiles[] {
   const archives = new Map<string, string>()
   const hourly = new Map<string, string[]>()
@@ -43,7 +36,7 @@ export function dayFiles(dir: string): DayFiles[] {
   }))
 }
 
-/** Files to read, oldest first, optionally only the last `days` days. */
+/** Files to read, oldest first, optionally the last `days` days. */
 export function inputFiles(dir: string, days?: number): string[] {
   const all = dayFiles(dir)
   return (days ? all.slice(-days) : all).flatMap(d => d.files)

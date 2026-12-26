@@ -1,16 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildFareBody, crawlerOgCacheKey, crawlerOgMaxAge, fareCopy, hubCopy, isCrawlablePage, sitemapUrls } from './_middleware'
 
-/*
- * The sitemap advertises what Google should crawl, so a URL in it that answers
- * with the bare SPA shell is worse than no URL at all: the shell is
- * byte-identical for every unresolvable path, so a batch of them lands in
- * Search Console as one duplicate cluster ("Duplicate without user-selected
- * canonical"). That is what 68 topology-less TJ feeder lines did.
- *
- * `searchable` is the API's word for "exists for routing, not for discovery" —
- * already true of TJ feeder stops, now also of the feeder lines themselves.
- */
+// Never list a page without content, or Google sees duplicates.
 
 type Operators = Parameters<typeof sitemapUrls>[0]
 type Stations = Parameters<typeof sitemapUrls>[1]
@@ -25,7 +16,7 @@ const line = (lineCode: string, searchable?: boolean) => ({
 const operator = (code: 'TJ' | 'KCI', lines: ReturnType<typeof line>[]): Operators =>
   [{ code, name: code, lines }]
 
-// Stations always carry the flag; the API selects the column unconditionally.
+/** The API always sends the flag. */
 const station = (id: string, searchable: boolean) => ({
   id,
   name: id,
@@ -49,11 +40,7 @@ describe('isCrawlablePage', () => {
     expect(isCrawlablePage({ searchable: false })).toBe(false)
   })
 
-  /*
-   * The `=== false` shape, pinned deliberately: `searchable` is optional on
-   * Line, so a producer that trims it leaves it undefined. Reading absent as
-   * unsearchable would drop every such line from the sitemap.
-   */
+  // Undefined is not false.
   it('treats an absent flag as crawlable, not as false', () => {
     expect(isCrawlablePage({ searchable: undefined })).toBe(true)
   })
@@ -86,11 +73,22 @@ describe('sitemapUrls', () => {
     expect(urls).not.toContain(`${ORIGIN}/stations/TJ/FEEDER1`)
   })
 
-  // Station ids are OPERATOR-CODE, but TJ halte codes contain hyphens of their
-  // own, so only the first segment is the operator.
+  // TJ codes have hyphens.
   it('keeps hyphens inside a station code when splitting off the operator', () => {
     const urls = sitemapUrls(operator('TJ', []), stations(station('TJ-B-01-P', true)), [])
     expect(urls).toContain(`${ORIGIN}/stations/TJ/B-01-P`)
+  })
+
+  it('lists timetables only where there is one to show', () => {
+    const served = { ...station('KCI-DAR', true), lines: ['KCI:R'] }
+    const unserved = station('KCI-YK', true)
+    const urls = sitemapUrls(operator('KCI', []), [[served, unserved]], [])
+    expect(urls).toContain(`${ORIGIN}/stations/KCI/DAR/timetable`)
+    expect(urls).toContain(`${ORIGIN}/stations/KCI/YK`)
+    expect(urls).not.toContain(`${ORIGIN}/stations/KCI/YK/timetable`)
+
+    const halte = { ...station('TJ-BLOKM', true), lines: ['TJ:1'] }
+    expect(sitemapUrls(operator('TJ', []), [[halte]], [])).not.toContain(`${ORIGIN}/stations/TJ/BLOKM/timetable`)
   })
 
   it('includes hubs by slug and skips slugless ones', () => {
@@ -111,10 +109,7 @@ describe('sitemapUrls', () => {
   })
 })
 
-// Repeat crawls of the same page must not re-hit the API/KV. These two
-// helpers are what onRequest uses to key and expire that edge cache; the
-// handler itself needs caches.default/HTMLRewriter and is only exercisable
-// under wrangler pages dev, so this is the layer worth pinning here.
+// Only the key and the time; the handler needs wrangler.
 describe('crawlerOgCacheKey', () => {
   it('is stable for the same path and query', () => {
     const a = crawlerOgCacheKey('/stations/KCI/BOO', '')
@@ -137,7 +132,7 @@ describe('crawlerOgCacheKey', () => {
   it('is namespaced away from a plain URL, so it cannot collide with an unrelated cache entry for the same page', () => {
     const key = crawlerOgCacheKey('/stations/KCI/BOO', '')
     expect(key.url).not.toBe('https://commute.shiorilabs.id/stations/KCI/BOO')
-    expect(key.url).toContain('/__crawler-og/stations/KCI/BOO')
+    expect(key.url).toContain('/__crawler-data/stations/KCI/BOO')
   })
 })
 
@@ -153,10 +148,7 @@ describe('crawlerOgMaxAge', () => {
   })
 })
 
-/*
- * A `directional` hub is one TJ halte split by direction; crossing sides needs
- * a tap-out, so its crawler copy must never call it an integrated station.
- */
+// A split halte is never "terintegrasi".
 describe('hubCopy', () => {
   it('talks about a halte and buses for a directional hub', () => {
     const copy = hubCopy({ name: 'Tebet Eco Park', kind: 'directional' }, 'Tebet Eco Park Arah Barat, Tebet Eco Park Arah Timur')
@@ -171,11 +163,7 @@ describe('hubCopy', () => {
   })
 })
 
-/*
- * Google showed /fare as "Cek Tarif - Commute" with a snippet scraped from the
- * picker UI. The copy has to carry the words people search: "KRL" first, and
- * "Commuter Line" as well.
- */
+// People search for "KRL", and "Commuter Line" too.
 describe('fareCopy', () => {
   it('names both KRL and Commuter Line in the generic copy', () => {
     const copy = fareCopy()
@@ -194,7 +182,48 @@ describe('fareCopy', () => {
   it('drops the mode word for a cross-operator pair', () => {
     const copy = fareCopy({ from: { name: 'Bogor', operator: 'KCI' }, to: { name: 'Bundaran HI', operator: 'MRTJ' } })
     expect(copy.title).toBe('Cek Tarif Bogor ke Bundaran HI - Commute')
-    expect(copy.description).toBe('Cek tarif dari Bogor ke Bundaran HI kagak pake ribet, biar pas tap out gak ada drama saldo kurang')
+    expect(copy.description).toBe('Cek tarif dari Bogor ke Bundaran HI kagak pake ribet, biar pas tap out kagak pake drama saldo kurang')
+  })
+})
+
+describe('fareCopy with a price', () => {
+  const cikini = { name: 'Cikini', operator: 'KCI' }
+  const price = (fare: number, lines: string[], peakFare: number | null = null) => ({
+    fare,
+    peakFare,
+    rides: lines.map(line => ({ line, lines: [line], operator: line.split(':')[0]!, from: '', to: '', headsign: null }))
+  })
+
+  it('states the fare', () => {
+    const copy = fareCopy({ from: cikini, to: { name: 'Gondangdia', operator: 'KCI' }, price: price(3000, ['KCI:B', 'KCI:C']) })
+    expect(copy.description).toContain('Tarif KRL dari Cikini ke Gondangdia Rp3.000')
+    expect(copy.answer).toBe('Tarif dari Cikini ke Gondangdia naik KRL: Rp3.000, sekali jalan pake kartu uang elektronik.')
+    expect(buildFareBody(copy)).toContain('Rp3.000')
+  })
+
+  it('gives both fares when rush hour costs more', () => {
+    const lrt = (name: string) => ({ name, operator: 'LRTJBDB' })
+    const copy = fareCopy({ from: lrt('Dukuh Atas'), to: lrt('Jatimulya'), price: price(10000, ['LRTJBDB:BK'], 20000) })
+    expect(copy.description).toContain('Rp20.000 pas jam sibuk dan Rp10.000 di luar jam sibuk')
+    expect(copy.answer).toContain('06.00-09.00 dan 16.00-20.00')
+  })
+
+  it('names what the rider boards, not the station operator', () => {
+    const copy = fareCopy({ from: cikini, to: { name: 'Bandara', operator: 'KCI' }, price: price(85000, ['KCI:A']) })
+    expect(copy.title).toBe('Cek Tarif KA Bandara Cikini ke Bandara - Commute')
+    expect(fareCopy({ from: cikini, to: { name: 'Blok A', operator: 'MRTJ' }, price: price(1, ['KCI:B', 'TJ:9', 'TJ:13B', 'MRTJ:M']) }).answer)
+      .toContain('naik KRL, TransJakarta lalu MRT')
+  })
+
+  it('says a free ride is free, not Rp0', () => {
+    const terminal = (name: string) => ({ name, operator: 'APCGK' })
+    const copy = fareCopy({ from: terminal('Terminal 1'), to: terminal('Terminal 3'), price: price(0, ['APCGK:KLB']) })
+    expect(copy.description).toBe('Naik Kalayang dari Terminal 1 ke Terminal 3 gratis, jadi kagak pake drama saldo kurang')
+    expect(copy.answer).toBe('Tarif dari Terminal 1 ke Terminal 3 naik Kalayang: gratis.')
+  })
+
+  it('says how the shared price is paid', () => {
+    expect(fareCopy({ from: cikini, to: { name: 'Blok A', operator: 'MRTJ' }, price: price(1, ['KCI:B']), paymentMethod: 'QRIS_TAP' }).answer).toContain('pake QRIS Tap.')
   })
 })
 

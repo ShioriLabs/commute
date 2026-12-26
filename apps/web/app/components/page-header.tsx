@@ -5,34 +5,34 @@ import { lineInk, lineScrim } from 'utils/oklch'
 import { splitSponsor } from 'utils/labels'
 import { PageTitleSkeleton, type TitleSkeletonShape } from './skeletons'
 
-// Matches the old header's p-8 row, so the close button keeps its spot.
+/** Keeps the close button in place. */
 export const PAGE_BAR_PX = 80
-// Past this, a 3xl name wraps to three lines on a phone (Dukuh Atas Bank Syariah Indonesia).
+/** Longer names wrap to three lines on a phone. */
 const LONG_TITLE_CHARS = 20
-// The floating header's top padding, so a sheet's page title lines up with its X.
+/** Lines a sheet's title up with its X. */
 export const SHEET_PAGE_TITLE_TOP = 'pt-[max(2rem,env(safe-area-inset-top))]'
-// The bar starts fading in once the title's bottom is this close to the top.
+/** Start the bar's fade this close to the top. */
 const BAR_FADE_START_PX = 40
 const BAR_FADE_PX = 24
 
-/** Compact-bar progress (0..1) for a scroll position, from the title's bottom edge in scroll-content coordinates. */
+/** The bar's progress, 0 to 1, from the title's bottom edge. */
 export function barProgress(scrollTop: number, titleBottom: number): number {
   const start = Math.max(0, titleBottom - BAR_FADE_START_PX)
   return Math.min(1, Math.max(0, (scrollTop - start) / BAR_FADE_PX))
 }
 
 interface PageTitleBlockProps {
-  // Line colours behind the large title, blended like the map's floating header.
+  /** Line colours behind the title. */
   tints: readonly string[]
   isLoading: boolean
-  // What the loading placeholder traces: the eyebrow roundels and the rows under the name.
+  /** What the placeholder shows. */
   skeleton?: TitleSkeletonShape
-  // Above the title: usually MD roundels.
+  /** Usually MD roundels. */
   eyebrow?: ReactNode
   title: string | null
-  // Replaces the default heading when the title is richer than a name (hub tiles).
+  /** Replaces the heading, for hub tiles. */
   titleSlot?: ReactNode
-  // Below the title: subtitle, summary, switchers.
+  /** Subtitle, summary or switchers. */
   children?: ReactNode
   titleRef?: Ref<HTMLDivElement>
   as?: 'h1' | 'h2'
@@ -43,10 +43,10 @@ export function pageTitleBackdrop(tints: readonly string[]): string {
   return `linear-gradient(to bottom, transparent 55%, var(--color-ground)), ${lineScrim(tints)}`
 }
 
-/** The tinted large title that scrolls away with the page. */
+/** The large title that scrolls away. */
 export function PageTitleBlock({ tints, isLoading, skeleton, eyebrow, title, titleSlot, children, titleRef, as: Heading = 'h1', className }: PageTitleBlockProps) {
   const ink = lineInk(tints) ?? undefined
-  // The place leads; a naming-rights sponsor sits on its own smaller line.
+  // A sponsor gets its own smaller line.
   const { name, sponsor } = splitSponsor(title ?? '')
   return (
     <div className="relative">
@@ -83,9 +83,9 @@ export function PageTitleBlock({ tints, isLoading, skeleton, eyebrow, title, tit
   )
 }
 
-/** The compact bar's name echo: readers get the large heading instead. */
+/** The name in the bar. Screen readers get the large heading. */
 export function CompactTitle({ tints, title, extra, className, style }: { tints: readonly string[], title: string | null, extra?: ReactNode, className?: string, style?: React.CSSProperties }) {
-  // Same split as the large title: a short sponsor stays on the name line.
+  // A short sponsor stays on the name's line.
   const { name, sponsor } = splitSponsor(title ?? '')
   return (
     <div aria-hidden className={clsx('min-w-0 h-8 flex items-center gap-3', className)} style={style}>
@@ -99,17 +99,13 @@ export function CompactTitle({ tints, title, extra, className, style }: { tints:
 }
 
 interface PageHeaderProps extends Omit<PageTitleBlockProps, 'titleRef' | 'as' | 'className'> {
-  // Before the name in the compact bar, as on station signs: usually SM roundels.
+  /** Usually SM roundels, before the name. */
   compactExtra?: ReactNode
   onClose: () => void
   closeLabel: string
 }
 
-/*
- * Standalone page header: a tinted large title that scrolls away, and a compact
- * white bar that fades in over it. Progress lives in --bar-p, written on
- * scroll without React renders.
- */
+/** A tinted large title, and a bar that fades in over it. Writes --bar-p on scroll, without rendering. */
 export default function PageHeader({ compactExtra, onClose, closeLabel, ...block }: PageHeaderProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLDivElement>(null)

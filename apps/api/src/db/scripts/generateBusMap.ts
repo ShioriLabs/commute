@@ -126,11 +126,7 @@ const SCOPE: Record<string, BusMapLineKind> = {
   'Angkutan Umum Integrasi': 'AUI'
 }
 
-/*
- * Douglas-Peucker tolerance for what ships. A line on a city map is a few
- * pixels wide at street zoom, where a pixel is a metre or two; 4 m keeps a
- * corner looking like a corner while dropping the feed's dense straight runs.
- */
+/** Douglas-Peucker tolerance. */
 const SIMPLIFY_M = 4
 
 /**
@@ -200,7 +196,7 @@ const MIN_PIECE_M = 80
 
 const ATTRIBUTION = 'TransJakarta: TransJakarta GTFS. Rail stations: Commute. Rail tracks: © OpenStreetMap contributors (ODbL).'
 
-// ── output shape (mirrored by apps/web/app/lib/bus-map.ts) ──────────────────
+// output shape (mirrored by apps/web/app/lib/bus-map.ts)
 
 export type BusMapLineKind = 'BRT' | 'AUI' | 'RAIL'
 
@@ -248,10 +244,7 @@ export type RailStation = [string, number, number, [string, string][], 0 | 1]
 
 // ── geometry ────────────────────────────────────────────────────────────────
 
-/*
- * Jakarta is small enough for one flat projection: at -6.2 degrees a degree
- * of longitude is 110.7 km everywhere in the feed, to within 0.1%.
- */
+/** Metres per degree of longitude at Jakarta's latitude. */
 const KX = Math.cos((-6.2 * Math.PI) / 180) * 111_320
 const KY = 110_574
 
@@ -382,7 +375,7 @@ export function dedupePatterns(patterns: readonly LngLat[][], apart?: KeptApart)
   return pieces
 }
 
-// ── inputs ──────────────────────────────────────────────────────────────────
+// inputs
 
 const round5 = (n: number): number => Math.round(n * 1e5) / 1e5
 const round6 = (n: number): number => Math.round(n * 1e6) / 1e6
@@ -391,7 +384,7 @@ function loadFeed(file: string): Record<string, string>[] {
   return parseCSV(fs.readFileSync(`${FEED_DIR}/${file}`, 'utf-8'))
 }
 
-/** The coordinate CSV, minus its `#` comments and blank (unmeasured) rows. */
+/** The coordinate CSV, without comments and unmeasured rows. */
 export function parseRailCoords(text: string): [string, number, number][] {
   const out: [string, number, number][] = []
   for (const raw of text.split('\n')) {
@@ -624,7 +617,7 @@ async function main(): Promise<void> {
     keptCount += kept.length
     if (kept.length === 0) noShape.push(route.route_short_name!)
 
-    // Stops: the longest pattern's order first, then whatever the others add.
+    /** The longest pattern's stops first, then what the others add. */
     const sequences = trips
       .map(t => (stopsByTrip.get(t.tripId) ?? []).sort((a, b) => a.seq - b.seq).map(s => s.stop))
       .sort((a, b) => b.length - a.length)

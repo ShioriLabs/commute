@@ -8,8 +8,7 @@ import {
   type RecoveryState
 } from './map-context-recovery'
 
-// Minimal fake clock: records pending timers and lets tests run whichever one is
-// due, so backoff delays can be asserted exactly rather than waited out.
+/** A fake clock that keeps timers, so each backoff can be checked. */
 function createClock() {
   const pending = new Map<number, { fn: () => void, ms: number }>()
   let nextId = 1
@@ -22,7 +21,7 @@ function createClock() {
     clearTimer(id: number) {
       pending.delete(id)
     },
-    // Delay of the single pending timer, or null when nothing is scheduled.
+    /** Null when nothing is waiting. */
     pendingDelay(): number | null {
       const entries = [...pending.values()]
       expect(entries.length).toBeLessThanOrEqual(1)
@@ -72,7 +71,7 @@ describe('createRecoveryController', () => {
     t.controller.notifyLost()
     expect(t.controller.state()).toBe('armed')
     expect(t.clock.pendingDelay()).toBe(RECOVERY_BACKOFF_MS[0])
-    expect(t.rebuilds()).toBe(0) // never rebuilds synchronously from the loss
+    expect(t.rebuilds()).toBe(0) // never at once
 
     t.clock.fire()
     expect(t.controller.state()).toBe('attempting')
@@ -92,9 +91,7 @@ describe('createRecoveryController', () => {
     expect(t.rebuilds()).toBe(1)
   })
 
-  // On resume the queued webglcontextlost event and the visibilitychange check
-  // both report the same loss, in no guaranteed order. Either order must
-  // produce exactly one rebuild.
+  // Both report the same loss, in any order. Rebuild once.
   it.each([
     ['lost then visible', ['notifyLost', 'notifyVisible']],
     ['visible then lost', ['notifyVisible', 'notifyLost']],
@@ -128,7 +125,7 @@ describe('createRecoveryController', () => {
     expect(t.controller.state()).toBe('fatal')
     expect(t.clock.pendingDelay()).toBeNull()
 
-    // A fatal controller ignores further notifications — no runaway retries.
+    // No more retries after giving up.
     t.controller.notifyLost()
     t.controller.notifyVisible()
     expect(t.controller.state()).toBe('fatal')
@@ -160,8 +157,7 @@ describe('createRecoveryController', () => {
     expect(t.controller.state()).toBe('idle')
     expect(t.controller.attempts()).toBe(1)
 
-    // Lost again before the stability window elapses: backoff must keep growing
-    // rather than restarting, so a flapping context still hits the cap.
+    // The backoff must keep growing.
     t.controller.notifyLost()
     expect(t.clock.pendingDelay()).toBe(RECOVERY_BACKOFF_MS[1])
   })
@@ -202,10 +198,7 @@ describe('createRecoveryController', () => {
     expect(t.rebuilds()).toBe(0)
   })
 
-  // React can disconnect a subtree's passive effects and reconnect them later
-  // without unmounting the component. A controller that treated deactivate() as
-  // permanent would be dead for the rest of the session — which is exactly how
-  // the first version of this failed to recover anything.
+  // React can run effects again without unmounting.
   it('resumes a pending recovery after a deactivate/activate cycle', () => {
     const t = setup({ visible: true })
     t.controller.notifyLost()

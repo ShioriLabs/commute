@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearHistory, mergeHistory, readRecentRoutes, readRecents, recordRecent, recordRecentRoute } from './recents'
 
-// Drop the timestamps, for asserting order and content alone.
+/** Without the times. */
 const bare = <T extends { at?: number }>(items: T[]) => items.map((item) => {
   const rest = { ...item }
   delete rest.at

@@ -10,54 +10,20 @@ import {
   stopsOf
 } from './benchShared'
 
-/*
- * Time findRoute and findRoutes over a deterministic sample of the real network.
- *
- * Not a test and not a production path. It exists because the planner's cost has
- * moved several times and every guess about where it went has been wrong — the
- * only way to know whether a change is affordable is to measure it against the
- * whole graph, twice, on the same machine.
- *
- * Run:
- *   pnpm --filter api tsx ./src/db/scripts/benchRouter.ts
- *   pnpm --filter api tsx ./src/db/scripts/benchRouter.ts --save baseline.json
- *   pnpm --filter api tsx ./src/db/scripts/benchRouter.ts --baseline baseline.json
- *   pnpm --filter api tsx ./src/db/scripts/benchRouter.ts --od KCI-BOO MRTJ-LBB
- *
- * Three things this is shaped around, each of which has cost someone a round:
- *
- * 1. `@commute/tsundere` resolves to its BUILT output, not to src. Editing the
- *    planner and re-running this measures the previous build — silently, with
- *    plausible numbers. `assertBuildIsCurrent` (benchShared) refuses to run
- *    rather than report a comparison between two identical builds.
- *
- * 2. Some ODs never finish. The search explodes in its last round on at least
- *    two pairs (Pisangan -> Warung Jati, Pasar Enjo -> Terminal 1), and since
- *    the planner is synchronous nothing inside this process can interrupt it.
- *    Measuring therefore happens in a child process the parent can kill, and
- *    resume past. A run that just hung would tell you nothing about the other
- *    299 pairs.
- *
- * 3. Absolute milliseconds do not travel between machines. findRoute is the
- *    control: it is untouched by planner work, so its median converts any
- *    machine into a factor. Compare planner numbers only after dividing by it.
- */
+// Time findRoute and findRoutes on a fixed sample. Run `pnpm --filter api tsx
+// ./src/db/scripts/benchRouter.ts [--save baseline.json] [--baseline baseline.json] [--od KCI-BOO
+// MRTJ-LBB]`. Rebuild tsundere first, and compare only after dividing by the findRoute control.
 
-// Generous: the slowest legitimate OD measured is ~150ms, and a pair that has
-// not answered in four seconds is not slow, it is gone.
+/** Generous: the slowest real pair takes about 150ms. */
 const DEFAULT_TIMEOUT_MS = 4000
 
 interface Measurement { index: number, from: string, to: string, findRouteMs: number, planMs: number, journeys: number }
 interface Baseline { calibrationMedianMs: number, pairs: [string, number][] }
 
-/*
- * Planner knobs are passed through to the child rather than read from DEFAULTS,
- * so a sweep runs without editing source between configurations — which the
- * staleness guard would otherwise turn into a rebuild per data point.
- */
+/** Pass knobs to the child, so a sweep needs no rebuild. */
 interface BenchOptions { pairs: number, seed: number, timeoutMs: number, bag?: number, rounds?: number }
 
-// ── child: measures, one pair per line of NDJSON ─────────────────────────────
+// child: one pair per line of NDJSON
 
 function runChild(startIndex: number, skip: Set<number>, options: BenchOptions): void {
   const { router, edges } = loadNetwork()
@@ -79,13 +45,12 @@ function runChild(startIndex: number, skip: Set<number>, options: BenchOptions):
     const planMs = performance.now() - planStart
 
     const line: Measurement = { index, from, to, findRouteMs, planMs, journeys }
-    // Synchronous write: the parent's per-pair deadline is armed by these lines
-    // arriving, so a buffered stdout would look exactly like a hang.
+    // Write synchronously; the parent's deadline waits on these lines.
     writeFileSync(1, `${JSON.stringify(line)}\n`)
   }
 }
 
-// ── parent: supervises, resumes past pairs that never answer ─────────────────
+// parent: resumes past pairs that never answer
 
 async function measureAll(options: BenchOptions): Promise<{ results: Measurement[], timedOut: number[] }> {
   const results: Measurement[] = []
@@ -93,12 +58,7 @@ async function measureAll(options: BenchOptions): Promise<{ results: Measurement
   let next = 0
 
   for (;;) {
-    /*
-     * The last index THIS child reported, not the highest ever seen. A global max
-     * stays pinned at an earlier child's furthest result once anything has been
-     * skipped, so every later timeout resolves to the same index and the run never
-     * ends. Latent here until a configuration produces several timeouts.
-     */
+    // The last index from this child only. A global max would skip the same pair forever.
     let lastInChild = -1
     const outcome = await new Promise<'done' | 'timeout'>((resolve) => {
       const child = spawn(process.execPath, [
@@ -119,10 +79,7 @@ async function measureAll(options: BenchOptions): Promise<{ results: Measurement
         timer = setTimeout(() => {
           child.kill('SIGKILL')
           resolve('timeout')
-        // The first pair also pays for process start and graph load, so the very
-        // first deadline is generous; every later one is the real budget.
-        // Every child pays process start and graph load before its first line,
-        // not just the first child — a resumed one reloads the whole network.
+        // Give every child time to load the graph before its first line.
         }, lastInChild === -1 ? options.timeoutMs + 30_000 : options.timeoutMs)
       }
       arm()
@@ -147,7 +104,7 @@ async function measureAll(options: BenchOptions): Promise<{ results: Measurement
 
     if (outcome === 'done') return { results, timedOut }
 
-    // The pair that never answered is the one after the last this child reported.
+    // The stuck pair is the one after this child's last report.
     const stuck = (lastInChild === -1 ? next - 1 : lastInChild) + 1
     timedOut.push(stuck)
     next = stuck + 1
@@ -155,7 +112,7 @@ async function measureAll(options: BenchOptions): Promise<{ results: Measurement
   }
 }
 
-// ── reporting ────────────────────────────────────────────────────────────────
+// reporting
 
 function summarise(label: string, times: number[]): number {
   const sorted = [...times].sort((a, b) => a - b)
@@ -201,8 +158,7 @@ async function main(): Promise<void> {
     const [from, to] = [args[od + 1]!, args[od + 2]!]
     const { router } = loadNetwork()
     console.log(`${from} -> ${to}`)
-    // Five runs: the first pays for a cold cache and JIT warmup, and reporting
-    // it alone would overstate the cost of every OD.
+    // Run five times, since the first pays for cache and JIT warmup.
     for (let i = 0; i < 5; i++) {
       const start = performance.now()
       const journeys = router.findRoutes(from, to, {
@@ -249,11 +205,7 @@ async function main(): Promise<void> {
   if (baselinePath) {
     const baseline = JSON.parse(readFileSync(baselinePath, 'utf-8')) as Baseline
     const before = new Map(baseline.pairs)
-    /*
-     * Normalised by each run's own control, so a comparison survives the machine
-     * being busier during one of them. It does not survive the machine being
-     * busy during PART of one — interleave runs if a result looks marginal.
-     */
+    // Normalise by each run's control. Interleave runs if a result looks marginal.
     const drift = calibrationMedian / baseline.calibrationMedianMs
     const ratios: number[] = []
     const regressions: [string, number, number][] = []

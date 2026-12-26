@@ -1,10 +1,7 @@
 import type { FareResultStation, OtwJourney, OtwStep, OtwTap } from '@commute/schemas'
 import type { DrawnLeg } from '~/lib/map-route-overlay'
 
-/*
- * What the screens need out of a journey's `steps` (docs/trip-events.md). The
- * only place that regroups them: nothing else should walk the list.
- */
+// Regroups a journey's `steps` for the screens. Never walk the list elsewhere. See docs/trip-events.md.
 
 type StepOf<T extends OtwStep['type']> = Extract<OtwStep, { type: T }>
 export type BoardStep = StepOf<'BOARD'>
@@ -14,9 +11,9 @@ export type WalkStep = StepOf<'WALK'>
 export type StayStep = StepOf<'STAY'>
 export type GateStep = StepOf<'ENTER'> | StepOf<'EXIT'>
 
-/** One time on board: get on, ride, get off. A train that renumbers on the way is still one ride. */
+/** One time on board, even when the train renumbers. */
 export interface Ride {
-  /** The BOARD step's id, which `departures.byBoard` and train picks refer to. */
+  /** The BOARD step's id, as in `departures.byBoard`. */
   id: string
   board: BoardStep
   alight: AlightStep
@@ -25,7 +22,7 @@ export interface Ride {
   serviceLines?: RideStep['serviceLines']
   headsign: RideStep['headsign']
   stops: RideStep['stops']
-  /** Lined up with `stops`. */
+  /** Matches `stops`. */
   stopTimes?: RideStep['stopTimes']
   distanceM: number
   durationS?: number
@@ -44,7 +41,7 @@ function rideOf(board: BoardStep, runs: readonly RideStep[], stays: StayStep[], 
     operator: first.operator,
     ...(first.serviceLines && { serviceLines: first.serviceLines }),
     headsign: first.headsign,
-    // A run starts at the stop the one before it ended on.
+    // Runs share the stop between them.
     stops: runs.flatMap((run, i) => (i === 0 ? run.stops : run.stops.slice(1))),
     ...(timed && { stopTimes: runs.flatMap((run, i) => (i === 0 ? run.stopTimes! : run.stopTimes!.slice(1))) }),
     distanceM: runs.reduce((sum, run) => sum + run.distanceM, 0),
@@ -53,7 +50,7 @@ function rideOf(board: BoardStep, runs: readonly RideStep[], stays: StayStep[], 
   }
 }
 
-/** The steps with each time on board folded into one entry. */
+/** One entry per time on board. */
 function grouped(steps: readonly OtwStep[]): (Ride | Exclude<OtwStep, BoardStep | RideStep | StayStep | AlightStep>)[] {
   const out: ReturnType<typeof grouped> = []
   let board: BoardStep | null = null
@@ -85,13 +82,13 @@ function grouped(steps: readonly OtwStep[]): (Ride | Exclude<OtwStep, BoardStep 
 
 const isRide = (entry: ReturnType<typeof grouped>[number]): entry is Ride => 'board' in entry
 
-/** The rides of a journey, in order. */
+/** In order. */
 export const ridesOf = (journey: Pick<OtwJourney, 'steps'>): Ride[] => grouped(journey.steps).filter(isRide)
 
-/** What happens between two rides, or before the first and after the last. */
+/** What happens between, before or after rides. */
 export type ChangeItem =
   | { kind: 'GATE', step: GateStep }
-  /** Out of one gate and into the next without leaving the building. */
+  // Through two gates in one building.
   | { kind: 'REGATE', id: string, station: FareResultStation }
   | { kind: 'FEE', step: GateStep, surcharge: NonNullable<OtwTap['surcharge']> }
   | { kind: 'WALK', step: WalkStep }
@@ -101,13 +98,13 @@ export type TimelineRow =
   | {
     type: 'CHANGE'
     items: ChangeItem[]
-    /** Set when the rider changes vehicles in one station, with nothing outside it. */
+    /** Set when changing within one station. */
     spot?: { walk?: WalkStep }
     before: Ride | null
     after: Ride | null
   }
 
-/** The timeline: rides, and what the rider does between them. */
+/** Rides and what is between them. */
 export function rowsOf(journey: Pick<OtwJourney, 'steps'>): TimelineRow[] {
   const entries = grouped(journey.steps)
   const rows: TimelineRow[] = []
@@ -117,10 +114,10 @@ export function rowsOf(journey: Pick<OtwJourney, 'steps'>): TimelineRow[] {
   const flush = (after: Ride | null) => {
     const items = pending.flatMap((step, i): ChangeItem[] => {
       if (step.type === 'WALK') return [{ kind: 'WALK', step }]
-      // Its other half carries the pair.
+      // The other half has the pair.
       if (step.type === 'TAP') return step.tap.direction === 'OUT' ? [{ kind: 'REGATE', id: step.id, station: step.station }] : []
       if (step.tap?.surcharge) return [{ kind: 'FEE', step, surcharge: step.tap.surcharge }]
-      // Tapping in to start and out to finish goes without saying; a door is worth naming.
+      // Skip the first tap in and last tap out, but name a door.
       const opens = before === null && i === 0
       const closes = after === null && i === pending.length - 1
       if (!step.exit && (opens || closes || !step.tap)) return []
@@ -156,7 +153,7 @@ export function rowsOf(journey: Pick<OtwJourney, 'steps'>): TimelineRow[] {
   return rows
 }
 
-/** Where the journey really starts and ends, which can be another stop in the place asked for. */
+/** The real ends, which can be another stop of the place. */
 export function endsOf(journey: Pick<OtwJourney, 'steps'>): { from: FareResultStation, to: FareResultStation } | null {
   const first = journey.steps[0]
   const last = journey.steps.at(-1)
@@ -174,7 +171,7 @@ export interface Fee {
   to: FareResultStation
 }
 
-/** Fees charged for passing through a station, with the two stations the passage joins. */
+/** Fees for passing through a station, with its two ends. */
 export function feesOf(journey: Pick<OtwJourney, 'steps'>): Fee[] {
   const ends = endsOf(journey)
   return rowsOf(journey).flatMap((row) => {
@@ -190,7 +187,7 @@ export function feesOf(journey: Pick<OtwJourney, 'steps'>): Fee[] {
   })
 }
 
-/** A journey as the map draws it: in-station walks have nothing to draw. */
+/** For the map; walks inside a station aren't drawn. */
 export function drawnLegsOf(journey: Pick<OtwJourney, 'steps'>): DrawnLeg[] {
   return grouped(journey.steps).flatMap((entry): DrawnLeg[] => {
     if (isRide(entry)) {

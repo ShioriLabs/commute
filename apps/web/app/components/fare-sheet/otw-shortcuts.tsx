@@ -12,11 +12,7 @@ import type { FareQuery } from './use-fare-query'
 const SAVED_SHOWN = 3
 const RECENT_SHOWN = 4
 
-/*
- * The OTW sheet's empty state: ways to a pair that skip typing. Picking on the
- * map, the rider's saved routes (with their next departures) and recent pairs.
- * Read once per mount: the sheet remounts on every open.
- */
+/** The empty state: pick on the map, saved routes and recent pairs. Reads once per mount. */
 export default function OtwShortcuts({ query, onPickOnMap }: {
   query: FareQuery
   onPickOnMap?: (end: 'from' | 'to') => void

@@ -2,8 +2,7 @@ import type { CutShape, LineIsolateOverlay, Manifest, Point, Renderer, RouteDraw
 import { RING_WIDTH_WORLD, mapTreatment, pointCornerRadius, ringOffsetWorld, routeDrawItems, tileKey } from './map-renderer'
 import { createTileSource } from './map-renderer-tile-source'
 
-// Above this many visible cutout shapes the feather is dropped; see punchCutouts.
-// A station selection is two, so this only ever catches an isolated line.
+/** Skip the feather above this many shapes. See punchCutouts. */
 const LARGE_CUTOUT_SHAPES = 24
 
 interface TileEntry {
@@ -36,8 +35,7 @@ export function createCanvas2DRenderer(
   let surfaceVisible = true
   let routeItems: RouteDrawItem[] = []
 
-  // Preview bitmap painted under the tile grid whenever a visible tile has no
-  // pixels yet. Held until dispose() — see the note in draw().
+  // Painted under tiles that aren't ready. Kept until dispose().
   let preview: ImageBitmap | null = null
   let previewLoading = false
 
@@ -63,16 +61,13 @@ export function createCanvas2DRenderer(
         bitmap.close?.()
         return
       }
-      // Identity re-check, not just pendingTier: releaseTiles() can drop this
-      // entry while the fetch is in flight, and the replacement is a different
-      // object with pendingTier === null. Without this the bitmap would be
-      // stored on a detached entry and leak until GC.
+      // Compare the entry too; releaseTiles() can replace it mid-fetch.
       if (tiles.get(tileKey(r, c)) !== entry) {
         bitmap.close?.()
         return
       }
       if (entry.pendingTier !== tier) {
-        // A higher-tier request superseded this one; drop our bitmap.
+        // A better tier was requested since.
         bitmap.close?.()
         return
       }
@@ -112,9 +107,7 @@ export function createCanvas2DRenderer(
     if (canvas.height !== h) canvas.height = h
   }
 
-  // The halo, and only the halo. Isolating the selection is the tile pass's job
-  // now (see drawTiles) — a fade has to be cancelled where it is applied, and
-  // the offscreen destination-out canvas this used to need went with the scrim.
+  /** Only the halo. The tiles do the fading. */
   function drawSelection(sel: SelectionOverlay, transform: Transform) {
     if (sel.ringProgress <= 0) return
     const r = Math.round(sel.color[0] * 255)
@@ -132,13 +125,9 @@ export function createCanvas2DRenderer(
     ctx.shadowBlur = 0
   }
 
-  /*
-   * The visible tiles, drawn under whatever ctx.filter is currently set.
-   *
-   * Extracted because the cutout has to draw the same tiles a second time at a
-   * different filter strength. `requestUpgrades` is false on those repeat passes:
-   * the first pass over the same region already asked for any tier upgrade, and
-   * re-asking per feather ring would fire the same fetch several times a frame.
+  /**
+   * The visible tiles, with the current ctx.filter. `requestUpgrades` is false on repeats, or they
+   * fetch twice.
    */
   function drawTiles(
     worldMinX: number, worldMinY: number, worldMaxX: number, worldMaxY: number,
@@ -177,27 +166,16 @@ export function createCanvas2DRenderer(
     const worldMaxX = (cssW - transform.tx) * invScale
     const worldMaxY = (cssH - transform.ty) * invScale
 
-    /*
-     * Drain the map's colour while a route is drawn, so the route's own colours
-     * are the only saturated thing on screen. The WebGL path does this in the
-     * tile shader; here the filter is the only tool available, and it wraps both
-     * the underlay and the tile loop so the two never disagree mid-load.
-     *
-     * ctx.filter is the slow canvas2d path — an intermediate surface per
-     * drawImage. Acceptable because this renderer is the WebGL2 fallback and a
-     * shown route is a near-static camera. It is also unsupported on older
-     * Safari, where it no-ops into today's full-colour map rather than breaking.
-     */
+    // Drain the colour while a route is drawn, preview included. Old Safari ignores ctx.filter and
+    // stays in colour.
     const treatment = mapTreatment(selection, route, isolate)
     const desat = treatment.desaturate
     const fade = treatment.fade
     const cuts = treatment.cuts
 
-    // Skipped entirely when the base surface is hidden (`?debug=trace`'s
-    // "surface off" state) — overlays below still draw over the blank fill.
+    // Hidden by `?debug=trace`.
     if (surfaceVisible) {
-      // Underlay preview if any visible tile is missing. Cheap full-map draw
-      // covers blank areas while real tiles load in.
+      // The preview, while any tile is missing.
       let anyVisibleMissing = false
       for (let r = 0; r < grid.rows && !anyVisibleMissing; r++) {
         const tileY = r * tileH
@@ -213,19 +191,12 @@ export function createCanvas2DRenderer(
         }
       }
 
-      /*
-       * `opacity()` rather than a white overlay: the tiles are drawn straight onto
-       * the already-white canvas, so thinning them toward it IS the blend the
-       * WebGL path does with mix(rgb, white, u_fade) — and it needs no extra fill
-       * pass that the route would then have to be drawn over.
-       */
+      // `opacity()` over white is the same blend as in WebGL.
       if (desat > 0 || fade > 0) {
         ctx.filter = `saturate(${1 - desat}) opacity(${1 - fade})`
       }
 
-      // Kept resident for the renderer's whole life — see the matching comment in
-      // map-renderer-webgl.ts. releaseTiles() resets every tile to tier 0, and
-      // this underlay is what covers the refill.
+      // Kept for good, to cover a refill after releaseTiles().
       if (anyVisibleMissing) {
         if (!preview) ensurePreview()
         if (preview) ctx.drawImage(preview, 0, 0, mapW, mapH)
@@ -233,28 +204,11 @@ export function createCanvas2DRenderer(
 
       drawTiles(worldMinX, worldMinY, worldMaxX, worldMaxY, currentTier, true)
 
-      // Back to full strength before anything but map artwork is drawn. ctx.filter
-      // is sticky across draw calls, so without this the route, its pins and the
-      // selection spotlight would be faded and desaturated too — which would erase
-      // the one distinction the treatment exists to create.
+      // Reset the filter, or the route fades too.
       if (desat > 0 || fade > 0) ctx.filter = 'none'
     }
 
-    /*
-     * Every hole in the fade, punched in ONE clipped redraw per feather ring.
-     *
-     * A ring per shape was the obvious shape of this and does not survive
-     * contact with an isolated line. Canvas2D's ctx.filter forces an
-     * intermediate surface per drawImage, so at a few hundred shapes that is
-     * thousands of filtered blits a frame. Canvas2D's clip already unions
-     * sub-paths under nonzero fill, so all the shapes go into a single path and
-     * the cost stops depending on how many there are: five redraws whether the
-     * cutout is one station or a whole line.
-     *
-     * Off-screen shapes are dropped before they reach the path. At any zoomed-in
-     * camera most of a line's capsules are outside the viewport, which is what
-     * keeps the path small in the case that matters.
-     */
+    /** Punch every hole in one redraw per ring. A ring per shape is far too slow. Skip shapes off screen. */
     function punchCutouts(shapes: readonly CutShape[], feather: number) {
       let minX = Infinity
       let minY = Infinity
@@ -275,30 +229,10 @@ export function createCanvas2DRenderer(
       }
       if (visible.length === 0) return
 
-      /*
-       * How many rings approximate the shader's smoothstep. Measured on this
-       * fallback: the cutout costs ~533ms p95 at two shapes and ~1266ms at a
-       * whole line's ~150, so the union is holding — the cost scales with the
-       * REDRAWS, not the shape count — but ctx.filter's intermediate surface is
-       * expensive per redraw regardless.
-       *
-       * So a large cutout drops to a single hard-edged ring. It loses the
-       * feathered falloff, which is a real visual difference from the WebGL
-       * path, and it is the right trade here: this renderer only runs where
-       * WebGL2 is unavailable, and a hard edge is much easier to accept than a
-       * map that stops tracking the camera.
-       */
+      // One hard ring for large cutouts; each redraw is slow.
       const steps = visible.length > LARGE_CUTOUT_SHAPES ? 1 : 4
 
-      /*
-       * Grouped by alpha so a fading cutout is punched at its own strength.
-       *
-       * The clip is all-or-nothing per path, so a partly-faded hole cannot ride
-       * in the same pass as a solid one — it needs its own clip drawn at its own
-       * strength. Shapes almost always share an alpha (a whole line arrives
-       * together), so this is one group in the steady state and two only while
-       * one line is crossing another.
-       */
+      // By alpha, since a clip is all or nothing.
       const byAlpha = new Map<number, CutShape[]>()
       for (const shape of visible) {
         const a = shape.alpha ?? 1
@@ -310,13 +244,7 @@ export function createCanvas2DRenderer(
 
       for (const [alpha, group] of byAlpha) {
         for (let i = steps; i >= 0; i--) {
-          // Ring i sits at i/steps of the way out through the feather, and is
-          // drawn at the fade strength that ring should end up showing. The clip
-          // is hard-edged where the shader's smoothstep is not, so this steps the
-          // falloff rather than reproducing it.
-          //
-          // Scaled by the shape's alpha: a hole at half strength restores half
-          // the difference between the faded map and the true artwork.
+          // Step the fade outward, since a clip has no soft edge.
           const t = i / steps
           const ringDesat = desat * (1 - (1 - t) * alpha)
           const ringFade = fade * (1 - (1 - t) * alpha)
@@ -340,29 +268,13 @@ export function createCanvas2DRenderer(
       }
     }
 
-    /*
-     * The selection cutout: the tapped station's own pixels — its marker and the
-     * name that labels it — put back at full strength on top of the faded pass.
-     *
-     * The WebGL path masks the fade inside the tile shader, one pass. Here
-     * ctx.filter applies to a whole drawImage and cannot be masked within it, so
-     * the only equivalent is to draw the affected tiles a second time unfiltered
-     * behind a clip. Bounded to the tiles each shape actually touches — a marker
-     * is at most ~212 world units end to end and a label ~440 — so this is a
-     * handful of tiles per hole, not the grid.
-     *
-     * The clip is hard-edged where the shader's is feathered, so the fade is
-     * stepped back over a few shrinking rings to approximate it. That is the
-     * same trick the destination-out punch-out used before this, for the same
-     * reason: canvas2d has no smoothstep.
-     */
+    // Draw the selection's tiles again without the filter, behind a clip. Only the tiles it touches.
     if (treatment.feather > 0 && cuts.length > 0 && (desat > 0 || fade > 0)) {
       punchCutouts(cuts, treatment.feather)
     }
 
     if (route && route.alpha > 0 && routeItems.length > 0) {
-      // Flat dim under the route — no punch-out; the route's opaque capsules
-      // sit on top and pop against it. Same slate as the selection scrim.
+      // A flat dim under the route.
       if (route.scrimAlpha > 0) {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
         ctx.fillStyle = `rgba(15, 23, 42, ${route.scrimAlpha})`
@@ -375,8 +287,7 @@ export function createCanvas2DRenderer(
         const g = Math.round(item.color[1] * 255)
         const b = Math.round(item.color[2] * 255)
         ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${route.alpha})`
-        // cr = r degenerates the rounded rect to a capsule; pin items have
-        // coincident endpoints and come out as discs.
+        // cr = r makes a capsule; pins become discs.
         ctx.beginPath()
         drawShape(ctx, item.ax, item.ay, item.bx, item.by, item.r, item.r)
         ctx.fill()
@@ -417,8 +328,7 @@ export function createCanvas2DRenderer(
     onDirty()
   }
 
-  // Mirrors the WebGL renderer: drop the tile pixels, keep the renderer usable.
-  // ImageBitmaps are often GPU-backed too, so this is worth doing here as well.
+  /** Drop the tiles but stay usable, as in WebGL. */
   function releaseTiles() {
     if (disposed) return
     for (const entry of tiles.values()) entry.bitmap?.close?.()
@@ -457,8 +367,7 @@ export function createCanvas2DRenderer(
     setRouteOverlay,
     setDebugHitboxes,
     setSurfaceVisible,
-    // A 2D context is never "lost" in the WebGL sense — the browser silently
-    // reallocates its backing store — so there is nothing to recover from.
+    // A 2D context is never lost.
     isContextLost: () => false,
     releaseTiles,
     isPreviewReady: () => preview !== null,
@@ -467,12 +376,7 @@ export function createCanvas2DRenderer(
   }
 }
 
-// Path for a point's shape: an oriented rounded rect along the a→b axis with
-// half-width r and corner radius cr (cr = r degenerates to a capsule).
-// `pad` grows the shape outward uniformly (Minkowski sum: extents and corner
-// radius both grow by pad) — used for the spotlight's feather and halo ring.
-// Path coordinates are baked under a temporary translate/rotate, so the
-// canvas transform is unchanged when this returns.
+/** A rounded rect from a to b, half-width r, corner cr. `pad` grows it. Leaves the transform as it was. */
 function drawShape(
   ctx: CanvasRenderingContext2D,
   ax: number,

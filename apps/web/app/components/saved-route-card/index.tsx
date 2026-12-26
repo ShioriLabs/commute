@@ -8,7 +8,7 @@ import { Link, useNavigate } from 'react-router'
 import useSWR from 'swr'
 import { fetcher } from 'utils/fetcher'
 import { FARE_SWR_CONFIG, tripApiUrl } from 'utils/fare-api'
-import { readFareCriteria } from 'utils/fare-criteria'
+import { LEAVE_NOW, readFareCriteria } from 'utils/fare-criteria'
 import { DEPARTURE_SLOT_MINUTES, formatDepartureLabel } from 'utils/departure-time'
 import { formatClock } from 'utils/format'
 import { boardingClock } from 'utils/journey-key'
@@ -31,15 +31,10 @@ function PairEnd({ name: full }: { name: string }) {
 }
 
 const MAX_ROWS = 3
-// Rows shown; the rest stay a tap away in Temukan.
+/** The rest are in Temukan. */
 const ROWS_SHOWN = 1
 
-/*
- * Same key as /fare, so a pair checked there is already warm here. The
- * departure is always the clock's, never the rider's stored pick: home answers
- * "what leaves now". Revalidates once per departure slot, the grain the API
- * caches at, so the rows roll forward while the page stays open.
- */
+/** The same key as /fare, but always for now, never the rider's chosen time. Refreshes once per slot. */
 const swrConfig = {
   ...FARE_SWR_CONFIG,
   dedupingInterval: 60 * 1000,
@@ -52,15 +47,13 @@ function fareUrl(from: string, to: string, journey?: OtwJourney, boardsAt?: stri
   const params = new URLSearchParams({ from, to })
   if (journey) {
     params.set('j', journey.key)
-    // The train the row leads with, which may be later than the route's own
-    // once that one has left. /fare falls back to the route when it differs.
+    // The train the row leads with. /fare falls back to the route.
     if (boardsAt) params.set('jt', boardingClock(boardsAt))
   }
   return `/fare?${params.toString()}`
 }
 
-// Set when the card lives on a surface that handles the pair itself (the map's
-// OTW sheet): its links become buttons that call this instead of leaving for /fare.
+/** Set where the pair opens in place, instead of on /fare. */
 const SelectContext = createContext<(() => void) | null>(null)
 
 function Target({ to, className, children, ...rest }: { 'to': string, 'className': string, 'children': ReactNode, 'aria-label'?: string }) {
@@ -75,17 +68,10 @@ function Target({ to, className, children, ...rest }: { 'to': string, 'className
   return <Link to={to} className={className} {...rest}>{children}</Link>
 }
 
-/*
- * A saved Dari→Ke pair on home: the next few boardings and nothing else.
- *
- * The soonest route as Temukan's own option row (a route is not a line, so not
- * a LineCard), leading with its next live boarding. It opens /fare on that
- * exact route via its `?j=` key.
- */
-// `flush`: the host already pads to the box margin (the OTW sheet), so the box
-// drops its own and the title stays on the text column, unstuck.
+// A saved pair on home: its next few boardings. Opens /fare on that route by its `?j=` key.
+/** `flush`: the host has the box margin, as in the OTW sheet. */
 export default function SavedRouteCard({ from, to, onSelect, flush = false }: { from: string, to: string, onSelect?: () => void, flush?: boolean }) {
-  const url = tripApiUrl(from, to, { ...readFareCriteria(), fareTime: 'now' })
+  const url = tripApiUrl(from, to, { ...readFareCriteria(), ...LEAVE_NOW })
   const trip = useSWR<StandardResponse<OtwResult>>(url, fetcher, swrConfig)
   const { line: lookupLine } = useLines()
   const now = useClock()
@@ -97,9 +83,9 @@ export default function SavedRouteCard({ from, to, onSelect, flush = false }: { 
     [result, now]
   )
   const resumesAt = useMemo(() => (result ? resumeTimeOf(result.journeys) : null), [result])
-  // Service over: ask again at the restart so the card shows those trains instead of "Udahan".
+  // Over for the night: ask again for when it restarts.
   const nextUrl = result && rows.length === 0 && resumesAt
-    ? tripApiUrl(from, to, { ...readFareCriteria(), fareTime: resumesAt })
+    ? tripApiUrl(from, to, { ...readFareCriteria(), fareTime: resumesAt, timeMode: 'depart' })
     : null
   const nextTrip = useSWR<StandardResponse<OtwResult>>(nextUrl, fetcher, swrConfig)
   const nextRows = useMemo(
@@ -107,8 +93,7 @@ export default function SavedRouteCard({ from, to, onSelect, flush = false }: { 
     [nextTrip.data, now]
   )
   const shownRows = rows.length > 0 ? rows : nextRows
-  // Coloured by the soonest row, or once the night is over by the route that
-  // starts again, so an ended card keeps its line's colour instead of greying.
+  /** Coloured by the first row, or by the route that restarts. */
   const lead = shownRows[0]?.journey ?? (result ? result.journeys.find(journey => journey.departures?.resumesAt) : undefined)
   const firstBoard = lead?.steps.find(step => step.type === 'BOARD')
   const lineColor = (firstBoard && lookupLine(firstBoard.line)?.colorCode) ?? LINE_COLOR_FALLBACK
@@ -152,8 +137,7 @@ export default function SavedRouteCard({ from, to, onSelect, flush = false }: { 
   return (
     <SelectContext.Provider value={onSelect ?? null}>
       <article className="content-fade">
-        {/* The O/D grammar (fare chip, Temukan fold): origin, then arrow and destination
-            under it, a long sponsor small and grey after its name. Stacked, so nothing truncates. */}
+        {/* Origin, then arrow and destination. Stacked, so nothing truncates. */}
         <h1 className={clsx('px-4 pt-5 pb-3', !flush && 'sticky top-0 bg-rose-50/20 backdrop-blur-2xl z-10 lg:relative lg:backdrop-blur-none lg:bg-transparent')}>
           <Target to={fareUrl(from, to)} className={clsx('group flex items-center gap-3', !flush && 'px-4')}>
             <span className="flex-1 min-w-0 flex flex-col font-bold text-xl leading-6">
@@ -167,7 +151,7 @@ export default function SavedRouteCard({ from, to, onSelect, flush = false }: { 
           </Target>
         </h1>
         <div className={clsx(!flush && 'mx-4')}>
-          {/* Shadowed on home like the line cards beside it; flush inside OTW's tinted boxes. */}
+          {/* Shadowed on home, flat in OTW. */}
           <div className={clsx('rounded-2xl bg-stone-100 overflow-hidden', !flush && 'shadow-lg')}>
             {shownRows.length > 0
               ? (
@@ -189,8 +173,7 @@ export default function SavedRouteCard({ from, to, onSelect, flush = false }: { 
                   </>
                 )
               : (
-                // Same words as a LineCard whose service is over, so the two
-                // read alike in one list.
+                // The same words as a LineCard that is over.
                   <Target to={fareUrl(from, to)} className="px-4 py-3 flex flex-col">
                     <span className="text-lg font-bold leading-tight text-slate-600">Udahan</span>
                     <span className="text-xs font-semibold text-slate-600">

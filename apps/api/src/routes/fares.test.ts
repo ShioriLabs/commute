@@ -33,7 +33,7 @@ describe('fareCacheKey', () => {
   const jaklingko = { paymentMethod: 'JAKLINGKO', departureAt: new Date('2026-07-20T08:00:00+07:00') } as const
 
   it('encodes payment method, service day and departure slot', () => {
-    // 2026-07-20 is a Monday, so the service day is WD; 08:00 floors to 0800.
+    // A Monday, so WD; 08:00 is slot 0800.
     expect(fareCacheKey('KCI-BKS', 'KCI-JAKK', peak, 'v3')).toBe('fares:KCI-BKS:KCI-JAKK:STORED_VALUE:WD:0800:v3')
   })
 
@@ -43,11 +43,7 @@ describe('fareCacheKey', () => {
     expect(fareCacheKey('KCI-BKS', 'KCI-JAKK', offpeak, 'v3')).not.toBe(base) // slot differs
   })
 
-  /*
-   * The reason the slot replaced the peak/off-peak bucket: two departures an
-   * hour apart inside one peak window used to collapse onto a single entry, so
-   * a rider asking for 08:40 could be served the body warmed for 07:10.
-   */
+  // One fare bucket must not share an entry across departures.
   it('separates two departures inside the same fare bucket', () => {
     const at = (iso: string) =>
       fareCacheKey('KCI-BKS', 'KCI-JAKK', { paymentMethod: 'STORED_VALUE', departureAt: new Date(iso) }, 'v3')
@@ -57,16 +53,12 @@ describe('fareCacheKey', () => {
   it('shares one key across a slot, so the cache still warms', () => {
     const at = (iso: string) =>
       fareCacheKey('KCI-BKS', 'KCI-JAKK', { paymentMethod: 'STORED_VALUE', departureAt: new Date(iso) }, 'v3')
-    // 08:41 and 08:52 both floor to the 08:40 slot.
+    // Both floor to 08:40.
     expect(at('2026-07-20T08:41:00+07:00')).toBe(at('2026-07-20T08:52:00+07:00'))
     expect(at('2026-07-20T08:41:00+07:00')).toContain(':0840:')
   })
 
-  /*
-   * Routing now depends on the day, not just the fare: which lines run, and how
-   * often. Without the day in the key a Saturday caller could be served a
-   * Tuesday body and routed onto a corridor that does not run at the weekend.
-   */
+  // Routes depend on the day, so the key must too.
   it('separates the three service days from each other', () => {
     const on = (iso: string) =>
       fareCacheKey('KCI-BKS', 'KCI-JAKK', { paymentMethod: 'STORED_VALUE', departureAt: new Date(iso) }, 'v3')
@@ -78,8 +70,24 @@ describe('fareCacheKey', () => {
     expect(sunday).toContain(':SUN:')
   })
 
+  // Both are Saturdays in the same slot; only the price differs.
+  it('separates the fares before and after a tariff change', () => {
+    const on = (iso: string) =>
+      fareCacheKey('TJ-A', 'TJ-B', { paymentMethod: 'STORED_VALUE', departureAt: new Date(iso) }, 'v3')
+    expect(on('2026-12-26T12:00:00+07:00')).toBe('fares:TJ-A:TJ-B:STORED_VALUE:SAT:1200:v3')
+    expect(on('2027-01-02T12:00:00+07:00')).toBe('fares:TJ-A:TJ-B:STORED_VALUE:SAT:1200:v3:2027-01-02')
+  })
+
+  // Both are Sunday service in the same slot.
+  it('keeps promo days apart from ordinary ones', () => {
+    const on = (iso: string) =>
+      fareCacheKey('TJ-A', 'TJ-B', { paymentMethod: 'STORED_VALUE', departureAt: new Date(iso) }, 'v3')
+    expect(on('2026-12-27T12:00:00+07:00')).toBe('fares:TJ-A:TJ-B:STORED_VALUE:SUN:1200:v3')
+    expect(on('2027-01-01T12:00:00+07:00')).toBe('fares:TJ-A:TJ-B:STORED_VALUE:SUN:1200:v3:promo-2027-01-01')
+  })
+
   it('keys a national holiday as a Sunday', () => {
-    // 17 August 2026 is a Monday, but Hari Kemerdekaan runs Sunday service.
+    // A Monday, but Hari Kemerdekaan runs Sunday service.
     const holiday = fareCacheKey(
       'KCI-BKS', 'KCI-JAKK',
       { paymentMethod: 'STORED_VALUE', departureAt: new Date('2026-08-17T12:00:00+07:00') },

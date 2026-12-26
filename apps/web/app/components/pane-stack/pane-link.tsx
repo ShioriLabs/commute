@@ -5,33 +5,13 @@ import { resolveExit } from '~/lib/exit-links'
 
 interface PaneLinkProps extends Omit<LinkProps, 'to'> {
   pane: PaneDescriptor
-  /*
-   * Runs only when the push is actually accepted — not on a refusal, and not on
-   * a modified click that the user meant as a real navigation.
-   *
-   * `onClick` fires for every one of those, so a side effect that belongs to the
-   * card (the map isolating the line the card describes) has to hang here
-   * instead, or it would fire while the rider opens a new tab and leave the map
-   * changed with nothing on screen accounting for it.
-   */
+  /** Runs only on an accepted push. Never use onClick for this; it also fires for new tabs. */
   onPushed?: (pane: PaneDescriptor) => void
 }
 
 /**
- * A link that pushes a card onto the map's pane stack when there is one to push
- * onto, and navigates normally when there is not.
- *
- * Deliberately a real `<Link>` rather than a button: station-content and
- * hub-content render on their own standalone routes as well as inside the map's
- * deck, and on those routes — and on phones, where there is no deck — this has
- * to be an ordinary navigation. Keeping the `<a href>` also keeps ⌘-click,
- * middle-click and "copy link address" working even when a push is available.
- *
- * In the lite build every pane target is off-surface: station and timetable
- * pages are not hosted there (see app/lib/exit-links.ts), so pushing one onto
- * the deck would open a card the bundle cannot fill. Those become plain
- * anchors to the full app instead, which is what ExitLink does everywhere else.
- * Rollup folds the check away in the normal build.
+ * Push a card where there is a deck, navigate elsewhere. Keep it a real link. In the lite build,
+ * link to the full app.
  */
 export default function PaneLink({ pane, onClick, onPushed, children, ...rest }: PaneLinkProps) {
   const stack = usePaneStack()
@@ -52,12 +32,10 @@ export default function PaneLink({ pane, onClick, onPushed, children, ...rest }:
         onClick?.(event)
         if (event.defaultPrevented) return
         if (!stack?.canPush) return
-        // Anything but a plain left click means the user asked for a real
-        // navigation — a new tab, a new window, a download.
+        // Anything but a plain left click is a real navigation.
         if (event.button !== 0) return
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-        // A refused push (deck full, exit in flight, duplicate) falls through to
-        // the navigation, so this is never a dead click.
+        // A refused push navigates.
         if (stack.push(pane, event.currentTarget)) {
           event.preventDefault()
           onPushed?.(pane)

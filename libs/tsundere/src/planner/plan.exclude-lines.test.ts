@@ -10,15 +10,9 @@ const edge = (lineCode: string, from: string, to: string, distance = 1000) => ([
 
 const at = (h: number, m = 0) => h * 3600 + m * 60
 
-/*
- * A miniature of the real "rail only" question.
- *
- * BUS is a direct two-stop corridor. RAIL is a longer way round between the same
- * endpoints. The bus wins outright on distance, so returning RAIL proves the
- * bus was excluded.
- *
- * KCI-MID sits mid-route on the rail line so a journey can be forced to walk
- * onto, or ride through, a stop the excluded line also serves.
+/**
+ * BUS is direct; RAIL is longer between the same ends, so getting RAIL proves the bus was excluded.
+ * KCI-MID is on the rail line, to walk to or ride through.
  */
 const edges = [
   ...edge('BUS', 'TJ-A', 'TJ-Z', 1000),
@@ -41,7 +35,7 @@ describe('plan with excludeLines', () => {
 
     expect(journeys.length).toBeGreaterThan(0)
     expect(linesOf(journeys[0]!)).toEqual(['RAIL'])
-    // Excluded outright: no journey may board it at all.
+    // No journey may board it.
     expect(journeys.flatMap(linesOf)).not.toContain('BUS')
   })
 
@@ -51,11 +45,7 @@ describe('plan with excludeLines', () => {
     })).toEqual([])
   })
 
-  /*
-   * An empty set has to be indistinguishable from no set at all, or the option
-   * costs a closure allocation and a Set lookup per boarding for nothing. This
-   * is the same "absent means unrestricted" rule service hours already follow.
-   */
+  // An empty set must act like none at all.
   it('is a no-op for an empty set', () => {
     const unrestricted = plan(graph, 'TJ-A', 'TJ-Z', {})
     const empty = plan(graph, 'TJ-A', 'TJ-Z', { excludeLines: new Set() })
@@ -68,10 +58,7 @@ describe('plan with excludeLines', () => {
     expect(linesOf(best!)).toEqual(['BUS'])
   })
 
-  /*
-   * Exclusion and service-hour checks must both apply: an excluded line stays
-   * excluded at 13:00 even while its window is open.
-   */
+  // An excluded line stays excluded while its window is open.
   describe('composed with service hours', () => {
     const serviceHours = new Map<string, ServiceWindow>([
       ['BUS', [0, 86399]],
@@ -88,7 +75,7 @@ describe('plan with excludeLines', () => {
     })
 
     it('still refuses a line that is shut, even when not excluded', () => {
-      // 03:00: RAIL is closed and BUS is excluded, so nothing is boardable.
+      // 03:00: RAIL is closed and BUS excluded, so nothing runs.
       expect(plan(graph, 'TJ-A', 'TJ-Z', {
         departureS: at(3),
         serviceHours,
@@ -97,12 +84,10 @@ describe('plan with excludeLines', () => {
     })
   })
 
-  /*
-   * The two asymmetries the boarding-only filter inherits from `canBoard`.
-   */
+  // Only boarding is filtered.
   describe('what an exclusion does NOT do', () => {
     it('does not filter walk transfers', () => {
-      // A walk carries no line code, so no exclusion can reach it.
+      // A walk has no line to exclude.
       const walkable = buildGraph(
         [...edge('RAIL', 'KCI-MID', 'TJ-Z', 2000)],
         [{ fromStationId: 'TJ-A', toStationId: 'KCI-MID', distance: 200 }]
@@ -114,8 +99,7 @@ describe('plan with excludeLines', () => {
     })
 
     it('does not sever a ride already in progress at an intermediate stop', () => {
-      // Excluding RAIL must not stop a BUS rider passing through KCI-MID, which
-      // RAIL also serves. The journey rides straight through on one line.
+      // Excluding RAIL must not stop a BUS ride through KCI-MID.
       const through = buildGraph([
         ...edge('BUS', 'TJ-A', 'KCI-MID', 1000),
         ...edge('BUS', 'KCI-MID', 'TJ-Z', 1000),

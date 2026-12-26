@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { XIcon } from '@phosphor-icons/react'
 
-/** The X: page-sized in the floating header, so it lands on the page's X at full. */
+/** Page-sized in the floating header, to land on the page's X. */
 export default function SheetCloseButton({ docked, onClick, label }: { docked?: boolean, onClick: () => void, label: string }) {
   return (
     <button

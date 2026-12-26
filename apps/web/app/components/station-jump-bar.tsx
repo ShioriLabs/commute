@@ -8,12 +8,7 @@ export interface JumpSection {
   ref: RefObject<HTMLElement | null>
 }
 
-/*
- * The scroller a station's content actually moves in. The standalone page
- * scrolls the window; the map's bottom sheet, side pane and pane cards each
- * scroll their own body. Found by walking up rather than passed down, so no
- * host has to know this bar exists.
- */
+/** Find what scrolls: the window, or the sheet's body. */
 function scrollParentOf(node: HTMLElement): HTMLElement | Window {
   let current = node.parentElement
   while (current) {
@@ -24,21 +19,9 @@ function scrollParentOf(node: HTMLElement): HTMLElement | Window {
   return window
 }
 
-/*
- * Jump chips for the reference sections under the live board, so a rider at a
- * big interchange does not scroll past every line card to find an exit.
- *
- * Sticky at `--station-sticky-top`: 0 in the map's surfaces, the measured
- * header height on the standalone page (see routes/station.tsx).
- * `--jump-bar-top` overrides the bar alone, for content that is translated
- * (a docked map sheet mid-morph, see StationContent), where only sticky needs
- * correcting: scrollIntoView already measures the translated position.
- * `--jump-bar-lead` grows its top padding (not its spot), so its background covers the desktop card's top fade.
- * `--jump-bar-blur`: 0 there too; a blur over a clear bar smudges the screen edge into it.
- *
- * The highlight follows scroll position, not an IntersectionObserver: the
- * observer's root would differ per host, and "the last section whose top has
- * passed the bar" is one comparison wherever this is mounted.
+/**
+ * Chips to jump between sections. `--jump-bar-top` corrects a translated page, `--jump-bar-lead`
+ * pads the top, `--jump-bar-blur` 0 on a clear bar. Highlights by scroll position.
  */
 export default function StationJumpBar({ sections }: { sections: JumpSection[] }) {
   const barRef = useRef<HTMLDivElement>(null)
@@ -57,19 +40,11 @@ export default function StationJumpBar({ sections }: { sections: JumpSection[] }
       let current: string | null = null
       for (const section of sections) {
         const top = section.ref.current?.getBoundingClientRect().top
-        // A pixel of slack: a jump lands the heading exactly on the bar's edge,
-        // and rounding must not leave the chip just tapped unlit.
+        // A pixel of slack for rounding.
         if (top !== undefined && top <= barBottom + 1) current = section.key
       }
-      /*
-       * Scrolled to the end, the last section counts as reached even though its
-       * heading never got up to the bar: a short closing section (Integrasi
-       * often is) has nothing below it to push it there, so tapping its chip
-       * would otherwise leave the one before it lit.
-       */
-      //
-      // Only once actually scrolled: a page short enough not to scroll is "at
-      // the end" from the first paint, and nothing has been jumped to yet.
+      // At the end, the last section counts, however short.
+      // Only after scrolling.
       const [top, height, total] = scroller instanceof Window
         ? [window.scrollY, window.innerHeight, document.documentElement.scrollHeight]
         : [scroller.scrollTop, scroller.clientHeight, scroller.scrollHeight]
@@ -86,8 +61,7 @@ export default function StationJumpBar({ sections }: { sections: JumpSection[] }
       scroller.removeEventListener('scroll', onScroll)
       if (frame) cancelAnimationFrame(frame)
     }
-    // Keyed on which sections exist, not on the array: it is rebuilt every
-    // render, and the refs inside it are stable.
+    // The array is new every render, so use the keys.
   }, [keys])
 
   if (sections.length < 2) return null
@@ -95,8 +69,7 @@ export default function StationJumpBar({ sections }: { sections: JumpSection[] }
   const jump = (section: JumpSection) => {
     haptic()
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    // Native smooth scroll: its curve can't be set, the one place the app's
-    // ios-spring rule gives way.
+    // The browser's own curve; it can't be set.
     section.ref.current?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
   }
 

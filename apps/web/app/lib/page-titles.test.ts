@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { hubPageTitle, linePageTitle, stationPageTitle, timetablePageTitle } from './page-titles'
 
-/*
- * Google indexes these, not the middleware's crawler titles, because it runs
- * the SPA. Station results read "Rawa Buaya - Commute" until the titles
- * carried the search words ("Jadwal KRL").
- */
+// Google indexes these, so they need the words people search for.
 describe('page titles', () => {
   it('leads station titles with the mode people search', () => {
     expect(stationPageTitle('KCI', 'Rawa Buaya', 'RW')).toBe('Jadwal KRL Stasiun Rawa Buaya - Commute')
@@ -20,6 +16,8 @@ describe('page titles', () => {
 
   it('titles the full timetable', () => {
     expect(timetablePageTitle('KCI', 'Duri', 'DU')).toBe('Jadwal Lengkap KRL Stasiun Duri - Commute')
+    expect(timetablePageTitle('KCI', 'Daru', 'DAR', ['Tanah Abang', 'Rangkasbitung'])).toBe('Jadwal Lengkap KRL Stasiun Daru arah Tanah Abang & Rangkasbitung - Commute')
+    expect(timetablePageTitle('KCI', 'Manggarai', 'MRI', ['Jakarta Kota', 'Bogor', 'Bekasi', 'Cikarang'])).toBe('Jadwal Lengkap KRL Stasiun Manggarai arah Jakarta Kota, Bogor, Bekasi, dll - Commute')
   })
 
   it('puts the route number ahead of TransJakarta termini', () => {

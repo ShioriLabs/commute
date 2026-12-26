@@ -7,10 +7,7 @@ const edge = (lineCode: string, from: string, to: string, distance = 1000) => ([
   { lineCode, fromStationId: to, toStationId: from, distance }
 ])
 
-/*
- * Lines X and Y share A-B-C, then part: X runs on to D, Y to E. Anyone riding
- * A -> C takes whichever comes first; anyone riding A -> D needs an X.
- */
+/** X and Y share A-B-C, then X goes to D and Y to E. A to C takes either; A to D needs an X. */
 const graph = buildGraph([
   ...edge('X', 'TJ-A', 'TJ-B'),
   ...edge('X', 'TJ-B', 'TJ-C'),
@@ -20,7 +17,7 @@ const graph = buildGraph([
   ...edge('Y', 'TJ-C', 'TJ-E')
 ], [])
 
-// Either of two lines: a minute and a half. One line alone: five minutes.
+/** Either line: a minute and a half. One line alone: five minutes. */
 const calls: { lines: readonly string[], stop: string, next: string }[] = []
 const waitS: WaitModel = (lines, stop, next) => {
   calls.push({ lines, stop, next })
@@ -51,11 +48,7 @@ describe('plan with a wait model', () => {
     expect(best!.criteria.waitS).toBe(300)
   })
 
-  /*
-   * Three lines leave A together; Z turns off after B, Y after C. Riding X to D
-   * is charged the three-line wait at A, topped up twice: to the two-line wait
-   * past B and to X's own past C.
-   */
+  // Three lines leave A; Z turns off after B, Y after C. X to D pays the three-line wait, then tops up twice.
   const threeWay = buildGraph([
     ...edge('X', 'TJ-A', 'TJ-B'), ...edge('X', 'TJ-B', 'TJ-C'), ...edge('X', 'TJ-C', 'TJ-D'),
     ...edge('Y', 'TJ-A', 'TJ-B'), ...edge('Y', 'TJ-B', 'TJ-C'),
@@ -70,8 +63,7 @@ describe('plan with a wait model', () => {
     expect(plan(threeWay, 'TJ-A', 'TJ-D', { waitS: model })[0]!.criteria.waitS).toBe(300)
   })
 
-  // A model that breaks its contract and shrinks as the set narrows must not
-  // hand back wait already charged: criteria only ever grow.
+  // Even if the model shrinks, criteria must never decrease.
   it('never refunds wait when a narrower set is quoted lower', () => {
     const shrinking: WaitModel = lines => ({ 3: 200, 2: 100, 1: 50 } as Record<number, number>)[lines.length]!
     expect(plan(threeWay, 'TJ-A', 'TJ-D', { waitS: shrinking })[0]!.criteria.waitS).toBe(200)

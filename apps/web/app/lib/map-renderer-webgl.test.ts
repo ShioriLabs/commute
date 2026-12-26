@@ -2,16 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Manifest, Tier, Transform } from './map-renderer'
 import { createWebGLRenderer } from './map-renderer-webgl'
 
-// These tests drive the real renderer against a fake WebGL2 context, asserting
-// on GPU texture lifetime — the thing that actually decides whether the map
-// survives on a phone. The grid and tile size mirror the shipped FDTJ manifest
-// (8x8 at 1189.19625 x 840.86), so the byte figures here are the real ones: a
-// tier-2 tile is 2378x1682, ~10.7 MB with mipmaps as RGB565, and all 64
-// resident at that tier is ~683 MB.
-//
-// This fixture described a 4x4 grid long after the shipped one went 8x8, which
-// made every byte figure derived from it 4x reality — and those figures were
-// then quoted in the renderer's own comments. Keep it matching the manifest.
+// The real renderer on a fake WebGL2 context, for texture memory. Keep the grid and sizes as in the
+// shipped manifest.
 
 const GRID = 8
 const TILE_W = 1189.19625
@@ -36,9 +28,7 @@ interface FakeFramebuffer {
   deleted: boolean
 }
 
-// Recorded by the twgl mock rather than the fake context, because the draw call
-// itself goes through twgl. Hoisted so the mock factory — which vitest may
-// invoke before this module's top-level bindings initialise — can close over it.
+/** Hoisted, since the mock runs before this file. */
 const { drawCalls } = vi.hoisted(() => ({
   drawCalls: [] as Array<{ blend: boolean, texture: unknown, desaturate?: number, fade?: number }>
 }))
@@ -52,11 +42,7 @@ interface UploadRecord {
   height: number
 }
 
-// Tracks every texture the renderer allocates and deletes, plus the dimensions
-// of the last upload into each, so tests can compute resident bytes the same way
-// the renderer does. It also records the pixel format of each upload and the
-// enable/disable state of each capability: format selection and blend state are
-// GPU-memory and fill-rate decisions that nothing else here can observe.
+/** Records textures, their sizes and formats, and what is enabled. */
 function createFakeGl() {
   let nextId = 1
   const textures: FakeTexture[] = []
@@ -76,7 +62,7 @@ function createFakeGl() {
     LINEAR: 0x2601, LINEAR_MIPMAP_LINEAR: 0x2703, CLAMP_TO_EDGE: 0x812f,
     COLOR_BUFFER_BIT: 0x4000, BLEND: 0x0be2, ONE: 1, ONE_MINUS_SRC_ALPHA: 0x0303,
     TRIANGLE_STRIP: 5, TRIANGLES: 4, UNPACK_PREMULTIPLY_ALPHA_WEBGL: 0x9241,
-    // The cutout mask target: an R8 colour attachment the tile shader samples.
+    // The mask's R8 target.
     FRAMEBUFFER: 0x8d40, COLOR_ATTACHMENT0: 0x8ce0, FRAMEBUFFER_COMPLETE: 0x8cd5,
     R8: 0x8229, RED: 0x1903, MAX: 0x8008, FUNC_ADD: 0x8006,
 
@@ -94,10 +80,7 @@ function createFakeGl() {
     isContextLost: () => false,
     getExtension: () => null,
     getParameter: () => 1,
-    // Two shapes reach this: the 1x1 placeholder passes explicit dimensions
-    // (target, level, internalFormat, w, h, border, format, type, pixels), and
-    // a real tile passes a bitmap source (target, level, internalFormat,
-    // format, type, source). Discriminate on argument count.
+    /** The placeholder passes a size, a tile passes a bitmap. Tell them apart by the number of arguments. */
     texImage2D(...args: unknown[]) {
       const record: UploadRecord = args.length >= 9
         ? {
@@ -123,9 +106,7 @@ function createFakeGl() {
     enable(cap: number) { enabled.add(cap) },
     disable(cap: number) { enabled.delete(cap) },
     blendFunc() {}, useProgram() {},
-    // Mask framebuffer. blendEquation is recorded rather than ignored: it is
-    // sticky context state, and leaving it on MAX would silently corrupt every
-    // later blended pass.
+    /** Records blendEquation, which stays set. */
     createFramebuffer() {
       const f: FakeFramebuffer = { id: nextId++, deleted: false }
       framebuffers.push(f)
@@ -143,8 +124,7 @@ function createFakeGl() {
     createBuffer: () => ({}), deleteBuffer() {},
     createVertexArray: () => ({}), deleteVertexArray() {}, bindVertexArray() {},
     drawElements() { drawElementsCalls++ },
-    // Read by the twgl drawBufferInfo mock, which is handed this object as its
-    // first argument, so a recorded draw carries the blend state in force.
+    // For the drawBufferInfo mock.
     __isEnabled: (cap: number) => enabled.has(cap),
     __framebuffers: () => framebuffers,
     __blendEquations: () => blendEquations,
@@ -155,8 +135,7 @@ function createFakeGl() {
     gl: gl as unknown as WebGL2RenderingContext,
     liveTextures: () => textures.filter(t => !t.deleted).length,
     totalCreated: () => textures.length,
-    // Uploads of a real tile — the 1x1 placeholder is excluded, since every
-    // assertion here is about tile pixels.
+    // Without the 1x1 placeholder.
     tileUploads: () => uploads.filter(u => u.width > 1 || u.height > 1),
     isEnabled: (cap: number) => enabled.has(cap),
     drawElementsCalls: () => drawElementsCalls,
@@ -165,8 +144,7 @@ function createFakeGl() {
   }
 }
 
-// Set by the pacing tests to hold loads open, so concurrency and per-frame
-// upload limits can be observed rather than raced. Null means resolve instantly.
+/** Holds loads open. Null loads at once. */
 const { deferredLoads } = vi.hoisted(() => ({
   deferredLoads: {
     current: null as null | {
@@ -176,11 +154,7 @@ const { deferredLoads } = vi.hoisted(() => ({
   }
 }))
 
-// The real tile source fetches WebP over the network and decodes it with
-// createImageBitmap, neither of which exists here. This stub resolves instantly
-// with a bitmap of the correct per-tier dimensions and `opaque: true` (matching
-// the pre-rasterized WebP path), so the upload path runs its real GL calls and
-// bookkeeping — which is what decides the byte figures under test.
+// No network or decoding here, so return a bitmap of the right size.
 vi.mock('./map-renderer-tile-source', () => ({
   createTileSource: () => ({
     loadTile: async (_r: number, _c: number, tier: Tier) => {
@@ -207,23 +181,12 @@ vi.mock('./map-renderer-tile-source', () => ({
   })
 }))
 
-// twgl does real program compilation and attribute introspection, neither of
-// which a fake context can satisfy. Every twgl entry point the renderer uses is
-// stubbed to an inert value, except the three that carry observable intent:
-// setUniforms remembers the texture a draw is about to use, drawBufferInfo
-// records the draw along with the blend state in force at that moment, and
-// createBufferInfoFromArrays records the a_alpha it was handed — the mask's
-// buffers are rebuilt only when the shape list actually differs, so that array
-// is how a cutout's fade becomes visible to a test.
-// Every a_alpha array handed to a mask buffer rebuild, in order. Module scope
-// because the mock is hoisted above the tests that read it.
+/** Stubbed, but records uniforms, draws and a_alpha. Every a_alpha array of the mask, in order. */
 const maskAlphaBuilds: number[][] = []
 
 vi.mock('twgl.js', () => {
   let lastTexture: unknown = null
-  // Mirrors how GL actually behaves: a uniform stays bound until something sets
-  // it again. That is what makes a missed call site observable here — the draw
-  // records whatever value was last bound, not a fresh zero.
+  // A uniform stays set, as in GL.
   let lastDesaturate: number | undefined
   let lastFade: number | undefined
   return {
@@ -259,12 +222,12 @@ function createCanvas(gl: WebGL2RenderingContext): HTMLCanvasElement {
   } as unknown as HTMLCanvasElement
 }
 
-// A view transform showing the whole 4x4 grid, so every tile counts as visible.
+/** Shows every tile. */
 function wholeMapTransform(scale: number): Transform {
   return { tx: 0, ty: 0, scale }
 }
 
-// Pan so that only the tile at (row, col) intersects the viewport.
+/** Shows only this tile. */
 function transformOverTile(row: number, col: number, scale: number, vw: number, vh: number): Transform {
   return {
     tx: -(col * TILE_W + TILE_W / 2) * scale + vw / 2,
@@ -273,8 +236,7 @@ function transformOverTile(row: number, col: number, scale: number, vw: number, 
   }
 }
 
-// Resolve every pending tile load. requestTier awaits the tile source, so the
-// uploads land a microtask after the draw that requested them.
+/** Loads finish after the draw. */
 const flush = () => new Promise<void>(resolve => setTimeout(resolve, 0))
 
 function setup() {
@@ -296,26 +258,19 @@ describe('webgl tile memory', () => {
     const vh = 780
     const scale = 0.2
 
-    // Visit every tile in the grid one at a time, the pan pattern that used to
-    // leave all 64 resident at once.
+    // Every tile, one at a time.
     for (let r = 0; r < GRID; r++) {
       for (let c = 0; c < GRID; c++) {
         renderer.draw(transformOverTile(r, c, scale, vw, vh), vw, vh, 3, 2)
         await flush()
       }
     }
-    // One more frame so the final pan position's eviction sweep runs.
+    // One more frame, to clean up.
     renderer.draw(transformOverTile(3, 3, scale, vw, vh), vw, vh, 3, 2)
 
-    // A tile texture per resident tile, plus the 1x1 placeholder — and nothing
-    // else. Stated against tileStats() rather than a hardcoded count so it
-    // tracks the visible span instead of pinning one viewport's geometry.
+    // One per tile, and the placeholder.
     expect(liveTextures()).toBe(renderer.tileStats().count + 1)
-    // Far below the 64 tiles this held before eviction existed: the point of
-    // the pan is that visiting every tile must not accumulate every tile. At
-    // this zoom the visible span is ~12-18 tiles and the budget keeps about one
-    // extra screen of pan-back history on top, so half the grid is a generous
-    // bound that still fails loudly if eviction stops working.
+    // Seeing every tile must never keep every tile.
     expect(renderer.tileStats().count).toBeLessThan((GRID * GRID) / 2)
   })
 
@@ -332,19 +287,16 @@ describe('webgl tile memory', () => {
     }
     renderer.draw(transformOverTile(3, 3, 0.2, vw, vh), vw, vh, 3, 2)
 
-    // 192 MB budget; the pre-eviction behaviour parked ~683 MB here.
+    // Within 192 MB. It used to be about 683.
     expect(renderer.tileStats().bytes).toBeLessThanOrEqual(192 * 1024 * 1024)
   })
 
   it('does not evict tiles that are currently on screen', async () => {
     const { renderer } = setup()
-    // Small enough that all 8 columns fit in 360 CSS px: 360 / (1189.196 * 8).
-    // At 0.05 the map is 476 px wide against a 360 px viewport, so a column
-    // falls outside and the premise of this test quietly stops holding.
+    // All 8 columns must fit.
     const t = wholeMapTransform(0.03)
 
-    // Whole map visible at tier 1: all 64 tiles are in the working set and must
-    // survive the sweep, or the next frame re-requests what was just dropped.
+    // Everything is visible, so nothing may go.
     renderer.draw(t, 360, 780, 3, 1)
     await flush()
     renderer.draw(t, 360, 780, 3, 1)
@@ -352,11 +304,7 @@ describe('webgl tile memory', () => {
     expect(renderer.tileStats().count).toBe(GRID * GRID)
   })
 
-  // The two preview-only tests below use a contain-fit transform, which the
-  // shipped map never produces: map.tsx uses cover-fit, so at minimum zoom the
-  // map still spans ~3400 device px against a 1280px preview and this branch
-  // stays dormant. They pin the behaviour for the day that changes — they are
-  // not evidence that the path runs in production today.
+  // The app never zooms out this far today.
   it('loads no tiles at all when zoomed out far enough for the preview', async () => {
     const fake = createFakeGl()
     const renderer = createWebGLRenderer(
@@ -370,8 +318,7 @@ describe('webgl tile memory', () => {
     const mapW = TILE_W * GRID
     const minScale = Math.min(vw / mapW, vh / (TILE_H * GRID))
 
-    // Fit-to-screen, where the whole grid is on screen and every tile would
-    // otherwise be resident — ~171 MB of texture to draw a 360px-wide map.
+    // The whole map on the screen.
     renderer.draw({ tx: 0, ty: 0, scale: minScale }, vw, vh, 3, 1)
     await flush()
     renderer.draw({ tx: 0, ty: 0, scale: minScale }, vw, vh, 3, 1)
@@ -391,8 +338,7 @@ describe('webgl tile memory', () => {
     const vw = 360
     const vh = 780
 
-    // Well past the threshold: the preview would be visibly soft here, so real
-    // tiles must load. Guards against the preview path swallowing every zoom.
+    // The preview would look soft here.
     renderer.draw(transformOverTile(1, 1, 0.34, vw, vh), vw, vh, 3, 2)
     await flush()
     renderer.draw(transformOverTile(1, 1, 0.34, vw, vh), vw, vh, 3, 2)
@@ -405,33 +351,26 @@ describe('webgl tile memory', () => {
     const vw = 360
     const vh = 780
 
-    // Zoom deep into one corner at tier 2.
+    // Tier 2, deep in a corner.
     renderer.draw(transformOverTile(0, 0, 0.2, vw, vh), vw, vh, 3, 2)
     await flush()
     renderer.draw(transformOverTile(0, 0, 0.2, vw, vh), vw, vh, 3, 2)
     const zoomedBytes = renderer.tileStats().bytes
     expect(zoomedBytes).toBeGreaterThan(0)
 
-    // Zoom back out to tier 1 across the whole map. The corner tile is still
-    // visible, but the tier-2 pixels of anything off-screen must go.
+    // Out again. Tier 2 must go where it isn't visible.
     renderer.draw(wholeMapTransform(0.05), 360, 780, 3, 1)
     await flush()
     renderer.draw(wholeMapTransform(0.05), 360, 780, 3, 1)
 
-    // Tiles still on screen keep their tier-2 pixels by design — dropping a
-    // visible tile would flash the placeholder under the user. At this zoom the
-    // viewport straddles a tile boundary, so two tiles are exempt and the rest
-    // are back to tier 1. Still far under the ~683 MB all-tier-2 figure this
-    // test exists to rule out.
+    // Visible tiles keep tier 2, or they flash.
     const tier1TileBytes = Math.round(Math.round(TILE_W) * Math.round(TILE_H) * 2 * (4 / 3))
     const tier2TileBytes = Math.round(Math.round(TILE_W * 2) * Math.round(TILE_H * 2) * 2 * (4 / 3))
     const allTiles = GRID * GRID
     expect(renderer.tileStats().bytes)
       .toBeLessThanOrEqual(tier1TileBytes * (allTiles - 2) + tier2TileBytes * 2)
 
-    // Pan the tier-2 corner tile off screen; now nothing is exempt and the
-    // downgrade must reclaim it. Without downgradeOverResolvedTiles this stays
-    // pinned at tier 2 forever, which is the leak that produced the 600 MB.
+    // Now it is off screen and must go too, or memory leaks.
     const away = transformOverTile(GRID - 1, GRID - 1, 0.05, vw, vh)
     renderer.draw(away, vw, vh, 3, 1)
     await flush()
@@ -461,22 +400,16 @@ describe('webgl draw pass', () => {
     const vh = 780
     const t = transformOverTile(1, 1, 0.34, vw, vh)
 
-    // Let the preview texture land, but not the tiles: draw once to kick off
-    // both loads, flush, then clear the record and draw again with tiles still
-    // at tier 0 only if they haven't uploaded. Simpler and stricter: assert on
-    // the very first frame, where nothing has loaded at all.
+    // The first frame, before anything has loaded.
     renderer.draw(t, vw, vh, 2, 2)
-    // Frame 1 has no preview texture yet either, so nothing is drawn at all —
-    // in particular, no opaque placeholder that would paint over the preview
-    // the moment it arrives.
+    // Draw nothing yet, not even the placeholder.
     expect(drawCalls).toHaveLength(0)
 
     await flush()
     drawCalls.length = 0
     renderer.draw(t, vw, vh, 2, 2)
 
-    // The preview has arrived and the tiles have too (the stubbed source
-    // resolves instantly), so every draw is a real tile — never the placeholder.
+    // Only real tiles, never the placeholder.
     expect(drawCalls.length).toBeGreaterThan(0)
     for (const call of drawCalls) expect(call.texture).not.toBeNull()
   })
@@ -487,9 +420,7 @@ describe('webgl draw pass', () => {
     const vh = 780
     const t = transformOverTile(1, 1, 0.34, vw, vh)
 
-    // Load the preview but keep the tiles blank by releasing them right after
-    // the preview lands — this is the release-on-hide / context-recovery state
-    // the preview underlay exists to cover.
+    // The preview, with its tiles released.
     renderer.draw(t, vw, vh, 2, 2)
     await flush()
     renderer.releaseTiles()
@@ -497,9 +428,7 @@ describe('webgl draw pass', () => {
     drawCalls.length = 0
     renderer.draw(t, vw, vh, 2, 2)
 
-    // Exactly one draw: the preview underlay. Before this fix every blank tile
-    // drew an opaque white quad on top of it, so the user saw white rectangles
-    // instead of a low-res map.
+    // Only the preview; blank tiles must not cover it.
     expect(drawCalls).toHaveLength(1)
   })
 
@@ -517,10 +446,9 @@ describe('webgl draw pass', () => {
     drawCalls.length = 0
     renderer.draw(t, vw, vh, 2, 2)
 
-    // Preview + one placeholder per visible tile. Author mode wants unloaded
-    // tiles visible; production does not.
+    // The preview and a placeholder per tile, for author mode.
     expect(drawCalls.length).toBeGreaterThan(1)
-    // The placeholder is a translucent tint, so it needs blending to read as one.
+    // It is translucent.
     expect(drawCalls[drawCalls.length - 1].blend).toBe(true)
   })
 
@@ -535,8 +463,7 @@ describe('webgl draw pass', () => {
     drawCalls.length = 0
     renderer.draw(t, vw, vh, 2, 2)
 
-    // The pre-rasterized WebPs have no alpha channel, so blending them is a
-    // framebuffer read for a result that is always the source.
+    // The tiles have no alpha, so never blend them.
     expect(drawCalls.length).toBeGreaterThan(0)
     for (const call of drawCalls) expect(call.blend).toBe(false)
   })
@@ -562,9 +489,7 @@ describe('webgl draw pass', () => {
       ringProgress: 1
     })
 
-    // The halo composites over the map; drawn without blending its glow would
-    // be an opaque slab. draw() turns blending off for the tile pass, so
-    // drawOverlays has to own this itself.
+    // The halo needs blending, which draw() turns off for tiles.
     const last = drawCalls[drawCalls.length - 1]
     expect(last.blend).toBe(true)
   })
@@ -576,16 +501,13 @@ describe('webgl draw pass', () => {
     const vw = 360
     const vh = 780
 
-    // Whole map visible at tier 2: 16 tiles all want an upgrade at once, which
-    // is the pinch-across-a-tier-boundary case that used to fire every fetch
-    // and then land every texImage2D in whichever frame they happened to
-    // resolve in.
+    // Every tile wants tier 2 at once.
     renderer.draw(wholeMapTransform(0.05), vw, vh, 2, 2)
     await flush()
 
     expect(gate.started).toBe(2)
 
-    // Releasing one frees exactly one slot.
+    // Each one done frees one slot.
     gate.pending.shift()!()
     await flush()
     expect(gate.started).toBe(3)
@@ -601,14 +523,14 @@ describe('webgl draw pass', () => {
 
     renderer.draw(t, vw, vh, 2, 2)
     await flush()
-    // Let several loads finish, so more than one bitmap is decoded and waiting.
+    // So several are waiting.
     for (let i = 0; i < 4; i++) {
       gate.pending.shift()?.()
       await flush()
     }
     expect(tileUploads().length).toBe(0)
 
-    // Each subsequent frame lands exactly one, however many are ready.
+    // One per frame.
     renderer.draw(t, vw, vh, 2, 2)
     expect(tileUploads().length).toBe(1)
     renderer.draw(t, vw, vh, 2, 2)
@@ -632,7 +554,7 @@ describe('webgl draw pass', () => {
 
     renderer.draw(t, vw, vh, 2, 2)
     await flush()
-    // Two decoded and waiting, one upload slot per frame.
+    // Two waiting, one per frame.
     gate.pending.shift()?.()
     await flush()
     gate.pending.shift()?.()
@@ -641,10 +563,7 @@ describe('webgl draw pass', () => {
     dirtyCalls = 0
     renderer.draw(t, vw, vh, 2, 2)
 
-    // The render loop parks unless something marks it dirty, and the drain only
-    // runs inside draw(). A frame that leaves work in readyUploads must
-    // therefore request the next one, or the tiles are stranded and the map
-    // sits on the blurry preview indefinitely.
+    // Ask for another frame, or they are never uploaded.
     expect(dirtyCalls).toBeGreaterThan(0)
   })
 
@@ -655,7 +574,7 @@ describe('webgl draw pass', () => {
     const vw = 360
     const vh = 780
 
-    // Queue the whole grid, then pan somewhere else before the loads finish.
+    // Queue everything, then move away.
     renderer.draw(wholeMapTransform(0.05), vw, vh, 2, 2)
     await flush()
     const startedWhileWide = gate.started
@@ -663,17 +582,14 @@ describe('webgl draw pass', () => {
     renderer.draw(transformOverTile(0, 0, 0.2, vw, vh), vw, vh, 2, 2)
     await flush()
 
-    // Release everything still held open. The cancelled requests must not have
-    // started, and nothing off-screen may still be pinned as pending — that is
-    // the state that would make those entries permanently eviction-exempt.
+    // The cancelled ones must not start, nor stay pending.
     while (gate.pending.length > 0) gate.pending.shift()!()
     await flush()
     renderer.draw(transformOverTile(0, 0, 0.2, vw, vh), vw, vh, 2, 2)
     await flush()
     renderer.draw(transformOverTile(0, 0, 0.2, vw, vh), vw, vh, 2, 2)
 
-    // Only the corner's own tiles remain resident; the 16 the wide view queued
-    // did not all get fetched and uploaded on the way through.
+    // Only the corner's tiles remain.
     expect(gate.started).toBeLessThan(16)
     expect(startedWhileWide).toBe(2)
     expect(renderer.tileStats().count).toBeLessThan(8)
@@ -689,9 +605,7 @@ describe('webgl draw pass', () => {
 
     renderer.draw(t, vw, vh, 2, 2)
     await flush()
-    // releaseTiles() replaces every entry while the fetch is in flight. The
-    // old entry's texture is gone, so uploading into it would be a GL error
-    // against a deleted object.
+    // Never upload into a released tile.
     renderer.releaseTiles()
     while (gate.pending.length > 0) gate.pending.shift()!()
     await flush()
@@ -706,15 +620,12 @@ describe('webgl draw pass', () => {
     const vh = 780
     const t = transformOverTile(1, 1, 0.34, vw, vh)
 
-    // Two draws: the first queues the load, the second is the frame that
-    // actually uploads it. Uploads are paced, so they never land inside the
-    // draw that asked for them.
+    // The first queues it, the second uploads it.
     renderer.draw(t, vw, vh, 2, 2)
     await flush()
     renderer.draw(t, vw, vh, 2, 2)
 
-    // 16bpp instead of 32 is what halves resident tile memory; nothing else in
-    // the suite observes the format, so a regression here would be silent.
+    // Half the memory of 32-bit.
     const uploads = tileUploads()
     expect(uploads.length).toBeGreaterThan(0)
     for (const upload of uploads) {
@@ -741,9 +652,7 @@ describe('webgl route overlay', () => {
     const { renderer, drawElementsCalls } = setup()
     renderer.setRouteOverlay(overlay)
     renderer.draw(wholeMapTransform(0.2), 360, 780, 3, 1, null, { alpha: 1, scrimAlpha: 0.2, desaturate: 0, fade: 0.6 })
-    // Paint list: casing (1 white run), red, blue, then per pin white/ink/white
-    // with the two runs at the origin/destination boundary NOT merging (white
-    // inner of pin 1 and white casing of pin 2 are adjacent) — so ≥ 5 runs.
+    // White, red, blue, then the pins, which never merge: at least 5.
     expect(drawElementsCalls()).toBeGreaterThanOrEqual(5)
   })
 
@@ -763,17 +672,7 @@ describe('webgl route overlay', () => {
     expect(() => renderer.dispose()).not.toThrow()
   })
 
-  /*
-   * Desaturation reaches the tile shader through THREE separate setUniforms
-   * calls — the preview-only return, the preview underlay, and the per-frame
-   * tile uniforms — because each passes its own object and twgl sets only the
-   * keys it is handed.
-   *
-   * A missed site does not read zero; a GL uniform keeps whatever was last
-   * bound, so the bug is a stale value from an earlier frame, which is exactly
-   * the kind of thing eyeballing a screenshot fails to catch. The mock models
-   * that stickiness deliberately.
-   */
+  // Set in three places. A missed one keeps the old value.
   describe('tile desaturation', () => {
     const drawnTiles = () => drawCalls.filter(c => c.texture !== null && c.texture !== undefined)
 
@@ -806,15 +705,7 @@ describe('webgl route overlay', () => {
       }
     })
 
-    /*
-     * The map-wide treatment rides its own ramp, not the overlay's alpha.
-     *
-     * The route turns its capsules on with the PAIR and its dim on with the
-     * POLYLINE, and those are routinely different frames — a deep link draws
-     * pins while the fare is still in flight. So a frame carrying one without
-     * the other is normal traffic, not a contradiction, and the tile pass has
-     * to honour whichever the frame actually asks for.
-     */
+    // Apart from the overlay's alpha: pins can be drawn before the line.
     it('greys the map for a dim still ramping out after the capsules have gone', async () => {
       const { renderer } = setup()
       renderer.draw(wholeMapTransform(0.2), 360, 780, 3, 1)
@@ -835,7 +726,7 @@ describe('webgl route overlay', () => {
       await flush()
       drawCalls.length = 0
       renderer.setRouteOverlay(overlay)
-      // Pins drawn at full strength, no polyline yet, so no dim is requested.
+      // Pins only, so no fade.
       renderer.draw(wholeMapTransform(0.2), 360, 780, 3, 1, null, { alpha: 1, scrimAlpha: 0, desaturate: 0, fade: 0 })
       expect(drawnTiles().length).toBeGreaterThan(0)
       for (const call of drawnTiles()) {
@@ -846,11 +737,7 @@ describe('webgl route overlay', () => {
   })
 })
 
-/*
- * The cutout mask is this renderer's first framebuffer, which makes it the first
- * thing that can leak on context loss or outlive a release. These cover the
- * lifecycle rather than the pixels, which the fake context cannot produce.
- */
+// Its lifecycle only; there are no pixels here.
 describe('webgl cutout mask', () => {
   const vw = 360
   const vh = 780
@@ -866,7 +753,7 @@ describe('webgl cutout mask', () => {
     const t = transformOverTile(1, 1, 0.34, vw, vh)
     renderer.draw(t, vw, vh, 2, 2)
     await flush()
-    // A map with nothing selected must not pay for the target at all.
+    // Nothing selected, so no target.
     expect(liveFramebuffers()).toBe(0)
   })
 
@@ -876,24 +763,18 @@ describe('webgl cutout mask', () => {
     renderer.draw(t, vw, vh, 2, 2, station)
     await flush()
     expect(liveFramebuffers()).toBe(1)
-    // A held selection re-renders the same geometry; it must not reallocate.
+    // The same shapes, so nothing new.
     renderer.draw(t, vw, vh, 2, 2, station)
     await flush()
     expect(liveFramebuffers()).toBe(1)
   })
 
-  /*
-   * A fading cutout changes nothing but its alpha, and the mask's buffers are
-   * rebuilt only when the shape list differs. If that comparison ignores alpha,
-   * every frame of a fade reports "unchanged", the buffers keep the first
-   * frame's values, and the fade silently never happens — with no unit test
-   * anywhere near mapTreatment able to see it.
-   */
+  // The mask must see a change of alpha alone, or the fade never happens.
   it('rebuilds the mask when only a cutout alpha has changed', async () => {
     maskAlphaBuilds.length = 0
     const { renderer } = setup()
     const t = transformOverTile(1, 1, 0.34, vw, vh)
-    // openProgress is the knob; mapTreatment turns it into each cut's alpha.
+    /** mapTreatment turns it into each cut's alpha. */
     const isolate = (openProgress: number) => ({
       shapes: [{ ax: 0, ay: 0, bx: 400, by: 0, r: 20, cr: 6 }],
       fadeAlpha: 0.6,
@@ -903,8 +784,7 @@ describe('webgl cutout mask', () => {
     await flush()
     renderer.draw(t, vw, vh, 2, 2, undefined, undefined, isolate(0.8))
     await flush()
-    // Two rebuilds, carrying the two different alphas. Compared loosely: the
-    // buffer is a Float32Array, so 0.2 comes back as 0.20000000298023224.
+    /** Two alphas. Loosely, since they are Float32. */
     const alphas = maskAlphaBuilds.map(a => a[0])
     expect(alphas.some(a => Math.abs(a - 0.2) < 1e-6)).toBe(true)
     expect(alphas.some(a => Math.abs(a - 0.8) < 1e-6)).toBe(true)
@@ -941,8 +821,7 @@ describe('webgl cutout mask', () => {
     const t = transformOverTile(1, 1, 0.34, vw, vh)
     renderer.draw(t, vw, vh, 2, 2, station)
     await flush()
-    // MAX unions the shapes, but it is sticky context state: leaving it set
-    // would silently corrupt every later blended pass.
+    // Set it back, since it stays.
     const seen = blendEquations()
     expect(seen.length).toBeGreaterThan(0)
     expect(seen[seen.length - 1]).toBe(0x8006) // FUNC_ADD
@@ -954,8 +833,7 @@ describe('webgl cutout mask', () => {
     renderer.draw(t, vw, vh, 2, 2, station)
     await flush()
     expect(liveFramebuffers()).toBe(1)
-    // releaseTiles exists to hand GPU memory back, and this is the largest
-    // single allocation after the tiles themselves.
+    // The largest after the tiles.
     renderer.releaseTiles()
     expect(liveFramebuffers()).toBe(0)
   })
@@ -977,7 +855,7 @@ describe('webgl cutout mask', () => {
     }))
     renderer.draw(t, vw, vh, 2, 2, null, null, { shapes, fadeAlpha: 0.6 })
     await flush()
-    // One target regardless of shape count: the whole point of the mask.
+    // One target for any number of shapes.
     expect(liveFramebuffers()).toBe(1)
   })
 })

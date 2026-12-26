@@ -1,14 +1,4 @@
-/*
- * @commute/schemas: shared Valibot definitions for Commute API response shapes.
- *
- * apps/api feeds these into /openapi.json and apps/web imports the inferred
- * types so both sides stay in sync.
- *
- * Use type-only imports unless you need runtime validation:
- *
- *   import type { Station } from '@commute/schemas'          // type-only
- *   import { StationSchema } from '@commute/schemas'         // bundles valibot
- */
+/** Shared schemas for Commute API responses. Import types only, unless validating at runtime. */
 
 export * from './common'
 export * from './station'

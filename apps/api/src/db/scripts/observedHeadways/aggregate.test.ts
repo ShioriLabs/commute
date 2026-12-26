@@ -17,9 +17,9 @@ describe('dayTypeOf', () => {
   })
 
   it('puts a public holiday on the weekend side, as the runtime does', () => {
-    // Friday 2026-12-25 (Natal): serviceDay() maps it to SUN, which reads the WE model.
+    // Natal, so it reads the weekend model.
     expect(dayTypeOf('20261225')).toBe('WE')
-    // The day before is an ordinary Thursday.
+    // An ordinary Thursday.
     expect(dayTypeOf('20261224')).toBe('WD')
   })
 })
@@ -52,7 +52,7 @@ describe('aggregateCollected', () => {
   const base = Date.UTC(2026, 9, 12, 3, 0, 0)
   const always = { kind: 'count' as const, min: 0 }
 
-  /** Three buses reach stop A at base + 15s, +615s, +1215s (observed 30s apart). */
+  /** Three buses reach stop A ten minutes apart. */
   function collect() {
     const c = new SnapshotCollector(new Set(['T']), always)
     const observations = [0, 1, 2].map(i => ({ body: `b${i}`, first: base + i * 600_000 }))
@@ -77,10 +77,10 @@ describe('aggregateCollected', () => {
 
   it('leaves out arrivals and gaps that touch unhealthy time', () => {
     const c = collect()
-    // Mark the stretch around the middle arrival (+615s) as unhealthy.
+    // Mark the middle arrival as unhealthy.
     c.gaps.push({ k: 'gap', from: base + 500_000, to: base + 700_000, why: 'stale' })
     const agg = aggregateCollected('20261012', c, order)
-    // Middle arrival is not counted, and both gaps adjacent to it are dropped.
+    // Drops the middle arrival and both gaps next to it.
     expect(agg.keys['T@TJ-A@F']).toEqual({ 10: [2, 0, 0, 0] })
     expect(agg.healthySecByHour[10]).toBe(2100 - 200)
   })

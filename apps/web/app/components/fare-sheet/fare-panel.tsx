@@ -1,6 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import ReportIssueLink from '~/components/report-issue-link'
 import { useIsDesktop } from '~/hooks/is-desktop'
 import { ArrowsDownUpIcon, CaretDownIcon, MapPinIcon } from '@phosphor-icons/react'
+import { LEAVE_NOW } from 'utils/fare-criteria'
+import { buildFarePath } from 'utils/fare-url'
 import { FetchError } from 'utils/fetcher'
 import { LINE_COLOR_FALLBACK } from '~/components/transit-geometry'
 import { useLines } from '~/hooks/use-lines'
@@ -16,26 +19,16 @@ import { FareResultSkeleton } from '../skeletons'
 
 interface Props {
   query: FareQuery
-  // Rendered under the result when a fare is showing. The search sheet uses this
-  // for its "open on /fare" link, which is how a route found in the sheet
-  // becomes a shareable URL — see utils/fare-url.ts.
+  /** Shown under a fare. The search sheet puts its link to /fare here. */
   footer?: ReactNode
-  /*
-   * Journey selection, lifted. Only the map passes these — it draws the chosen
-   * journey on the canvas behind this sheet, so the choice has to live where
-   * both can see it. See FareResultCard.
-   */
+  /** Only the map lifts this, to draw the chosen journey. See FareResultCard. */
   selectedIndex?: number
   onSelectIndex?: (index: number) => void
-  /** Open the result on the chosen journey, for a `?j=` link. */
+  /** Open on the chosen journey, for a `?j=` link. */
   openOnDetail?: boolean
-  /*
-   * Whether to draw the Dari/Ke card and its "pick both" hint. The search page
-   * turns this off: its selector, criteria attached, replaces the search bar in
-   * the sticky header, and it only shows this panel once both ends are set.
-   */
+  /** Draw the Dari/Ke card. The search page has its own. */
   fields?: boolean
-  // Replaces the "pick both" hint while the pair is incomplete.
+  /** Replaces the "pick both" hint. */
   empty?: ReactNode
 }
 
@@ -52,8 +45,7 @@ interface Arming {
   onNavKey: (event: KeyboardEvent<HTMLInputElement>) => void
 }
 
-// The Dari/Ke card, its swap control, and the criteria as its bottom row.
-// With `arming` (desktop), a field becomes the search input in place instead of raising the picker sheet.
+/** The Dari/Ke card with its swap and criteria. With `arming`, a field becomes the search input in place. */
 function FareFields({ query, arming, boxRef }: { query: FareQuery, arming?: Arming, boxRef?: RefObject<HTMLDivElement | null> }) {
   const { origin, destination, openPickerFor, handleSwap, criteria, setCriteria } = query
   const field = (label: string, end: End) => (
@@ -98,12 +90,7 @@ export function PickBothHint() {
   )
 }
 
-/*
- * The pair once both ends are set, folded so a result shows at the sheet's peek.
- * Origin, then the destination behind a filled arrow in the first ridden line's
- * colour (the line card's direction rows). Names wrap, never truncate. Tap to
- * unfold the card.
- */
+/** The pair folded into two lines, once both are set. Names wrap, never truncate. Tap to unfold. */
 function FoldedPair({ query, accent, onOpen, buttonRef }: { query: FareQuery, accent: string, onOpen: () => void, buttonRef?: RefObject<HTMLButtonElement | null> }) {
   const { origin, destination, criteria } = query
   if (!origin || !destination) return null
@@ -124,9 +111,7 @@ function FoldedPair({ query, accent, onOpen, buttonRef }: { query: FareQuery, ac
   )
 }
 
-// The fare query body: the Dari/Ke pair, the swap control, and whichever of
-// empty/loading/error/result applies. Shared verbatim by the /fare route and the
-// search sheet's route mode, so the two can never drift apart visually.
+/** The pair, and its result or state. Shared by /fare and the search sheet. */
 export default function FarePanel({
   query,
   footer,
@@ -147,10 +132,11 @@ export default function FarePanel({
     aimPickerAt,
     fare,
     error,
-    isLoading
+    isLoading,
+    retry
   } = query
 
-  // Desktop picks in place: the armed field is the input and the list sits under the card.
+  // On desktop, pick in place with the list under the card.
   const inline = useIsDesktop()
   const [armed, setArmed] = useState<End | null>(null)
   const [text, setText] = useState('')
@@ -160,15 +146,14 @@ export default function FarePanel({
   const listId = useId()
   const navRef = useRef<StationListNav>(null)
   const [activeOption, setActiveOption] = useState<string>()
-  // The last pick folds the fields away with the caret in them: the folded pair takes focus instead of <body>.
+  // Move focus to the folded pair, or it drops to <body>.
   const foldedRef = useRef<HTMLButtonElement>(null)
   const wasPicking = useRef(picking)
   useEffect(() => {
     if (wasPicking.current && !picking && (!document.activeElement || document.activeElement === document.body)) foldedRef.current?.focus({ preventScroll: true })
     wasPicking.current = picking
   }, [picking])
-  // A press anywhere but the box and its list backs out to the idle card. A press, not blur:
-  // picking a row blurs the input first, and backing out then would drop the pick.
+  // A press outside backs out. Not blur: picking a row blurs first.
   useEffect(() => {
     if (!picking) return
     const onDown = (event: PointerEvent) => {
@@ -198,7 +183,7 @@ export default function FarePanel({
   const pickInline = (station: PickableStation) => {
     if (!armed) return
     handleSelect(station, armed)
-    // The other end still empty: carry straight on to it. Picking the other end's station swaps (handleSelect).
+    // Go on to the other end. Picking its station swaps them.
     const other: End = armed === 'origin' ? 'destination' : 'origin'
     const otherNow = other === 'origin' ? origin : destination
     const otherAfter = otherNow?.id === station.id ? (armed === 'origin' ? origin : destination) : otherNow
@@ -219,6 +204,9 @@ export default function FarePanel({
     return (board ? lookupLine(board.line)?.colorCode : undefined) ?? LINE_COLOR_FALLBACK
   }, [fare, selectedIndex, lookupLine])
   const paired = !!(origin && destination)
+
+  // Asking again won't find a route that isn't there.
+  const noRoute = error instanceof FetchError && error.status === 404
 
   return (
     <>
@@ -265,10 +253,19 @@ export default function FarePanel({
 
       {!picking && error
         ? (
-            <div className="mt-6 p-4 bg-amber-100 text-amber-950 rounded-xl font-semibold">
-              {error instanceof FetchError && error.status === 404
-                ? 'Rute tidak ditemukan untuk stasiun yang dipilih'
-                : 'Gagal memuat tarif, coba lagi nanti'}
+            <div className="mt-6 p-4 bg-amber-100 text-amber-950 rounded-xl font-semibold flex flex-col gap-3 items-start">
+              {noRoute ? 'Rute tidak ditemukan untuk stasiun yang dipilih' : 'Gagal memuat tarif'}
+              {noRoute
+                ? null
+                : (
+                    <button
+                      type="button"
+                      onClick={retry}
+                      className="bg-brand text-white font-bold px-4 py-2 rounded-lg cursor-pointer"
+                    >
+                      Coba Lagi
+                    </button>
+                  )}
             </div>
           )
         : null}
@@ -280,10 +277,15 @@ export default function FarePanel({
               selectedIndex={selectedIndex}
               onSelectIndex={onSelectIndex}
               openOnDetail={openOnDetail}
+              onLeaveNow={() => query.setCriteria({ ...query.criteria, ...LEAVE_NOW })}
             />
           )
         : null}
       {!picking && fare?.data ? footer : null}
+      {/* Let riders report a missing route too. */}
+      {!picking && !isLoading && (fare?.data || error)
+        ? <ReportIssueLink page={buildFarePath(origin?.id, destination?.id, query.criteria, fare?.data?.journeys[selectedIndex ?? 0]?.key)} className="mt-6 mx-4" />
+        : null}
 
       <StationPickerDialog
         open={pickerOpen && !inline}

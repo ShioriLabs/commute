@@ -7,19 +7,9 @@ import { searchTrips } from '../../routes/internal'
 import type { PlaceIndex } from '../../utils/places'
 import { percentile, samplePairs, stopsOf } from './benchShared'
 
-/*
- * Before/after for a change to how the SEARCH ranks journeys: what each pair's
- * journeys are, in order, and what a search costs, through the real request
- * path (`searchTrips`, observed headways on) on the committed network snapshot.
- *
- *   pnpm --filter api ab:search-order --save before.json
- *   pnpm --filter api ab:search-order --baseline before.json [--examples 20]
- *
- * Compare against a baseline saved from the build before the change. The
- * engine resolves `@commute/tsundere` from dist, so rebuild it between runs.
- * findRoute runs beside each search as the machine's control, so two runs can
- * be compared on time as well as on answers.
- */
+// Compare search results and cost before and after a ranking change. Run `pnpm --filter api
+// ab:search-order --save before.json`, rebuild tsundere, then `--baseline before.json [--examples
+// 20]`.
 
 const { values: args } = parseArgs({
   options: {
@@ -58,7 +48,7 @@ const describe = (legs: readonly RouteLeg[]) => legs
 const hasTj = (journey: string) => journey.includes('TJ:')
 
 interface Run {
-  /** `${moment}|${from}>${to}` -> journeys in engine order. */
+  /** `${moment}|${from}>${to}` to journeys, in engine order. */
   answers: Record<string, string[]>
   searchMs: number[]
   controlMs: number[]

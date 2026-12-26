@@ -9,19 +9,16 @@ import { runCheckpoint } from './checkpoint.ts'
 import { archiveKey, uploadedMarkerName } from './days.ts'
 import type { ArchiveMeta, ArchiveStore, RemoteObject } from './r2.ts'
 
-/*
- * Runs the real zcat/zstd binaries (the VPS has them; install.sh apt-installs
- * zstd) against a temp dir. R2 is an in-memory fake.
- */
+// Run the real zcat and zstd on a temp dir, with a fake R2.
 
-const NOW = Date.UTC(2026, 9, 2, 3) // 2026-10-02 10:00 WIB
+const NOW = Date.UTC(2026, 9, 2, 3) // 10:00 WIB
 
 let dataDir: string
 const log = vi.fn()
 
 function writeHour(day: string, hour: string, records: object[]) {
   const file = path.join(dataDir, `snap-${day}-${hour}.ndjson.gz`)
-  // One gzip member per line, exactly like the collector.
+  // One gzip member per line, like the collector.
   for (const r of records) fs.appendFileSync(file, zlib.gzipSync(JSON.stringify(r) + '\n'))
 }
 

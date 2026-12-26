@@ -1,15 +1,11 @@
 import type { DensityRange, StationDensity } from '@commute/schemas'
 
-/*
- * The badge is a forecast, so the copy says "biasanya" every time. The failure
- * we're avoiding is a rider trusting a green badge onto a packed platform: an
- * honestly labelled estimate survives being wrong, a fake live one doesn't.
- */
+/** A forecast, so always say "biasanya". */
 const WORDS = ['lengang', 'ramai', 'padat', 'sangat padat'] as const
 
 const word = (level: number) => WORDS[Math.min(Math.max(level, 0), WORDS.length - 1)]!
 
-/** The legend sheet's rows, one per level, named the same way the label names them. */
+/** The legend's rows. */
 export const DENSITY_LEGEND = [
   { level: 0, name: 'Lengang' },
   { level: 1, name: 'Ramai' },
@@ -17,26 +13,19 @@ export const DENSITY_LEGEND = [
   { level: 3, name: 'Sangat padat' }
 ] as const
 
-/*
- * An open range is spelled out rather than collapsed to its top end: the model
- * is unsure there, and "padat sampai sangat padat" says so in the rider's terms.
- */
+/** Spell out a range; the model is unsure there. */
 export function densityLabel(range: DensityRange | null): string | null {
   if (!range) return null
   if (range.min === range.max) return `Biasanya ${word(range.min)} jam segini`
   return `Biasanya ${word(range.min)} sampai ${word(range.max)} jam segini`
 }
 
-/** Clock hour on the device (the app already assumes WIB, like serviceDayOf). */
+/** The device's hour; assumes WIB. */
 export function densityHour(now: Date): number {
   return now.getHours()
 }
 
-/*
- * The range for right now. The page fetches ?day=serviceDayOf(now), so after
- * midnight it already holds the previous service day's board; only the clock
- * hour is read here.
- */
+/** The range for this hour. The board is already the service day's. */
 export function currentHourRange(density: StationDensity | undefined, now: Date): DensityRange | null {
   return density?.hours[densityHour(now)]?.level ?? null
 }

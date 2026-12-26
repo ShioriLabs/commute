@@ -1,11 +1,7 @@
-/*
- * Pure 24-hour curve maths for the density generator. A Curve is 24 hourly
- * weights, index 0 = 00:00–00:59 WIB. Every function returns a NEW normalised
- * curve (sum 1) and never mutates its input.
- */
+/** 24-hour curve maths, index 0 = 00:00–00:59 WIB. Every function returns a new curve summing to 1. */
 export type Curve = number[]
 
-/** Morning/afternoon split for "share of the day before 13:00", the cut-off KCI releases use. */
+/** The cut-off KCI releases use for the morning. */
 export const AM_SPLIT_HOUR = 13
 
 const total = (c: Curve) => c.reduce((a, b) => a + b, 0)
@@ -15,12 +11,7 @@ export function normalize(c: Curve): Curve {
   return t === 0 ? c.map(() => 0) : c.map(x => x / t)
 }
 
-/*
- * Scale everything before `beforeHour` so it carries `targetShare` of the day,
- * and everything after so the rest carries 1 − targetShare. Within each part
- * the shape is preserved: this corrects WEIGHT, not timing. (A 1h time shift
- * was tested against KCI's releases and rejected; see the spec.)
- */
+/** Rescale so the hours before `beforeHour` carry `targetShare`. Keep the shape on each side. */
 function setShareBefore(c: Curve, beforeHour: number, targetShare: number): Curve {
   const n = normalize(c)
   const head = total(n.slice(0, beforeHour))
@@ -37,13 +28,7 @@ export function withAmShare(c: Curve, amShare: number, splitHour = AM_SPLIT_HOUR
   return setShareBefore(c, splitHour, amShare)
 }
 
-/*
- * Move the part before `splitHour` earlier by `hoursEarlier` (fractional hours
- * interpolate linearly between neighbouring bins). Mass shifted before 00:00
- * is folded into hour 0, so nothing is lost. Negative values shift later.
- * Only the morning moves: far origins board earlier, but the evening peak is
- * set by when offices empty, which ride time doesn't change.
- */
+/** Move the part before `splitHour` earlier by `hoursEarlier`. Fold anything before 00:00 into hour 0. */
 export function shiftAm(c: Curve, hoursEarlier: number, splitHour = AM_SPLIT_HOUR): Curve {
   const n = normalize(c)
   const out = new Array(24).fill(0) as Curve

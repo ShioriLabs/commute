@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Commute Data API",
-    "description": "Data transit Jakarta dan Jabodetabek: stasiun, lin, pumpunan moda, jadwal, dan tarif dari Commuter Line (KCI), MRT Jakarta, LRT Jakarta, LRT Jabodebek, dan TransJakarta.\n\n### Bentuk response\nSemua response dibungkus object yang sama, baik berhasil maupun gagal. `status` mengikuti HTTP status code-nya. Kalau berhasil, yang terisi `data`. Kalau gagal, yang terisi `error`, lengkap dengan `code` yang bisa dibaca program.\n\n```json\n{ \"status\": 200, \"data\": { } }\n{ \"status\": 404, \"error\": { \"code\": \"NOT_FOUND\", \"message\": \"Not found\" } }\n```\n\n### Identifier\nStation ID bentuknya `{operatorCode}-{stationCode}`, misalnya `KCI-AC`. Kode stasiun cuma unik di dalam satu operator, jadi kebanyakan endpoint minta operator dan kodenya terpisah. Khusus buat cek tarif, pakai ID yang lengkap.\n\n### Autentikasi dan stabilitas\nSemua endpoint yang ada di sini tidak butuh autentikasi. Yang tidak didokumentasikan di sini bukan bagian dari API publik, terutama yang ada di bawah `/_internal`. Itu dibuat khusus buat commute.shiorilabs.id dan bisa berubah sewaktu-waktu tanpa pemberitahuan.\n\n### Lisensi\nDatanya pakai [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/): bebas dipakai dan diolah, asal sumbernya tetap dicantumkan dan hasil olahannya dibagi dengan lisensi yang sama. Kode aplikasinya sendiri MIT.\n\n### Baca versi web-nya\nVersi yang lebih enak dibaca ada di [data.commute.shiorilabs.id/docs](https://data.commute.shiorilabs.id/docs).",
+    "description": "Data transit Jakarta dan Jabodetabek: stasiun, lin, pumpunan moda, jadwal, dan tarif\n\n### Bentuk response\n`status` sama dengan HTTP status code. Kalau berhasil ada `data`, kalau gagal ada `error`\n\n```json\n{ \"status\": 200, \"data\": { } }\n{ \"status\": 404, \"error\": { \"code\": \"NOT_FOUND\", \"message\": \"Not found\" } }\n```\n\n### Identifier\nStation ID formatnya `{operatorCode}-{stationCode}`, misalnya `KCI-AC`. Cek tarif pakai ID lengkap, endpoint lain pakai operator dan kode stasiun terpisah\n\n### Autentikasi dan stabilitas\nTidak butuh autentikasi. Endpoint yang tidak ada di sini, termasuk `/_internal`, bukan API publik dan bisa berubah kapan saja\n\n### Lisensi\nDatanya pakai [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/): bebas dipakai dan diolah, asal sumbernya dicantumkan dan hasil olahannya pakai lisensi yang sama. Kode aplikasinya MIT\n\n### Versi web\n[data.commute.shiorilabs.id/docs](https://data.commute.shiorilabs.id/docs)",
     "version": "1.0.0",
     "contact": {
       "name": "Commute",
@@ -23,19 +23,19 @@
   "tags": [
     {
       "name": "Stasiun",
-      "description": "Stasiun, jadwalnya, dan transfer antar stasiun."
+      "description": "Stasiun, jadwal, dan transfer"
     },
     {
       "name": "Lin",
-      "description": "Struktur lin, termasuk percabangan dan loop."
+      "description": "Lin dan stasiun di dalamnya"
     },
     {
       "name": "Pumpunan Moda",
-      "description": "Kompleks interchange yang menggabungkan beberapa stasiun."
+      "description": "Beberapa stasiun yang dianggap satu tempat"
     },
     {
       "name": "Operator",
-      "description": "Operator transit dan lin yang mereka jalankan."
+      "description": "Operator transit dan linnya"
     },
     {
       "name": "Internal",
@@ -50,7 +50,7 @@
           "type": {
             "type": "string",
             "title": "Amenity type",
-            "description": "Fasilitas yang ada di stasiun. `TOILET`: Toilet · `TOILET_ACCESSIBLE`: Toilet Difabel · `PARKING`: Parkir · `BIKE_PARKING`: Parkir Sepeda · `WIFI`: WiFi · `CHARGING_STATION`: Charging Station · `PRAYING_ROOM`: Mushola · `ESCALATOR_UNPAID`: Eskalator (Area Umum) · `ESCALATOR_PAID`: Eskalator (Area Berbayar) · `ELEVATOR_UNPAID`: Lift (Area Umum) · `ELEVATOR_PAID`: Lift (Area Berbayar) · `LOCKERS`: Loker · `NURSING_ROOM`: Ruang Menyusui. Nilai yang dikenal saat ini: `TOILET`, `TOILET_ACCESSIBLE`, `PARKING`, `BIKE_PARKING`, `WIFI`, `CHARGING_STATION`, `PRAYING_ROOM`, `ESCALATOR_UNPAID`, `ESCALATOR_PAID`, `ELEVATOR_UNPAID`, `ELEVATOR_PAID`, `LOCKERS`, `NURSING_ROOM`. Bisa bertambah.",
+            "description": "Jenis fasilitas. `TOILET`: Toilet · `TOILET_ACCESSIBLE`: Toilet Difabel · `PARKING`: Parkir · `BIKE_PARKING`: Parkir Sepeda · `WIFI`: WiFi · `CHARGING_STATION`: Charging Station · `PRAYING_ROOM`: Mushola · `ESCALATOR_UNPAID`: Eskalator (Area Umum) · `ESCALATOR_PAID`: Eskalator (Area Berbayar) · `ELEVATOR_UNPAID`: Lift (Area Umum) · `ELEVATOR_PAID`: Lift (Area Berbayar) · `LOCKERS`: Loker · `NURSING_ROOM`: Ruang Menyusui Nilai yang dikenal saat ini: `TOILET`, `TOILET_ACCESSIBLE`, `PARKING`, `BIKE_PARKING`, `WIFI`, `CHARGING_STATION`, `PRAYING_ROOM`, `ESCALATOR_UNPAID`, `ESCALATOR_PAID`, `ELEVATOR_UNPAID`, `ELEVATOR_PAID`, `LOCKERS`, `NURSING_ROOM`. Bisa bertambah.",
             "examples": [
               "TOILET",
               "ELEVATOR_PAID"
@@ -64,35 +64,35 @@
           "type"
         ],
         "title": "Amenity",
-        "description": "Satu fasilitas yang ada di stasiun, kadang dengan keterangan lokasinya."
+        "description": "Satu fasilitas di stasiun, kadang dengan keterangan lokasinya"
       },
       "Station": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
-            "description": "Identifier yang stabil, formatnya `{operatorCode}-{stationCode}`. Pakai ini kalau mau cek tarif.",
+            "description": "ID yang stabil, formatnya `{operatorCode}-{stationCode}`. Dipakai buat cek tarif",
             "examples": [
               "KCI-SUDB"
             ]
           },
           "name": {
             "type": "string",
-            "description": "Nama yang ditampilkan ke penumpang.",
+            "description": "Nama yang ditampilkan ke penumpang",
             "examples": [
               "BNI City"
             ]
           },
           "officialName": {
             "type": "string",
-            "description": "Nama versi operatornya sendiri, yang sering beda jauh dari nama tampilannya. KCI, misalnya, masih menulis \"SUDIRMAN BARU\" buat stasiun yang kita tampilkan sebagai \"BNI City\". Berguna buat pencarian, karena banyak penumpang masih menyebut stasiunnya dengan nama ini.",
+            "description": "Nama versi operator, bisa beda dari nama tampilannya. BNI City, misalnya, masih \"SUDIRMAN BARU\" di KCI",
             "examples": [
               "SUDIRMAN BARU"
             ]
           },
           "code": {
             "type": "string",
-            "description": "Kode stasiun versi operatornya. Unik di dalam satu operator, tapi belum tentu unik antar operator.",
+            "description": "Kode stasiun versi operator, cuma unik di dalam satu operator",
             "examples": [
               "SUDB"
             ]
@@ -100,7 +100,7 @@
           "operator": {
             "type": "string",
             "title": "Operator code",
-            "description": "Operator transit. `KCI`: Commuter Line · `MRTJ`: MRT Jakarta · `LRTJ`: LRT Jakarta · `LRTJBDB`: LRT Jabodebek · `TJ`: TransJakarta · `APCGK`: Kalayang Bandara. `NUL` cuma placeholder internal dan tidak pernah muncul di response. Nilai yang dikenal saat ini: `KCI`, `MRTJ`, `LRTJ`, `LRTJBDB`, `TJ`, `APCGK`. Bisa bertambah.",
+            "description": "Kode operator. `KCI`: Commuter Line · `MRTJ`: MRT Jakarta · `LRTJ`: LRT Jakarta · `LRTJBDB`: LRT Jabodebek · `TJ`: TransJakarta · `APCGK`: Kalayang Bandara Nilai yang dikenal saat ini: `KCI`, `MRTJ`, `LRTJ`, `LRTJBDB`, `TJ`, `APCGK`. Bisa bertambah.",
             "examples": [
               "KCI",
               "MRTJ"
@@ -111,18 +111,18 @@
             "items": {
               "type": "string",
               "title": "Line key",
-              "description": "`OPERATOR:CODE`, dicocokkan ke kamus lin dari `/operators`.",
+              "description": "`OPERATOR:CODE`, cocokkan dengan daftar lin dari `/operators`",
               "examples": [
                 "KCI:C",
                 "MRTJ:M"
               ]
             },
-            "description": "Lin yang berhenti di stasiun ini, dalam bentuk key ke kamus lin dari `/operators`. Kosong kalau stasiunnya cuma dipakai buat routing."
+            "description": "Lin yang berhenti di sini. Kosong kalau stasiunnya cuma buat routing"
           },
           "regionCode": {
             "type": "string",
             "title": "Region code",
-            "description": "Wilayah, dinamai dari kode IATA bandara besar terdekat. `CGK`: Jabodetabek · `BDO`: Bandung Raya · `YIA`: Jogja-Solo. Nilai yang dikenal saat ini: `CGK`, `BDO`, `YIA`. Bisa bertambah.",
+            "description": "Wilayah, pakai kode IATA bandara terdekat. `CGK`: Jabodetabek · `BDO`: Bandung Raya · `YIA`: Jogja-Solo Nilai yang dikenal saat ini: `CGK`, `BDO`, `YIA`. Bisa bertambah.",
             "examples": [
               "CGK"
             ]
@@ -143,7 +143,7 @@
                 "type": "null"
               }
             ],
-            "description": "Lintang WGS84. Null kalau koordinatnya belum disurvei.",
+            "description": "Lintang WGS84. Null kalau belum disurvei",
             "examples": [
               -6.2015
             ]
@@ -164,12 +164,12 @@
           },
           "score": {
             "type": "number",
-            "description": "Seberapa ramai stasiunnya (0-100), dipakai buat mengurutkan hasil pencarian. Makin tinggi makin ramai. Buat stasiun yang datanya dirilis operator, angkanya dihitung dari jumlah penumpang beneran (gate in-out plus penumpang transit). Sisanya perkiraan dari frekuensi kereta dan bentuk jaringan, bukan hasil pengukuran. TransJakarta belum dihitung, jadi masih 0.",
+            "description": "Seberapa ramai stasiunnya, 0 sampai 100. Dari jumlah penumpang kalau operatornya merilis, sisanya perkiraan. TransJakarta masih 0",
             "format": "double"
           },
           "searchable": {
             "type": "boolean",
-            "description": "False kalau stasiunnya cuma dipakai buat routing dan sengaja disembunyikan dari pencarian. Di response daftar selalu true, karena yang seperti itu sudah difilter duluan."
+            "description": "False kalau stasiunnya cuma buat routing. Selalu true di endpoint daftar"
           }
         },
         "required": [
@@ -187,14 +187,14 @@
           "searchable"
         ],
         "title": "Station",
-        "description": "Satu stasiun lengkap dengan fasilitas, koordinat, dan lin yang berhenti di sana."
+        "description": "Stasiun dengan fasilitas, koordinat, dan linnya"
       },
       "Error": {
         "type": "object",
         "properties": {
           "code": {
             "type": "string",
-            "description": "Kode error yang bisa dibaca mesin, misalnya `SAME_STATION`, `NOT_FOUND`.",
+            "description": "Kode error buat dibaca program",
             "examples": [
               "NOT_FOUND"
             ]
@@ -211,7 +211,7 @@
           "message"
         ],
         "title": "Error",
-        "description": "Isi `error` waktu request-nya gagal."
+        "description": "Isi `error` kalau request gagal"
       },
       "Schedule": {
         "type": "object",
@@ -225,21 +225,21 @@
                 "type": "null"
               }
             ],
-            "description": "Nomor perjalanan versi operatornya. Null kalau operatornya tidak menerbitkan nomor.",
+            "description": "Nomor perjalanan dari operator. Null kalau tidak ada",
             "examples": [
               "5198B"
             ]
           },
           "estimatedDeparture": {
             "type": "string",
-            "description": "Waktu lokal, `HH:MM:SS`.",
+            "description": "Jam berangkat, `HH:MM:SS` waktu Jakarta",
             "examples": [
               "00:05:30"
             ]
           },
           "boundFor": {
             "type": "string",
-            "description": "Stasiun akhir yang dituju perjalanan ini.",
+            "description": "Stasiun tujuan akhir",
             "examples": [
               "Cikarang"
             ]
@@ -255,7 +255,7 @@
           "lineCode"
         ],
         "title": "Schedule",
-        "description": "Satu keberangkatan: kapan berangkat, menuju ke mana, dan dari peron berapa."
+        "description": "Satu keberangkatan"
       },
       "GroupedTimetable": {
         "type": "object",
@@ -263,7 +263,7 @@
           "line": {
             "type": "string",
             "title": "Line key",
-            "description": "Lin yang punya keberangkatan ini.",
+            "description": "Lin yang berangkat",
             "examples": [
               "KCI:C",
               "MRTJ:M"
@@ -276,14 +276,14 @@
               "properties": {
                 "key": {
                   "type": "string",
-                  "description": "Key yang stabil buat kelompok arah ini."
+                  "description": "Key yang stabil buat arah ini"
                 },
                 "label": {
                   "type": "array",
                   "items": {
                     "type": "string"
                   },
-                  "description": "Label arahnya, berisi nama stasiun. Gabungkan pakai \" / \" kalau mau ditampilkan."
+                  "description": "Label arah berupa nama stasiun, gabungkan pakai \" / \""
                 },
                 "platformCode": {
                   "anyOf": [
@@ -294,7 +294,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Info peron yang sudah kita kurasi. Null kalau peronnya belum diketahui."
+                  "description": "Peron. Null kalau belum diketahui"
                 },
                 "destinations": {
                   "type": "array",
@@ -303,7 +303,7 @@
                     "properties": {
                       "boundFor": {
                         "type": "string",
-                        "description": "Stasiun akhir yang dituju."
+                        "description": "Stasiun tujuan akhir"
                       },
                       "via": {
                         "anyOf": [
@@ -314,14 +314,14 @@
                             "type": "null"
                           }
                         ],
-                        "description": "Terisi kalau ada dua perjalanan ke stasiun akhir yang sama tapi lewat jalur berbeda."
+                        "description": "Pembeda kalau tujuannya sama tapi lewat jalur lain"
                       },
                       "schedules": {
                         "type": "array",
                         "items": {
                           "$ref": "#/components/schemas/Schedule"
                         },
-                        "description": "Keberangkatan menuju stasiun akhir itu, urut dari yang paling awal."
+                        "description": "Keberangkatan ke tujuan ini, urut dari yang paling awal"
                       }
                     },
                     "required": [
@@ -330,7 +330,7 @@
                       "schedules"
                     ]
                   },
-                  "description": "Satu entri per stasiun akhir di arah ini."
+                  "description": "Satu entri per tujuan akhir"
                 }
               },
               "required": [
@@ -341,7 +341,7 @@
               ],
               "title": "TimetableDirectionGroup"
             },
-            "description": "Satu entri per arah keberangkatan."
+            "description": "Satu entri per arah"
           }
         },
         "required": [
@@ -349,25 +349,25 @@
           "timetable"
         ],
         "title": "GroupedTimetable",
-        "description": "Jadwal satu lin, dikelompokkan tiga tingkat: per arah, lalu per stasiun tujuan, lalu daftar keberangkatannya. Ini bentuk yang dipakai papan keberangkatan."
+        "description": "Jadwal satu lin, dikelompokkan per arah lalu per tujuan"
       },
       "ExitSign": {
         "type": "object",
         "properties": {
           "text": {
             "type": "string",
-            "description": "Tulisan di papan, persis seperti yang tercetak.",
+            "description": "Tulisan persis seperti di papan",
             "examples": [
               "Jl. Kendal"
             ]
           },
           "kind": {
             "type": "string",
-            "description": "Hanya kalau papan memberi ikon: `RAIL` = stasiun kereta, `BUS` = halte bus. Nilai yang dikenal saat ini: `RAIL`, `BUS`. Bisa bertambah."
+            "description": "Ikon di papan, kalau ada: `RAIL` stasiun kereta, `BUS` halte bus Nilai yang dikenal saat ini: `RAIL`, `BUS`. Bisa bertambah."
           },
           "stationId": {
             "type": "string",
-            "description": "ID internal stasiun atau halte yang dimaksud tulisan ini, kalau ada, misalnya `MRTJ-DKA`. Tidak diisi buat jalan atau gedung.",
+            "description": "Station ID yang dimaksud, kalau ada. Tidak diisi buat jalan atau gedung",
             "examples": [
               "MRTJ-DKA"
             ]
@@ -377,7 +377,7 @@
           "text"
         ],
         "title": "ExitSign",
-        "description": "Satu baris di papan petunjuk pintu keluar."
+        "description": "Satu baris di papan petunjuk pintu keluar"
       },
       "ExitRef": {
         "type": "object",
@@ -390,7 +390,7 @@
           },
           "ref": {
             "type": "string",
-            "description": "Nama pintu persis seperti tulisan di papan petunjuk, misalnya `B` atau `Utara`.",
+            "description": "Nama pintu persis seperti di papan",
             "examples": [
               "B"
             ]
@@ -404,7 +404,7 @@
                 "type": "null"
               }
             ],
-            "description": "Jalan atau penanda tempat pintu ini membuka. Null kalau belum dicatat."
+            "description": "Jalan atau penanda di depan pintu. Null kalau belum dicatat"
           },
           "signs": {
             "anyOf": [
@@ -418,7 +418,7 @@
                 "type": "null"
               }
             ],
-            "description": "Isi papan petunjuk pintu ini, urut seperti yang tercetak. Null kalau papannya belum disalin."
+            "description": "Isi papan petunjuk, urut seperti aslinya. Null kalau belum dicatat"
           }
         },
         "required": [
@@ -428,35 +428,35 @@
           "signs"
         ],
         "title": "ExitRef",
-        "description": "Rujukan singkat ke satu pintu keluar stasiun."
+        "description": "Pintu keluar versi ringkas, tanpa koordinat"
       },
       "StationRef": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
-            "description": "Identifier yang stabil, formatnya `{operatorCode}-{stationCode}`. Pakai ini kalau mau cek tarif.",
+            "description": "ID yang stabil, formatnya `{operatorCode}-{stationCode}`. Dipakai buat cek tarif",
             "examples": [
               "KCI-SUDB"
             ]
           },
           "name": {
             "type": "string",
-            "description": "Nama yang ditampilkan ke penumpang.",
+            "description": "Nama yang ditampilkan ke penumpang",
             "examples": [
               "BNI City"
             ]
           },
           "officialName": {
             "type": "string",
-            "description": "Nama versi operatornya sendiri, yang sering beda jauh dari nama tampilannya. KCI, misalnya, masih menulis \"SUDIRMAN BARU\" buat stasiun yang kita tampilkan sebagai \"BNI City\". Berguna buat pencarian, karena banyak penumpang masih menyebut stasiunnya dengan nama ini.",
+            "description": "Nama versi operator, bisa beda dari nama tampilannya. BNI City, misalnya, masih \"SUDIRMAN BARU\" di KCI",
             "examples": [
               "SUDIRMAN BARU"
             ]
           },
           "code": {
             "type": "string",
-            "description": "Kode stasiun versi operatornya. Unik di dalam satu operator, tapi belum tentu unik antar operator.",
+            "description": "Kode stasiun versi operator, cuma unik di dalam satu operator",
             "examples": [
               "SUDB"
             ]
@@ -464,7 +464,7 @@
           "operator": {
             "type": "string",
             "title": "Operator code",
-            "description": "Operator transit. `KCI`: Commuter Line · `MRTJ`: MRT Jakarta · `LRTJ`: LRT Jakarta · `LRTJBDB`: LRT Jabodebek · `TJ`: TransJakarta · `APCGK`: Kalayang Bandara. `NUL` cuma placeholder internal dan tidak pernah muncul di response. Nilai yang dikenal saat ini: `KCI`, `MRTJ`, `LRTJ`, `LRTJBDB`, `TJ`, `APCGK`. Bisa bertambah.",
+            "description": "Kode operator. `KCI`: Commuter Line · `MRTJ`: MRT Jakarta · `LRTJ`: LRT Jakarta · `LRTJBDB`: LRT Jabodebek · `TJ`: TransJakarta · `APCGK`: Kalayang Bandara Nilai yang dikenal saat ini: `KCI`, `MRTJ`, `LRTJ`, `LRTJBDB`, `TJ`, `APCGK`. Bisa bertambah.",
             "examples": [
               "KCI",
               "MRTJ"
@@ -475,13 +475,13 @@
             "items": {
               "type": "string",
               "title": "Line key",
-              "description": "`OPERATOR:CODE`, dicocokkan ke kamus lin dari `/operators`.",
+              "description": "`OPERATOR:CODE`, cocokkan dengan daftar lin dari `/operators`",
               "examples": [
                 "KCI:C",
                 "MRTJ:M"
               ]
             },
-            "description": "Lin yang berhenti di stasiun ini, dalam bentuk key ke kamus lin dari `/operators`. Kosong kalau stasiunnya cuma dipakai buat routing."
+            "description": "Lin yang berhenti di sini. Kosong kalau stasiunnya cuma buat routing"
           }
         },
         "required": [
@@ -493,7 +493,7 @@
           "lines"
         ],
         "title": "StationRef",
-        "description": "Rujukan ringkas ke sebuah stasiun. Dipakai di tempat yang cuma butuh nama dan kodenya, tanpa detail lengkap."
+        "description": "Stasiun versi ringkas, tanpa fasilitas dan koordinat"
       },
       "InternalTransfer": {
         "type": "object",
@@ -503,7 +503,7 @@
           },
           "distanceM": {
             "type": "number",
-            "description": "Jarak jalan kaki dalam meter.",
+            "description": "Jarak jalan kaki dalam meter",
             "examples": [
               90
             ],
@@ -518,7 +518,7 @@
                 "type": "null"
               }
             ],
-            "description": "Petunjuk tambahan buat jalan kakinya. Null kalau tidak ada yang perlu dijelaskan."
+            "description": "Petunjuk jalan kaki. Null kalau tidak ada"
           },
           "fromExit": {
             "$ref": "#/components/schemas/ExitRef"
@@ -544,7 +544,7 @@
           "toStation"
         ],
         "title": "InternalTransfer",
-        "description": "Sambungan ke stasiun lain yang ada di API ini. `toStation` berisi referensi stasiun lengkap."
+        "description": "Transfer ke stasiun yang ada di API ini"
       },
       "ExternalTransfer": {
         "type": "object",
@@ -554,7 +554,7 @@
           },
           "distanceM": {
             "type": "number",
-            "description": "Jarak jalan kaki dalam meter.",
+            "description": "Jarak jalan kaki dalam meter",
             "examples": [
               90
             ],
@@ -569,7 +569,7 @@
                 "type": "null"
               }
             ],
-            "description": "Petunjuk tambahan buat jalan kakinya. Null kalau tidak ada yang perlu dijelaskan."
+            "description": "Petunjuk jalan kaki. Null kalau tidak ada"
           },
           "fromExit": {
             "$ref": "#/components/schemas/ExitRef"
@@ -588,7 +588,7 @@
               },
               "operatorName": {
                 "type": "string",
-                "description": "Nama operatornya dalam teks biasa, karena layanan di luar API ini tidak punya kode operator."
+                "description": "Nama operator, karena layanannya tidak punya kode di API ini"
               }
             },
             "required": [
@@ -605,7 +605,7 @@
           "toStation"
         ],
         "title": "ExternalTransfer",
-        "description": "Sambungan ke layanan yang belum ada di API ini. Tidak ada station id atau lin, cuma nama."
+        "description": "Transfer ke layanan di luar API ini, cuma ada namanya"
       },
       "Transfer": {
         "oneOf": [
@@ -617,7 +617,7 @@
           }
         ],
         "title": "Transfer",
-        "description": "Dibedakan lewat `dataType`. Kebanyakan INTERNAL, tapi EXTERNAL juga ada, jadi tangani dua-duanya.",
+        "description": "Satu transfer, dibedakan lewat `dataType`",
         "discriminator": {
           "propertyName": "dataType",
           "mapping": {
@@ -637,7 +637,7 @@
           },
           "ref": {
             "type": "string",
-            "description": "Nama pintu persis seperti tulisan di papan petunjuk, misalnya `B` atau `Utara`.",
+            "description": "Nama pintu persis seperti di papan",
             "examples": [
               "B"
             ]
@@ -651,7 +651,7 @@
                 "type": "null"
               }
             ],
-            "description": "Jalan atau penanda tempat pintu ini membuka. Null kalau belum dicatat."
+            "description": "Jalan atau penanda di depan pintu. Null kalau belum dicatat"
           },
           "signs": {
             "anyOf": [
@@ -665,7 +665,7 @@
                 "type": "null"
               }
             ],
-            "description": "Isi papan petunjuk pintu ini, urut seperti yang tercetak. Null kalau papannya belum disalin."
+            "description": "Isi papan petunjuk, urut seperti aslinya. Null kalau belum dicatat"
           },
           "latitude": {
             "anyOf": [
@@ -677,7 +677,7 @@
                 "type": "null"
               }
             ],
-            "description": "Koordinat pintu itu sendiri, bukan koordinat stasiun. Null kalau belum diukur."
+            "description": "Koordinat pintunya, bukan stasiunnya. Null kalau belum diukur"
           },
           "longitude": {
             "anyOf": [
@@ -692,7 +692,7 @@
           },
           "source": {
             "type": "string",
-            "description": "Asal datanya. `FIELD` = dicek langsung di lokasi, `OPERATOR` = dari peta resmi operator, `OSM` = dari OpenStreetMap (ODbL, wajib atribusi). Nilai yang dikenal saat ini: `FIELD`, `OPERATOR`, `OSM`. Bisa bertambah."
+            "description": "Sumber data: `FIELD` dicek di lokasi, `OPERATOR` peta resmi operator, `OSM` OpenStreetMap (ODbL, wajib atribusi) Nilai yang dikenal saat ini: `FIELD`, `OPERATOR`, `OSM`. Bisa bertambah."
           }
         },
         "required": [
@@ -705,14 +705,14 @@
           "source"
         ],
         "title": "StationExit",
-        "description": "Satu pintu keluar atau gerbang stasiun."
+        "description": "Satu pintu keluar stasiun"
       },
       "HeadwayRow": {
         "type": "object",
         "properties": {
           "line": {
             "type": "string",
-            "description": "Kunci lin, format `OPERATOR:KODE` — sama seperti yang ada di `lines` punya stasiun."
+            "description": "Line key, formatnya `OPERATOR:CODE`"
           },
           "headwayS": {
             "anyOf": [
@@ -724,14 +724,14 @@
                 "type": "null"
               }
             ],
-            "description": "Rata-rata jarak antar kendaraan dalam detik. `null` kalau linnya cuma jalan pas akhir pekan."
+            "description": "Rata-rata jarak antar kendaraan dalam detik. Null kalau lin tidak jalan di hari yang diminta"
           },
           "source": {
             "type": "string",
-            "description": "`STOP` kalau angkanya diukur di halte/stasiun ini sendiri, `LINE` kalau ambil rata-rata se-lin. Nilai yang dikenal saat ini: `STOP`, `LINE`. Bisa bertambah."
+            "description": "`STOP` angka di stasiun ini, `LINE` rata-rata satu lin Nilai yang dikenal saat ini: `STOP`, `LINE`. Bisa bertambah."
           },
           "weekendOnly": {
-            "description": "DEPRECATED, pakai `days`. Ada dan bernilai `true` kalau linnya nggak jalan di hari kerja.",
+            "description": "DEPRECATED, pakai `days`. Selalu `true` kalau ada: lin tidak jalan di hari kerja",
             "type": "boolean"
           },
           "days": {
@@ -740,11 +740,11 @@
               "type": "string",
               "description": "Nilai yang dikenal saat ini: `WD`, `SAT`, `SUN`. Bisa bertambah."
             },
-            "description": "Hari-hari linnya jalan, urut. `WD` = Senin-Jumat, `SAT` = Sabtu, `SUN` = Minggu. Cuma ada kalau linnya nggak jalan setiap hari — kalau field-nya nggak ada, berarti tiap hari."
+            "description": "Hari lin ini jalan: `WD` Senin-Jumat, `SAT` Sabtu, `SUN` Minggu. Tidak ada kalau jalan tiap hari"
           },
           "boundFor": {
             "type": "string",
-            "description": "Nama halte tujuan akhir buat arah ini, kayak yang ada di papan halte (\"arah Galunggung\"). Cuma ada kalau dua arahnya beda frekuensi — kalau nggak ada, angkanya berlaku buat dua-duanya."
+            "description": "Tujuan akhir arah ini. Cuma ada kalau frekuensi dua arahnya beda"
           },
           "scheduledS": {
             "anyOf": [
@@ -756,11 +756,11 @@
                 "type": "null"
               }
             ],
-            "description": "Angka jadwal (GTFS) buat hari ini, sebelum disesuaikan dengan jam. Cuma ada kalau `basis` ada. `null` kalau linnya nggak jalan di hari itu."
+            "description": "`headwayS` menurut jadwal GTFS, sebelum disesuaikan per jam. Cuma ada bersama `basis`"
           },
           "basis": {
             "type": "string",
-            "description": "Dari mana `headwayS` berasal, cuma ada buat TransJakarta. `OBSERVED` = diukur dari posisi bus di jam itu. `INTERPOLATED` = diperkirakan dari jam-jam terdekat yang terukur, karena jam itu sendiri belum terukur. `SCALED` = angka jadwal yang disesuaikan dengan pola jam itu, kalau jam-jam di sekitarnya pun belum terukur. Kalau field-nya nggak ada, `headwayS` adalah angka jadwal apa adanya. Nilai yang dikenal saat ini: `OBSERVED`, `INTERPOLATED`, `SCALED`. Bisa bertambah."
+            "description": "Asal `headwayS`, cuma buat TransJakarta: `OBSERVED` diukur dari posisi bus di jam itu, `INTERPOLATED` diperkirakan dari jam terdekat, `SCALED` angka jadwal yang disesuaikan per jam. Tidak ada kalau angkanya langsung dari jadwal Nilai yang dikenal saat ini: `OBSERVED`, `INTERPOLATED`, `SCALED`. Bisa bertambah."
           },
           "serviceHours": {
             "anyOf": [
@@ -769,14 +769,14 @@
                 "properties": {
                   "start": {
                     "type": "string",
-                    "description": "Jam mulai operasional, `HH:MM` waktu Jakarta.",
+                    "description": "Jam mulai, `HH:MM` waktu Jakarta",
                     "examples": [
                       "05:00"
                     ]
                   },
                   "end": {
                     "type": "string",
-                    "description": "Jam selesai operasional, `HH:MM` waktu Jakarta. Bisa lebih kecil dari `start` kalau lewat tengah malam.",
+                    "description": "Jam selesai, `HH:MM` waktu Jakarta. Bisa lebih kecil dari `start` kalau lewat tengah malam",
                     "examples": [
                       "22:00"
                     ]
@@ -791,7 +791,7 @@
                 "type": "object",
                 "properties": {
                   "allDay": {
-                    "description": "Linnya jalan 24 jam.",
+                    "description": "Lin jalan 24 jam",
                     "type": "boolean"
                   }
                 },
@@ -800,7 +800,7 @@
                 ]
               }
             ],
-            "description": "Jam operasional lin ini di hari yang diminta, se-lin, bukan jam lewat di halte ini. Sekarang cuma ada buat TransJakarta, dan cuma kalau datanya ada — kalau nggak ada, berarti nggak diketahui, bukan 24 jam."
+            "description": "Jam operasional lin di hari yang diminta, cuma buat TransJakarta. Kalau tidak ada berarti tidak diketahui, bukan 24 jam"
           }
         },
         "required": [
@@ -809,7 +809,7 @@
           "source"
         ],
         "title": "HeadwayRow",
-        "description": "Seberapa sering kendaraan lewat, bukan jadwal. Nggak bisa dipakai buat tahu kapan yang berikutnya datang."
+        "description": "Seberapa sering kendaraan lewat. Bukan jadwal, jadi tidak bisa dipakai buat tahu keberangkatan berikutnya"
       },
       "DensityRange": {
         "type": "object",
@@ -818,13 +818,13 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 3,
-            "description": "Ujung bawah perkiraan: 0 lengang, 1 ramai, 2 padat, 3 sangat padat."
+            "description": "Batas bawah: 0 lengang, 1 ramai, 2 padat, 3 sangat padat"
           },
           "max": {
             "type": "integer",
             "minimum": 0,
             "maximum": 3,
-            "description": "Ujung atas perkiraan, skala yang sama. Selalu `>= min`."
+            "description": "Batas atas, skalanya sama"
           }
         },
         "required": [
@@ -832,14 +832,14 @@
           "max"
         ],
         "title": "DensityRange",
-        "description": "Rentang perkiraan kepadatan. Modelnya nggak yakin persis, jadi kasih rentang: `{ min: 2, max: 3 }` artinya biasanya padat sampai sangat padat. Kalau `min` sama dengan `max`, modelnya cukup yakin."
+        "description": "Rentang perkiraan kepadatan. Makin sempit, makin yakin"
       },
       "DensityHour": {
         "type": "object",
         "properties": {
           "hour": {
             "type": "number",
-            "description": "Jam, 0-23 waktu Jakarta.",
+            "description": "Jam 0 sampai 23, waktu Jakarta",
             "format": "double"
           },
           "level": {
@@ -851,7 +851,7 @@
                 "type": "null"
               }
             ],
-            "description": "Perkiraan kepadatan biasanya di jam ini. `null` kalau lagi nggak ada layanan atau keretanya jarang banget, jadi nggak bisa diperkirakan. `null` BUKAN berarti lengang."
+            "description": "Null kalau tidak bisa diperkirakan, misalnya di luar jam layanan. Bukan berarti lengang"
           }
         },
         "required": [
@@ -859,21 +859,21 @@
           "level"
         ],
         "title": "DensityHour",
-        "description": "Perkiraan kepadatan satu jam."
+        "description": "Perkiraan kepadatan di satu jam"
       },
       "StationDensity": {
         "type": "object",
         "properties": {
           "day": {
             "type": "string",
-            "description": "Hari yang dipakai: `WD` (Senin-Jumat), `SAT`, atau `SUN`. Nilai yang dikenal saat ini: `WD`, `SAT`, `SUN`. Bisa bertambah."
+            "description": "Hari yang dipakai: `WD` Senin-Jumat, `SAT` Sabtu, `SUN` Minggu Nilai yang dikenal saat ini: `WD`, `SAT`, `SUN`. Bisa bertambah."
           },
           "hours": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/DensityHour"
             },
-            "description": "24 jam, urut dari 0. Ini perkiraan dari jadwal dan data penumpang, BUKAN kondisi live."
+            "description": "24 jam, urut dari jam 0"
           }
         },
         "required": [
@@ -881,7 +881,7 @@
           "hours"
         ],
         "title": "StationDensity",
-        "description": "Perkiraan seberapa padat stasiun ini biasanya, per jam."
+        "description": "Perkiraan kepadatan stasiun per jam. Bukan kondisi live"
       },
       "Hub": {
         "type": "object",
@@ -894,7 +894,7 @@
           },
           "slug": {
             "type": "string",
-            "description": "Kunci buat URL-nya. Bisa berubah sewaktu-waktu, jadi pakai `id` kalau butuh yang stabil.",
+            "description": "Slug buat URL. Bisa berubah, pakai `id` kalau butuh yang stabil",
             "examples": [
               "dukuh-atas"
             ]
@@ -907,7 +907,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "`hub`: beberapa stasiun yang namanya berbeda tapi ada di satu kompleks, jadi pengelompokannya membawa informasi. `integrated`: buat penumpang ini satu tempat yang sama, terpisahnya cuma di data antar operator. `directional`: satu halte yang dipisah per arah perjalanan (misalnya Kali Grogol Arah Utara dan Arah Selatan), pindah sisi harus tap keluar dulu. Yang `directional` tidak muncul di daftar `/hubs`, tapi bisa diambil lewat slug-nya. Nilai yang dikenal saat ini: `hub`, `integrated`, `directional`. Bisa bertambah.",
+            "description": "`hub` beberapa stasiun dalam satu kompleks, `integrated` satu tempat yang datanya terpisah per operator, `directional` satu halte yang dipisah per arah. `directional` tidak muncul di `/hubs`, tapi bisa diambil lewat slug Nilai yang dikenal saat ini: `hub`, `integrated`, `directional`. Bisa bertambah.",
             "examples": [
               "hub"
             ]
@@ -921,27 +921,27 @@
                 "type": "null"
               }
             ],
-            "description": "Foto kompleksnya, buat social card dan header halaman."
+            "description": "Foto kompleksnya"
           },
           "lines": {
             "type": "array",
             "items": {
               "type": "string",
               "title": "Line key",
-              "description": "`OPERATOR:CODE`, dicocokkan ke kamus lin dari `/operators`.",
+              "description": "`OPERATOR:CODE`, cocokkan dengan daftar lin dari `/operators`",
               "examples": [
                 "KCI:C",
                 "MRTJ:M"
               ]
             },
-            "description": "Semua lin yang bisa dinaiki dari sini, sudah digabung dari seluruh stasiun anggotanya."
+            "description": "Semua lin yang bisa dinaiki dari sini"
           },
           "members": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/StationRef"
             },
-            "description": "Stasiun-stasiun yang ada di dalamnya, urut sesuai tampilan."
+            "description": "Stasiun di dalamnya"
           }
         },
         "required": [
@@ -954,7 +954,7 @@
           "members"
         ],
         "title": "Hub",
-        "description": "Beberapa stasiun yang dianggap satu tempat karena saling terhubung. Pumpunan moda sendiri tidak punya koordinat, yang punya stasiun-stasiun di dalamnya."
+        "description": "Beberapa stasiun yang saling terhubung dan dianggap satu tempat"
       },
       "Operator": {
         "type": "object",
@@ -962,7 +962,7 @@
           "code": {
             "type": "string",
             "title": "Operator code",
-            "description": "Operator transit. `KCI`: Commuter Line · `MRTJ`: MRT Jakarta · `LRTJ`: LRT Jakarta · `LRTJBDB`: LRT Jabodebek · `TJ`: TransJakarta · `APCGK`: Kalayang Bandara. `NUL` cuma placeholder internal dan tidak pernah muncul di response. Nilai yang dikenal saat ini: `KCI`, `MRTJ`, `LRTJ`, `LRTJBDB`, `TJ`, `APCGK`. Bisa bertambah.",
+            "description": "Kode operator. `KCI`: Commuter Line · `MRTJ`: MRT Jakarta · `LRTJ`: LRT Jakarta · `LRTJBDB`: LRT Jabodebek · `TJ`: TransJakarta · `APCGK`: Kalayang Bandara Nilai yang dikenal saat ini: `KCI`, `MRTJ`, `LRTJ`, `LRTJBDB`, `TJ`, `APCGK`. Bisa bertambah.",
             "examples": [
               "KCI",
               "MRTJ"
@@ -980,12 +980,12 @@
           "name"
         ],
         "title": "Operator",
-        "description": "Operator transit yang menjalankan lin dan stasiun."
+        "description": "Operator transit"
       },
       "TransitMode": {
         "type": "string",
         "title": "TransitMode",
-        "description": "Moda transportasinya, mengikuti `route_type` di GTFS: `RAIL` (2), `SUBWAY` (1), `TRAM` (0), `BUS` (3), `MONORAIL` (12). Nilai yang dikenal saat ini: `RAIL`, `SUBWAY`, `TRAM`, `BUS`, `MONORAIL`. Bisa bertambah.",
+        "description": "Moda transportasi, mengikuti `route_type` GTFS: `RAIL` (2), `SUBWAY` (1), `TRAM` (0), `BUS` (3), `MONORAIL` (12) Nilai yang dikenal saat ini: `RAIL`, `SUBWAY`, `TRAM`, `BUS`, `MONORAIL`. Bisa bertambah.",
         "examples": [
           "RAIL"
         ]
@@ -1007,7 +1007,7 @@
           },
           "colorCode": {
             "type": "string",
-            "description": "Warna hex buat roundel dan branding lin ini.",
+            "description": "Warna lin dalam hex",
             "examples": [
               "#25B8EB"
             ]
@@ -1017,7 +1017,7 @@
           },
           "searchable": {
             "type": "boolean",
-            "description": "False kalau lin ini cuma dipakai buat routing dan sengaja disembunyikan dari pencarian dan sitemap. Lin seperti ini tetap ada di kamus lin, karena stasiun masih merujuk ke sana, tapi halaman detailnya belum tersedia."
+            "description": "False kalau lin ini cuma buat routing. Tidak muncul di pencarian dan belum punya halaman detail"
           }
         },
         "required": [
@@ -1026,7 +1026,7 @@
           "colorCode"
         ],
         "title": "Line",
-        "description": "Satu lin, dengan kode dan warna yang dipakai di roundel-nya."
+        "description": "Satu lin dengan kode dan warnanya"
       },
       "LineStation": {
         "type": "object",
@@ -1042,44 +1042,44 @@
           },
           "name": {
             "type": "string",
-            "description": "Nama tampilan."
+            "description": "Nama yang ditampilkan ke penumpang"
           },
           "stationNumber": {
             "type": "string",
-            "description": "Label posisi di sepanjang lin, misalnya `C13`.",
+            "description": "Nomor stasiun di lin ini",
             "examples": [
               "C12"
             ]
           },
           "isInterchange": {
             "type": "boolean",
-            "description": "True kalau stasiun ini titik pindah ke lin lain."
+            "description": "True kalau bisa pindah ke lin lain"
           },
           "otherLines": {
             "type": "array",
             "items": {
               "type": "string",
               "title": "Line key",
-              "description": "`OPERATOR:CODE`, dicocokkan ke kamus lin dari `/operators`.",
+              "description": "`OPERATOR:CODE`, cocokkan dengan daftar lin dari `/operators`",
               "examples": [
                 "KCI:C",
                 "MRTJ:M"
               ]
             },
-            "description": "Lin lain dari operator yang SAMA yang berhenti di sini, berupa line key. Lin yang sedang dibuka tidak termasuk."
+            "description": "Lin lain dari operator yang sama"
           },
           "transferLines": {
             "type": "array",
             "items": {
               "type": "string",
               "title": "Line key",
-              "description": "`OPERATOR:CODE`, dicocokkan ke kamus lin dari `/operators`.",
+              "description": "`OPERATOR:CODE`, cocokkan dengan daftar lin dari `/operators`",
               "examples": [
                 "KCI:C",
                 "MRTJ:M"
               ]
             },
-            "description": "Lin operator LAIN yang bisa dicapai lewat transfer dari stasiun ini, berupa line key. Detail jalannya ada di transfer stasiunnya."
+            "description": "Lin operator lain yang bisa dicapai lewat transfer"
           }
         },
         "required": [
@@ -1092,14 +1092,14 @@
           "transferLines"
         ],
         "title": "LineStation",
-        "description": "Satu stasiun di sepanjang lin, urut dari stasiun awal."
+        "description": "Satu stasiun di sepanjang lin"
       },
       "LineSegment": {
         "type": "object",
         "properties": {
           "kind": {
             "type": "string",
-            "description": "`TRUNK`: jalur utama. `CONTINUATION`: cabang yang meneruskan jalur utama dan terbaca sebagai mainline. `RAMP`: cabang samping yang memisah. `LOOP`: cabang yang menyatu kembali ke jalur utama. Nilai yang dikenal saat ini: `TRUNK`, `CONTINUATION`, `RAMP`, `LOOP`. Bisa bertambah.",
+            "description": "`TRUNK` jalur utama, `CONTINUATION` terusan jalur utama, `RAMP` cabang samping, `LOOP` cabang yang menyatu lagi ke jalur utama Nilai yang dikenal saat ini: `TRUNK`, `CONTINUATION`, `RAMP`, `LOOP`. Bisa bertambah.",
             "examples": [
               "TRUNK"
             ]
@@ -1113,7 +1113,7 @@
                 "type": "null"
               }
             ],
-            "description": "Kode stasiun tempat cabang ini berpisah dari jalur utama; null buat `TRUNK`."
+            "description": "Kode stasiun tempat cabangnya berpisah. Null buat `TRUNK`"
           },
           "stations": {
             "type": "array",
@@ -1128,7 +1128,7 @@
           "stations"
         ],
         "title": "LineSegment",
-        "description": "Satu ruas lin. Lin lurus cuma punya satu ruas `TRUNK`; lin bercabang punya beberapa."
+        "description": "Satu ruas lin"
       },
       "LineDetail": {
         "type": "object",
@@ -1144,7 +1144,7 @@
             "items": {
               "$ref": "#/components/schemas/LineSegment"
             },
-            "description": "Struktur lin secara urut. Lin sederhana cuma punya satu `TRUNK`; lin bercabang menambah segmen lain."
+            "description": "Ruas-ruas lin. Lin lurus cuma punya satu `TRUNK`"
           }
         },
         "required": [
@@ -1153,7 +1153,7 @@
           "segments"
         ],
         "title": "LineDetail",
-        "description": "Struktur lengkap satu lin: segmen-segmennya, plus stasiun yang dilewati tiap segmen."
+        "description": "Lin lengkap dengan ruas dan stasiunnya"
       },
       "FareStation": {
         "type": "object",
@@ -1172,7 +1172,7 @@
           },
           "latitude": {
             "type": "number",
-            "description": "Lintang stasiun. Cuma ada kalau koordinat stasiunnya kami punya.",
+            "description": "Lintang stasiun, kalau ada",
             "examples": [
               -6.2026
             ],
@@ -1180,7 +1180,7 @@
           },
           "longitude": {
             "type": "number",
-            "description": "Bujur stasiun. Cuma ada kalau koordinat stasiunnya kami punya.",
+            "description": "Bujur stasiun, kalau ada",
             "examples": [
               106.8233
             ],
@@ -1192,7 +1192,7 @@
           "name"
         ],
         "title": "FareStation",
-        "description": "Stasiun di dalam hasil pencarian tarif."
+        "description": "Stasiun di hasil pencarian tarif"
       },
       "FareLineRef": {
         "type": "object",
@@ -1200,7 +1200,7 @@
           "line": {
             "type": "string",
             "title": "Line key",
-            "description": "`OPERATOR:CODE`, dicocokkan ke kamus lin dari `/operators`.",
+            "description": "`OPERATOR:CODE`, cocokkan dengan daftar lin dari `/operators`",
             "examples": [
               "KCI:C",
               "MRTJ:M"
@@ -1215,7 +1215,7 @@
                 "type": "null"
               }
             ],
-            "description": "Stasiun akhir yang dituju perjalanan ini."
+            "description": "Stasiun tujuan akhir"
           }
         },
         "required": [
@@ -1223,27 +1223,27 @@
           "headsign"
         ],
         "title": "FareLineRef",
-        "description": "Lin yang dipakai di satu tahap perjalanan."
+        "description": "Lin di satu tahap perjalanan"
       },
       "FareLegDeparture": {
         "type": "object",
         "properties": {
           "departureAt": {
             "type": "string",
-            "description": "Jam berangkat dari stasiun naik."
+            "description": "Jam berangkat dari stasiun naik"
           },
           "arrivalAt": {
             "type": "string",
-            "description": "Jam tiba di stasiun turun."
+            "description": "Jam tiba di stasiun turun"
           },
           "tripId": {
             "type": "string",
-            "description": "Penanda perjalanan kendaraan ini. Jangan diurai, cuma buat membandingkan."
+            "description": "ID perjalanan. Cuma buat dibandingkan, jangan di-parse"
           },
           "line": {
             "type": "string",
             "title": "Line key",
-            "description": "`OPERATOR:CODE`, dicocokkan ke kamus lin dari `/operators`.",
+            "description": "`OPERATOR:CODE`, cocokkan dengan daftar lin dari `/operators`",
             "examples": [
               "KCI:C",
               "MRTJ:M"
@@ -1251,11 +1251,11 @@
           },
           "headsign": {
             "type": "string",
-            "description": "Stasiun akhir yang dituju kendaraan ini, kalau jadwalnya mencantumkan."
+            "description": "Stasiun tujuan akhir, kalau ada di jadwal"
           },
           "connectBy": {
             "type": "string",
-            "description": "Paling telat jam berapa kendaraan di tahap naik sebelumnya harus sampai supaya kendaraan ini masih kekejar. Cuma ada di perpindahan yang lewat perlintasan rel di dalam stasiun, yang buka tutupnya tergantung kereta yang lewat. Kalau ada, pakai ini, bukan `minChangeS`."
+            "description": "Batas jam tiba di tahap sebelumnya supaya masih kekejar. Cuma ada kalau pindahnya lewat perlintasan rel di stasiun, dan menggantikan `minChangeS`"
           }
         },
         "required": [
@@ -1265,7 +1265,7 @@
           "line"
         ],
         "title": "FareLegDeparture",
-        "description": "Satu kendaraan yang melayani seluruh tahap, dari stasiun naik sampai stasiun turun, sesuai jadwal resmi."
+        "description": "Satu kendaraan yang melayani tahap ini dari awal sampai akhir"
       },
       "FareSegment": {
         "type": "object",
@@ -1273,7 +1273,7 @@
           "operator": {
             "type": "string",
             "title": "Operator code",
-            "description": "Operator transit. `KCI`: Commuter Line · `MRTJ`: MRT Jakarta · `LRTJ`: LRT Jakarta · `LRTJBDB`: LRT Jabodebek · `TJ`: TransJakarta · `APCGK`: Kalayang Bandara. `NUL` cuma placeholder internal dan tidak pernah muncul di response. Nilai yang dikenal saat ini: `KCI`, `MRTJ`, `LRTJ`, `LRTJBDB`, `TJ`, `APCGK`. Bisa bertambah.",
+            "description": "Kode operator. `KCI`: Commuter Line · `MRTJ`: MRT Jakarta · `LRTJ`: LRT Jakarta · `LRTJBDB`: LRT Jabodebek · `TJ`: TransJakarta · `APCGK`: Kalayang Bandara Nilai yang dikenal saat ini: `KCI`, `MRTJ`, `LRTJ`, `LRTJBDB`, `TJ`, `APCGK`. Bisa bertambah.",
             "examples": [
               "KCI",
               "MRTJ"
@@ -1295,7 +1295,11 @@
                 "type": "null"
               }
             ],
-            "description": "Tarif buat segmen ini dalam rupiah. Null kalau tidak bisa dihitung."
+            "description": "Tarif dalam rupiah. Null kalau tidak bisa dihitung"
+          },
+          "fareLabel": {
+            "type": "string",
+            "description": "Nama tarifnya kalau bukan tarif normal, misalnya tarif integrasi atau Rp1 di hari libur"
           }
         },
         "required": [
@@ -1305,7 +1309,7 @@
           "fare"
         ],
         "title": "FareSegment",
-        "description": "Satu bagian perjalanan yang ditagih. Tiap operator menagih per perjalanan menerus di jaringan mereka sendiri, makanya segment dan leg tidak selalu satu lawan satu."
+        "description": "Satu bagian perjalanan yang ditagih operator. Jumlahnya bisa beda dari `legs`"
       },
       "OperatorWithLines": {
         "type": "object",
@@ -1313,7 +1317,7 @@
           "code": {
             "type": "string",
             "title": "Operator code",
-            "description": "Operator transit. `KCI`: Commuter Line · `MRTJ`: MRT Jakarta · `LRTJ`: LRT Jakarta · `LRTJBDB`: LRT Jabodebek · `TJ`: TransJakarta · `APCGK`: Kalayang Bandara. `NUL` cuma placeholder internal dan tidak pernah muncul di response. Nilai yang dikenal saat ini: `KCI`, `MRTJ`, `LRTJ`, `LRTJBDB`, `TJ`, `APCGK`. Bisa bertambah.",
+            "description": "Kode operator. `KCI`: Commuter Line · `MRTJ`: MRT Jakarta · `LRTJ`: LRT Jakarta · `LRTJBDB`: LRT Jabodebek · `TJ`: TransJakarta · `APCGK`: Kalayang Bandara Nilai yang dikenal saat ini: `KCI`, `MRTJ`, `LRTJ`, `LRTJBDB`, `TJ`, `APCGK`. Bisa bertambah.",
             "examples": [
               "KCI",
               "MRTJ"
@@ -1327,21 +1331,21 @@
           },
           "url": {
             "type": "string",
-            "description": "Situs resmi operatornya. Sama dengan `agency_url` di GTFS.",
+            "description": "Situs resmi operator, sama dengan `agency_url` di GTFS",
             "examples": [
               "https://kci.id/"
             ]
           },
           "timezone": {
             "type": "string",
-            "description": "Zona waktu yang dipakai semua jadwal operator ini. Sama dengan `agency_timezone` di GTFS, dan selalu `Asia/Jakarta` di sini.",
+            "description": "Zona waktu semua jadwalnya, selalu `Asia/Jakarta`",
             "examples": [
               "Asia/Jakarta"
             ]
           },
           "lang": {
             "type": "string",
-            "description": "Bahasa yang dipakai buat nama stasiun dan lin. Sama dengan `agency_lang` di GTFS.",
+            "description": "Bahasa nama stasiun dan lin, sama dengan `agency_lang` di GTFS",
             "examples": [
               "id"
             ]
@@ -1366,7 +1370,7 @@
           "lines"
         ],
         "title": "OperatorWithLines",
-        "description": "Operator beserta seluruh lin yang dijalankannya. Ini yang dikembalikan `/operators`."
+        "description": "Operator dengan semua linnya"
       },
       "SearchableLine": {
         "type": "object",
@@ -1376,7 +1380,7 @@
           },
           "lineCode": {
             "type": "string",
-            "description": "Kode polosnya, buat ditulis di dalam roundel. Key kamusnya sendiri pakai awalan operator."
+            "description": "Kode lin tanpa operator, buat ditulis di roundel"
           },
           "colorCode": {
             "type": "string"
@@ -1384,7 +1388,7 @@
           "operator": {
             "type": "string",
             "title": "Operator code",
-            "description": "Operator transit. `KCI`: Commuter Line · `MRTJ`: MRT Jakarta · `LRTJ`: LRT Jakarta · `LRTJBDB`: LRT Jabodebek · `TJ`: TransJakarta · `APCGK`: Kalayang Bandara. `NUL` cuma placeholder internal dan tidak pernah muncul di response. Nilai yang dikenal saat ini: `KCI`, `MRTJ`, `LRTJ`, `LRTJBDB`, `TJ`, `APCGK`. Bisa bertambah.",
+            "description": "Kode operator. `KCI`: Commuter Line · `MRTJ`: MRT Jakarta · `LRTJ`: LRT Jakarta · `LRTJBDB`: LRT Jabodebek · `TJ`: TransJakarta · `APCGK`: Kalayang Bandara Nilai yang dikenal saat ini: `KCI`, `MRTJ`, `LRTJ`, `LRTJBDB`, `TJ`, `APCGK`. Bisa bertambah.",
             "examples": [
               "KCI",
               "MRTJ"
@@ -1410,7 +1414,7 @@
           },
           "to": {
             "type": "string",
-            "description": "Link relatif ke aplikasi buat hasil ini.",
+            "description": "Link relatif di aplikasi",
             "examples": [
               "/stations/KCI/AC"
             ]
@@ -1420,7 +1424,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Target pencocokan dalam huruf kecil. Dibuat di server karena sebagiannya tidak bisa diturunkan dari judul saja, seperti kode stasiun anggota pumpunan moda dan nama halte berarah yang sudah digabung."
+            "description": "Kata kunci pencarian dalam huruf kecil, termasuk yang tidak ada di judul seperti kode stasiun anggota"
           },
           "subtitle": {
             "type": "string"
@@ -1433,11 +1437,11 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Identifier buat data aslinya, `station-id` atau `hub-id`. Halte berarah yang digabung juga bawa `station-ids`: semua anggotanya, dipisah koma, primary di depan. Cuma ada kalau memang ada yang digabung."
+            "description": "ID data aslinya: `station-id` atau `hub-id`. Halte yang digabung juga punya `station-ids`, dipisah koma, yang utama di depan"
           },
           "score": {
             "type": "number",
-            "description": "Seberapa ramai (0-100): jumlah penumpang beneran kalau operatornya merilis, selain itu perkiraan dari frekuensi kereta dan bentuk jaringan. Tidak dikirim kalau nilainya 0, jadi baca pakai `?? 0`.",
+            "description": "Seberapa ramai, 0 sampai 100. Tidak dikirim kalau 0, jadi baca pakai `?? 0`",
             "format": "double"
           },
           "type": {
@@ -1449,7 +1453,7 @@
           "operator": {
             "type": "string",
             "title": "Operator code",
-            "description": "Operator transit. `KCI`: Commuter Line · `MRTJ`: MRT Jakarta · `LRTJ`: LRT Jakarta · `LRTJBDB`: LRT Jabodebek · `TJ`: TransJakarta · `APCGK`: Kalayang Bandara. `NUL` cuma placeholder internal dan tidak pernah muncul di response. Nilai yang dikenal saat ini: `KCI`, `MRTJ`, `LRTJ`, `LRTJBDB`, `TJ`, `APCGK`. Bisa bertambah.",
+            "description": "Kode operator. `KCI`: Commuter Line · `MRTJ`: MRT Jakarta · `LRTJ`: LRT Jakarta · `LRTJBDB`: LRT Jabodebek · `TJ`: TransJakarta · `APCGK`: Kalayang Bandara Nilai yang dikenal saat ini: `KCI`, `MRTJ`, `LRTJ`, `LRTJBDB`, `TJ`, `APCGK`. Bisa bertambah.",
             "examples": [
               "KCI",
               "MRTJ"
@@ -1460,7 +1464,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Lin yang berhenti di stasiun ini. Key ke kamus `lines` di response ini, pakai awalan operator (\"KCI:C\")."
+            "description": "Lin yang berhenti di sini. Key ke `lines` di response ini, misalnya `KCI:C`"
           }
         },
         "required": [
@@ -1484,7 +1488,7 @@
           },
           "to": {
             "type": "string",
-            "description": "Link relatif ke aplikasi buat hasil ini.",
+            "description": "Link relatif di aplikasi",
             "examples": [
               "/stations/KCI/AC"
             ]
@@ -1494,7 +1498,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Target pencocokan dalam huruf kecil. Dibuat di server karena sebagiannya tidak bisa diturunkan dari judul saja, seperti kode stasiun anggota pumpunan moda dan nama halte berarah yang sudah digabung."
+            "description": "Kata kunci pencarian dalam huruf kecil, termasuk yang tidak ada di judul seperti kode stasiun anggota"
           },
           "subtitle": {
             "type": "string"
@@ -1507,11 +1511,11 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Identifier buat data aslinya, `station-id` atau `hub-id`. Halte berarah yang digabung juga bawa `station-ids`: semua anggotanya, dipisah koma, primary di depan. Cuma ada kalau memang ada yang digabung."
+            "description": "ID data aslinya: `station-id` atau `hub-id`. Halte yang digabung juga punya `station-ids`, dipisah koma, yang utama di depan"
           },
           "score": {
             "type": "number",
-            "description": "Seberapa ramai (0-100): jumlah penumpang beneran kalau operatornya merilis, selain itu perkiraan dari frekuensi kereta dan bentuk jaringan. Tidak dikirim kalau nilainya 0, jadi baca pakai `?? 0`.",
+            "description": "Seberapa ramai, 0 sampai 100. Tidak dikirim kalau 0, jadi baca pakai `?? 0`",
             "format": "double"
           },
           "type": {
@@ -1525,7 +1529,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Gabungan lin dari semua anggotanya. Key ke kamus `lines` di response ini, pakai awalan operator (\"KCI:C\")."
+            "description": "Lin dari semua anggotanya. Key ke `lines` di response ini, misalnya `KCI:C`"
           }
         },
         "required": [
@@ -1548,7 +1552,7 @@
           },
           "to": {
             "type": "string",
-            "description": "Link relatif ke aplikasi buat hasil ini.",
+            "description": "Link relatif di aplikasi",
             "examples": [
               "/stations/KCI/AC"
             ]
@@ -1558,7 +1562,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Target pencocokan dalam huruf kecil. Dibuat di server karena sebagiannya tidak bisa diturunkan dari judul saja, seperti kode stasiun anggota pumpunan moda dan nama halte berarah yang sudah digabung."
+            "description": "Kata kunci pencarian dalam huruf kecil, termasuk yang tidak ada di judul seperti kode stasiun anggota"
           },
           "subtitle": {
             "type": "string"
@@ -1571,11 +1575,11 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Identifier buat data aslinya, `station-id` atau `hub-id`. Halte berarah yang digabung juga bawa `station-ids`: semua anggotanya, dipisah koma, primary di depan. Cuma ada kalau memang ada yang digabung."
+            "description": "ID data aslinya: `station-id` atau `hub-id`. Halte yang digabung juga punya `station-ids`, dipisah koma, yang utama di depan"
           },
           "score": {
             "type": "number",
-            "description": "Seberapa ramai (0-100): jumlah penumpang beneran kalau operatornya merilis, selain itu perkiraan dari frekuensi kereta dan bentuk jaringan. Tidak dikirim kalau nilainya 0, jadi baca pakai `?? 0`.",
+            "description": "Seberapa ramai, 0 sampai 100. Tidak dikirim kalau 0, jadi baca pakai `?? 0`",
             "format": "double"
           },
           "type": {
@@ -1587,7 +1591,7 @@
           "operator": {
             "type": "string",
             "title": "Operator code",
-            "description": "Operator transit. `KCI`: Commuter Line · `MRTJ`: MRT Jakarta · `LRTJ`: LRT Jakarta · `LRTJBDB`: LRT Jabodebek · `TJ`: TransJakarta · `APCGK`: Kalayang Bandara. `NUL` cuma placeholder internal dan tidak pernah muncul di response. Nilai yang dikenal saat ini: `KCI`, `MRTJ`, `LRTJ`, `LRTJBDB`, `TJ`, `APCGK`. Bisa bertambah.",
+            "description": "Kode operator. `KCI`: Commuter Line · `MRTJ`: MRT Jakarta · `LRTJ`: LRT Jakarta · `LRTJBDB`: LRT Jabodebek · `TJ`: TransJakarta · `APCGK`: Kalayang Bandara Nilai yang dikenal saat ini: `KCI`, `MRTJ`, `LRTJ`, `LRTJBDB`, `TJ`, `APCGK`. Bisa bertambah.",
             "examples": [
               "KCI",
               "MRTJ"
@@ -1595,7 +1599,7 @@
           },
           "lineKey": {
             "type": "string",
-            "description": "Lin yang diwakili entri ini. Key ke kamus `lines` di response ini, pakai awalan operator (\"KCI:C\")."
+            "description": "Lin di entri ini. Key ke `lines` di response ini, misalnya `KCI:C`"
           }
         },
         "required": [
@@ -1641,7 +1645,7 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/SearchableLine"
             },
-            "description": "Every line referenced by any item, keyed \"OPERATOR:CODE\" and sent once rather than repeated per entry."
+            "description": "Semua lin yang dipakai di `items`, dengan key `OPERATOR:CODE`"
           },
           "items": {
             "type": "array",
@@ -1661,14 +1665,14 @@
         "properties": {
           "version": {
             "type": "string",
-            "description": "Berubah setiap kali ada bentuk jalur yang berubah. Bandingkan saja, jangan diurai.",
+            "description": "Berubah kalau ada bentuk jalur yang berubah. Cuma buat dibandingkan, jangan di-parse",
             "examples": [
               "3f9a1c07"
             ]
           },
           "attribution": {
             "type": "string",
-            "description": "Atribusi sumber data yang wajib ikut ditampilkan."
+            "description": "Atribusi yang wajib ditampilkan"
           },
           "shapes": {
             "type": "object",
@@ -1678,7 +1682,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Bentuk jalur tiap pasangan stasiun berurutan, dengan key `{dari}>{ke}` pakai id stasiun. Nilainya encoded polyline Google, presisi 5. Pasangan yang tidak ada berarti bentuknya belum kami punya, jadi pakai garis lurus.",
+            "description": "Bentuk jalur antar stasiun, dengan key `{dari}>{ke}` pakai station ID. Nilainya encoded polyline Google, presisi 5. Kalau tidak ada, pakai garis lurus",
             "examples": [
               {
                 "KCI-MRI>KCI-TEB": "v_ve@yfmjS..."
@@ -1692,42 +1696,42 @@
           "shapes"
         ],
         "title": "TrackShapes",
-        "description": "Bentuk jalur fisik antarstasiun untuk semua tahap perjalanan naik kendaraan."
+        "description": "Bentuk jalur antar stasiun"
       },
       "FareJourneyLabel": {
         "type": "string",
         "title": "FareJourneyLabel",
-        "description": "Kelebihan yang cuma dipunya satu pilihan rute: `FEWEST_CHANGES` paling jarang ganti kendaraan, `LEAST_WALKING` paling sedikit jalan kaki, `CHEAPEST` paling murah, `SHORTEST_WAIT` kendaraannya paling sering lewat. Kalau ada dua rute yang sama-sama unggul, dua-duanya tidak dapat label, biar labelnya benar-benar membedakan. Nilai yang dikenal saat ini: `FEWEST_CHANGES`, `LEAST_WALKING`, `CHEAPEST`, `SHORTEST_WAIT`. Bisa bertambah."
+        "description": "Kelebihan yang cuma dipunya rute ini: `FEWEST_CHANGES` paling jarang pindah, `LEAST_WALKING` paling sedikit jalan kaki, `CHEAPEST` paling murah, `SHORTEST_WAIT` paling sering lewat. Kalau seri, tidak ada yang dapat Nilai yang dikenal saat ini: `FEWEST_CHANGES`, `LEAST_WALKING`, `CHEAPEST`, `SHORTEST_WAIT`. Bisa bertambah."
       },
       "FareJourneyDeparture": {
         "type": "object",
         "properties": {
           "departureAt": {
             "type": "string",
-            "description": "Jam berangkat kendaraan pertama."
+            "description": "Jam berangkat kendaraan pertama"
           },
           "arrivalAt": {
             "type": "string",
-            "description": "Jam sampai tujuan. Cuma ada kalau semua tahap naik kendaraannya punya jadwal."
+            "description": "Jam sampai tujuan, kalau semua tahapnya punya jadwal"
           }
         },
         "required": [
           "departureAt"
         ],
         "title": "FareJourneyDeparture",
-        "description": "Keberangkatan lain dari rute yang sama."
+        "description": "Keberangkatan lain di rute yang sama"
       },
       "OtwTap": {
         "type": "object",
         "properties": {
           "direction": {
             "type": "string",
-            "description": "`IN` tap masuk, `OUT` tap keluar. Nilai yang dikenal saat ini: `IN`, `OUT`. Bisa bertambah."
+            "description": "`IN` tap masuk, `OUT` tap keluar Nilai yang dikenal saat ini: `IN`, `OUT`. Bisa bertambah."
           },
           "operator": {
             "type": "string",
             "title": "Operator code",
-            "description": "Operator transit. `KCI`: Commuter Line · `MRTJ`: MRT Jakarta · `LRTJ`: LRT Jakarta · `LRTJBDB`: LRT Jabodebek · `TJ`: TransJakarta · `APCGK`: Kalayang Bandara. `NUL` cuma placeholder internal dan tidak pernah muncul di response. Nilai yang dikenal saat ini: `KCI`, `MRTJ`, `LRTJ`, `LRTJBDB`, `TJ`, `APCGK`. Bisa bertambah.",
+            "description": "Kode operator. `KCI`: Commuter Line · `MRTJ`: MRT Jakarta · `LRTJ`: LRT Jakarta · `LRTJBDB`: LRT Jabodebek · `TJ`: TransJakarta · `APCGK`: Kalayang Bandara Nilai yang dikenal saat ini: `KCI`, `MRTJ`, `LRTJ`, `LRTJBDB`, `TJ`, `APCGK`. Bisa bertambah.",
             "examples": [
               "KCI",
               "MRTJ"
@@ -1735,7 +1739,7 @@
           },
           "segment": {
             "type": "number",
-            "description": "Urutan di `segments` yang dibayar lewat tap ini. Tidak ada kalau tap-nya bukan bagian dari segmen mana pun, misalnya cuma numpang lewat koridor berbayar.",
+            "description": "Urutan di `segments` yang dibayar tap ini. Tidak ada kalau cuma numpang lewat koridor berbayar",
             "format": "double"
           },
           "surcharge": {
@@ -1743,19 +1747,19 @@
             "properties": {
               "fare": {
                 "type": "number",
-                "description": "Biaya dalam rupiah.",
+                "description": "Biaya dalam rupiah",
                 "format": "double"
               },
               "label": {
                 "type": "string",
-                "description": "Nama koridornya."
+                "description": "Nama koridor"
               }
             },
             "required": [
               "fare",
               "label"
             ],
-            "description": "Biaya numpang lewat koridor berbayar, di luar tarif segmen. Tarif segmen biasa dilihat di `segments`."
+            "description": "Biaya lewat koridor berbayar, di luar `segments`"
           }
         },
         "required": [
@@ -1763,14 +1767,14 @@
           "operator"
         ],
         "title": "OtwTap",
-        "description": "Tap di gerbang tiket. Langkah yang tidak punya ini berarti tidak perlu tap."
+        "description": "Tap di gerbang tiket. Tidak ada kalau tidak perlu tap"
       },
       "OtwEnterStep": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
-            "description": "Penanda langkah, tetap sama selama rutenya sama. Pakai ini buat menunjuk langkah, bukan urutannya.",
+            "description": "ID langkah, tetap sama selama rutenya sama. Pakai ini, bukan urutannya",
             "examples": [
               "l0.board"
             ]
@@ -1803,7 +1807,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Penanda langkah, tetap sama selama rutenya sama. Pakai ini buat menunjuk langkah, bukan urutannya.",
+            "description": "ID langkah, tetap sama selama rutenya sama. Pakai ini, bukan urutannya",
             "examples": [
               "l0.board"
             ]
@@ -1836,7 +1840,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Penanda langkah, tetap sama selama rutenya sama. Pakai ini buat menunjuk langkah, bukan urutannya.",
+            "description": "ID langkah, tetap sama selama rutenya sama. Pakai ini, bukan urutannya",
             "examples": [
               "l0.board"
             ]
@@ -1867,7 +1871,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Penanda langkah, tetap sama selama rutenya sama. Pakai ini buat menunjuk langkah, bukan urutannya.",
+            "description": "ID langkah, tetap sama selama rutenya sama. Pakai ini, bukan urutannya",
             "examples": [
               "l0.board"
             ]
@@ -1884,7 +1888,7 @@
           "line": {
             "type": "string",
             "title": "Line key",
-            "description": "`OPERATOR:CODE`, dicocokkan ke kamus lin dari `/operators`.",
+            "description": "`OPERATOR:CODE`, cocokkan dengan daftar lin dari `/operators`",
             "examples": [
               "KCI:C",
               "MRTJ:M"
@@ -1899,46 +1903,46 @@
                 "type": "null"
               }
             ],
-            "description": "Stasiun akhir yang dituju. Null kalau tidak bisa ditentukan."
+            "description": "Stasiun tujuan akhir. Null kalau tidak diketahui"
           },
           "at": {
             "type": "string",
-            "description": "Jam berangkat dari stasiun naik, sesuai jadwal resmi. Cuma ada di tahap yang jadwalnya kami punya.",
+            "description": "Jam berangkat, kalau tahap ini punya jadwal",
             "examples": [
               "2026-09-07T07:14:00+07:00"
             ]
           },
           "tripId": {
             "type": "string",
-            "description": "Penanda perjalanan kendaraan yang dinaiki. Jangan diurai, cuma buat membandingkan. Cuma ada di tahap yang jadwalnya kami punya."
+            "description": "ID perjalanan, kalau tahap ini punya jadwal. Cuma buat dibandingkan, jangan di-parse"
           },
           "platform": {
             "type": "string",
-            "description": "Peron tempat naik, kalau datanya sudah diverifikasi. Bisa berupa rentang kalau peronnya pulau.",
+            "description": "Peron, kalau sudah diverifikasi. Bisa rentang kalau peronnya pulau",
             "examples": [
               "1/2"
             ]
           },
           "hint": {
             "type": "string",
-            "description": "Cuma ada di tahap kedua kalau ganti kereta di lin yang sama. `ORIGIN_SEAT` artinya kereta berikutnya berangkat dari stasiun ini, jadi lebih gampang dapat duduk. `SAME_PLATFORM` artinya keretanya datang di peron yang sama. Nilai yang dikenal saat ini: `ORIGIN_SEAT`, `SAME_PLATFORM`. Bisa bertambah."
+            "description": "Alasan ganti kereta di lin yang sama: `ORIGIN_SEAT` keretanya berangkat dari sini, jadi lebih gampang dapat duduk, `SAME_PLATFORM` peronnya sama Nilai yang dikenal saat ini: `ORIGIN_SEAT`, `SAME_PLATFORM`. Bisa bertambah."
           },
           "lastService": {
-            "description": "Ada dan bernilai `true` kalau ini kendaraan terakhir hari ini yang bisa dinaiki dari stasiun naik sampai stasiun turun tahap ini. Ketinggalan berarti tahap ini baru bisa dinaiki besok. Cuma ada di tahap yang jadwalnya kami punya.",
+            "description": "Selalu `true` kalau ada: ini kendaraan terakhir hari ini",
             "type": "boolean"
           },
           "carPosition": {
             "type": "integer",
             "minimum": 1,
             "maximum": 6,
-            "description": "Posisi gerbong paling pas buat naik supaya turunnya dekat tujuan di stasiun turun. Bitmask: 1 depan, 2 tengah, 4 belakang, bisa digabung (3 = depan atau tengah). Depan = ujung yang jalan duluan. Cuma ada kalau datanya sudah dicek.",
+            "description": "Posisi gerbong paling pas buat turun, kalau sudah dicek. Bitmask: 1 depan, 2 tengah, 4 belakang, bisa digabung (3 = depan atau tengah)",
             "examples": [
               4
             ]
           },
           "carPositionFor": {
             "type": "string",
-            "description": "Tujuan yang dipakai buat `carPosition`: id pintu keluar (`LRTJBDB-SET:A`), `transfer:<kode lin>` buat ganti lin di stasiun yang sama, atau `transfer:<id stasiun>` buat jalan kaki ke stasiun lain. Tidak ada kalau sarannya berlaku ke mana pun tujuannya.",
+            "description": "Tujuan `carPosition`: id pintu keluar, `transfer:<kode lin>`, atau `transfer:<id stasiun>`. Tidak ada kalau berlaku ke mana pun",
             "examples": [
               "LRTJBDB-SET:A"
             ]
@@ -1950,11 +1954,11 @@
               "properties": {
                 "from": {
                   "type": "string",
-                  "description": "Jam mulai (HH:mm), inklusif."
+                  "description": "Jam mulai, `HH:mm`, inklusif"
                 },
                 "to": {
                   "type": "string",
-                  "description": "Jam selesai (HH:mm), eksklusif. `03:00` artinya sampai akhir hari layanan."
+                  "description": "Jam selesai, `HH:mm`, eksklusif. `03:00` berarti sampai akhir hari layanan"
                 },
                 "days": {
                   "type": "array",
@@ -1965,7 +1969,7 @@
                 },
                 "mask": {
                   "type": "number",
-                  "description": "Sama dengan `carPosition`. 0 artinya tidak ada saran di jam itu.",
+                  "description": "Sama seperti `carPosition`, 0 berarti tidak ada saran",
                   "format": "double"
                 }
               },
@@ -1975,7 +1979,7 @@
                 "mask"
               ]
             },
-            "description": "Posisi gerbong yang berubah tergantung jam tiba, misalnya karena arah eskalator diganti. Kalau ada, `carPosition` cuma berlaku buat kereta di langkah ini, bukan buat pilihan lain di `departures`."
+            "description": "Posisi gerbong yang berubah tergantung jam. Kalau ada, `carPosition` cuma berlaku buat kereta di langkah ini, bukan yang di `departures`"
           }
         },
         "required": [
@@ -1992,7 +1996,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Penanda langkah, tetap sama selama rutenya sama. Pakai ini buat menunjuk langkah, bukan urutannya.",
+            "description": "ID langkah, tetap sama selama rutenya sama. Pakai ini, bukan urutannya",
             "examples": [
               "l0.board"
             ]
@@ -2006,7 +2010,7 @@
           "line": {
             "type": "string",
             "title": "Line key",
-            "description": "`OPERATOR:CODE`, dicocokkan ke kamus lin dari `/operators`.",
+            "description": "`OPERATOR:CODE`, cocokkan dengan daftar lin dari `/operators`",
             "examples": [
               "KCI:C",
               "MRTJ:M"
@@ -2015,7 +2019,7 @@
           "operator": {
             "type": "string",
             "title": "Operator code",
-            "description": "Operator transit. `KCI`: Commuter Line · `MRTJ`: MRT Jakarta · `LRTJ`: LRT Jakarta · `LRTJBDB`: LRT Jabodebek · `TJ`: TransJakarta · `APCGK`: Kalayang Bandara. `NUL` cuma placeholder internal dan tidak pernah muncul di response. Nilai yang dikenal saat ini: `KCI`, `MRTJ`, `LRTJ`, `LRTJBDB`, `TJ`, `APCGK`. Bisa bertambah.",
+            "description": "Kode operator. `KCI`: Commuter Line · `MRTJ`: MRT Jakarta · `LRTJ`: LRT Jakarta · `LRTJBDB`: LRT Jabodebek · `TJ`: TransJakarta · `APCGK`: Kalayang Bandara Nilai yang dikenal saat ini: `KCI`, `MRTJ`, `LRTJ`, `LRTJBDB`, `TJ`, `APCGK`. Bisa bertambah.",
             "examples": [
               "KCI",
               "MRTJ"
@@ -2036,14 +2040,14 @@
                 "type": "null"
               }
             ],
-            "description": "Stasiun akhir yang dituju. Null kalau tidak bisa ditentukan."
+            "description": "Stasiun tujuan akhir. Null kalau tidak diketahui"
           },
           "stops": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FareStation"
             },
-            "description": "Daftar stasiun lengkap dan urut, dari tempat naik sampai tempat turun."
+            "description": "Semua stasiun, urut dari tempat naik sampai turun"
           },
           "stopTimes": {
             "type": "array",
@@ -2057,7 +2061,7 @@
                 }
               ]
             },
-            "description": "Jam kendaraan ada di tiap stasiun, urut sama dengan `stops`. Null kalau jamnya tidak tercatat. Cuma ada di tahap yang jadwalnya kami punya.",
+            "description": "Jam di tiap stasiun, urut seperti `stops`. Null kalau tidak tercatat. Cuma ada kalau tahap ini punya jadwal",
             "examples": [
               [
                 "2026-09-07T07:14:00+07:00",
@@ -2068,12 +2072,12 @@
           },
           "distanceM": {
             "type": "number",
-            "description": "Jarak tempuh tahap ini dalam meter.",
+            "description": "Jarak tahap ini dalam meter",
             "format": "double"
           },
           "durationS": {
             "type": "number",
-            "description": "Lama naik dalam detik: dari jadwal kalau `stopTimes` ada, kalau tidak dari perkiraan TransJakarta. Tidak ada kalau dua-duanya tidak ada.",
+            "description": "Lama naik dalam detik, dari jadwal atau perkiraan TransJakarta. Tidak ada kalau dua-duanya tidak ada",
             "format": "double"
           }
         },
@@ -2093,7 +2097,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Penanda langkah, tetap sama selama rutenya sama. Pakai ini buat menunjuk langkah, bukan urutannya.",
+            "description": "ID langkah, tetap sama selama rutenya sama. Pakai ini, bukan urutannya",
             "examples": [
               "l0.board"
             ]
@@ -2112,7 +2116,7 @@
             "properties": {
               "tripId": {
                 "type": "string",
-                "description": "Penanda perjalanan setelah ganti nomor."
+                "description": "ID perjalanan setelah ganti nomor"
               },
               "headsign": {
                 "anyOf": [
@@ -2123,7 +2127,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "Stasiun akhir yang dituju. Null kalau tidak bisa ditentukan."
+                "description": "Stasiun tujuan akhir. Null kalau tidak diketahui"
               }
             },
             "required": [
@@ -2145,7 +2149,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Penanda langkah, tetap sama selama rutenya sama. Pakai ini buat menunjuk langkah, bukan urutannya.",
+            "description": "ID langkah, tetap sama selama rutenya sama. Pakai ini, bukan urutannya",
             "examples": [
               "l0.board"
             ]
@@ -2161,7 +2165,7 @@
           },
           "at": {
             "type": "string",
-            "description": "Jam tiba di stasiun turun, sesuai jadwal resmi. Cuma ada di tahap yang jadwalnya kami punya.",
+            "description": "Jam tiba, kalau tahap ini punya jadwal",
             "examples": [
               "2026-09-07T07:31:00+07:00"
             ]
@@ -2179,7 +2183,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Penanda langkah, tetap sama selama rutenya sama. Pakai ini buat menunjuk langkah, bukan urutannya.",
+            "description": "ID langkah, tetap sama selama rutenya sama. Pakai ini, bukan urutannya",
             "examples": [
               "l0.board"
             ]
@@ -2198,17 +2202,17 @@
           },
           "distanceM": {
             "type": "number",
-            "description": "Jarak jalan kaki dalam meter. 0 artinya belum diukur, jadi pakai `durationS`. Tidak ada kalau jaraknya memang tidak kami punya.",
+            "description": "Jarak jalan kaki dalam meter. 0 berarti belum diukur, pakai `durationS`",
             "format": "double"
           },
           "durationS": {
             "type": "number",
-            "description": "Lama jalan kaki dalam detik, dari peron ke peron, sesuai kecepatan jalan penumpang. Selalu ada. Sudah termasuk di `minChangeS`, kecuali jalan di dalam stasiun yang langsung setelah `ENTER` (perlintasan rel di Sudirman): itu ditambahkan di luarnya, dan sudah dihitung di `connectBy`.",
+            "description": "Lama jalan kaki dalam detik, dari peron ke peron. Sudah termasuk di `minChangeS`, kecuali perlintasan rel tepat setelah `ENTER`, yang sudah dihitung di `connectBy`",
             "format": "double"
           },
           "via": {
             "type": "string",
-            "description": "Cara pindah peron di dalam satu stasiun: `CROSSING` lewat perlintasan rel, `CONCOURSE` naik ke concourse lalu turun lagi. Nilai yang dikenal saat ini: `CROSSING`, `CONCOURSE`. Bisa bertambah."
+            "description": "Cara pindah peron di dalam stasiun: `CROSSING` lewat perlintasan rel, `CONCOURSE` lewat concourse Nilai yang dikenal saat ini: `CROSSING`, `CONCOURSE`. Bisa bertambah."
           }
         },
         "required": [
@@ -2248,7 +2252,7 @@
           }
         ],
         "title": "OtwStep",
-        "description": "Satu hal yang dilakukan penumpang. Cuma `RIDE` dan `WALK` yang punya durasi, sisanya kejadian sesaat.",
+        "description": "Satu langkah penumpang. Cuma `RIDE` dan `WALK` yang punya durasi",
         "discriminator": {
           "propertyName": "type",
           "mapping": {
@@ -2273,11 +2277,11 @@
               "properties": {
                 "step": {
                   "type": "string",
-                  "description": "`id` langkah `BOARD` yang punya pilihan ini."
+                  "description": "`id` langkah `BOARD`-nya"
                 },
                 "minChangeS": {
                   "type": "number",
-                  "description": "Waktu pindah paling singkat dalam detik, dari turun di tahap naik sebelumnya sampai bisa naik di tahap ini, termasuk jalan kaki, sesuai kecepatan jalan penumpang. Tidak ada di tahap naik pertama atau tahap yang tidak punya jadwal.",
+                  "description": "Waktu pindah paling singkat dari tahap sebelumnya, dalam detik, termasuk jalan kaki. Tidak ada di tahap pertama atau tahap tanpa jadwal",
                   "format": "double"
                 },
                 "upcoming": {
@@ -2285,14 +2289,14 @@
                   "items": {
                     "$ref": "#/components/schemas/FareLegDeparture"
                   },
-                  "description": "Kendaraan yang bisa dinaiki, urut dari yang paling cepat. Yang pertama selalu yang dipakai di langkah `BOARD`-nya."
+                  "description": "Kendaraan yang bisa dinaiki, urut dari yang paling cepat. Yang pertama dipakai di langkah `BOARD`"
                 },
                 "earlier": {
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/FareLegDeparture"
                   },
-                  "description": "Kendaraan yang jadwalnya sudah lewat sedikit sebelum `departureAt` tapi mungkin masih di peron kalau telat, urut dari yang paling awal. Cuma ada kalau memang ada."
+                  "description": "Kendaraan yang jadwalnya baru lewat tapi mungkin masih di peron, urut dari yang paling awal"
                 }
               },
               "required": [
@@ -2300,18 +2304,18 @@
                 "upcoming"
               ]
             },
-            "description": "Pilihan kendaraan lain per langkah naik. Cuma langkah yang jadwalnya kami punya."
+            "description": "Pilihan kendaraan per langkah naik, cuma buat yang punya jadwal"
           },
           "more": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FareJourneyDeparture"
             },
-            "description": "Keberangkatan lain rute ini dalam satu jam ke depan, urut dari yang paling cepat, tidak termasuk yang ditampilkan di tahap-tahapnya. Cuma ada di rute yang jadwalnya kami punya."
+            "description": "Keberangkatan lain di rute ini dalam satu jam ke depan, urut dari yang paling cepat. Dengan `arriveBy`, isinya keberangkatan yang lebih awal, urut dari yang paling dekat"
           },
           "resumesAt": {
             "type": "string",
-            "description": "Jam berangkat pertama rute ini di hari layanan berikutnya. Cuma ada kalau rutenya punya jadwal tapi layanan hari ini sudah selesai.",
+            "description": "Jam berangkat pertama di hari layanan berikutnya, kalau layanan hari ini sudah selesai",
             "examples": [
               "2026-09-08T04:05:00+07:00"
             ]
@@ -2321,28 +2325,28 @@
           "byBoard"
         ],
         "title": "OtwDepartures",
-        "description": "Pilihan keberangkatan lain di rute yang sama."
+        "description": "Keberangkatan lain di rute yang sama"
       },
       "OtwJourney": {
         "type": "object",
         "properties": {
           "key": {
             "type": "string",
-            "description": "Nama rute ini buat dibagikan, sama dengan `?j=` di web."
+            "description": "Kode rute buat dibagikan, sama dengan `?j=` di web"
           },
           "steps": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/OtwStep"
             },
-            "description": "Yang dilakukan penumpang, urut dari awal sampai tujuan."
+            "description": "Langkah penumpang, urut dari awal sampai tujuan"
           },
           "segments": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FareSegment"
             },
-            "description": "Perjalanan dari sisi penagihan tarif."
+            "description": "Perjalanan dari sisi tarif"
           },
           "totalFare": {
             "anyOf": [
@@ -2354,29 +2358,29 @@
                 "type": "null"
               }
             ],
-            "description": "Total dalam rupiah buat pilihan rute ini. Null kalau tarifnya tidak bisa dihitung.",
+            "description": "Total tarif dalam rupiah. Null kalau tidak bisa dihitung",
             "examples": [
               14000
             ]
           },
           "totalDistanceM": {
             "type": "number",
-            "description": "Total jarak pilihan rute ini dalam meter.",
+            "description": "Total jarak dalam meter",
             "format": "double"
           },
           "transferCount": {
             "type": "number",
-            "description": "Berapa kali harus pindah kendaraan, dihitung dari sisi penumpang.",
+            "description": "Berapa kali pindah kendaraan",
             "format": "double"
           },
           "boardings": {
             "type": "number",
-            "description": "Berapa kali naik kendaraan. Beda tipis dari `transferCount`: ganti kereta di peron yang sama tetap dihitung naik, tapi tidak dihitung transit.",
+            "description": "Berapa kali naik kendaraan. Ganti kereta di peron yang sama ikut dihitung, beda dari `transferCount`",
             "format": "double"
           },
           "walkDistanceM": {
             "type": "number",
-            "description": "Total jarak jalan kaki di pilihan rute ini dalam meter, apa adanya tanpa pembulatan, buat membandingkan rute. Buat ditampilkan, jumlahkan `distanceM` tahap jalan kakinya supaya sama dengan yang tertulis di tiap tahap.",
+            "description": "Total jalan kaki dalam meter tanpa pembulatan, buat membandingkan rute. Buat ditampilkan, jumlahkan `distanceM` tiap tahap",
             "format": "double"
           },
           "labels": {
@@ -2384,13 +2388,24 @@
             "items": {
               "$ref": "#/components/schemas/FareJourneyLabel"
             },
-            "description": "Boleh kosong, dan itu wajar: rute yang tidak menang sendirian di kriteria mana pun memang tidak punya kelebihan khusus buat disebut."
+            "description": "Boleh kosong kalau rutenya tidak unggul sendirian di kriteria mana pun"
           },
           "arrivalAt": {
             "type": "string",
-            "description": "Jam sampai tujuan. Cuma ada kalau semua tahap naik kendaraannya punya jadwal, jadi kalau ada tahap yang pakai TransJakarta memang tidak muncul.",
+            "description": "Jam sampai tujuan, kalau semua tahapnya punya jadwal",
             "examples": [
               "2026-09-07T08:02:00+07:00"
+            ]
+          },
+          "late": {
+            "description": "Tidak ada kereta di rute ini yang sampai sebelum `arriveBy`. Jamnya dari kereta pertama hari itu",
+            "type": "boolean"
+          },
+          "leaveBy": {
+            "type": "string",
+            "description": "Perkiraan paling lambat mulai jalan biar sampai sebelum `arriveBy`, dengan jeda buat bus yang telat. Bukan jam bus, tulis \"sekitar\"",
+            "examples": [
+              "2026-12-28T07:15:00+07:00"
             ]
           },
           "estimate": {
@@ -2398,12 +2413,12 @@
             "properties": {
               "durationS": {
                 "type": "number",
-                "description": "Perkiraan lama perjalanan dalam detik, dihitung dari jam yang diminta (`at`) sampai tiba.",
+                "description": "Perkiraan lama perjalanan dalam detik, dari `at` sampai tiba",
                 "format": "double"
               },
               "fromS": {
                 "type": "number",
-                "description": "Detik dari `at` sampai naik kendaraan pertama kalau itu terjadwal, selain itu 0.",
+                "description": "Detik dari `at` sampai naik kendaraan pertama kalau ada jadwalnya, selain itu 0",
                 "format": "double"
               }
             },
@@ -2411,7 +2426,7 @@
               "durationS",
               "fromS"
             ],
-            "description": "Perkiraan waktu tempuh buat rute yang ada TransJakarta-nya. Bukan jadwal: jangan ditampilkan sebagai jam."
+            "description": "Perkiraan waktu tempuh buat rute dengan TransJakarta. Bukan jadwal, jangan ditampilkan sebagai jam"
           },
           "departures": {
             "$ref": "#/components/schemas/OtwDepartures"
@@ -2429,7 +2444,7 @@
           "labels"
         ],
         "title": "OtwJourney",
-        "description": "Satu pilihan rute sebagai urutan langkah."
+        "description": "Satu pilihan rute dalam urutan langkah"
       },
       "OtwResult": {
         "type": "object",
@@ -2445,7 +2460,14 @@
             "items": {
               "$ref": "#/components/schemas/OtwJourney"
             },
-            "description": "Pilihan rute, urutannya sama dengan `/_internal/trips`."
+            "description": "Pilihan rute, urutannya sama dengan `/_internal/trips`"
+          },
+          "arriveBy": {
+            "type": "string",
+            "description": "Batas jam sampai yang diminta. Cuma ada kalau `arriveBy` dikirim",
+            "examples": [
+              "2026-12-28T08:30:00+07:00"
+            ]
           }
         },
         "required": [
@@ -2454,7 +2476,7 @@
           "journeys"
         ],
         "title": "OtwResult",
-        "description": "Beberapa pilihan rute buat satu pasangan stasiun, masing-masing sebagai urutan langkah."
+        "description": "Beberapa pilihan rute dalam urutan langkah"
       }
     }
   },
@@ -2469,7 +2491,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Berhasil.",
+            "description": "Berhasil",
             "content": {
               "application/json": {
                 "schema": {
@@ -2477,7 +2499,7 @@
                   "properties": {
                     "status": {
                       "type": "number",
-                      "description": "Sama dengan HTTP status code-nya.",
+                      "description": "Sama dengan HTTP status code",
                       "examples": [
                         200
                       ],
@@ -2591,7 +2613,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Berhasil.",
+            "description": "Berhasil",
             "content": {
               "application/json": {
                 "schema": {
@@ -2599,7 +2621,7 @@
                   "properties": {
                     "status": {
                       "type": "number",
-                      "description": "Sama dengan HTTP status code-nya.",
+                      "description": "Sama dengan HTTP status code",
                       "examples": [
                         200
                       ],
@@ -2684,7 +2706,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Berhasil.",
+            "description": "Berhasil",
             "content": {
               "application/json": {
                 "schema": {
@@ -2692,7 +2714,7 @@
                   "properties": {
                     "status": {
                       "type": "number",
-                      "description": "Sama dengan HTTP status code-nya.",
+                      "description": "Sama dengan HTTP status code",
                       "examples": [
                         200
                       ],
@@ -2717,13 +2739,13 @@
       "get": {
         "operationId": "getHubs",
         "summary": "Daftar pumpunan moda",
-        "description": "Beberapa stasiun yang dianggap satu tempat karena saling terhubung. Dukuh Atas, misalnya, mencakup Sudirman, BNI City, plus stasiun MRT dan LRT-nya. Diurutkan dari yang paling ramai.",
+        "description": "Kumpulan stasiun yang saling terhubung, seperti Dukuh Atas. Urut dari yang paling ramai",
         "tags": [
           "Pumpunan Moda"
         ],
         "responses": {
           "200": {
-            "description": "Berhasil.",
+            "description": "Berhasil",
             "content": {
               "application/json": {
                 "schema": {
@@ -2731,7 +2753,7 @@
                   "properties": {
                     "status": {
                       "type": "number",
-                      "description": "Sama dengan HTTP status code-nya.",
+                      "description": "Sama dengan HTTP status code",
                       "examples": [
                         200
                       ],
@@ -2759,7 +2781,7 @@
       "get": {
         "operationId": "getHubsBySlug",
         "summary": "Detail pumpunan moda",
-        "description": "Satu pumpunan moda lengkap dengan stasiun-stasiun di dalamnya.",
+        "description": "Satu pumpunan moda dengan stasiun di dalamnya",
         "tags": [
           "Pumpunan Moda"
         ],
@@ -2774,12 +2796,12 @@
                 "dukuh-atas"
               ]
             },
-            "description": "Kunci URL pumpunan moda, bisa diambil dari `/hubs`."
+            "description": "Slug dari `/hubs`"
           }
         ],
         "responses": {
           "200": {
-            "description": "Berhasil.",
+            "description": "Berhasil",
             "content": {
               "application/json": {
                 "schema": {
@@ -2787,7 +2809,7 @@
                   "properties": {
                     "status": {
                       "type": "number",
-                      "description": "Sama dengan HTTP status code-nya.",
+                      "description": "Sama dengan HTTP status code",
                       "examples": [
                         200
                       ],
@@ -2806,7 +2828,7 @@
             }
           },
           "404": {
-            "description": "Tidak ada pumpunan moda dengan slug tersebut.",
+            "description": "Pumpunan moda tidak ditemukan",
             "content": {
               "application/json": {
                 "schema": {
@@ -2839,7 +2861,7 @@
       "get": {
         "operationId": "getLinesByOperatorByLineCode",
         "summary": "Detail lin",
-        "description": "Struktur lengkap satu lin, urut dari stasiun awal. Lin yang lurus cuma punya satu segmen `TRUNK`. Lin yang bercabang seperti loop Cikarang atau ramp Nambo punya segmen tambahan yang menunjukkan di mana cabangnya berpisah dan menyatu lagi.",
+        "description": "Ruas dan stasiun satu lin, urut dari stasiun awal",
         "tags": [
           "Lin"
         ],
@@ -2854,7 +2876,7 @@
                 "KCI"
               ]
             },
-            "description": "Kode operator, misalnya `KCI`, `MRTJ`, `TJ`."
+            "description": "Kode operator dari `/operators`"
           },
           {
             "in": "path",
@@ -2866,12 +2888,12 @@
                 "C"
               ]
             },
-            "description": "Kode lin, bisa diambil dari `/operators`."
+            "description": "Kode lin dari `/operators`"
           }
         ],
         "responses": {
           "200": {
-            "description": "Berhasil.",
+            "description": "Berhasil",
             "content": {
               "application/json": {
                 "schema": {
@@ -2879,7 +2901,7 @@
                   "properties": {
                     "status": {
                       "type": "number",
-                      "description": "Sama dengan HTTP status code-nya.",
+                      "description": "Sama dengan HTTP status code",
                       "examples": [
                         200
                       ],
@@ -2898,7 +2920,7 @@
             }
           },
           "404": {
-            "description": "Operator atau lin-nya tidak ditemukan, atau lin-nya belum punya data topologi (`NO_TOPOLOGY`).",
+            "description": "Operator atau lin tidak ditemukan, atau datanya belum ada (`NO_TOPOLOGY`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2931,13 +2953,13 @@
       "get": {
         "operationId": "getOperators",
         "summary": "Daftar operator",
-        "description": "Semua operator transit beserta lin yang mereka jalankan. Bagus dipanggil duluan, karena kode dari sini dipakai di seluruh API.",
+        "description": "Semua operator dan linnya. Panggil ini duluan, karena kodenya dipakai di endpoint lain",
         "tags": [
           "Operator"
         ],
         "responses": {
           "200": {
-            "description": "Berhasil.",
+            "description": "Berhasil",
             "content": {
               "application/json": {
                 "schema": {
@@ -2945,7 +2967,7 @@
                   "properties": {
                     "status": {
                       "type": "number",
-                      "description": "Sama dengan HTTP status code-nya.",
+                      "description": "Sama dengan HTTP status code",
                       "examples": [
                         200
                       ],
@@ -2973,13 +2995,13 @@
       "get": {
         "operationId": "getStations",
         "summary": "Daftar semua stasiun",
-        "description": "Semua stasiun dari seluruh operator yang bisa dicari. Stasiun yang cuma dipakai buat routing tidak termasuk di sini. Isinya jarang berubah, jadi bisa di-cache di sisi kamu.",
+        "description": "Semua stasiun yang bisa dicari, dari seluruh operator. Isinya jarang berubah, jadi bisa di-cache",
         "tags": [
           "Stasiun"
         ],
         "responses": {
           "200": {
-            "description": "Berhasil.",
+            "description": "Berhasil",
             "content": {
               "application/json": {
                 "schema": {
@@ -2987,7 +3009,7 @@
                   "properties": {
                     "status": {
                       "type": "number",
-                      "description": "Sama dengan HTTP status code-nya.",
+                      "description": "Sama dengan HTTP status code",
                       "examples": [
                         200
                       ],
@@ -3015,7 +3037,7 @@
       "get": {
         "operationId": "getStationsByOperatorByStationCode",
         "summary": "Detail stasiun",
-        "description": "Detail lengkap satu stasiun, termasuk fasilitas dan koordinatnya. Beda dengan endpoint daftar, di sini stasiun yang cuma dipakai buat routing juga ikut dikembalikan.",
+        "description": "Satu stasiun dengan fasilitas dan koordinatnya, termasuk yang cuma buat routing",
         "tags": [
           "Stasiun"
         ],
@@ -3030,7 +3052,7 @@
                 "KCI"
               ]
             },
-            "description": "Kode operator, misalnya `KCI`, `MRTJ`, `TJ`."
+            "description": "Kode operator dari `/operators`"
           },
           {
             "in": "path",
@@ -3042,12 +3064,12 @@
                 "SUD"
               ]
             },
-            "description": "Kode stasiun versi operatornya, bukan station id yang lengkap."
+            "description": "Kode stasiun, bukan station ID lengkap"
           }
         ],
         "responses": {
           "200": {
-            "description": "Berhasil.",
+            "description": "Berhasil",
             "content": {
               "application/json": {
                 "schema": {
@@ -3055,7 +3077,7 @@
                   "properties": {
                     "status": {
                       "type": "number",
-                      "description": "Sama dengan HTTP status code-nya.",
+                      "description": "Sama dengan HTTP status code",
                       "examples": [
                         200
                       ],
@@ -3074,7 +3096,7 @@
             }
           },
           "404": {
-            "description": "Kode operator atau stasiun tidak ditemukan.",
+            "description": "Kode operator atau stasiun tidak ditemukan",
             "content": {
               "application/json": {
                 "schema": {
@@ -3107,7 +3129,7 @@
       "get": {
         "operationId": "getStationsByOperatorByStationCodeDensity",
         "summary": "Perkiraan kepadatan stasiun per jam",
-        "description": "Seberapa padat stasiun ini BIASANYA di tiap jam, buat hari yang diminta. Ini perkiraan dari jadwal kereta, data penumpang yang dipublikasikan operator, dan pola jam sibuk. BUKAN pantauan live, jadi bisa meleset pas ada kejadian khusus.\n\nSkalanya 0 lengang, 1 ramai, 2 padat, 3 sangat padat. Tiap jam dikasih rentang `min` sampai `max` karena modelnya nggak bisa yakin persis: stasiun yang data penumpangnya dipublikasikan rentangnya lebih sempit daripada yang cuma diperkirakan.\n\nSementara cuma stasiun kereta (KCI, MRT, LRT Jakarta, LRT Jabodebek). Halte TransJakarta dapat `null` semua.",
+        "description": "Perkiraan kepadatan dari jadwal, data penumpang, dan pola jam sibuk. Bukan kondisi live. Belum ada buat TransJakarta, semua jamnya null",
         "tags": [
           "Stasiun"
         ],
@@ -3122,7 +3144,7 @@
                 "KCI"
               ]
             },
-            "description": "Kode operator, misalnya `KCI`, `MRTJ`, `TJ`."
+            "description": "Kode operator dari `/operators`"
           },
           {
             "in": "path",
@@ -3134,7 +3156,7 @@
                 "SUD"
               ]
             },
-            "description": "Kode stasiun versi operatornya, bukan station id yang lengkap."
+            "description": "Kode stasiun, bukan station ID lengkap"
           },
           {
             "in": "query",
@@ -3146,12 +3168,12 @@
                 "SAT"
               ]
             },
-            "description": "Hari yang mau dilihat: `WD` (Senin-Jumat), `SAT`, atau `SUN`. Hari libur nasional ikut jadwal `SUN`. Default-nya hari ini waktu Jakarta."
+            "description": "`WD` Senin-Jumat, `SAT` Sabtu, `SUN` Minggu dan libur nasional. Default-nya hari ini"
           }
         ],
         "responses": {
           "200": {
-            "description": "Berhasil.",
+            "description": "Berhasil",
             "content": {
               "application/json": {
                 "schema": {
@@ -3159,7 +3181,7 @@
                   "properties": {
                     "status": {
                       "type": "number",
-                      "description": "Sama dengan HTTP status code-nya.",
+                      "description": "Sama dengan HTTP status code",
                       "examples": [
                         200
                       ],
@@ -3178,7 +3200,7 @@
             }
           },
           "404": {
-            "description": "Kode operator atau stasiun tidak ditemukan.",
+            "description": "Kode operator atau stasiun tidak ditemukan",
             "content": {
               "application/json": {
                 "schema": {
@@ -3211,7 +3233,7 @@
       "get": {
         "operationId": "getStationsByOperatorByStationCodeExits",
         "summary": "Pintu keluar satu stasiun",
-        "description": "Daftar pintu keluar atau gerbang stasiun, urut berdasarkan nama pintu. Datanya diisi bertahap per stasiun, jadi array kosong artinya belum dicatat, bukan berarti stasiunnya nggak punya pintu.",
+        "description": "Urut berdasarkan nama pintu. Array kosong berarti belum dicatat, bukan tidak punya pintu",
         "tags": [
           "Stasiun"
         ],
@@ -3226,7 +3248,7 @@
                 "KCI"
               ]
             },
-            "description": "Kode operator, misalnya `KCI`, `MRTJ`, `TJ`."
+            "description": "Kode operator dari `/operators`"
           },
           {
             "in": "path",
@@ -3238,12 +3260,12 @@
                 "SUD"
               ]
             },
-            "description": "Kode stasiun versi operatornya, bukan station id yang lengkap."
+            "description": "Kode stasiun, bukan station ID lengkap"
           }
         ],
         "responses": {
           "200": {
-            "description": "Berhasil.",
+            "description": "Berhasil",
             "content": {
               "application/json": {
                 "schema": {
@@ -3251,7 +3273,7 @@
                   "properties": {
                     "status": {
                       "type": "number",
-                      "description": "Sama dengan HTTP status code-nya.",
+                      "description": "Sama dengan HTTP status code",
                       "examples": [
                         200
                       ],
@@ -3273,7 +3295,7 @@
             }
           },
           "404": {
-            "description": "Kode operator atau stasiun tidak ditemukan.",
+            "description": "Kode operator atau stasiun tidak ditemukan",
             "content": {
               "application/json": {
                 "schema": {
@@ -3306,7 +3328,7 @@
       "get": {
         "operationId": "getStationsByOperatorByStationCodeHeadway",
         "summary": "Frekuensi kendaraan di satu stasiun",
-        "description": "Rata-rata berapa lama sekali kendaraan tiap lin lewat stasiun ini. Ini BUKAN jadwal: nggak bisa dipakai buat tahu keberangkatan berikutnya jam berapa, cuma buat tahu kira-kira nunggunya berapa lama.\n\nAngkanya ikut hari: sebagian koridor lebih jarang atau malah nggak jalan pas akhir pekan. Defaultnya hari ini di Jakarta, atau tentukan sendiri lewat `day`. Lin yang nggak jalan di hari yang diminta `headwayS`-nya `null` dan `days`-nya berisi hari-hari lin itu jalan.",
+        "description": "Rata-rata jarak antar kendaraan tiap lin. Bukan jadwal, jadi tidak bisa dipakai buat tahu keberangkatan berikutnya",
         "tags": [
           "Stasiun"
         ],
@@ -3321,7 +3343,7 @@
                 "KCI"
               ]
             },
-            "description": "Kode operator, misalnya `KCI`, `MRTJ`, `TJ`."
+            "description": "Kode operator dari `/operators`"
           },
           {
             "in": "path",
@@ -3333,7 +3355,7 @@
                 "SUD"
               ]
             },
-            "description": "Kode stasiun versi operatornya, bukan station id yang lengkap."
+            "description": "Kode stasiun, bukan station ID lengkap"
           },
           {
             "in": "query",
@@ -3345,7 +3367,7 @@
                 "SAT"
               ]
             },
-            "description": "Hari yang mau dilihat: `WD` (Senin-Jumat), `SAT`, atau `SUN`. Hari libur nasional ikut jadwal `SUN`. Default-nya hari ini waktu Jakarta."
+            "description": "`WD` Senin-Jumat, `SAT` Sabtu, `SUN` Minggu dan libur nasional. Default-nya hari ini"
           },
           {
             "in": "query",
@@ -3357,12 +3379,12 @@
                 "8"
               ]
             },
-            "description": "Jam yang mau dilihat, 0-23 waktu Jakarta. Default-nya jam sekarang. Dipakai buat `headwayS`: frekuensi TransJakarta beda-beda tiap jam."
+            "description": "Jam 0 sampai 23, waktu Jakarta. Cuma berpengaruh ke TransJakarta. Default-nya jam sekarang"
           }
         ],
         "responses": {
           "200": {
-            "description": "Berhasil.",
+            "description": "Berhasil",
             "content": {
               "application/json": {
                 "schema": {
@@ -3370,7 +3392,7 @@
                   "properties": {
                     "status": {
                       "type": "number",
-                      "description": "Sama dengan HTTP status code-nya.",
+                      "description": "Sama dengan HTTP status code",
                       "examples": [
                         200
                       ],
@@ -3392,7 +3414,7 @@
             }
           },
           "404": {
-            "description": "Kode operator atau stasiun tidak ditemukan.",
+            "description": "Kode operator atau stasiun tidak ditemukan",
             "content": {
               "application/json": {
                 "schema": {
@@ -3425,7 +3447,7 @@
       "get": {
         "operationId": "getStationsByOperatorByStationCodeTimetableGrouped",
         "summary": "Jadwal stasiun, dikelompokkan",
-        "description": "Jadwal keberangkatan yang sudah dikelompokkan per lin, arah, dan tujuan, sesuai bentuk yang ditampilkan papan keberangkatan. Arahnya ditentukan dari stasiun terakhir tiap perjalanan.\n\nKalau butuh response yang lebih ringan, pakai `compact=1`. Tiap keberangkatan jadi tuple `[tripNumber, minutesSinceMidnight]`, bukan object penuh. Menitnya pakai waktu lokal Asia/Jakarta, dari 0 sampai 1439.\n\nBisa dipersempit ke rentang jam pakai `from` dan `to` (format `HH:MM`, dibulatkan ke jam bulat). Pengelompokannya tetap dihitung dari jadwal sehari penuh, jadi arah dan tujuan yang muncul tidak berubah cuma karena rentangnya dipersempit; yang tersaring keberangkatannya.",
+        "description": "Keberangkatan per lin, arah, dan tujuan, seperti di papan keberangkatan. Pakai `compact=1` buat response yang lebih ringan",
         "tags": [
           "Stasiun"
         ],
@@ -3440,7 +3462,7 @@
                 "KCI"
               ]
             },
-            "description": "Kode operator, misalnya `KCI`, `MRTJ`, `TJ`."
+            "description": "Kode operator dari `/operators`"
           },
           {
             "in": "path",
@@ -3452,7 +3474,7 @@
                 "SUD"
               ]
             },
-            "description": "Kode stasiun versi operatornya, bukan station id yang lengkap."
+            "description": "Kode stasiun, bukan station ID lengkap"
           },
           {
             "in": "query",
@@ -3464,7 +3486,7 @@
                 "1"
               ]
             },
-            "description": "Isi `1` kalau mau keberangkatannya dalam bentuk tuple. Nilai lain akan mengembalikan bentuk penuh."
+            "description": "Isi `1` buat keberangkatan dalam bentuk tuple"
           },
           {
             "in": "query",
@@ -3476,7 +3498,7 @@
                 "SAT"
               ]
             },
-            "description": "Hari yang mau dilihat: `WD` (Senin-Jumat), `SAT`, atau `SUN`. Hari libur nasional ikut jadwal `SUN`. Default-nya hari ini waktu Jakarta."
+            "description": "`WD` Senin-Jumat, `SAT` Sabtu, `SUN` Minggu dan libur nasional. Default-nya hari ini"
           },
           {
             "in": "query",
@@ -3488,7 +3510,7 @@
                 "12:00"
               ]
             },
-            "description": "Awal rentang jam keberangkatan, format `HH:MM` 24 jam, waktu lokal Asia/Jakarta. Dibulatkan ke bawah ke jam bulat, jadi `12:13` sama saja dengan `12:00`. Kalau cuma `to` yang diisi, rentangnya mulai dari `00:00`."
+            "description": "Mulai dari jam berapa, `HH:MM` waktu Jakarta. Dibulatkan ke bawah, jadi `12:13` dihitung `12:00`"
           },
           {
             "in": "query",
@@ -3500,12 +3522,12 @@
                 "15:00"
               ]
             },
-            "description": "Akhir rentang jam keberangkatan. Dibulatkan ke atas sampai akhir jamnya, jadi `15:18` mencakup semua keberangkatan sampai `15:59` dan yang diminta tidak ada yang hilang. Boleh lebih kecil dari `from` buat rentang yang melewati tengah malam, misalnya `22:00` sampai `02:00`. Kalau persis sama dengan `from`, yang keluar sehari penuh."
+            "description": "Sampai jam berapa, `HH:MM`. Dibulatkan ke akhir jam, jadi `15:18` dihitung `15:59`. Boleh lebih kecil dari `from` buat lewat tengah malam, dan kalau sama hasilnya sehari penuh"
           }
         ],
         "responses": {
           "200": {
-            "description": "Berhasil.",
+            "description": "Berhasil",
             "content": {
               "application/json": {
                 "schema": {
@@ -3513,7 +3535,7 @@
                   "properties": {
                     "status": {
                       "type": "number",
-                      "description": "Sama dengan HTTP status code-nya.",
+                      "description": "Sama dengan HTTP status code",
                       "examples": [
                         200
                       ],
@@ -3535,7 +3557,7 @@
             }
           },
           "400": {
-            "description": "Format `from` atau `to` salah (`INVALID_TIME_RANGE`). Pakai `HH:MM` 24 jam.",
+            "description": "Format `from` atau `to` salah (`INVALID_TIME_RANGE`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -3562,7 +3584,7 @@
             }
           },
           "404": {
-            "description": "Kode operator atau stasiun tidak ditemukan.",
+            "description": "Kode operator atau stasiun tidak ditemukan",
             "content": {
               "application/json": {
                 "schema": {
@@ -3595,7 +3617,7 @@
       "get": {
         "operationId": "getStationsByOperatorByStationCodeTransfers",
         "summary": "Transfer dari satu stasiun",
-        "description": "Sambungan ke stasiun terdekat, termasuk yang beda operator, lengkap dengan jarak jalan kakinya. Transfer `INTERNAL` masih di dalam area berbayar, sedangkan `EXTERNAL` berarti kamu harus tap keluar dulu lalu tap masuk lagi.",
+        "description": "Stasiun yang bisa dicapai dengan jalan kaki, termasuk milik operator lain",
         "tags": [
           "Stasiun"
         ],
@@ -3610,7 +3632,7 @@
                 "KCI"
               ]
             },
-            "description": "Kode operator, misalnya `KCI`, `MRTJ`, `TJ`."
+            "description": "Kode operator dari `/operators`"
           },
           {
             "in": "path",
@@ -3622,12 +3644,12 @@
                 "SUD"
               ]
             },
-            "description": "Kode stasiun versi operatornya, bukan station id yang lengkap."
+            "description": "Kode stasiun, bukan station ID lengkap"
           }
         ],
         "responses": {
           "200": {
-            "description": "Berhasil.",
+            "description": "Berhasil",
             "content": {
               "application/json": {
                 "schema": {
@@ -3635,7 +3657,7 @@
                   "properties": {
                     "status": {
                       "type": "number",
-                      "description": "Sama dengan HTTP status code-nya.",
+                      "description": "Sama dengan HTTP status code",
                       "examples": [
                         200
                       ],
@@ -3657,7 +3679,7 @@
             }
           },
           "404": {
-            "description": "Kode operator atau stasiun tidak ditemukan.",
+            "description": "Kode operator atau stasiun tidak ditemukan",
             "content": {
               "application/json": {
                 "schema": {

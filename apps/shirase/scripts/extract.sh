@@ -1,29 +1,21 @@
 #!/usr/bin/env bash
-# Cuts Jabodetabek out of a Protomaps daily planet build, over HTTP range
-# requests (the ~140 GB planet is never downloaded).
+# Cut Jabodetabek out of a Protomaps planet build, into data/jabodetabek-<build>.pmtiles.
 #
 #   pnpm --filter @commute/shirase extract              # latest build, dry run
 #   pnpm --filter @commute/shirase extract -- --write   # latest build, write it
 #   BUILD=20261114 pnpm --filter @commute/shirase extract -- --write
 #
-# Output: data/jabodetabek-<build>.pmtiles. The build date IS the tileset's
-# version: shirase serves it as /jabodetabek-<build>/{z}/{x}/{y}.mvt, and a
-# refresh is a new name instead of an overwrite (see src/app.ts).
-#
-# Daily builds are deleted after a while, so pin BUILD only for a re-run of a
-# recent one; the default asks build-metadata.protomaps.dev for the newest.
+# A refresh gets a new name, never overwrites; see src/app.ts. Old builds are deleted upstream.
 
 source "$(dirname "${BASH_SOURCE[0]}")/tools.sh"
 
-# Same box as the web app's bus-map.json sanity test: Jabodetabek plus Banten
-# west to Merak, since the rail dots reach there.
+# Jabodetabek, and Banten to Merak. Same as the web app's bus-map.json test.
 BBOX="105.9,-6.8,107.3,-5.85"
-# Street level. z15 carries building footprints and every road; going to z16
-# roughly doubles the file for detail Peta Bus does not draw.
+# Has every road and building. z16 would double the file.
 MAXZOOM=15
 
 write=0
-# Anywhere in the arguments: `pnpm ... extract -- --write` passes the `--` through.
+# pnpm passes the `--` through.
 for arg in "$@"; do
   [[ "$arg" == "--write" ]] && write=1
 done

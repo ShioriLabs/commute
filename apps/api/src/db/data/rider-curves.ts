@@ -1,20 +1,7 @@
-/*
- * Hourly boarding shares per operator: what fraction of a day's riders tap in
- * during each clock hour (WIB), index 0 = 00:00–00:59.
- *
- * Source: JakLingko Indonesia "jam_sibuk_per_pto" export, received 2026-10-05.
- * Only the SHAPE is committed. The export states no time window and counts only
- * JakLingko payers (≈ all MRT riders, ≈ 9% of TJ's, ≈ 1% of KCI's relative to
- * MRT), so its totals and cross-operator comparisons mean nothing outside
- * JakLingko and are deliberately not stored here.
- *
- * KCI's curve under-weights the morning: KCI's own releases put ~35% of a
- * normal weekday's boardings before 10:00 against 28.3% here. The correction
- * is applied in density/curves.ts (reweightMorning), not baked in, so this file
- * stays the source as received. See docs/station-density.md "KCI calibration".
- *
- * "LRT" in the export is taken to be LRT Jakarta. LRT Jabodebek has no curve
- * and borrows KCI's in the density generator.
+/**
+ * Share of a day's riders tapping in per hour (WIB). Source: JakLingko "jam_sibuk_per_pto",
+ * received 2026-10-05. Only the shape is usable, not the totals. density/curves.ts corrects KCI's
+ * low morning. See docs/station-density.md.
  */
 export const RIDER_CURVES = {
   MRTJ: [0.0001, 0.0001, 0.0, 0.0004, 0.0038, 0.0264, 0.0949, 0.1418, 0.0919, 0.0406, 0.0204, 0.0186, 0.0202, 0.0201, 0.0205, 0.032, 0.0756, 0.1357, 0.1046, 0.0621, 0.0402, 0.0297, 0.0171, 0.0029],
