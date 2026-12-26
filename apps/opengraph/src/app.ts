@@ -1,5 +1,6 @@
 import { Hono, type Context } from 'hono'
 import { cors } from 'hono/cors'
+import { classifyUa } from '@commute/constants'
 import { renderFareCard, renderLineCard, renderStopCard, type ChainLine } from './render'
 import type { OperatorWithLines, Station } from '@commute/schemas'
 import { vocabFor } from '../../web/app/lib/page-titles'
@@ -33,34 +34,6 @@ const stationPath = (id: string) => {
 }
 
 const app = new Hono<{ Bindings: Bindings }>()
-
-/** Keep in step with CRAWLER_UA in apps/web/functions/_middleware.ts. */
-const UA_CLASSES: [label: string, needle: string][] = [
-  ['facebook', 'facebookexternalhit'],
-  ['twitter', 'twitterbot'],
-  ['slack', 'slackbot'],
-  ['discord', 'discordbot'],
-  ['whatsapp', 'whatsapp'],
-  ['telegram', 'telegrambot'],
-  ['googlebot', 'googlebot'],
-  ['bingbot', 'bingbot'],
-  ['linkedin', 'linkedinbot'],
-  ['pinterest', 'pinterest'],
-  ['reddit', 'redditbot'],
-  ['embedly', 'embedly'],
-  ['skype', 'skypeuripreview'],
-  ['applebot', 'applebot'],
-  ['yandex', 'yandex']
-]
-
-function classifyUa(ua: string | undefined): string {
-  if (!ua) return 'none'
-  const lower = ua.toLowerCase()
-  for (const [label, needle] of UA_CLASSES) {
-    if (lower.includes(needle)) return label
-  }
-  return lower.includes('mozilla/') ? 'browser' : 'other'
-}
 
 // Log one structured line per request.
 app.use('*', async (c, next) => {
