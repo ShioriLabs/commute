@@ -85,7 +85,7 @@ export function JourneySummary({ journey }: { journey: OtwJourney }) {
       <div className="flex items-center gap-3">
         <RideChain journey={journey} />
         <span className="ml-auto text-sm font-bold text-brand">{journey.totalFare !== null ? formatFare(journey.totalFare) : null}</span>
-        <span className="figure text-2xl font-bold tracking-tight">{duration ?? onFoot ?? '—'}</span>
+        <span className="shrink-0 whitespace-nowrap figure text-2xl font-bold tracking-tight">{duration ?? onFoot ?? '—'}</span>
       </div>
       <div className="mt-2 flex items-baseline justify-between gap-2 text-sm font-semibold">
         <span className={clsx(leaveIn && 'text-emerald-700')}>
@@ -97,6 +97,10 @@ export function JourneySummary({ journey }: { journey: OtwJourney }) {
         </span>
         {journey.arrivalAt ? <span className="text-slate-900">{`Tiba ${formatClock(journey.arrivalAt)}`}</span> : null}
       </div>
+      {/* The duration alone would not reach the deadline. */}
+      {!boardsAt && journey.leaveBy && duration
+        ? <p className="mt-0.5 text-sm font-semibold text-slate-600">Sisa waktunya buat jaga-jaga</p>
+        : null}
       <div className="mt-3"><ProportionBar journey={journey} /></div>
     </div>
   )

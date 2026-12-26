@@ -115,7 +115,7 @@ export function JourneyOptionRow({ journey, onSelect, departures, arriveBy }: {
         : left ? 'Udah berangkat' : 'Berangkat paling lambat'
   // A bus never gets an arrival, only how long the trip usually takes.
   const busNote = arriveBy && goAt && !arrivalAt
-    ? duration ? `${duration}, ${leaveBy ? 'udah termasuk nunggu bus' : 'lanjut bus tanpa jadwal'}` : 'Bus tanpa jadwal'
+    ? duration ? `${duration}, ${leaveBy ? 'sisanya buat jaga-jaga' : 'lanjut bus tanpa jadwal'}` : 'Bus tanpa jadwal'
     : null
 
   return (
@@ -128,8 +128,9 @@ export function JourneyOptionRow({ journey, onSelect, departures, arriveBy }: {
       {/* Full width: long line chains leave little room beside them. */}
       {eyebrow ? <p className={clsx('text-xs font-bold', left || journey.late ? 'text-amber-800' : 'text-slate-600')}>{eyebrow}</p> : null}
       <div className="flex items-start gap-3">
-        <div className="flex-1 min-w-0">
-          <p className={clsx('figure text-2xl font-bold tracking-tight tabular-nums leading-tight', live && 'text-emerald-700', left && 'text-slate-500')}>
+        {/* Keep the lead whole; the chain wraps instead. */}
+        <div className="flex-1 min-w-min">
+          <p className={clsx('figure whitespace-nowrap text-2xl font-bold tracking-tight tabular-nums leading-tight', live && 'text-emerald-700', left && 'text-slate-500')}>
             {lead}
           </p>
           {busNote
@@ -160,9 +161,9 @@ export function JourneyOptionRow({ journey, onSelect, departures, arriveBy }: {
                 </p>
               )}
         </div>
-        <div className="shrink-0 flex flex-col items-end gap-1">
+        <div className="min-w-0 flex flex-col items-end gap-1">
           <RideChain journey={journey} />
-          <span className="figure text-sm font-bold text-slate-900">{fareText ?? 'Tarif tidak tersedia'}</span>
+          <span className="figure text-sm font-bold text-slate-900 text-right">{fareText ?? 'Tarif tidak tersedia'}</span>
         </div>
       </div>
       {busNote ? <p className="mt-1 text-sm font-semibold text-slate-600">{busNote}</p> : null}
