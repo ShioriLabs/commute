@@ -199,7 +199,7 @@ export function toOtwJourney(journey: FareJourney, { insideOf, walking }: OtwOpt
 
   legs.forEach((leg, index) => (leg.type === 'RIDE' ? addRide(leg, index) : addWalk(leg, index)))
 
-  const { segments, totalFare, totalDistanceM, transferCount, boardings, walkDistanceM, labels, arrivalAt, late, estimate, moreDepartures, resumesAt } = journey
+  const { segments, totalFare, totalDistanceM, transferCount, boardings, walkDistanceM, labels, arrivalAt, late, leaveBy, estimate, moreDepartures, resumesAt } = journey
   return {
     key: journeyKey(journey),
     steps,
@@ -212,6 +212,7 @@ export function toOtwJourney(journey: FareJourney, { insideOf, walking }: OtwOpt
     labels,
     ...(arrivalAt && { arrivalAt }),
     ...(late && { late }),
+    ...(leaveBy && { leaveBy }),
     ...(estimate && { estimate: { durationS: estimate.durationS, fromS: estimate.fromS } }),
     ...(byBoard.length > 0 || moreDepartures || resumesAt
       ? { departures: { byBoard, ...(moreDepartures && { more: moreDepartures }), ...(resumesAt && { resumesAt }) } }

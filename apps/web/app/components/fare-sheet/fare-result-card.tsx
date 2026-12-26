@@ -96,16 +96,27 @@ export function JourneyOptionRow({ journey, onSelect, departures, arriveBy }: {
   const live = !arriveBy && minutesAway !== null && minutesAway < 60
   const lead = boardsAt
     ? (!arriveBy && minutesAway! <= 0 ? 'Sekarang' : live ? `${minutesAway} mnt lagi` : formatClock(boardsAt))
-    : duration ?? onFoot ?? 'Tanpa jadwal'
-  const left = arriveBy && boardsAt ? hasLeft(boardsAt, now) : false
+    : journey.leaveBy ? formatClock(journey.leaveBy) : duration ?? onFoot ?? 'Tanpa jadwal'
+  // When to be at the stop for a bus, which has no time of its own.
+  const leaveBy = boardsAt ? undefined : journey.leaveBy
+  const goAt = boardsAt ?? leaveBy
+  const left = arriveBy && goAt ? hasLeft(goAt, now) : false
   // With a deadline these are earlier, so drop the ones that left.
   const later = (departures ? departures.slice(1) : journey.departures?.more ?? [])
     .filter(departure => !arriveBy || !hasLeft(departure.departureAt, now))
     .slice(0, 2).map(departure => formatClock(departure.departureAt))
   const from = ridesOf(journey)[0]?.board.station.name
-  const eyebrow = !arriveBy || !boardsAt
+  const eyebrow = !arriveBy || !goAt
     ? null
-    : journey.late ? 'Kereta pertama' : left ? 'Udah berangkat' : 'Berangkat paling lambat'
+    : journey.late
+      ? 'Kereta pertama'
+      : leaveBy
+        ? left ? 'Harusnya udah berangkat' : 'Berangkat sekitar'
+        : left ? 'Udah berangkat' : 'Berangkat paling lambat'
+  // A bus never gets an arrival, only how long the trip usually takes.
+  const busNote = arriveBy && goAt && !arrivalAt
+    ? duration ? `${duration}, ${leaveBy ? 'sisanya buat jaga-jaga' : 'lanjut bus tanpa jadwal'}` : 'Bus tanpa jadwal'
+    : null
 
   return (
     <button
@@ -114,41 +125,48 @@ export function JourneyOptionRow({ journey, onSelect, departures, arriveBy }: {
       className="w-full text-left px-4 py-3 cursor-pointer transition-colors hover:bg-stone-100"
       style={{ '--plate-ground': 'var(--color-stone-100)' } as CSSProperties}
     >
+      {/* Full width: long line chains leave little room beside them. */}
+      {eyebrow ? <p className={clsx('text-xs font-bold', left || journey.late ? 'text-amber-800' : 'text-slate-600')}>{eyebrow}</p> : null}
       <div className="flex items-start gap-3">
-        <div className="flex-1 min-w-0">
-          {eyebrow ? <p className={clsx('text-xs font-bold', left || journey.late ? 'text-amber-800' : 'text-slate-600')}>{eyebrow}</p> : null}
-          <p className={clsx('figure text-2xl font-bold tracking-tight tabular-nums leading-tight', live && 'text-emerald-700', left && 'text-slate-500')}>
+        {/* Keep the lead whole; the chain wraps instead. */}
+        <div className="flex-1 min-w-min">
+          <p className={clsx('figure whitespace-nowrap text-2xl font-bold tracking-tight tabular-nums leading-tight', live && 'text-emerald-700', left && 'text-slate-500')}>
             {lead}
           </p>
-          <p className="mt-0.5 text-sm font-semibold text-slate-600">
-            {boardsAt && live
-              ? (
-                  <>
-                    <span className="figure tabular-nums">
-                      {formatClock(boardsAt)}
-                      {arrivalAt
-                        ? (
-                            <>
-                              <ArrowRightIcon weight="bold" aria-label="sampai" className="inline mx-1 w-3.5 h-3.5 -mt-0.5 text-slate-500" />
-                              {formatClock(arrivalAt)}
-                            </>
-                          )
-                        : null}
-                    </span>
-                    {duration ? ` · ${duration}` : ''}
-                  </>
-                )
-              : boardsAt
-                // The lead is already a clock, so show the arrival.
-                ? [arrivalAt ? `tiba ${formatClock(arrivalAt)}` : null, duration].filter(Boolean).join(' · ')
-                : onFoot ? 'Jalan kaki aja' : arriveBy ? 'Bus tanpa jadwal, jam tiba gak bisa dipastikan' : duration ? 'Bus tanpa jadwal, perkiraan' : 'Bus tanpa jadwal'}
-          </p>
+          {busNote
+            ? null
+            : (
+                <p className="mt-0.5 text-sm font-semibold text-slate-600">
+                  {boardsAt && live
+                    ? (
+                        <>
+                          <span className="figure tabular-nums">
+                            {formatClock(boardsAt)}
+                            {arrivalAt
+                              ? (
+                                  <>
+                                    <ArrowRightIcon weight="bold" aria-label="sampai" className="inline mx-1 w-3.5 h-3.5 -mt-0.5 text-slate-500" />
+                                    {formatClock(arrivalAt)}
+                                  </>
+                                )
+                              : null}
+                          </span>
+                          {duration ? ` · ${duration}` : ''}
+                        </>
+                      )
+                    : boardsAt
+                    // The lead is already a clock, so show the arrival.
+                      ? [arrivalAt ? `tiba ${formatClock(arrivalAt)}` : null, duration].filter(Boolean).join(' · ')
+                      : onFoot ? 'Jalan kaki aja' : arriveBy ? 'Bus tanpa jadwal, jam tiba gak bisa dipastikan' : duration ? 'Bus tanpa jadwal, perkiraan' : 'Bus tanpa jadwal'}
+                </p>
+              )}
         </div>
-        <div className="shrink-0 flex flex-col items-end gap-1">
+        <div className="min-w-0 flex flex-col items-end gap-1">
           <RideChain journey={journey} />
-          <span className="figure text-sm font-bold text-slate-900">{fareText ?? 'Tarif tidak tersedia'}</span>
+          <span className="figure text-sm font-bold text-slate-900 text-right">{fareText ?? 'Tarif tidak tersedia'}</span>
         </div>
       </div>
+      {busNote ? <p className="mt-1 text-sm font-semibold text-slate-600">{busNote}</p> : null}
       {from
         ? <p className="mt-1 text-sm font-semibold text-slate-600 truncate">{`${later.length ? `${arriveBy ? 'atau lebih awal' : 'berikutnya'} ${later.join(', ')} ` : ''}dari ${from}`}</p>
         : null}
@@ -288,10 +306,14 @@ function ArriveByNotice({ result, onLeaveNow }: { result: OtwResult, onLeaveNow?
   return (
     <div className="mb-3 p-4 bg-amber-100 text-amber-950 rounded-xl font-semibold flex flex-col gap-3 items-start">
       <p>
-        {notice.kind === 'MISSED' ? 'Kereta terakhir yang nyampe tepat waktu udah berangkat ' : 'Belum ada kereta yang nyampe sebelum '}
-        <span className="figure">{formatClock(notice.kind === 'MISSED' ? notice.departureAt : notice.arriveBy)}</span>
+        {notice.kind === 'MISSED'
+          ? 'Kereta terakhir yang nyampe tepat waktu udah berangkat '
+          : notice.kind === 'MISSED_BUS' ? 'Udah gak keburu, harusnya berangkat sekitar ' : 'Belum ada kereta yang nyampe sebelum '}
+        <span className="figure">
+          {formatClock(notice.kind === 'MISSED' ? notice.departureAt : notice.kind === 'MISSED_BUS' ? notice.leaveBy : notice.arriveBy)}
+        </span>
       </p>
-      {notice.kind === 'MISSED' && onLeaveNow
+      {notice.kind !== 'LATE' && onLeaveNow
         ? (
             <button type="button" onClick={onLeaveNow} className="bg-brand text-white font-bold px-4 py-2 rounded-lg cursor-pointer">
               Berangkat sekarang

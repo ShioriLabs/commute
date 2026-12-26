@@ -1,13 +1,14 @@
 import { CAR_POSITIONS, DEFAULT_EXITS, PLATFORM_CODES, type Operator, type FareContext, type SurchargedCorridor } from '@commute/constants'
 import type { Criteria, JourneyLabel, RouteLeg } from '@commute/tsundere'
 import type { FareJourney, FareJourneyLabel, FareResultLeg, FareResultLineRef, FareResultStation, OperatorCode } from '@commute/schemas'
-import { calculateTransferFare, resolveCorridorMerges, type CorridorMerge } from 'utils/fare'
+import { calculateTransferFare, resolveCorridorMerges, serviceDay, type CorridorMerge } from 'utils/fare'
 import { summarizeFares, type FareSummary } from 'utils/fare-summary'
 import { computeHeadsignCode } from 'utils/headsign'
 import { findInterliningLineCodes, mergeInterlinedLegs } from 'utils/interlining'
 import { lineKey, stationCodeOf } from 'utils/ids'
 import { mergeConsecutiveWalks } from 'utils/merge-walks'
 import { isUsefulMask } from 'utils/car-position'
+import { runsOn } from 'utils/service-days'
 import type { CorridorWalk, RideNotes, WalkNotes } from 'utils/journey-notes'
 import type { TransferExitResolver } from 'utils/transfer-exits'
 
@@ -46,7 +47,8 @@ export function planJourney(
   context: FareContext
 ): JourneyPlan {
   // Merge line changes on a shared trunk into one seat.
-  const legs = mergeInterlinedLegs(rawLegs)
+  const runs = runsOn(serviceDay(context.departureAt))
+  const legs = mergeInterlinedLegs(rawLegs, runs)
   const summary = summarizeFares(legs, context)
   // Fold a paid corridor and its free walk into one row. Fares don't change.
   const corridorMerges = resolveCorridorMerges(legs, context)
@@ -61,8 +63,10 @@ export function planJourney(
     if (leg.type !== 'RIDE') return null
     const operator = leg.operator as Operator
     const codes = leg.stationIds.map(id => stationCodeOf(operator, id))
-    const interlining = findInterliningLineCodes(operator, codes)
-    const lineCodes = interlining.length >= 2 ? interlining : [leg.lineCode]
+    const interlining = findInterliningLineCodes(operator, codes, runs)
+    // Name a line that runs when the leg's own is off that day.
+    const only = runs(leg.lineCode) ? leg.lineCode : interlining[0] ?? leg.lineCode
+    const lineCodes = interlining.length >= 2 ? interlining : [only]
     return {
       interlined: interlining.length >= 2,
       lines: lineCodes.map(lineCode => ({

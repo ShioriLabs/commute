@@ -41,6 +41,23 @@ function bridgedStops(lineKey: string, topology: LineTopology): Map<string, stri
   })
 }
 
+/**
+ * Where a leg's bus ends, for a line with its own stop list each way. The merged graph forks where
+ * the lists differ, so read the list. A list can run past the terminus to turn around (13 at CBD
+ * Ciledug), so stop where the other direction starts.
+ */
+function listedTerminus(topology: LineTopology, stationCodes: string[]): string | null {
+  if (!topology.pathReverse) return null
+  const [out, back] = [topology.path, topology.pathReverse].map(list => list.map(stop => stop.station)) as [string[], string[]]
+  for (const [list, other] of [[out, back], [back, out]] as const) {
+    const start = list.findIndex((_, i) => stationCodes.every((code, j) => list[i + j] === code))
+    if (start === -1) continue
+    const ahead = list.slice(start + stationCodes.length - 1)
+    return ahead.includes(other[0]!) ? other[0]! : ahead.at(-1)!
+  }
+  return null
+}
+
 /** Follow a leg's direction to its terminus. Null for unknown lines, closed loops and unclear forks. */
 export function computeHeadsignCode(
   operator: Operator,
@@ -50,6 +67,8 @@ export function computeHeadsignCode(
   if (stationCodes.length < 2) return null
   const topology = findTopology(operator, lineCode)
   if (!topology) return null
+  const listed = listedTerminus(topology, stationCodes)
+  if (listed) return { code: listed, viaCode: null }
 
   const graph = getLineGraph(operator, lineCode, topology)
   let prev = stationCodes[stationCodes.length - 2]!

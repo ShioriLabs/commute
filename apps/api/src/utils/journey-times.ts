@@ -1,6 +1,6 @@
 /** Add clock times and estimates to a finished answer. Run on every response, never before the KV write. */
 
-import { platformKey, type ChangeHint, type LegDeparture, type LegTiming, type RouteLeg, type Tsundere, type WalkingPreference } from '@commute/tsundere'
+import { platformKey, type ChangeHint, type JourneyEstimate, type LegDeparture, type LegTiming, type RouteLeg, type Tsundere, type WalkingPreference } from '@commute/tsundere'
 import type { FareJourney, FareJourneyDeparture, FareResultLeg, TripResult } from '@commute/schemas'
 import { atSecondsOfDay, isCutiBersama, serviceDay, secondsSinceLocalMidnight, wibIsoString } from 'utils/fare'
 import { DAY_MASK, DAY_MASK_CUTI_BERSAMA } from 'db/schemas/schedules'
@@ -9,7 +9,7 @@ import { lineCodeOf } from 'utils/ids'
 import { hopsOf } from 'utils/merge-walks'
 import type { NotedRideLeg } from 'utils/journey-notes'
 import type { RuntimesMode } from 'utils/observedFlag'
-import { estimateTjLeg, type RuntimeStatistic, type TjEstimateInputs } from 'utils/observedRuntimes'
+import { budgetTjLeg, estimateTjLeg, type RuntimeStatistic, type TjBudgetInputs, type TjEstimateInputs } from 'utils/observedRuntimes'
 import { carPositionAt, isUsefulMask } from 'utils/car-position'
 
 /** The day mask for the rider's day. */
@@ -418,22 +418,59 @@ export interface EstimateOptions extends Omit<TjEstimateInputs, 'statistic'> {
   sortStatistic?: RuntimeStatistic
 }
 
-/** Estimated arrival of a journey the timetable can't finish, or null. */
-function estimatedArrivalS(
+type EstimateLeg = Parameters<Tsundere['estimateJourney']>[1]['estimateUntimed']
+
+/** Estimated arrival of a journey the timetable can't finish, setting off at `afterS`, or null. */
+function estimateOnce(
   route: EngineRoute,
   router: Tsundere,
   context: FareContext,
+  afterS: number,
   walking: WalkingPreference | undefined,
-  inputs: TjEstimateInputs
-): { arrivalS: number, rideS: (number | null)[] } | null {
+  estimateUntimed: EstimateLeg
+): JourneyEstimate | null {
   return router.estimateJourney(route.legs, {
-    departureS: secondsSinceLocalMidnight(context.departureAt),
+    departureS: afterS,
     dayMask: dayMaskFor(context.departureAt),
     gatedLines: GATED_LINE_CODES,
     platforms: PLATFORMS,
     ...(walking === undefined ? {} : { walking }),
-    estimateUntimed: (leg, atS) => estimateTjLeg(leg, atS, inputs)
+    estimateUntimed
   })
+}
+
+/** `clockOnce` for a journey with TransJakarta, allowing for a slow bus. `departureS` is `afterS` when a bus comes first. */
+export function budgetOnce(
+  route: EngineRoute,
+  router: Tsundere,
+  context: FareContext,
+  afterS: number,
+  walking: WalkingPreference | undefined,
+  inputs: TjBudgetInputs
+): { departureS: number, arrivalS: number } | null {
+  const budget = estimateOnce(route, router, context, afterS, walking, (leg, atS) => budgetTjLeg(leg, atS, inputs))
+  if (!budget) return null
+  return { departureS: clockOnce(route, router, context, afterS, walking)?.departureS ?? afterS, arrivalS: budget.arrivalS }
+}
+
+/** The wire `estimate` for setting off at `atS`, boarding the first train at `departureS`. */
+export function estimateOf(
+  journey: FareJourney,
+  route: EngineRoute,
+  router: Tsundere,
+  context: FareContext,
+  { atS, departureS }: { atS: number, departureS: number },
+  walking: WalkingPreference | undefined,
+  inputs: TjEstimateInputs
+): NonNullable<FareJourney['estimate']> | null {
+  const median = estimateOnce(route, router, context, atS, walking, (leg, s) => estimateTjLeg(leg, s, { ...inputs, statistic: 'median' }))
+  if (!median) return null
+  return {
+    durationS: median.arrivalS - atS,
+    fromS: Math.max(0, Math.round(departureS - atS)),
+    // A merged walk spans several engine legs, a ride never does.
+    rideS: journey.legs.map((leg, i) => (leg.type === 'RIDE' ? median.rideS[route.engineIndexOf[i]!] ?? null : null))
+  }
 }
 
 /** Attach `estimate`, and the arrival to sort by. */
@@ -446,20 +483,18 @@ export function withEstimate(
 ): { journey: FareJourney, sortArrivalS: number | null } {
   if (journey.arrivalAt !== undefined || !hasTjRide(journey)) return { journey, sortArrivalS: null }
   const route = toRouteLegs(journey.legs)
-  const median = estimatedArrivalS(route, router, context, walking, { ...options, statistic: 'median' })
-  if (!median) return { journey, sortArrivalS: null }
   const atS = secondsSinceLocalMidnight(context.departureAt)
-  /** A merged walk spans several engine legs, a ride never does. */
-  const rideS = journey.legs.map((leg, i) => (leg.type === 'RIDE' ? median.rideS[route.engineIndexOf[i]!] ?? null : null))
-  const sortS = options.sortStatistic === 'p75'
-    ? estimatedArrivalS(route, router, context, walking, { ...options, statistic: 'p75' })?.arrivalS ?? null
-    : median.arrivalS
   /** Count from the first timed boarding, or from `at` when a bus comes first. */
   const firstRide = journey.legs.find(leg => leg.type === 'RIDE')
-  const fromS = firstRide?.type === 'RIDE' && firstRide.departureAt
-    ? Math.max(0, Math.round((Date.parse(firstRide.departureAt) - context.departureAt.getTime()) / 1000))
+  const boardsInS = firstRide?.type === 'RIDE' && firstRide.departureAt
+    ? (Date.parse(firstRide.departureAt) - context.departureAt.getTime()) / 1000
     : 0
-  return { journey: { ...journey, estimate: { durationS: median.arrivalS - atS, fromS, rideS } }, sortArrivalS: sortS }
+  const estimate = estimateOf(journey, route, router, context, { atS, departureS: atS + boardsInS }, walking, options)
+  if (!estimate) return { journey, sortArrivalS: null }
+  const sortS = options.sortStatistic === 'p75'
+    ? estimateOnce(route, router, context, atS, walking, (leg, s) => estimateTjLeg(leg, s, { ...options, statistic: 'p75' }))?.arrivalS ?? null
+    : atS + estimate.durationS
+  return { journey: { ...journey, estimate }, sortArrivalS: sortS }
 }
 
 /** Pick each timed leg's window by its arrival. */

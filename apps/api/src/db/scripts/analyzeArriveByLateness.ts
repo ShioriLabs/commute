@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util'
 import { SERVICE_HOURS, type ServiceDay } from '../data/service-hours'
 import { TOPOLOGY } from '../data/topology'
-import { estimateTjLeg, blockAt } from '../../utils/observedRuntimes'
+import { blockAt, budgetWaitS, estimateTjLeg } from '../../utils/observedRuntimes'
 import { plannerHeadways } from '../../utils/observedHeadways'
 import { expectedWaitS } from '../../utils/tjWaits'
 import { dayTypeOf, serviceDayOf } from './observedHeadways/aggregate'
@@ -9,7 +9,7 @@ import { buildOrder, DEFAULT_ARRIVAL_OPTIONS, extractPassings } from './observed
 import { SnapshotCollector } from './observedHeadways/collector'
 import { RUNTIME_BLOCKS, blockLabel } from './observedHeadways/dayTrips'
 import { DEFAULT_GATE, intervals } from './observedHeadways/health'
-import { arriveByBudgetS, fillHoles, replay, type StopPassings, type TripTimes } from './observedHeadways/lateness'
+import { fillHoles, replay, type StopPassings, type TripTimes } from './observedHeadways/lateness'
 import { dayFiles, lines, type SnapshotRecord } from './observedHeadways/snapshots'
 import { splitTrips } from './observedHeadways/trips'
 import type { ServiceWindow } from '@commute/tsundere'
@@ -28,8 +28,8 @@ const { values: args } = parseArgs({
 const STEP_MIN = 10
 const SPANS = [3, 8, 15]
 const BOARDS_PER_LD = 6
-const FROM_H = 4
-const TO_H = 23
+const FROM_H = 0
+const TO_H = 24
 const REPLAY = { maxWaitMs: 2 * 3600_000, activeWithinMs: 3600_000 }
 /** Drop samples where the collector was unhealthy from this long before arrival until alighting. */
 const HEALTH_LEAD_MS = 15 * 60_000
@@ -37,6 +37,7 @@ const HEALTH_LEAD_MS = 15 * 60_000
 interface Sample {
   dt: 'WD' | 'WE'
   block: number
+  hour: number
   line: string
   span: number
   /** Planner headway at the boarding stop, s. */
@@ -86,7 +87,8 @@ const minutes = (s: number) => (s / 60).toFixed(1).padStart(5)
 const e50 = (s: Sample) => s.ew + s.rideMedian
 const e75 = (s: Sample) => s.ew + s.rideP75
 const hP75 = (s: Sample) => s.h + s.rideP75
-const decided = (s: Sample) => arriveByBudgetS(s.h, s.rideP75)
+/** What `budgetTjLeg` allows, for a rider who takes this line only, as the replay does. */
+const decided = (s: Sample) => budgetWaitS(s.line, s.h) + s.rideP75
 
 async function main() {
   if (!args.dir) throw new Error('--dir <archive dir> is required')
@@ -203,6 +205,7 @@ async function main() {
             samples.push({
               dt: dayType,
               block: blockAt(clockS),
+              hour: Math.floor(minute / 60),
               line: lineCode,
               span,
               ...estimate,
@@ -230,7 +233,7 @@ function report(
 
   console.log('\nLate rate, % of rider arrival times where the real trip took longer than the budget')
   console.log('  E50 = bunched wait + median ride (what /trips estimates today); E75 = bunched wait + p75 ride')
-  console.log('  H75 = 1 headway + p75 ride; ARR = arriveByBudgetS (1.5h, or 1h at 20+ min, + p75 ride)')
+  console.log('  H75 = 1 headway + p75 ride; ARR = the budget arrive-by uses (budgetWaitS + p75 ride)')
   console.log('  ratio = actual / E50 quantiles; +min = minutes over E50 to be on time at p90 / p95\n')
   console.log('dt  block        n    E50   E75   H75   ARR | r.p50 r.p75 r.p90 r.p95 |  +p90  +p95 | wait>h')
   for (const dt of ['WD', 'WE'] as const) {
@@ -253,7 +256,7 @@ function report(
     ['1.5h + p75', s => 1.5 * s.h + s.rideP75],
     ['2h + p75', s => 2 * s.h + s.rideP75],
     ['2h + 1.15*p75', s => 2 * s.h + 1.15 * s.rideP75],
-    ['arriveByBudgetS', decided]
+    ['arrive-by', decided]
   ]
   const slices: [string, (s: Sample) => boolean][] = [
     ['all', () => true],
@@ -278,6 +281,12 @@ function report(
     console.log(name.padEnd(18) + cells.join(''))
   }
 
+  console.log('\nLate rate by hour of the wait, under the arrive-by budget')
+  for (let hour = FROM_H; hour < TO_H; hour++) {
+    const xs = samples.filter(s => s.hour === hour)
+    if (xs.length > 0) console.log(`  ${String(hour).padStart(2, '0')}  ${String(xs.length).padStart(6)} ${pct(xs, s => s.actual > decided(s))}`)
+  }
+
   const byLine = new Map<string, Sample[]>()
   for (const s of samples) {
     let xs = byLine.get(s.line)
@@ -288,7 +297,7 @@ function report(
     .filter(([, xs]) => xs.length >= 500)
     .map(([line, xs]) => ({ line, n: xs.length, late: xs.filter(s => s.actual > decided(s)).length / xs.length }))
     .sort((a, b) => b.late - a.late)
-  console.log('\nLines latest under arriveByBudgetS (>= 500 samples)')
+  console.log('\nLines latest under the arrive-by budget (>= 500 samples)')
   for (const row of rows.slice(0, 12)) console.log(`  ${row.line.padEnd(6)} ${String(row.n).padStart(6)}  ${(row.late * 100).toFixed(1)}%`)
   console.log(`  ... ${rows.length} lines; median line ${(100 * quantile(rows.map(r => r.late), 0.5)).toFixed(1)}%`)
 }

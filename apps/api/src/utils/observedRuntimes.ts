@@ -2,7 +2,7 @@ import { inWindow, type RouteLeg, type ServiceWindow } from '@commute/tsundere'
 import { TJ_RUNTIME_BLOCKS, TJ_RUNTIMES, type TjRuntimeLine } from '../db/data/runtimes.planner'
 import type { ServiceDay } from '../db/data/service-hours'
 import { findInterliningLineCodes } from './interlining'
-import { dayTypeOf } from './observedHeadways'
+import { dayTypeOf, plannerHeadways } from './observedHeadways'
 import { stationCodeOf } from './ids'
 import { expectedWaitS } from './tjWaits'
 
@@ -63,18 +63,32 @@ export interface TjEstimateInputs {
   statistic?: RuntimeStatistic
 }
 
+/** Whether a line runs at a moment. Unknown lines count as open. */
+function isOpen(lineCode: string, clockS: number, serviceHours: TjEstimateInputs['serviceHours']): boolean {
+  const window = serviceHours.get(lineCode)
+  return !window || inWindow(((clockS % DAY_S) + DAY_S) % DAY_S, window)
+}
+
+/** Working back from a deadline asks about one leg dozens of times. */
+const linesOnLeg = new WeakMap<RideLeg, string[]>()
+
+/** The leg's own line first, then others that cover it, when open. */
+function servingLines(leg: RideLeg, atS: number, serviceHours: TjEstimateInputs['serviceHours']): string[] {
+  let lines = linesOnLeg.get(leg)
+  if (!lines) {
+    const sharing = findInterliningLineCodes('TJ', leg.stationIds.map(id => stationCodeOf('TJ', id)))
+    linesOnLeg.set(leg, lines = [leg.lineCode, ...sharing.filter(code => code !== leg.lineCode)])
+  }
+  return lines.filter(code => isOpen(code, atS, serviceHours))
+}
+
 /**
  * Expected wait and ride for one TJ leg, or null when it can't be estimated. Sums hop medians by
  * the block the clock is in, then corrects the median's bias.
  */
 export function estimateTjLeg(leg: RideLeg, atS: number, inputs: TjEstimateInputs): { waitS: number, rideS: number } | null {
   if (leg.operator !== 'TJ' || leg.stationIds.length < 2) return null
-  const openAt = (lineCode: string, clockS: number) => {
-    const window = inputs.serviceHours.get(lineCode)
-    return !window || inWindow(((clockS % DAY_S) + DAY_S) % DAY_S, window)
-  }
-  const sharing = findInterliningLineCodes('TJ', leg.stationIds.map(id => stationCodeOf('TJ', id)))
-  const serving = [leg.lineCode, ...sharing.filter(code => code !== leg.lineCode)].filter(code => openAt(code, atS))
+  const serving = servingLines(leg, atS, inputs.serviceHours)
   if (serving.length === 0) return null
 
   const wait = expectedWaitS(serving, leg.fromStationId, leg.stationIds[1]!, {
@@ -86,7 +100,7 @@ export function estimateTjLeg(leg: RideLeg, atS: number, inputs: TjEstimateInput
   if (wait === undefined) return null
   const waitS = Math.round(wait)
   const boardS = atS + waitS
-  if (!serving.some(code => openAt(code, boardS))) return null
+  if (!serving.some(code => isOpen(code, boardS, inputs.serviceHours))) return null
 
   for (const lineCode of serving) {
     const rideS = rideOn(lineCode, leg, boardS, inputs)
@@ -95,8 +109,49 @@ export function estimateTjLeg(leg: RideLeg, atS: number, inputs: TjEstimateInput
   return null
 }
 
+/** Budget one headway of wait from here up, 1.5 below. */
+const LONG_HEADWAY_S = 20 * 60
+
+/** Extra wait for lines that ran late too often in the backtest. See docs/arrive-by.md. */
+const WAIT_MARGIN: Readonly<Record<string, number>> = { '1': 4 / 3, '3F': 4 / 3, '4D': 4 / 3, '12': 2 }
+
+/** The wait to allow for one line when the rider must not be late. */
+export function budgetWaitS(lineCode: string, headwayS: number): number {
+  return (headwayS >= LONG_HEADWAY_S ? 1 : 1.5) * (WAIT_MARGIN[lineCode] ?? 1) * headwayS
+}
+
+export interface TjBudgetInputs extends Pick<TjEstimateInputs, 'day' | 'serviceHours'> {
+  /** For tests. Defaults to the planner's. */
+  headwaysAt?: (hour: number) => ReadonlyMap<string, number>
+}
+
+/**
+ * The wait and ride to allow for one TJ leg when working back from a deadline, or null. Late about
+ * 1 time in 13. Read the headway at the hour of the wait, not the search's; nights run far fewer buses.
+ */
+export function budgetTjLeg(leg: RideLeg, atS: number, inputs: TjBudgetInputs): { waitS: number, rideS: number } | null {
+  if (leg.operator !== 'TJ' || leg.stationIds.length < 2) return null
+  const { day, serviceHours, headwaysAt = (hour: number) => plannerHeadways(day, hour, true) } = inputs
+  const headways = headwaysAt(Math.floor((((atS % DAY_S) + DAY_S) % DAY_S) / 3600))
+  const serving = servingLines(leg, atS, serviceHours)
+  const waits = serving.flatMap((code) => {
+    const headwayS = headways.get(`${code}@${leg.fromStationId}`) ?? headways.get(code)
+    return headwayS ? [budgetWaitS(code, headwayS)] : []
+  })
+  if (waits.length === 0) return null
+  const waitS = Math.round(Math.min(...waits))
+  const boardS = atS + waitS
+  if (!serving.some(code => isOpen(code, boardS, serviceHours))) return null
+
+  for (const lineCode of serving) {
+    const rideS = rideOn(lineCode, leg, boardS, { day, statistic: 'p75' })
+    if (rideS !== null) return { waitS, rideS }
+  }
+  return null
+}
+
 /** The ride on one line, or null when the table can't price it. */
-function rideOn(lineCode: string, leg: RideLeg, boardS: number, inputs: TjEstimateInputs): number | null {
+function rideOn(lineCode: string, leg: RideLeg, boardS: number, inputs: Pick<TjEstimateInputs, 'day' | 'statistic'>): number | null {
   const dayType = dayTypeOf(inputs.day)
   const statistic = inputs.statistic ?? 'median'
   const idx = getIndex()

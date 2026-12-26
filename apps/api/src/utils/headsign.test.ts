@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { TOPOLOGY } from 'db/data/topology'
 import { computeHeadsignCode } from 'utils/headsign'
 
 // Use the real TOPOLOGY.
@@ -55,6 +56,29 @@ describe('computeHeadsignCode', () => {
       .toEqual({ code: 'KPB', viaCode: 'PSE' })
     expect(computeHeadsignCode('KCI', 'C', ['CUK', 'KLDB', 'BUA', 'KLD', 'JNG', 'MTR', 'MRI', 'SUD']))
       .toEqual({ code: 'AK', viaCode: 'MRI' })
+  })
+
+  // These lines call at different stops each way, which the graph sees as a fork.
+  it('reads the terminus of a corridor from the stop list for that direction', () => {
+    const terminus = (line: string, codes: string[]) => computeHeadsignCode('TJ', line, codes)
+    // Kuningan Madya to Karet Kuningan.
+    expect(terminus('L13E', ['H00114P', 'H00098P'])).toEqual({ code: 'H00190P', viaCode: null })
+    expect(terminus('L13E', ['H00098P', 'H00114P'])).toEqual({ code: 'H00118P', viaCode: null })
+  })
+
+  it('signs 13 for CBD Ciledug, not the turnaround past it', () => {
+    // Tegal Mampang to Rawa Barat.
+    expect(computeHeadsignCode('TJ', '13', ['H00246P', 'H00192P'])?.code).toBe('H00031P')
+  })
+
+  it('gives every ride on a corridor with two stop lists a direction', () => {
+    const missing = TOPOLOGY.filter(line => line.pathReverse).flatMap(line => [line.path, line.pathReverse!].flatMap((list) => {
+      const codes = list.map(stop => stop.station)
+      return codes.flatMap((from, i) => codes.slice(i + 1)
+        .filter((_, k) => computeHeadsignCode(line.operator, line.lineCode, codes.slice(i, i + k + 2)) === null)
+        .map(to => `${line.lineCode} ${from}>${to}`))
+    }))
+    expect(missing).toEqual([])
   })
 
   it('returns null for lines without topology', () => {

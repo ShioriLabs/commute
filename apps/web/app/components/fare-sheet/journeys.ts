@@ -22,15 +22,22 @@ const GONE_AFTER_MS = 60_000
 
 export const hasLeft = (departureAt: string, now: number): boolean => Date.parse(departureAt) < now - GONE_AFTER_MS
 
-/** What to say above an arrive-by answer: the last train that makes it left, or none ever does. */
-export function arriveByNoticeOf(result: OtwResult, now: number): { kind: 'MISSED', departureAt: string } | { kind: 'LATE', arriveBy: string } | null {
+export type ArriveByNotice
+  = | { kind: 'MISSED', departureAt: string }
+    | { kind: 'MISSED_BUS', leaveBy: string }
+    | { kind: 'LATE', arriveBy: string }
+
+/** What to say above an arrive-by answer nothing can meet: it is too late to go, or no train is early enough. */
+export function arriveByNoticeOf(result: OtwResult, now: number): ArriveByNotice | null {
   if (!result.arriveBy) return null
   const timed = result.journeys.filter(journey => boardsAtOf(journey) !== null)
-  const onTime = timed.filter(journey => !journey.late).map(journey => boardsAtOf(journey)!)
-  if (onTime.length > 0) {
-    const latest = onTime.reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a))
-    return hasLeft(latest, now) ? { kind: 'MISSED', departureAt: latest } : null
-  }
+  const trains = timed.filter(journey => !journey.late).map(journey => boardsAtOf(journey)!)
+  const buses = result.journeys.flatMap(journey => journey.leaveBy ?? [])
+  if ([...trains, ...buses].some(at => !hasLeft(at, now))) return null
+
+  const latestOf = (times: string[]) => times.reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a))
+  if (trains.length > 0) return { kind: 'MISSED', departureAt: latestOf(trains) }
+  if (buses.length > 0) return { kind: 'MISSED_BUS', leaveBy: latestOf(buses) }
   return timed.length > 0 ? { kind: 'LATE', arriveBy: result.arriveBy } : null
 }
 

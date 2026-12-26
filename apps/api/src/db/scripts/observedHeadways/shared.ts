@@ -1,4 +1,5 @@
 import { sharedKey, tjChains, tjHopLines, type Dir, type TjChain } from '../../../utils/tjHops'
+import { linesOffOn } from '../../../utils/service-days'
 import type { Cell, DayType } from './aggregate'
 import { RUNTIME_BLOCKS } from './dayTrips'
 import { wibHour } from './health'
@@ -80,6 +81,29 @@ export function mergedCells(
       c[3] += h * h
     }
     if (Object.values(byBlock).some(c => c[1] > 0)) out[sharedKey(set.stop, set.next, set.lines)] = byBlock
+  }
+  return out
+}
+
+/** The lines of a set that run on a day type. The search pools only these. */
+export function linesRunning(dayType: DayType, lines: readonly string[]): string[] {
+  const days = dayType === 'WD' ? ['WD'] as const : ['SAT', 'SUN'] as const
+  return lines.filter(line => days.some(day => !linesOffOn(day).has(line)))
+}
+
+/**
+ * Name each cell by the lines that run that day, or the search misses it. A line that is off adds
+ * no arrivals, so the CV stands. Drop sets left with one line. A cell measured under its final name
+ * wins.
+ */
+export function keyByRunningLines(cv: ReadonlyMap<string, number>): Map<string, number> {
+  const out = new Map<string, number>()
+  for (const [key, value] of cv) {
+    const [stretch, lines] = key.split('|') as [string, string]
+    const running = linesRunning(key.slice(0, 2) as DayType, lines.split(','))
+    if (running.length < 2) continue
+    const name = `${stretch}|${running.join(',')}`
+    if (name === key || !cv.has(name)) out.set(name, value)
   }
   return out
 }

@@ -52,7 +52,8 @@ at a stop toward the next, every boardable line with that hop. Riding on, the
 set narrows at each hop to the lines that run it too. The fit enumerates sets
 by the same rule over the same hops (`utils/tjHops.ts` builds them with
 `chainHops`, like `generateEdgesSQL`), keyed by stop, next stop (direction)
-and lines.
+and the lines that run that day. 13E and 9N are off on weekdays and L13E on
+weekends (`linesOffOn`), so the search never pools them then.
 
 **Charging in the search:** the set's wait is charged at boarding, and each
 time the set narrows, the difference is charged on top. `waitS` therefore never

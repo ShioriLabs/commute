@@ -5,10 +5,11 @@ import type { FareJourney, FareLegDeparture, TripResult } from '@commute/schemas
 import { OPERATORS, type FareContext, type PaymentMethod } from '@commute/constants'
 import { atSecondsOfDay, calculateSegmentFare, secondsSinceLocalMidnight, wibIsoString } from 'utils/fare'
 import {
-  clockOnce, dayMaskFor, departureOf, dropRepeatedRows, GATED_LINE_CODES, hasTjRide, LOOP_WINDOW_S, MORE_WINDOW_S, relabel,
-  routeKeyOf, SERVICE_DAY_START_S, SPLIT_MIN_GAIN_S, splitRoute, timeOnce, toRouteLegs, withCarPositions, withEstimate,
-  type EstimateOptions, type TimedJourney
+  budgetOnce, clockOnce, dayMaskFor, departureOf, dropRepeatedRows, estimateOf, GATED_LINE_CODES, hasTjRide, LOOP_WINDOW_S,
+  MORE_WINDOW_S, relabel, routeKeyOf, SERVICE_DAY_START_S, SPLIT_MIN_GAIN_S, splitRoute, timeOnce, toRouteLegs,
+  withCarPositions, withEstimate, type EstimateOptions, type TimedJourney
 } from 'utils/journey-times'
+import { plannerHeadways } from 'utils/observedHeadways'
 
 const HOUR_S = 3600
 
@@ -22,6 +23,10 @@ const MAX_EARLIER = 3
 
 /** How much before the first train to try setting off, for one behind a level crossing. */
 const CROSSING_LEAD_S = 10 * 60
+
+/** Try setting off for a bus at these steps, and never further back than this. */
+const LEAVE_STEP_S = 5 * 60
+const LEAVE_WITHIN_S = 5 * HOUR_S
 
 /** Null when missing or invalid. */
 export function parseArriveBy(raw?: string): Date | null {
@@ -40,13 +45,20 @@ export function arriveByContext(deadline: Date, paymentMethod: PaymentMethod): F
 const walkS = (legs: readonly RouteLeg[], walking?: WalkingPreference) =>
   legs.reduce((sum, leg) => sum + (leg.type === 'TRANSFER' ? transferSeconds(leg, walking) : 0), 0)
 
-/** The latest boardings that make it, latest first. When none does, the day's first train, marked late. */
+/** When a route set off at `startS` first boards and arrives. */
+type Clock = (startS: number) => { departureS: number, arrivalS: number | null } | null
+
+/**
+ * The latest boardings that make it, latest first. When none does, the day's first train, marked
+ * late. With `budget`, time buses by it, and return nothing when none makes it.
+ */
 function boardingsBefore(
   journey: FareJourney,
   router: Tsundere,
   context: FareContext,
   deadlineS: number,
-  walking?: WalkingPreference
+  walking?: WalkingPreference,
+  budget?: Clock
 ): { boardings: TimedJourney[], late: boolean, arriveS: number } {
   const route = toRouteLegs(journey.legs)
   const firstRide = route.legs.findIndex(leg => leg.type === 'RIDE')
@@ -56,12 +68,13 @@ function boardingsBefore(
   const leadS = walkS(route.legs.slice(0, firstRide), walking)
   // `arrivalS` is when the last train arrives, so leave room for the walk after it.
   const arriveS = deadlineS - walkS(route.legs.slice(lastRide + 1), walking)
+  const clock: Clock = budget ?? (startS => clockOnce(route, router, context, startS, walking))
 
   /** When to set off for the train at `departureS`, and the arrival. Earlier when a crossing asks for it. */
   const board = (departureS: number): { startS: number, arrivalS: number } | null => {
     for (let extraS = 0; extraS <= CROSSING_LEAD_S; extraS += 60) {
       const startS = departureS - leadS - extraS
-      const timed = clockOnce(route, router, context, startS, walking)
+      const timed = clock(startS)
       if (!timed || timed.departureS < departureS || timed.arrivalS === null) return null
       if (timed.departureS === departureS) return { startS, arrivalS: timed.arrivalS }
     }
@@ -84,9 +97,9 @@ function boardingsBefore(
     if (found === null || found.arrivalS > arriveS) continue
     // Drop one that leaves earlier but arrives no sooner.
     if (previous && found.arrivalS >= previous.arrivalS!) continue
-    boardings.push(timeOnce(journey, route, router, context, found.startS, walking)!)
+    boardings.push({ ...timeOnce(journey, route, router, context, found.startS, walking)!, arrivalS: found.arrivalS })
   }
-  if (boardings.length > 0) return { boardings, late: false, arriveS }
+  if (boardings.length > 0 || budget) return { boardings, late: false, arriveS }
 
   const opening = timeOnce(journey, route, router, context, SERVICE_DAY_START_S, walking)
   return { boardings: opening && opening.arrivalS !== null ? [opening] : [], late: true, arriveS }
@@ -94,12 +107,14 @@ function boardingsBefore(
 
 /**
  * List on each ride only trains that make it: the offered boardings on the first ride, arrivals by
- * the deadline on the last. Clients work out what connects in between.
+ * the deadline on the last. Before a bus, arrivals no later than the latest boarding's. Clients work out what connects in between.
  */
 function withSafeTrains(boardings: readonly TimedJourney[], arriveBy: string): FareJourney {
   const { journey } = boardings[0]!
   const firstRide = journey.legs.findIndex(leg => leg.type === 'RIDE')
-  const lastRide = journey.legs.findLastIndex(leg => leg.type === 'RIDE')
+  const lastRide = journey.legs.findLastIndex(leg => leg.type === 'RIDE' && leg.arrivalAt !== undefined)
+  const last = journey.legs[lastRide]!
+  const limit = hasTjRide(journey) && last.type === 'RIDE' ? last.arrivalAt! : arriveBy
   const offered = new Set(boardings.map(({ journey }) => {
     const ride = journey.legs[firstRide]!
     return ride.type === 'RIDE' ? ride.tripId : undefined
@@ -112,7 +127,7 @@ function withSafeTrains(boardings: readonly TimedJourney[], arriveBy: string): F
       if (same.type === 'RIDE') same.upcomingDepartures?.forEach(train => trains.set(train.tripId, train))
     }
     const upcoming = [...trains.values()]
-      .filter(train => (index !== lastRide || train.arrivalAt <= arriveBy) && (index !== firstRide || offered.has(train.tripId)))
+      .filter(train => (index !== lastRide || train.arrivalAt <= limit) && (index !== firstRide || offered.has(train.tripId)))
       .sort((a, b) => a.departureAt.localeCompare(b.departureAt))
     const earliest = boardings.at(-1)!.journey.legs[index]!
     const listed = { ...leg, upcomingDepartures: upcoming }
@@ -148,6 +163,8 @@ interface Row {
   /** Null when untimed. */
   departureS: number | null
   arrivalS: number | null
+  /** Door to door with a slow bus. Only on a route with TransJakarta that makes it. */
+  budgetS?: number
   late: boolean
   /** A same-line change that stands in for a ride no single train covers. */
   loop?: true
@@ -155,7 +172,8 @@ interface Row {
 
 /**
  * The counterpart of `retimeTrips`: each rail route on its latest train that arrives by `deadline`,
- * with earlier ones in `moreDepartures`. Journeys with TransJakarta get no clock times.
+ * with earlier ones in `moreDepartures`. A route that starts with TransJakarta gets `leaveBy`, when
+ * to be at the stop; its buses never get clock times.
  */
 export function arriveByTrips(
   result: TripResult,
@@ -190,7 +208,8 @@ export function arriveByTrips(
   const uncovered: Row[] = []
   for (const journey of result.journeys) {
     if (hasTjRide(journey)) {
-      rows.push({ journey: busEstimate(journey, router, context, atS, walking, estimates), departureS: null, arrivalS: null, late: false })
+      rows.push(busRow(journey, router, context, deadlineS, walking, estimates)
+        ?? { journey: busEstimate(journey, router, context, atS, walking, estimates), departureS: null, arrivalS: null, late: false })
       continue
     }
     const row = rowOf(journey)
@@ -228,8 +247,10 @@ export function arriveByTrips(
   const onTime = kept.filter(row => row.departureS !== null && !row.late)
     .sort((a, b) => b.departureS! - a.departureS! || a.arrivalS! - b.arrivalS!)
   const late = kept.filter(row => row.late).sort((a, b) => a.arrivalS! - b.arrivalS!)
-  const untimed = kept.filter(row => row.departureS === null)
-  const ordered = [...onTime, ...late, ...untimed]
+  // Less time on the road is less to go wrong. A bus that makes it beats a train that doesn't.
+  const buses = kept.filter(row => row.budgetS !== undefined).sort((a, b) => a.budgetS! - b.budgetS!)
+  const untimed = kept.filter(row => row.departureS === null && row.budgetS === undefined)
+  const ordered = [...onTime, ...buses, ...late, ...untimed]
   return {
     ...result,
     journeys: relabel(dropRepeatedRows((ordered.length > 0 ? ordered : uncovered).map(row => row.journey))),
@@ -237,7 +258,62 @@ export function arriveByTrips(
   }
 }
 
-/** Attach the estimate only. A bus has no timetable to work back from. */
+/**
+ * A route with TransJakarta, worked back with time to spare for a slow bus. Train first: the latest
+ * train that makes it. Bus first: `leaveBy`. Null when nothing makes it or a bus can't be priced.
+ */
+function busRow(
+  journey: FareJourney,
+  router: Tsundere,
+  context: FareContext,
+  deadlineS: number,
+  walking?: WalkingPreference,
+  estimates?: EstimateOptions
+): Row | null {
+  // The schedule's night headways are far too short to plan by.
+  if (!estimates || estimates.mode === 'off' || estimates.observed === false) return null
+  const route = toRouteLegs(journey.legs)
+  const budget = (startS: number) => budgetOnce(route, router, context, startS, walking, estimates)
+  const stamp = (seconds: number) => wibIsoString(atSecondsOfDay(context.departureAt, seconds))
+  const estimated = (row: FareJourney, atS: number, departureS: number): FareJourney => {
+    const headways = plannerHeadways(estimates.day, Math.floor(atS / HOUR_S + 24) % 24, true)
+    const estimate = estimateOf(row, route, router, context, { atS, departureS }, walking, { ...estimates, headways })
+    return estimate ? { ...row, estimate } : row
+  }
+
+  const { boardings, arriveS } = boardingsBefore(journey, router, context, deadlineS, walking, budget)
+  const [latest, ...earlier] = boardings
+  if (latest) {
+    const listed = withBoardingFares(withSafeTrains(boardings, stamp(arriveS)), context)
+    return {
+      journey: withCarPositions({
+        ...estimated(listed, latest.departureS, latest.departureS),
+        ...(earlier.length === 0 ? {} : { moreDepartures: earlier.map(boarding => departureOf(boarding, context)) })
+      }),
+      departureS: null,
+      arrivalS: null,
+      budgetS: latest.arrivalS! - latest.departureS,
+      late: false
+    }
+  }
+
+  if (journey.legs.find(leg => leg.type === 'RIDE')?.operator !== OPERATORS.TJ.code) return null
+  // Arriving isn't steady in the start time once a train follows, so try each step.
+  for (let startS = Math.floor(arriveS / LEAVE_STEP_S) * LEAVE_STEP_S; startS >= arriveS - LEAVE_WITHIN_S; startS -= LEAVE_STEP_S) {
+    const timed = budget(startS)
+    if (!timed || timed.arrivalS > arriveS) continue
+    return {
+      journey: { ...estimated(journey, startS, startS), leaveBy: stamp(startS) },
+      departureS: null,
+      arrivalS: null,
+      budgetS: timed.arrivalS - startS,
+      late: false
+    }
+  }
+  return null
+}
+
+/** Attach the estimate only, for a route that can't be worked back. */
 function busEstimate(
   journey: FareJourney,
   router: Tsundere,

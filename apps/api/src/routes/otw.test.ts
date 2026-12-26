@@ -165,7 +165,7 @@ describe('steps of a journey', () => {
   })
 
   it('estimates a TransJakarta ride and never gives it a clock time', () => {
-    const journey = byKey(ask('LRTJBDB-SET', 'KCI-SUD').otw, '6.H00215P-H00118P~_SUD')
+    const journey = byKey(ask('TJ-H00114P', 'KCI-SUD').otw, '6.H00114P-H00118P~_SUD')
     const [board, ride] = [journey.steps.find(s => s.type === 'BOARD'), journey.steps.find(s => s.type === 'RIDE')]
     expect(board).not.toHaveProperty('at')
     expect(ride).toMatchObject({ durationS: expect.any(Number) })

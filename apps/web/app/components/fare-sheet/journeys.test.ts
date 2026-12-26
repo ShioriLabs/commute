@@ -167,6 +167,7 @@ describe('arriveByNoticeOf', () => {
   const at = (hhmm: string) => `2026-12-28T${hhmm}:00+07:00`
   const leaving = (hhmm: string, late?: true) => otwJourney([{ at: at(hhmm), arrivesAt: at('08:20') }], late && { late })
   const bus = otwJourney([{ line: 'TJ:1' }])
+  const busBy = (hhmm: string) => otwJourney([{ line: 'TJ:1' }], { leaveBy: at(hhmm) })
   const answer = (journeys: OtwJourney[], arriveBy: string | undefined = at('08:30')): OtwResult =>
     ({ from: station('KCI-A'), to: station('KCI-B'), journeys, arriveBy })
   const notice = (result: OtwResult, now: string) => arriveByNoticeOf(result, Date.parse(at(now)))
@@ -180,7 +181,16 @@ describe('arriveByNoticeOf', () => {
   it('says when no train arrives that early', () => {
     expect(notice(answer([leaving('04:00', true), bus]), '03:30')).toEqual({ kind: 'LATE', arriveBy: at('08:30') })
   })
-  it('stays quiet for buses alone, and for a normal answer', () => {
+  it('says nothing while a bus still makes it, even with every train gone or late', () => {
+    expect(notice(answer([leaving('07:42'), busBy('07:50')]), '07:45')).toBeNull()
+    expect(notice(answer([busBy('07:50'), leaving('04:00', true)]), '07:45')).toBeNull()
+    expect(notice(answer([leaving('07:42'), busBy('07:30')]), '07:35')).toBeNull()
+  })
+  it('names the latest bus time once it is too late, trains first', () => {
+    expect(notice(answer([busBy('07:15'), busBy('07:25')]), '07:30')).toEqual({ kind: 'MISSED_BUS', leaveBy: at('07:25') })
+    expect(notice(answer([leaving('07:20'), busBy('07:25')]), '07:30')).toEqual({ kind: 'MISSED', departureAt: at('07:20') })
+  })
+  it('stays quiet for buses without a time, and for a normal answer', () => {
     expect(notice(answer([bus]), '07:50')).toBeNull()
     expect(arriveByNoticeOf({ ...answer([leaving('07:42')]), arriveBy: undefined }, Date.parse(at('09:00')))).toBeNull()
   })

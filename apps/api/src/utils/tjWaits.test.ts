@@ -43,15 +43,15 @@ describe('expectedWaitS', () => {
     expect(expectedWaitS(['6'], KARET_KUNINGAN, KUNINGAN_MADYA, ctx)).toBeCloseTo(own('6', 600))
   })
 
-  // 6, 6A, 13E and L13E, with a fitted CV of 0.80. Equal headways keep the sums simple.
+  // 6, 6A and L13E, with a fitted CV of 0.80. 13E is off on weekdays. Equal headways keep the sums simple.
   it('pools a shared stretch at its fitted CV', () => {
-    const lines = ['6', '6A', '13E', 'L13E']
-    const key = `WD:3:${KARET_KUNINGAN}>${KUNINGAN_MADYA}|13E,6,6A,L13E`
+    const lines = ['6', '6A', 'L13E']
+    const key = `WD:3:${KARET_KUNINGAN}>${KUNINGAN_MADYA}|6,6A,L13E`
     expect(SHARED_CV[key]).toBe(0.8)
     const headwaysEach = new Map(lines.map(line => [line, 1200]))
     const wait = expectedWaitS(lines, KARET_KUNINGAN, KUNINGAN_MADYA, { ...ctx, headways: headwaysEach })!
-    // A bus every 5 minutes: (300 / 2)(1 + 0.8²).
-    expect(wait).toBeCloseTo(150 * 1.64)
+    // A bus every 400 s: (400 / 2)(1 + 0.8²).
+    expect(wait).toBeCloseTo(200 * 1.64)
   })
 
   it('never waits longer on a shared stretch than for the best line alone', () => {

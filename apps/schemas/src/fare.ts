@@ -284,12 +284,18 @@ export const FareJourneySchema = v.pipe(
       v.optional(v.literal(true)),
       v.description('Tidak ada kereta di rute ini yang sampai sebelum `arriveBy`. Jamnya dari kereta pertama hari itu')
     ),
+    // Only with `arriveBy`, on a route that starts with TransJakarta. The rider's time, never a bus's.
+    leaveBy: v.pipe(
+      v.optional(v.string()),
+      v.description('Perkiraan paling lambat mulai jalan biar sampai sebelum `arriveBy`, dengan jeda buat bus yang telat. Bukan jam bus, tulis "sekitar"'),
+      v.metadata({ examples: ['2026-12-28T07:15:00+07:00'] })
+    ),
     // Estimate from observed TransJakarta run times. Never render as a clock time.
     estimate: v.pipe(
       v.optional(v.object({
         durationS: v.pipe(
           v.number(),
-          v.description('Perkiraan lama perjalanan dalam detik, dari `at` sampai tiba, termasuk jalan kaki dan menunggu'),
+          v.description('Perkiraan lama perjalanan dalam detik, dari `at` sampai tiba, termasuk jalan kaki dan menunggu. Dengan `arriveBy`, dari `leaveBy` atau kereta pertama'),
           v.metadata({ examples: [3420] })
         ),
         fromS: v.pipe(

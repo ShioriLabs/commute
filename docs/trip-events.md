@@ -96,7 +96,7 @@ OtwJourney = {
   steps: Step[]                  // the spine
   segments: FareSegment[]        // billing summary, as v1
   totalFare, totalDistanceM, transferCount, boardings,
-  walkDistanceM, labels, arrivalAt?, estimate?   // as v1, estimate minus rideS
+  walkDistanceM, labels, arrivalAt?, leaveBy?, estimate?   // as v1, estimate minus rideS
   departures?: Departures        // alternatives, see below
 }
 ```
@@ -259,7 +259,8 @@ With `?arriveBy=` (see `arrive-by.md`) the answer echoes `arriveBy`, and the lis
 hold trains that make the deadline: the first ride's `upcoming` ends with the
 planned train, `more` is earlier boardings, nearest first. Start from the first
 BOARD's `tripId`, not from `upcoming[0]`. A journey no train of which makes it has
-`late: true`.
+`late: true`. A journey that starts with TransJakarta has `leaveBy` instead: roughly
+when to be at the stop. Write it with "sekitar", never as a bus time.
 
 ### Place-equivalent endpoints
 

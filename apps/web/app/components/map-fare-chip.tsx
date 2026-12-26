@@ -48,7 +48,7 @@ function ChipBody({ endpoints, journey, hasError, isLoading, onOpen, onClear, pa
   const onFoot = journey ? walkOnlyLength(journey) : null
   const lead = boardsAt
     ? (minutesAway! <= 0 ? 'Sekarang' : live ? `${minutesAway} mnt lagi` : formatClock(boardsAt))
-    : onFoot ?? 'Tanpa jadwal'
+    : journey?.leaveBy ? `Sekitar ${formatClock(journey.leaveBy)}` : onFoot ?? 'Tanpa jadwal'
   const duration = journey && (boardsAt && journey.arrivalAt ? formatDuration(boardsAt, journey.arrivalAt) : estimatedDurationOf(journey))
   const unavailable = hasError || (!isLoading && journey?.totalFare == null)
 

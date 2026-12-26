@@ -1,7 +1,7 @@
 # Arrive-by
 
-Status: **phase 1 (trains) built 2026-12-26**, see "What phase 1 built" below.
-Phase 2 (TransJakarta estimates) not started. Written 2026-11-24. Supersedes the "If we ever build real
+Status: **both phases built 2026-12-26**: trains ("What phase 1 built") and
+TransJakarta ("What phase 2 built"). Written 2026-11-24. Supersedes the "If we ever build real
 RAPTOR" section of `mcraptor.md` as the plan of record for this feature.
 
 ## What phase 1 built
@@ -24,13 +24,61 @@ RAPTOR" section of `mcraptor.md` as the plan of record for this feature.
   deadline, never shown in `arrivalAt`.
 - A same-line change gets its own card when it leaves 5 minutes later or more, or
   when no single train covers the ride.
-- Journeys with TransJakarta keep `estimate`, have no clock times and come last.
 - Deadlines step by 5 minutes in the picker. The cache key is still the
   20-minute slot, shared with departures.
 
 Known gap: for a deadline from 00:00 to 03:00, trains that *start* after midnight
 are missed, since the timetable stores them on the next day. The answer is then an
 earlier train, never a late one.
+
+## What phase 2 built
+
+A route with TransJakarta is worked back from the deadline with time to spare for a
+slow bus (`busRow` in `arrive-by.ts`, `budgetTjLeg` in `observedRuntimes.ts`).
+
+- **Bus first:** `leaveBy`, when to be at the stop. "Berangkat sekitar 07.15". The
+  first start that makes it, stepping back from the deadline 5 minutes at a time, at
+  most 5 hours. It is the rider's time, never a bus's.
+- **Train first, then a bus:** the latest train that still makes it, with its real
+  time and up to three earlier ones. No `arrivalAt`.
+- Trains after a bus are used in the sum but not shown with times.
+- `estimate` is the typical trip from that departure, so it is shorter than the time
+  allowed: the rest is the margin.
+- No answer when the line is closed, a leg can't be priced, or the observed headways
+  or run times are switched off. The route is then shown as before.
+- Order: trains that make it, buses (shortest allowed trip first), late trains, then
+  routes without a time. Late trains go behind buses, unlike "Ranking" below: a bus
+  that makes a 04.30 deadline beats a train that doesn't.
+
+**Read the headway at the hour of the wait, never the search's.** The search runs
+between 06:00 and 21:00. Its headways at night would make 57-63% of riders late from
+00:00 to 05:00, against 7-12% with the right hour.
+
+**Margins by line.** 1, 3F and 4D get 2 headways instead of 1.5, and 12 gets 3
+(`WAIT_MARGIN`). Fitted on 14 days and tested on the one left out, 05:00 to 22:00:
+
+| Line | Late before | Late after |
+|---|---|---|
+| 12 | 23.2% | 13.2% |
+| 4D | 15.7% | 9.6% |
+| 3F | 14.5% | 10.3% |
+| 1 | 13.4% | 8.5% |
+
+**Result:** 7.7% late per leg over 24 hours (`analyze:arrive-by`), 11.0% in the worst
+hour (03:00). Median 12 min early. Weekday 16:00 to 19:00 has few samples.
+
+**Two buses are not twice as risky.** Time to spare on the first bus carries over:
+two random legs together ran over 4.5% of the time, though one of the two ran over its
+own margin 15.3% of the time.
+
+**Not counted:** in about 6% of the replays no bus reached the stop within 2 hours.
+In 91% of those a bus did pass the boarding stop, so it is lost tracking, a short trip
+or a detour, and the logs can't tell which.
+
+**Cost:** 1.8 ms per answer on average, 12 ms at worst, on top of the search.
+
+**Known gap:** a deadline near 05:00 is still searched at 06:00. At 05.20, 8 of 60
+random bus pairs had an answer only when searched at the real hour.
 
 ## The question
 
@@ -160,8 +208,8 @@ pessimistically where depart-at budgets the median.
 | **B** | Contains TJ, estimates available | "Berangkat sekitar HH.MM" from a pessimistic budget | Estimate, labelled |
 | **C** | Contains an untimed leg with no estimate (unchained rail, TJ hop the table can't price) | No time. Route shown, "waktu tiba ga bisa dipastikan" | Absent means unknown |
 
-**Tier B budget** (DECIDED 2026-11-24, `arriveByBudgetS` in
-`db/scripts/observedHeadways/lateness.ts`; measured, see "Lateness backtest"
+**Tier B budget** (DECIDED 2026-11-24, now `budgetWaitS` in
+`utils/observedRuntimes.ts`; measured, see "Lateness backtest"
 below):
 
 - Ride: **p75** per hop, not median. The statistic is already selectable
@@ -207,9 +255,8 @@ when am I on board?" with `t + wait budget`, and the ride from the observed
 runtimes. That is `estimateTjLeg` with the arrive-by budget above. Nothing is
 written to `schedules`.
 
-The one place a real phase might exist is the first dispatch from a terminus
-(`tj-observed-timings.md`: weekday firsts at 05:01-05:03). Only worth modelling
-if ward shows it is consistent day to day.
+Measured 2026-12-26, see "Pseudo-timetable test" below: the phase is real at night
+and on some first buses, and still doesn't help arrive-by.
 - Rail legs inside a TJ route stay exact. A TJ → rail route is the interesting
   case: the TJ estimate decides which train is plausibly catchable, and the train
   is a fact. Lead with "naik kereta HH.MM dari X", and give the TJ part as
@@ -249,9 +296,8 @@ matters.
    time, the way they come back untimed today. Ships the feature for rail, proves
    the API and UI, and settles the loop and its cost.
 2. **Phase 2: Tier B.** Turn on the TJ budget. Backtested 2026-11-24 (below):
-   `arriveByBudgetS` is late 8.0% of the time per leg. Move it from the script
-   module to `utils/observedRuntimes.ts` when the planner starts using it. Before shipping: settle the
-   outlier lines, the two-TJ-leg compounding, and a leave-one-day-out rerun.
+   the budget is late 8.0% of the time per leg. DONE 2026-12-26, with the outlier
+   lines and the two-leg question settled.
 
 ## Lateness backtest (2026-11-24)
 
@@ -297,8 +343,8 @@ multiplier on today's estimate is the wrong shape: it under-protects short legs
 
 **Outlier lines** under the decided budget: 12 (20.3% late), 3F (15.4%), 4D
 (14.8%), 13 (13.3%), 3H (12.2%), 1 (11.9%); median line 7.2%. Line 12 is one of the topology-mismatch lines in
-`tj-observed-timings.md` (40-55% hop share). Check those against the feed before
-phase 2, and consider a per-line wait multiplier or no estimate for them.
+`tj-observed-timings.md` (40-55% hop share). Four of them got a wider margin in
+phase 2.
 
 **Caveats:**
 
@@ -328,9 +374,61 @@ pnpm --filter api analyze:arrive-by --dir <archive dir> [--days N]
 
 `db/scripts/analyzeArriveByLateness.ts` reads the raw snapshots (the dayTrips
 cache keeps aggregates, not per-trip passings), ~2 min for 15 days. The replay,
-hole filling and the decided budget are pure, tested helpers in
-`observedHeadways/lateness.ts`. Needs `zstd` on PATH, like every
+and hole filling are pure, tested helpers in `observedHeadways/lateness.ts`; the
+margin is the one the API uses. It covers all 24 hours since 2026-12-26, so its
+totals aren't comparable with the 04:00-23:00 table above. Needs `zstd` on PATH, like every
 observedHeadways reader.
+
+## Pseudo-timetable test (2026-12-26)
+
+Could ward's raw logs, or GTFS, give TJ a usable timetable? **Not for arrive-by.**
+Ward's 11 weekdays, departures near the start of each line and mid-route, collector
+gaps excluded. One-off scripts, not in the repo.
+
+**Do buses leave at the same time every day?** Distance from each bus to the nearest
+one on another day, against the same distance after a random shift. A ratio of 1 is
+chance.
+
+| Near the start, gap between buses | Ratio | Within 2 min | By chance |
+|---|---|---|---|
+| under 10 min | 0.91 | 69% | 63% |
+| 10-15 min | 0.79 | 48% | 28% |
+| 15-20 min | 0.63 | 49% | 15% |
+| 20-30 min | 0.54 | 50% | 9% |
+| 30+ min | 0.62 | 42% | 6% |
+
+- By hour: 08:00 to 20:00 is chance (0.93 to 1.02). 22:00 to 05:00 repeats
+  (0.56 to 0.70), and so does 05:00 (0.78).
+- First bus of the day: 25 of 52 line-directions are within 3 min of their median
+  on at least 3 of 4 days.
+
+**Does following it help?** Slots built from the other days (a bus within 3 min on
+70% of them), then a rider 3 min early on the day left out. Wait in minutes, near the
+start:
+
+| | Slot p50 | Slot p90 | Random p50 | Random p90 |
+|---|---|---|---|---|
+| 00-05, 20-30 min apart | 3.3 | 22.6 | 12.4 | 25.1 |
+| 00-05, 30+ min apart | 3.3 | 32.6 | 17.8 | 36.3 |
+| 22-24, 20-30 min apart | 3.5 | 24.9 | 7.3 | 18.6 |
+
+The typical night is much better, the bad one is not: miss the slot and the wait is
+a full gap. A deadline is set by the bad night, so the budget stays. Slots also
+explain only 38% of sparse buses at 00-05, 45% at 22-24 and 20% at 05-22.
+
+**GTFS** (the 6 Sept feed, `start + k * headway`) is chance everywhere, ratio 1.03
+to 1.15. It has no departures: 752 of 753 rows are `exact_times=0`, the other is
+JAK.20. Following it on a sparse night waits 16.3 min at p50 and 46.7 at p90, the
+same as turning up at random. Its daytime frequencies are good (real gap / GTFS 0.96
+under 15 min), but many 24-hour lines carry one headway all day: on sparse stretches
+at 00-05 it implies a bus every 6 min where the real gap is 28.
+
+**What it could be used for:** a soft hint for night buses on the halte page
+("biasanya lewat sekitar 01.10"), from ward, only for times that repeat. Not built.
+
+**Caveats:** two weeks, ending 2026-10-13. Buses the tracker lost count as missed, so
+p90 is somewhat pessimistic. The current topology was used on the older logs, and 9
+of 58 line-directions had no GTFS match.
 
 ## Search time
 
@@ -418,7 +516,7 @@ Android keeps working; it only gets the mode when it sends `arriveBy`. No
 ## Open questions
 
 1. ~~**Late-rate target.**~~ DECIDED 2026-11-24: 1.5 × headway (1 × at 20+ min)
-   + p75 ride, 8.0% late per leg. Still open: what the outlier lines get.
+   + p75 ride, 8.0% late per leg. Outlier lines settled 2026-12-26 (phase 2).
 2. ~~**LOOKBACK.**~~ DECIDED 2026-11-24 ("Lookback" above): cap 5 h (in-service
    max 4h40) + an explicit last-train path for the 3.8% of deadlines after a
    route's last arrival.

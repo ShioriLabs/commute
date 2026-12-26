@@ -20,7 +20,7 @@ Tier 1  + route preferences, several journeys, labels      ← DONE, now the onl
 Tier 2  + time                                             ← MOSTLY DONE
         service hours + day-awareness + headway waits        DONE
         timetable-driven departures ("next train")           DONE, rail only
-        arrive-by                                            DONE, rail only
+        arrive-by                                            DONE, buses as "sekitar"
         = go mode
 ```
 
@@ -202,7 +202,7 @@ their per-trip stop lists are what have gaps.
 
 Still unanswerable, and each for its own reason:
 
-- ~~**Arrive-by** planning~~: built for rail on 2026-12-26 without changing the search. See
+- ~~**Arrive-by** planning~~: built on 2026-12-26 without changing the search. See
   `arrive-by.md`.
 - **The last-train question** in its precise form (service *windows* answer the coarse
   version already).
