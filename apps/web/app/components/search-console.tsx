@@ -9,7 +9,7 @@ import { readSavedStations } from 'utils/saved-stations'
 import { useSearchables } from '~/hooks/use-searchables'
 import { placeOf, requestPlace } from '~/lib/open-place'
 import { sortMixedLinesForDisplay } from '~/utils/lines'
-import { consoleRows, moveActive } from './console-rows'
+import { codeOf, consoleRows, moveActive } from './console-rows'
 import HighlightMatch from './highlight-match'
 import LineRoundel from './line-roundel'
 
@@ -116,6 +116,8 @@ function ConsoleBody({ onClose }: { onClose: () => void }) {
             >
               <span aria-hidden className={clsx('w-3 font-mono font-bold text-brand', index !== active && 'invisible')}>&gt;</span>
               <span className="font-bold truncate"><HighlightMatch text={row.title} query={searching ? deferredQuery.trim() : undefined} /></span>
+              {/* Halte codes mean nothing to riders. */}
+              {row.type === 'STATION' && row.operator !== 'TJ' ? <span className="shrink-0 font-mono text-sm font-bold text-white/70">{codeOf(row)}</span> : null}
               {row.subtitle ? <span className="shrink-0 text-sm text-white/70">{row.subtitle}</span> : null}
               <span className="ml-auto shrink-0 flex items-center gap-1">
                 {lines.slice(0, ROUNDELS_SHOWN).map(line => (
