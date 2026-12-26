@@ -6,6 +6,9 @@ import RouteLink from '~/components/route-link'
 import { IS_LITE } from '~/lib/build-mode'
 import { readSavedStations, SAVED_ENTRIES_EVENT, toggleSavedStation } from 'utils/saved-stations'
 
+/** "Dari Sini" and "Ke Sini", here and in the search rows. Goes in a `[data-connected]` row. */
+export const OTW_CHOICE = 'flex flex-1 items-center justify-center py-3 bg-brand text-white font-bold text-center text-sm cursor-pointer'
+
 interface Props {
   /** The API's id (`KCI-MRI`). Null while loading. */
   stationId: string | null | undefined
@@ -140,7 +143,7 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
   const group = connected ? { 'data-connected': '' } : {}
   if (!canOtw) return <div className={clsx('flex flex-row', connected ? 'gap-0.75' : 'gap-2')} {...group}>{row}</div>
 
-  const choiceClass = clsx('flex flex-1 items-center justify-center bg-brand text-white font-bold text-center text-sm cursor-pointer', shape, raised)
+  const choiceClass = clsx(OTW_CHOICE, dock && 'rounded-full', raised)
   const ends = [
     { end: 'from' as const, label: 'Dari Sini', path: buildFareOriginPath(stationId) },
     { end: 'to' as const, label: 'Ke Sini', path: buildFareDestinationPath(stationId) }

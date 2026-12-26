@@ -218,11 +218,11 @@ async function stationEnds(page: Page, check: Check) {
 /** A saved route opens over home, on the train that was tapped. */
 async function savedRoute(page: Page, check: Check) {
   await openHomeWithRoute(page)
-  // Desktop's feed can be too short to reach FEED_SCROLL.
-  const scroll = await page.evaluate(() => window.scrollY)
-  check('saved route: starts scrolled', scroll > 0, scroll)
   const list = page.getByRole('list', { name: /^Keberangkatan berikutnya dari Manggarai/ })
   await list.waitFor()
+  // Read at the tap. Desktop's feed can be too short for FEED_SCROLL, and shrinks while loading.
+  const scroll = await page.evaluate(() => window.scrollY)
+  check('saved route: starts scrolled', scroll > 0, scroll)
   const boards = /\d{2}[.:]\d{2}/.exec(await list.getByRole('button').first().innerText())?.[0] ?? 'no time'
   await list.getByRole('button').first().evaluate((el: HTMLElement) => el.click())
   await until(page, '/search')
