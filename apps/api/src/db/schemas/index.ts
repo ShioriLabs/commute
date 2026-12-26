@@ -1,5 +1,6 @@
 import { EdgeSchema } from './edges'
 import { HubSchema, HubStationSchema } from './hubs'
+import { PoiSchema, PoiStationSchema } from './pois'
 import { ScheduleSchema } from './schedules'
 import { StationExitSchema } from './station-exits'
 import { StationLineSchema } from './station-lines'
@@ -15,4 +16,6 @@ export interface Database {
   hubs: HubSchema
   hubStations: HubStationSchema
   stationExits: StationExitSchema
+  pois: PoiSchema
+  poiStations: PoiStationSchema
 }

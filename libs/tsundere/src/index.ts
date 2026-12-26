@@ -6,6 +6,7 @@ export { loadGraph, Tsundere, type LoadGraphInput } from './tsundere'
 
 // What a journey is scored on. Not the web app's FareCriteria.
 export type { FareScorer, Journey, JourneyLabel, PlanOptions, WaitModel } from './planner/plan'
+export type { PlaceWalk } from './planner/place-walks'
 
 // Search counters, for benchmarks and audits.
 export { newInstrument, type PlanInstrument } from './planner/instrument'

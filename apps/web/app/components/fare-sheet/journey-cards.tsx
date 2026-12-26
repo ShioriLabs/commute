@@ -82,10 +82,13 @@ export function JourneySummary({ journey }: { journey: OtwJourney }) {
   const leaveIn = boardsAt ? leaveInLabel(boardsAt, now) : null
   return (
     <div data-unroll className={clsx(CARD, 'mt-2 px-4 py-3')}>
-      <div className="flex items-center gap-3">
-        <RideChain journey={journey} />
-        <span className="ml-auto text-sm font-bold text-brand">{journey.totalFare !== null ? formatFare(journey.totalFare) : null}</span>
-        <span className="shrink-0 whitespace-nowrap figure text-2xl font-bold tracking-tight">{duration ?? onFoot ?? '—'}</span>
+      {/* A long chain takes its own row. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <RideChain journey={journey} align="start" />
+        <span className="ml-auto flex items-center gap-3">
+          <span className="text-sm font-bold text-brand">{journey.totalFare !== null ? formatFare(journey.totalFare) : null}</span>
+          <span className="shrink-0 whitespace-nowrap figure text-2xl font-bold tracking-tight">{duration ?? onFoot ?? '—'}</span>
+        </span>
       </div>
       <div className="mt-2 flex items-baseline justify-between gap-2 text-sm font-semibold">
         <span className={clsx(leaveIn && 'text-emerald-700')}>

@@ -1,9 +1,12 @@
 export class FetchError extends Error {
   status: number
-  constructor(status: number, statusText: string) {
+  /** When a closed route runs again, in ISO. Null for any other error. */
+  nextServiceAt: string | null
+  constructor(status: number, statusText: string, nextServiceAt: string | null = null) {
     super(`Request failed: ${status} ${statusText}`)
     this.name = 'FetchError'
     this.status = status
+    this.nextServiceAt = nextServiceAt
   }
 }
 
@@ -21,6 +24,16 @@ export class StalledError extends Error {
   }
 }
 
+/** Read the restart time from a CLOSED answer. Never throws. */
+async function readNextServiceAt(res: Response): Promise<string | null> {
+  try {
+    const body = await res.json() as { error?: { code?: string, nextServiceAt?: string } }
+    return body.error?.code === 'CLOSED' ? body.error.nextServiceAt ?? null : null
+  } catch {
+    return null
+  }
+}
+
 /** One try. Never use AbortSignal.timeout; older phones lack it. */
 async function attempt<T>(request: RequestInfo | URL, init: RequestInit | undefined, limit: number): Promise<T> {
   const controller = new AbortController()
@@ -32,13 +45,15 @@ async function attempt<T>(request: RequestInfo | URL, init: RequestInit | undefi
   let timer = setTimeout(stall, limit)
   try {
     const res = await fetch(request, { ...init, signal: controller.signal })
-    if (!res.ok) throw new FetchError(res.status, res.statusText)
+    if (!res.ok) {
+      throw new FetchError(res.status, res.statusText, res.status === 404 ? await readNextServiceAt(res) : null)
+    }
     // The headers are progress, so the body gets its own time.
     clearTimeout(timer)
     timer = setTimeout(stall, limit)
     return await res.json() as T
   } catch (err) {
-    throw stalled ? new StalledError() : err
+    throw stalled && !(err instanceof FetchError) ? new StalledError() : err
   } finally {
     clearTimeout(timer)
   }

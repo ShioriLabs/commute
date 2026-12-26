@@ -109,8 +109,8 @@ routing engine — answers a narrower version of that: real walking **duration**
 
 A standalone Valhalla service + a typed client in `apps/api`, callable for
 pedestrian distance/duration between two coordinates. **Not in scope:** wiring
-into `fares.ts` or POI ACCESS legs — POIs don't exist yet (`pois` table,
-`PoiRepository`, ACCESS leg type are all unbuilt per `points-of-interest.md`), and
+into `fares.ts` or POI access walks — POIs don't exist yet (`pois` table,
+`poiStations` are both unbuilt per `points-of-interest.md`), and
 this spec deliberately does not depend on them. "Done" for this spec means: the
 service is deployed and reachable, the client is built and unit-tested, and
 nothing in the live app calls it yet.
@@ -118,7 +118,7 @@ nothing in the live app calls it yet.
 Explicitly ruled out for this spec (may become their own specs later):
 turn-by-turn walking directions in the UI, using Valhalla as the multimodal
 trip-planning engine (go-mode.md's Tier 1/2 stays the custom Dijkstra/RAPTOR-style
-router), and wiring into POI ACCESS legs.
+router), and wiring into POI access walks.
 
 ## The service itself
 
@@ -189,7 +189,7 @@ token, documented in `services/valhalla/README.md`.
 
 ## Open / deferred
 
-- Wiring into POI ACCESS legs once `points-of-interest.md` ships.
+- Wiring into POI access walks once `points-of-interest.md` ships.
 - Whether duration ever gets cached separately, or just rides along in the
   existing `fares:` KV cache once a caller exists (no separate cache layer
   needed today since there's no caller).

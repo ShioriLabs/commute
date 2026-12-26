@@ -267,7 +267,7 @@ Things the signage theme must change from today's `dark`:
 
 ## Where they show up
 
-1. **Result card**: after an `ACCESS` leg with an exit, a small locality map
+1. **Result card**: after a closing walk to a POI, when it has an exit, a small locality map
    with the walk highlighted; tap to open the interior map for the arrival
    station with the platform → exit path.
 2. **Station page**: a "Peta stasiun" tab: interior map by level, exits
@@ -290,7 +290,7 @@ Then Manggarai and Tanah Abang, where riders get lost the most.
 
 ## Build order
 
-1. POIs + exits (`points-of-interest.md`, including build step 7). Hard dependency.
+1. POIs + exits (`points-of-interest.md`, with exits on the links). Hard dependency.
 2. Show time next to distance everywhere, from the rider's walking-speed tier
    (resolves wayfinding audit item 5).
 3. Locality map for Istora Mandiri exits: OSM extraction + styling, anchor

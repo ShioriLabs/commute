@@ -23,17 +23,17 @@ export function useLegLines() {
 }
 
 /** The lines ridden, in order. A shared trunk is one chip ("1 / 6B"). */
-export function RideChain({ journey }: { journey: OtwJourney }) {
+export function RideChain({ journey, align = 'end' }: { journey: OtwJourney, align?: 'start' | 'end' }) {
   const legLines = useLegLines()
   const rides = ridesOf(journey)
   return (
-    <span className="flex items-center gap-1 flex-wrap justify-end">
+    <span className={clsx('flex items-center gap-1 flex-wrap', align === 'end' && 'justify-end')}>
       {rides.map((ride, index) => {
         const lines = legLines(ride)
         return (
           <span key={index} className="inline-flex items-center gap-1">
             {index > 0 ? <CaretRightIcon weight="bold" aria-hidden className="w-3 h-3 text-slate-500" /> : null}
-            <span className={clsx('inline-flex flex-wrap items-center justify-end gap-0.5', lines.length > 1 && 'rounded-2xl bg-paper/80 px-0.5 py-0.5 ring-1 ring-edge/5')}>
+            <span className={clsx('inline-flex flex-wrap items-center gap-0.5', align === 'end' && 'justify-end', lines.length > 1 && 'rounded-2xl bg-paper/80 px-0.5 py-0.5 ring-1 ring-edge/5')}>
               {lines.map((line, i) => (
                 <span key={line.key} className="inline-flex items-center gap-0.5">
                   {i > 0 ? <span className="text-xs font-bold text-slate-400">/</span> : null}

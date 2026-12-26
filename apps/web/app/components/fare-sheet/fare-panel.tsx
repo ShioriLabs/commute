@@ -4,7 +4,9 @@ import { useIsDesktop } from '~/hooks/is-desktop'
 import { ArrowsDownUpIcon, CaretDownIcon, MapPinIcon } from '@phosphor-icons/react'
 import { LEAVE_NOW } from 'utils/fare-criteria'
 import { buildFarePath } from 'utils/fare-url'
+import { formatDepartureLabel } from 'utils/departure-time'
 import { FetchError } from 'utils/fetcher'
+import { formatClock } from 'utils/format'
 import { LINE_COLOR_FALLBACK } from '~/components/transit-geometry'
 import { useLines } from '~/hooks/use-lines'
 import CriteriaBar from './criteria/criteria-bar'
@@ -207,6 +209,7 @@ export default function FarePanel({
 
   // Asking again won't find a route that isn't there.
   const noRoute = error instanceof FetchError && error.status === 404
+  const closedUntil = error instanceof FetchError ? error.nextServiceAt : null
 
   return (
     <>
@@ -254,7 +257,20 @@ export default function FarePanel({
       {!picking && error
         ? (
             <div className="mt-6 p-4 bg-amber-100 text-amber-950 rounded-xl font-semibold flex flex-col gap-3 items-start">
-              {noRoute ? 'Rute tidak ditemukan untuk stasiun yang dipilih' : 'Gagal memuat tarif'}
+              {closedUntil
+                ? `Udahan, mulai lagi ${formatDepartureLabel(closedUntil)}`
+                : noRoute ? 'Rute tidak ditemukan untuk stasiun yang dipilih' : 'Gagal memuat tarif'}
+              {closedUntil
+                ? (
+                    <button
+                      type="button"
+                      onClick={() => query.setCriteria({ ...query.criteria, fareTime: closedUntil, timeMode: 'depart' })}
+                      className="bg-brand text-white font-bold px-4 py-2 rounded-lg cursor-pointer"
+                    >
+                      {`Lihat jam ${formatClock(closedUntil)}`}
+                    </button>
+                  )
+                : null}
               {noRoute
                 ? null
                 : (
