@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, type Location } from 'react-router'
 import { useEscape } from '~/hooks/use-escape'
-import { OPEN_PLACE_EVENT, type Place, type RoutePair } from '~/lib/open-place'
+import { OPEN_PLACE_EVENT, type Place, type RouteAsk } from '~/lib/open-place'
 
 // Desktop home's right pane. Pages open over the feed with their real URL. PaneState marks an entry
 // opened from home, so routes/home.tsx keeps the feed.
@@ -12,8 +12,8 @@ export interface PaneState {
   paneDepth: number
   /** Swapped in, not pushed. */
   paneSibling?: boolean
-  /** Temukan only: the route to open on. */
-  route?: RoutePair
+  /** Temukan only: what to open on. */
+  route?: RouteAsk
 }
 
 export function paneStateOf(location: Location): PaneState | null {
@@ -139,10 +139,12 @@ export function DesktopPaneProvider({ outlet, children }: { outlet: ReactNode, c
     const open = path !== null
     if (open === wasOpen.current) return
     wasOpen.current = open
+    // Keep it for the way back.
+    if (open) return
     const target = feedScroll.current
     feedScroll.current = null
     // Reached by history, so ScrollRestoration has it.
-    if (open || target === null) return
+    if (target === null) return
     const until = performance.now() + 1000
     let settled = 0
     let cancelled = false
@@ -174,7 +176,7 @@ export function DesktopPaneProvider({ outlet, children }: { outlet: ReactNode, c
     void navigate(next, { state: { pane: true, paneDepth: depthRef.current + 1 } satisfies PaneState })
   }, [navigate])
 
-  // A route from the console opens in Temukan.
+  // A route from the console or a saved card opens in Temukan.
   useEffect(() => {
     const onPlace = (event: Event) => {
       const place = (event as CustomEvent<Place>).detail

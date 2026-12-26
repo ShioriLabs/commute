@@ -19,7 +19,7 @@ import { FareResultSkeleton } from '../skeletons'
 
 interface Props {
   query: FareQuery
-  /** Shown under a fare. The search sheet puts its link to /fare here. */
+  /** Shown under a fare, such as the search sheet's save and share buttons. */
   footer?: ReactNode
   /** Only the map lifts this, to draw the chosen journey. See FareResultCard. */
   selectedIndex?: number

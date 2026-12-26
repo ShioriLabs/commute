@@ -59,7 +59,7 @@ async function openHome(page: Page) {
   await page.waitForTimeout(200)
 }
 
-async function checkFeed(page: Page, check: Check, when: string, mounted = true) {
+async function checkFeed(page: Page, check: Check, when: string, mounted = true, scroll = FEED_SCROLL) {
   // The shrink back into the card.
   await page.locator('[role=dialog]').waitFor({ state: 'detached', timeout: 3000 }).catch(() => {})
   check(`${when}: at /`, path(page) === '/', path(page))
@@ -67,7 +67,7 @@ async function checkFeed(page: Page, check: Check, when: string, mounted = true)
   if (!mounted) return
   check(`${when}: home stayed mounted`, await page.locator('main[data-nav-probe]').count() === 1)
   const y = await page.evaluate(() => window.scrollY)
-  check(`${when}: feed scroll`, Math.abs(y - FEED_SCROLL) <= 1, y)
+  check(`${when}: feed scroll`, Math.abs(y - scroll) <= 1, y)
 }
 
 /** How many sizes the sheet takes while closing. One or two means it just vanished. */
@@ -181,6 +181,74 @@ async function desktopPane(page: Page, check: Check) {
   await page.goBack()
   await until(page, '/')
   check('pane: back from Temukan', path(page) === '/', path(page))
+}
+
+/** Several options, so its detail has a way back to the list. */
+const ROUTE = { type: 'ROUTE', from: 'KCI-MRI', to: 'TJ-H00014P' }
+const answerShown = (page: Page) => page.getByRole('button', { name: 'Tutup rute' })
+
+async function openHomeWithRoute(page: Page) {
+  await page.addInitScript(saved => localStorage.setItem('saved-stations', saved), JSON.stringify([ROUTE, ...SAVED]))
+  await openHome(page)
+}
+
+/** Dari Sini and Ke Sini, on a station's page. Back returns to it. */
+async function stationEnds(page: Page, check: Check) {
+  for (const [label, filled, asked] of [['Dari Sini', 'Dari', 'Ke'], ['Ke Sini', 'Ke', 'Dari']]) {
+    await page.goto(`${BASE}/stations/KCI/CKI`)
+    await page.getByRole('button', { name: 'OTW', exact: true }).first().click()
+    await page.getByRole('link', { name: label }).click()
+    await until(page, '/search')
+    check(`${label}: opens Temukan`, path(page) === '/search', page.url())
+    // Once the station list is in.
+    await answerShown(page).waitFor().catch(() => {})
+    check(`${label}: fills ${filled}`, await page.getByRole('button', { name: new RegExp(`^${filled}[^]*Cikini`) }).count() === 1)
+    check(`${label}: asks for ${asked}`, await page.evaluate(() => document.activeElement?.closest('label')?.querySelector('span')?.textContent?.trim()) === asked)
+    await page.keyboard.type('sudirman')
+    await page.locator('section li button', { hasText: 'Sudirman' }).first().click()
+    const answer = page.getByRole('button', { name: 'Simpan ke beranda' })
+    await answer.waitFor().catch(() => {})
+    check(`${label}: shows the route`, await answer.isVisible())
+    await page.goBack()
+    await until(page, '/stations/KCI/CKI')
+    check(`${label}: back on the station`, path(page) === '/stations/KCI/CKI', path(page))
+  }
+}
+
+/** A saved route opens over home, on the train that was tapped. */
+async function savedRoute(page: Page, check: Check) {
+  await openHomeWithRoute(page)
+  const list = page.getByRole('list', { name: /^Keberangkatan berikutnya dari Manggarai/ })
+  await list.waitFor()
+  // Read at the tap. Desktop's feed can be too short for FEED_SCROLL, and shrinks while loading.
+  const scroll = await page.evaluate(() => window.scrollY)
+  check('saved route: starts scrolled', scroll > 0, scroll)
+  const boards = /\d{2}[.:]\d{2}/.exec(await list.getByRole('button').first().innerText())?.[0] ?? 'no time'
+  await list.getByRole('button').first().evaluate((el: HTMLElement) => el.click())
+  await until(page, '/search')
+  check('saved route: opens Temukan', path(page) === '/search', page.url())
+  const detail = page.locator('article', { hasText: 'Rincian perjalanan' }).last()
+  await detail.waitFor().catch(() => {})
+  check('saved route: on the tapped train', await detail.isVisible() && (await detail.innerText()).includes(boards), boards)
+  check('saved route: home stays mounted', await page.locator('main[data-nav-probe]').count() === 1)
+  await page.goBack()
+  await until(page, '/')
+  await checkFeed(page, check, 'saved route: back', true, scroll)
+
+  await page.locator('main h1 a', { hasText: 'Manggarai' }).first().evaluate((el: HTMLElement) => el.click())
+  await until(page, '/search')
+  const options = page.getByText(/pilihan rute/)
+  await options.waitFor().catch(() => {})
+  check('saved route: its title opens the options', path(page) === '/search' && await options.isVisible(), page.url())
+  await page.goBack()
+  await until(page, '/')
+  await checkFeed(page, check, 'saved route title: back', true, scroll)
+
+  const [tab] = await Promise.all([
+    page.context().waitForEvent('page'),
+    page.locator('main h1 a', { hasText: 'Manggarai' }).first().click({ modifiers: ['ControlOrMeta'] })
+  ])
+  check('saved route: a new tab gets the shareable page', new URL(tab.url()).pathname === '/fare' || await tab.waitForURL(/\/fare\?/, { timeout: 5000 }).then(() => true, () => false), tab.url())
 }
 
 const consoleInput = (page: Page) => page.getByRole('combobox', { name: 'Cari stasiun, halte, lin, atau rute' })
@@ -444,6 +512,10 @@ async function main() {
     scenario(browser, 'phone settings', PHONE, phoneSettings),
     scenario(browser, 'phone station', PHONE, phoneStation),
     scenario(browser, 'desktop pane', DESKTOP, desktopPane),
+    scenario(browser, 'phone station ends', PHONE, stationEnds),
+    scenario(browser, 'desktop station ends', DESKTOP, stationEnds),
+    scenario(browser, 'phone saved route', PHONE, savedRoute),
+    scenario(browser, 'desktop saved route', DESKTOP, savedRoute),
     scenario(browser, 'desktop console', DESKTOP, desktopConsole),
     scenario(browser, 'map hotkey', DESKTOP, mapHotkey),
     scenario(browser, 'escape order', DESKTOP, escapeOrder),

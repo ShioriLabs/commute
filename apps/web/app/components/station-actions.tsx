@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
 import clsx from 'clsx'
 import { NavigationArrowIcon, PushPinIcon, PushPinSlashIcon, XIcon } from '@phosphor-icons/react'
 import { buildFareDestinationPath, buildFareOriginPath } from 'utils/fare-url'
+import RouteLink from '~/components/route-link'
 import { IS_LITE } from '~/lib/build-mode'
 import { readSavedStations, SAVED_ENTRIES_EVENT, toggleSavedStation } from 'utils/saved-stations'
+
+/** "Dari Sini" and "Ke Sini", here and in the search rows. Goes in a `[data-connected]` row. */
+export const OTW_CHOICE = 'flex flex-1 items-center justify-center py-3 bg-brand text-white font-bold text-center text-sm cursor-pointer'
 
 interface Props {
   /** The API's id (`KCI-MRI`). Null while loading. */
   stationId: string | null | undefined
-  /** Map only: use this station as that end. Without it, link to /fare. */
+  /** Map only: use this station as that end. Without it, open Temukan. */
   onSelectDeparture?: (end: 'from' | 'to') => void
   /** Between OTW and the pin, like the Jadwal link. Docked, it joins the pin. */
   extra?: ReactNode
@@ -140,7 +143,7 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
   const group = connected ? { 'data-connected': '' } : {}
   if (!canOtw) return <div className={clsx('flex flex-row', connected ? 'gap-0.75' : 'gap-2')} {...group}>{row}</div>
 
-  const choiceClass = clsx('flex flex-1 items-center justify-center bg-brand text-white font-bold text-center text-sm cursor-pointer', shape, raised)
+  const choiceClass = clsx(OTW_CHOICE, dock && 'rounded-full', raised)
   const ends = [
     { end: 'from' as const, label: 'Dari Sini', path: buildFareOriginPath(stationId) },
     { end: 'to' as const, label: 'Ke Sini', path: buildFareDestinationPath(stationId) }
@@ -155,7 +158,7 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
             </button>
           )
         }
-        return path ? <Link key={end} to={path} className={choiceClass}>{label}</Link> : null
+        return path && stationId ? <RouteLink key={end} to={path} ask={{ [end]: stationId }} className={choiceClass}>{label}</RouteLink> : null
       })}
       <button
         type="button"
@@ -176,8 +179,8 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
   const slide = clsx('col-start-1 row-start-1 flex flex-row motion-reduce:transition-none!', connected ? 'gap-0.75' : 'gap-2')
   return (
     <div
-      // Room for the shadows. Docked, only the buttons take taps.
-      className={clsx('grid overflow-hidden rounded-full', pill ? 'p-2 -m-2' : 'p-4 -m-4 pointer-events-none [&_button,&_a]:pointer-events-auto')}
+      // Clip, not hidden, which code can still scroll. Room for the shadows. Docked, only the buttons take taps.
+      className={clsx('grid overflow-clip rounded-full', pill ? 'p-2 -m-2' : 'p-4 -m-4 pointer-events-none [&_button,&_a]:pointer-events-auto')}
       data-dock-root={dock ? '' : undefined}
       data-otw-open={otwOpen ? '' : undefined}
     >

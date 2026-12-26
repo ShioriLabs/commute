@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { CloseButton, DialogTitle } from '@headlessui/react'
 import { XIcon } from '@phosphor-icons/react'
 import { useSearchParams } from 'react-router'
@@ -7,7 +7,7 @@ import FareShareButton from './fare-share-button'
 import SaveRouteButton from './save-route-button'
 import { fareQueryParams, readCriteriaFromUrl, type FareCriteria } from 'utils/fare-criteria'
 import { useFareQuery } from './use-fare-query'
-import { findJourneyByKey } from 'utils/journey-key'
+import { useSelectedJourney } from './use-selected-journey'
 
 /**
  * The home of /fare links; the middleware, OG images and sitemap depend on it. In a Dialog, so
@@ -47,27 +47,12 @@ export default function FareSheet() {
   const { origin, destination, criteria, openPickerFor, fare } = query
 
   // Lifted, so the share button can name the route.
-  const [selectedJourney, setSelectedJourney] = useState(0)
-  const journeys = useMemo(() => (fare?.data ? fare.data.journeys : []), [fare])
-  // The route a link named, used once. Keep the first params; writeUrl changes them.
-  const sharedJourney = useRef(searchParams.get('j'))
-  // Which boarding, from home's saved routes. See boardingClock.
-  const sharedBoarding = useRef(searchParams.get('jt'))
-  // Resolve during render, or the pager opens the list first. Latch it, since the key is used once.
-  const [sharedIndex, setSharedIndex] = useState<number | null>(null)
-  const sharedResolved = useRef(false)
-  if (!sharedResolved.current && journeys.length > 0) {
-    sharedResolved.current = true
-    const found = findJourneyByKey(journeys, sharedJourney.current, sharedBoarding.current)
-    sharedJourney.current = null
-    sharedBoarding.current = null
-    if (found !== null) setSharedIndex(found)
-  }
-
-  // Reset on a new answer, to the shared route if it is there.
-  useEffect(() => setSelectedJourney(sharedIndex ?? 0), [fare, sharedIndex])
-
-  const sharedKey = journeys[selectedJourney]?.key ?? null
+  const sharedJourney = searchParams.get('j')
+  const { selected, select, openOnDetail } = useSelectedJourney(
+    query,
+    sharedJourney ? { key: sharedJourney, boardsAt: searchParams.get('jt') } : null
+  )
+  const sharedKey = fare?.data?.journeys[selected]?.key ?? null
 
   // A to-only link opens the origin picker, a from-only link the destination's. Once, after the
   // stations load.
@@ -104,9 +89,9 @@ export default function FareSheet() {
 
         <FarePanel
           query={query}
-          selectedIndex={selectedJourney}
-          onSelectIndex={setSelectedJourney}
-          openOnDetail={sharedIndex !== null}
+          selectedIndex={selected}
+          onSelectIndex={select}
+          openOnDetail={openOnDetail}
         />
       </div>
     </section>
