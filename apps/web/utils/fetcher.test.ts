@@ -72,6 +72,31 @@ describe('fetcher', () => {
     expect(hits).toBe(1)
   })
 
+  it('says when a closed route runs again', async () => {
+    answer = (res) => {
+      res.statusCode = 404
+      res.end('{"status":404,"error":{"code":"CLOSED","nextServiceAt":"2026-12-27T03:52:00+07:00"}}')
+    }
+    await expect(fetcher(url())).rejects.toMatchObject({ status: 404, nextServiceAt: '2026-12-27T03:52:00+07:00' })
+  })
+
+  it('has no restart time for any other error', async () => {
+    answer = (res) => {
+      res.statusCode = 404
+      res.end('{"status":404,"error":{"code":"NO_ROUTE"}}')
+    }
+    await expect(fetcher(url())).rejects.toMatchObject({ status: 404, nextServiceAt: null })
+  })
+
+  it('keeps the error status when its body never ends', async () => {
+    answer = (res) => {
+      res.statusCode = 404
+      res.write('{"sta')
+    }
+    await expect(fetcher(url())).rejects.toMatchObject({ status: 404, nextServiceAt: null })
+    expect(hits).toBe(1)
+  })
+
   it('never retries a failed connection', async () => {
     answer = res => void res.destroy()
     await expect(fetcher(url())).rejects.toBeInstanceOf(TypeError)
