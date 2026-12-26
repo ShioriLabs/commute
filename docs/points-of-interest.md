@@ -1,6 +1,6 @@
 # Points of interest (POIs)
 
-**Status:** the engine is built, the rest is design. Rewritten 2026-12-26 for the trips planner, OTW
+**Status:** the engine and the empty tables are built, the rest is design. Rewritten 2026-12-26 for the trips planner, OTW
 steps and Temukan; the first version was written for `/fare` alone. Batch 1 is
 fixed, and three of its places go first (see "Build order"). Companion to
 `transit-hubs.md`, `trip-events.md` and `arrive-by.md`.
@@ -70,47 +70,59 @@ POIs get their own tables. Putting landmarks in `hubs` or `stations` would leak 
 into hub pages, boards and the public API.
 
 The id is `POI-<NAME>`, stable, and the prefix is how code tells a POI from a station.
-`slug` is for a URL later and may change.
 
 ## Storage
 
-Next free migration: 0019. `stationExits` already exists (0017, 0018).
+Migration `0019_add_pois.sql`, types in `db/schemas/pois.ts`. Both tables are empty until
+the walks are checked.
 
 ```sql
-CREATE TABLE pois (
-  id        VARCHAR(48)  PRIMARY KEY NOT NULL UNIQUE,  -- 'POI-GBK'
-  slug      VARCHAR(64)  NOT NULL UNIQUE,
+CREATE TABLE IF NOT EXISTS pois (
+  id        VARCHAR(48)  PRIMARY KEY NOT NULL UNIQUE,  -- stable, e.g. 'POI-GBK'
   name      VARCHAR(128) NOT NULL,
-  keywords  TEXT         NULL,   -- JSON array of nicknames, lowercase
-  category  VARCHAR(32)  NULL,   -- see "Categories"
-  note      TEXT         NULL,   -- one line shown with the trip, see "The note"
-  latitude  REAL         NULL,
+  keywords  TEXT         NULL,                         -- JSON array of nicknames, lowercase
+  category  VARCHAR(32)  NULL,
+  note      TEXT         NULL,                         -- one line shown with the trip
+  latitude  REAL         NULL,                         -- for maps, never for distances
   longitude REAL         NULL,
-  score     INTEGER      NOT NULL DEFAULT 0,  -- search ranking, same 0-100 as stations
+  score     INTEGER      NOT NULL DEFAULT 0,
   createdAt TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updatedAt TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE poiStations (
-  id        VARCHAR(96) PRIMARY KEY NOT NULL UNIQUE,  -- `${poiId}:${stationId}`
-  poiId     VARCHAR(48) NOT NULL REFERENCES pois(id) ON DELETE CASCADE ON UPDATE CASCADE,
-  stationId VARCHAR(48) NOT NULL REFERENCES stations(id) ON DELETE CASCADE ON UPDATE CASCADE,
-  exitId    VARCHAR(64) NULL REFERENCES stationExits(id) ON DELETE SET NULL ON UPDATE CASCADE,
-  distance  INTEGER     NULL,    -- walking metres from that exit; NULL = too far to walk
-  source    VARCHAR(16) NOT NULL, -- 'FIELD' (walked) | 'MAP' (measured on a map)
-  createdAt TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updatedAt TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP
+CREATE TABLE IF NOT EXISTS poiStations (
+  id        VARCHAR(96)  PRIMARY KEY NOT NULL UNIQUE,  -- `${poiId}:${stationId}`
+  poiId     VARCHAR(48)  NOT NULL REFERENCES pois(id) ON DELETE CASCADE ON UPDATE CASCADE,
+  stationId VARCHAR(48)  NOT NULL REFERENCES stations(id) ON DELETE CASCADE ON UPDATE CASCADE,
+  exitId    VARCHAR(64)  NULL REFERENCES stationExits(id) ON DELETE SET NULL ON UPDATE CASCADE,
+  entrance  VARCHAR(128) NULL,                         -- where the walk meets the place
+  distance  INTEGER      NULL CHECK (distance > 0),    -- walking metres; NULL = too far to walk
+  source    VARCHAR(16)  NULL,                         -- 'FIELD' | 'OSM', where distance came from
+  createdAt TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updatedAt TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+  UNIQUE (poiId, stationId),
+  CHECK ((distance IS NULL) = (source IS NULL))
 );
 
-CREATE INDEX idx_poiStations_stationId ON poiStations (stationId);
+CREATE INDEX IF NOT EXISTS idx_poiStations_stationId ON poiStations (stationId);
 ```
+
+- **`entrance`** says which gate the walk was measured to. Walks from two stations may end
+  at different gates.
+- **`latitude` / `longitude`** are for maps only. Distances never come from them.
+- **`distance` and `source`** are both set or both empty; the database rejects the rest,
+  along with a zero distance and the same station twice.
+- **One walk per station**, the same length both ways. If a one-way gate ever breaks that,
+  add a second distance.
+- **No `slug`** until POIs have pages.
 
 Seed from a hand-written `pois.sql`, like `station_exits.sql`.
 
 ### Exits: which door to use
 
 "Take the MRT to Istora" is half an answer at a station with four exits. `exitId`
-names the door, and `distance` is measured from it.
+names the door, and `distance` is measured from it to `entrance`.
 
 - One row per (POI, station), with the best door. A second door that also works is
   not a routing matter.
@@ -136,10 +148,11 @@ Cisauk and every TJ halte have none**, so those walks start without a door.
 
 ### Where distances come from
 
-Measure each link once on a map's walking directions, from the exit where there is
-one, and check it against what the ground is like: footbridges, shut gates and closed
-footpaths (Gondangdia to Gambir). Mark it `MAP`, then `FIELD` once somebody has walked it. No routing service
-(`valhalla-service.md`).
+Measure each link once along the footpaths on OpenStreetMap, from the exit where there is
+one to the entrance people use. Check it against what the ground is like: footbridges, shut
+gates and closed footpaths (Gondangdia to Gambir). Mark it `OSM`, then `FIELD` once somebody
+has walked it. Don't measure on Google Maps: `source` has no value for it, and its terms
+restrict storing its results. No routing service (`valhalla-service.md`).
 
 ### Categories — take Jak Lingko's, don't invent one
 
@@ -191,8 +204,9 @@ matching is already covered by search and its aliases.
 #### Batch 1
 
 Stops were checked on 2026-12-26 against the local database's edges, so all of them
-are routable. Metres are **straight lines from a rough centre point**. They are for
-picking candidates; never seed them.
+are routable. Metres are **straight lines from a rough centre point**, and those points were
+written from memory, not taken from a source. They are for picking candidates; never seed
+them, or the points.
 
 | id | Name | Category | Keywords | Candidate stops (straight line) | Why it's in batch 1 |
 |---|---|---|---|---|---|
@@ -392,7 +406,7 @@ won't answer for a POI. Check that they fall back to a plain card and not an err
 
 - **"Tempat terdekat"** on station and hub pages: read `poiStations` by station, grouped by
   door. This is why links list every sensible stop.
-- **`/places/:slug` pages**, which search engines could index.
+- **`/places/:slug` pages**, which search engines could index. Needs a `slug` column.
 - **POIs on the map** as tap targets, and complex maps (`interior-and-locality-maps.md`).
 - **Sokin:** a meet-up at a mall or stadium needs POIs (`sokin.md`).
 - **Android:** search and trips, once the web version has settled.
@@ -403,8 +417,9 @@ First slice: **GBK, Gambir, ICE.** Many stops, a misleading name, and too far to
 Between them they use every rule above except overlapping POIs.
 
 1. **Engine:** built 2026-12-26, see "Routing".
-2. **Data:** migration, `pois.sql` for the three with measured walks, and the seed test
-   (known station and exit ids, routable stops, both "Arah" sides, no shorter chain).
+2. **Data:** the migration is written (2026-12-27). Left: `pois.sql` for the three with
+   measured walks, and the seed test (known station ids, exits that belong to their station,
+   routable stops, both "Arah" sides, no mix of walks and too-far links, no shorter chain).
 3. **API:** `PoiIndex`, POI ends on `/_internal/otw`, exits, `transferCount`, steps. Add
    POI cases to the route regression suite, each with its why.
 4. **Search:** the `pois` list, ranking, rows, the picker.
