@@ -55,6 +55,8 @@ export function meta() {
 }
 
 export const links: Route.LinksFunction = () => [
+  // Connect while the JS loads. Keep `anonymous`, or fetch() opens its own connection.
+  { rel: 'preconnect', href: new URL(import.meta.env.VITE_API_BASE_URL).origin, crossOrigin: 'anonymous' },
   { rel: 'preload', href: fontLatin, as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' },
   {
     rel: 'manifest',
