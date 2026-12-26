@@ -1,11 +1,14 @@
 package id.shiorilabs.commute.baselineprofile
 
+import android.util.Log
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.Until
 import org.junit.Rule
 import org.junit.Test
@@ -41,6 +44,8 @@ class BaselineProfileGenerator {
 
         rule.collect(
             packageName = targetPackage,
+            // A pass takes over three minutes; the rules barely change after the first few.
+            maxIterations = MAX_PASSES,
             includeInStartupProfile = true,
         ) {
             pressHome()
@@ -64,16 +69,16 @@ class BaselineProfileGenerator {
                 device.findObject(By.desc(SEARCH_CARD_DESCRIPTION))?.click() ?: return@runCatching
                 device.wait(Until.hasObject(By.clazz(EDIT_TEXT_CLASS)), CONTENT_TIMEOUT_MS)
                 device.findObject(By.clazz(EDIT_TEXT_CLASS))?.text = SEARCH_QUERY
-                device.wait(Until.hasObject(By.text(SEARCH_RESULT)), CONTENT_TIMEOUT_MS)
-                device.findObject(By.text(SEARCH_RESULT))?.click() ?: return@runCatching
+                if (!tap(By.text(SEARCH_RESULT))) return@runCatching
                 // The badge, buttons and line badges sit at the top, so scroll the page last.
+                awaitStationPage()
                 openCrowdLegend()
                 openTimetable()
                 openLine()
                 planTripHere()
                 scrollStationPage()
-                backToHome()
-            }
+            }.onFailure { Log.w(TAG, "search: MISSED", it) }
+            backToHome()
 
             // A saved station and a saved route from the feed: their pages flying in.
             openStationFromFeed()
@@ -98,8 +103,7 @@ class BaselineProfileGenerator {
                 device.wait(Until.hasObject(By.clazz(EDIT_TEXT_CLASS)), CONTENT_TIMEOUT_MS)
                 // Typed in lower case, so the field never matches the result it is looking for.
                 device.findObject(By.clazz(EDIT_TEXT_CLASS))?.text = station.lowercase()
-                device.wait(Until.hasObject(By.textStartsWith(station)), CONTENT_TIMEOUT_MS)
-                device.findObject(By.textStartsWith(station))?.click() ?: return@runCatching
+                if (!tap(By.textStartsWith(station))) return@runCatching
                 device.wait(Until.hasObject(By.desc(SAVE_STATION_DESCRIPTION)), CONTENT_TIMEOUT_MS)
                 device.findObject(By.desc(SAVE_STATION_DESCRIPTION))?.click()
                 device.waitForIdle()
@@ -166,45 +170,83 @@ class BaselineProfileGenerator {
         }
     }
 
+    /**
+     * Waits for [target] and taps it, looking again when the list re-ranked under it: a result found
+     * while more are arriving goes stale before the tap.
+     */
+    private fun MacrobenchmarkScope.tap(target: BySelector): Boolean {
+        device.wait(Until.hasObject(target), CONTENT_TIMEOUT_MS)
+        repeat(TAP_ATTEMPTS) {
+            device.waitForIdle()
+            try {
+                device.findObject(target)?.let {
+                    it.click()
+                    return true
+                }
+            } catch (_: StaleObjectException) {
+                // Replaced between the find and the tap; the next pass finds its successor.
+            }
+        }
+        Log.w(TAG, "$target: MISSED")
+        return false
+    }
+
+    /** The station page landed: its buttons are up and its fly-in is over, so taps reach them. */
+    private fun MacrobenchmarkScope.awaitStationPage() {
+        device.wait(Until.hasObject(By.text(TIMETABLE_BUTTON)), CONTENT_TIMEOUT_MS)
+        device.waitForIdle()
+        Thread.sleep(PAGE_SETTLE_MS)
+    }
+
+    /**
+     * Taps [target] and says whether the page holding [landmark] opened. A tap that missed must not
+     * be backed out of: that would leave the station and every step after it.
+     */
+    private fun MacrobenchmarkScope.opens(target: BySelector, landmark: BySelector): Boolean {
+        val reached = tap(target) && device.wait(Until.hasObject(landmark), CONTENT_TIMEOUT_MS) == true
+        Log.i(TAG, "$landmark: ${if (reached) "reached" else "MISSED"}")
+        return reached
+    }
+
     /** The crowd badge's legend sheet, opened and closed. */
     private fun MacrobenchmarkScope.openCrowdLegend() {
         runCatching {
             device.findObject(By.descStartsWith(CROWD_BADGE_DESCRIPTION))?.click() ?: return@runCatching
             device.wait(Until.hasObject(By.desc(CROWD_LEGEND_CLOSE)), CONTENT_TIMEOUT_MS)
             device.findObject(By.desc(CROWD_LEGEND_CLOSE))?.click()
-            device.waitForIdle()
+            awaitStationPage()
         }
     }
 
     /** The full timetable, its second direction tab and a scroll down the hours. */
     private fun MacrobenchmarkScope.openTimetable() {
         runCatching {
-            device.findObject(By.text(TIMETABLE_BUTTON))?.click() ?: return@runCatching
+            if (!opens(By.text(TIMETABLE_BUTTON), By.text(TIMETABLE_PAGE))) return@runCatching
             device.wait(Until.hasObject(By.desc(TIMETABLE_TABS)), CONTENT_TIMEOUT_MS)
             device.findObjects(By.descContains(TIMETABLE_TAB_MARK)).getOrNull(1)?.click()
             device.waitForIdle()
             scrollStationPage()
             device.pressBack()
-            device.waitForIdle()
+            awaitStationPage()
         }
     }
 
     /** A line card's header on the station page opens the line, whose other branch is then shown. */
     private fun MacrobenchmarkScope.openLine() {
         runCatching {
-            device.findObject(By.descStartsWith(LINE_BADGE_DESCRIPTION))?.click() ?: return@runCatching
+            if (!opens(By.descStartsWith(LINE_BADGE_DESCRIPTION), By.text(LINE_PAGE))) return@runCatching
             device.wait(Until.hasObject(By.scrollable(true)), CONTENT_TIMEOUT_MS)
             device.findObject(By.descStartsWith(LINE_BRANCH_DESCRIPTION))?.click()
             device.waitForIdle()
             scrollStationPage()
             device.pressBack()
-            device.waitForIdle()
+            awaitStationPage()
         }
     }
 
     /**
      * The integration map from the rail: panned, pinched in and out, a station tapped open into its
-     * sheet and the sheet's fare check. Without Vulkan the screen says so instead and this no-ops.
+     * sheet, and the OTW sheet. Without Vulkan the screen says so instead and this no-ops.
      */
     private fun MacrobenchmarkScope.openMap() {
         runCatching {
@@ -215,7 +257,8 @@ class BaselineProfileGenerator {
             device.wait(Until.hasObject(By.desc(MAP_DESCRIPTION)), CONTENT_TIMEOUT_MS)
             runCatching {
                 val map = device.findObject(By.desc(MAP_DESCRIPTION)) ?: return@runCatching
-                map.setGestureMargin(device.displayWidth / 10)
+                // Clear of the status bar, or the pinch pulls the notification shade down.
+                map.setGestureMargin(device.displayHeight / 6)
                 map.pinchOpen(MAP_PINCH_PERCENT)
                 device.waitForIdle()
                 repeat(MAP_PANS) {
@@ -228,13 +271,15 @@ class BaselineProfileGenerator {
                 }
                 map.pinchClose(MAP_PINCH_PERCENT)
                 device.waitForIdle()
+                // The OTW sheet, up and away again, while no station covers its pill.
+                device.findObject(By.desc(MAP_ROUTE_PILL))?.let { pill ->
+                    pill.click()
+                    device.waitForIdle()
+                    device.pressBack()
+                    device.waitForIdle()
+                }
                 // A tap on the map's centre lands on whichever station or hub is nearest; none is fine.
                 device.click(device.displayWidth / 2, device.displayHeight / 2)
-                device.waitForIdle()
-            }
-            runCatching {
-                device.wait(Until.hasObject(By.text(MAP_CHECK_ROUTE)), CONTENT_TIMEOUT_MS)
-                device.findObject(By.text(MAP_CHECK_ROUTE))?.click()
                 device.waitForIdle()
             }
             backToHome()
@@ -276,30 +321,41 @@ class BaselineProfileGenerator {
      */
     private fun MacrobenchmarkScope.planTripHere() {
         runCatching {
-            device.wait(Until.hasObject(By.text(OTW_BUTTON)), CONTENT_TIMEOUT_MS)
-            device.findObject(By.text(OTW_BUTTON))?.click() ?: return@runCatching
-            device.wait(Until.hasObject(By.text(OTW_TO_HERE)), CONTENT_TIMEOUT_MS)
-            device.findObject(By.text(OTW_TO_HERE))?.click() ?: return@runCatching
-            device.wait(Until.hasObject(By.clazz(EDIT_TEXT_CLASS)), CONTENT_TIMEOUT_MS)
+            if (!opens(By.text(OTW_BUTTON), By.text(OTW_TO_HERE))) return@runCatching
+            if (!opens(By.text(OTW_TO_HERE), By.clazz(EDIT_TEXT_CLASS))) return@runCatching
             device.findObject(By.clazz(EDIT_TEXT_CLASS))?.text = OTW_ORIGIN_QUERY
-            device.wait(Until.hasObject(By.textStartsWith(OTW_ORIGIN)), CONTENT_TIMEOUT_MS)
-            device.findObject(By.textStartsWith(OTW_ORIGIN))?.click() ?: return@runCatching
-            device.wait(Until.hasObject(By.textContains(ROUTE_OPTION_TIMES)), CONTENT_TIMEOUT_MS)
+            if (!tap(By.textStartsWith(OTW_ORIGIN))) return@runCatching
+            device.wait(Until.hasObject(By.textContains(ROUTE_OPTION_FROM)), CONTENT_TIMEOUT_MS)
             openRouteDetail()
+            openTimePicker()
             device.pressBack()
-            device.waitForIdle()
+            awaitStationPage()
         }
     }
 
     /** The first route option opened into its detail: chips swiped, scrolled, saved to the feed. */
     private fun MacrobenchmarkScope.openRouteDetail() {
         runCatching {
-            device.findObject(By.textContains(ROUTE_OPTION_TIMES))?.click() ?: return@runCatching
-            device.wait(Until.hasObject(By.textStartsWith(DEPARTURE_CHIP_ARRIVES)), CONTENT_TIMEOUT_MS)
+            if (!opens(By.textContains(ROUTE_OPTION_FROM), By.textStartsWith(DEPARTURE_CHIP_ARRIVES))) return@runCatching
             swipeDepartureChips()
             scrollStationPage()
             // Saved here so the feed has a route to open from.
             device.findObject(By.desc(SAVE_ROUTE_DESCRIPTION))?.click()
+            device.waitForIdle()
+            device.pressBack()
+            device.waitForIdle()
+        }
+    }
+
+    /** The time picker switched to "Tiba" and left without setting it, so the next iteration still leaves now. */
+    private fun MacrobenchmarkScope.openTimePicker() {
+        runCatching {
+            // The pair folds to its summary once both ends are set; a tap opens it to its settings.
+            if (!device.hasObject(By.desc(TIME_CHIP_DESCRIPTION))) {
+                if (!opens(By.text(TIME_NOW), By.desc(TIME_CHIP_DESCRIPTION))) return@runCatching
+            }
+            if (!opens(By.desc(TIME_CHIP_DESCRIPTION), By.text(TIME_MODE_ARRIVE))) return@runCatching
+            device.findObject(By.text(TIME_MODE_ARRIVE))?.click()
             device.waitForIdle()
             device.pressBack()
             device.waitForIdle()
@@ -335,6 +391,18 @@ class BaselineProfileGenerator {
         /** How long to wait for a screen's content to appear. */
         const val CONTENT_TIMEOUT_MS = 5_000L
 
+        /** The most passes a run makes before it settles for what it has. */
+        const val MAX_PASSES = 5
+
+        /** How often a tap looks again for a target that went stale. */
+        const val TAP_ATTEMPTS = 3
+
+        /** What a page's fly-in takes past its first frame, idle or not. */
+        const val PAGE_SETTLE_MS = 800L
+
+        /** Which steps the run reached: `adb logcat -s BaselineJourney`. */
+        const val TAG = "BaselineJourney"
+
         /** The welcome screen's button (onboarding_continue), and how long to look for it. */
         const val WELCOME_CONTINUE = "Lanjut"
         const val WELCOME_TIMEOUT_MS = 2_000L
@@ -365,8 +433,13 @@ class BaselineProfileGenerator {
         const val OTW_ORIGIN_QUERY = "sudirman"
         const val OTW_ORIGIN = "Sudirman"
 
-        /** A route option's departure and arrival times, "15.27 → 15.37", on the card for the one route. */
-        const val ROUTE_OPTION_TIMES = "→"
+        /** Where a route option boards, "berikutnya 15.37 dari Sudirman" (journey_option_from). */
+        const val ROUTE_OPTION_FROM = "dari $OTW_ORIGIN"
+
+        /** The settings bar's time (journey_departure_description), the word it shows, and the picker's Tiba. */
+        const val TIME_CHIP_DESCRIPTION = "Berangkat sekarang"
+        const val TIME_MODE_ARRIVE = "Tiba"
+        const val TIME_NOW = "Sekarang"
 
         /** A departure chip on the route's detail, under its time: "tiba 15.45" (journey_pick_arrives). */
         const val DEPARTURE_CHIP_ARRIVES = "tiba "
@@ -396,19 +469,23 @@ class BaselineProfileGenerator {
          * (station_timetable_tabs_description) and what each tab's label holds (station_timetable_tab_description).
          */
         const val TIMETABLE_BUTTON = "Jadwal"
+
+        /** What only the opened page shows: the timetable's subtitle, and a KRL line's operator. */
+        const val TIMETABLE_PAGE = "Jadwal Lengkap"
+        const val LINE_PAGE = "Commuter Line"
         const val TIMETABLE_TABS = "Pilih arah"
         const val TIMETABLE_TAB_MARK = " arah "
 
         /** A line card's header (line_card_open_line_description) and a branch toggle (line_branch_description). */
-        const val LINE_BADGE_DESCRIPTION = "Lihat "
+        const val LINE_BADGE_DESCRIPTION = "Lihat rute "
         const val LINE_BRANCH_DESCRIPTION = "Tampilkan rute arah"
 
         /** The rail's map card (its face) and the map itself (map_description). */
         const val MAP_CARD_DESCRIPTION = "Lihat Peta Integrasi"
         const val MAP_DESCRIPTION = "Peta integrasi transportasi Jakarta"
 
-        /** A station sheet's fare check (map_check_route). */
-        const val MAP_CHECK_ROUTE = "Cek rute dan tarif"
+        /** The map's OTW pill (map_route_pill_description). */
+        const val MAP_ROUTE_PILL = "OTW, cek rute dan tarif"
 
         /** Map gestures: pinch size as a fraction of the map, swipes in a row, and a swipe's steps. */
         const val MAP_PINCH_PERCENT = 0.5f
@@ -418,7 +495,7 @@ class BaselineProfileGenerator {
         /** The rail's settings card (its face) and the pages under it. */
         const val SETTINGS_CARD_DESCRIPTION = "Pengaturan Aplikasi"
         const val SETTINGS_THEME = "Tema"
-        const val SETTINGS_SAVED = "Stasiun & Rute Disimpan"
+        const val SETTINGS_SAVED = "Disimpan"
         const val THEME_DARK = "Gelap"
         const val THEME_LIGHT = "Terang"
     }
