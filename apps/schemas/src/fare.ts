@@ -9,17 +9,17 @@ export const FareStationSchema = v.pipe(
     // Sent only by /_internal/trips. Omitted when the station has no coordinates.
     latitude: v.pipe(
       v.optional(v.number()),
-      v.description('Lintang stasiun. Cuma ada kalau koordinat stasiunnya kami punya.'),
+      v.description('Lintang stasiun, kalau ada'),
       v.metadata({ examples: [-6.2026] })
     ),
     longitude: v.pipe(
       v.optional(v.number()),
-      v.description('Bujur stasiun. Cuma ada kalau koordinat stasiunnya kami punya.'),
+      v.description('Bujur stasiun, kalau ada'),
       v.metadata({ examples: [106.8233] })
     )
   }),
   v.title('FareStation'),
-  v.description('Stasiun di dalam hasil pencarian tarif.'),
+  v.description('Stasiun di hasil pencarian tarif'),
   v.metadata({ ref: 'FareStation' })
 )
 
@@ -28,46 +28,46 @@ export const LineRefSchema = v.pipe(
     line: LineKeySchema,
     headsign: v.pipe(
       v.nullable(v.string()),
-      v.description('Stasiun akhir yang dituju perjalanan ini.')
+      v.description('Stasiun tujuan akhir')
     )
   }),
   v.title('FareLineRef'),
-  v.description('Lin yang dipakai di satu tahap perjalanan.'),
+  v.description('Lin di satu tahap perjalanan'),
   v.metadata({ ref: 'FareLineRef' })
 )
 
 export const LegDepartureSchema = v.pipe(
   v.object({
-    departureAt: v.pipe(v.string(), v.description('Jam berangkat dari stasiun naik.')),
-    arrivalAt: v.pipe(v.string(), v.description('Jam tiba di stasiun turun.')),
-    tripId: v.pipe(v.string(), v.description('Penanda perjalanan kendaraan ini. Jangan diurai, cuma buat membandingkan.')),
+    departureAt: v.pipe(v.string(), v.description('Jam berangkat dari stasiun naik')),
+    arrivalAt: v.pipe(v.string(), v.description('Jam tiba di stasiun turun')),
+    tripId: v.pipe(v.string(), v.description('ID perjalanan. Cuma buat dibandingkan, jangan di-parse')),
     // May differ from the leg's own line on a trunk two lines share.
     line: LineKeySchema,
     headsign: v.pipe(
       v.optional(v.string()),
-      v.description('Stasiun akhir yang dituju kendaraan ini, kalau jadwalnya mencantumkan.')
+      v.description('Stasiun tujuan akhir, kalau ada di jadwal')
     ),
     // Latest arrival on the previous ride that still catches this one, given level crossing closures.
     connectBy: v.pipe(
       v.optional(v.string()),
-      v.description('Paling telat jam berapa kendaraan di tahap naik sebelumnya harus sampai supaya kendaraan ini masih kekejar. Cuma ada di perpindahan yang lewat perlintasan rel di dalam stasiun, yang buka tutupnya tergantung kereta yang lewat. Kalau ada, pakai ini, bukan `minChangeS`.')
+      v.description('Batas jam tiba di tahap sebelumnya supaya masih kekejar. Cuma ada kalau pindahnya lewat perlintasan rel di stasiun, dan menggantikan `minChangeS`')
     )
   }),
   v.title('FareLegDeparture'),
-  v.description('Satu kendaraan yang melayani seluruh tahap, dari stasiun naik sampai stasiun turun, sesuai jadwal resmi.'),
+  v.description('Satu kendaraan yang melayani tahap ini dari awal sampai akhir'),
   v.metadata({ ref: 'FareLegDeparture' })
 )
 
 export const JourneyDepartureSchema = v.pipe(
   v.object({
-    departureAt: v.pipe(v.string(), v.description('Jam berangkat kendaraan pertama.')),
+    departureAt: v.pipe(v.string(), v.description('Jam berangkat kendaraan pertama')),
     arrivalAt: v.pipe(
       v.optional(v.string()),
-      v.description('Jam sampai tujuan. Cuma ada kalau semua tahap naik kendaraannya punya jadwal.')
+      v.description('Jam sampai tujuan, kalau semua tahapnya punya jadwal')
     )
   }),
   v.title('FareJourneyDeparture'),
-  v.description('Keberangkatan lain dari rute yang sama.'),
+  v.description('Keberangkatan lain di rute yang sama'),
   v.metadata({ ref: 'FareJourneyDeparture' })
 )
 
@@ -79,66 +79,66 @@ export const RideLegSchema = v.pipe(
     operator: OperatorCodeSchema,
     from: FareStationSchema,
     to: FareStationSchema,
-    stationCount: v.pipe(v.number(), v.description('Jumlah stasiun yang dilewati, termasuk stasiun awal dan akhir.')),
-    stops: v.pipe(v.array(FareStationSchema), v.description('Daftar stasiun lengkap dan urut, dari tempat naik sampai tempat turun.')),
+    stationCount: v.pipe(v.number(), v.description('Jumlah stasiun, termasuk yang pertama dan terakhir')),
+    stops: v.pipe(v.array(FareStationSchema), v.description('Semua stasiun, urut dari tempat naik sampai turun')),
     headsign: v.pipe(
       v.nullable(v.string()),
-      v.description('Stasiun akhir yang dituju. Null kalau tidak bisa ditentukan.')
+      v.description('Stasiun tujuan akhir. Null kalau tidak diketahui')
     ),
-    distanceM: v.pipe(v.number(), v.description('Jarak tempuh tahap ini dalam meter.')),
+    distanceM: v.pipe(v.number(), v.description('Jarak tahap ini dalam meter')),
     serviceLines: v.pipe(
       v.optional(v.array(LineRefSchema)),
-      v.description('Cuma muncul di jalur yang dipakai bersama beberapa lin, jadi naik yang mana pun tetap sampai. Lin utamanya ditaruh paling depan.')
+      v.description('Lin yang bisa dinaiki di jalur yang dipakai bersama, lin utama di depan')
     ),
     // Timetable times only; put observed bus estimates in `estimate`.
     departureAt: v.pipe(
       v.optional(v.string()),
-      v.description('Jam berangkat dari stasiun naik, sesuai jadwal resmi. Cuma ada di tahap yang jadwalnya kami punya.'),
+      v.description('Jam berangkat, kalau tahap ini punya jadwal'),
       v.metadata({ examples: ['2026-09-07T07:14:00+07:00'] })
     ),
     arrivalAt: v.pipe(
       v.optional(v.string()),
-      v.description('Jam tiba di stasiun turun, sesuai jadwal resmi. Cuma ada di tahap yang jadwalnya kami punya.'),
+      v.description('Jam tiba, kalau tahap ini punya jadwal'),
       v.metadata({ examples: ['2026-09-07T07:31:00+07:00'] })
     ),
     lastService: v.pipe(
       v.optional(v.literal(true)),
-      v.description('Ada dan bernilai `true` kalau ini kendaraan terakhir hari ini yang bisa dinaiki dari stasiun naik sampai stasiun turun tahap ini. Ketinggalan berarti tahap ini baru bisa dinaiki besok. Cuma ada di tahap yang jadwalnya kami punya.')
+      v.description('Selalu `true` kalau ada: ini kendaraan terakhir hari ini')
     ),
     // Scheduled time per stop, aligned with `stops`. Null means no recorded time.
     stopTimes: v.pipe(
       v.optional(v.array(v.nullable(v.string()))),
-      v.description('Jam kendaraan ada di tiap stasiun, urut sama dengan `stops`. Null kalau jamnya tidak tercatat. Cuma ada di tahap yang jadwalnya kami punya.'),
+      v.description('Jam di tiap stasiun, urut seperti `stops`. Null kalau tidak tercatat. Cuma ada kalau tahap ini punya jadwal'),
       v.metadata({ examples: [['2026-09-07T07:14:00+07:00', '2026-09-07T07:17:00+07:00', '2026-09-07T07:31:00+07:00']] })
     ),
     tripId: v.pipe(
       v.optional(v.string()),
-      v.description('Penanda perjalanan kendaraan yang dinaiki. Jangan diurai, cuma buat membandingkan. Cuma ada di tahap yang jadwalnya kami punya.')
+      v.description('ID perjalanan, kalau tahap ini punya jadwal. Cuma buat dibandingkan, jangan di-parse')
     ),
     // Shortest change into this leg from the previous timed ride, at the rider's pace.
     minChangeS: v.pipe(
       v.optional(v.number()),
-      v.description('Waktu pindah paling singkat dalam detik, dari turun di tahap naik sebelumnya sampai bisa naik di tahap ini, termasuk jalan kaki, sesuai kecepatan jalan penumpang. Tidak ada di tahap naik pertama atau tahap yang tidak punya jadwal.')
+      v.description('Waktu pindah paling singkat dari tahap sebelumnya, dalam detik, termasuk jalan kaki. Tidak ada di tahap pertama atau tahap tanpa jadwal')
     ),
     // How the rider gets past a level crossing. See tsundere's crossing.ts.
     crossingVia: v.pipe(
       v.optional(v.picklist(['CROSSING', 'CONCOURSE'])),
-      v.description('Cara pindah ke peron tahap ini kalau harus menyeberang rel di dalam stasiun. `CROSSING` lewat perlintasan, `CONCOURSE` naik ke concourse lalu turun lagi karena perlintasannya bakal ditutup buat kereta yang lewat.')
+      v.description('Cara menyeberang rel di dalam stasiun: `CROSSING` lewat perlintasan, `CONCOURSE` lewat concourse karena perlintasannya ditutup')
     ),
     // Reachable departures, starting with the selected train. Omitted for untimed legs.
     upcomingDepartures: v.pipe(
       v.optional(v.array(LegDepartureSchema)),
-      v.description('Kendaraan yang bisa dinaiki di tahap ini, urut dari yang paling cepat. Yang pertama selalu kendaraan yang dipakai di `departureAt`. Cuma ada di tahap yang jadwalnya kami punya.')
+      v.description('Kendaraan yang bisa dinaiki, urut dari yang paling cepat. Yang pertama sama dengan `departureAt`. Cuma ada kalau tahap ini punya jadwal')
     ),
     // Trains due just before the caught one that may still be at the platform.
     earlierDepartures: v.pipe(
       v.optional(v.array(LegDepartureSchema)),
-      v.description('Kendaraan yang jadwalnya sudah lewat sedikit sebelum `departureAt` tapi mungkin masih di peron kalau telat, urut dari yang paling awal. Cuma ada kalau memang ada.')
+      v.description('Kendaraan yang jadwalnya baru lewat tapi mungkin masih di peron, urut dari yang paling awal')
     ),
     // Field-verified platforms only. String, to allow ranges such as "1/2".
     platformCode: v.pipe(
       v.optional(v.string()),
-      v.description('Peron tempat naik, kalau datanya sudah diverifikasi. Bisa berupa rentang kalau peronnya pulau.'),
+      v.description('Peron, kalau sudah diverifikasi. Bisa rentang kalau peronnya pulau'),
       v.metadata({ examples: ['1/2'] })
     ),
     // The train changes number partway and runs on; riders stay on. Per request.
@@ -147,37 +147,37 @@ export const RideLegSchema = v.pipe(
         tripId: v.string(),
         station: FareStationSchema
       })),
-      v.description('Ada kalau keretanya ganti nomor di tengah jalan dan jalan terus (misalnya Full Racket di Kampung Bandan). Penumpang tetap di kereta.')
+      v.description('Ada kalau keretanya ganti nomor di tengah jalan. Penumpang tetap di kereta')
     ),
     // Bitmask of thirds (1 front, 2 middle, 4 back). See docs/best-car-position.md.
     carPosition: v.pipe(
       v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(6))),
-      v.description('Posisi gerbong paling pas buat naik supaya turunnya dekat tujuan di stasiun turun. Bitmask: 1 depan, 2 tengah, 4 belakang, bisa digabung (3 = depan atau tengah). Depan = ujung yang jalan duluan. Cuma ada kalau datanya sudah dicek.'),
+      v.description('Posisi gerbong paling pas buat turun, kalau sudah dicek. Bitmask: 1 depan, 2 tengah, 4 belakang, bisa digabung (3 = depan atau tengah)'),
       v.metadata({ examples: [4] })
     ),
     carPositionFor: v.pipe(
       v.optional(v.string()),
-      v.description('Tujuan yang dipakai buat `carPosition`: id pintu keluar (`LRTJBDB-SET:A`), `transfer:<kode lin>` buat ganti lin di stasiun yang sama, atau `transfer:<id stasiun>` buat jalan kaki ke stasiun lain. Tidak ada kalau sarannya berlaku ke mana pun tujuannya.'),
+      v.description('Tujuan `carPosition`: id pintu keluar, `transfer:<kode lin>`, atau `transfer:<id stasiun>`. Tidak ada kalau berlaku ke mana pun'),
       v.metadata({ examples: ['LRTJBDB-SET:A'] })
     ),
     // Untimed answers only; the client renders every window.
     carPositionWindows: v.pipe(
       v.optional(v.array(v.object({
-        from: v.pipe(v.string(), v.description('Jam mulai (HH:mm), inklusif.')),
-        to: v.pipe(v.string(), v.description('Jam selesai (HH:mm), eksklusif. `03:00` artinya sampai akhir hari layanan.')),
+        from: v.pipe(v.string(), v.description('Jam mulai, `HH:mm`, inklusif')),
+        to: v.pipe(v.string(), v.description('Jam selesai, `HH:mm`, eksklusif. `03:00` berarti sampai akhir hari layanan')),
         days: v.optional(v.array(v.picklist(['WD', 'SAT', 'SUN']))),
-        mask: v.pipe(v.number(), v.description('Sama dengan `carPosition`. 0 artinya tidak ada saran di jam itu.'))
+        mask: v.pipe(v.number(), v.description('Sama seperti `carPosition`, 0 berarti tidak ada saran'))
       }))),
-      v.description('Posisi gerbong yang berubah tergantung jam tiba, misalnya karena arah eskalator diganti. Cuma ada kalau jawabannya tidak punya jam.')
+      v.description('Posisi gerbong yang berubah tergantung jam. Cuma ada kalau jawabannya tidak punya jam')
     ),
     // Why a same-line change is at this stop. Second ride only, per request.
     changeHint: v.pipe(
       v.optional(v.picklist(['ORIGIN_SEAT', 'SAME_PLATFORM'])),
-      v.description('Cuma ada di tahap kedua kalau ganti kereta di lin yang sama. `ORIGIN_SEAT` artinya kereta berikutnya berangkat dari stasiun ini, jadi lebih gampang dapat duduk. `SAME_PLATFORM` artinya keretanya datang di peron yang sama.')
+      v.description('Alasan ganti kereta di lin yang sama: `ORIGIN_SEAT` keretanya berangkat dari sini, jadi lebih gampang dapat duduk, `SAME_PLATFORM` peronnya sama')
     )
   }),
   v.title('FareRideLeg'),
-  v.description('Tahap perjalanan naik kendaraan, dari stasiun naik sampai stasiun turun.'),
+  v.description('Tahap naik kendaraan'),
   v.metadata({ ref: 'FareRideLeg' })
 )
 
@@ -186,34 +186,34 @@ export const TransferLegSchema = v.pipe(
     type: v.literal('TRANSFER'),
     from: FareStationSchema,
     to: FareStationSchema,
-    distanceM: v.pipe(v.number(), v.description('Jarak jalan kaki dalam meter. Jalan kaki yang berurutan digabung jadi satu tahap, jaraknya dibulatkan ke atas: kelipatan 50 m kalau di bawah 500 m, selebihnya kelipatan 100 m.')),
+    distanceM: v.pipe(v.number(), v.description('Jarak jalan kaki dalam meter, dibulatkan ke atas per 50 m, atau per 100 m mulai dari 500 m')),
     fare: v.pipe(
       v.optional(v.number()),
-      v.description('Cuma ada di koridor berbayar. Transfer jalan kaki biasa gratis, jadi tidak punya ini.')
+      v.description('Biaya koridor berbayar. Tidak ada kalau transfernya gratis')
     ),
     corridorLabel: v.pipe(
       v.optional(v.string()),
-      v.description('Nama koridor yang dilewati waktu pindah, kalau ada.')
+      v.description('Nama koridor yang dilewati, kalau ada')
     ),
     // Sent only by /_internal/trips.
     fromExit: v.pipe(
       v.optional(ExitRefSchema),
-      v.description('Pintu di stasiun asal tempat jalan kakinya mulai. Cuma diisi di /_internal/trips, dan cuma kalau sudah dicatat.')
+      v.description('Pintu keluar di stasiun asal, kalau sudah dicatat. Cuma ada di `/_internal/trips`')
     ),
     toExit: v.pipe(
       v.optional(ExitRefSchema),
-      v.description('Pintu di stasiun tujuan tempat jalan kakinya masuk. Cuma diisi di /_internal/trips, dan cuma kalau sudah dicatat.')
+      v.description('Pintu masuk di stasiun tujuan, kalau sudah dicatat. Cuma ada di `/_internal/trips`')
     )
   }),
   v.title('FareTransferLeg'),
-  v.description('Tahap pindah kendaraan, biasanya jalan kaki antar peron atau antar stasiun.'),
+  v.description('Tahap pindah, biasanya jalan kaki'),
   v.metadata({ ref: 'FareTransferLeg' })
 )
 
 export const FareLegSchema = v.pipe(
   v.variant('type', [RideLegSchema, TransferLegSchema]),
   v.title('FareLeg'),
-  v.description('Satu tahap perjalanan. Dibedakan lewat `type`.'),
+  v.description('Satu tahap perjalanan, dibedakan lewat `type`'),
   v.metadata({ ref: 'FareLeg' })
 )
 
@@ -225,79 +225,79 @@ export const FareSegmentSchema = v.pipe(
     to: FareStationSchema,
     fare: v.pipe(
       v.nullable(v.number()),
-      v.description('Tarif buat segmen ini dalam rupiah. Null kalau tidak bisa dihitung.')
+      v.description('Tarif dalam rupiah. Null kalau tidak bisa dihitung')
     )
   }),
   v.title('FareSegment'),
-  v.description('Satu bagian perjalanan yang ditagih. Tiap operator menagih per perjalanan menerus di jaringan mereka sendiri, makanya segment dan leg tidak selalu satu lawan satu.'),
+  v.description('Satu bagian perjalanan yang ditagih operator. Jumlahnya bisa beda dari `legs`'),
   v.metadata({ ref: 'FareSegment' })
 )
 
 export const FareJourneyLabelSchema = v.pipe(
   v.picklist(['FEWEST_CHANGES', 'LEAST_WALKING', 'CHEAPEST', 'SHORTEST_WAIT']),
   v.title('FareJourneyLabel'),
-  v.description('Kelebihan yang cuma dipunya satu pilihan rute: `FEWEST_CHANGES` paling jarang ganti kendaraan, `LEAST_WALKING` paling sedikit jalan kaki, `CHEAPEST` paling murah, `SHORTEST_WAIT` kendaraannya paling sering lewat. Kalau ada dua rute yang sama-sama unggul, dua-duanya tidak dapat label, biar labelnya benar-benar membedakan.'),
+  v.description('Kelebihan yang cuma dipunya rute ini: `FEWEST_CHANGES` paling jarang pindah, `LEAST_WALKING` paling sedikit jalan kaki, `CHEAPEST` paling murah, `SHORTEST_WAIT` paling sering lewat. Kalau seri, tidak ada yang dapat'),
   v.metadata({ ref: 'FareJourneyLabel' })
 )
 
 /** One journey. Omits `waitS`: it comes from average headways, not a timetable. */
 export const FareJourneySchema = v.pipe(
   v.object({
-    legs: v.pipe(v.array(FareLegSchema), v.description('Perjalanan dari sisi penumpang: naik apa saja dan transfer di mana saja.')),
-    segments: v.pipe(v.array(FareSegmentSchema), v.description('Perjalanan dari sisi penagihan tarif.')),
+    legs: v.pipe(v.array(FareLegSchema), v.description('Perjalanan dari sisi penumpang: naik apa dan pindah di mana')),
+    segments: v.pipe(v.array(FareSegmentSchema), v.description('Perjalanan dari sisi tarif')),
     totalFare: v.pipe(
       v.nullable(v.number()),
-      v.description('Total dalam rupiah buat pilihan rute ini. Null kalau tarifnya tidak bisa dihitung.'),
+      v.description('Total tarif dalam rupiah. Null kalau tidak bisa dihitung'),
       v.metadata({ examples: [14000] })
     ),
-    totalDistanceM: v.pipe(v.number(), v.description('Total jarak pilihan rute ini dalam meter.')),
-    transferCount: v.pipe(v.number(), v.description('Berapa kali harus pindah kendaraan, dihitung dari sisi penumpang.')),
+    totalDistanceM: v.pipe(v.number(), v.description('Total jarak dalam meter')),
+    transferCount: v.pipe(v.number(), v.description('Berapa kali pindah kendaraan')),
     labels: v.pipe(
       v.array(FareJourneyLabelSchema),
-      v.description('Boleh kosong, dan itu wajar: rute yang tidak menang sendirian di kriteria mana pun memang tidak punya kelebihan khusus buat disebut.')
+      v.description('Boleh kosong kalau rutenya tidak unggul sendirian di kriteria mana pun')
     ),
-    boardings: v.pipe(v.number(), v.description('Berapa kali naik kendaraan. Beda tipis dari `transferCount`: ganti kereta di peron yang sama tetap dihitung naik, tapi tidak dihitung transit.')),
-    walkDistanceM: v.pipe(v.number(), v.description('Total jarak jalan kaki di pilihan rute ini dalam meter, apa adanya tanpa pembulatan, buat membandingkan rute. Buat ditampilkan, jumlahkan `distanceM` tahap jalan kakinya supaya sama dengan yang tertulis di tiap tahap.')),
+    boardings: v.pipe(v.number(), v.description('Berapa kali naik kendaraan. Ganti kereta di peron yang sama ikut dihitung, beda dari `transferCount`')),
+    walkDistanceM: v.pipe(v.number(), v.description('Total jalan kaki dalam meter tanpa pembulatan, buat membandingkan rute. Buat ditampilkan, jumlahkan `distanceM` tiap tahap')),
     // Set only when every ride leg is timed.
     arrivalAt: v.pipe(
       v.optional(v.string()),
-      v.description('Jam sampai tujuan. Cuma ada kalau semua tahap naik kendaraannya punya jadwal, jadi kalau ada tahap yang pakai TransJakarta memang tidak muncul.'),
+      v.description('Jam sampai tujuan, kalau semua tahapnya punya jadwal'),
       v.metadata({ examples: ['2026-09-07T08:02:00+07:00'] })
     ),
     // Set only when a timed route has ended for the day, never for untimed routes.
     resumesAt: v.pipe(
       v.optional(v.string()),
-      v.description('Jam berangkat pertama rute ini di hari layanan berikutnya. Cuma ada kalau rutenya punya jadwal tapi layanan hari ini sudah selesai.'),
+      v.description('Jam berangkat pertama di hari layanan berikutnya, kalau layanan hari ini sudah selesai'),
       v.metadata({ examples: ['2026-09-08T04:05:00+07:00'] })
     ),
     // Later departures on the same route, without dominated ones.
     moreDepartures: v.pipe(
       v.optional(v.array(JourneyDepartureSchema)),
-      v.description('Keberangkatan lain rute ini dalam satu jam ke depan, urut dari yang paling cepat, tidak termasuk yang ditampilkan di tahap-tahapnya. Cuma ada di rute yang jadwalnya kami punya.')
+      v.description('Keberangkatan lain di rute ini dalam satu jam ke depan, urut dari yang paling cepat')
     ),
     // Estimate from observed TransJakarta run times. Never render as a clock time.
     estimate: v.pipe(
       v.optional(v.object({
         durationS: v.pipe(
           v.number(),
-          v.description('Perkiraan lama perjalanan dalam detik, dihitung dari jam yang diminta (`at`) sampai tiba, termasuk jalan kaki dan rata-rata waktu tunggu. Perkiraan dari pengamatan bus, bukan jadwal. Lama dari naik kendaraan pertama: `durationS - fromS`.'),
+          v.description('Perkiraan lama perjalanan dalam detik, dari `at` sampai tiba, termasuk jalan kaki dan menunggu'),
           v.metadata({ examples: [3420] })
         ),
         fromS: v.pipe(
           v.number(),
-          v.description('Detik dari `at` sampai naik kendaraan pertama kalau tahap itu terjadwal (`departureAt` ada), selain itu 0. Biar lama perjalanannya bisa dihitung dari naik, sama seperti rute yang jadwalnya lengkap.'),
+          v.description('Detik dari `at` sampai naik kendaraan pertama kalau ada jadwalnya, selain itu 0. Lama sejak naik: `durationS - fromS`'),
           v.metadata({ examples: [480] })
         ),
         rideS: v.pipe(
           v.array(v.nullable(v.number())),
-          v.description('Sejajar dengan `legs`: perkiraan lama naik bus (detik) di tahap TransJakarta, null di tahap lain.')
+          v.description('Perkiraan lama naik TransJakarta dalam detik, urut seperti `legs`. Null di tahap lain')
         )
       })),
-      v.description('Perkiraan waktu tempuh buat rute yang ada TransJakarta-nya, dari waktu tempuh bus yang teramati. Bukan jadwal: jangan ditampilkan sebagai jam berangkat atau jam tiba. Tidak ada kalau tidak bisa diperkirakan dengan jujur.')
+      v.description('Perkiraan waktu tempuh buat rute dengan TransJakarta. Bukan jadwal, jangan ditampilkan sebagai jam')
     )
   }),
   v.title('FareJourney'),
-  v.description('Satu pilihan rute lengkap dengan tarifnya. Rutenya dicari dengan membandingkan jumlah naik kendaraan, jarak jalan kaki, rata-rata lama nunggu, dan tarif. Lama nunggu TransJakarta ikut menghitung bus yang datang bergerombol, dan di ruas yang dilewati beberapa rute dihitung dari bus rute mana pun yang datang duluan. Jam berangkat dan tiba ikut ditampilkan di tahap yang jadwalnya kami punya.'),
+  v.description('Satu pilihan rute dengan tarifnya'),
   v.metadata({ ref: 'FareJourney' })
 )
 
@@ -305,18 +305,18 @@ export const FareResultSchema = v.pipe(
   v.object({
     from: FareStationSchema,
     to: FareStationSchema,
-    legs: v.pipe(v.array(FareLegSchema), v.description('Perjalanan dari sisi penumpang: naik apa saja dan transfer di mana saja.')),
-    segments: v.pipe(v.array(FareSegmentSchema), v.description('Perjalanan dari sisi penagihan tarif.')),
+    legs: v.pipe(v.array(FareLegSchema), v.description('Perjalanan dari sisi penumpang: naik apa dan pindah di mana')),
+    segments: v.pipe(v.array(FareSegmentSchema), v.description('Perjalanan dari sisi tarif')),
     totalFare: v.pipe(
       v.nullable(v.number()),
-      v.description('Total dalam rupiah, sudah termasuk batas tarif integrasi. Null kalau tarif buat pasangan stasiun ini tidak bisa dihitung.'),
+      v.description('Total tarif dalam rupiah, sudah termasuk tarif integrasi. Null kalau tidak bisa dihitung'),
       v.metadata({ examples: [14000] })
     ),
-    totalDistanceM: v.pipe(v.number(), v.description('Total jarak seluruh perjalanan dalam meter.')),
-    transferCount: v.pipe(v.number(), v.description('Berapa kali harus pindah kendaraan.'))
+    totalDistanceM: v.pipe(v.number(), v.description('Total jarak dalam meter')),
+    transferCount: v.pipe(v.number(), v.description('Berapa kali pindah kendaraan'))
   }),
   v.title('FareResult'),
-  v.description('Hasil pencarian rute: perjalanannya seperti apa (`legs`) dan tarifnya dihitung bagaimana (`segments`).'),
+  v.description('Rute (`legs`) dan perhitungan tarifnya (`segments`)'),
   v.metadata({ ref: 'FareResult' })
 )
 
@@ -327,11 +327,11 @@ export const TripResultSchema = v.pipe(
     to: FareStationSchema,
     journeys: v.pipe(
       v.array(FareJourneySchema),
-      v.description('Pilihan rute buat pasangan stasiun ini, diurutkan dari yang paling cepat sampai: jam tiba dari jadwal kalau ada, kalau tidak dari perkiraan TransJakarta (`estimate`). Kalau ada perkiraan yang ikut dibandingkan, rute baru dipindah ke depan kalau sampainya paling tidak 3 menit lebih cepat; selisih yang lebih kecil ikut urutan yang paling masuk akal. Rute yang tidak punya keduanya ada di belakang. Selalu ada isinya kalau rutenya ketemu.')
+      v.description('Pilihan rute, urut dari yang paling cepat sampai. Perkiraan TransJakarta baru naik ke depan kalau lebih cepat minimal 3 menit. Rute tanpa jadwal atau perkiraan ada di belakang')
     )
   }),
   v.title('TripResult'),
-  v.description('Beberapa pilihan rute sekaligus buat satu pasangan stasiun, masing-masing lengkap dengan tarifnya.'),
+  v.description('Beberapa pilihan rute antara dua stasiun'),
   v.metadata({ ref: 'TripResult' })
 )
 

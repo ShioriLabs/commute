@@ -4,7 +4,7 @@ import { Envelope } from './common'
 import {
   CompactGroupedTimetableSchema,
   GroupedTimetableSchema,
-  ScheduleSchema,
+  ScheduleRowSchema,
   StationSchema,
   TransferSchema
 } from './station'
@@ -40,8 +40,8 @@ const CASES: [string, v.GenericSchema][] = [
   ['/stations', v.array(StationSchema)],
   ['/stations/MRTJ', v.array(StationSchema)],
   ['/stations/KCI/SUD', StationSchema],
-  ['/stations/KCI/SUD/timetable', v.array(ScheduleSchema)],
-  ['/stations/KCI/SUD/timetable/C', v.array(ScheduleSchema)],
+  ['/stations/KCI/SUD/timetable', v.array(ScheduleRowSchema)],
+  ['/stations/KCI/SUD/timetable/C', v.array(ScheduleRowSchema)],
   ['/stations/KCI/SUD/timetable/grouped', v.array(GroupedTimetableSchema)],
   ['/stations/KCI/SUD/timetable/grouped?compact=1', v.array(CompactGroupedTimetableSchema)],
   ['/stations/KCI/SUD/transfers', v.array(TransferSchema)],

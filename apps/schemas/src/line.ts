@@ -6,27 +6,27 @@ export const LineStationSchema = v.pipe(
   v.object({
     id: v.pipe(v.string(), v.metadata({ examples: ['KCI-SUD'] })),
     code: v.string(),
-    name: v.pipe(v.string(), v.description('Nama tampilan.')),
+    name: v.pipe(v.string(), v.description('Nama yang ditampilkan ke penumpang')),
     stationNumber: v.pipe(
       v.string(),
-      v.description('Label posisi di sepanjang lin, misalnya `C13`.'),
+      v.description('Nomor stasiun di lin ini'),
       v.metadata({ examples: ['C12'] })
     ),
     isInterchange: v.pipe(
       v.boolean(),
-      v.description('True kalau stasiun ini titik pindah ke lin lain.')
+      v.description('True kalau bisa pindah ke lin lain')
     ),
     otherLines: v.pipe(
       v.array(LineKeySchema),
-      v.description('Lin lain dari operator yang SAMA yang berhenti di sini, berupa line key. Lin yang sedang dibuka tidak termasuk.')
+      v.description('Lin lain dari operator yang sama')
     ),
     transferLines: v.pipe(
       v.array(LineKeySchema),
-      v.description('Lin operator LAIN yang bisa dicapai lewat transfer dari stasiun ini, berupa line key. Detail jalannya ada di transfer stasiunnya.')
+      v.description('Lin operator lain yang bisa dicapai lewat transfer')
     )
   }),
   v.title('LineStation'),
-  v.description('Satu stasiun di sepanjang lin, urut dari stasiun awal.'),
+  v.description('Satu stasiun di sepanjang lin'),
   v.metadata({ ref: 'LineStation' })
 )
 
@@ -34,17 +34,17 @@ export const LineSegmentSchema = v.pipe(
   v.object({
     kind: v.pipe(
       v.picklist(['TRUNK', 'CONTINUATION', 'RAMP', 'LOOP']),
-      v.description('`TRUNK`: jalur utama. `CONTINUATION`: cabang yang meneruskan jalur utama dan terbaca sebagai mainline. `RAMP`: cabang samping yang memisah. `LOOP`: cabang yang menyatu kembali ke jalur utama.'),
+      v.description('`TRUNK` jalur utama, `CONTINUATION` terusan jalur utama, `RAMP` cabang samping, `LOOP` cabang yang menyatu lagi ke jalur utama'),
       v.metadata({ examples: ['TRUNK'] })
     ),
     joinsAtCode: v.pipe(
       v.nullable(v.string()),
-      v.description('Kode stasiun tempat cabang ini berpisah dari jalur utama; null buat `TRUNK`.')
+      v.description('Kode stasiun tempat cabangnya berpisah. Null buat `TRUNK`')
     ),
     stations: v.array(LineStationSchema)
   }),
   v.title('LineSegment'),
-  v.description('Satu ruas lin. Lin lurus cuma punya satu ruas `TRUNK`; lin bercabang punya beberapa.'),
+  v.description('Satu ruas lin'),
   v.metadata({ ref: 'LineSegment' })
 )
 
@@ -55,11 +55,11 @@ export const LineDetailSchema = v.pipe(
     line: LineSchema,
     segments: v.pipe(
       v.array(LineSegmentSchema),
-      v.description('Struktur lin secara urut. Lin sederhana cuma punya satu `TRUNK`; lin bercabang menambah segmen lain.')
+      v.description('Ruas-ruas lin. Lin lurus cuma punya satu `TRUNK`')
     )
   }),
   v.title('LineDetail'),
-  v.description('Struktur lengkap satu lin: segmen-segmennya, plus stasiun yang dilewati tiap segmen.'),
+  v.description('Lin lengkap dengan ruas dan stasiunnya'),
   v.metadata({ ref: 'LineDetail' })
 )
 
@@ -70,7 +70,7 @@ export const OperatorWithLinesSchema = v.pipe(
     lines: v.array(LineSchema)
   }),
   v.title('OperatorWithLines'),
-  v.description('Operator beserta seluruh lin yang dijalankannya. Ini yang dikembalikan `/operators`.'),
+  v.description('Operator dengan semua linnya'),
   v.metadata({ ref: 'OperatorWithLines' })
 )
 

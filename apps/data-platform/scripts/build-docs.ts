@@ -430,7 +430,7 @@ function render(spec: Spec): string {
     ? `<section id="skema" class="scroll-mt-24 pt-24">`
     + `<div class="border-l-[3px] pl-4" style="border-color: var(--color-accent)">`
     + `<h2 class="text-[26px] font-bold tracking-tight text-white sm:text-[30px]">Skema</h2>`
-    + `<p class="mt-2 w-full max-w-[58ch] text-[14px] leading-relaxed text-white/45">Bentuk data yang dipakai berulang di beberapa endpoint. Tipe di atas menautkan ke sini.</p>`
+    + `<p class="mt-2 w-full max-w-[58ch] text-[14px] leading-relaxed text-white/45">Bentuk data yang dipakai di beberapa endpoint</p>`
     + `</div>`
     + `<div class="mt-6 divide-y divide-line/50 border border-line/50 bg-plate/70 backdrop-blur-[6px]">`
     + schemaNames.map((name) => {
@@ -486,7 +486,7 @@ function render(spec: Spec): string {
     ? `<section id="kamus" class="scroll-mt-24 pt-24">`
     + `<div class="border-l-[3px] pl-4" style="border-color: var(--color-accent)">`
     + `<h2 class="text-[26px] font-bold tracking-tight text-white sm:text-[30px]">Kamus</h2>`
-    + `<p class="mt-2 w-full max-w-[58ch] text-[14px] leading-relaxed text-white/45">Arti kode-kode yang dipakai di seluruh API.</p>`
+    + `<p class="mt-2 w-full max-w-[58ch] text-[14px] leading-relaxed text-white/45">Arti kode yang dipakai di API ini</p>`
     + `</div>`
     + `<div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">`
     + dictionaries.map(d =>
@@ -540,7 +540,7 @@ function render(spec: Spec): string {
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Referensi API · Commute Data Platform</title>
-    <meta name="description" content="Referensi endpoint Commute Data API: stasiun, lin, pumpunan moda, tarif, dan operator." />
+    <meta name="description" content="Referensi endpoint Commute Data API: stasiun, lin, pumpunan moda, tarif, dan operator" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="canonical" href="https://data.commute.shiorilabs.id/docs" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -594,7 +594,7 @@ function render(spec: Spec): string {
           </div>
           <!-- A link, since the licence section isn't shown on this page. -->
           <p class="rise mt-5 font-mono text-[10px] uppercase tracking-wider text-white/25" style="animation-delay: 360ms">v${esc(spec.info.version)}${licenseHTML(spec.info.license)} · ${Object.keys(spec.paths).length} endpoint</p>
-          <p class="rise mt-2 max-w-[54ch] text-[12.5px] leading-relaxed text-white/35" style="animation-delay: 360ms">Datanya bebas dipakai dan diolah, asal sumbernya tetap dicantumkan dan hasil olahannya dibagi dengan lisensi yang sama.</p>
+          <p class="rise mt-2 max-w-[54ch] text-[12.5px] leading-relaxed text-white/35" style="animation-delay: 360ms">Bebas dipakai dan diolah, asal sumbernya dicantumkan dan hasil olahannya pakai lisensi yang sama</p>
         </header>
 
         <div class="rise mt-10 w-full max-w-[68ch]" style="animation-delay: 400ms">
@@ -605,7 +605,7 @@ function render(spec: Spec): string {
             aria-label="Cari endpoint"
             class="w-full rounded border border-line/70 bg-plate px-3 py-2 text-[13.5px] text-white/85 placeholder:text-white/25 focus:border-accent/60 focus:outline-none"
           />
-          <p id="filter-empty" hidden class="py-6 text-center text-[13px] text-white/35">Tidak ada endpoint yang cocok.</p>
+          <p id="filter-empty" hidden class="py-6 text-center text-[13px] text-white/35">Tidak ada endpoint yang cocok</p>
         </div>
 
         ${sectionBar}

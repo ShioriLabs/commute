@@ -96,10 +96,10 @@ app.get('/openapi.json', cacheControl(MAX_AGE.TOPOLOGY), openAPIRouteHandler(app
       title: 'Commute Data API',
       version: '1.0.0',
       description: [
-        'Data transit Jakarta dan Jabodetabek: stasiun, lin, pumpunan moda, jadwal, dan tarif dari Commuter Line (KCI), MRT Jakarta, LRT Jakarta, LRT Jabodebek, dan TransJakarta.',
+        'Data transit Jakarta dan Jabodetabek: stasiun, lin, pumpunan moda, jadwal, dan tarif',
         '',
         '### Bentuk response',
-        'Semua response dibungkus object yang sama, baik berhasil maupun gagal. `status` mengikuti HTTP status code-nya. Kalau berhasil, yang terisi `data`. Kalau gagal, yang terisi `error`, lengkap dengan `code` yang bisa dibaca program.',
+        '`status` sama dengan HTTP status code. Kalau berhasil ada `data`, kalau gagal ada `error`',
         '',
         '```json',
         '{ "status": 200, "data": { } }',
@@ -107,16 +107,16 @@ app.get('/openapi.json', cacheControl(MAX_AGE.TOPOLOGY), openAPIRouteHandler(app
         '```',
         '',
         '### Identifier',
-        'Station ID bentuknya `{operatorCode}-{stationCode}`, misalnya `KCI-AC`. Kode stasiun cuma unik di dalam satu operator, jadi kebanyakan endpoint minta operator dan kodenya terpisah. Khusus buat cek tarif, pakai ID yang lengkap.',
+        'Station ID formatnya `{operatorCode}-{stationCode}`, misalnya `KCI-AC`. Cek tarif pakai ID lengkap, endpoint lain pakai operator dan kode stasiun terpisah',
         '',
         '### Autentikasi dan stabilitas',
-        'Semua endpoint yang ada di sini tidak butuh autentikasi. Yang tidak didokumentasikan di sini bukan bagian dari API publik, terutama yang ada di bawah `/_internal`. Itu dibuat khusus buat commute.shiorilabs.id dan bisa berubah sewaktu-waktu tanpa pemberitahuan.',
+        'Tidak butuh autentikasi. Endpoint yang tidak ada di sini, termasuk `/_internal`, bukan API publik dan bisa berubah kapan saja',
         '',
         '### Lisensi',
-        'Datanya pakai [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/): bebas dipakai dan diolah, asal sumbernya tetap dicantumkan dan hasil olahannya dibagi dengan lisensi yang sama. Kode aplikasinya sendiri MIT.',
+        'Datanya pakai [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/): bebas dipakai dan diolah, asal sumbernya dicantumkan dan hasil olahannya pakai lisensi yang sama. Kode aplikasinya MIT',
         '',
-        '### Baca versi web-nya',
-        'Versi yang lebih enak dibaca ada di [data.commute.shiorilabs.id/docs](https://data.commute.shiorilabs.id/docs).'
+        '### Versi web',
+        '[data.commute.shiorilabs.id/docs](https://data.commute.shiorilabs.id/docs)'
       ].join('\n'),
       contact: { name: 'Commute', url: 'https://commute.shiorilabs.id' },
       // The data's license, not the code's (MIT).
@@ -128,11 +128,11 @@ app.get('/openapi.json', cacheControl(MAX_AGE.TOPOLOGY), openAPIRouteHandler(app
     // Declare empty: these endpoints take no credentials.
     security: [],
     tags: [
-      { name: 'Stasiun', description: 'Stasiun, jadwalnya, dan transfer antar stasiun.' },
-      { name: 'Lin', description: 'Struktur lin, termasuk percabangan dan loop.' },
-      { name: 'Pumpunan Moda', description: 'Kompleks interchange yang menggabungkan beberapa stasiun.' },
-      { name: 'Tarif', description: 'Tarif dan rute antara dua stasiun.' },
-      { name: 'Operator', description: 'Operator transit dan lin yang mereka jalankan.' }
+      { name: 'Stasiun', description: 'Stasiun, jadwal, dan transfer' },
+      { name: 'Lin', description: 'Lin dan stasiun di dalamnya' },
+      { name: 'Pumpunan Moda', description: 'Beberapa stasiun yang dianggap satu tempat' },
+      { name: 'Tarif', description: 'Tarif dan rute antara dua stasiun' },
+      { name: 'Operator', description: 'Operator transit dan linnya' }
     ]
   },
   excludeStaticFile: true,

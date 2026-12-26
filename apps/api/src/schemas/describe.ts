@@ -24,7 +24,7 @@ interface DocOptions {
 
 export function doc({ summary, description, tag, data, errors, parameters }: DocOptions) {
   const responses = {
-    200: { description: 'Berhasil.', content: json(Envelope(data)) },
+    200: { description: 'Berhasil', content: json(Envelope(data)) },
     ...Object.fromEntries(
       Object.entries(errors ?? {}).map(([status, message]) => [
         status,
@@ -63,11 +63,11 @@ export function queryParam(name: string, description: string, example?: string) 
   }
 }
 
-export const operatorParam = pathParam('operator', 'Kode operator, misalnya `KCI`, `MRTJ`, `TJ`.', 'KCI')
-export const stationCodeParam = pathParam('stationCode', 'Kode stasiun versi operatornya, bukan station id yang lengkap.', 'SUD')
+export const operatorParam = pathParam('operator', 'Kode operator dari `/operators`', 'KCI')
+export const stationCodeParam = pathParam('stationCode', 'Kode stasiun, bukan station ID lengkap', 'SUD')
 
 /** Departure window params, shared by the timetable endpoints. */
 export const timeWindowParams = [
-  queryParam('from', 'Awal rentang jam keberangkatan, format `HH:MM` 24 jam, waktu lokal Asia/Jakarta. Dibulatkan ke bawah ke jam bulat, jadi `12:13` sama saja dengan `12:00`. Kalau cuma `to` yang diisi, rentangnya mulai dari `00:00`.', '12:00'),
-  queryParam('to', 'Akhir rentang jam keberangkatan. Dibulatkan ke atas sampai akhir jamnya, jadi `15:18` mencakup semua keberangkatan sampai `15:59` dan yang diminta tidak ada yang hilang. Boleh lebih kecil dari `from` buat rentang yang melewati tengah malam, misalnya `22:00` sampai `02:00`. Kalau persis sama dengan `from`, yang keluar sehari penuh.', '15:00')
+  queryParam('from', 'Mulai dari jam berapa, `HH:MM` waktu Jakarta. Dibulatkan ke bawah, jadi `12:13` dihitung `12:00`', '12:00'),
+  queryParam('to', 'Sampai jam berapa, `HH:MM`. Dibulatkan ke akhir jam, jadi `15:18` dihitung `15:59`. Boleh lebih kecil dari `from` buat lewat tengah malam, dan kalau sama hasilnya sehari penuh', '15:00')
 ]

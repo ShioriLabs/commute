@@ -7,31 +7,31 @@ export const HubSchema = v.pipe(
     id: v.pipe(v.string(), v.metadata({ examples: ['HUB-DKA'] })),
     slug: v.pipe(
       v.string(),
-      v.description('Kunci buat URL-nya. Bisa berubah sewaktu-waktu, jadi pakai `id` kalau butuh yang stabil.'),
+      v.description('Slug buat URL. Bisa berubah, pakai `id` kalau butuh yang stabil'),
       v.metadata({ examples: ['dukuh-atas'] })
     ),
     name: v.pipe(v.string(), v.metadata({ examples: ['Dukuh Atas'] })),
     kind: v.pipe(
       v.picklist(['hub', 'integrated', 'directional']),
-      v.description('`hub`: beberapa stasiun yang namanya berbeda tapi ada di satu kompleks, jadi pengelompokannya membawa informasi. `integrated`: buat penumpang ini satu tempat yang sama, terpisahnya cuma di data antar operator. `directional`: satu halte yang dipisah per arah perjalanan (misalnya Kali Grogol Arah Utara dan Arah Selatan), pindah sisi harus tap keluar dulu. Yang `directional` tidak muncul di daftar `/hubs`, tapi bisa diambil lewat slug-nya.'),
+      v.description('`hub` beberapa stasiun dalam satu kompleks, `integrated` satu tempat yang datanya terpisah per operator, `directional` satu halte yang dipisah per arah. `directional` tidak muncul di `/hubs`, tapi bisa diambil lewat slug'),
       v.metadata({ examples: ['hub'] })
     ),
     heroImage: v.pipe(
       v.nullable(v.string()),
-      v.description('Foto kompleksnya, buat social card dan header halaman.')
+      v.description('Foto kompleksnya')
     ),
     lines: v.pipe(
       v.array(LineKeySchema),
-      v.description('Semua lin yang bisa dinaiki dari sini, sudah digabung dari seluruh stasiun anggotanya.')
+      v.description('Semua lin yang bisa dinaiki dari sini')
     ),
     // References only, to keep the payload small.
     members: v.pipe(
       v.array(StationRefSchema),
-      v.description('Stasiun-stasiun yang ada di dalamnya, urut sesuai tampilan.')
+      v.description('Stasiun di dalamnya')
     )
   }),
   v.title('Hub'),
-  v.description('Beberapa stasiun yang dianggap satu tempat karena saling terhubung. Pumpunan moda sendiri tidak punya koordinat, yang punya stasiun-stasiun di dalamnya.'),
+  v.description('Beberapa stasiun yang saling terhubung dan dianggap satu tempat'),
   v.metadata({ ref: 'Hub' })
 )
 

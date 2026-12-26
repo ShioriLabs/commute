@@ -25,7 +25,7 @@ import {
 } from 'utils/directions'
 import * as v from 'valibot'
 import { doc, operatorParam, pathParam, queryParam, stationCodeParam, timeWindowParams } from 'schemas/describe'
-import { CompactGroupedTimetableSchema, GroupedTimetableSchema, HeadwayRowSchema, ScheduleSchema, StationDensitySchema, StationExitSchema, StationSchema, TransferSchema } from '@commute/schemas'
+import { CompactGroupedTimetableSchema, GroupedTimetableSchema, HeadwayRowSchema, ScheduleRowSchema, StationDensitySchema, StationExitSchema, StationSchema, TransferSchema } from '@commute/schemas'
 import type { DensityRange, HeadwayRow, StationDensity } from '@commute/schemas'
 import { DAY_HEADWAYS_S, DIRECTIONAL_HEADWAYS_S, HEADWAYS_S, LINE_DAY_MASK, LINE_TERMINI, STOP_HEADWAYS_S } from 'db/data/headways'
 import { type Direction, resolveHeadway, type RowKind } from 'utils/observedHeadways'
@@ -51,7 +51,7 @@ function requestedHour(raw: string | undefined): number {
 
 const hourParam = queryParam(
   'hour',
-  'Jam yang mau dilihat, 0-23 waktu Jakarta. Default-nya jam sekarang. Dipakai buat `headwayS`: frekuensi TransJakarta beda-beda tiap jam.',
+  'Jam 0 sampai 23, waktu Jakarta. Cuma berpengaruh ke TransJakarta. Default-nya jam sekarang',
   '8'
 )
 
@@ -65,7 +65,7 @@ interface CachedHeadwayRow {
 
 const dayParam = queryParam(
   'day',
-  'Hari yang mau dilihat: `WD` (Senin-Jumat), `SAT`, atau `SUN`. Hari libur nasional ikut jadwal `SUN`, dan LRT Jabodebek juga begitu pas cuti bersama. Default-nya hari ini waktu Jakarta.',
+  '`WD` Senin-Jumat, `SAT` Sabtu, `SUN` Minggu dan libur nasional. Default-nya hari ini',
   'SAT'
 )
 
@@ -146,7 +146,7 @@ app.get(
   '/',
   doc({
     summary: 'Daftar semua stasiun',
-    description: 'Semua stasiun dari seluruh operator yang bisa dicari. Stasiun yang cuma dipakai buat routing tidak termasuk di sini. Isinya jarang berubah, jadi bisa di-cache di sisi kamu.',
+    description: 'Semua stasiun yang bisa dicari, dari seluruh operator. Isinya jarang berubah, jadi bisa di-cache',
     tag: 'Stasiun',
     data: v.array(StationSchema)
   }),
@@ -169,7 +169,7 @@ app.get(
     tag: 'Stasiun',
     data: v.array(StationSchema),
     parameters: [operatorParam],
-    errors: { 404: 'Kode operator tidak ditemukan.' }
+    errors: { 404: 'Kode operator tidak ditemukan' }
   }),
   async (c) => {
     const operatorCode = c.req.param('operator')
@@ -193,11 +193,11 @@ app.get(
   '/:operator/:stationCode',
   doc({
     summary: 'Detail stasiun',
-    description: 'Detail lengkap satu stasiun, termasuk fasilitas dan koordinatnya. Beda dengan endpoint daftar, di sini stasiun yang cuma dipakai buat routing juga ikut dikembalikan.',
+    description: 'Satu stasiun dengan fasilitas dan koordinatnya, termasuk yang cuma buat routing',
     tag: 'Stasiun',
     data: StationSchema,
     parameters: [operatorParam, stationCodeParam],
-    errors: { 404: 'Kode operator atau stasiun tidak ditemukan.' }
+    errors: { 404: 'Kode operator atau stasiun tidak ditemukan' }
   }),
   async (c) => {
     const operatorCode = c.req.param('operator')
@@ -221,13 +221,13 @@ app.get(
   '/:operator/:stationCode/timetable',
   doc({
     summary: 'Jadwal stasiun',
-    description: 'Semua jadwal keberangkatan dalam satu daftar, tanpa dipisah per lin. Kalau butuh yang sudah dikelompokkan per arah seperti papan keberangkatan, pakai `/timetable/grouped`.\n\nBisa dipersempit ke rentang jam pakai `from` dan `to` (format `HH:MM`, waktu lokal Asia/Jakarta). Rentangnya dibulatkan ke jam bulat: `from=12:13&to=15:18` jadi jam 12 sampai 15, mencakup keberangkatan sampai `15:59`. Rentang yang melewati tengah malam ditulis biasa saja, misalnya `from=22:00&to=02:00` buat kereta terakhir. Kalau `from` dan `to` persis sama, yang keluar sehari penuh.',
+    description: 'Semua keberangkatan dalam satu daftar. Buat yang sudah dikelompokkan per arah, pakai `/timetable/grouped`',
     tag: 'Stasiun',
-    data: v.array(ScheduleSchema),
+    data: v.array(ScheduleRowSchema),
     parameters: [operatorParam, stationCodeParam, dayParam, ...timeWindowParams],
     errors: {
-      400: 'Format `from` atau `to` salah (`INVALID_TIME_RANGE`). Pakai `HH:MM` 24 jam.',
-      404: 'Kode operator atau stasiun tidak ditemukan.'
+      400: 'Format `from` atau `to` salah (`INVALID_TIME_RANGE`)',
+      404: 'Kode operator atau stasiun tidak ditemukan'
     }
   }),
   c => flatTimetable(c)
@@ -237,19 +237,19 @@ app.get(
   '/:operator/:stationCode/timetable/grouped',
   doc({
     summary: 'Jadwal stasiun, dikelompokkan',
-    description: 'Jadwal keberangkatan yang sudah dikelompokkan per lin, arah, dan tujuan, sesuai bentuk yang ditampilkan papan keberangkatan. Arahnya ditentukan dari stasiun terakhir tiap perjalanan.\n\nKalau butuh response yang lebih ringan, pakai `compact=1`. Tiap keberangkatan jadi tuple `[tripNumber, minutesSinceMidnight]`, bukan object penuh. Menitnya pakai waktu lokal Asia/Jakarta, dari 0 sampai 1439.\n\nBisa dipersempit ke rentang jam pakai `from` dan `to` (format `HH:MM`, dibulatkan ke jam bulat). Pengelompokannya tetap dihitung dari jadwal sehari penuh, jadi arah dan tujuan yang muncul tidak berubah cuma karena rentangnya dipersempit; yang tersaring keberangkatannya.',
+    description: 'Keberangkatan per lin, arah, dan tujuan, seperti di papan keberangkatan. Pakai `compact=1` buat response yang lebih ringan',
     tag: 'Stasiun',
     data: v.union([v.array(GroupedTimetableSchema), v.array(CompactGroupedTimetableSchema)]),
     parameters: [
       operatorParam,
       stationCodeParam,
-      queryParam('compact', 'Isi `1` kalau mau keberangkatannya dalam bentuk tuple. Nilai lain akan mengembalikan bentuk penuh.', '1'),
+      queryParam('compact', 'Isi `1` buat keberangkatan dalam bentuk tuple', '1'),
       dayParam,
       ...timeWindowParams
     ],
     errors: {
-      400: 'Format `from` atau `to` salah (`INVALID_TIME_RANGE`). Pakai `HH:MM` 24 jam.',
-      404: 'Kode operator atau stasiun tidak ditemukan.'
+      400: 'Format `from` atau `to` salah (`INVALID_TIME_RANGE`)',
+      404: 'Kode operator atau stasiun tidak ditemukan'
     }
   }),
   async (c) => {
@@ -422,13 +422,13 @@ app.get(
   '/:operator/:stationCode/timetable/:line',
   doc({
     summary: 'Jadwal stasiun untuk satu lin',
-    description: 'Jadwal satu lin di satu stasiun. Sama seperti `/timetable`, bisa dipersempit pakai `from` dan `to`.',
+    description: 'Sama seperti `/timetable`, tapi cuma satu lin',
     tag: 'Stasiun',
-    data: v.array(ScheduleSchema),
-    parameters: [operatorParam, stationCodeParam, pathParam('line', 'Kode lin yang mau difilter.', 'C'), dayParam, ...timeWindowParams],
+    data: v.array(ScheduleRowSchema),
+    parameters: [operatorParam, stationCodeParam, pathParam('line', 'Kode lin', 'C'), dayParam, ...timeWindowParams],
     errors: {
-      400: 'Format `from` atau `to` salah (`INVALID_TIME_RANGE`). Pakai `HH:MM` 24 jam.',
-      404: 'Kode operator, stasiun, atau lin tidak ditemukan.'
+      400: 'Format `from` atau `to` salah (`INVALID_TIME_RANGE`)',
+      404: 'Kode operator, stasiun, atau lin tidak ditemukan'
     }
   }),
   c => flatTimetable(c, c.req.param('line'))
@@ -438,11 +438,11 @@ app.get(
   '/:operator/:stationCode/transfers',
   doc({
     summary: 'Transfer dari satu stasiun',
-    description: 'Sambungan ke stasiun terdekat, termasuk yang beda operator, lengkap dengan jarak jalan kakinya. Transfer `INTERNAL` masih di dalam area berbayar, sedangkan `EXTERNAL` berarti kamu harus tap keluar dulu lalu tap masuk lagi.',
+    description: 'Stasiun yang bisa dicapai dengan jalan kaki, termasuk milik operator lain',
     tag: 'Stasiun',
     data: v.array(TransferSchema),
     parameters: [operatorParam, stationCodeParam],
-    errors: { 404: 'Kode operator atau stasiun tidak ditemukan.' }
+    errors: { 404: 'Kode operator atau stasiun tidak ditemukan' }
   }),
   async (c) => {
     const operatorCode = c.req.param('operator')
@@ -481,11 +481,11 @@ app.get(
   '/:operator/:stationCode/exits',
   doc({
     summary: 'Pintu keluar satu stasiun',
-    description: 'Daftar pintu keluar atau gerbang stasiun, urut berdasarkan nama pintu. Datanya diisi bertahap per stasiun, jadi array kosong artinya belum dicatat, bukan berarti stasiunnya nggak punya pintu.',
+    description: 'Urut berdasarkan nama pintu. Array kosong berarti belum dicatat, bukan tidak punya pintu',
     tag: 'Stasiun',
     data: v.array(StationExitSchema),
     parameters: [operatorParam, stationCodeParam],
-    errors: { 404: 'Kode operator atau stasiun tidak ditemukan.' }
+    errors: { 404: 'Kode operator atau stasiun tidak ditemukan' }
   }),
   async (c) => {
     const operatorCode = c.req.param('operator')
@@ -522,7 +522,7 @@ app.get(
   '/:operator/:stationCode/headway',
   doc({
     summary: 'Frekuensi kendaraan di satu stasiun',
-    description: 'Rata-rata berapa lama sekali kendaraan tiap lin lewat stasiun ini. Ini BUKAN jadwal: nggak bisa dipakai buat tahu keberangkatan berikutnya jam berapa, cuma buat tahu kira-kira nunggunya berapa lama.\n\nAngkanya ikut hari: sebagian koridor lebih jarang atau malah nggak jalan pas akhir pekan. Defaultnya hari ini di Jakarta, atau tentukan sendiri lewat `day`. Lin yang nggak jalan di hari yang diminta `headwayS`-nya `null` dan `days`-nya berisi hari-hari lin itu jalan.',
+    description: 'Rata-rata jarak antar kendaraan tiap lin. Bukan jadwal, jadi tidak bisa dipakai buat tahu keberangkatan berikutnya',
     tag: 'Stasiun',
     data: v.array(HeadwayRowSchema),
     parameters: [
@@ -531,7 +531,7 @@ app.get(
       dayParam,
       hourParam
     ],
-    errors: { 404: 'Kode operator atau stasiun tidak ditemukan.' }
+    errors: { 404: 'Kode operator atau stasiun tidak ditemukan' }
   }),
   async (c) => {
     const operatorCode = c.req.param('operator')
@@ -680,7 +680,7 @@ app.get(
   '/:operator/:stationCode/density',
   doc({
     summary: 'Perkiraan kepadatan stasiun per jam',
-    description: 'Seberapa padat stasiun ini BIASANYA di tiap jam, buat hari yang diminta. Ini perkiraan dari jadwal kereta, data penumpang yang dipublikasikan operator, dan pola jam sibuk. BUKAN pantauan live, jadi bisa meleset pas ada kejadian khusus.\n\nSkalanya 0 lengang, 1 ramai, 2 padat, 3 sangat padat. Tiap jam dikasih rentang `min` sampai `max` karena modelnya nggak bisa yakin persis: stasiun yang data penumpangnya dipublikasikan rentangnya lebih sempit daripada yang cuma diperkirakan.\n\nSementara cuma stasiun kereta (KCI, MRT, LRT Jakarta, LRT Jabodebek). Halte TransJakarta dapat `null` semua.',
+    description: 'Perkiraan kepadatan dari jadwal, data penumpang, dan pola jam sibuk. Bukan kondisi live. Belum ada buat TransJakarta, semua jamnya null',
     tag: 'Stasiun',
     data: StationDensitySchema,
     parameters: [
@@ -688,7 +688,7 @@ app.get(
       stationCodeParam,
       dayParam
     ],
-    errors: { 404: 'Kode operator atau stasiun tidak ditemukan.' }
+    errors: { 404: 'Kode operator atau stasiun tidak ditemukan' }
   }),
   async (c) => {
     const operatorCode = c.req.param('operator')

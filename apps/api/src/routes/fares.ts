@@ -213,18 +213,18 @@ app.get(
   '/:from/:to',
   doc({
     summary: 'Tarif dan rute antara dua stasiun',
-    description: 'Mencari rute perjalanan sekaligus menghitung tarifnya. `legs` adalah perjalanan dari sisi penumpang: naik apa saja dan jalan kaki di mana saja. `segments` adalah cara tarifnya dihitung, yang bisa berbeda karena tiap operator menagih per perjalanan di jaringan mereka sendiri. Tarif integrasi sudah dihitung di `totalFare`.',
+    description: 'Rute dan tarifnya. `legs` buat perjalanannya, `segments` buat cara tarifnya dihitung',
     tag: 'Tarif',
     data: FareResultSchema,
     parameters: [
-      pathParam('from', 'Station id asal, `{operator}-{code}`.', 'KCI-SUD'),
-      pathParam('to', 'Station id tujuan.', 'MRTJ-LBB'),
-      queryParam('paymentMethod', 'Menentukan tarif mana yang dipakai. Default-nya tarif kartu uang elektronik biasa.'),
-      queryParam('at', 'Timestamp ISO 8601 buat perjalanannya, dipakai buat menentukan tarif peak atau off-peak. Default-nya waktu sekarang.', '2026-07-28T08:00:00Z')
+      pathParam('from', 'Station ID asal', 'KCI-SUD'),
+      pathParam('to', 'Station ID tujuan', 'MRTJ-LBB'),
+      queryParam('paymentMethod', '`STORED_VALUE` kartu uang elektronik (default), `JAKLINGKO` tarif integrasi, atau `QRIS_TAP`'),
+      queryParam('at', 'Waktu perjalanan, ISO 8601. Dipakai buat tarif peak dan off-peak. Default-nya sekarang', '2026-07-28T08:00:00Z')
     ],
     errors: {
-      404: 'Salah satu stasiunnya tidak ditemukan, tidak ada rute di antara keduanya, atau asal dan tujuannya sama (`SAME_STATION`).',
-      500: 'Perhitungan tarif gagal (`DATABASE_ERROR`).'
+      404: 'Stasiun atau rutenya tidak ditemukan, atau asal dan tujuannya sama (`SAME_STATION`)',
+      500: 'Tarif gagal dihitung (`DATABASE_ERROR`)'
     }
   }),
   async c => handleJourneyRequest<FareResult>(c, getRouter, parseFareContext, {
