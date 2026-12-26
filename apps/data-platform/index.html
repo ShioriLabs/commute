@@ -6,7 +6,7 @@
     <title>Commute Data Platform · Data Kereta buat Developer Jakarta</title>
     <meta
       name="description"
-      content="Data KRL, MRT, LRT, dan TransJakarta yang udah rapi, siap dipakai buat project kamu. Stasiun, lin, transfer, dan tarif dalam satu tempat."
+      content="Data KRL, MRT, LRT, dan TransJakarta dalam satu API: stasiun, jadwal, rute, dan tarif, siap dipakai buat project kamu"
     />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/favicon.png" />
@@ -23,7 +23,7 @@
     />
     <meta
       property="og:description"
-      content="Data KRL, MRT, LRT, dan TransJakarta yang udah rapi, siap dipakai buat project kamu. Stasiun, lin, transfer, dan tarif dalam satu tempat."
+      content="Data KRL, MRT, LRT, dan TransJakarta dalam satu API: stasiun, jadwal, rute, dan tarif, siap dipakai buat project kamu"
     />
     <meta
       property="og:image"
@@ -101,7 +101,7 @@
           class="word sign-shadow mb-9 max-w-lg text-lg leading-relaxed text-white/65"
           style="animation-delay: 115ms"
         >
-          Data KRL, MRT, LRT, dan TransJakarta yang udah rapi, kagak pake ribet buat di-integrate ke project kamu.
+          Data KRL, MRT, LRT, dan TransJakarta dalam satu API, kagak pake ribet, tinggal pake
         </p>
         <!-- Animate each link, not the row. -->
         <div class="flex flex-wrap items-center gap-4">
@@ -118,7 +118,7 @@
             class="word text-sm font-semibold text-white/70 underline decoration-white/25 underline-offset-4 transition-colors hover:text-white hover:decoration-white/60"
             style="animation-delay: 220ms"
           >
-            Lihat bentuk datanya
+            Lihat contohnya
           </a>
         </div>
       </div>
@@ -130,19 +130,16 @@
       <div id="jadwal" data-beat="jadwal" class="relative z-10 mx-auto grid min-h-screen max-w-5xl items-center gap-12 px-6 py-32 md:grid-cols-2">
         <!-- In Lin Cikarang's colour. -->
         <div class="sign max-w-md p-6 md:justify-self-start" style="--sign-accent: var(--line-KCI-C)">
-          <h2 class="mb-4 text-3xl font-bold tracking-tight sm:text-4xl">Semua Jadwal, Sat Set Satu Feed</h2>
+          <h2 class="mb-4 text-3xl font-bold tracking-tight sm:text-4xl">Satu Format Buat Semua Jadwal</h2>
           <p class="leading-relaxed text-white/60">
-            Jadwal keberangkatan dan kedatangan buat KRL, MRT, dan LRT mengalir jadi satu feed yang konsisten.
-            Lebih dari 27.000 perjalanan terjadwal, sinkron langsung dari sumbernya, kayak keberangkatan Manggarai di samping.
+            Jadwal KRL, MRT, dan LRT dalam format yang sama, udah dikelompokkan per arah dan tujuan
           </p>
           <!-- Only without WebGL. Never put times here. -->
           <dl class="sign-static mt-5 hidden border-t border-line/70 pt-4 font-mono text-[11px]">
             <dt class="text-white/35">Stasiun</dt>
             <dd class="text-white/75">Manggarai · KCI-MRI</dd>
-            <dt class="text-white/35">Perjalanan</dt>
-            <dd class="text-white/75">27.094 terjadwal</dd>
             <dt class="text-white/35">Operator</dt>
-            <dd class="text-white/75">KCI · MRTJ · LRTJ · LRTJBDB</dd>
+            <dd class="text-white/75">KAI Commuter · MRT Jakarta · LRT Jakarta · LRT Jabodebek</dd>
           </dl>
         </div>
         <!-- The map shows here. -->
@@ -155,18 +152,16 @@
         <div class="sign max-w-md p-6 md:justify-self-end" style="--sign-accent: var(--line-KCI-C)">
           <h2 class="mb-4 text-3xl font-bold tracking-tight sm:text-4xl">Peta Rute, Bukan Cuma Titik</h2>
           <p class="leading-relaxed text-white/60">
-            Stasiun, ruas, dan interchange dari 5 operator sebagai data graf, lengkap sama urutan stasiun yang bener
-            di tiap lin. Yang lagi disorot di peta itu Lin Cikarang, lewat Sudirman Baru, Sudirman, Manggarai,
-            sampai Matraman.
+            Urutan stasiun, cabang, dan titik transit di tiap lin, kayak Lin Cikarang di peta
           </p>
           <!-- Same as overlay/chain-labels.ts, in order. -->
           <dl class="sign-static mt-5 hidden border-t border-line/70 pt-4 font-mono text-[11px]">
             <dt class="text-white/35">Lin</dt>
-            <dd class="text-white/75">Lin Cikarang · KCI-C</dd>
+            <dd class="text-white/75">Lin Cikarang · KCI:C</dd>
             <dt class="text-white/35">Ruas</dt>
             <dd class="text-white/75">SUDB → SUD → MRI → MTR</dd>
-            <dt class="text-white/35">Graf</dt>
-            <dd class="text-white/75">122 simpul · 9 lin</dd>
+            <dt class="text-white/35">Graph</dt>
+            <dd class="text-white/75">126 simpul · 9 lin</dd>
           </dl>
         </div>
       </div>
@@ -174,19 +169,18 @@
       <!-- Beat 3: Tarif. The MRT from Lebak Bulus to Bundaran HI, in its colour. -->
       <div id="tarif" data-beat="tarif" class="relative z-10 mx-auto grid min-h-screen max-w-5xl items-center gap-12 px-6 py-32 md:grid-cols-2">
         <div class="sign max-w-md p-6 md:justify-self-start" style="--sign-accent: var(--line-MRTJ-M)">
-          <h2 class="mb-4 text-3xl font-bold tracking-tight sm:text-4xl">Tau Ongkosnya Sebelum Tap In</h2>
+          <h2 class="mb-4 text-3xl font-bold tracking-tight sm:text-4xl">Tau Tarifnya Sebelum Tap In</h2>
           <p class="leading-relaxed text-white/60">
-            Hitung tarif antar dua stasiun mana pun, udah kehitung sama jarak dan transfernya. Kayak Blok M
-            ke Dukuh Atas di peta, angkanya keluar dari endpoint yang sama yang bisa kamu panggil.
+            Tarif antara dua stasiun mana pun, contohnya Blok M ke Dukuh Atas
           </p>
           <!-- Never put a price here; it goes stale. -->
           <dl class="sign-static mt-5 hidden border-t border-line/70 pt-4 font-mono text-[11px]">
             <dt class="text-white/35">Koridor</dt>
             <dd class="text-white/75">MRTJ-BLM → MRTJ-DKA</dd>
             <dt class="text-white/35">Jarak</dt>
-            <dd class="text-white/75">5,9 km · 7 stasiun</dd>
+            <dd class="text-white/75">6 km · 7 stasiun</dd>
             <dt class="text-white/35">Endpoint</dt>
-            <dd class="text-white/75">/fares/{dari}/{ke}</dd>
+            <dd class="text-white/75">/fares/{from}/{to}</dd>
           </dl>
         </div>
         <!-- The map shows here. -->
@@ -202,17 +196,14 @@
       <!-- Never add bottom padding; it moves the far anchor. -->
       <!-- content-start on phones, or there is a big gap. -->
       <div id="jpm" class="relative z-10 mx-auto grid min-h-screen max-w-5xl content-start items-center gap-12 px-6 py-32 md:grid-cols-2 md:content-normal md:items-start md:pb-0 md:pt-32">
-        <!-- Centred: the plate is about 22rem tall. At least 6rem, to clear the nav. -->
-        <div class="sign relative max-w-md p-6 md:sticky md:top-[max(6rem,calc(50vh-11rem))] md:justify-self-start" style="--sign-accent: var(--line-KCI-C)">
+        <!-- Centred: the plate is about 15.5rem tall. At least 6rem, to clear the nav. -->
+        <div class="sign relative max-w-md p-6 md:sticky md:top-[max(6rem,calc(50vh-7.75rem))] md:justify-self-start" style="--sign-accent: var(--line-KCI-C)">
           <!-- The anchor on phones only. Keep it the size of the plate, or the beat starts too late. -->
           <div data-beat="jpm" aria-hidden="true" class="pointer-events-none absolute inset-0 md:hidden"></div>
           <h2 class="mb-4 text-3xl font-bold tracking-tight sm:text-4xl">Ada Transfer yang Punya Tarif</h2>
           <p class="leading-relaxed text-white/60">
-            Di data kita, transfer nggak cuma jarak jalan kaki. Nyebrang JPM Dukuh Atas lewat Stasiun
-            Sudirman itu salah satu koridor yang harganya nempel di transfernya sendiri, bukan di
-            perjalanannya. Dan angkanya nggak tetap: kalau kamu baru turun dari KRL, kamu belum keluar
-            gate, jadi gratis. Kalau kamu cuma numpang lewat, kena Rp1 pakai kartu atau Rp3.000 pakai
-            QRIS Tap. Koridor yang sama, harganya beda, tergantung langkah kamu sebelumnya.
+            Nyebrang JPM Dukuh Atas lewat Stasiun Sudirman gratis kalau kamu baru turun dari KRL,
+            tapi kena Rp1 pakai kartu atau Rp3.000 pakai QRIS Tap kalau cuma numpang lewat
           </p>
           <!-- Only the rule; the panel above has the rest. -->
           <dl class="sign-static mt-5 hidden border-t border-line/70 pt-4 font-mono text-[11px]">
@@ -238,11 +229,10 @@
       <div id="stasiun" data-beat="stasiun" class="relative z-10 mx-auto grid min-h-screen max-w-5xl items-center gap-12 px-6 py-32 md:grid-cols-2">
         <div aria-hidden="true" class="hidden md:block"></div>
         <div class="sign max-w-md p-6 md:justify-self-end" style="--sign-accent: var(--line-LRTJBDB-BK)">
-          <h2 class="mb-4 text-3xl font-bold tracking-tight sm:text-4xl">Sampai ke Detail Peronnya</h2>
+          <h2 class="mb-4 text-3xl font-bold tracking-tight sm:text-4xl">Detail Stasiun, Sampai Info Toiletnya</h2>
           <!-- Text only. The figures are on the card. -->
           <p class="leading-relaxed text-white/60">
-            Tiap stasiun bawa profil lengkapnya sendiri: fasilitas, koordinat, lin yang lewat, sampai transfer ke
-            operator lain. Ini Rasuna Said, tempat Lin Bekasi dan Lin Cibubur pakai jalur yang sama.
+            Fasilitas, koordinat, lin, dan transfer ke operator lain, ada di tiap stasiun
           </p>
           <!-- Same as overlay/station-card.ts. -->
           <dl class="sign-static mt-5 hidden border-t border-line/70 pt-4 font-mono text-[11px]">
@@ -265,9 +255,7 @@
           <h2 class="mb-4 text-3xl font-bold tracking-tight sm:text-4xl">Pindah Moda, Tetap Satu Rute</h2>
           <!-- Text only. The figures are on the strip. -->
           <p class="leading-relaxed text-white/60">
-            Kasih dua stasiun, kita balikin satu perjalanan utuh: naik apa, turun di mana, sampai jalan kakinya.
-            Kayak Pancoran ke Pasar Minggu di peta, LRT dulu terus lanjut KRL. Jalan 600 meter di Cikoko ikut kehitung,
-            bukan dianggap gratis.
+            Kasih dua stasiun, dapet rute lengkap sama jalan kakinya, kayak Pancoran ke Pasar Minggu
           </p>
           <!-- The legs in order, with the walk. Never put a price here. -->
           <dl class="sign-static mt-5 hidden border-t border-line/70 pt-4 font-mono text-[11px]">
@@ -291,8 +279,7 @@
         <div class="sign max-w-md p-6 md:justify-self-start">
           <h2 class="mb-4 text-3xl font-bold tracking-tight sm:text-4xl">Empat Operator, Satu Jaringan</h2>
           <p class="leading-relaxed text-white/60">
-            Yang lagi nyala di peta itu jaringan rel Jabodetabek: 122 stasiun, 9 lin, dari empat operator yang
-            selama ini datanya kepisah-pisah. Kita satuin jadi satu graf yang konsisten, satu penamaan, satu ID.
+            126 stasiun dan 9 lin rel di Jabodetabek, dengan format ID yang sama
           </p>
         </div>
         <!-- The map shows here. -->
@@ -305,24 +292,20 @@
         <div class="sign max-w-md p-6 md:justify-self-start">
           <h2 class="mb-4 text-3xl font-bold tracking-tight sm:text-4xl">Satu Skema Buat Seluruh Jaringan</h2>
           <p class="mb-6 leading-relaxed text-white/55">
-            Data model yang dipake aplikasi Commute, kita buka apa adanya.
+            Data yang sama dengan yang dipakai aplikasi Commute
           </p>
           <ul class="mb-8 flex flex-col gap-3.5">
             <li class="flex gap-3 text-sm leading-relaxed text-white/80">
               <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent"></span>
-              REST, balikannya JSON, gak perlu SDK
+              REST dan JSON, gak perlu SDK atau API key
             </li>
             <li class="flex gap-3 text-sm leading-relaxed text-white/80">
               <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent"></span>
-              Endpoint sendiri buat tiap operator, lin, dan stasiun
+              Ada openapi.json, tinggal generate client
             </li>
             <li class="flex gap-3 text-sm leading-relaxed text-white/80">
               <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent"></span>
-              Ada openapi.json, tinggal generate client-nya sendiri
-            </li>
-            <li class="flex gap-3 text-sm leading-relaxed text-white/80">
-              <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent"></span>
-              ID stasiun konsisten lintas operator, gak perlu mapping sendiri
+              ID stasiun konsisten lintas operator
             </li>
           </ul>
           <div class="flex flex-col gap-2">
@@ -334,7 +317,7 @@
               Baca referensi API
             </a>
             <p class="text-xs leading-relaxed text-white/40">
-              12 endpoint, lengkap sama contoh response dan bentuk datanya. Datanya ODbL-1.0.
+              Datanya pakai lisensi ODbL 1.0
             </p>
           </div>
         </div>
@@ -344,11 +327,13 @@
 
     </section>
 
-    <!-- The footer: the dots spell the wordmark. Only the attribution goes here. -->
+    <!-- The footer: the dots spell the wordmark. Only the attribution and disclaimer go here. -->
     <!-- Exactly one screen, or the wordmark is off centre. -->
     <section data-beat="footer" class="relative z-10 flex min-h-screen items-end justify-center px-6 pb-10">
-      <p class="font-mono text-[11px] text-white/30">
-        © 2026 Commute Data Platform · Dibuat oleh Shiori Labs
+      <p class="text-center font-mono text-[11px] leading-relaxed text-white/50">
+        © 2026 Commute Data Platform, oleh Shiori Labs
+        <br />
+        Tidak berafiliasi dengan operator transportasi mana pun
       </p>
     </section>
 

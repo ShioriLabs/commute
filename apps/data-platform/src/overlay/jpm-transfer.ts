@@ -15,7 +15,7 @@ const LEG = {
   type: 'TRANSFER',
   from: { id: 'KCI-SUD', name: 'Sudirman' },
   to: { id: 'LRTJBDB-DKA', name: 'Dukuh Atas' },
-  distanceM: 140,
+  distanceM: 310,
   fare: 1,
   corridorLabel: 'Transit berbayar via Peron Sudirman'
 }

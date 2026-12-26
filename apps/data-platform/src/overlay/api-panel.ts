@@ -28,21 +28,21 @@ const FALLBACK = {
   data: {
     id: 'LRTJBDB-RAS',
     name: 'Rasuna Said',
+    officialName: 'Rasuna Said',
     code: 'RAS',
-    region: 'Jabodetabek',
-    operator: { code: 'LRTJBDB', name: 'LRT Jabodebek' },
-    timetableSynced: 1,
+    operator: 'LRTJBDB',
     amenities: [
       { type: 'TOILET' },
       { type: 'TOILET_ACCESSIBLE' },
-      { type: 'CHARGING_STATION' }
+      { type: 'CHARGING_STATION' },
+      { type: 'ESCALATOR_PAID' },
+      { type: 'ELEVATOR_PAID' },
+      { type: 'ELEVATOR_UNPAID' },
+      { type: 'PRAYING_ROOM' }
     ],
     latitude: -6.2215,
     longitude: 106.8321,
-    lines: [
-      { name: 'Lin Bekasi', colorCode: '#006838', lineCode: 'BK' },
-      { name: 'Lin Cibubur', colorCode: '#21409A', lineCode: 'CB' }
-    ]
+    lines: ['LRTJBDB:BK', 'LRTJBDB:CB']
   }
 }
 
