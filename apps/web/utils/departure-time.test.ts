@@ -2,14 +2,16 @@ import { describe, expect, it } from 'vitest'
 import {
   composeDeparture,
   DEPARTURE_HOURS,
-  DEPARTURE_MINUTES,
   DEPARTURE_SLOT_MINUTES,
   departureDays,
   formatDepartureDay,
   formatDepartureLabel,
   isSameLocalDay,
+  formatTimeLabel,
   isStaleDeparture,
+  minutesFor,
   msUntilDepartureStale,
+  nextHalfHour,
   quantiseToSlot,
   shiftBySlot
 } from './departure-time'
@@ -57,8 +59,8 @@ describe('wheel options', () => {
 
   // Other minutes give the same answer.
   it('offers only minutes the cache can tell apart', () => {
-    expect(DEPARTURE_MINUTES).toEqual([0, 20, 40])
-    for (const minute of DEPARTURE_MINUTES) {
+    expect(minutesFor('depart')).toEqual([0, 20, 40])
+    for (const minute of minutesFor('depart')) {
       expect(minute % DEPARTURE_SLOT_MINUTES).toBe(0)
     }
   })
@@ -215,5 +217,37 @@ describe('isStaleDeparture', () => {
 
   it('treats an unparseable value as stale, so it resets rather than sticks', () => {
     expect(isStaleDeparture('not-a-date', now)).toBe(true)
+  })
+})
+
+describe('arrival times', () => {
+  const now = local(2026, 12, 28, 7, 52)
+
+  it('step by five minutes, so 08.30 and 08.35 can be chosen', () => {
+    expect(minutesFor('arrive')).toEqual([0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55])
+    expect(quantiseToSlot(local(2026, 12, 28, 8, 34), 5)).toEqual(local(2026, 12, 28, 8, 30))
+    expect(shiftBySlot(local(2026, 12, 28, 8, 55).toISOString(), 1, now, 5)).toEqual(local(2026, 12, 28, 9, 0))
+  })
+
+  it('start at the next half hour, never at the current time', () => {
+    expect(nextHalfHour(now)).toEqual(local(2026, 12, 28, 8, 0))
+    expect(nextHalfHour(local(2026, 12, 28, 8, 0))).toEqual(local(2026, 12, 28, 8, 30))
+    expect(nextHalfHour(local(2026, 12, 28, 23, 40))).toEqual(local(2026, 12, 29, 0, 0))
+  })
+
+  it('go stale in the five minutes after the deadline', () => {
+    const deadline = local(2026, 12, 28, 8, 30).toISOString()
+    expect(isStaleDeparture(deadline, local(2026, 12, 28, 8, 34), 5)).toBe(false)
+    expect(isStaleDeparture(deadline, local(2026, 12, 28, 8, 35), 5)).toBe(true)
+    expect(msUntilDepartureStale(deadline, local(2026, 12, 28, 8, 30), 5)).toBe(5 * 60_000)
+  })
+
+  it('say "Tiba" in the label, while departures stay as they were', () => {
+    const fareTime = local(2026, 12, 28, 8, 30).toISOString()
+    const besok = local(2026, 12, 29, 8, 30).toISOString()
+    expect(formatTimeLabel({ fareTime, timeMode: 'arrive' }, now)).toBe('Tiba 08.30')
+    expect(formatTimeLabel({ fareTime: besok, timeMode: 'arrive' }, now)).toBe('Tiba besok 08.30')
+    expect(formatTimeLabel({ fareTime: besok, timeMode: 'depart' }, now)).toBe('Besok 08.30')
+    expect(formatTimeLabel({ fareTime: 'now', timeMode: 'depart' }, now)).toBe('Sekarang')
   })
 })

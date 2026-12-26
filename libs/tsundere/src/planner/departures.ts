@@ -489,6 +489,15 @@ function earlierDepartures(
   })
 }
 
+/** Every train that serves a ride leg in `[fromS, beforeS)`, soonest first. Ignores level crossings. */
+export function departuresBetween(
+  leg: Extract<RouteLeg, { type: 'RIDE' }>,
+  trips: TripIndex,
+  { fromS, beforeS, dayMask, gatedLines }: { fromS: number, beforeS: number } & Pick<ResolveDeparturesOptions, 'dayMask' | 'gatedLines'>
+): LegDeparture[] {
+  return earlierDepartures(trips, leg, fromS, beforeS, dayMask, gatedLines)
+}
+
 /**
  * Put clock times on a journey's legs. Once a ride can't be timed, leave every later leg null;
  * never invent a time.

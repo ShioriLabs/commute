@@ -199,7 +199,7 @@ export function toOtwJourney(journey: FareJourney, { insideOf, walking }: OtwOpt
 
   legs.forEach((leg, index) => (leg.type === 'RIDE' ? addRide(leg, index) : addWalk(leg, index)))
 
-  const { segments, totalFare, totalDistanceM, transferCount, boardings, walkDistanceM, labels, arrivalAt, estimate, moreDepartures, resumesAt } = journey
+  const { segments, totalFare, totalDistanceM, transferCount, boardings, walkDistanceM, labels, arrivalAt, late, estimate, moreDepartures, resumesAt } = journey
   return {
     key: journeyKey(journey),
     steps,
@@ -211,6 +211,7 @@ export function toOtwJourney(journey: FareJourney, { insideOf, walking }: OtwOpt
     walkDistanceM,
     labels,
     ...(arrivalAt && { arrivalAt }),
+    ...(late && { late }),
     ...(estimate && { estimate: { durationS: estimate.durationS, fromS: estimate.fromS } }),
     ...(byBoard.length > 0 || moreDepartures || resumesAt
       ? { departures: { byBoard, ...(moreDepartures && { more: moreDepartures }), ...(resumesAt && { resumesAt }) } }
@@ -221,5 +222,6 @@ export function toOtwJourney(journey: FareJourney, { insideOf, walking }: OtwOpt
 export const toOtwResult = (result: TripResult, { inside, walking }: { inside: boolean, walking?: WalkingPreference }): OtwResult => ({
   from: result.from,
   to: result.to,
-  journeys: result.journeys.map(journey => toOtwJourney(journey, { insideOf: inside ? result.from : null, walking }))
+  journeys: result.journeys.map(journey => toOtwJourney(journey, { insideOf: inside ? result.from : null, walking })),
+  ...(result.arriveBy && { arriveBy: result.arriveBy })
 })

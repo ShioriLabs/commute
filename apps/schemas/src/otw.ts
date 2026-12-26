@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 import { LineKeySchema, OperatorCodeSchema } from './common'
-import { FareJourneySchema, FareStationSchema, LegDepartureSchema, LineRefSchema, RideLegSchema } from './fare'
+import { ArriveBySchema, FareJourneySchema, FareStationSchema, LegDepartureSchema, LineRefSchema, RideLegSchema } from './fare'
 import { ExitRefSchema } from './station'
 
 // Response of `/_internal/otw/:from/:to`. See docs/trip-events.md.
@@ -180,6 +180,7 @@ export const OtwJourneySchema = v.pipe(
     walkDistanceM: journey.walkDistanceM,
     labels: journey.labels,
     arrivalAt: journey.arrivalAt,
+    late: journey.late,
     estimate: v.pipe(
       v.optional(v.object({
         durationS: v.pipe(v.number(), v.description('Perkiraan lama perjalanan dalam detik, dari `at` sampai tiba')),
@@ -198,7 +199,8 @@ export const OtwResultSchema = v.pipe(
   v.object({
     from: FareStationSchema,
     to: FareStationSchema,
-    journeys: v.pipe(v.array(OtwJourneySchema), v.description('Pilihan rute, urutannya sama dengan `/_internal/trips`'))
+    journeys: v.pipe(v.array(OtwJourneySchema), v.description('Pilihan rute, urutannya sama dengan `/_internal/trips`')),
+    arriveBy: ArriveBySchema
   }),
   v.title('OtwResult'),
   v.description('Beberapa pilihan rute dalam urutan langkah'),

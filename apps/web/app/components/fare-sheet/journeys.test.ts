@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { Line, OtwJourney } from '@commute/schemas'
+import type { Line, OtwJourney, OtwResult } from '@commute/schemas'
 import { JOURNEY_LABELS, JOURNEY_LABEL_DESCRIPTIONS } from './journey-labels'
-import { ENDPOINT_ROUNDEL_MAX, endpointRoundelLines, estimatedDurationOf, liveDeparturesOf, sortJourneyLabels, walkOnlyLength } from './journeys'
+import { arriveByNoticeOf, ENDPOINT_ROUNDEL_MAX, endpointRoundelLines, estimatedDurationOf, liveDeparturesOf, sortJourneyLabels, walkOnlyLength } from './journeys'
 import { otwJourney, station } from './steps.fixture'
 
 describe('sortJourneyLabels', () => {
@@ -160,5 +160,28 @@ describe('walkOnlyLength', () => {
   })
   it('is null once there is something to ride', () => {
     expect(walkOnlyLength(otwJourney([[walk(90)], {}]))).toBeNull()
+  })
+})
+
+describe('arriveByNoticeOf', () => {
+  const at = (hhmm: string) => `2026-12-28T${hhmm}:00+07:00`
+  const leaving = (hhmm: string, late?: true) => otwJourney([{ at: at(hhmm), arrivesAt: at('08:20') }], late && { late })
+  const bus = otwJourney([{ line: 'TJ:1' }])
+  const answer = (journeys: OtwJourney[], arriveBy: string | undefined = at('08:30')): OtwResult =>
+    ({ from: station('KCI-A'), to: station('KCI-B'), journeys, arriveBy })
+  const notice = (result: OtwResult, now: string) => arriveByNoticeOf(result, Date.parse(at(now)))
+
+  it('says nothing while a train still makes it', () => {
+    expect(notice(answer([leaving('07:42'), leaving('07:20')]), '07:30')).toBeNull()
+  })
+  it('names the last train once it has left, buses or not', () => {
+    expect(notice(answer([leaving('07:42'), leaving('07:20'), bus]), '07:50')).toEqual({ kind: 'MISSED', departureAt: at('07:42') })
+  })
+  it('says when no train arrives that early', () => {
+    expect(notice(answer([leaving('04:00', true), bus]), '03:30')).toEqual({ kind: 'LATE', arriveBy: at('08:30') })
+  })
+  it('stays quiet for buses alone, and for a normal answer', () => {
+    expect(notice(answer([bus]), '07:50')).toBeNull()
+    expect(arriveByNoticeOf({ ...answer([leaving('07:42')]), arriveBy: undefined }, Date.parse(at('09:00')))).toBeNull()
   })
 })

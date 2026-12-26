@@ -8,11 +8,12 @@ import { useNetworkStatus } from '~/hooks/network'
 import { useLines } from '~/hooks/use-lines'
 import { useClock } from '~/hooks/clock'
 import { isImmediateDeparture } from 'utils/schedules'
+import { formatHourMinute } from 'utils/format'
 import { formatPlatformCode } from 'utils/labels'
 import { getForegroundColor } from 'utils/colors'
 import { lineStroke } from 'utils/oklch'
 import { deprioritizeLines } from '~/utils/lines'
-import { buildGroups, destinationMarks, formatHourMinute, hourBlocks, serviceDayMidnight } from './grid'
+import { buildGroups, destinationMarks, hourBlocks, serviceDayMidnight } from './grid'
 import { useFullTimetable } from './use-full-timetable'
 
 interface Props {

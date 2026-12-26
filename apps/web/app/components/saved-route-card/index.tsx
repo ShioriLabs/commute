@@ -8,7 +8,7 @@ import { Link, useNavigate } from 'react-router'
 import useSWR from 'swr'
 import { fetcher } from 'utils/fetcher'
 import { FARE_SWR_CONFIG, tripApiUrl } from 'utils/fare-api'
-import { readFareCriteria } from 'utils/fare-criteria'
+import { LEAVE_NOW, readFareCriteria } from 'utils/fare-criteria'
 import { DEPARTURE_SLOT_MINUTES, formatDepartureLabel } from 'utils/departure-time'
 import { formatClock } from 'utils/format'
 import { boardingClock } from 'utils/journey-key'
@@ -71,7 +71,7 @@ function Target({ to, className, children, ...rest }: { 'to': string, 'className
 // A saved pair on home: its next few boardings. Opens /fare on that route by its `?j=` key.
 /** `flush`: the host has the box margin, as in the OTW sheet. */
 export default function SavedRouteCard({ from, to, onSelect, flush = false }: { from: string, to: string, onSelect?: () => void, flush?: boolean }) {
-  const url = tripApiUrl(from, to, { ...readFareCriteria(), fareTime: 'now' })
+  const url = tripApiUrl(from, to, { ...readFareCriteria(), ...LEAVE_NOW })
   const trip = useSWR<StandardResponse<OtwResult>>(url, fetcher, swrConfig)
   const { line: lookupLine } = useLines()
   const now = useClock()
@@ -85,7 +85,7 @@ export default function SavedRouteCard({ from, to, onSelect, flush = false }: { 
   const resumesAt = useMemo(() => (result ? resumeTimeOf(result.journeys) : null), [result])
   // Over for the night: ask again for when it restarts.
   const nextUrl = result && rows.length === 0 && resumesAt
-    ? tripApiUrl(from, to, { ...readFareCriteria(), fareTime: resumesAt })
+    ? tripApiUrl(from, to, { ...readFareCriteria(), fareTime: resumesAt, timeMode: 'depart' })
     : null
   const nextTrip = useSWR<StandardResponse<OtwResult>>(nextUrl, fetcher, swrConfig)
   const nextRows = useMemo(

@@ -5,6 +5,7 @@ import ExitLink from '~/components/exit-link'
 import PaneLink from '~/components/pane-stack/pane-link'
 import { usePaneStack } from '~/components/pane-stack/context'
 import { getForegroundColor, getTintFromColor } from 'utils/colors'
+import { formatHourMinute } from 'utils/format'
 import { lineStroke } from 'utils/oklch'
 import { departureSortKey, getRelativeDepartureLabel, isImminentDeparture, parseMinute } from 'utils/schedules'
 import { formatPlatformCode, joinLabels, shortStationName } from 'utils/labels'
@@ -283,14 +284,12 @@ export default function LineCard({ line, operator, onIsolateLine, nextDayLine, c
   )
 }
 
-const formatMinute = (minute: number) => parseMinute(minute).toLocaleTimeString('id-ID', { timeStyle: 'short' })
-
 const destinationKey = (destination: { boundFor: string, via: string | null }) =>
   `${destination.boundFor}${destination.via ? `:${destination.via}` : ''}`
 
 /** When it starts again, else when it ended. */
 function endedNote(restart: CompactSchedule | undefined, last: CompactSchedule) {
-  return restart ? `mulai lagi ${formatMinute(restart[1])}` : `terakhir ${formatMinute(last[1])}`
+  return restart ? `mulai lagi ${formatHourMinute(restart[1])}` : `terakhir ${formatHourMinute(last[1])}`
 }
 
 function DirectionHeader({ label, platformCode, lineColor }: { label?: string[], platformCode?: string | null, lineColor: string }) {
@@ -333,7 +332,8 @@ function CompactDepartureRow({ departure, direction, large, lineColor, now }: {
 }) {
   const time = parseMinute(departure.schedule[1])
   const relativeLabel = getRelativeDepartureLabel(now, time)
-  const label = relativeLabel ?? time.toLocaleTimeString('id-ID', { timeStyle: 'short' })
+  const clock = formatHourMinute(departure.schedule[1])
+  const label = relativeLabel ?? clock
   const imminent = isImminentDeparture(now, time)
   /** Leave out what the direction already says. */
   const said = (stop: string) => direction?.includes(stop) ?? false
@@ -342,7 +342,7 @@ function CompactDepartureRow({ departure, direction, large, lineColor, now }: {
   const terminus = !large || said(departure.boundFor)
     ? via
     : `(${[shortStationName(departure.boundFor), via].filter(Boolean).join(' ')})`
-  const spoken = `Arah ${departure.boundFor}${departure.via ? ` via ${departure.via}` : ''}, tiba pukul ${time.toLocaleTimeString('id-ID', { timeStyle: 'short' })}`
+  const spoken = `Arah ${departure.boundFor}${departure.via ? ` via ${departure.via}` : ''}, tiba pukul ${clock}`
 
   // One sentence for screen readers; the rest is aria-hidden.
   return (
@@ -404,9 +404,9 @@ function DepartureRow({ destination, lineColor, now, showFollowing = false }: {
 }) {
   const departure = parseMinute(destination.schedules[0][1])
   const relativeLabel = getRelativeDepartureLabel(now, departure)
-  const absoluteTime = departure.toLocaleTimeString('id-ID', { timeStyle: 'short' })
+  const absoluteTime = formatHourMinute(destination.schedules[0][1])
   const imminent = isImminentDeparture(now, departure)
-  const following = showFollowing ? destination.schedules.slice(1, 3).map(sched => formatMinute(sched[1])).join(', ') : ''
+  const following = showFollowing ? destination.schedules.slice(1, 3).map(sched => formatHourMinute(sched[1])).join(', ') : ''
 
   return (
     <li

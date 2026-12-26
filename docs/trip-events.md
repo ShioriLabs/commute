@@ -255,6 +255,12 @@ Same semantics and ordering rules as v1 (first `upcoming` is the planned one;
 shortest change into this BOARD: a change with no WALK has it nowhere else, and a
 client needs it to tell which later trains still connect.
 
+With `?arriveBy=` (see `arrive-by.md`) the answer echoes `arriveBy`, and the lists
+hold trains that make the deadline: the first ride's `upcoming` ends with the
+planned train, `more` is earlier boardings, nearest first. Start from the first
+BOARD's `tripId`, not from `upcoming[0]`. A journey no train of which makes it has
+`late: true`.
+
 ### Place-equivalent endpoints
 
 When the journey starts or ends at a station that is the same place as the one

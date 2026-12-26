@@ -68,6 +68,8 @@ export function isClosed<T>(result: JourneyOutcome<T>): result is ClosedOutcome 
 
 export interface JourneyEndpointOptions<T> {
   keyPrefix: 'fares' | 'trips' | 'otw'
+  /** The moment to search and price at. Defaults to `at`. */
+  contextOf?: (c: Context<{ Bindings: Bindings }>) => FareContext
   /** See journeyCacheKey's `scope`. */
   scope?: (c: Context<{ Bindings: Bindings }>) => string | undefined
   /**
@@ -85,7 +87,7 @@ export async function handleJourneyRequest<T>(
   c: Context<{ Bindings: Bindings }>,
   getRouter: (db: D1Database) => Promise<Tsundere>,
   parseContext: (paymentMethodRaw?: string, atRaw?: string) => FareContext,
-  { keyPrefix, scope, retime, render = stripWalkHops, build }: JourneyEndpointOptions<T>
+  { keyPrefix, contextOf, scope, retime, render = stripWalkHops, build }: JourneyEndpointOptions<T>
 ) {
   const fromId = c.req.param('from')!
   const toId = c.req.param('to')!
@@ -93,7 +95,7 @@ export async function handleJourneyRequest<T>(
     return c.json(NotFound('SAME_STATION', 'Origin and destination are the same station.'), 404)
   }
 
-  const context = parseContext(c.req.query('paymentMethod'), c.req.query('at'))
+  const context = contextOf?.(c) ?? parseContext(c.req.query('paymentMethod'), c.req.query('at'))
 
   // Phase timings, sent as Server-Timing.
   const timing = new ServerTiming()

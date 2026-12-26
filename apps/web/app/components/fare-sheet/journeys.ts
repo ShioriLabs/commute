@@ -1,4 +1,4 @@
-import type { FareJourneyDeparture, FareJourneyLabel, Line, OtwJourney } from '@commute/schemas'
+import type { FareJourneyDeparture, FareJourneyLabel, Line, OtwJourney, OtwResult } from '@commute/schemas'
 import { formatEstimate } from 'utils/format'
 import { boardsAtOf } from 'utils/journey-key'
 import type { WalkStep } from './steps'
@@ -15,6 +15,23 @@ export function liveDeparturesOf(journey: OtwJourney, now: number): FareJourneyD
   }
   return [own, ...(journey.departures?.more ?? [])]
     .filter(departure => Date.parse(departure.departureAt) >= now)
+}
+
+/** How long after its time a train counts as gone. Matches leg-departures.ts. */
+const GONE_AFTER_MS = 60_000
+
+export const hasLeft = (departureAt: string, now: number): boolean => Date.parse(departureAt) < now - GONE_AFTER_MS
+
+/** What to say above an arrive-by answer: the last train that makes it left, or none ever does. */
+export function arriveByNoticeOf(result: OtwResult, now: number): { kind: 'MISSED', departureAt: string } | { kind: 'LATE', arriveBy: string } | null {
+  if (!result.arriveBy) return null
+  const timed = result.journeys.filter(journey => boardsAtOf(journey) !== null)
+  const onTime = timed.filter(journey => !journey.late).map(journey => boardsAtOf(journey)!)
+  if (onTime.length > 0) {
+    const latest = onTime.reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a))
+    return hasLeft(latest, now) ? { kind: 'MISSED', departureAt: latest } : null
+  }
+  return timed.length > 0 ? { kind: 'LATE', arriveBy: result.arriveBy } : null
 }
 
 /** Estimated length of a TJ journey, or null. Counts from the first boarding. */

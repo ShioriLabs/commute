@@ -274,10 +274,15 @@ export const FareJourneySchema = v.pipe(
       v.description('Jam berangkat pertama di hari layanan berikutnya, kalau layanan hari ini sudah selesai'),
       v.metadata({ examples: ['2026-09-08T04:05:00+07:00'] })
     ),
-    // Later departures on the same route, without dominated ones.
+    // Later departures on the same route, without dominated ones. Earlier ones with `arriveBy`.
     moreDepartures: v.pipe(
       v.optional(v.array(JourneyDepartureSchema)),
-      v.description('Keberangkatan lain di rute ini dalam satu jam ke depan, urut dari yang paling cepat')
+      v.description('Keberangkatan lain di rute ini dalam satu jam ke depan, urut dari yang paling cepat. Dengan `arriveBy`, isinya keberangkatan yang lebih awal, urut dari yang paling dekat')
+    ),
+    // Only with `arriveBy`, on a timed route no train of which makes it.
+    late: v.pipe(
+      v.optional(v.literal(true)),
+      v.description('Tidak ada kereta di rute ini yang sampai sebelum `arriveBy`. Jamnya dari kereta pertama hari itu')
     ),
     // Estimate from observed TransJakarta run times. Never render as a clock time.
     estimate: v.pipe(
@@ -324,6 +329,13 @@ export const FareResultSchema = v.pipe(
   v.metadata({ ref: 'FareResult' })
 )
 
+/** The deadline asked for. Present only on an arrive-by answer. */
+export const ArriveBySchema = v.pipe(
+  v.optional(v.string()),
+  v.description('Batas jam sampai yang diminta. Cuma ada kalau `arriveBy` dikirim'),
+  v.metadata({ examples: ['2026-12-28T08:30:00+07:00'] })
+)
+
 /** Response of `/_internal/trips/:from/:to`. Not in the public OpenAPI spec. */
 export const TripResultSchema = v.pipe(
   v.object({
@@ -331,8 +343,9 @@ export const TripResultSchema = v.pipe(
     to: FareStationSchema,
     journeys: v.pipe(
       v.array(FareJourneySchema),
-      v.description('Pilihan rute, urut dari yang paling cepat sampai. Perkiraan TransJakarta baru naik ke depan kalau lebih cepat minimal 3 menit. Rute tanpa jadwal atau perkiraan ada di belakang')
-    )
+      v.description('Pilihan rute, urut dari yang paling cepat sampai. Perkiraan TransJakarta baru naik ke depan kalau lebih cepat minimal 3 menit. Rute tanpa jadwal atau perkiraan ada di belakang. Dengan `arriveBy`, urut dari yang paling akhir berangkat, dan rute dengan TransJakarta ada di belakang')
+    ),
+    arriveBy: ArriveBySchema
   }),
   v.title('TripResult'),
   v.description('Beberapa pilihan rute antara dua stasiun'),

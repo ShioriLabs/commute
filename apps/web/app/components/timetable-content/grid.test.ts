@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CompactLineGroupedTimetable } from '@commute/schemas'
-import { buildGroups, destinationMarks, formatHourMinute, hourBlocks, serviceDayMidnight, type DepartureRow } from './grid'
+import { buildGroups, destinationMarks, hourBlocks, serviceDayMidnight, type DepartureRow } from './grid'
 
 const row = (boundFor: string, minute: number): DepartureRow => ({ key: `${boundFor}:${minute}`, tripNumber: null, boundFor, via: null, minute, sortKey: minute })
 
@@ -72,13 +72,6 @@ describe('serviceDayMidnight', () => {
   it('counts the small hours as the previous day', () => {
     expect(serviceDayMidnight(new Date('2026-12-08T01:30:00'))).toEqual(new Date('2026-12-07T00:00:00'))
     expect(serviceDayMidnight(new Date('2026-12-08T04:00:00'))).toEqual(new Date('2026-12-08T00:00:00'))
-  })
-})
-
-describe('formatHourMinute', () => {
-  it('wraps minutes past midnight', () => {
-    expect(formatHourMinute(24 * 60 + 5)).toBe('00.05')
-    expect(formatHourMinute(19 * 60 + 6)).toBe('19.06')
   })
 })
 

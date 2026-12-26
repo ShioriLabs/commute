@@ -1,15 +1,12 @@
 import type { CompactLineGroupedTimetable } from '@commute/schemas'
 import { useMemo } from 'react'
 import { getForegroundColor, getTintFromColor } from 'utils/colors'
+import { formatHourMinute } from 'utils/format'
 import { shortStationName } from 'utils/labels'
-import { parseMinute } from 'utils/schedules'
 import { lastDepartures, servicePosition, serviceStartMinute } from 'utils/service-day'
 import LineRoundel from '~/components/line-roundel'
 import Masonry from '~/components/masonry'
 import { codeOfLineKey, operatorOfLineKey, useLines } from '~/hooks/use-lines'
-
-const formatMinute = (minute: number) =>
-  parseMinute(minute).toLocaleTimeString('id-ID', { timeStyle: 'short' })
 
 // The last departures to each destination. Per destination, since a short-turn ends early. Lines
 // that never stop are left out.
@@ -65,14 +62,14 @@ export default function LastDepartures({ timetable, split }: { timetable: Compac
                   </span>
                 </span>
                 {destination.times.slice(0, -1).map(minute => (
-                  <span key={minute} className="text-xs text-slate-600 tabular-nums">{formatMinute(minute)}</span>
+                  <span key={minute} className="text-xs text-slate-600 tabular-nums">{formatHourMinute(minute)}</span>
                 ))}
                 <span
                   className="rounded-md px-1.5 py-0.5 text-sm font-bold tabular-nums"
                   style={{ backgroundColor: lineColor, color: chipInk }}
-                  aria-label={`Terakhir ${formatMinute(last)}`}
+                  aria-label={`Terakhir ${formatHourMinute(last)}`}
                 >
-                  {formatMinute(last)}
+                  {formatHourMinute(last)}
                 </span>
               </li>
             )

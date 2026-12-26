@@ -5,6 +5,7 @@ import useSWR from 'swr'
 import { fetcher } from 'utils/fetcher'
 import { useSearchables } from '~/hooks/use-searchables'
 import {
+  LEAVE_NOW,
   DEFAULT_FARE_CRITERIA,
   criteriaToPersist,
   readFareCriteria,
@@ -12,7 +13,7 @@ import {
   type FareCriteria
 } from 'utils/fare-criteria'
 import { FARE_SWR_CONFIG, tripApiUrl } from 'utils/fare-api'
-import { isStaleDeparture, msUntilDepartureStale } from 'utils/departure-time'
+import { isStaleDeparture, msUntilDepartureStale, stepOf } from 'utils/departure-time'
 import { recordRecentRoute } from 'utils/recents'
 import { resolveStationId, toPickableStations, type PickableStation } from './pickable-station'
 import { FARE_PAGE_TITLE } from '~/lib/page-titles'
@@ -152,20 +153,20 @@ export function useFareQuery({
 
   // Reset a chosen time once its slot has passed, on a timer and on return to the tab. Go through
   // setCriteria, so storage and the URL follow.
-  const fareTime = criteria.fareTime
+  const { fareTime, timeMode } = criteria
   useEffect(() => {
     if (fareTime === 'now') return
 
     const refresh = () => {
-      if (!isStaleDeparture(fareTime)) return false
-      setCriteria({ ...criteria, fareTime: 'now' })
+      if (!isStaleDeparture(fareTime, new Date(), stepOf(timeMode))) return false
+      setCriteria({ ...criteria, ...LEAVE_NOW })
       return true
     }
     // Already past on mount.
     if (refresh()) return
 
     // Tested in departure-time.ts.
-    const dueIn = msUntilDepartureStale(fareTime)
+    const dueIn = msUntilDepartureStale(fareTime, new Date(), stepOf(timeMode))
     if (dueIn === null) return
     const timer = window.setTimeout(refresh, dueIn)
 
@@ -178,7 +179,7 @@ export function useFareQuery({
       window.clearTimeout(timer)
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [fareTime, criteria, setCriteria])
+  }, [fareTime, timeMode, criteria, setCriteria])
 
   // Once only, or a pick is overwritten by the URL it just wrote.
   const deepLinkApplied = useRef(false)
