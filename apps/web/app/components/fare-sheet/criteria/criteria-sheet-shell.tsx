@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Dialog, DialogBackdrop, DialogPanel } from '@headlessui/react'
 import { XIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
+import { useDialogKey } from '~/hooks/dialog-key'
 import { useIsEmbed } from '~/hooks/use-is-embed'
 
 interface Props {
@@ -18,9 +19,10 @@ interface Props {
  */
 export default function CriteriaSheetShell({ open, title, onClose, children }: Props) {
   const isEmbed = useIsEmbed()
+  const dialogKey = useDialogKey(open, 600)
 
   return (
-    <Dialog open={open} onClose={onClose} className="relative z-modal">
+    <Dialog key={dialogKey} open={open} onClose={onClose} className="relative z-modal">
       <DialogBackdrop transition className="fixed inset-0 bg-slate-950/25 duration-300 ease-out data-closed:opacity-0" />
       <div className="fixed inset-0 flex w-screen items-end">
         <DialogPanel

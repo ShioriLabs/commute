@@ -8,6 +8,7 @@ import type { Searchable } from '@commute/schemas'
 import { splitSponsor } from 'utils/labels'
 import { readRecentRoutes, readRecents, recordRecent } from 'utils/recents'
 import { readSavedStations } from 'utils/saved-stations'
+import { useDialogKey } from '~/hooks/dialog-key'
 import { useSearchables } from '~/hooks/use-searchables'
 import { placeOf, requestPlace } from '~/lib/open-place'
 import { sortMixedLinesForDisplay } from '~/utils/lines'
@@ -30,13 +31,7 @@ export default function SearchConsole() {
   const [{ open, openings }, setState] = useState({ open: false, openings: 0 })
   const close = () => setState(state => ({ ...state, open: false }))
 
-  // Closed while sliding in, Headless UI can miss the end and block the page, off screen. A new key unmounts it.
-  const [closings, setClosings] = useState(0)
-  useEffect(() => {
-    if (open) return
-    const timer = setTimeout(() => setClosings(count => count + 1), CLOSED_AFTER_MS)
-    return () => clearTimeout(timer)
-  }, [open])
+  const dialogKey = useDialogKey(open, CLOSED_AFTER_MS)
 
   useHotkey('Mod+K', () => {
     // Never stack on another dialog. This one can still be closing.
@@ -46,7 +41,7 @@ export default function SearchConsole() {
   })
 
   return (
-    <Dialog key={closings} open={open} onClose={close} aria-label="Commute Console" data-search-console className="relative z-modal">
+    <Dialog key={dialogKey} open={open} onClose={close} aria-label="Commute Console" data-search-console className="relative z-modal">
       {/* Takes clicks outside. Clear, so the page stays in view. */}
       <DialogBackdrop onClick={close} className="fixed inset-0" />
       <DialogPanel

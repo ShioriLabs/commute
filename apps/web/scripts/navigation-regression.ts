@@ -210,15 +210,6 @@ async function desktopConsole(page: Page, check: Check) {
   check('console: reopened while closing, it starts empty', await consoleInput(page).inputValue() === '' && await consoleInput(page).evaluate(el => el === document.activeElement))
   await page.mouse.click(640, 700)
   check('console: a click outside closes it', await closed())
-  // Closed while still sliding in, it used to stay and block the page.
-  let stuck = 0
-  for (let i = 0; i < 12; i++) {
-    await openConsole(page)
-    await page.waitForTimeout(i * 15)
-    await page.keyboard.press('Escape')
-    if (!await closed()) stuck++
-  }
-  check('console: closed while opening, it goes away', stuck === 0, `${stuck} of 12 stuck`)
   check('console: leaves the feed alone', path(page) === '/' && await scrollY() === before && await page.locator('main[data-nav-probe]').count() === 1)
 
   await card(page, 'Mau ke mana?').click()
@@ -263,6 +254,63 @@ async function desktopConsole(page: Page, check: Check) {
   await page.keyboard.press('Enter')
   await settle(page)
   check('console on the map: draws a route there', new URL(page.url()).pathname + new URL(page.url()).search === '/map?from=KCI-SUD&to=MRTJ-BLM', page.url())
+}
+
+/**
+ * Dialogs closed while sliding in. Headless UI misses the end when React commits a few frames late,
+ * so make it late. See hooks/dialog-key.ts.
+ */
+async function closedMidOpening(page: Page, check: Check) {
+  await page.addInitScript(`{
+    window.__late = 0
+    const post = MessagePort.prototype.postMessage
+    MessagePort.prototype.postMessage = function (...args) {
+      if (window.__late) setTimeout(() => post.apply(this, args), window.__late)
+      else post.apply(this, args)
+    }
+  }`)
+  // Not getByRole, which skips the page behind a stuck one.
+  const dialogs = page.locator('[role="dialog"]')
+  /** `open` runs in the page, for exact timing. */
+  const stuck = async (open: string) => {
+    const before = await dialogs.count()
+    let count = 0
+    for (const [wait, late] of [[25, 40], [50, 70], [100, 40], [125, 70], [175, 40], [200, 70]]) {
+      await page.evaluate(`(async () => {
+        const sleep = ms => new Promise(done => setTimeout(done, ms))
+        const press = (target, init) => target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }))
+        ;${open}
+        while (document.querySelectorAll('[role="dialog"]').length <= ${before}) await new Promise(requestAnimationFrame)
+        await sleep(${wait})
+        press(document.activeElement, { key: 'Escape', code: 'Escape' })
+        window.__late = ${late}
+        await sleep(500)
+        window.__late = 0
+      })()`)
+      await page.waitForTimeout(900)
+      if (await dialogs.count() > before) {
+        count++
+        await page.keyboard.press('Escape')
+        await settle(page)
+      }
+    }
+    return count
+  }
+  await page.goto(`${BASE}/fare`)
+  await page.waitForTimeout(2000)
+  for (const [name, button] of [
+    ['station picker', `[...document.querySelectorAll('button')].find(el => el.textContent.startsWith('Dari'))`],
+    ['route options', `document.querySelector('button[aria-haspopup="dialog"][aria-label^="Pengaturan tarif"]')`],
+    ['departure time', `document.querySelector('button[aria-haspopup="dialog"]:not([aria-label^="Pengaturan tarif"])')`]
+  ]) {
+    const count = await stuck(`${button}.click()`)
+    check(`${name}: closed while opening, it goes away`, count === 0, `${count} of 6 stuck`)
+  }
+  await page.setViewportSize(DESKTOP.viewport)
+  await page.goto(BASE)
+  await page.waitForTimeout(2500)
+  const count = await stuck(`press(document.body, { key: 'k', code: 'KeyK', ctrlKey: true })`)
+  check('console: closed while opening, it goes away', count === 0, `${count} of 6 stuck`)
 }
 
 /** M: opens the map and closes it, back where it was. Never while typing or when off. */
@@ -348,6 +396,7 @@ async function main() {
     scenario(browser, 'desktop pane', DESKTOP, desktopPane),
     scenario(browser, 'desktop console', DESKTOP, desktopConsole),
     scenario(browser, 'map hotkey', DESKTOP, mapHotkey),
+    scenario(browser, 'closed mid-opening', PHONE, closedMidOpening),
     scenario(browser, 'phone direct', PHONE, direct),
     scenario(browser, 'desktop direct', DESKTOP, direct)
   ])
