@@ -13,10 +13,10 @@ import { estimateTjLeg, type RuntimeStatistic, type TjEstimateInputs } from 'uti
 import { carPositionAt, isUsefulMask } from 'utils/car-position'
 
 /** The day mask for the rider's day. */
-const dayMaskFor = (at: Date): number => isCutiBersama(at) ? DAY_MASK_CUTI_BERSAMA : DAY_MASK[serviceDay(at)]
+export const dayMaskFor = (at: Date): number => isCutiBersama(at) ? DAY_MASK_CUTI_BERSAMA : DAY_MASK[serviceDay(at)]
 
 /** The engine uses bare codes, SEPARATELY_GATED_LINES `operator:code`. */
-const GATED_LINE_CODES: ReadonlySet<string> = new Set([...SEPARATELY_GATED_LINES].map(key => key.split(':')[1]!))
+export const GATED_LINE_CODES: ReadonlySet<string> = new Set([...SEPARATELY_GATED_LINES].map(key => key.split(':')[1]!))
 
 /** PLATFORM_CODES by full station ids. */
 const PLATFORMS: ReadonlyMap<string, string> = new Map(Object.entries(PLATFORM_CODES).map(([key, platform]) => {
@@ -28,7 +28,7 @@ const PLATFORMS: ReadonlyMap<string, string> = new Map(Object.entries(PLATFORM_C
 
 // Rebuild engine legs from the response, so the cache holds nothing request-specific.
 /** Engine legs, and where each wire leg landed. */
-interface EngineRoute {
+export interface EngineRoute {
   legs: RouteLeg[]
   /** The engine leg each wire leg became; its first hop for a merged walk. */
   engineIndexOf: number[]
@@ -60,7 +60,7 @@ export function toRouteLegs(legs: readonly FareResultLeg[]): EngineRoute {
 }
 
 /** How far ahead to list a route's other boardings, and how many. */
-const MORE_WINDOW_S = 3600
+export const MORE_WINDOW_S = 3600
 const MAX_MORE_DEPARTURES = 8
 
 /** Trains per timed leg, the caught one included. */
@@ -69,15 +69,42 @@ const DEPARTURES_PER_LEG = 4
 /** How far back to list trains already due; they often run late. */
 const EARLIER_WITHIN_S = 5 * 60
 
+/** When a journey boards and arrives, without building the answer. */
+export function clockOnce(
+  route: EngineRoute,
+  router: Tsundere,
+  context: FareContext,
+  afterS: number,
+  walking?: WalkingPreference
+): { departureS: number, arrivalS: number | null } | null {
+  const timings = router.timeJourney(route.legs, {
+    departureS: afterS,
+    dayMask: dayMaskFor(context.departureAt),
+    gatedLines: GATED_LINE_CODES,
+    platforms: PLATFORMS,
+    ...(walking === undefined ? {} : { walking })
+  })
+  const first = timings.find(t => t)
+  return first ? { departureS: first.departureS, arrivalS: router.journeyArrival(route.legs, timings) } : null
+}
+
+/** A journey timed for one boarding. */
+export interface TimedJourney {
+  journey: FareJourney
+  departureS: number
+  arrivalS: number | null
+  tripId: string
+}
+
 /** Time a journey for one boarding. Null when nothing runs. */
-function timeOnce(
+export function timeOnce(
   journey: FareJourney,
   route: EngineRoute,
   router: Tsundere,
   context: FareContext,
   afterS: number,
   walking?: WalkingPreference
-): { journey: FareJourney, departureS: number, arrivalS: number | null, tripId: string } | null {
+): TimedJourney | null {
   const timings = router.timeJourney(route.legs, {
     departureS: afterS,
     dayMask: dayMaskFor(context.departureAt),
@@ -144,7 +171,7 @@ function boardingsOf(
   walking?: WalkingPreference
 ): FareJourney {
   const route = toRouteLegs(journey.legs)
-  const boardings: NonNullable<ReturnType<typeof timeOnce>>[] = []
+  const boardings: TimedJourney[] = []
   const seenTrips = new Set<string>()
   const atS = secondsSinceLocalMidnight(context.departureAt)
   let afterS = atS
@@ -187,13 +214,13 @@ function boardingsOf(
  * Same-line changes as extra cards, when they gain SPLIT_MIN_GAIN_S or replace an untimed rail
  * card. Skips journeys with TJ. See docs/same-line-changes.md.
  */
-const SPLIT_MIN_GAIN_S = 5 * 60
-const LOOP_WINDOW_S = 20 * 60
+export const SPLIT_MIN_GAIN_S = 5 * 60
+export const LOOP_WINDOW_S = 20 * 60
 
-const hasTjRide = (journey: FareJourney) => journey.legs.some(l => l.type === 'RIDE' && l.operator === 'TJ')
+export const hasTjRide = (journey: FareJourney) => journey.legs.some(l => l.type === 'RIDE' && l.operator === 'TJ')
 
 /** Two boardings of one route share this. */
-const routeKeyOf = (j: FareJourney) => j.legs
+export const routeKeyOf = (j: FareJourney) => j.legs
   .map(l => (l.type === 'RIDE' ? `${l.operator}:${l.from.id}>${l.to.id}` : `~${l.to.id}`))
   .join('|')
 
@@ -252,15 +279,15 @@ function splitWireLegs(legs: readonly FareResultLeg[], legIndex: number, changeI
   return [...legs.slice(0, legIndex), first, second, ...legs.slice(legIndex + 1)]
 }
 
-/** The fastest same-line change on a card, or null. */
-function splitCard(
+/** The card with its fastest same-line change from `atS`, untimed, or null. */
+export function splitRoute(
   journey: FareJourney,
   router: Tsundere,
   context: FareContext,
+  atS: number,
   walking?: WalkingPreference
 ): FareJourney | null {
   const route = toRouteLegs(journey.legs)
-  const atS = secondsSinceLocalMidnight(context.departureAt)
   const options = {
     departureS: atS,
     dayMask: dayMaskFor(context.departureAt),
@@ -281,7 +308,20 @@ function splitCard(
   const legs = splitWireLegs(journey.legs, legIndex, changeIndex, hint)
   const card: FareJourney = { ...journey, legs, boardings: journey.boardings + 1, labels: [] }
   delete card.moreDepartures
-  const timed = timeOnce(card, toRouteLegs(legs), router, context, atS, walking)
+  return card
+}
+
+/** The fastest same-line change on a card, timed, or null. */
+function splitCard(
+  journey: FareJourney,
+  router: Tsundere,
+  context: FareContext,
+  walking?: WalkingPreference
+): FareJourney | null {
+  const atS = secondsSinceLocalMidnight(context.departureAt)
+  const card = splitRoute(journey, router, context, atS, walking)
+  if (!card) return null
+  const timed = timeOnce(card, toRouteLegs(card.legs), router, context, atS, walking)
   return timed?.journey.arrivalAt === undefined ? null : timed.journey
 }
 
@@ -348,8 +388,8 @@ export function withRideSplits(
 }
 
 /** A boarding for `moreDepartures`. */
-function departureOf(
-  { journey, departureS }: NonNullable<ReturnType<typeof timeOnce>>,
+export function departureOf(
+  { journey, departureS }: TimedJourney,
   context: FareContext
 ): FareJourneyDeparture {
   return {
@@ -359,7 +399,7 @@ function departureOf(
 }
 
 /** 03:00, as the web's boards use. */
-const SERVICE_DAY_START_S = 3 * 3600
+export const SERVICE_DAY_START_S = 3 * 3600
 
 /** The start of the next service day. Carry the date, so the day mask is right. */
 function nextServiceDay(context: FareContext): FareContext {
@@ -397,7 +437,7 @@ function estimatedArrivalS(
 }
 
 /** Attach `estimate`, and the arrival to sort by. */
-function withEstimate(
+export function withEstimate(
   journey: FareJourney,
   router: Tsundere,
   context: FareContext,
@@ -440,7 +480,7 @@ export function withCarPositions(journey: FareJourney): FareJourney {
 
 // Time every journey in an answer.
 /** Same route on the same vehicles is one choice. Keep the first. */
-function dropRepeatedRows(journeys: FareJourney[]): FareJourney[] {
+export function dropRepeatedRows(journeys: FareJourney[]): FareJourney[] {
   const seen = new Set<string>()
   return journeys.filter((j) => {
     const boards = j.legs.map(l => (l.type === 'RIDE' ? l.departureAt ?? '' : '')).join(',')
@@ -483,7 +523,7 @@ export function retimeTrips(
  * Recompute badges per route, not per row; a tie wins nothing. SHORTEST_WAIT can't be recomputed,
  * so drop it.
  */
-function relabel(journeys: FareJourney[]): FareJourney[] {
+export function relabel(journeys: FareJourney[]): FareJourney[] {
   const stripped = journeys.map(j => ({ ...j, labels: [] as FareJourney['labels'] }))
   if (stripped.length < 2) return stripped
 

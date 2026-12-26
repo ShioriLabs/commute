@@ -2,10 +2,12 @@ import { plan, type Journey, type PlanOptions } from './planner/plan'
 import type { ServiceWindow } from './planner/service-hours'
 import { buildTripIndex, type TripContinuation, type TripIndex, type TripPattern } from './planner/trips'
 import {
+  departuresBetween,
   estimateJourney,
   journeyArrivalS,
   resolveDepartures,
   type JourneyEstimate,
+  type LegDeparture,
   type LegTiming,
   type ResolveDeparturesOptions
 } from './planner/departures'
@@ -95,6 +97,14 @@ export class Tsundere {
     if (!this.#trips) return legs.map(() => null)
     // Ignore an estimate hook here; these times are facts.
     return resolveDepartures(legs, this.#trips, { ...options, estimateUntimed: undefined })
+  }
+
+  /** Every train that serves a ride leg in `[fromS, beforeS)`, soonest first. Empty without a timetable. */
+  departuresBetween(
+    leg: Extract<RouteLeg, { type: 'RIDE' }>,
+    options: { fromS: number, beforeS: number } & Pick<ResolveDeparturesOptions, 'dayMask' | 'gatedLines'>
+  ): LegDeparture[] {
+    return this.#trips ? departuresBetween(leg, this.#trips, options) : []
   }
 
   /**

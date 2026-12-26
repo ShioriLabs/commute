@@ -1,4 +1,4 @@
-import { Hono, type Context } from 'hono'
+import { Hono, type Context, type MiddlewareHandler } from 'hono'
 import type { FareContext } from '@commute/constants'
 import { Bindings } from 'app'
 import { HubRepository } from 'db/repositories/hubs'
@@ -8,6 +8,7 @@ import { weightsForWalking, type RankWeights, type Tsundere, type WalkingPrefere
 import { estimateInputs, getRouter, linesOf, nextServiceAt, parseFareContext, timeOptions } from 'routes/fares'
 import { wibIsoString } from 'utils/fare'
 import { assembleJourney, planJourney } from 'utils/fare-journey'
+import { arriveByContext, arriveByTrips, parseArriveBy } from 'utils/arrive-by'
 import { handleJourneyRequest, journeyCacheKey, type JourneyEndpointOptions } from 'utils/journey-endpoint'
 import { retimeTrips } from 'utils/journey-times'
 import { toOtwResult } from 'utils/otw-steps'
@@ -16,7 +17,7 @@ import { summarizeFares } from 'utils/fare-summary'
 import { ridesAirportPairsOnly, withAirportExclusion } from 'utils/airport'
 import { endpointsFor, getPlaceIndex, type PlaceIndex } from 'utils/places'
 import { mergeInterlinedLegs } from 'utils/interlining'
-import { Ok } from 'utils/response'
+import { BadRequest, Ok } from 'utils/response'
 import { readThrough } from 'utils/read-through'
 import { TRACK_SHAPES } from 'db/data/trackShapes.generated'
 import { buildSearchableIndex } from 'utils/searchables'
@@ -113,25 +114,42 @@ export function searchTrips(
 
 type JourneyContext = Context<{ Bindings: Bindings }>
 
+/** The moment to search at: `at`, now, or shortly before `arriveBy`. */
+function contextOf(c: JourneyContext): FareContext {
+  const deadline = parseArriveBy(c.req.query('arriveBy'))
+  const context = parseFareContext(c.req.query('paymentMethod'), c.req.query('at'))
+  return deadline ? arriveByContext(deadline, context.paymentMethod) : context
+}
+
+/** Reject a bad deadline. Never answer for now instead. */
+const checkArriveBy: MiddlewareHandler<{ Bindings: Bindings }> = async (c, next) => {
+  const raw = c.req.query('arriveBy')
+  if (raw !== undefined && (c.req.query('at') !== undefined || !parseArriveBy(raw))) {
+    return c.json(BadRequest('INVALID_ARRIVE_BY', 'Use one ISO 8601 time, without `at`, e.g. arriveBy=2026-12-28T08:30:00+07:00.'), 400)
+  }
+  return next()
+}
+
 /** Options shared by /trips and /otw. `notes` keeps what the steps need on cached legs. */
 const tripsOptions = (c: JourneyContext, { notes }: { notes: boolean }): Omit<JourneyEndpointOptions<TripResult>, 'keyPrefix'> => ({
-  // Both change the answer, so both join the key. Undefined for a default search.
+  contextOf,
   // Add clock times here, never in `build`: they must not be cached.
   retime: async (result, c) => {
-    const context = parseFareContext(c.req.query('paymentMethod'), c.req.query('at'))
-    return retimeTrips(
-      result,
-      await getRouter(c.env.DB),
-      context,
-      // The walking speed decides which connections the rider makes.
-      walkingPreference(c.req.query('walking')),
-      // Match the mode and waits the search used.
-      {
-        mode: observedRuntimesModeFor(c.req.raw),
-        ...estimateInputs(context, observedHeadwaysEnabledFor(c.req.raw))
-      }
-    )
+    const context = contextOf(c)
+    const deadline = parseArriveBy(c.req.query('arriveBy'))
+    const router = await getRouter(c.env.DB)
+    // The walking speed decides which connections the rider makes.
+    const walking = walkingPreference(c.req.query('walking'))
+    // Match the mode and waits the search used.
+    const estimates = {
+      mode: observedRuntimesModeFor(c.req.raw),
+      ...estimateInputs(context, observedHeadwaysEnabledFor(c.req.raw))
+    }
+    return deadline
+      ? arriveByTrips(result, router, context, deadline, walking, estimates)
+      : retimeTrips(result, router, context, walking, estimates)
   },
+  // These change the answer, so they join the key. Undefined for a default search.
   scope: (c) => {
     const walking = walkingPreference(c.req.query('walking'))
     const parts = [
@@ -178,14 +196,14 @@ const tripsOptions = (c: JourneyContext, { notes }: { notes: boolean }): Omit<Jo
   }
 })
 
-app.get('/trips/:from/:to', async c => handleJourneyRequest<TripResult>(c, getRouter, parseFareContext, {
+app.get('/trips/:from/:to', checkArriveBy, async c => handleJourneyRequest<TripResult>(c, getRouter, parseFareContext, {
   keyPrefix: 'trips',
   ...tripsOptions(c, { notes: false })
 }))
 
 // The same journeys as steps for OTW. `inside=1` changes only the first steps, so it isn't in the
 // key. See docs/trip-events.md.
-app.get('/otw/:from/:to', async c => handleJourneyRequest<TripResult>(c, getRouter, parseFareContext, {
+app.get('/otw/:from/:to', checkArriveBy, async c => handleJourneyRequest<TripResult>(c, getRouter, parseFareContext, {
   keyPrefix: 'otw',
   ...tripsOptions(c, { notes: true }),
   render: (result, c) => toOtwResult(result, {

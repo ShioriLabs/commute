@@ -75,6 +75,35 @@ describe('/_internal/otw', () => {
   })
 })
 
+describe('arriveBy', () => {
+  const by = encodeURIComponent('2026-12-28T08:30:00+07:00')
+
+  it.each(['/_internal/otw', '/_internal/trips'])('rejects a deadline %s can\'t read, or one sent with `at`', async (route) => {
+    for (const query of ['arriveBy=besok', 'arriveBy=', `arriveBy=${by}&at=${by}`]) {
+      const res = await request(`${route}/KCI-BKS/MRTJ-LBB?${query}`, {})
+      expect(res.status, query).toBe(400)
+      expect(await res.json()).toMatchObject({ error: { code: 'INVALID_ARRIVE_BY' } })
+    }
+  })
+
+  it('shares the cached search of an hour before', async () => {
+    const keys: string[] = []
+    const env = {
+      API_VERSION: 'v1',
+      KV: {
+        get: async (key: string) => {
+          if (key.startsWith('otw:')) keys.push(key)
+          return { outcome: 'CLOSED', nextServiceAt: '2026-12-28T05:00:00+07:00' }
+        }
+      }
+    } as unknown as Partial<Bindings>
+    await request(`/_internal/otw/KCI-BKS/MRTJ-LBB?arriveBy=${by}`, env)
+    await request(`/_internal/otw/KCI-BKS/MRTJ-LBB?at=${encodeURIComponent('2026-12-28T07:30:00+07:00')}`, env)
+    expect(keys).toHaveLength(2)
+    expect(keys[0]).toBe(keys[1])
+  })
+})
+
 // Only `/searchables` is shared at the edge. See middleware/cache-policy.test.ts.
 describe('/_internal cache headers', () => {
   it('carries the fare TTL and an ETag on a 200', async () => {
