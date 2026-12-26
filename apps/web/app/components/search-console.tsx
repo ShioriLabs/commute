@@ -17,17 +17,27 @@ import LineRoundel from './line-roundel'
 import { LINE_COLOR_FALLBACK } from './transit-geometry'
 
 const ROUNDELS_SHOWN = 4
+/** Twice the slide. */
+const CLOSED_AFTER_MS = 400
 /** Right-aligned, so roundels sit next to the names. Fits four and a count. */
 const ROUNDEL_COLUMN = 'w-36 shrink-0 flex items-center justify-end gap-1'
 
 /**
  * Ctrl+K, or ⌘K on a Mac: a console that drops over any page, like Quake's, drawn as a station sign.
- * Loaded on its own, on desktop only, to keep the library out of the first load.
  */
 export default function SearchConsole() {
   // `openings` keys the body. Reopened while still leaving, it would keep the old text.
   const [{ open, openings }, setState] = useState({ open: false, openings: 0 })
   const close = () => setState(state => ({ ...state, open: false }))
+
+  // Closed while sliding in, Headless UI can miss the end and block the page, off screen. A new key unmounts it.
+  const [closings, setClosings] = useState(0)
+  useEffect(() => {
+    if (open) return
+    const timer = setTimeout(() => setClosings(count => count + 1), CLOSED_AFTER_MS)
+    return () => clearTimeout(timer)
+  }, [open])
+
   useHotkey('Mod+K', () => {
     // Never stack on another dialog. This one can still be closing.
     if (document.querySelector('[role="dialog"][data-headlessui-state~="open"]:not([data-search-console])')) return
@@ -36,7 +46,7 @@ export default function SearchConsole() {
   })
 
   return (
-    <Dialog open={open} onClose={close} aria-label="Konsol pencarian" data-search-console className="relative z-modal">
+    <Dialog key={closings} open={open} onClose={close} aria-label="Commute Console" data-search-console className="relative z-modal">
       {/* Takes clicks outside. Clear, so the page stays in view. */}
       <DialogBackdrop onClick={close} className="fixed inset-0" />
       <DialogPanel

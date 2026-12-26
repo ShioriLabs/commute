@@ -8,10 +8,10 @@ import { IS_LITE } from '~/lib/build-mode'
 import { idbCacheProvider } from '~/lib/idb-cache-provider'
 
 // Optional, so a failed load renders nothing.
-const SearchConsole = lazy<ComponentType>(() => import('~/components/search-console').catch(() => ({ default: () => null })))
+const DesktopHotkeys = lazy<ComponentType>(() => import('~/components/desktop-hotkeys').catch(() => ({ default: () => null })))
 
-/** Ctrl+K. Desktop only, once the page has settled. Not in lite or FDTJ's iframe. */
-function DesktopConsole() {
+/** Ctrl+K and M. Desktop only, once the page has settled. Not in lite or FDTJ's iframe. */
+function Hotkeys() {
   const isEmbed = useIsEmbed()
   const isDesktop = useIsDesktop() && !IS_LITE && !isEmbed
   const [settled, setSettled] = useState(false)
@@ -20,7 +20,7 @@ function DesktopConsole() {
     const timer = setTimeout(() => setSettled(true), 1000)
     return () => clearTimeout(timer)
   }, [isDesktop])
-  return isDesktop && settled ? <Suspense fallback={null}><SearchConsole /></Suspense> : null
+  return isDesktop && settled ? <Suspense fallback={null}><DesktopHotkeys /></Suspense> : null
 }
 
 export default function DefaultLayout() {
@@ -38,7 +38,7 @@ export default function DefaultLayout() {
       {/* Must be in this layout, to survive the navigation from / to /map. */}
       <MapMorphProvider>
         <Outlet />
-        <DesktopConsole />
+        <Hotkeys />
       </MapMorphProvider>
     </SWRConfig>
   )

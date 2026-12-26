@@ -24,6 +24,7 @@ const LOADERS: Record<string, () => Promise<unknown>> = {
   '/search': () => import('~/routes/search'),
   '/settings/saved-stations': () => import('~/routes/settings/saved-stations'),
   '/settings/appearance': () => import('~/routes/settings/appearance'),
+  '/settings/shortcuts': () => import('~/routes/settings/shortcuts'),
   '/settings/manage-data': () => import('~/routes/settings/manage-data'),
   '/settings/installation': () => import('~/routes/settings/installation'),
   '/settings/android-prereg': () => import('~/routes/settings/android-prereg'),
@@ -57,6 +58,7 @@ export function paneHandles(path: string): boolean {
 const LIST_ORDER = [
   '/settings/saved-stations',
   '/settings/appearance',
+  '/settings/shortcuts',
   '/settings/manage-data',
   '/settings/installation',
   '/settings/support',

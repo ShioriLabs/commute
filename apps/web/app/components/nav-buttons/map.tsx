@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { useEffect, useRef, type MouseEvent } from 'react'
 import clsx from 'clsx'
 import { MapCardThumbnail, useMapMorph } from '~/components/map-morph'
+import { MapHotkeyHint } from '~/components/search-hotkey-hint'
 import { useIsDesktop } from '~/hooks/is-desktop'
 import { MAP_MANIFEST_URL, MAP_PREVIEW_URL } from '~/lib/map-assets'
 
@@ -57,9 +58,11 @@ export default function MapButton({ className }: Props) {
       onFocus={warmUp}
       onTouchStart={warmUp}
       onClick={handleClick}
+      data-map-card
       className={clsx('bg-paper p-4 rounded-xl shadow-2xs w-screen h-screen max-w-42 max-h-32 border-2 border-card-edge flex flex-col relative overflow-clip select-none text-left cursor-pointer scale-100 lg:hover:scale-105 transition-transform transform-gpu ease-in-out shrink-0', className)}
     >
       <MapCardThumbnail />
+      <MapHotkeyHint className="absolute top-4 right-4 z-[2] bg-slate-100 text-slate-700" />
       {/* Mutes the map. Part of the face, so the morph fades it. */}
       <div data-map-card-film className="absolute inset-0 bg-paper/85 backdrop-saturate-50 shadow-[inset_0_0_10px_6px_var(--color-paper)]" aria-hidden />
       <div className="absolute -bottom-5 -right-5 rounded-full bg-slate-100 p-4 z-[1]">

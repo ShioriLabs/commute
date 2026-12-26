@@ -210,6 +210,15 @@ async function desktopConsole(page: Page, check: Check) {
   check('console: reopened while closing, it starts empty', await consoleInput(page).inputValue() === '' && await consoleInput(page).evaluate(el => el === document.activeElement))
   await page.mouse.click(640, 700)
   check('console: a click outside closes it', await closed())
+  // Closed while still sliding in, it used to stay and block the page.
+  let stuck = 0
+  for (let i = 0; i < 12; i++) {
+    await openConsole(page)
+    await page.waitForTimeout(i * 15)
+    await page.keyboard.press('Escape')
+    if (!await closed()) stuck++
+  }
+  check('console: closed while opening, it goes away', stuck === 0, `${stuck} of 12 stuck`)
   check('console: leaves the feed alone', path(page) === '/' && await scrollY() === before && await page.locator('main[data-nav-probe]').count() === 1)
 
   await card(page, 'Mau ke mana?').click()
@@ -256,6 +265,59 @@ async function desktopConsole(page: Page, check: Check) {
   check('console on the map: draws a route there', new URL(page.url()).pathname + new URL(page.url()).search === '/map?from=KCI-SUD&to=MRTJ-BLM', page.url())
 }
 
+/** M: opens the map and closes it, back where it was. Never while typing or when off. */
+async function mapHotkey(page: Page, check: Check) {
+  await openHome(page)
+  await page.waitForTimeout(1500)
+  const press = async (to: string) => {
+    await page.keyboard.press('m')
+    await until(page, to)
+    await settle(page)
+    return path(page) === to
+  }
+  check('M: opens the map', await press('/map'), path(page))
+  await page.waitForTimeout(3000)
+  check('M: closes the map', await press('/'), path(page))
+
+  await openConsole(page)
+  await page.keyboard.type('m')
+  await settle(page)
+  check('M: types in the console', path(page) === '/' && await consoleInput(page).inputValue() === 'm', path(page))
+  await page.keyboard.press('Escape')
+  await settle(page)
+
+  await page.keyboard.down('m')
+  for (let i = 0; i < 20; i++) await page.keyboard.down('m')
+  await page.keyboard.up('m')
+  await until(page, '/map')
+  await page.waitForTimeout(3000)
+  check('M: held down, it opens once', path(page) === '/map', path(page))
+  check('M: closes it after that', await press('/'), path(page))
+
+  await openConsole(page)
+  await page.keyboard.type('lin bogor')
+  await page.keyboard.press('Enter')
+  await until(page, '/lines/KCI/B')
+  await settle(page)
+  check('M: opens the map from a pane', await press('/map'), path(page))
+  await page.waitForTimeout(3000)
+  check('M: goes back to the pane', await press('/lines/KCI/B'), path(page))
+
+  await page.goto(`${BASE}/map`)
+  await page.waitForTimeout(4000)
+  check('M: closes a map opened directly', await press('/'), path(page))
+
+  await page.goto(`${BASE}/settings/shortcuts`)
+  await page.getByRole('switch').uncheck()
+  await page.waitForTimeout(1500)
+  await page.keyboard.press('m')
+  await page.waitForTimeout(800)
+  check('M: does nothing when off', path(page) === '/settings/shortcuts', path(page))
+  await page.getByRole('switch').check()
+  // Focus stays on the switch, which is not a text field.
+  check('M: works again when on', await press('/map'), path(page))
+}
+
 /** With nothing behind it, the way out goes up. */
 const DIRECT = [
   { from: '/search', button: /^Tutup halaman/, to: '/' },
@@ -285,6 +347,7 @@ async function main() {
     scenario(browser, 'phone station', PHONE, phoneStation),
     scenario(browser, 'desktop pane', DESKTOP, desktopPane),
     scenario(browser, 'desktop console', DESKTOP, desktopConsole),
+    scenario(browser, 'map hotkey', DESKTOP, mapHotkey),
     scenario(browser, 'phone direct', PHONE, direct),
     scenario(browser, 'desktop direct', DESKTOP, direct)
   ])

@@ -68,7 +68,7 @@ async function pickRoute(page: Page) {
 }
 
 const settingsPages = [
-  'saved-stations', 'appearance', 'manage-data', 'installation', 'legal', 'legal/privacy-policy', 'legal/terms-conditions',
+  'saved-stations', 'appearance', 'shortcuts', 'manage-data', 'installation', 'legal', 'legal/privacy-policy', 'legal/terms-conditions',
   'legal/oss-attributions', 'legal/creative-assets-attributions', 'legal/data-attributions', 'about', 'support',
   'android-prereg'
 ]

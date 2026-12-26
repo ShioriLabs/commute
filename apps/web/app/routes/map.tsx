@@ -2587,6 +2587,7 @@ export default function MapPage() {
             <button
               type="button"
               onClick={handleBackButton}
+              data-map-close
               aria-label="Tutup halaman peta"
               tabIndex={floatingHeaderOpen ? -1 : undefined}
               className={clsx(MAP_BUTTON_CLASS, 'transition-opacity duration-200', floatingHeaderOpen ? 'opacity-0' : 'opacity-100')}
