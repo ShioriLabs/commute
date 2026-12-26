@@ -119,6 +119,19 @@ export function keywordScore(keyword: string, query: string): number {
   return windowDistance <= budget ? windowDistance + 2 : Infinity
 }
 
+/** Whether `query` is in `keyword` from the start of a word. */
+export function startsWord(keyword: string, query: string): boolean {
+  for (let at = keyword.indexOf(query); at !== -1; at = keyword.indexOf(query, at + 1)) {
+    if (at === 0 || !/[\p{L}\p{N}]/u.test(keyword[at - 1])) return true
+  }
+  return false
+}
+
+/** An exact match, but only inside a word, like "lipi" in "slipi". Sort these after the rest. */
+export function isMidWord(keywords: readonly string[], query: string, score: number): boolean {
+  return score === 0 && !keywords.some(keyword => startsWord(keyword, query))
+}
+
 /** 0 exact, 1 a word typo, 2 a typo inside. */
 function matchTier(score: number): number {
   if (score === 0) return 0

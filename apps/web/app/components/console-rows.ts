@@ -2,6 +2,7 @@ import type { Operator } from '@commute/constants'
 import type { Searchable, SearchableLine } from '@commute/schemas'
 import type { RecentEntry } from 'utils/recents'
 import type { RoutePair } from '~/lib/open-place'
+import { startsWord } from 'utils/fuzzy-match'
 import { sortMixedLinesForDisplay } from '~/utils/lines'
 import { rankSearchables } from './search-sheet/rank-searchables'
 
@@ -89,8 +90,6 @@ export interface ConsoleMemory {
   saved: readonly string[]
   routes: readonly RoutePair[]
 }
-
-const startsWord = (keyword: string, query: string) => ` ${keyword}`.includes(` ${query}`)
 
 /** Whether `query` is in the name, not a typo of it. The operator may come first. */
 function isInName(place: Searchable, query: string): boolean {
