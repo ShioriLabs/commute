@@ -93,7 +93,7 @@ describe('arriveBy', () => {
       KV: {
         get: async (key: string) => {
           if (key.startsWith('otw:')) keys.push(key)
-          return { outcome: 'CLOSED', nextServiceAt: '2026-12-28T05:00:00+07:00' }
+          return { outcome: 'CLOSED', nextServiceAt: '2026-12-28T09:00:00+07:00' }
         }
       }
     } as unknown as Partial<Bindings>
