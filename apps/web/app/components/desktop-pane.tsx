@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, type Location } from 'react-router'
+import { useEscape } from '~/hooks/use-escape'
 import { OPEN_PLACE_EVENT, type Place, type RoutePair } from '~/lib/open-place'
 
 // Desktop home's right pane. Pages open over the feed with their real URL. PaneState marks an entry
@@ -225,14 +226,7 @@ export function DesktopPaneProvider({ outlet, children }: { outlet: ReactNode, c
     void navigate(-steps)
   }, [navigate])
 
-  // Esc closes the pane.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && pathRef.current !== null && !event.defaultPrevented) close()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [close])
+  useEscape(path !== null, close)
 
   const value = useMemo(() => ({ path, direction, depth, open, select, back, close }), [path, direction, depth, open, select, back, close])
   return (

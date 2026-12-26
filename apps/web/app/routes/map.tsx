@@ -54,6 +54,7 @@ import { isBrtCorridor, type CorridorsManifest } from '../lib/map-corridors'
 import { surfaceInset } from '../lib/map-surface-inset'
 import { MAX_SCALE, clampTransform, minScaleFor } from '../lib/map-clamp-transform'
 import { useReducedMotion } from '~/hooks/reduced-motion'
+import { useEscape } from '~/hooks/use-escape'
 import MapFareChip, { MapFareChipGhost, type ChipRects } from '../components/map-fare-chip'
 import MapRailPill from '../components/map-rail-pill'
 import Wordmark from '../components/wordmark'
@@ -1077,14 +1078,7 @@ export default function MapPage() {
   }, [markDirty])
 
   // Escape closes the credits. Taps outside already do.
-  useEffect(() => {
-    if (!attributionOpen) return
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setAttributionOpen(false)
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [attributionOpen])
+  useEscape(attributionOpen, () => setAttributionOpen(false))
 
   // In case the selection was cleared without a sheet closing.
   useEffect(() => {

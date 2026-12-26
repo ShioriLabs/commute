@@ -313,6 +313,56 @@ async function closedMidOpening(page: Page, check: Check) {
   check('console: closed while opening, it goes away', count === 0, `${count} of 6 stuck`)
 }
 
+/** One Escape closes one thing, the last opened. */
+async function escapeOrder(page: Page, check: Check) {
+  const options = page.locator('button[aria-haspopup="dialog"][aria-label^="Pengaturan tarif"]').first()
+  const dialogs = page.locator('[role="dialog"]')
+  const escape = async () => {
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(1000)
+  }
+
+  await openHome(page)
+  await card(page, 'Mau ke mana?').click()
+  await until(page, '/search')
+  await page.waitForTimeout(1000)
+  await openConsole(page)
+  await page.keyboard.type('cikini gondangdia')
+  await page.keyboard.press('Enter')
+  await options.click()
+  await settle(page)
+  await escape()
+  check('Esc: options over Temukan', path(page) === '/search' && await dialogs.count() === 0, path(page))
+  await escape()
+  check('Esc: then Temukan', path(page) === '/', path(page))
+
+  await page.goto(`${BASE}/map`)
+  await page.waitForTimeout(4000)
+  const otw = page.getByRole('dialog', { name: 'Cek tarif' })
+  await page.getByLabel('OTW: cek rute dan tarif').click()
+  await options.click()
+  await settle(page)
+  await escape()
+  check('Esc: options over OTW on the map', await otw.isVisible() && await dialogs.count() === 1, `${await dialogs.count()} dialogs`)
+  await escape()
+  check('Esc: then OTW', await dialogs.count() === 0)
+
+  await openConsole(page)
+  await page.keyboard.type('mrtblm')
+  await page.waitForTimeout(300)
+  await page.keyboard.press('Enter')
+  const station = page.getByRole('dialog', { name: 'Detail stasiun' })
+  await station.waitFor()
+  await settle(page)
+  const credits = page.getByLabel('Lihat atribusi peta')
+  await credits.click()
+  await settle(page)
+  await escape()
+  check('Esc: credits over a station', await station.isVisible() && await credits.getAttribute('aria-expanded') === 'false')
+  await escape()
+  check('Esc: then the station', await dialogs.count() === 0)
+}
+
 /** M: opens the map and closes it, back where it was. Never while typing or when off. */
 async function mapHotkey(page: Page, check: Check) {
   await openHome(page)
@@ -396,6 +446,7 @@ async function main() {
     scenario(browser, 'desktop pane', DESKTOP, desktopPane),
     scenario(browser, 'desktop console', DESKTOP, desktopConsole),
     scenario(browser, 'map hotkey', DESKTOP, mapHotkey),
+    scenario(browser, 'escape order', DESKTOP, escapeOrder),
     scenario(browser, 'closed mid-opening', PHONE, closedMidOpening),
     scenario(browser, 'phone direct', PHONE, direct),
     scenario(browser, 'desktop direct', DESKTOP, direct)

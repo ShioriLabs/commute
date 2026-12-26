@@ -131,6 +131,7 @@ export default function MapRailPill({ onSearchStation, onSearchingChange, onOtw,
             }}
             onKeyDown={(e) => {
               if (e.key === 'Escape') {
+                e.stopPropagation()
                 stopSearching()
                 e.currentTarget.blur()
               }
