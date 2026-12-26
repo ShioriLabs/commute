@@ -9,11 +9,11 @@ import { splitSponsor } from 'utils/labels'
 import { readRecentRoutes, readRecents, recordRecent } from 'utils/recents'
 import { readSavedStations } from 'utils/saved-stations'
 import { useDialogKey } from '~/hooks/dialog-key'
+import { useOpenRoute } from '~/hooks/open-route'
 import { useSearchables } from '~/hooks/use-searchables'
 import { placeOf, requestPlace } from '~/lib/open-place'
 import { sortMixedLinesForDisplay } from '~/utils/lines'
 import { codeOf, consoleRows, moveActive, routeLine, type ConsoleMemory, type ConsoleRow } from './console-rows'
-import type { PaneState } from './desktop-pane'
 import LineRoundel from './line-roundel'
 import { LINE_COLOR_FALLBACK } from './transit-geometry'
 
@@ -57,6 +57,7 @@ export default function SearchConsole() {
 /** Mounted on every opening, so it starts empty. */
 function ConsoleBody({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate()
+  const openRoute = useOpenRoute()
   const { searchables, isLoading } = useSearchables()
   const [query, setQuery] = useState('')
   const deferredQuery = useDeferredValue(query)
@@ -76,8 +77,7 @@ function ConsoleBody({ onClose }: { onClose: () => void }) {
     if (row.kind === 'route') {
       const pair = { from: row.from.data?.['station-id'] ?? '', to: row.to.data?.['station-id'] ?? '' }
       onClose()
-      if (requestPlace({ kind: 'route', pair })) return
-      void navigate('/search', { state: { pane: true, paneDepth: 1, route: pair } satisfies PaneState })
+      openRoute(pair)
       return
     }
     const searchable = row.place

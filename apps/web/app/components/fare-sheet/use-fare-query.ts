@@ -61,11 +61,13 @@ export interface FareQuery {
   /** Empty both ends. */
   resetPair: () => void
   /** Fill both ends at once. Two handleSelect calls would each read the old pair. */
-  setPair: (origin: PickableStation, destination: PickableStation) => void
+  setPair: (origin: PickableStation | null, destination: PickableStation | null) => void
   pickableStations: PickableStation[]
   criteria: FareCriteria
   setCriteria: (criteria: FareCriteria) => void
   fare: StandardResponse<OtwResult> | undefined
+  /** What `fare` answers. Null while there is nothing to ask. */
+  requestUrl: string | null
   /** Unset while a retry loads. */
   error: unknown
   isLoading: boolean
@@ -292,6 +294,7 @@ export function useFareQuery({
     criteria,
     setCriteria,
     fare,
+    requestUrl: fareUrl,
     // SWR keeps the old error until the retry answers.
     error: isLoading ? undefined : error,
     isLoading,

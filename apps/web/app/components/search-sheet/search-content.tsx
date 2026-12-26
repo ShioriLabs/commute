@@ -17,6 +17,7 @@ import { resolveStationId, toPickableStations } from '~/components/fare-sheet/pi
 import FareShareButton from '~/components/fare-sheet/fare-share-button'
 import SaveRouteButton from '~/components/fare-sheet/save-route-button'
 import { useFareQuery } from '~/components/fare-sheet/use-fare-query'
+import { useSelectedJourney } from '~/components/fare-sheet/use-selected-journey'
 import { useLines } from '~/hooks/use-lines'
 import SearchableItem, { SEARCH_BOX } from './searchable-item'
 import LineRoundel from '~/components/line-roundel'
@@ -24,7 +25,8 @@ import { sortMixedLinesForDisplay } from '~/utils/lines'
 import FoldedPairNames from '~/components/fare-sheet/folded-pair-names'
 import { LINE_COLOR_FALLBACK } from '~/components/transit-geometry'
 import RouteSelector, { type RouteEnd } from './route-selector'
-import { paneStateOf, usePane } from '~/components/desktop-pane'
+import { usePane } from '~/components/desktop-pane'
+import { routeAskOf } from '~/lib/open-place'
 import { useReducedMotion } from '~/hooks/reduced-motion'
 import { SwapBoxMorph } from '~/lib/swap-box-morph'
 
@@ -327,8 +329,7 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
   } = fareQuery
 
   // Lifted, so sharing names the route on screen.
-  const [selectedJourney, setSelectedJourney] = useState(0)
-  useEffect(() => setSelectedJourney(0), [fareQuery.fare])
+  const { selected: selectedJourney, select: setSelectedJourney, openOnDetail, ask: askJourney } = useSelectedJourney(fareQuery)
 
   const routeMode = route !== null
   const pairComplete = !!pairFromId && !!pairToId
@@ -489,24 +490,25 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
     setSearchQuery('')
   }, [pickableStations, setPair, captureBox])
 
-  // A route from the console, once per history entry.
+  // A route, or one end of it, from the page that opened this. Once per history entry.
   const location = useLocation()
-  const askedRoute = paneStateOf(location)?.route
+  const askedRoute = routeAskOf(location)
   const appliedKey = useRef<string | null>(null)
   useLayoutEffect(() => {
     if (!askedRoute || searchables.length === 0 || appliedKey.current === location.key) return
     // The full list; the operator filter may hide an end.
     const stations = toPickableStations(searchables)
-    const from = resolveStationId(stations, askedRoute.from)
-    const to = resolveStationId(stations, askedRoute.to)
+    const from = askedRoute.from ? resolveStationId(stations, askedRoute.from) : null
+    const to = askedRoute.to ? resolveStationId(stations, askedRoute.to) : null
     if (appliedKey.current !== null) captureBox()
     appliedKey.current = location.key
-    if (!from || !to) return
+    if (!from && !to) return
     setPair(from, to)
+    askJourney(askedRoute.journey ? { key: askedRoute.journey, boardsAt: askedRoute.boardsAt } : null)
     setOtwOpenId(null)
     setRoute({ armed: null })
     setSearchQuery('')
-  }, [askedRoute, location.key, searchables, setPair, captureBox])
+  }, [askedRoute, location.key, searchables, setPair, askJourney, captureBox])
 
   /** Keep what was typed as Dari. */
   const handleStartRoute = useCallback(() => {
@@ -632,6 +634,7 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
                 fields={false}
                 selectedIndex={selectedJourney}
                 onSelectIndex={setSelectedJourney}
+                openOnDetail={openOnDetail}
                 footer={(
                   <div className="mt-4 flex gap-2">
                     <SaveRouteButton

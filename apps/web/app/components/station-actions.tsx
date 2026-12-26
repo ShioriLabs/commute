@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
 import clsx from 'clsx'
 import { NavigationArrowIcon, PushPinIcon, PushPinSlashIcon, XIcon } from '@phosphor-icons/react'
 import { buildFareDestinationPath, buildFareOriginPath } from 'utils/fare-url'
+import RouteLink from '~/components/route-link'
 import { IS_LITE } from '~/lib/build-mode'
 import { readSavedStations, SAVED_ENTRIES_EVENT, toggleSavedStation } from 'utils/saved-stations'
 
 interface Props {
   /** The API's id (`KCI-MRI`). Null while loading. */
   stationId: string | null | undefined
-  /** Map only: use this station as that end. Without it, link to /fare. */
+  /** Map only: use this station as that end. Without it, open Temukan. */
   onSelectDeparture?: (end: 'from' | 'to') => void
   /** Between OTW and the pin, like the Jadwal link. Docked, it joins the pin. */
   extra?: ReactNode
@@ -155,7 +155,7 @@ export default function StationActions({ stationId, onSelectDeparture, extra, sa
             </button>
           )
         }
-        return path ? <Link key={end} to={path} className={choiceClass}>{label}</Link> : null
+        return path && stationId ? <RouteLink key={end} to={path} ask={{ [end]: stationId }} className={choiceClass}>{label}</RouteLink> : null
       })}
       <button
         type="button"
