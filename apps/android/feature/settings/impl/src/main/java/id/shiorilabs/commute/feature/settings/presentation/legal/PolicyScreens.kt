@@ -55,6 +55,7 @@ private fun PrivacyPolicyContent(
                 )
             }
             HtmlText(stringResource(R.string.settings_privacy_collected_outro))
+            HtmlText(stringResource(R.string.settings_privacy_report))
             DocumentSection(stringResource(R.string.settings_privacy_location_title)) {
                 HtmlText(stringResource(R.string.settings_privacy_location_body))
                 DocumentBullets(
