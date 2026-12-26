@@ -15,8 +15,8 @@ android {
 
     defaultConfig {
         applicationId = "id.shiorilabs.commute"
-        versionCode = 7
-        versionName = "1.0.0 (Closed Test 4)"
+        versionCode = 8
+        versionName = "1.0.0 (Closed Test 5)"
 
         // Where crash reports go. A DSN only lets an app send events, so it is no secret.
         buildConfigField(
