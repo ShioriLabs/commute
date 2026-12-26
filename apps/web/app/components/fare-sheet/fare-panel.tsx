@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type R
 import ReportIssueLink from '~/components/report-issue-link'
 import { useIsDesktop } from '~/hooks/is-desktop'
 import { ArrowsDownUpIcon, CaretDownIcon, MapPinIcon } from '@phosphor-icons/react'
+import { LEAVE_NOW } from 'utils/fare-criteria'
 import { buildFarePath } from 'utils/fare-url'
 import { FetchError } from 'utils/fetcher'
 import { LINE_COLOR_FALLBACK } from '~/components/transit-geometry'
@@ -276,6 +277,7 @@ export default function FarePanel({
               selectedIndex={selectedIndex}
               onSelectIndex={onSelectIndex}
               openOnDetail={openOnDetail}
+              onLeaveNow={() => query.setCriteria({ ...query.criteria, ...LEAVE_NOW })}
             />
           )
         : null}

@@ -1,8 +1,36 @@
 # Arrive-by
 
-Status: **spec, not started** (written 2026-11-24). The last open Tier 2 item in
-`go-mode.md` ("arrive-by NOT STARTED"). Supersedes the "If we ever build real
+Status: **phase 1 (trains) built 2026-12-26**, see "What phase 1 built" below.
+Phase 2 (TransJakarta estimates) not started. Written 2026-11-24. Supersedes the "If we ever build real
 RAPTOR" section of `mcraptor.md` as the plan of record for this feature.
+
+## What phase 1 built
+
+`?arriveBy=<ISO>` on `/_internal/otw` and `/_internal/trips`; the code is
+`apps/api/src/utils/arrive-by.ts`. Where it differs from the spec below:
+
+| Spec | Built | Why |
+|---|---|---|
+| `/fares` too | `/_internal/otw` and `/trips` only | `/fares` is public and its answer must not move |
+| `departuresAt` | `Tsundere.departuresBetween`, over `earlierDepartures` | It already listed trains in a window |
+| 5 h lookback, plus a last-train path | Scan the service day from the deadline back, stop once enough are found | One path, same answers |
+| Search again near a boundary | Search once, at the deadline less an hour, within 06:00 to 21:00 | Routes don't move. Only LRT Jabodebek's rush-hour cap does, and it is repriced at its boarding |
+| `missedAt` | The client compares the boarding with its clock | The answer depends only on the URL |
+| Offer the latest and later trains | List only trains that make it, ending with the latest | Later ones are all late |
+
+- `late: true` marks a route no train of which makes it. Its times are the day's
+  first train.
+- `arrivalAt` is when the last train arrives. The walk after it is taken off the
+  deadline, never shown in `arrivalAt`.
+- A same-line change gets its own card when it leaves 5 minutes later or more, or
+  when no single train covers the ride.
+- Journeys with TransJakarta keep `estimate`, have no clock times and come last.
+- Deadlines step by 5 minutes in the picker. The cache key is still the
+  20-minute slot, shared with departures.
+
+Known gap: for a deadline from 00:00 to 03:00, trains that *start* after midnight
+are missed, since the timetable stores them on the next day. The answer is then an
+earlier train, never a late one.
 
 ## The question
 

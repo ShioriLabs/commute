@@ -1,13 +1,15 @@
 import { OPERATORS, PAYMENT_METHODS, type PaymentMethod } from '@commute/constants'
 import type { OperatorCode } from '@commute/schemas'
-import { isStaleDeparture, quantiseToSlot } from 'utils/departure-time'
+import { isStaleDeparture, quantiseToSlot, stepOf, type TimeMode } from 'utils/departure-time'
 
 // The fare settings, kept for the next visit. Never read them while rendering; see readFareCriteria.
 
 export interface FareCriteria {
   paymentMethod: PaymentMethod
-  /** `'now'`, or a chosen time in ISO, in DEPARTURE_SLOT_MINUTES steps. A past one becomes `'now'`. */
+  /** `'now'`, or a chosen time in ISO, in steps of `stepOf(timeMode)`. A past one becomes `'now'`. */
   fareTime: 'now' | string
+  /** Whether `fareTime` is when to leave or when to be there. Always `'depart'` with `'now'`. */
+  timeMode: TimeMode
   /**
    * `'rail'` leaves out TransJakarta. Changes the route, so it goes to the server. Only
    * `/_internal/otw` reads it.
@@ -37,20 +39,24 @@ function parseWalking(raw: unknown): WalkingPreference | undefined {
 export const DEFAULT_FARE_CRITERIA: FareCriteria = {
   paymentMethod: 'STORED_VALUE',
   fareTime: 'now',
+  timeMode: 'depart',
   modes: 'all',
   // The API's default, so nothing is sent.
   walking: 'AVERAGE',
   operator: null
 }
 
+/** Leave now. A chosen time falls back to this. */
+export const LEAVE_NOW: Pick<FareCriteria, 'fareTime' | 'timeMode'> = { fareTime: 'now', timeMode: 'depart' }
+
 /** A bad or past time becomes `'now'`. */
-function parseFareTime(raw: unknown): FareCriteria['fareTime'] {
-  if (raw === 'now') return 'now'
-  if (typeof raw !== 'string') return 'now'
+function parseFareTime(raw: unknown, timeMode: TimeMode): Pick<FareCriteria, 'fareTime' | 'timeMode'> {
+  if (raw === 'now') return LEAVE_NOW
+  if (typeof raw !== 'string') return LEAVE_NOW
   const at = new Date(raw)
-  if (Number.isNaN(at.getTime())) return 'now'
-  if (isStaleDeparture(raw)) return 'now'
-  return quantiseToSlot(at).toISOString()
+  if (Number.isNaN(at.getTime())) return LEAVE_NOW
+  if (isStaleDeparture(raw, new Date(), stepOf(timeMode))) return LEAVE_NOW
+  return { fareTime: quantiseToSlot(at, stepOf(timeMode)).toISOString(), timeMode }
 }
 
 /** Check each field alone, so one bad value never resets the others. */
@@ -72,7 +78,7 @@ export function parseFareCriteria(raw: string | null): FareCriteria {
   const paymentMethod = typeof record.paymentMethod === 'string' && record.paymentMethod in PAYMENT_METHODS
     ? record.paymentMethod as PaymentMethod
     : DEFAULT_FARE_CRITERIA.paymentMethod
-  const fareTime = parseFareTime(record.fareTime)
+  const time = parseFareTime(record.fareTime, record.timeMode === 'arrive' ? 'arrive' : 'depart')
   // Not checked, since an operator can come back.
   const modes = record.modes === 'rail' ? 'rail' : DEFAULT_FARE_CRITERIA.modes
   const walking = parseWalking(record.walking) ?? DEFAULT_FARE_CRITERIA.walking
@@ -80,7 +86,7 @@ export function parseFareCriteria(raw: string | null): FareCriteria {
     ? record.operator as OperatorCode
     : null
 
-  return { paymentMethod, fareTime, modes, walking, operator }
+  return { paymentMethod, ...time, modes, walking, operator }
 }
 
 /** Call after mount, never in `useState`. */
@@ -126,7 +132,7 @@ export function fareQueryParams(criteria: FareCriteria): URLSearchParams {
     params.set('paymentMethod', criteria.paymentMethod)
   }
   // `'now'` sends nothing, so the default key stays the same.
-  if (criteria.fareTime !== 'now') params.set('at', criteria.fareTime)
+  if (criteria.fareTime !== 'now') params.set(criteria.timeMode === 'arrive' ? 'arriveBy' : 'at', criteria.fareTime)
   // Changes the route, unlike `operator`.
   if (criteria.modes !== DEFAULT_FARE_CRITERIA.modes) params.set('modes', criteria.modes)
   // Changes the order.
@@ -150,10 +156,11 @@ export function readCriteriaFromUrl(params: URLSearchParams): Partial<FareCriter
   if (params.get('modes') === 'rail') criteria.modes = 'rail'
 
   // Keep it, or the shared trip changes. A past one becomes `'now'`.
-  const at = params.get('at')
+  const arriveBy = params.get('arriveBy')
+  const at = arriveBy ?? params.get('at')
   if (at) {
-    const fareTime = parseFareTime(at)
-    if (fareTime !== 'now') criteria.fareTime = fareTime
+    const time = parseFareTime(at, arriveBy ? 'arrive' : 'depart')
+    if (time.fareTime !== 'now') Object.assign(criteria, time)
   }
 
   // Keep the sender's order.

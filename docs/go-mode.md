@@ -20,7 +20,7 @@ Tier 1  + route preferences, several journeys, labels      ← DONE, now the onl
 Tier 2  + time                                             ← MOSTLY DONE
         service hours + day-awareness + headway waits        DONE
         timetable-driven departures ("next train")           DONE, rail only
-        arrive-by                                            NOT STARTED
+        arrive-by                                            DONE, rail only
         = go mode
 ```
 
@@ -202,8 +202,8 @@ their per-trip stop lists are what have gaps.
 
 Still unanswerable, and each for its own reason:
 
-- **Arrive-by** planning. A different query, and this one genuinely does need the search
-  to change.
+- ~~**Arrive-by** planning~~: built for rail on 2026-12-26 without changing the search. See
+  `arrive-by.md`.
 - **The last-train question** in its precise form (service *windows* answer the coarse
   version already).
 - Exact departures on **TransJakarta**, ever: the feed is 730 trips with `frequencies.txt`
@@ -216,8 +216,7 @@ Still unanswerable, and each for its own reason:
 - ~~Alternatives as cards: *fastest* · *fewest transfers* · *cheapest*~~ — **shipped**,
   with four labels rather than three, and since 2026-09-06 the only answer the app shows.
 - "Leave now / depart at HH:MM / arrive by HH:MM." — needs the departures work above.
-  Departure *time* is already a rider input (it drives the fare bucket and service hours);
-  what is missing is arrive-by and next-departure.
+  Both times are rider inputs now (`at`, and `arriveBy` for rail).
 - Next departures inline on the itinerary legs — data shipped (`upcomingDepartures` per
   ride leg, 2026-10-16); the leg UI is not built.
 - Reframe the entry point: it is still "Cek Tarif" gated behind the fare button rather

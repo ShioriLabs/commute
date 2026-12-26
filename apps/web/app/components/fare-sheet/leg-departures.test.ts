@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FareLegDeparture, OtwJourney } from '@commute/schemas'
-import { changeBetween, journeyClockOf, leaveInLabel, resolveTimedLegs, retimeJourney, tileLead } from './leg-departures'
+import { changeBetween, journeyClockOf, leaveInLabel, resolveArriveByLegs, resolveTimedLegs, retimeJourney, tileLead } from './leg-departures'
 import { ridesOf } from './steps'
 import { otwJourney, station, type LegFixture, type RideFixture } from './steps.fixture'
 
@@ -293,5 +293,29 @@ describe('tileLead', () => {
   })
   it('gives the clock an hour or more out', () => {
     expect(tileLead(at('08:08'), now)).toEqual({ value: '08.08', unit: null })
+  })
+})
+
+describe('resolveArriveByLegs', () => {
+  // The planned train is the last one that makes it, a3.
+  const planned = otwJourney([{ ...ride(first.slice(0, 3)), at: at('07:28'), tripId: 'a3' }, ride(second)])
+  const chosen = (picks: Record<string, string>, now: string) =>
+    resolveArriveByLegs(planned, picks, Date.parse(at(now))).map(leg => leg.chosen.tripId)
+
+  it('starts on the planned train, not the first listed', () => {
+    expect(chosen({}, '07:00')).toEqual(['a3', 'b3'])
+  })
+
+  it('moves to an earlier train the rider picks', () => {
+    expect(chosen({ [FIRST]: 'a1' }, '07:00')).toEqual(['a1', 'b1'])
+  })
+
+  it('keeps showing the plan once every train has left', () => {
+    expect(chosen({}, '09:00')).toEqual(['a3', 'b3'])
+  })
+
+  it('shows the clock, not "Sekarang", for a train long gone', () => {
+    expect(tileLead(at('07:28'), Date.parse(at('07:40')))).toEqual({ value: '07.28', unit: null })
+    expect(tileLead(at('07:28'), Date.parse(at('07:28')) + 30_000)).toEqual({ value: 'Sekarang', unit: null })
   })
 })

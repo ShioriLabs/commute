@@ -131,6 +131,21 @@ export function resolveTimedLegs(
   return resolved
 }
 
+/**
+ * For an arrive-by answer: start on the planned train, the latest that makes it, not the first
+ * listed. Once every train has left, keep showing them.
+ */
+export function resolveArriveByLegs(
+  journey: Pick<OtwJourney, 'departures' | 'steps'>,
+  picks: Readonly<Record<string, string>>,
+  nowMs: number
+): TimedLeg[] {
+  const first = journey.steps.find(step => step.type === 'BOARD')
+  const planned = first?.type === 'BOARD' && first.tripId ? { [first.id]: first.tripId, ...picks } : picks
+  const timed = resolveTimedLegs(journey, planned, nowMs)
+  return timed.length === choicesOf(journey).length ? timed : resolveTimedLegs(journey, planned)
+}
+
 /** Time between two rides, and whether it is tight. Null without both times. */
 export function changeBetween(
   journey: Pick<OtwJourney, 'departures'>,
@@ -227,6 +242,7 @@ export function leaveInLabel(departureAt: string, nowMs: number): string | null 
 /** Minutes within the hour, else the clock. */
 export function tileLead(departureAt: string, nowMs: number): { value: string, unit: 'menit' | null } {
   const minutes = Math.floor((Date.parse(departureAt) - nowMs) / 60000)
+  if (minutes < -1) return { value: formatClock(departureAt), unit: null }
   if (minutes <= 0) return { value: 'Sekarang', unit: null }
   return minutes < 60 ? { value: String(minutes), unit: 'menit' } : { value: formatClock(departureAt), unit: null }
 }

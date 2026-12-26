@@ -1,6 +1,6 @@
 /**
- * Departure times in the API's 20-minute slots; anything finer gives the same answer. Always in
- * local time.
+ * Departure times in the API's 20-minute slots; anything finer gives the same answer. Arrival times
+ * step by five, since any minute changes the train. Always in local time.
  */
 
 import { DEPARTURE_SLOT_MINUTES } from '@commute/constants'
@@ -8,24 +8,33 @@ import { DEPARTURE_SLOT_MINUTES } from '@commute/constants'
 // For the picker and the saved cards.
 export { DEPARTURE_SLOT_MINUTES }
 
+/** What the chosen time means. */
+export type TimeMode = 'depart' | 'arrive'
+
+/** Minutes between times on offer. */
+export const stepOf = (mode: TimeMode): number => mode === 'arrive' ? 5 : DEPARTURE_SLOT_MINUTES
+
 /** Including today. */
 const DAYS_OFFERED = 7
 
 /** Round down, like the server, or a rider misses the train they meant. */
-export function quantiseToSlot(date: Date): Date {
+export function quantiseToSlot(date: Date, step: number = DEPARTURE_SLOT_MINUTES): Date {
   const slotted = new Date(date)
-  slotted.setMinutes(Math.floor(date.getMinutes() / DEPARTURE_SLOT_MINUTES) * DEPARTURE_SLOT_MINUTES, 0, 0)
+  slotted.setMinutes(Math.floor(date.getMinutes() / step) * step, 0, 0)
   return slotted
 }
 
 /** 0 to 23. */
 export const DEPARTURE_HOURS = Array.from({ length: 24 }, (_, hour) => hour)
 
-/** Slot starts only; other minutes give the same answer. */
-export const DEPARTURE_MINUTES = Array.from(
-  { length: 60 / DEPARTURE_SLOT_MINUTES },
-  (_, index) => index * DEPARTURE_SLOT_MINUTES
-)
+/** The minutes on offer. */
+export const minutesFor = (mode: TimeMode): number[] =>
+  Array.from({ length: 60 / stepOf(mode) }, (_, index) => index * stepOf(mode))
+
+/** Where the arrival picker starts: the next half hour. */
+export function nextHalfHour(now: Date = new Date()): Date {
+  return new Date(quantiseToSlot(now, 30).getTime() + 30 * 60_000)
+}
 
 /** A day and a time, as a Date. */
 export function composeDeparture(day: Date, hour: number, minute: number): Date {
@@ -35,9 +44,9 @@ export function composeDeparture(day: Date, hour: number, minute: number): Date 
 }
 
 /** Move by whole slots. `'now'` counts as the current one. */
-export function shiftBySlot(value: string, slots: number, now: Date = new Date()): Date {
-  const base = value === 'now' ? quantiseToSlot(now) : quantiseToSlot(new Date(value))
-  return new Date(base.getTime() + slots * DEPARTURE_SLOT_MINUTES * 60_000)
+export function shiftBySlot(value: string, slots: number, now: Date = new Date(), step: number = DEPARTURE_SLOT_MINUTES): Date {
+  const base = quantiseToSlot(value === 'now' ? now : new Date(value), step)
+  return new Date(base.getTime() + slots * step * 60_000)
 }
 
 /** Each at midnight. */
@@ -81,19 +90,25 @@ export function formatDepartureLabel(value: string, now: Date = new Date()): str
   return isSameLocalDay(at, now) ? clock : `${formatDepartureDay(at, now)} ${clock}`
 }
 
+/** The chosen time with what it means: "Tiba besok 08.30". A departure needs no word. */
+export function formatTimeLabel({ fareTime, timeMode }: { fareTime: string, timeMode: TimeMode }, now: Date = new Date()): string {
+  const label = formatDepartureLabel(fareTime, now)
+  return timeMode === 'arrive' && fareTime !== 'now' ? `Tiba ${label.replace('Besok', 'besok')}` : label
+}
+
 /** In ms, until its slot ends. At least a second, or the timer spins. Null for `'now'` and bad values. */
-export function msUntilDepartureStale(value: string, now: Date = new Date()): number | null {
+export function msUntilDepartureStale(value: string, now: Date = new Date(), step: number = DEPARTURE_SLOT_MINUTES): number | null {
   if (value === 'now') return null
   const at = new Date(value)
   if (Number.isNaN(at.getTime())) return null
-  const slotMs = DEPARTURE_SLOT_MINUTES * 60_000
+  const slotMs = step * 60_000
   return Math.max(1_000, at.getTime() + slotMs - now.getTime())
 }
 
 /** Whether its slot has passed. The current slot stays valid. */
-export function isStaleDeparture(value: string, now: Date = new Date()): boolean {
+export function isStaleDeparture(value: string, now: Date = new Date(), step: number = DEPARTURE_SLOT_MINUTES): boolean {
   if (value === 'now') return false
   const at = new Date(value)
   if (Number.isNaN(at.getTime())) return true
-  return at.getTime() < quantiseToSlot(now).getTime()
+  return at.getTime() < quantiseToSlot(now, step).getTime()
 }

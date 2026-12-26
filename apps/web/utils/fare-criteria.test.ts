@@ -38,6 +38,8 @@ describe('parseFareCriteria', () => {
     expect(parseFareCriteria(stored)).toEqual({
       paymentMethod: 'QRIS_TAP',
       fareTime: new Date(FUTURE_SLOT).toISOString(),
+      // Stored before arrival times existed.
+      timeMode: 'depart',
       modes: 'rail',
       walking: 'SLOW',
       operator: 'KCI'
@@ -57,6 +59,7 @@ describe('parseFareCriteria', () => {
     expect(parseFareCriteria(stored)).toEqual({
       paymentMethod: DEFAULT_FARE_CRITERIA.paymentMethod,
       fareTime: new Date(FUTURE_SLOT).toISOString(),
+      timeMode: 'depart',
       // A bad mode means every network.
       modes: 'all',
       walking: 'AVERAGE',
@@ -236,10 +239,10 @@ describe('readCriteriaFromUrl', () => {
 
   // A shared time must stay the same.
   it('reads a departure back so a shared link reproduces it', () => {
-    expect(read(`at=${encodeURIComponent(FUTURE_SLOT)}`)).toEqual({ fareTime: FUTURE_SLOT })
+    expect(read(`at=${encodeURIComponent(FUTURE_SLOT)}`)).toEqual({ fareTime: FUTURE_SLOT, timeMode: 'depart' })
     // There and back.
     const params = fareQueryParams({ ...DEFAULT_FARE_CRITERIA, fareTime: FUTURE_SLOT })
-    expect(read(params.toString())).toEqual({ fareTime: FUTURE_SLOT })
+    expect(read(params.toString())).toEqual({ fareTime: FUTURE_SLOT, timeMode: 'depart' })
   })
 
   // A time in the past becomes 'now'.
@@ -291,5 +294,36 @@ describe('criteriaToPersist', () => {
   it('persists an explicit clear made against a URL scope', () => {
     const cleared: FareCriteria = { ...scoped, operator: null }
     expect(criteriaToPersist(cleared, { operator: 'TJ' })).toEqual(cleared)
+  })
+})
+
+describe('an arrival time', () => {
+  const by = '2099-01-05T08:35:00.000Z'
+  const arriving: FareCriteria = { ...DEFAULT_FARE_CRITERIA, fareTime: by, timeMode: 'arrive' }
+
+  it('survives storage and a link, on five-minute steps', () => {
+    expect(parseFareCriteria(JSON.stringify(arriving))).toEqual(arriving)
+    const params = fareQueryParams(arriving)
+    expect([...params]).toEqual([['arriveBy', by]])
+    expect(readCriteriaFromUrl(params)).toEqual({ fareTime: by, timeMode: 'arrive' })
+  })
+
+  it('never sends both times', () => {
+    expect([...fareQueryParams({ ...arriving, timeMode: 'depart' }).keys()]).toEqual(['at'])
+  })
+
+  it('becomes "leave now" once it passes', () => {
+    const past = { ...arriving, fareTime: '2020-01-01T08:00:00.000Z' }
+    expect(parseFareCriteria(JSON.stringify(past))).toEqual(DEFAULT_FARE_CRITERIA)
+    expect(readCriteriaFromUrl(fareQueryParams(past))).toBeUndefined()
+  })
+
+  it('gives way to a departure in a link', () => {
+    const at = '2099-01-05T08:00:00.000Z'
+    expect({ ...arriving, ...readCriteriaFromUrl(new URLSearchParams({ at })) }).toMatchObject({ fareTime: at, timeMode: 'depart' })
+  })
+
+  it('means nothing with "now"', () => {
+    expect(parseFareCriteria(JSON.stringify({ fareTime: 'now', timeMode: 'arrive' })).timeMode).toBe('depart')
   })
 })

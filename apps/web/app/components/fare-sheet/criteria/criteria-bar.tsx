@@ -9,7 +9,7 @@ import {
   ProhibitIcon
 } from '@phosphor-icons/react'
 import { haptic } from 'utils/haptics'
-import { formatDepartureLabel } from 'utils/departure-time'
+import { formatTimeLabel } from 'utils/departure-time'
 import { DEFAULT_FARE_CRITERIA, type FareCriteria } from 'utils/fare-criteria'
 import CriteriaSettingsSheet from './criteria-settings-sheet'
 import DepartureSheet from './departure-sheet'
@@ -103,7 +103,7 @@ export default function CriteriaBar({ criteria, onChange, attached = false }: Pr
             setOpen('departure')
           }}
           aria-haspopup="dialog"
-          aria-label={`Berangkat ${formatDepartureLabel(criteria.fareTime).toLowerCase()}`}
+          aria-label={`${criteria.timeMode === 'arrive' ? '' : 'Berangkat '}${formatTimeLabel(criteria).toLowerCase()}`}
           className={clsx(
             'flex-[1.75_1_0%] min-w-fit flex flex-col items-center justify-center gap-0.5 px-3 py-2 cursor-pointer transition-colors duration-150',
             criteria.fareTime !== 'now' ? 'bg-rose-100 text-pink-800' : 'text-slate-600 hover:bg-rose-50/40'
@@ -111,7 +111,7 @@ export default function CriteriaBar({ criteria, onChange, attached = false }: Pr
         >
           <ClockIcon weight="bold" className="w-4 h-4 shrink-0" />
           <span className="figure text-xs font-bold whitespace-nowrap">
-            { formatDepartureLabel(criteria.fareTime) }
+            { formatTimeLabel(criteria) }
           </span>
         </button>
       </div>
@@ -125,7 +125,8 @@ export default function CriteriaBar({ criteria, onChange, attached = false }: Pr
       <DepartureSheet
         open={open === 'departure'}
         value={criteria.fareTime}
-        onSelect={fareTime => onChange({ ...criteria, fareTime })}
+        mode={criteria.timeMode}
+        onSelect={time => onChange({ ...criteria, ...time })}
         onClose={() => setOpen(null)}
       />
     </>

@@ -1,6 +1,6 @@
 import { ArrowCircleRightIcon, ClockIcon } from '@phosphor-icons/react'
 import { lineStroke } from 'utils/oklch'
-import { formatDepartureLabel } from 'utils/departure-time'
+import { formatTimeLabel } from 'utils/departure-time'
 import type { FareCriteria } from 'utils/fare-criteria'
 import { MODES_LABELS, PAYMENT_METHOD_SHORT_LABELS, WALKING_SHORT_LABELS } from './criteria/labels'
 
@@ -34,7 +34,7 @@ export function FoldedPairSettings({ criteria }: { criteria: FareCriteria }) {
       {settings}
       <span className="text-slate-500">·</span>
       <ClockIcon weight="bold" className="w-3.5 h-3.5 shrink-0" />
-      <span className="whitespace-nowrap">{formatDepartureLabel(criteria.fareTime)}</span>
+      <span className="whitespace-nowrap">{formatTimeLabel(criteria)}</span>
     </span>
   )
 }

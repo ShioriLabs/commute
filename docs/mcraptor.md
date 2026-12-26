@@ -146,6 +146,8 @@ Worth knowing before trusting a result set completely.
 
 ## If we ever build real RAPTOR
 
+> 2026-12-26: arrive-by was built without it. See `arrive-by.md`.
+
 Only worth doing for **arrive-by**, which genuinely needs the search to change —
 you cannot run a latest-departure search on an objective with no time in it. It
 belongs **beside** `plan()`, not in place of it:

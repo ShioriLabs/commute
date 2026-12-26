@@ -8,8 +8,8 @@ import { boardsAtOf } from 'utils/journey-key'
 import TransferIcon from '~/components/transfer-icon'
 import { useClock } from '~/hooks/clock'
 import { JOURNEY_LABELS } from './journey-labels'
-import { estimatedDurationOf, sortJourneyLabels, walkOnlyLength } from './journeys'
-import { resolveTimedLegs, retimeJourney, type TimedLeg } from './leg-departures'
+import { arriveByNoticeOf, estimatedDurationOf, hasLeft, sortJourneyLabels, walkOnlyLength } from './journeys'
+import { resolveArriveByLegs, resolveTimedLegs, retimeJourney, type TimedLeg } from './leg-departures'
 import { useJourneyPager } from './journey-pager'
 import { JourneyCards, JourneySummary } from './journey-cards'
 import { RideChain } from './journey-chain'
@@ -72,11 +72,13 @@ export function TokenLegend({ journeys }: { journeys: OtwJourney[] }) {
 }
 
 /** One option: when to go, lines, fare, later trains and why. The rest is on the detail page. */
-export function JourneyOptionRow({ journey, onSelect, departures }: {
+export function JourneyOptionRow({ journey, onSelect, departures, arriveBy }: {
   journey: OtwJourney
   onSelect: () => void
   /** Boardings still to come, soonest first. The cached answer's own train may have left. */
   departures?: readonly FareJourneyDeparture[]
+  /** The deadline, on an arrive-by answer. */
+  arriveBy?: string
 }) {
   const now = useClock()
   const labels = sortJourneyLabels(journey.labels)
@@ -90,12 +92,20 @@ export function JourneyOptionRow({ journey, onSelect, departures }: {
   const onFoot = walkOnlyLength(journey)
   const fareText = journey.totalFare !== null ? formatFare(journey.totalFare) : null
   const minutesAway = boardsAt ? Math.floor((Date.parse(boardsAt) - now) / 60000) : null
-  const live = minutesAway !== null && minutesAway < 60
+  // A deadline trip is planned by the clock, so never count down.
+  const live = !arriveBy && minutesAway !== null && minutesAway < 60
   const lead = boardsAt
-    ? (minutesAway! <= 0 ? 'Sekarang' : live ? `${minutesAway} mnt lagi` : formatClock(boardsAt))
+    ? (!arriveBy && minutesAway! <= 0 ? 'Sekarang' : live ? `${minutesAway} mnt lagi` : formatClock(boardsAt))
     : duration ?? onFoot ?? 'Tanpa jadwal'
-  const later = (departures ? departures.slice(1) : journey.departures?.more ?? []).slice(0, 2).map(departure => formatClock(departure.departureAt))
+  const left = arriveBy && boardsAt ? hasLeft(boardsAt, now) : false
+  // With a deadline these are earlier, so drop the ones that left.
+  const later = (departures ? departures.slice(1) : journey.departures?.more ?? [])
+    .filter(departure => !arriveBy || !hasLeft(departure.departureAt, now))
+    .slice(0, 2).map(departure => formatClock(departure.departureAt))
   const from = ridesOf(journey)[0]?.board.station.name
+  const eyebrow = !arriveBy || !boardsAt
+    ? null
+    : journey.late ? 'Kereta pertama' : left ? 'Udah berangkat' : 'Berangkat paling lambat'
 
   return (
     <button
@@ -106,7 +116,8 @@ export function JourneyOptionRow({ journey, onSelect, departures }: {
     >
       <div className="flex items-start gap-3">
         <div className="flex-1 min-w-0">
-          <p className={clsx('figure text-2xl font-bold tracking-tight tabular-nums leading-tight', live && 'text-emerald-700')}>
+          {eyebrow ? <p className={clsx('text-xs font-bold', left || journey.late ? 'text-amber-800' : 'text-slate-600')}>{eyebrow}</p> : null}
+          <p className={clsx('figure text-2xl font-bold tracking-tight tabular-nums leading-tight', live && 'text-emerald-700', left && 'text-slate-500')}>
             {lead}
           </p>
           <p className="mt-0.5 text-sm font-semibold text-slate-600">
@@ -130,7 +141,7 @@ export function JourneyOptionRow({ journey, onSelect, departures }: {
               : boardsAt
                 // The lead is already a clock, so show the arrival.
                 ? [arrivalAt ? `tiba ${formatClock(arrivalAt)}` : null, duration].filter(Boolean).join(' · ')
-                : onFoot ? 'Jalan kaki aja' : duration ? 'Bus tanpa jadwal, perkiraan' : 'Bus tanpa jadwal'}
+                : onFoot ? 'Jalan kaki aja' : arriveBy ? 'Bus tanpa jadwal, jam tiba gak bisa dipastikan' : duration ? 'Bus tanpa jadwal, perkiraan' : 'Bus tanpa jadwal'}
           </p>
         </div>
         <div className="shrink-0 flex flex-col items-end gap-1">
@@ -139,7 +150,7 @@ export function JourneyOptionRow({ journey, onSelect, departures }: {
         </div>
       </div>
       {from
-        ? <p className="mt-1 text-sm font-semibold text-slate-600 truncate">{`${later.length ? `berikutnya ${later.join(', ')} ` : ''}dari ${from}`}</p>
+        ? <p className="mt-1 text-sm font-semibold text-slate-600 truncate">{`${later.length ? `${arriveBy ? 'atau lebih awal' : 'berikutnya'} ${later.join(', ')} ` : ''}dari ${from}`}</p>
         : null}
       <div className="mt-2 flex items-center gap-2">
         <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 text-ground px-2 py-0.5 text-[11px] font-bold">
@@ -252,10 +263,10 @@ function JourneyDetail({ journey, timed, onPick }: {
  * One option with the rider's train picks, which move both the summary and the timeline. Key by
  * option, so picks don't carry over.
  */
-export function JourneyPage({ journey }: { journey: OtwJourney }) {
+export function JourneyPage({ journey, arriveBy }: { journey: OtwJourney, arriveBy?: string }) {
   const [picks, setPicks] = useState<Record<string, string>>({})
   const now = useClock()
-  const timed = useMemo(() => resolveTimedLegs(journey, picks, now), [journey, picks, now])
+  const timed = useMemo(() => (arriveBy ? resolveArriveByLegs : resolveTimedLegs)(journey, picks, now), [journey, picks, now, arriveBy])
   const view = useMemo(() => retimeJourney(journey, timed), [journey, timed])
   return (
     <>
@@ -269,11 +280,34 @@ export function JourneyPage({ journey }: { journey: OtwJourney }) {
   )
 }
 
+/** Above an arrive-by answer that can't be met any more. */
+function ArriveByNotice({ result, onLeaveNow }: { result: OtwResult, onLeaveNow?: () => void }) {
+  const now = useClock()
+  const notice = arriveByNoticeOf(result, now)
+  if (!notice) return null
+  return (
+    <div className="mb-3 p-4 bg-amber-100 text-amber-950 rounded-xl font-semibold flex flex-col gap-3 items-start">
+      <p>
+        {notice.kind === 'MISSED' ? 'Kereta terakhir yang nyampe tepat waktu udah berangkat ' : 'Belum ada kereta yang nyampe sebelum '}
+        <span className="figure">{formatClock(notice.kind === 'MISSED' ? notice.departureAt : notice.arriveBy)}</span>
+      </p>
+      {notice.kind === 'MISSED' && onLeaveNow
+        ? (
+            <button type="button" onClick={onLeaveNow} className="bg-brand text-white font-bold px-4 py-2 rounded-lg cursor-pointer">
+              Berangkat sekarang
+            </button>
+          )
+        : null}
+    </div>
+  )
+}
+
 export default function FareResultCard({
   result,
   selectedIndex,
   onSelectIndex,
-  openOnDetail = false
+  openOnDetail = false,
+  onLeaveNow
 }: {
   result: OtwResult
   /** Which option is open. Only the map controls it. */
@@ -281,6 +315,8 @@ export default function FareResultCard({
   onSelectIndex?: (index: number) => void
   /** Open on the detail, for a `?j=` link. See journey-pager.ts. */
   openOnDetail?: boolean
+  /** Ask again for now, once an arrive-by answer has nothing left. */
+  onLeaveNow?: () => void
 }) {
   // Often one entry, which is a normal answer.
   const journeys = result.journeys
@@ -308,6 +344,7 @@ export default function FareResultCard({
 
   return (
     <article className="mt-6">
+      <ArriveByNotice result={result} onLeaveNow={onLeaveNow} />
       {/* A way back, only when there is a list. See journey-pager.ts. */}
       {hasOptions
         ? (
@@ -345,6 +382,7 @@ export default function FareResultCard({
                       <JourneyOptionRow
                         journey={option}
                         onSelect={() => select(index)}
+                        arriveBy={result.arriveBy}
                       />
                     </li>
                   ))}
@@ -352,7 +390,7 @@ export default function FareResultCard({
               </>
             )
           : (
-              <JourneyPage key={selected} journey={journey} />
+              <JourneyPage key={selected} journey={journey} arriveBy={result.arriveBy} />
             )}
       </div>
     </article>
