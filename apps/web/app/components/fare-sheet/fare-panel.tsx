@@ -131,7 +131,8 @@ export default function FarePanel({
     aimPickerAt,
     fare,
     error,
-    isLoading
+    isLoading,
+    retry
   } = query
 
   // On desktop, pick in place with the list under the card.
@@ -203,6 +204,9 @@ export default function FarePanel({
   }, [fare, selectedIndex, lookupLine])
   const paired = !!(origin && destination)
 
+  // Asking again won't find a route that isn't there.
+  const noRoute = error instanceof FetchError && error.status === 404
+
   return (
     <>
       {fields && (paired && !unfolded
@@ -248,10 +252,19 @@ export default function FarePanel({
 
       {!picking && error
         ? (
-            <div className="mt-6 p-4 bg-amber-100 text-amber-950 rounded-xl font-semibold">
-              {error instanceof FetchError && error.status === 404
-                ? 'Rute tidak ditemukan untuk stasiun yang dipilih'
-                : 'Gagal memuat tarif, coba lagi nanti'}
+            <div className="mt-6 p-4 bg-amber-100 text-amber-950 rounded-xl font-semibold flex flex-col gap-3 items-start">
+              {noRoute ? 'Rute tidak ditemukan untuk stasiun yang dipilih' : 'Gagal memuat tarif'}
+              {noRoute
+                ? null
+                : (
+                    <button
+                      type="button"
+                      onClick={retry}
+                      className="bg-brand text-white font-bold px-4 py-2 rounded-lg cursor-pointer"
+                    >
+                      Coba Lagi
+                    </button>
+                  )}
             </div>
           )
         : null}
