@@ -2009,6 +2009,15 @@ export default function MapPage() {
       openStationFromSearch(place.id)
       return true
     }
+    if (place.kind === 'route') {
+      setPickingEndpoint(null)
+      setRailMorph(null)
+      setRoutePair({ fromId: place.pair.from, toId: place.pair.to })
+      syncRouteUrl(place.pair.from, place.pair.to)
+      openFareSheet('full')
+      haptic()
+      return true
+    }
     openDetailSurface({ kind: 'hub', hubSlug: place.slug })
     haptic()
     // A hub without its own point uses a member's.

@@ -1,12 +1,18 @@
 import type { Searchable } from '@commute/schemas'
 
-/** Asks the page to show a place where it is. The map takes it; elsewhere the link opens. */
+/** Asks the page to show a place or a route where it is. When no page takes it, navigate. */
 export const OPEN_PLACE_EVENT = 'commute:open-place'
+
+export interface RoutePair {
+  from: string
+  to: string
+}
 
 export type Place
   = | { kind: 'station', id: string }
     | { kind: 'hub', slug: string }
     | { kind: 'line', key: string }
+    | { kind: 'route', pair: RoutePair }
 
 export function placeOf(searchable: Searchable): Place | null {
   if (searchable.type === 'LINE') return { kind: 'line', key: `${searchable.operator}:${searchable.line.lineCode}` }

@@ -183,7 +183,7 @@ async function desktopPane(page: Page, check: Check) {
   check('pane: back from Temukan', path(page) === '/', path(page))
 }
 
-const consoleInput = (page: Page) => page.getByRole('combobox', { name: 'Cari stasiun, halte, atau lin' })
+const consoleInput = (page: Page) => page.getByRole('combobox', { name: 'Cari stasiun, halte, lin, atau rute' })
 
 async function openConsole(page: Page) {
   await page.keyboard.press('Control+k')
@@ -225,6 +225,19 @@ async function desktopConsole(page: Page, check: Check) {
   await until(page, '/lines/KCI/B')
   check('console: opens a line', path(page) === '/lines/KCI/B', path(page))
 
+  const answer = page.getByRole('button', { name: 'Tutup rute' })
+  for (const [pair, where] of [['cikini gondangdia', 'from a page'], ['kcisud mrtblm', 'over an open route']]) {
+    await openConsole(page)
+    await page.keyboard.type(pair)
+    await page.keyboard.press('Enter')
+    await until(page, '/search')
+    check(`console: a route ${where} opens in Temukan`, path(page) === '/search' && await answer.isVisible(), path(page))
+  }
+  check('console: the second route replaces the first', await page.getByText('Blok M BCA').first().isVisible())
+  await page.goBack()
+  await until(page, '/lines/KCI/B')
+  check('console: back from a route', path(page) === '/lines/KCI/B', path(page))
+
   await page.goto(`${BASE}/map`)
   await page.waitForTimeout(4000)
   for (const [name, cardName] of [['Blok M BCA', 'Detail stasiun'], ['Lin Bogor', 'Detail lin']]) {
@@ -236,6 +249,11 @@ async function desktopConsole(page: Page, check: Check) {
     await opened.waitFor({ timeout: 5000 }).catch(() => {})
     check(`console on the map: opens ${name} there`, path(page) === '/map' && await opened.isVisible(), path(page))
   }
+  await openConsole(page)
+  await page.keyboard.type('kcisud mrtblm')
+  await page.keyboard.press('Enter')
+  await settle(page)
+  check('console on the map: draws a route there', new URL(page.url()).pathname + new URL(page.url()).search === '/map?from=KCI-SUD&to=MRTJ-BLM', page.url())
 }
 
 /** With nothing behind it, the way out goes up. */

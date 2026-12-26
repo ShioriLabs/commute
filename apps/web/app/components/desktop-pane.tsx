@@ -1,15 +1,18 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, type Location } from 'react-router'
+import { OPEN_PLACE_EVENT, type Place, type RoutePair } from '~/lib/open-place'
 
 // Desktop home's right pane. Pages open over the feed with their real URL. PaneState marks an entry
 // opened from home, so routes/home.tsx keeps the feed.
 
-interface PaneState {
+export interface PaneState {
   pane: true
   /** Pages deep; 1 is the first. */
   paneDepth: number
   /** Swapped in, not pushed. */
   paneSibling?: boolean
+  /** Temukan only: the route to open on. */
+  route?: RoutePair
 }
 
 export function paneStateOf(location: Location): PaneState | null {
@@ -166,6 +169,24 @@ export function DesktopPaneProvider({ outlet, children }: { outlet: ReactNode, c
     if (pathRef.current === next) return
     if (pathRef.current === null) feedScroll.current = window.scrollY
     void navigate(next, { state: { pane: true, paneDepth: depthRef.current + 1 } satisfies PaneState })
+  }, [navigate])
+
+  // A route from the console opens in Temukan.
+  useEffect(() => {
+    const onPlace = (event: Event) => {
+      const place = (event as CustomEvent<Place>).detail
+      if (place.kind !== 'route') return
+      event.preventDefault()
+      const replace = pathRef.current === '/search'
+      if (pathRef.current === null) feedScroll.current = window.scrollY
+      void navigate('/search', {
+        replace,
+        preventScrollReset: replace,
+        state: { pane: true, paneDepth: depthRef.current + (replace ? 0 : 1), route: place.pair } satisfies PaneState
+      })
+    }
+    window.addEventListener(OPEN_PLACE_EVENT, onPlace)
+    return () => window.removeEventListener(OPEN_PLACE_EVENT, onPlace)
   }, [navigate])
 
   // A row picked from a deeper page, waiting for the rewind.
