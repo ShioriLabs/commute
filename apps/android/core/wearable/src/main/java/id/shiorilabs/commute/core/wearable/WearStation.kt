@@ -89,7 +89,7 @@ fun WearDirection.nextDepartures(now: Instant, n: Int): List<Instant> {
 
 /** The departures of the service day that started on [date], earliest first. */
 private fun WearDirection.departuresOn(date: LocalDate): Sequence<Instant> {
-    val day = days[serviceDayOf(date.atTime(NOON))] ?: return emptySequence()
+    val day = days[serviceDayOf(date.atTime(NOON), lineKey.substringBefore(':'))] ?: return emptySequence()
     val start = day.start ?: ROLLOVER_MINUTE
     return day.minutes
         .sortedBy { servicePosition(it, start) }

@@ -70,6 +70,7 @@ private fun fareRoute(params: Map<String, String>): Route {
             at = params["at"],
             modes = params["modes"],
             walking = params["walking"],
+            arriveBy = params["arriveBy"],
         )
     }
     return Route.Otw(
@@ -79,6 +80,7 @@ private fun fareRoute(params: Map<String, String>): Route {
         at = params["at"],
         modes = params["modes"],
         walking = params["walking"],
+        arriveBy = params["arriveBy"],
     )
 }
 

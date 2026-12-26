@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,12 +22,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -36,6 +40,7 @@ import id.shiorilabs.commute.core.ui.components.RoundelSize
 import id.shiorilabs.commute.core.ui.components.TransferIcon
 import id.shiorilabs.commute.core.ui.ext.insetRing
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
+import id.shiorilabs.commute.core.ui.theme.Amber800
 import id.shiorilabs.commute.core.ui.theme.Emerald700
 import id.shiorilabs.commute.core.ui.theme.Fixed
 import id.shiorilabs.commute.core.ui.theme.Slate200
@@ -52,7 +57,8 @@ import id.shiorilabs.commute.feature.journey.domain.JourneyDeparture
 import id.shiorilabs.commute.feature.journey.domain.JourneyLabel
 import id.shiorilabs.commute.feature.journey.domain.estimatedDurationOf
 import id.shiorilabs.commute.feature.journey.domain.formatDuration
-import id.shiorilabs.commute.feature.journey.domain.formatRupiah
+import id.shiorilabs.commute.feature.journey.domain.formatFare
+import id.shiorilabs.commute.feature.journey.domain.hasLeft
 import id.shiorilabs.commute.feature.journey.domain.isLastTrain
 import id.shiorilabs.commute.feature.journey.domain.isOnFoot
 import id.shiorilabs.commute.feature.journey.domain.rides
@@ -97,6 +103,8 @@ private const val LIVE_MINUTES = 60
  * the lines and fare on the right; where it boards and the later trains, after Citymapper; transfers
  * and the "why" tokens at the foot.
  *
+ * @param arriveBy the deadline, on an answer to one: the row then says when to go at the latest and
+ *   never counts down, as the trip is planned by the clock.
  * @param departures live boardings, soonest first (home's saved routes): the answer is cached per
  *   slot, so the journey's own train may have left; the row leads with the first instead.
  */
@@ -108,6 +116,7 @@ internal fun JourneyOptionRow(
     onSelect: () -> Unit,
     modifier: Modifier = Modifier,
     departures: List<JourneyDeparture>? = null,
+    arriveBy: Instant? = null,
 ) {
     val labels = sortJourneyLabels(journey.labels)
     val rides = journey.rides
@@ -115,16 +124,38 @@ internal fun JourneyOptionRow(
     val boardsAt = live0?.departureAt ?: rides.firstNotNullOfOrNull { it.departureAt }
     val arrivalAt = if (live0 != null) live0.arrivalAt else journey.arrivalAt
     val duration = if (boardsAt != null && arrivalAt != null) formatDuration(boardsAt, arrivalAt).ifEmpty { null } else estimatedDurationOf(journey)
-    val fareText = journey.totalFare?.let(::formatRupiah)
+    val fareText = journey.totalFare?.let(::formatFare)
     val minutesAway = boardsAt?.let { Math.floorDiv(Duration.between(now, it).toMillis(), 60_000L) }
-    val live = minutesAway != null && minutesAway < LIVE_MINUTES
+    val live = arriveBy == null && minutesAway != null && minutesAway < LIVE_MINUTES
     val lead = when {
-        boardsAt == null -> duration ?: walkOnlyLength(journey) ?: stringResource(R.string.journey_option_untimed)
+        boardsAt == null -> journey.leaveBy?.let(::formatClock) ?: duration ?: walkOnlyLength(journey) ?: stringResource(R.string.journey_option_untimed)
+        arriveBy != null -> formatClock(boardsAt)
         minutesAway!! <= 0 -> stringResource(R.string.journey_option_now)
         live -> stringResource(R.string.journey_option_minutes_away, minutesAway.toInt())
         else -> formatClock(boardsAt)
     }
-    val later = (departures?.drop(1) ?: journey.moreDepartures).take(2).map { formatClock(it.departureAt) }
+    // When to be at the stop for a bus, which has no time of its own.
+    val leaveBy = journey.leaveBy.takeIf { boardsAt == null }
+    val goAt = boardsAt ?: leaveBy
+    val left = arriveBy != null && goAt != null && hasLeft(goAt, now)
+    // With a deadline these are earlier ones, so the ones that left are no use.
+    val later = (departures?.drop(1) ?: journey.moreDepartures)
+        .filter { arriveBy == null || !hasLeft(it.departureAt, now) }
+        .take(2)
+        .map { formatClock(it.departureAt) }
+    val eyebrow = when {
+        arriveBy == null || goAt == null -> null
+        journey.late -> stringResource(R.string.journey_option_first_train)
+        leaveBy != null -> stringResource(if (left) R.string.journey_option_leave_by_gone else R.string.journey_option_leave_by)
+        else -> stringResource(if (left) R.string.journey_option_board_by_gone else R.string.journey_option_board_by)
+    }
+    // A bus never gets an arrival, only how long the trip usually takes.
+    val busNote = when {
+        arriveBy == null || goAt == null || arrivalAt != null -> null
+        duration == null -> stringResource(R.string.journey_option_untimed_bus)
+        leaveBy != null -> stringResource(R.string.journey_option_spare, duration)
+        else -> stringResource(R.string.journey_option_then_bus, duration)
+    }
     val from = rides.firstOrNull()?.from?.name
 
     // w-full text-left px-4 py-3
@@ -134,10 +165,22 @@ internal fun JourneyOptionRow(
             .clickable(role = Role.Button, onClick = onSelect)
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
+        // Over the full width: a long chain of lines leaves little room beside it.
+        if (eyebrow != null) {
+            Text(
+                text = eyebrow,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (left || journey.late) Amber800 else Slate600,
+            )
+        }
+        LeadRow(
+            lead = {
                 Text(
                     text = lead,
+                    maxLines = 1,
+                    softWrap = false,
                     style = MaterialTheme.typography.headlineSmall.copy(
                         fontSize = 24.sp,
                         lineHeight = 30.sp,
@@ -145,8 +188,15 @@ internal fun JourneyOptionRow(
                         fontFeatureSettings = TABULAR,
                     ),
                     fontWeight = FontWeight.Bold,
-                    color = if (live) Emerald700 else MaterialTheme.colorScheme.onBackground,
+                    color = when {
+                        live -> Emerald700
+                        left -> Slate500
+                        else -> MaterialTheme.colorScheme.onBackground
+                    },
                 )
+            },
+            under = {
+                if (busNote != null) return@LeadRow
                 // mt-0.5 text-sm font-semibold text-slate-600
                 Row(
                     modifier = Modifier.padding(top = 2.dp),
@@ -174,6 +224,8 @@ internal fun JourneyOptionRow(
                             listOfNotNull(arrivalAt?.let { stringResource(R.string.journey_option_arrives, formatClock(it)) }, duration).joinToString(" · ")
                         } else if (journey.isOnFoot) {
                             stringResource(R.string.journey_option_on_foot)
+                        } else if (arriveBy != null) {
+                            stringResource(R.string.journey_option_untimed_bus_deadline)
                         } else if (duration != null) {
                             stringResource(R.string.journey_option_untimed_bus_estimate)
                         } else {
@@ -182,20 +234,31 @@ internal fun JourneyOptionRow(
                         Text(text, style = small, fontWeight = FontWeight.SemiBold, color = Slate600)
                     }
                 }
-            }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            },
+            side = {
                 RideChain(journey, lines)
                 Text(
+                    textAlign = TextAlign.End,
                     text = fareText ?: stringResource(R.string.journey_fare_unknown),
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp, fontFeatureSettings = TABULAR),
                     fontWeight = FontWeight.Bold,
                     color = Slate900,
                 )
-            }
+            },
+        )
+        if (busNote != null) {
+            Text(
+                text = busNote,
+                modifier = Modifier.padding(top = 4.dp),
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp, fontFeatureSettings = TABULAR),
+                fontWeight = FontWeight.SemiBold,
+                color = Slate600,
+            )
         }
         if (from != null) {
+            val laterText = if (arriveBy != null) R.string.journey_earlier_departures else R.string.journey_next_departures
             Text(
-                text = (if (later.isNotEmpty()) stringResource(R.string.journey_next_departures, later.joinToString(", ")) + " " else "") +
+                text = (if (later.isNotEmpty()) stringResource(laterText, later.joinToString(", ")) + " " else "") +
                     stringResource(R.string.journey_option_from, from),
                 modifier = Modifier.padding(top = 4.dp),
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
@@ -249,6 +312,36 @@ internal fun JourneyOptionRow(
     }
 }
 
+/**
+ * An option's head: [lead] over [under] on the left, [side] on the right. The lead is never cut or
+ * wrapped: [side] gets what is left beside it and wraps its line chain instead. The web's
+ * `flex-1 min-w-min` beside `min-w-0`.
+ */
+@Composable
+private fun LeadRow(lead: @Composable () -> Unit, under: @Composable () -> Unit, side: @Composable () -> Unit) {
+    Layout(
+        contents = listOf(
+            lead,
+            { Column { under() } },
+            { Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) { side() } },
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) { (leads, unders, sides), constraints ->
+        val width = constraints.maxWidth
+        val gap = 12.dp.roundToPx()
+        val loose = Constraints(maxWidth = width)
+        val leadPart = leads.first().measure(loose)
+        val underPart = unders.first()
+        val sidePart = sides.first().measure(loose.copy(maxWidth = (width - gap - leadPart.width).coerceAtLeast(0)))
+        val underPlaced = underPart.measure(loose.copy(maxWidth = (width - gap - sidePart.width).coerceAtLeast(leadPart.width)))
+        layout(width, maxOf(leadPart.height + underPlaced.height, sidePart.height)) {
+            leadPart.place(0, 0)
+            underPlaced.place(0, leadPart.height)
+            sidePart.place(width - sidePart.width, 0)
+        }
+    }
+}
+
 /** A w-6 token, named for readers. */
 @Composable
 private fun TokenBadge(token: Token, name: String) {
@@ -263,6 +356,9 @@ private fun TokenBadge(token: Token, name: String) {
         Icon(imageVector = token.icon, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.White)
     }
 }
+
+/** `rounded-2xl` around the lines of one shared trunk. */
+private val GroupShape = RoundedCornerShape(16.dp)
 
 /** The lines ridden, in order, chevron-joined; a shared trunk is one chip ("1 / 6B"). */
 @OptIn(ExperimentalLayoutApi::class)
@@ -280,30 +376,34 @@ internal fun RideChain(journey: Journey, lines: Map<String, LineInfo>, modifier:
                 if (index > 0) {
                     Icon(CommuteIcons.Chevron, contentDescription = null, modifier = Modifier.size(12.dp), tint = Slate500)
                 }
-                Row(
+                // Many corridors on one road wrap inside their plate, so its corners stay a plate's.
+                FlowRow(
                     modifier = if (legLines.size > 1) {
                         Modifier
-                            .clip(CircleShape)
+                            .clip(GroupShape)
                             .background(themed(Color.White.copy(alpha = 0.8f), StoneFillDark))
-                            .insetRing(CircleShape, 0.05f)
+                            .insetRing(GroupShape, 0.05f)
                             .padding(2.dp)
                     } else {
                         Modifier
                     },
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     legLines.forEachIndexed { i, line ->
-                        if (i > 0) {
-                            Text("/", fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, color = Slate400)
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (i > 0) {
+                                Text("/", fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, color = Slate400)
+                            }
+                            LineRoundel(
+                                code = line.code,
+                                color = line.color,
+                                operator = ride.operator,
+                                size = RoundelSize.SM,
+                                modifier = Modifier.semantics { contentDescription = line.name },
+                            )
                         }
-                        LineRoundel(
-                            code = line.code,
-                            color = line.color,
-                            operator = ride.operator,
-                            size = RoundelSize.SM,
-                            modifier = Modifier.semantics { contentDescription = line.name },
-                        )
                     }
                 }
             }

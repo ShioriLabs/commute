@@ -52,8 +52,8 @@ class SavedStationsViewModel @Inject constructor(
     /** The names of the stations at either end of a pinned pair, by id, as they load. */
     private val names = MutableStateFlow<Map<String, String>>(emptyMap())
 
-    /** The service day the loaded boards belong to. */
-    private var loadedDay: ServiceDayName? = null
+    /** The service day each card was loaded for: on cuti bersama operators run different ones. */
+    private val loadedDays = mutableMapOf<String, ServiceDayName>()
 
     /** The hour each loaded board belongs to, by station: a halte's, whose frequencies are the hour's. */
     private val loadedHours = mutableMapOf<String, Int?>()
@@ -141,10 +141,9 @@ class SavedStationsViewModel @Inject constructor(
      * hour's.
      */
     fun onClockTick(now: LocalDateTime) {
-        val day = serviceDayOf(now)
-        if (loadedDay == null) return
+        if (loadedDays.isEmpty()) return
         cards.value.keys
-            .filter { loadedDay != day || loadedHours[it] != boardHour(it, now) }
+            .filter { loadedDays[it].let { day -> day != null && day != serviceDayOf(now, it.substringBefore('-')) } || loadedHours[it] != boardHour(it, now) }
             .forEach { load(it, now) }
     }
 
@@ -204,7 +203,7 @@ class SavedStationsViewModel @Inject constructor(
     }
 
     private fun load(stationId: String, now: LocalDateTime = now()) {
-        loadedDay = serviceDayOf(now)
+        loadedDays[stationId] = serviceDayOf(now, stationId.substringBefore('-'))
         loadedHours[stationId] = boardHour(stationId, now)
         // A retry or a day turnover replaces a load still in flight, which would otherwise land
         // after it and put the older board back.

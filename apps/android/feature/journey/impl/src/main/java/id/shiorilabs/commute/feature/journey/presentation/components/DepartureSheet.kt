@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -61,13 +62,16 @@ import id.shiorilabs.commute.core.ui.theme.Slate500
 import id.shiorilabs.commute.core.ui.theme.Slate900
 import id.shiorilabs.commute.feature.journey.R
 import id.shiorilabs.commute.feature.journey.domain.DEPARTURE_HOURS
-import id.shiorilabs.commute.feature.journey.domain.DEPARTURE_MINUTES
-import id.shiorilabs.commute.feature.journey.domain.DEPARTURE_SLOT_MINUTES
+import id.shiorilabs.commute.feature.journey.domain.TimeMode
 import id.shiorilabs.commute.feature.journey.domain.Departure
 import id.shiorilabs.commute.core.time.JAKARTA
 import id.shiorilabs.commute.feature.journey.domain.composeDeparture
 import id.shiorilabs.commute.feature.journey.domain.departureDays
 import id.shiorilabs.commute.feature.journey.domain.formatDepartureDay
+import id.shiorilabs.commute.feature.journey.domain.minutesFor
+import id.shiorilabs.commute.feature.journey.domain.mode
+import id.shiorilabs.commute.feature.journey.domain.nextHalfHour
+import id.shiorilabs.commute.feature.journey.domain.pickedAt
 import id.shiorilabs.commute.feature.journey.domain.quantiseToSlot
 import id.shiorilabs.commute.feature.journey.domain.shiftBySlot
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -81,29 +85,26 @@ private val RowHeight = 44.dp
 private const val PADDING_ROWS = 2
 
 /**
- * When the rider is leaving: a day from chips, then an hour and a minute on two wheels, the minutes
- * on the 20-minute grid the API answers on, so the wheel never shows a time it would floor. Nudges by
+ * When the rider is leaving, or has to be there: a day from chips, then an hour and a minute on two wheels, the minutes
+ * on the grid the API answers on (20 minutes to leave, 5 to arrive), so the wheel never shows a time it would floor. Nudges by
  * whole slots or an hour, goes back to now, or sets the picked time. The web's `DepartureSheet`.
  */
 @Composable
 internal fun DepartureSheet(departure: Departure, onSelect: (Departure) -> Unit, onDismiss: () -> Unit) {
     val now = remember { Instant.now() }
     val days = remember(now) { departureDays(now) }
-    var draft by remember {
-        mutableStateOf(
-            when (departure) {
-                Departure.Now -> quantiseToSlot(now)
-                is Departure.At -> quantiseToSlot(departure.instant)
-            },
-        )
-    }
+    var mode by remember { mutableStateOf(departure.mode) }
+    var draft by remember { mutableStateOf(quantiseToSlot(departure.pickedAt ?: now, departure.mode.stepMinutes)) }
+    val arriving = mode == TimeMode.ARRIVE
+    val step = mode.stepMinutes
+    val minutes = remember(mode) { minutesFor(mode) }
     val local = draft.atZone(JAKARTA)
     val dayIndex = days.indexOf(local.toLocalDate()).coerceAtLeast(0)
-    val title = stringResource(R.string.journey_departure_title)
+    val title = stringResource(if (arriving) R.string.journey_arrival_title else R.string.journey_departure_title)
     val haptics = LocalHapticFeedback.current
     val nudge = { slots: Int ->
         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-        draft = shiftBySlot(Departure.At(draft), slots, Instant.now())
+        draft = shiftBySlot(mode.at(draft), slots, Instant.now())
     }
 
     CommuteBottomSheet(
@@ -115,8 +116,27 @@ internal fun DepartureSheet(departure: Departure, onSelect: (Departure) -> Unit,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Segmented(
+                options = listOf(
+                    TimeMode.DEPART to stringResource(R.string.journey_time_mode_depart),
+                    TimeMode.ARRIVE to stringResource(R.string.journey_time_mode_arrive),
+                ),
+                selected = mode,
+                onSelect = { next ->
+                    if (next != mode) {
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        mode = next
+                        // Keeps a time the rider set. "Now" is no deadline, so that starts ahead of it.
+                        val slotted = quantiseToSlot(draft, next.stepMinutes)
+                        val current = Instant.now()
+                        draft = if (next == TimeMode.ARRIVE && slotted <= current) nextHalfHour(current) else slotted
+                    }
+                },
+                label = stringResource(R.string.journey_time_mode),
+            )
+
             // The day is a tap, not a spin: a handful of days, all visible at once.
-            val dayLabel = stringResource(R.string.journey_departure_day)
+            val dayLabel = stringResource(if (arriving) R.string.journey_arrival_day else R.string.journey_departure_day)
             Row(
                 modifier = Modifier
                     .layout { measurable, constraints ->
@@ -176,29 +196,34 @@ internal fun DepartureSheet(departure: Departure, onSelect: (Departure) -> Unit,
                         items = DEPARTURE_HOURS,
                         selected = local.hour,
                         onSettle = { draft = composeDeparture(local.toLocalDate(), DEPARTURE_HOURS[it], local.minute) },
-                        label = stringResource(R.string.journey_departure_hour),
+                        label = stringResource(if (arriving) R.string.journey_arrival_hour else R.string.journey_departure_hour),
                         modifier = Modifier.width(64.dp),
                     ) { hour -> hour.toString().padStart(2, '0') }
-                    WheelColumn(
-                        items = DEPARTURE_MINUTES,
-                        selected = DEPARTURE_MINUTES.indexOf(local.minute).coerceAtLeast(0),
-                        onSettle = { draft = composeDeparture(local.toLocalDate(), local.hour, DEPARTURE_MINUTES[it]) },
-                        label = stringResource(R.string.journey_departure_minute),
-                        modifier = Modifier.width(64.dp),
-                    ) { minute -> minute.toString().padStart(2, '0') }
+                    // A wheel of its own per grid: its rows are not the other's.
+                    key(mode) {
+                        WheelColumn(
+                            items = minutes,
+                            selected = minutes.indexOf(local.minute).coerceAtLeast(0),
+                            onSettle = { draft = composeDeparture(local.toLocalDate(), local.hour, minutes[it]) },
+                            label = stringResource(if (arriving) R.string.journey_arrival_minute else R.string.journey_departure_minute),
+                            modifier = Modifier.width(64.dp),
+                        ) { minute -> minute.toString().padStart(2, '0') }
+                    }
                 }
             }
 
             // Nudges move by whole slots; a smaller step would move the label, not the answer.
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill(stringResource(R.string.journey_departure_earlier, DEPARTURE_SLOT_MINUTES)) { nudge(-1) }
-                Pill(stringResource(R.string.journey_departure_now), fill = Rose50, ink = Pink700) {
-                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                    onSelect(Departure.Now)
-                    hide()
+                Pill(stringResource(R.string.journey_departure_earlier, step)) { nudge(-1) }
+                if (!arriving) {
+                    Pill(stringResource(R.string.journey_departure_now), fill = Rose50, ink = Pink700) {
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        onSelect(Departure.Now)
+                        hide()
+                    }
                 }
-                Pill(stringResource(R.string.journey_departure_later, DEPARTURE_SLOT_MINUTES)) { nudge(1) }
-                Pill(stringResource(R.string.journey_departure_hour_later)) { nudge(60 / DEPARTURE_SLOT_MINUTES) }
+                Pill(stringResource(R.string.journey_departure_later, step)) { nudge(1) }
+                Pill(stringResource(R.string.journey_departure_hour_later)) { nudge(60 / step) }
             }
 
             Text(
@@ -210,7 +235,7 @@ internal fun DepartureSheet(departure: Departure, onSelect: (Departure) -> Unit,
                     .background(MaterialTheme.colorScheme.primary)
                     .clickable(role = Role.Button) {
                         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                        onSelect(Departure.At(draft))
+                        onSelect(mode.at(draft))
                         hide()
                     }
                     .padding(vertical = 14.dp),

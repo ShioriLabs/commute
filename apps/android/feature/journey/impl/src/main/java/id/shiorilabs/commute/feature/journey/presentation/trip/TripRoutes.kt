@@ -32,5 +32,6 @@ internal fun tripRoute(
         at = params.at,
         modes = params.modes,
         walking = params.walking,
+        arriveBy = params.arriveBy,
     )
 }

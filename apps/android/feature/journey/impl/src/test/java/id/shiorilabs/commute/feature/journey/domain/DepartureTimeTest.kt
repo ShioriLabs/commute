@@ -62,4 +62,35 @@ class DepartureTimeTest {
         assertEquals(Duration.ofSeconds(1), untilDepartureStale(previous, now))
         assertNull(untilDepartureStale(Departure.Now, now))
     }
+
+    @Test
+    fun `a deadline is picked on a five-minute grid`() {
+        assertEquals((0..55 step 5).toList(), minutesFor(TimeMode.ARRIVE))
+        assertEquals(listOf(0, 20, 40), minutesFor(TimeMode.DEPART))
+        assertEquals(Instant.parse("2026-10-05T01:45:00Z"), quantiseToSlot(now, TimeMode.ARRIVE.stepMinutes))
+        assertEquals(
+            Instant.parse("2026-10-05T01:50:00Z"),
+            shiftBySlot(Departure.ArriveBy(Instant.parse("2026-10-05T01:45:00Z")), 1, now),
+        )
+    }
+
+    @Test
+    fun `an arrival starts at the next half hour`() {
+        assertEquals(Instant.parse("2026-10-05T02:00:00Z"), nextHalfHour(now))
+        assertEquals(Instant.parse("2026-10-05T02:30:00Z"), nextHalfHour(Instant.parse("2026-10-05T02:00:00Z")))
+    }
+
+    @Test
+    fun `a deadline says it is one`() {
+        assertEquals("Tiba 09.05", formatDepartureLabel(Departure.ArriveBy(Instant.parse("2026-10-05T02:05:00Z")), now))
+        assertEquals("Tiba besok 08.30", formatDepartureLabel(Departure.ArriveBy(Instant.parse("2026-10-06T01:30:00Z")), now))
+        assertEquals("Tiba Rab, 7 Okt 08.30", formatDepartureLabel(Departure.ArriveBy(Instant.parse("2026-10-07T01:30:00Z")), now))
+    }
+
+    @Test
+    fun `a deadline goes stale on its own grid`() {
+        assertFalse(isStaleDeparture(Departure.ArriveBy(Instant.parse("2026-10-05T01:45:00Z")), now))
+        assertTrue(isStaleDeparture(Departure.ArriveBy(Instant.parse("2026-10-05T01:40:00Z")), now))
+        assertEquals(Duration.ofSeconds(150), untilDepartureStale(Departure.ArriveBy(Instant.parse("2026-10-05T01:45:00Z")), now))
+    }
 }

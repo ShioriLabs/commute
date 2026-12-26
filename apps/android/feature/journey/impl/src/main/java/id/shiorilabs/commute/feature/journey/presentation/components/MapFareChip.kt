@@ -72,7 +72,7 @@ import id.shiorilabs.commute.feature.journey.domain.Journey
 import id.shiorilabs.commute.feature.journey.domain.LINE_COLOR_FALLBACK
 import id.shiorilabs.commute.feature.journey.domain.estimatedDurationOf
 import id.shiorilabs.commute.feature.journey.domain.formatDuration
-import id.shiorilabs.commute.feature.journey.domain.formatRupiah
+import id.shiorilabs.commute.feature.journey.domain.formatFare
 import id.shiorilabs.commute.feature.journey.domain.isOnFoot
 import id.shiorilabs.commute.feature.journey.domain.rides
 import id.shiorilabs.commute.feature.journey.domain.walkOnlyLength
@@ -121,7 +121,7 @@ internal fun MapFareChipBody(
     val minutesAway = boardsAt?.let { Math.floorDiv(Duration.between(now, it).toMillis(), 60_000L) }
     val live = minutesAway != null && minutesAway < LIVE_MINUTES
     val lead = when {
-        boardsAt == null -> journey?.let(::walkOnlyLength) ?: stringResource(R.string.journey_option_untimed)
+        boardsAt == null -> journey?.leaveBy?.let { stringResource(R.string.journey_map_chip_leave_by, formatClock(it)) } ?: journey?.let(::walkOnlyLength) ?: stringResource(R.string.journey_option_untimed)
         minutesAway!! <= 0 -> stringResource(R.string.journey_option_now)
         live -> stringResource(R.string.journey_option_minutes_away, minutesAway.toInt())
         else -> formatClock(boardsAt)
@@ -244,7 +244,7 @@ internal fun MapFareChipBody(
                             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 RideChain(journey, lines)
                                 Text(
-                                    text = formatRupiah(journey.totalFare!!),
+                                    text = formatFare(journey.totalFare!!),
                                     style = small,
                                     fontWeight = FontWeight.Bold,
                                     color = Slate700,

@@ -67,4 +67,10 @@ class JourneyFormatTest {
         assertNull(estimatedDurationOf(journey()))
         assertNull(estimatedDurationOf(journey().copy(estimate = JourneyEstimate(300, 300, emptyList()))))
     }
+
+    @Test
+    fun `a free fare is a word`() {
+        assertEquals("Gratis", formatFare(0))
+        assertEquals("Rp1", formatFare(1))
+    }
 }

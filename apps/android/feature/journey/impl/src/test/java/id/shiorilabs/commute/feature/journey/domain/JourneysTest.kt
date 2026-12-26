@@ -1,5 +1,6 @@
 package id.shiorilabs.commute.feature.journey.domain
 
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -45,5 +46,31 @@ class JourneysTest {
         assertEquals(StationPair("B", "A"), pair.with(PairEnd.DESTINATION, "A"))
         assertEquals(StationPair("C", "B"), pair.with(PairEnd.ORIGIN, "C"))
         assertEquals(StationPair("C", null), StationPair().with(PairEnd.ORIGIN, "C"))
+    }
+
+    private val eight = Instant.parse("2026-12-28T01:00:00Z")
+    private fun at(minutes: Long) = eight.plusSeconds(minutes * 60)
+    private fun train(minutes: Long) = journey(ride("KCI:B", "KCI-BOO", "KCI-MRI", departureAt = at(minutes)))
+    private val bus = journey(ride("TJ:1", "TJ-A", "TJ-B"))
+
+    @Test
+    fun `nothing is said while a train or a bus can still be made`() {
+        assertNull(arriveByNoticeOf(listOf(train(-10)), arriveBy = null, now = eight))
+        assertNull(arriveByNoticeOf(listOf(train(-10), train(5)), at(60), eight))
+        assertNull(arriveByNoticeOf(listOf(train(-10), bus.copy(leaveBy = at(5))), at(60), eight))
+        // Within the minute a late train still gets.
+        assertNull(arriveByNoticeOf(listOf(train(-1)), at(60), eight))
+    }
+
+    @Test
+    fun `a missed deadline names the last way that would have made it`() {
+        assertEquals(ArriveByNotice.Missed(at(-5)), arriveByNoticeOf(listOf(train(-20), train(-5), bus.copy(leaveBy = at(-2))), at(60), eight))
+        assertEquals(ArriveByNotice.MissedBus(at(-3)), arriveByNoticeOf(listOf(bus.copy(leaveBy = at(-3))), at(60), eight))
+    }
+
+    @Test
+    fun `with only late trains, no train is early enough`() {
+        assertEquals(ArriveByNotice.Late(at(60)), arriveByNoticeOf(listOf(train(90).copy(late = true)), at(60), eight))
+        assertNull(arriveByNoticeOf(listOf(bus), at(60), eight))
     }
 }

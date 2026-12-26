@@ -117,11 +117,13 @@ class CommuteServiceImpl @Inject constructor(
         modes: String?,
         walking: String?,
         ifNoneMatch: String?,
+        arriveBy: String?,
     ): Fetched<OtwResult> =
         client.get("_internal/otw/${fromId.encodeURLPathPart()}/${toId.encodeURLPathPart()}") {
             // Ktor drops a null parameter, so an unset criterion never reaches the query string.
             parameter("paymentMethod", paymentMethod)
             parameter("at", at)
+            parameter("arriveBy", arriveBy)
             parameter("modes", modes)
             parameter("walking", walking)
             validator(ifNoneMatch)

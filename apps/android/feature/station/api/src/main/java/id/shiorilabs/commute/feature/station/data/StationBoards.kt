@@ -28,8 +28,8 @@ import java.time.LocalDateTime
  * Doesn't complete while its parts are cached ones; a collector cancels it.
  */
 fun StationRepository.board(stationId: String, now: LocalDateTime): Flow<StationBoard> {
-    val day = serviceDayOf(now)
-    val nextDay = nextServiceDayOf(now)
+    val day = serviceDayOf(now, stationId.substringBefore('-'))
+    val nextDay = nextServiceDayOf(now, stationId.substringBefore('-'))
     val halte = isTransJakarta(stationId)
     // A halte's timetable is a 404 on the API, so it is never asked for, today's or tomorrow's:
     // its frequencies are its board, as on the web.
@@ -71,8 +71,8 @@ fun StationRepository.board(stationId: String, now: LocalDateTime): Flow<Station
  * whole enough to show.
  */
 fun StationRepository.cachedBoard(stationId: String, now: LocalDateTime): StationBoard? {
-    val day = serviceDayOf(now)
-    val nextDay = nextServiceDayOf(now)
+    val day = serviceDayOf(now, stationId.substringBefore('-'))
+    val nextDay = nextServiceDayOf(now, stationId.substringBefore('-'))
     val halte = isTransJakarta(stationId)
     val station = station(stationId).cached() ?: return null
     // A halte has no timetable to hold: it is the empty one it really is.

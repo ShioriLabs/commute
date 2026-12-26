@@ -63,6 +63,7 @@ import id.shiorilabs.commute.core.ui.theme.Amber100
 import id.shiorilabs.commute.core.ui.theme.Amber950
 import id.shiorilabs.commute.core.ui.time.updatedAgoText
 import id.shiorilabs.commute.feature.journey.R
+import id.shiorilabs.commute.feature.journey.domain.Departure
 import id.shiorilabs.commute.feature.journey.domain.Journey
 import id.shiorilabs.commute.feature.journey.domain.JourneyCriteria
 import id.shiorilabs.commute.feature.journey.domain.JourneyStop
@@ -192,6 +193,8 @@ internal fun FarePanel(
                     lines = state.lines,
                     now = now,
                     onSelect = actions.onSelectJourney,
+                    arriveBy = trip.answer.arriveBy,
+                    onLeaveNow = { actions.onCriteriaChange(state.criteria.copy(departure = Departure.Now)) },
                 )
                 footer()
             }

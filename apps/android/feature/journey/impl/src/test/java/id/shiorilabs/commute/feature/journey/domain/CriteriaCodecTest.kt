@@ -1,5 +1,6 @@
 package id.shiorilabs.commute.feature.journey.domain
 
+import org.junit.Assert.assertTrue
 import id.shiorilabs.commute.core.datastore.StoredFareCriteria
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -45,7 +46,7 @@ class CriteriaCodecTest {
     fun `a link overrides only what it carries`() {
         val own = JourneyCriteria(paymentMethod = PaymentMethod.QRIS_TAP, walking = WalkingSpeed.SLOW)
 
-        val linked = own.withLink(paymentMethod = null, at = "2026-10-05T10:20:00+07:00", modes = "rail", walking = "nope", now = now)
+        val linked = own.withLink(paymentMethod = null, at = "2026-10-05T10:20:00+07:00", modes = "rail", walking = "nope", arriveBy = null, now = now)
 
         assertEquals(JourneyCriteria(PaymentMethod.QRIS_TAP, Departure.At(later), Modes.RAIL, WalkingSpeed.SLOW), linked)
     }
@@ -59,7 +60,7 @@ class CriteriaCodecTest {
             JourneyCriteria(PaymentMethod.STORED_VALUE, Departure.At(later), Modes.ALL, WalkingSpeed.BRISK),
         ).forEach { opened ->
             val params = opened.toLinkParams()
-            assertEquals(opened, own.withLink(params.paymentMethod, params.at, params.modes, params.walking, now))
+            assertEquals(opened, own.withLink(params.paymentMethod, params.at, params.modes, params.walking, params.arriveBy, now))
         }
     }
 
@@ -79,5 +80,33 @@ class CriteriaCodecTest {
             ),
         )
         assertNull(fareShareUrl(null, "MRTJ-LBB", JourneyCriteria(), null))
+    }
+
+    private val deadline = Departure.ArriveBy(now.plusSeconds(2 * 60 * 60).let { quantiseToSlot(it, TimeMode.ARRIVE.stepMinutes) })
+
+    @Test
+    fun `a deadline is asked for in place of a departure`() {
+        val criteria = JourneyCriteria(departure = deadline)
+
+        assertEquals(TripQueryParams(arriveBy = deadline.instant.toString()), tripQueryParams(criteria))
+        assertNull(criteria.toLinkParams().at)
+        assertTrue(fareShareUrl("KCI-SUD", "MRTJ-LBB", criteria, null)!!.contains("&arriveBy="))
+    }
+
+    @Test
+    fun `a stored deadline comes back as one, and a past one as now`() {
+        assertEquals(deadline, JourneyCriteria(departure = deadline).toStored().toCriteria(now).departure)
+        assertEquals(Departure.Now, StoredFareCriteria(fareTime = "2020-01-01T00:00:00Z", timeMode = "arrive").toCriteria(now).departure)
+        // Stored before there were deadlines.
+        assertEquals(Departure.At(later), StoredFareCriteria(fareTime = later.toString()).toCriteria(now).departure)
+    }
+
+    @Test
+    fun `a link's deadline wins over its departure, and an opener's departure over a stored deadline`() {
+        val own = JourneyCriteria(departure = deadline)
+
+        assertEquals(deadline, JourneyCriteria().withLink(null, later.toString(), null, null, deadline.instant.toString(), now).departure)
+        assertEquals(Departure.Now, own.withLink(null, "now", null, null, null, now).departure)
+        assertEquals(deadline, own.withLink(null, null, null, null, "garbage", now).departure)
     }
 }

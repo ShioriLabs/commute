@@ -125,7 +125,8 @@ interface CommuteService {
      * Every criterion is optional and is sent only when non-null: an absent one is the server's
      * default, which keeps a default search on the same cache entry the web warms.
      * [paymentMethod] is `STORED_VALUE` or `QRIS_TAP`; [at] an ISO-8601 instant; [modes] `rail` to
-     * leave TransJakarta out; [walking] `BRISK`, `SLOW` or `SLOWEST`.
+     * leave TransJakarta out; [walking] `BRISK`, `SLOW` or `SLOWEST`. [arriveBy], an instant to be
+     * there by, goes in place of [at]: both at once are a 400.
      */
     suspend fun getOtw(
         fromId: String,
@@ -135,6 +136,7 @@ interface CommuteService {
         modes: String? = null,
         walking: String? = null,
         ifNoneMatch: String? = null,
+        arriveBy: String? = null,
     ): Fetched<OtwResult>
 
     /**

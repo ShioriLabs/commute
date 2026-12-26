@@ -213,9 +213,10 @@ class FakeCommuteService : CommuteService {
         modes: String?,
         walking: String?,
         ifNoneMatch: String?,
+        arriveBy: String?,
     ): Fetched<OtwResult> {
         tripsCalls++
-        return answer(ifNoneMatch) { trips(fromId, toId, TripCriteria(paymentMethod, at, modes, walking)) }
+        return answer(ifNoneMatch) { trips(fromId, toId, TripCriteria(paymentMethod, at, modes, walking, arriveBy)) }
     }
 
     var tripLogUpload: suspend (body: ByteArray, appVersion: String) -> Unit = { _, _ -> error("uploadTripLog was not stubbed") }
@@ -238,5 +239,6 @@ class FakeCommuteService : CommuteService {
         val at: String?,
         val modes: String?,
         val walking: String?,
+        val arriveBy: String? = null,
     )
 }

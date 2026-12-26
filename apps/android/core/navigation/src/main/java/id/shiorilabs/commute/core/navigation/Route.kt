@@ -108,6 +108,7 @@ sealed interface Route : NavKey {
         val at: String? = null,
         val modes: String? = null,
         val walking: String? = null,
+        val arriveBy: String? = null,
     ) : Route
 
     /**
@@ -134,6 +135,7 @@ sealed interface Route : NavKey {
         val at: String? = null,
         val modes: String? = null,
         val walking: String? = null,
+        val arriveBy: String? = null,
     ) : Route
 
     /**

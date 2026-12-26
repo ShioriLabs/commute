@@ -20,6 +20,7 @@ import id.shiorilabs.commute.feature.journey.domain.TripStart
 import id.shiorilabs.commute.feature.journey.domain.cardFareFor
 import id.shiorilabs.commute.feature.journey.domain.toTripPlan
 import id.shiorilabs.commute.feature.journey.domain.JourneyLeg
+import id.shiorilabs.commute.feature.journey.domain.resolveArriveByLegs
 import id.shiorilabs.commute.feature.journey.domain.resolveTimedLegs
 import id.shiorilabs.commute.feature.journey.domain.retimeJourney
 import id.shiorilabs.commute.feature.journey.domain.tripStartFor
@@ -144,7 +145,7 @@ class TripViewModel @AssistedInject constructor(
         viewModelScope.launch {
             val now = clock.instant()
             criteria.value = farePreferences.criteria.first().toCriteria(now)
-                .withLink(route.paymentMethod, route.at, route.modes, route.walking, now)
+                .withLink(route.paymentMethod, route.at, route.modes, route.walking, route.arriveBy, now)
         }
         viewModelScope.launch { fetchTrip() }
     }
@@ -172,9 +173,10 @@ class TripViewModel @AssistedInject constructor(
             fromId = route.fromId,
             toId = route.toId,
             paymentMethod = params?.paymentMethod ?: route.paymentMethod,
-            at = params?.at ?: route.at,
+            at = if (params != null) params.at else route.at,
             modes = params?.modes ?: route.modes,
             walking = params?.walking ?: route.walking,
+            arriveBy = if (params != null) params.arriveBy else route.arriveBy,
         )
     }
 
@@ -201,6 +203,7 @@ class TripViewModel @AssistedInject constructor(
                             journey = answer.journeys[index],
                             updatedAt = query.updatedAt,
                             isOutdated = query.isOutdated,
+                            arriveBy = answer.arriveBy,
                         )
                         // An old answer without it says little: wait for the fresh one to say so.
                         query.isFetching -> TripPageState.Loading
@@ -217,6 +220,6 @@ class TripViewModel @AssistedInject constructor(
 }
 
 private fun TripPageState.Loaded.retimed(picks: Map<Int, String>, now: Instant): TripPageState.Loaded {
-    val timed = resolveTimedLegs(journey.legs, picks, notBefore = now)
+    val timed = if (arriveBy != null) resolveArriveByLegs(journey.legs, picks, now) else resolveTimedLegs(journey.legs, picks, notBefore = now)
     return copy(journey = retimeJourney(journey, timed), timed = timed)
 }

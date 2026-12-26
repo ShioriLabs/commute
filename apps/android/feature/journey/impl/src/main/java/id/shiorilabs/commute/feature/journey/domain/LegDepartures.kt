@@ -108,6 +108,18 @@ fun resolveTimedLegs(legs: List<JourneyLeg>, picks: Map<Int, String>, notBefore:
         // Every train of the first leg has left (an answer held past its hour): show the answer as it stands.
         .ifEmpty { if (notBefore != null) resolve(legs, picks, null) else emptyList() }
 
+/**
+ * [resolveTimedLegs] for an answer to a deadline: it starts on the planned train, the latest that
+ * makes it, not on the first listed, unless the rider picked another. Once the trains have left they
+ * keep being shown.
+ */
+fun resolveArriveByLegs(legs: List<JourneyLeg>, picks: Map<Int, String>, now: Instant): List<TimedLeg> {
+    val first = legs.indexOfFirst { it is JourneyLeg.Ride }
+    val planned = (legs.getOrNull(first) as? JourneyLeg.Ride)?.tripId?.let { mapOf(first to it) + picks } ?: picks
+    val timed = resolveTimedLegs(legs, planned, notBefore = now)
+    return if (timed.size == legs.count { upcomingOf(it).isNotEmpty() }) timed else resolveTimedLegs(legs, planned)
+}
+
 private fun resolve(legs: List<JourneyLeg>, picks: Map<Int, String>, notBefore: Instant?): List<TimedLeg> {
     val goneBefore = notBefore?.minusSeconds(DEPARTED_GRACE_S)
     fun upcomingAt(index: Int) = upcomingOf(legs[index]).filter { goneBefore == null || !it.departureAt.isBefore(goneBefore) }
@@ -271,6 +283,8 @@ sealed interface TileLead {
 fun tileLeadOf(departureAt: Instant, now: Instant): TileLead {
     val minutes = Math.floorDiv(Duration.between(now, departureAt).toMillis(), 60_000L)
     return when {
+        // Long gone, which only an answer to a deadline still shows: the clock says it.
+        minutes < -1 -> TileLead.Clock(departureAt)
         minutes <= 0 -> TileLead.Now
         minutes < 60 -> TileLead.Minutes(minutes.toInt())
         else -> TileLead.Clock(departureAt)

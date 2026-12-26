@@ -34,6 +34,9 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -324,7 +327,7 @@ private fun SearchContent(
         ) {
             // Sticky, and drawn over the rows it scrolls past.
             stickyHeader(key = "search-header") {
-                header(Modifier.fillMaxWidth().background(background))
+                header(Modifier.fillMaxWidth().drawBehind { headerBackdrop(background, size.height) })
             }
             when (state) {
                 is UIState.Idle, is UIState.Loading -> if (searching) {
@@ -432,6 +435,17 @@ private fun RouteSelectorSlot(
     )
 }
 
+/** Solid behind the card, fading out over the header's bottom padding, so scrolled content isn't cut off. */
+private fun DrawScope.headerBackdrop(background: Color, height: Float) {
+    val fade = 16.dp.toPx().coerceAtMost(height)
+    drawRect(background, size = Size(size.width, height - fade))
+    drawRect(
+        Brush.verticalGradient(listOf(background, background.copy(alpha = 0f)), startY = height - fade, endY = height),
+        topLeft = Offset(0f, height - fade),
+        size = Size(size.width, fade),
+    )
+}
+
 /**
  * Both ends set: the answer under the card, which folds into the pair's summary over the first
  * stretch of scroll. The header keeps its height as it folds, so the answer never jumps; its white
@@ -480,7 +494,7 @@ private fun AnswerPage(
                 .graphicsLayer { translationY = scroll.value.toFloat() }
                 .drawBehind {
                     val p = if (distance > 0) (scroll.value / distance.toFloat()).coerceIn(0f, 1f) else 0f
-                    drawRect(background, size = Size(size.width, size.height - p * distance))
+                    headerBackdrop(background, size.height - p * distance)
                 }
                 .padding(start = 16.dp, top = 32.dp, end = 16.dp, bottom = 16.dp),
         ) {

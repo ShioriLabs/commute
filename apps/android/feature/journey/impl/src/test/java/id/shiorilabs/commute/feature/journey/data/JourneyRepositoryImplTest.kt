@@ -366,4 +366,26 @@ class JourneyRepositoryImplTest {
 
         assertEquals(2, service.tripsCalls)
     }
+
+    @Test
+    fun `a deadline goes to the API alone, and its answer keeps what it says`() = runTest {
+        var sent: FakeCommuteService.TripCriteria? = null
+        val service = FakeCommuteService().apply {
+            trips = { _, _, criteria ->
+                sent = criteria
+                fixture.copy(
+                    arriveBy = "2026-12-28T09:00:00+07:00",
+                    journeys = fixture.journeys.map { it.copy(late = true, leaveBy = "2026-12-28T07:40:00+07:00") },
+                )
+            }
+        }
+        val by = Instant.parse("2026-12-28T02:00:00Z")
+
+        val answer = JourneyRepositoryImpl(service, testQueryClient(backgroundScope, clock))
+            .trips("KCI-BOO", "MRTJ-LBB", JourneyCriteria(departure = Departure.ArriveBy(by))).fetch().getOrNull()!!
+
+        assertEquals(FakeCommuteService.TripCriteria(null, null, null, null, by.toString()), sent)
+        assertEquals(by, answer.arriveBy)
+        assertTrue(answer.journeys.all { it.late && it.leaveBy == Instant.parse("2026-12-28T00:40:00Z") })
+    }
 }

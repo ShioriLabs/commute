@@ -67,7 +67,7 @@ class StationTimetableViewModel @AssistedInject constructor(
     private val code = stationId.substringAfter('-', "")
     private val station = MutableStateFlow(stationRepository.station(stationId).cached())
     private val timetable = MutableStateFlow(
-        stationRepository.timetable(stationId, serviceDayOf(now())).cached()?.let { Query(it) }
+        stationRepository.timetable(stationId, serviceDayOf(now(), operator)).cached()?.let { Query(it) }
             ?: Query(isFetching = true),
     )
     private val lines = lineRepository.dictionary
@@ -110,7 +110,7 @@ class StationTimetableViewModel @AssistedInject constructor(
         // A retry replaces a load still in flight, which would otherwise land after it.
         load?.cancel()
         load = viewModelScope.launch {
-            stationRepository.timetable(stationId, serviceDayOf(now())).observe().collect { timetable.value = it }
+            stationRepository.timetable(stationId, serviceDayOf(now(), operator)).observe().collect { timetable.value = it }
         }
     }
 

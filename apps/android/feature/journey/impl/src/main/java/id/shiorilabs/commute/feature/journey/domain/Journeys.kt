@@ -31,6 +31,33 @@ val Journey.rides: List<JourneyLeg.Ride> get() = legs.filterIsInstance<JourneyLe
 /** The first timed ride's departure: when the rider actually boards. */
 val Journey.boardsAt: Instant? get() = rides.firstNotNullOfOrNull { it.departureAt }
 
+/** Whether a train or a time to set out is behind the rider, past the grace a late one still gets. */
+fun hasLeft(at: Instant, now: Instant): Boolean = at.isBefore(now.minusSeconds(DEPARTED_GRACE_S))
+
+/** What to say above an answer to a deadline nothing can meet: it is too late to go, or no train is early enough. */
+sealed interface ArriveByNotice {
+    data class Missed(val departureAt: Instant) : ArriveByNotice
+
+    data class MissedBus(val leaveBy: Instant) : ArriveByNotice
+
+    data class Late(val arriveBy: Instant) : ArriveByNotice
+}
+
+/** The notice for [journeys] under [arriveBy], or `null` while one of them can still be made. */
+fun arriveByNoticeOf(journeys: List<Journey>, arriveBy: Instant?, now: Instant): ArriveByNotice? {
+    if (arriveBy == null) return null
+    val timed = journeys.filter { it.boardsAt != null }
+    val trains = timed.filter { !it.late }.mapNotNull { it.boardsAt }
+    val buses = journeys.mapNotNull { it.leaveBy }
+    if ((trains + buses).any { !hasLeft(it, now) }) return null
+    return when {
+        trains.isNotEmpty() -> ArriveByNotice.Missed(trains.max())
+        buses.isNotEmpty() -> ArriveByNotice.MissedBus(buses.max())
+        timed.isNotEmpty() -> ArriveByNotice.Late(arriveBy)
+        else -> null
+    }
+}
+
 /** Nothing to ride: the whole journey is a walk. */
 val Journey.isOnFoot: Boolean get() = legs.isNotEmpty() && legs.all { it is JourneyLeg.Transfer }
 

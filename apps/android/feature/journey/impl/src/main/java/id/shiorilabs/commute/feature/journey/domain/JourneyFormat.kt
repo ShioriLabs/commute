@@ -15,6 +15,9 @@ private val SYMBOLS = DecimalFormatSymbols(Locale.forLanguageTag("id-ID"))
 
 fun formatRupiah(amount: Int): String = "Rp" + DecimalFormat("#,##0", SYMBOLS).format(amount)
 
+/** A fare, where costing nothing is worth a word. */
+fun formatFare(amount: Int): String = if (amount == 0) "Gratis" else formatRupiah(amount)
+
 /** One decimal at most: kilometres are what a rider reads, and a second decimal is noise. */
 fun formatKm(distanceM: Int): String = DecimalFormat("#,##0.#", SYMBOLS).format(distanceM / 1000.0) + " km"
 

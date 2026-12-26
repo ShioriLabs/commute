@@ -100,4 +100,13 @@ class ServiceDayTest {
         assertFalse(restartsToday(hm(1, 30), hm(4, 24)))
         assertFalse(restartsToday(hm(23, 30), hm(4, 24)))
     }
+
+    @Test
+    fun `runs cuti bersama as Sunday only where the operator does`() {
+        // 2026-12-24 is a Thursday.
+        assertEquals(ServiceDayName.SUN, serviceDayOf(at("2026-12-24T12:00:00"), "LRTJBDB"))
+        assertEquals(ServiceDayName.WD, serviceDayOf(at("2026-12-24T12:00:00"), "KCI"))
+        assertEquals(ServiceDayName.WD, serviceDayOf(at("2026-12-24T12:00:00")))
+        assertEquals(ServiceDayName.SUN, nextServiceDayOf(at("2026-12-23T12:00:00"), "LRTJBDB"))
+    }
 }

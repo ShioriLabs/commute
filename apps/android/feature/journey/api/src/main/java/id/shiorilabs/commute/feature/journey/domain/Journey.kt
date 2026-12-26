@@ -17,6 +17,8 @@ data class TripAnswer(
     val from: JourneyStop,
     val to: JourneyStop,
     val journeys: List<Journey>,
+    /** The deadline asked for; `null` on an answer to when to leave. */
+    val arriveBy: Instant? = null,
 )
 
 /**
@@ -46,13 +48,20 @@ data class Journey(
     val resumesAt: Instant? = null,
     /**
      * This route's other boardings in the next hour, soonest first, not counting the one the legs
-     * show. Empty when the route is untimed.
+     * show. With a deadline they are the earlier ones, nearest first. Empty when the route is untimed.
      */
     val moreDepartures: List<JourneyDeparture> = emptyList(),
     /** Only on a journey with TransJakarta in it, which has no published times to read a duration off. */
     val estimate: JourneyEstimate? = null,
     /** The route's share key, as the API and the web's `?j=` name it; `null` on a journey not from the API. */
     val key: String? = null,
+    /** With a deadline: no train on this route gets there in time, and the times are the day's first. */
+    val late: Boolean = false,
+    /**
+     * With a deadline, on a journey that opens with a bus: about when to set out, with some to
+     * spare for a late one. Not a bus's time, so always said with "sekitar".
+     */
+    val leaveBy: Instant? = null,
 )
 
 /** How long a TransJakarta journey probably takes, from observed bus run times, not from a timetable. */
@@ -193,6 +202,8 @@ data class FareSegment(
     val from: JourneyStop,
     val to: JourneyStop,
     val fare: Int?,
+    /** Why the fare is an odd one, such as a promo day's Rp1. */
+    val fareLabel: String? = null,
 )
 
 /**

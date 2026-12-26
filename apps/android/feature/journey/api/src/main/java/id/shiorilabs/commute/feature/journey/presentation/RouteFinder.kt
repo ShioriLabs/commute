@@ -38,7 +38,7 @@ interface RouteFinder {
         modifier: Modifier,
     )
 
-    /** The answer for a complete pair, with "Buka halaman tarif" and the pin under it. */
+    /** The answer for a complete pair, with the pin and share under it. */
     @Composable
     fun Answer(state: RouteFinderState, modifier: Modifier)
 }

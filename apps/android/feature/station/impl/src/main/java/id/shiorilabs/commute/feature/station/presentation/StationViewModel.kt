@@ -54,7 +54,7 @@ class StationViewModel @AssistedInject constructor(
     )
     /** Null until it loads, and left so when it fails: the badge just isn't shown, as on the web. */
     private val crowding = MutableStateFlow(
-        if (isTransJakarta(stationId)) null else stationRepository.crowding(stationId, serviceDayOf(now())).cached(),
+        if (isTransJakarta(stationId)) null else stationRepository.crowding(stationId, serviceDayOf(now(), stationId.substringBefore('-'))).cached(),
     )
 
     /**
@@ -125,7 +125,7 @@ class StationViewModel @AssistedInject constructor(
      * the home feed's do. A halte's also does on the hour, since its frequencies are the hour's.
      */
     fun onClockTick(now: LocalDateTime) {
-        if (loadedDay != null && (loadedDay != serviceDayOf(now) || loadedHour != boardHour(stationId, now))) {
+        if (loadedDay != null && (loadedDay != serviceDayOf(now, stationId.substringBefore('-')) || loadedHour != boardHour(stationId, now))) {
             load(now)
         }
     }
@@ -182,7 +182,7 @@ class StationViewModel @AssistedInject constructor(
     }
 
     private fun load(now: LocalDateTime) {
-        val day = serviceDayOf(now)
+        val day = serviceDayOf(now, stationId.substringBefore('-'))
         loadedDay = day
         loadedHour = boardHour(stationId, now)
         // A retry or a day turnover replaces a load still in flight, which would otherwise land

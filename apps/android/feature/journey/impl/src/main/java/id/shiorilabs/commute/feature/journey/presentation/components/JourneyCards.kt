@@ -121,7 +121,9 @@ import id.shiorilabs.commute.feature.journey.domain.exitAfterRide
 import id.shiorilabs.commute.feature.journey.domain.formatDuration
 import id.shiorilabs.commute.feature.journey.domain.formatEstimate
 import id.shiorilabs.commute.feature.journey.domain.formatKm
+import id.shiorilabs.commute.feature.journey.domain.formatFare
 import id.shiorilabs.commute.feature.journey.domain.formatRupiah
+import id.shiorilabs.commute.feature.journey.domain.hasLeft
 import id.shiorilabs.commute.feature.journey.domain.isOnFoot
 import id.shiorilabs.commute.feature.journey.domain.leaveInOf
 import id.shiorilabs.commute.feature.journey.domain.rides
@@ -283,6 +285,7 @@ internal fun JourneySummary(journey: Journey, lines: Map<String, LineInfo>, now:
     val arrivalAt = journey.arrivalAt
     val duration = if (boardsAt != null && arrivalAt != null) formatDuration(boardsAt, arrivalAt) else estimatedDurationOf(journey)
     val leaveIn = boardsAt?.let { leaveInOf(it, now) }
+    val leaveBy = journey.leaveBy.takeIf { boardsAt == null }
     // mt-2 px-4 py-3, the border inside on Android
     Column(
         modifier = modifier
@@ -292,13 +295,15 @@ internal fun JourneySummary(journey: Journey, lines: Map<String, LineInfo>, now:
             .padding(horizontal = 18.dp, vertical = 14.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            RideChain(journey, lines)
-            Spacer(Modifier.weight(1f))
+            // The chain wraps in what the fare and the duration leave it.
+            Box(Modifier.weight(1f)) { RideChain(journey, lines) }
             journey.totalFare?.let {
-                Text(formatRupiah(it), style = Small, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text(formatFare(it), style = Small, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             }
             Text(
                 text = duration ?: walkOnlyLength(journey) ?: "—",
+                maxLines = 1,
+                softWrap = false,
                 style = MaterialTheme.typography.headlineSmall.copy(
                     fontSize = 24.sp,
                     lineHeight = 32.sp,
@@ -321,6 +326,8 @@ internal fun JourneySummary(journey: Journey, lines: Map<String, LineInfo>, now:
                     is LeaveIn.InMinutes -> stringResource(R.string.journey_leave_in, leaveIn.minutes)
                     null -> if (boardsAt != null) {
                         stringResource(R.string.journey_summary_departs, formatClock(boardsAt))
+                    } else if (leaveBy != null) {
+                        stringResource(if (hasLeft(leaveBy, now)) R.string.journey_summary_leave_by_gone else R.string.journey_summary_leave_by, formatClock(leaveBy))
                     } else if (journey.isOnFoot) {
                         stringResource(R.string.journey_option_on_foot)
                     } else {
@@ -343,6 +350,16 @@ internal fun JourneySummary(journey: Journey, lines: Map<String, LineInfo>, now:
                     color = Slate900,
                 )
             }
+        }
+        // The duration alone would not reach the deadline.
+        if (leaveBy != null && duration != null) {
+            Text(
+                text = stringResource(R.string.journey_summary_spare),
+                modifier = Modifier.padding(top = 2.dp),
+                style = Small,
+                fontWeight = FontWeight.SemiBold,
+                color = Slate600,
+            )
         }
         Box(Modifier.padding(top = 12.dp)) { ProportionBar(journey, lines) }
     }
@@ -647,6 +664,8 @@ private fun RideCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    // Tall enough for the stacked roundels, 24 dp each with 4 dp between.
+                    .heightIn(min = (shown.size * 28 + 8).dp)
                     // The rail over the band, from the card's top and under its nodes and roundels.
                     .drawBehind { rail(stroke, -28.dp.toPx(), size.height) }
                     .padding(start = StepTextStart, end = 16.dp, bottom = 12.dp),
@@ -675,7 +694,11 @@ private fun RideCard(
                         itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = stringResource(R.string.journey_board_line, shown.joinToString(" / ") { it.name }),
+                            text = if (leg.isTj()) {
+                                stringResource(R.string.journey_board_corridor, shown.joinToString(" / ") { it.code })
+                            } else {
+                                stringResource(R.string.journey_board_line, shown.joinToString(" / ") { it.name })
+                            },
                             style = Body.copy(lineHeight = 20.sp),
                             fontWeight = FontWeight.Bold,
                         )

@@ -26,6 +26,9 @@ sealed interface Departure {
 
     /** A picked departure, on a [DEPARTURE_SLOT_MINUTES] boundary. */
     data class At(val instant: Instant) : Departure
+
+    /** A picked deadline to arrive by, on an [ARRIVAL_SLOT_MINUTES] boundary. */
+    data class ArriveBy(val instant: Instant) : Departure
 }
 
 /** Which networks a route may use. */
@@ -36,3 +39,6 @@ enum class WalkingSpeed { BRISK, AVERAGE, SLOW, SLOWEST }
 
 /** The API keys journey answers on this grid (its `DEPARTURE_SLOT_MINUTES`). */
 const val DEPARTURE_SLOT_MINUTES = 20
+
+/** A deadline is picked finer than a departure: riders have to be somewhere at 08.55. */
+const val ARRIVAL_SLOT_MINUTES = 5

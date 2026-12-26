@@ -12,7 +12,8 @@
     <!-- Temukan's route mode, the web's RouteSelector -->
     <string name="journey_route_close">Tutup rute</string>
     <string name="journey_route_type_station">Ketik nama stasiun</string>
-    <string name="journey_route_open_fare">Buka halaman tarif</string>
+    <string name="journey_route_save">Simpan ke beranda</string>
+    <string name="journey_route_saved">Tersimpan di beranda</string>
     <!-- The folded pair's walking setting, when off its default. %1$s is the speed, lower case. -->
     <string name="journey_route_walking_short">Jalan %1$s</string>
     <string name="journey_map_sheet_close">Tutup cek tarif</string>
@@ -90,6 +91,22 @@
     <string name="journey_option_arrives_spoken">sampai</string>
     <string name="journey_option_untimed_bus_estimate">Bus tanpa jadwal, perkiraan</string>
     <string name="journey_option_untimed_bus">Bus tanpa jadwal</string>
+    <!-- With a deadline ("Tiba"): over the lead, in place of the line under it, and over the list. -->
+    <string name="journey_option_untimed_bus_deadline">Bus tanpa jadwal, jam tiba gak bisa dipastikan</string>
+    <string name="journey_option_first_train">Kereta pertama</string>
+    <string name="journey_option_leave_by">Berangkat sekitar</string>
+    <string name="journey_option_leave_by_gone">Harusnya udah berangkat</string>
+    <string name="journey_option_board_by">Berangkat paling lambat</string>
+    <string name="journey_option_board_by_gone">Udah berangkat</string>
+    <!-- %1$s is how long the trip takes, "±45 mnt" -->
+    <string name="journey_option_spare">%1$s, sisanya buat jaga-jaga</string>
+    <string name="journey_option_then_bus">%1$s, lanjut bus tanpa jadwal</string>
+    <string name="journey_earlier_departures">atau lebih awal %1$s</string>
+    <string name="journey_deadline_missed">Kereta terakhir yang nyampe tepat waktu udah berangkat %1$s</string>
+    <string name="journey_deadline_missed_bus">Udah gak keburu, harusnya berangkat sekitar %1$s</string>
+    <string name="journey_deadline_late">Belum ada kereta yang nyampe sebelum %1$s</string>
+    <string name="journey_deadline_leave_now">Berangkat sekarang</string>
+    <string name="journey_map_chip_leave_by">Sekitar %1$s</string>
     <string name="journey_option_on_foot">Jalan kaki aja</string>
     <string name="journey_option_from">dari %1$s</string>
     <string name="journey_option_direct">Langsung</string>
@@ -134,7 +151,7 @@
     <string name="journey_corridor_fare">· %1$s</string>
     <string name="journey_fare_breakdown">Rincian Tarif</string>
     <string name="journey_fare_na">N/A</string>
-    <string name="journey_disclaimer">Estimasi berdasarkan tarif resmi per Oktober 2026. Tarif LRT Jabodebek mengikuti waktu berangkat: maksimal Rp20.000 pada jam sibuk (Senin–Jumat 06.00–08.59 dan 16.00–19.59), dan maksimal Rp10.000 di luar jam sibuk, akhir pekan, serta hari libur</string>
+    <string name="journey_disclaimer">Estimasi berdasarkan tarif resmi per 2 Januari 2027, dan bisa jadi kurang akurat karena skema tarif baru. Tarif LRT Jabodebek mengikuti waktu berangkat: maksimal Rp20.000 pada jam sibuk (Senin–Jumat 06.00–08.59 dan 16.00–19.59), dan maksimal Rp10.000 di luar jam sibuk, akhir pekan, serta hari libur</string>
 
     <!-- Labels -->
     <string name="journey_label_cheapest">Termurah</string>
@@ -175,6 +192,13 @@
 
     <!-- The departure sheet -->
     <string name="journey_departure_title">Kapan berangkat</string>
+    <string name="journey_arrival_title">Kapan tiba</string>
+    <string name="journey_time_mode">Waktu yang dipilih</string>
+    <string name="journey_time_mode_depart">Berangkat</string>
+    <string name="journey_time_mode_arrive">Tiba</string>
+    <string name="journey_arrival_day">Tanggal tiba</string>
+    <string name="journey_arrival_hour">Jam tiba</string>
+    <string name="journey_arrival_minute">Menit tiba</string>
     <string name="journey_departure_day">Tanggal berangkat</string>
     <string name="journey_departure_hour">Jam berangkat</string>
     <string name="journey_departure_minute">Menit berangkat</string>
@@ -201,6 +225,9 @@
     <string name="journey_detail_back">Rincian perjalanan</string>
     <!-- %1$s is a clock -->
     <string name="journey_summary_departs">Berangkat %1$s</string>
+    <string name="journey_summary_leave_by">Berangkat sekitar %1$s</string>
+    <string name="journey_summary_leave_by_gone">Harusnya berangkat sekitar %1$s</string>
+    <string name="journey_summary_spare">Sisa waktunya buat jaga-jaga</string>
     <string name="journey_tiles_description">Pilih kereta</string>
     <string name="journey_tile_minutes">menit</string>
     <!-- %1$s is the platform code -->
@@ -211,6 +238,8 @@
     <string name="journey_tile_description_elsewhere">%1$s, ke %2$s, %3$s</string>
     <!-- %1$s is the line's name, or names joined by " / " -->
     <string name="journey_board_line">Naik %1$s</string>
+    <!-- %1$s is corridor numbers, "1 / 6A" -->
+    <string name="journey_board_corridor">Naik Koridor %1$s</string>
     <string name="journey_direction_spoken">arah</string>
     <string name="journey_toward_spoken">ke</string>
     <!-- %1$s is the station where the train changes number -->

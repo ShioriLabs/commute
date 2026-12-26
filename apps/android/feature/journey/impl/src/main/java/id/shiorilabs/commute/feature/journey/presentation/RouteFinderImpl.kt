@@ -1,5 +1,7 @@
 package id.shiorilabs.commute.feature.journey.presentation
 
+import id.shiorilabs.commute.core.navigation.Route
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -36,7 +39,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.shiorilabs.commute.core.navigation.LocalNavigator
-import id.shiorilabs.commute.core.navigation.Route
 import id.shiorilabs.commute.core.time.JAKARTA
 import id.shiorilabs.commute.core.ui.ext.lineColorOf
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
@@ -47,7 +49,8 @@ import id.shiorilabs.commute.feature.journey.R
 import id.shiorilabs.commute.feature.journey.domain.JourneyLeg
 import id.shiorilabs.commute.feature.journey.domain.PairEnd
 import id.shiorilabs.commute.feature.journey.domain.StationPair
-import id.shiorilabs.commute.feature.journey.domain.toLinkParams
+import id.shiorilabs.commute.feature.journey.domain.fareShareUrl
+import id.shiorilabs.commute.feature.journey.domain.journeyKey
 import id.shiorilabs.commute.feature.journey.presentation.components.CriteriaBar
 import id.shiorilabs.commute.feature.journey.presentation.components.FoldingRouteCard
 import id.shiorilabs.commute.feature.journey.presentation.components.RouteCard
@@ -168,6 +171,8 @@ class RouteFinderImpl @Inject constructor() : RouteFinder {
         val pickerText by viewModel.pickerText.collectAsStateWithLifecycle()
         val routeSaved by viewModel.routeSaved.collectAsStateWithLifecycle()
         val navigator = LocalNavigator.current
+        val context = LocalContext.current
+        val shareTitle = stringResource(R.string.journey_share_title)
         val fromId = journey.pair.fromId
         val toId = journey.pair.toId
 
@@ -193,23 +198,22 @@ class RouteFinderImpl @Inject constructor() : RouteFinder {
                             .height(IntrinsicSize.Min),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        OpenFarePage(
-                            onClick = {
-                                val params = journey.criteria.toLinkParams()
-                                navigator.goTo(
-                                    Route.Otw(
-                                        fromId = fromId,
-                                        toId = toId,
-                                        paymentMethod = params.paymentMethod,
-                                        at = params.at,
-                                        modes = params.modes,
-                                        walking = params.walking,
-                                    ),
-                                )
-                            },
-                            modifier = Modifier.weight(1f),
-                        )
-                        routeSaved?.let { saved -> SaveRouteSquare(saved = saved, onClick = viewModel::onToggleSaveRoute) }
+                        routeSaved?.let { saved ->
+                            SaveRouteLabelled(saved = saved, onClick = viewModel::onToggleSaveRoute, modifier = Modifier.weight(1f))
+                        }
+                        // The answer's first journey is the one the link names, as on Cek Tarif.
+                        val first = (journey.trip as? TripState.Loaded)?.answer?.journeys?.firstOrNull()
+                        fareShareUrl(fromId, toId, journey.criteria, first?.let(::journeyKey))?.let { url ->
+                            ShareRouteSquare(
+                                onClick = {
+                                    val send = Intent(Intent.ACTION_SEND)
+                                        .setType("text/plain")
+                                        .putExtra(Intent.EXTRA_TEXT, url)
+                                        .putExtra(Intent.EXTRA_TITLE, shareTitle)
+                                    context.startActivity(Intent.createChooser(send, shareTitle))
+                                },
+                            )
+                        }
                     }
                 }
             },
@@ -224,41 +228,13 @@ private fun accentOf(journey: JourneyUiState): Color {
     return lineColorOf(ride?.let { journey.lines[it.line]?.colorCode })
 }
 
-/** "Buka halaman tarif": the pair on Cek Tarif, the page a pair is shared from. */
+/** The pin with its words: the web's `SaveRouteButton`, labelled, with the search page's class. */
 @Composable
-private fun OpenFarePage(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(12.dp)
-    Row(
-        modifier = modifier
-            .background(Stone100, shape)
-            .border(2.dp, BoxOutline, shape)
-            .clip(shape)
-            .clickable(role = Role.Button, onClick = onClick)
-            // px-4 py-3 inside a 2px border, which on web adds to the size.
-            .padding(horizontal = 18.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = stringResource(R.string.journey_route_open_fare),
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Icon(imageVector = CommuteIcons.Chevron, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onBackground)
-    }
-}
-
-/** The pin beside it, a 52dp square: the web's `SaveRouteButton` with the search page's class. */
-@Composable
-private fun SaveRouteSquare(saved: Boolean, onClick: () -> Unit) {
+private fun SaveRouteLabelled(saved: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(12.dp)
     val haptics = LocalHapticFeedback.current
-    val description = stringResource(if (saved) R.string.journey_unsave_route else R.string.journey_save_route)
-    Box(
-        modifier = Modifier
-            .width(52.dp)
-            .fillMaxHeight()
+    Row(
+        modifier = modifier
             .background(Stone100, shape)
             .border(2.dp, BoxOutline, shape)
             .clip(shape)
@@ -266,11 +242,44 @@ private fun SaveRouteSquare(saved: Boolean, onClick: () -> Unit) {
                 haptics.performHapticFeedback(if (saved) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
                 onClick()
             }
+            // px-4 py-3 inside a 2px border, which on web adds to the size.
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = if (saved) CommuteIcons.Pinned else CommuteIcons.Pin,
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.onBackground,
+        )
+        Text(
+            text = stringResource(if (saved) R.string.journey_route_saved else R.string.journey_route_save),
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+    }
+}
+
+/** Share beside it, a 52dp square. */
+@Composable
+private fun ShareRouteSquare(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    val description = stringResource(R.string.journey_share_description)
+    Box(
+        modifier = Modifier
+            .width(52.dp)
+            .fillMaxHeight()
+            .background(Stone100, shape)
+            .border(2.dp, BoxOutline, shape)
+            .clip(shape)
+            .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = if (saved) CommuteIcons.Pinned else CommuteIcons.Pin,
+            imageVector = CommuteIcons.Share,
             contentDescription = null,
             modifier = Modifier.size(24.dp),
             tint = MaterialTheme.colorScheme.onBackground,

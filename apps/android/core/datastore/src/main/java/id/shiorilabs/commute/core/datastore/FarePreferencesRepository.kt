@@ -22,6 +22,8 @@ data class StoredFareCriteria(
     val paymentMethod: String? = null,
     /** `now`, or the ISO instant the rider picked. */
     val fareTime: String? = null,
+    /** `depart` or `arrive`: what [fareTime] means. */
+    val timeMode: String? = null,
     val modes: String? = null,
     val walking: String? = null,
 )

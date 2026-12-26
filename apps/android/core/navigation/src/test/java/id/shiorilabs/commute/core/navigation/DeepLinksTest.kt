@@ -145,4 +145,12 @@ class DeepLinksTest {
         assertEquals(Route.Otw(), routeForLink(fareWebLink()))
         assertEquals(Route.Otw(fromId = "KCI-MRI", toId = "KCI-JNG"), routeForLink(fareWebLink("KCI-MRI", "KCI-JNG")))
     }
+
+    @Test
+    fun `a fare link carries its deadline`() {
+        assertEquals(
+            Route.Otw(fromId = "KCI-SUD", toId = "MRTJ-LBB", arriveBy = "2026-12-28T02:00:00Z"),
+            routeForLink("https://commute.shiorilabs.id/fare?from=KCI-SUD&to=MRTJ-LBB&arriveBy=2026-12-28T02%3A00%3A00Z"),
+        )
+    }
 }

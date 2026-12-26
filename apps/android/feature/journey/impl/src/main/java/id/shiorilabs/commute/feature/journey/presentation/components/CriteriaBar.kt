@@ -1,5 +1,6 @@
 package id.shiorilabs.commute.feature.journey.presentation.components
 
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -228,8 +229,10 @@ internal fun CriteriaBar(
                 }
             }
             VerticalDivider(thickness = 2.dp, color = RowDivider)
-            val picked = criteria.departure is Departure.At
-            val departureDescription = stringResource(R.string.journey_departure_description, departureLabel.lowercase())
+            val picked = criteria.departure !is Departure.Now
+            val departureDescription = departureLabel.lowercase().let {
+                if (criteria.departure is Departure.ArriveBy) it else stringResource(R.string.journey_departure_description, it)
+            }
             val tint = if (picked) Pink800 else Slate600
             Column(
                 modifier = Modifier
@@ -409,13 +412,14 @@ private fun SettingsSection(title: String, hint: String? = null, content: @Compo
 
 /** `flex p-1 gap-1 rounded-xl bg-stone-100`, the chosen one a white raised plate. */
 @Composable
-private fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+internal fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, label: String? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(Stone100Solid)
             .padding(4.dp)
+            .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {

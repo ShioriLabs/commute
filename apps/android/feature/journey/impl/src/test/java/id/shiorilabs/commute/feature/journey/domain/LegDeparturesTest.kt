@@ -341,4 +341,20 @@ class LegDeparturesTest {
     fun `tileLeadOf gives the clock an hour or more out`() {
         assertEquals(TileLead.Clock(at("08:08")), tileLeadOf(at("08:08"), at("07:08")))
     }
+
+    @Test
+    fun `a deadline starts on the planned train, not the first listed`() {
+        val planned = listOf(timedRide(first).copy(tripId = "a3"), timedRide(second).copy(tripId = "b3"))
+
+        assertEquals(listOf("a3", "b3"), resolveArriveByLegs(planned, emptyMap(), at("07:00")).map { it.chosen.tripId })
+        assertEquals(listOf("a1", "b1"), resolveArriveByLegs(planned, mapOf(0 to "a1"), at("07:00")).map { it.chosen.tripId })
+        // Everything has left: still shown, on the planned train.
+        assertEquals(listOf("a3", "b3"), resolveArriveByLegs(planned, emptyMap(), at("09:00")).map { it.chosen.tripId })
+    }
+
+    @Test
+    fun `a train long gone is a clock on its tile`() {
+        assertEquals(TileLead.Clock(at("07:00")), tileLeadOf(at("07:00"), at("07:10")))
+        assertEquals(TileLead.Now, tileLeadOf(at("07:00"), at("07:01")))
+    }
 }

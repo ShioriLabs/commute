@@ -45,6 +45,7 @@ class JourneyRepositoryImpl @Inject constructor(
         val sent = listOfNotNull(
             params.paymentMethod?.let { "pay=$it" },
             params.at?.let { "at=$it" },
+            params.arriveBy?.let { "by=$it" },
             params.modes?.let { "modes=$it" },
             params.walking?.let { "walk=$it" },
         ).joinToString("&").ifEmpty { "default" }
@@ -53,7 +54,7 @@ class JourneyRepositoryImpl @Inject constructor(
             serializer = OtwResult.serializer(),
             policy = when (criteria.departure) {
                 Departure.Now -> UntilSlotEnds
-                is Departure.At -> QueryPolicy.Fare
+                is Departure.At, is Departure.ArriveBy -> QueryPolicy.Fare
             },
         ) { etag ->
             suspend fun ask(at: String?) = service.getOtw(
@@ -63,13 +64,15 @@ class JourneyRepositoryImpl @Inject constructor(
                 at = at,
                 modes = params.modes,
                 walking = params.walking,
+                arriveBy = params.arriveBy,
                 ifNoneMatch = etag,
             )
             try {
                 ask(params.at)
             } catch (closed: ApiException) {
                 val opening = closed.nextServiceAt
-                if (closed.status != 404 || closed.code != CLOSED || opening == null) throw closed
+                // Leaving at the opening is no answer to a deadline, and the API takes only one of the two.
+                if (closed.status != 404 || closed.code != CLOSED || opening == null || params.arriveBy != null) throw closed
                 ask(opening)
             }
         }

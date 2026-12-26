@@ -42,6 +42,7 @@ internal fun OtwResult.toTripAnswer(): TripAnswer = TripAnswer(
     from = from.toStop(),
     to = to.toStop(),
     journeys = journeys.map { it.toJourney() },
+    arriveBy = arriveBy?.toInstantOrNull(),
 )
 
 /*
@@ -71,6 +72,8 @@ private fun OtwJourney.toJourney(): Journey {
         },
         estimate = estimate?.let { JourneyEstimate(it.durationS.roundToInt(), it.fromS.roundToInt(), legs.map { leg -> leg.estimatedS }) },
         key = key,
+        late = late == true,
+        leaveBy = leaveBy?.toInstantOrNull(),
     )
 }
 
@@ -210,6 +213,7 @@ private fun FareSegmentDto.toSegment(): FareSegment = FareSegment(
     from = from.toStop(),
     to = to.toStop(),
     fare = fare?.roundToInt(),
+    fareLabel = fareLabel,
 )
 
 private fun FareStationDto.toStop(): JourneyStop = JourneyStop(id = id, name = name, latitude = latitude, longitude = longitude)

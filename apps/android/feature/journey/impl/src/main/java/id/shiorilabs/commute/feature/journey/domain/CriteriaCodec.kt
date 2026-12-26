@@ -12,6 +12,8 @@ import java.time.OffsetDateTime
  */
 
 private const val NOW = "now"
+private const val ARRIVE = "arrive"
+private const val DEPART = "depart"
 
 /** Where a shared link points: the web's `/fare` page, which this app also opens. */
 const val FARE_SHARE_BASE_URL = "https://commute.shiorilabs.id/fare"
@@ -22,6 +24,8 @@ data class TripQueryParams(
     val at: String? = null,
     val modes: String? = null,
     val walking: String? = null,
+    /** Sent in place of [at], never with it: the API refuses both. */
+    val arriveBy: String? = null,
 )
 
 /**
@@ -35,15 +39,14 @@ fun tripQueryParams(criteria: JourneyCriteria): TripQueryParams {
         at = (criteria.departure as? Departure.At)?.instant?.toString(),
         modes = if (criteria.modes == Modes.RAIL) "rail" else null,
         walking = criteria.walking.takeIf { it != defaults.walking }?.name,
+        arriveBy = (criteria.departure as? Departure.ArriveBy)?.instant?.toString(),
     )
 }
 
 fun JourneyCriteria.toStored(): StoredFareCriteria = StoredFareCriteria(
     paymentMethod = paymentMethod.name,
-    fareTime = when (val departure = departure) {
-        Departure.Now -> NOW
-        is Departure.At -> departure.instant.toString()
-    },
+    fareTime = departure.pickedAt?.toString() ?: NOW,
+    timeMode = if (departure is Departure.ArriveBy) ARRIVE else DEPART,
     modes = if (modes == Modes.RAIL) "rail" else "all",
     walking = walking.name,
 )
@@ -56,7 +59,7 @@ fun StoredFareCriteria?.toCriteria(now: Instant): JourneyCriteria {
     val defaults = JourneyCriteria()
     return JourneyCriteria(
         paymentMethod = parsePaymentMethod(paymentMethod) ?: defaults.paymentMethod,
-        departure = parseDeparture(fareTime, now) ?: defaults.departure,
+        departure = parseDeparture(fareTime, if (timeMode == ARRIVE) TimeMode.ARRIVE else TimeMode.DEPART, now) ?: defaults.departure,
         modes = if (modes == "rail") Modes.RAIL else defaults.modes,
         walking = parseWalking(walking) ?: defaults.walking,
     )
@@ -72,9 +75,11 @@ fun JourneyCriteria.toLinkParams(): TripQueryParams = TripQueryParams(
     at = when (val departure = departure) {
         Departure.Now -> NOW
         is Departure.At -> departure.instant.toString()
+        is Departure.ArriveBy -> null
     },
     modes = if (modes == Modes.RAIL) "rail" else "all",
     walking = walking.name,
+    arriveBy = (departure as? Departure.ArriveBy)?.instant?.toString(),
 )
 
 /**
@@ -87,10 +92,12 @@ fun JourneyCriteria.withLink(
     at: String?,
     modes: String?,
     walking: String?,
+    arriveBy: String?,
     now: Instant,
 ): JourneyCriteria = copy(
     paymentMethod = parsePaymentMethod(paymentMethod) ?: this.paymentMethod,
-    departure = if (at == NOW) Departure.Now else parseDeparture(at, now)?.takeIf { it is Departure.At } ?: departure,
+    departure = parseDeparture(arriveBy, TimeMode.ARRIVE, now)?.takeIf { it is Departure.ArriveBy }
+        ?: if (at == NOW) Departure.Now else parseDeparture(at, TimeMode.DEPART, now)?.takeIf { it is Departure.At } ?: departure,
     modes = when (modes) {
         "rail" -> Modes.RAIL
         "all" -> Modes.ALL
@@ -113,6 +120,7 @@ fun fareShareUrl(fromId: String?, toId: String?, criteria: JourneyCriteria, jour
         "to" to toId,
         query.paymentMethod?.let { "paymentMethod" to it },
         query.at?.let { "at" to it },
+        query.arriveBy?.let { "arriveBy" to it },
         query.modes?.let { "modes" to it },
         query.walking?.let { "walking" to it },
         journeyKey?.let { "j" to it },
@@ -132,7 +140,7 @@ private fun parseWalking(raw: String?): WalkingSpeed? =
     if (raw == "AVOID") WalkingSpeed.SLOWEST else WalkingSpeed.entries.firstOrNull { it.name == raw }
 
 /** `now`, or an instant still ahead, quantised; anything unreadable or gone by reads as now. */
-private fun parseDeparture(raw: String?, now: Instant): Departure? {
+private fun parseDeparture(raw: String?, mode: TimeMode, now: Instant): Departure? {
     if (raw == null) {
         return null
     }
@@ -140,6 +148,6 @@ private fun parseDeparture(raw: String?, now: Instant): Departure? {
         return Departure.Now
     }
     val instant = runCatching { OffsetDateTime.parse(raw).toInstant() }.getOrNull() ?: return Departure.Now
-    val departure = Departure.At(quantiseToSlot(instant))
+    val departure = mode.at(quantiseToSlot(instant, mode.stepMinutes))
     return if (isStaleDeparture(departure, now)) Departure.Now else departure
 }

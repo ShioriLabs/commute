@@ -19,6 +19,8 @@ sealed interface TripPageState {
         val journey: Journey,
         val updatedAt: Instant? = null,
         val isOutdated: Boolean = false,
+        /** The deadline the answer was asked for, when there was one. */
+        val arriveBy: Instant? = null,
         /** The timed ride legs with their alternatives, resolved against the rider's picks; [journey] is already retimed to them. */
         val timed: List<TimedLeg> = emptyList(),
     ) : TripPageState

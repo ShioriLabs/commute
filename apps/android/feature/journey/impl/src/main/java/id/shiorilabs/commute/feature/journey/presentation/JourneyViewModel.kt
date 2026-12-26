@@ -243,7 +243,7 @@ class JourneyViewModel @AssistedInject constructor(
         viewModelScope.launch {
             val now = clock.instant()
             criteria.value = farePreferences.criteria.first().toCriteria(now)
-                .withLink(seed.paymentMethod, seed.at, seed.modes, seed.walking, now)
+                .withLink(seed.paymentMethod, seed.at, seed.modes, seed.walking, seed.arriveBy, now)
         }
         loadStations()
         viewModelScope.launch { fetchTrips() }

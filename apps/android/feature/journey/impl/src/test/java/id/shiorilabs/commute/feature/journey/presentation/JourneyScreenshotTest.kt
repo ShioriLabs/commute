@@ -1,5 +1,11 @@
 package id.shiorilabs.commute.feature.journey.presentation
 
+import id.shiorilabs.commute.feature.journey.presentation.components.FareOptions
+import id.shiorilabs.commute.feature.journey.presentation.components.CriteriaBar
+import id.shiorilabs.commute.feature.journey.domain.JourneyEstimate
+import id.shiorilabs.commute.feature.journey.domain.JourneyDeparture
+import id.shiorilabs.commute.feature.journey.domain.JourneyCriteria
+import id.shiorilabs.commute.feature.journey.domain.Departure
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -57,6 +63,29 @@ class JourneyScreenshotTest(private val look: ThemeLook, private val fontScale: 
     @Test
     fun paidCorridor() = draw(paidCorridor)
 
+    /** A road many corridors share: the chain and the roundels wrap, the lead stays whole. */
+    @Test
+    fun sharedCorridors() = draw(corridors)
+
+    /** Every way a row reads under a deadline, one list per notice. */
+    @Test
+    fun deadline() = paparazzi.snapshot {
+        val train = trip.copy(moreDepartures = listOf(JourneyDeparture(at(-8)), JourneyDeparture(at(-20))))
+        val bus = corridors.copy(leaveBy = at(12), estimate = JourneyEstimate(2_700, 0, listOf(2_700)))
+        val gone = trip.copy(legs = listOf(ride("LRTJBDB:BK", cakung, dukuhAtas, -15, 20, "Dukuh Atas")))
+        CommuteTheme(look) {
+            Column(Modifier.fillMaxWidth().background(PageGround).padding(16.dp)) {
+                CriteriaBar(criteria = JourneyCriteria(departure = Departure.ArriveBy(at(1_500))), now = now, onChange = {})
+                FareOptions(listOf(train, train.copy(arrivalAt = null, estimate = bus.estimate), bus, bus.copy(leaveBy = null)), lines, now, {}, arriveBy = at(95))
+                FareOptions(listOf(gone, bus.copy(leaveBy = at(-9))), lines, now, {}, arriveBy = at(95))
+                FareOptions(listOf(bus.copy(leaveBy = at(-9))), lines, now, {}, arriveBy = at(95))
+                FareOptions(listOf(train.copy(late = true, moreDepartures = emptyList())), lines, now, {}, arriveBy = at(10))
+                JourneySummary(journey = bus, lines = lines, now = now)
+                JourneySummary(journey = bus.copy(leaveBy = at(-9)), lines = lines, now = now)
+            }
+        }
+    }
+
     private fun draw(journey: Journey) = paparazzi.snapshot {
         CommuteTheme(look) {
             Column(Modifier.fillMaxWidth().background(PageGround).padding(16.dp)) {
@@ -91,6 +120,11 @@ class JourneyScreenshotTest(private val look: ThemeLook, private val fontScale: 
             "KCI:C" to LineInfo("Lin Cikarang", "C", "#25B8EB", "KCI"),
             "LRTJBDB:BK" to LineInfo("Lin Bekasi", "BK", "#006838", "LRTJBDB"),
             "MRTJ:M" to LineInfo("Lin Utara Selatan", "M", "#CB2C51", "MRTJ"),
+            "TJ:1" to LineInfo("Blok M - Kota", "1", "#D02127", "TJ"),
+            "TJ:6A" to LineInfo("Ragunan - Balai Kota via Kuningan", "6A", "#2D7D46", "TJ"),
+            "TJ:6B" to LineInfo("Ragunan - Balai Kota via Semanggi", "6B", "#4B9F5E", "TJ"),
+            "TJ:7F" to LineInfo("Kampung Rambutan - Juanda", "7F", "#E63B7A", "TJ"),
+            "TJ:10H" to LineInfo("Tanjung Priok - Bundaran Senayan", "10H", "#8C1D40", "TJ"),
             "KCI:A" to LineInfo("Lin Soekarno-Hatta", "A", "#1B2A6B", "KCI"),
         )
 
@@ -136,6 +170,24 @@ class JourneyScreenshotTest(private val look: ThemeLook, private val fontScale: 
             ),
             ride("KCI:C", sudirman, duri, 32, 12, "Angke").copy(platformCode = "2", crossingVia = CrossingVia.CONCOURSE, carPosition = 3, carPositionFor = "transfer:A"),
             ride("KCI:A", duri, airport, 52, 30, "Bandara Soekarno-Hatta").copy(platformCode = "5", lastService = true, regates = true, spotWalk = SpotWalk(CrossingVia.CONCOURSE, 175)),
+        )
+
+        private val corridors = journey(
+            JourneyLeg.Ride(
+                line = "TJ:1",
+                operator = "TJ",
+                from = JourneyStop("TJ-H1", "Karet"),
+                to = JourneyStop("TJ-H2", "Bundaran HI Astra"),
+                stationCount = 3,
+                stops = listOf(JourneyStop("TJ-H1", "Karet"), JourneyStop("TJ-H3", "Tosari"), JourneyStop("TJ-H2", "Bundaran HI Astra")),
+                headsign = "Kota",
+                distanceM = 2_400,
+                serviceLines = listOf("1", "6A", "6B", "7F", "10H").map { ServiceLine("TJ:$it", "Kota") },
+                departureAt = null,
+                arrivalAt = null,
+                lastService = false,
+                platformCode = null,
+            ),
         )
 
         private val onFoot = journey(

@@ -1,5 +1,7 @@
 package id.shiorilabs.commute.feature.journey.presentation.components
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -34,7 +36,9 @@ import id.shiorilabs.commute.core.constants.OPERATOR_NAMES
 import id.shiorilabs.commute.core.time.formatClock
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
+import id.shiorilabs.commute.core.ui.theme.Amber100
 import id.shiorilabs.commute.core.ui.theme.Amber50
+import id.shiorilabs.commute.core.ui.theme.Amber950
 import id.shiorilabs.commute.core.ui.theme.Amber900
 import id.shiorilabs.commute.core.ui.theme.Slate600
 import id.shiorilabs.commute.core.ui.theme.Slate700
@@ -46,6 +50,9 @@ import id.shiorilabs.commute.feature.journey.domain.TimedLeg
 import id.shiorilabs.commute.feature.journey.domain.estimatedDurationOf
 import id.shiorilabs.commute.feature.journey.domain.formatDuration
 import id.shiorilabs.commute.feature.journey.domain.formatKm
+import id.shiorilabs.commute.feature.journey.domain.ArriveByNotice
+import id.shiorilabs.commute.feature.journey.domain.arriveByNoticeOf
+import id.shiorilabs.commute.feature.journey.domain.formatFare
 import id.shiorilabs.commute.feature.journey.domain.formatRupiah
 import id.shiorilabs.commute.feature.journey.domain.isLastTrain
 import id.shiorilabs.commute.feature.journey.domain.resolveTimedLegs
@@ -111,9 +118,14 @@ internal fun FareOptions(
     now: Instant,
     onSelect: (Journey) -> Unit,
     modifier: Modifier = Modifier,
+    /** The deadline, on an answer to one. */
+    arriveBy: Instant? = null,
+    /** Asks again for now, once a deadline can't be met any more. */
+    onLeaveNow: () -> Unit = {},
 ) {
     // article mt-6
     Column(modifier = modifier.padding(top = 24.dp)) {
+        arriveByNoticeOf(journeys, arriveBy, now)?.let { ArriveByNoticeCard(it, onLeaveNow) }
         if (journeys.size > 1) {
             Box(
                 modifier = Modifier
@@ -145,8 +157,46 @@ internal fun FareOptions(
         ) {
             journeys.forEachIndexed { index, journey ->
                 if (index > 0) HorizontalDivider(thickness = 2.dp, color = RowDivider)
-                JourneyOptionRow(journey = journey, lines = lines, now = now, onSelect = { onSelect(journey) })
+                JourneyOptionRow(journey = journey, lines = lines, now = now, onSelect = { onSelect(journey) }, arriveBy = arriveBy)
             }
+        }
+    }
+}
+
+/** Above an answer to a deadline that can't be met any more. The web's `ArriveByNotice`. */
+@Composable
+private fun ArriveByNoticeCard(notice: ArriveByNotice, onLeaveNow: () -> Unit) {
+    // mb-3 p-4 bg-amber-100 text-amber-950 rounded-xl font-semibold gap-3
+    Column(
+        modifier = Modifier
+            .padding(bottom = 12.dp)
+            .fillMaxWidth()
+            .background(Amber100, RoundedCornerShape(12.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = when (notice) {
+                is ArriveByNotice.Missed -> stringResource(R.string.journey_deadline_missed, formatClock(notice.departureAt))
+                is ArriveByNotice.MissedBus -> stringResource(R.string.journey_deadline_missed_bus, formatClock(notice.leaveBy))
+                is ArriveByNotice.Late -> stringResource(R.string.journey_deadline_late, formatClock(notice.arriveBy))
+            },
+            style = MaterialTheme.typography.bodyLarge.merge(fontFeatureSettings = TABULAR),
+            fontWeight = FontWeight.SemiBold,
+            color = Amber950,
+        )
+        if (notice !is ArriveByNotice.Late) {
+            Text(
+                text = stringResource(R.string.journey_deadline_leave_now),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.primary)
+                    .clickable(role = Role.Button, onClick = onLeaveNow)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Bold,
+                color = androidx.compose.ui.graphics.Color.White,
+            )
         }
     }
 }
@@ -197,8 +247,20 @@ internal fun JourneyDetail(
     ) {
         recapDuration?.let { RecapText(it, strong = true) }
         RecapText(stringResource(R.string.journey_transfer_count, journey.transferCount))
-        journey.totalFare?.let { RecapText(formatRupiah(it), strong = true) }
+        journey.totalFare?.let { RecapText(formatFare(it), strong = true) }
         RecapText(formatKm(journey.totalDistanceM))
+    }
+
+    // Why the fare is an odd one, such as Rp1.
+    journey.segments.firstNotNullOfOrNull { it.fareLabel }?.let { label ->
+        Text(
+            text = label,
+            modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp),
+            fontSize = Small.first,
+            lineHeight = Small.second,
+            fontWeight = FontWeight.SemiBold,
+            color = Slate600,
+        )
     }
 
     if (journey.segments.size + surcharged.size > 1) {
@@ -218,7 +280,7 @@ internal fun JourneyDetail(
                         title = OPERATOR_NAMES[segment.operator] ?: segment.operator,
                         from = segment.from,
                         to = segment.to,
-                        fare = segment.fare?.let(::formatRupiah) ?: stringResource(R.string.journey_fare_na),
+                        fare = segment.fare?.let(::formatFare) ?: stringResource(R.string.journey_fare_na),
                     )
                 }
                 surcharged.forEach { leg ->

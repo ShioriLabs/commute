@@ -1,5 +1,7 @@
 package id.shiorilabs.commute.core.time
 
+import id.shiorilabs.commute.core.constants.CUTI_BERSAMA
+import id.shiorilabs.commute.core.constants.CUTI_BERSAMA_WEEKEND_OPERATORS
 import id.shiorilabs.commute.core.constants.HOLIDAYS
 import java.time.DayOfWeek
 import java.time.LocalDateTime
@@ -38,12 +40,14 @@ enum class ServiceDayName { WD, SAT, SUN }
  *
  * The API resolves an absent `day` by calendar date, which at 00:30 on a Saturday serves the SAT
  * board while Friday night's trains are still running off the WD one. Asking for the service day
- * explicitly closes that gap. Holidays run a Sunday service, as in the API's own `serviceDay`.
+ * explicitly closes that gap. Holidays run a Sunday service, as in the API's own `serviceDay`, and so
+ * does cuti bersama for some: pass the [operator] whose board it is.
  */
-fun serviceDayOf(now: LocalDateTime): ServiceDayName {
+fun serviceDayOf(now: LocalDateTime, operator: String? = null): ServiceDayName {
     val day = now.minusHours(ROLLOVER_HOUR.toLong()).toLocalDate()
     return when {
         day.toString() in HOLIDAYS -> ServiceDayName.SUN
+        operator in CUTI_BERSAMA_WEEKEND_OPERATORS && day.toString() in CUTI_BERSAMA -> ServiceDayName.SUN
         day.dayOfWeek == DayOfWeek.SUNDAY -> ServiceDayName.SUN
         day.dayOfWeek == DayOfWeek.SATURDAY -> ServiceDayName.SAT
         else -> ServiceDayName.WD
@@ -55,7 +59,7 @@ fun serviceDayOf(now: LocalDateTime): ServiceDayName {
  * later on the clock is always the next service day, since both sides of the shift sit the same
  * distance from the rollover.
  */
-fun nextServiceDayOf(now: LocalDateTime): ServiceDayName = serviceDayOf(now.plusDays(1))
+fun nextServiceDayOf(now: LocalDateTime, operator: String? = null): ServiceDayName = serviceDayOf(now.plusDays(1), operator)
 
 /**
  * The minute a line's service day starts, or null when it never stops.

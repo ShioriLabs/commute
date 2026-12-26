@@ -134,6 +134,8 @@ import id.shiorilabs.commute.core.ui.components.CommuteIconButton
 import id.shiorilabs.commute.core.ui.components.LineRoundel
 import id.shiorilabs.commute.core.ui.components.ProblemPanel
 import id.shiorilabs.commute.core.ui.components.RoundelSize
+import id.shiorilabs.commute.core.ui.components.ConnectedGap
+import id.shiorilabs.commute.core.ui.components.connectedShape
 import id.shiorilabs.commute.core.ui.ext.shadowLg
 import id.shiorilabs.commute.core.ui.ext.shadowXl
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
@@ -353,15 +355,23 @@ private fun TapRipples(controller: MapController) {
     }
 }
 
-/** A round white button over the map, as the back button is. */
+/** A round white button over the map, as the back button is; [shape] sets it in a connected group. */
 @Composable
-private fun MapButton(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun MapButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    shape: RoundedCornerShape = CircleShape,
+    interactionSource: MutableInteractionSource? = null,
+) {
     CommuteIconButton(
         onClick = onClick,
+        interactionSource = interactionSource,
         modifier = modifier
             .size(44.dp)
-            .shadowLg(CircleShape)
-            .background(MaterialTheme.colorScheme.surface, CircleShape),
+            .shadowLg(shape)
+            .background(MaterialTheme.colorScheme.surface, shape),
     ) {
         Icon(imageVector = icon, contentDescription = description, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurface)
     }
@@ -1184,36 +1194,45 @@ private fun MapWithSheet(
                 }
                 // Faded in place rather than gone, so the credit beside it never jumps.
                 val recenterShown by animateFloatAsState(if (zoomedIn || streets) 1f else 0f, tween(TITLE_FADE_MILLIS), label = "recenter")
-                MapButton(
-                    icon = if (streets) CommuteIcons.NavigationArrow else CommuteIcons.MapRecenter,
-                    description = stringResource(if (streets) R.string.map_streets_recenter else R.string.map_recenter),
-                    onClick = {
-                        if (!knocked) {
-                            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                            if (streets) streetsState.recenter() else controller.recenter()
-                        }
-                    },
-                    modifier = Modifier
-                        .chromeEnter(3)
-                        .then(knockOut)
-                        .graphicsLayer {
-                            alpha = recenterShown
-                            fadeShadowsWhole()
+                // The pair as one connected group; with the first faded out, the second leads it.
+                val recenterPress = remember { MutableInteractionSource() }
+                val infoPress = remember { MutableInteractionSource() }
+                Row(horizontalArrangement = Arrangement.spacedBy(ConnectedGap)) {
+                    MapButton(
+                        shape = connectedShape(first = true, last = false, interactionSource = recenterPress),
+                        interactionSource = recenterPress,
+                        icon = if (streets) CommuteIcons.NavigationArrow else CommuteIcons.MapRecenter,
+                        description = stringResource(if (streets) R.string.map_streets_recenter else R.string.map_recenter),
+                        onClick = {
+                            if (!knocked) {
+                                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                if (streets) streetsState.recenter() else controller.recenter()
+                            }
                         },
-                )
-                MapButton(
-                    icon = CommuteIcons.MapInfo,
-                    description = stringResource(R.string.map_attribution_open),
-                    onClick = {
-                        if (!knocked) {
-                            layersOpen = false
-                            attributionOpen = !attributionOpen
-                        }
-                    },
-                    modifier = Modifier
-                        .chromeEnter(4)
-                        .then(knockOut),
-                )
+                        modifier = Modifier
+                            .chromeEnter(3)
+                            .then(knockOut)
+                            .graphicsLayer {
+                                alpha = recenterShown
+                                fadeShadowsWhole()
+                            },
+                    )
+                    MapButton(
+                        shape = connectedShape(first = !(zoomedIn || streets), last = true, interactionSource = infoPress),
+                        interactionSource = infoPress,
+                        icon = CommuteIcons.MapInfo,
+                        description = stringResource(R.string.map_attribution_open),
+                        onClick = {
+                            if (!knocked) {
+                                layersOpen = false
+                                attributionOpen = !attributionOpen
+                            }
+                        },
+                        modifier = Modifier
+                            .chromeEnter(3)
+                            .then(knockOut),
+                    )
+                }
             }
         }
 
