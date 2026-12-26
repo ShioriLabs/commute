@@ -65,8 +65,11 @@ export interface FareQuery {
   criteria: FareCriteria
   setCriteria: (criteria: FareCriteria) => void
   fare: StandardResponse<OtwResult> | undefined
+  /** Unset while a retry loads. */
   error: unknown
   isLoading: boolean
+  /** Ask again after an error. */
+  retry: () => void
 }
 
 /** The fare query's state: the pair, the picker and the fetch. Renders nothing. */
@@ -213,7 +216,7 @@ export function useFareQuery({
   const keyFromId = controlled ? controlledPair?.fromId ?? null : origin?.id ?? null
   const keyToId = controlled ? controlledPair?.toId ?? null : destination?.id ?? null
   const fareUrl = criteriaReady ? tripApiUrl(keyFromId, keyToId, criteria) : null
-  const { data: fare, error, isLoading }
+  const { data: fare, error, isLoading, mutate }
     = useSWR<StandardResponse<OtwResult>>(fareUrl, fetcher, FARE_SWR_CONFIG)
 
   // Remember a pair once it has an answer.
@@ -288,7 +291,9 @@ export function useFareQuery({
     criteria,
     setCriteria,
     fare,
-    error,
-    isLoading
+    // SWR keeps the old error until the retry answers.
+    error: isLoading ? undefined : error,
+    isLoading,
+    retry: () => { void mutate() }
   }
 }
