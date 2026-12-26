@@ -11,16 +11,18 @@ import { readSavedStations } from 'utils/saved-stations'
 import { useSearchables } from '~/hooks/use-searchables'
 import { placeOf, requestPlace } from '~/lib/open-place'
 import { sortMixedLinesForDisplay } from '~/utils/lines'
-import { codeOf, consoleRows, moveActive, type ConsoleMemory, type ConsoleRow } from './console-rows'
+import { codeOf, consoleRows, moveActive, routeLine, type ConsoleMemory, type ConsoleRow } from './console-rows'
 import type { PaneState } from './desktop-pane'
-import HighlightMatch from './highlight-match'
 import LineRoundel from './line-roundel'
+import { LINE_COLOR_FALLBACK } from './transit-geometry'
 
-const ROUNDELS_SHOWN = 8
+const ROUNDELS_SHOWN = 4
+/** Right-aligned, so roundels sit next to the names. Fits four and a count. */
+const ROUNDEL_COLUMN = 'w-36 shrink-0 flex items-center justify-end gap-1'
 
 /**
- * Ctrl+K, or ⌘K on a Mac: a console that drops over any page, like Doom's. Loaded on its own, on
- * desktop only, to keep the library out of the first load.
+ * Ctrl+K, or ⌘K on a Mac: a console that drops over any page, like Quake's, drawn as a station sign.
+ * Loaded on its own, on desktop only, to keep the library out of the first load.
  */
 export default function SearchConsole() {
   // `openings` keys the body. Reopened while still leaving, it would keep the old text.
@@ -39,7 +41,7 @@ export default function SearchConsole() {
       <DialogBackdrop onClick={close} className="fixed inset-0" />
       <DialogPanel
         transition
-        className="fixed inset-x-0 top-0 h-[45vh] min-h-72 flex flex-col bg-ink/97 text-white border-b-2 border-brand shadow-2xl transition-transform duration-200 ease-ios-spring data-closed:-translate-y-full motion-reduce:transition-none"
+        className="fixed inset-x-0 top-0 h-[40vh] min-h-72 flex flex-col bg-signage text-white rounded-b-2xl border-b border-white/15 shadow-2xl transition-transform duration-200 ease-ios-spring data-closed:-translate-y-full motion-reduce:transition-none"
       >
         <ConsoleBody key={openings} onClose={close} />
       </DialogPanel>
@@ -111,7 +113,7 @@ function ConsoleBody({ onClose }: { onClose: () => void }) {
         id={listId}
         role={rows.length > 0 ? 'listbox' : undefined}
         aria-label={rows.length > 0 ? 'Hasil' : undefined}
-        className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col-reverse py-2"
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col-reverse px-2 py-2"
       >
         {rows.map((row, index) => (
           <li
@@ -121,38 +123,28 @@ function ConsoleBody({ onClose }: { onClose: () => void }) {
             aria-selected={index === active}
             onPointerMove={() => setActive(index)}
             onClick={() => pick(row)}
-            className={clsx('shrink-0 min-h-9 px-6 flex items-center gap-3 cursor-pointer', index === active && 'bg-white/15')}
+            className={clsx('shrink-0 px-2 py-0.5 rounded-lg flex flex-col cursor-pointer', index === active && 'bg-white/12')}
           >
-            <span aria-hidden className={clsx('w-3 font-mono font-bold text-brand', index !== active && 'invisible')}>&gt;</span>
             {row.kind === 'route'
               ? (
-                  <span className="min-w-0 py-2 flex flex-col gap-1">
-                    <PlaceName place={row.from} />
-                    <span className="flex items-center gap-1.5 min-w-0">
-                      <ArrowCircleRightIcon weight="fill" aria-hidden className="shrink-0 w-5 h-5 text-brand" />
-                      <span className="sr-only">ke</span>
-                      <PlaceName place={row.to} />
-                    </span>
-                  </span>
-                )
-              : (
                   <>
-                    <PlaceName place={row.place} query={searching ? deferredQuery.trim() : undefined} />
-                    <Roundels place={row.place} />
+                    <PlaceLine place={row.from} />
+                    <PlaceLine place={row.to} arrow={routeLine(row.from, row.to)?.colorCode ?? LINE_COLOR_FALLBACK} />
                   </>
-                )}
+                )
+              : <PlaceLine place={row.place} />}
           </li>
         ))}
       </ul>
-      <p role="status" className={rows.length > 0 ? 'sr-only' : 'px-6 pb-2 text-sm text-white/70'}>
+      <p role="status" className={rows.length > 0 ? 'sr-only' : 'pl-43 pr-4 pb-2 text-sm text-white/70'}>
         {rows.length > 0
           ? `${rows.length} hasil`
           : isLoading
             ? 'Memuat...'
             : searching ? `Gak ada yang cocok sama "${deferredQuery.trim()}"` : 'Ketik nama stasiun, halte, lin, atau rute'}
       </p>
-      <label className="shrink-0 h-12 px-6 flex items-center gap-3 border-t border-white/15">
-        <span aria-hidden className="w-3 font-mono font-bold text-brand">]</span>
+      <label className="shrink-0 h-12 px-4 flex items-center gap-3 border-t border-white/10">
+        <span className={ROUNDEL_COLUMN}><Arrow color="var(--color-brand)" className="w-7 h-7 -mr-0.5" /></span>
         <input
           autoFocus
           type="text"
@@ -171,37 +163,53 @@ function ConsoleBody({ onClose }: { onClose: () => void }) {
           aria-activedescendant={rows[active] ? optionId(active) : undefined}
           autoComplete="off"
           spellCheck={false}
-          className="flex-1 min-w-0 h-full bg-transparent font-mono font-bold placeholder:font-normal placeholder:text-white/60 caret-brand outline-none"
+          className="flex-1 min-w-0 h-full bg-transparent text-lg font-bold placeholder:font-medium placeholder:text-white/60 caret-brand outline-none"
         />
       </label>
     </>
   )
 }
 
-function PlaceName({ place, query }: { place: Searchable, query?: string }) {
-  // Whole while searching, so a match in the sponsor shows.
-  const { name, sponsor } = query ? { name: place.title, sponsor: null } : splitSponsor(place.title)
+const linesOf = (place: Searchable) => (place.type === 'LINE' ? [place.line] : sortMixedLinesForDisplay(place.lines))
+
+/** White inside, like the roundels. The disc stays within the circle's edge. */
+function Arrow({ color, className }: { color: string, className: string }) {
   return (
-    <span className="min-w-0 flex items-center gap-3">
-      <span className="font-bold truncate">
-        <HighlightMatch text={name} query={query} />
-        {sponsor ? <span className="ml-1.5 text-xs font-semibold text-white/70">{sponsor}</span> : null}
-      </span>
-      {/* Halte codes mean nothing to riders. */}
-      {place.type === 'STATION' && place.operator !== 'TJ' ? <span className="shrink-0 font-mono text-sm font-bold text-white/70">{codeOf(place)}</span> : null}
-      {place.subtitle ? <span className="shrink-0 text-sm text-white/70">{place.subtitle}</span> : null}
+    <span aria-hidden className={clsx('relative shrink-0 flex before:absolute before:inset-1/5 before:rounded-full before:bg-white', className)}>
+      <ArrowCircleRightIcon weight="fill" className="relative size-full" style={{ color }} />
     </span>
   )
 }
 
-function Roundels({ place }: { place: Searchable }) {
-  const lines = place.type === 'LINE' ? [place.line] : sortMixedLinesForDisplay(place.lines)
+/** Lines, name, code, operator. A destination gets the `arrow`, in the route's colour. No match highlight; it turned whole lists pink. */
+function PlaceLine({ place, arrow }: { place: Searchable, arrow?: string }) {
+  const lines = linesOf(place)
+  const { name, sponsor } = splitSponsor(place.title)
   return (
-    <span className="ml-auto shrink-0 flex items-center gap-1">
-      {lines.slice(0, ROUNDELS_SHOWN).map(line => (
-        <LineRoundel key={`${line.operator}:${line.lineCode}`} size="SM" code={line.lineCode} color={line.colorCode} operator={line.operator} />
-      ))}
-      {lines.length > ROUNDELS_SHOWN ? <span className="text-xs font-bold text-white/70">{`+${lines.length - ROUNDELS_SHOWN}`}</span> : null}
+    <span className="h-8 flex items-center gap-3 min-w-0">
+      <span className={ROUNDEL_COLUMN}>
+        {lines.slice(0, ROUNDELS_SHOWN).map(line => (
+          <LineRoundel key={`${line.operator}:${line.lineCode}`} size="SM" code={line.lineCode} color={line.colorCode} operator={line.operator} />
+        ))}
+        {lines.length > ROUNDELS_SHOWN ? <span className="text-xs font-bold text-white/70">{`+${lines.length - ROUNDELS_SHOWN}`}</span> : null}
+      </span>
+      <span className="min-w-0 flex items-center gap-1.5">
+        {arrow
+          ? (
+              <>
+                <Arrow color={arrow} className="w-5 h-5" />
+                <span className="sr-only">ke</span>
+              </>
+            )
+          : null}
+        <span className="font-bold truncate">
+          {name}
+          {sponsor ? <span className="ml-1.5 text-xs font-semibold text-white/70">{sponsor}</span> : null}
+        </span>
+      </span>
+      {/* Halte codes mean nothing to riders. */}
+      {place.type === 'STATION' && place.operator !== 'TJ' ? <span className="shrink-0 px-1.5 rounded-sm bg-white/10 font-roundel text-sm text-white/80">{codeOf(place)}</span> : null}
+      {place.subtitle ? <span className="shrink-0 text-sm text-white/70">{place.subtitle}</span> : null}
     </span>
   )
 }

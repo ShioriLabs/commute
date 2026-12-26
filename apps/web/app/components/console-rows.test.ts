@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Searchable } from '@commute/schemas'
 import { placeOf } from '~/lib/open-place'
-import { consoleRows, moveActive, type ConsoleMemory, type ConsoleRow } from './console-rows'
+import { consoleRows, moveActive, routeLine, type ConsoleMemory, type ConsoleRow } from './console-rows'
 
 const station = (id: string, title: string): Searchable => ({
   type: 'STATION', title, to: `/stations/${id.replace('-', '/')}`, keywords: [title.toLowerCase()], operator: 'KCI', lines: [], data: { 'station-id': id }
@@ -116,6 +116,24 @@ describe('moveActive', () => {
   it('ignores other keys and an empty list', () => {
     expect(moveActive('a', 0, 3)).toBeNull()
     expect(moveActive('ArrowUp', 0, 0)).toBeNull()
+  })
+})
+
+describe('routeLine', () => {
+  const on = (...codes: string[]): Searchable => ({
+    ...station('KCI-X', 'X'), type: 'STATION', operator: 'KCI', lines: codes.map(lineCode => ({ name: lineCode, lineCode, colorCode: '#000000' as const, operator: 'KCI' as const }))
+  })
+  const code = (from: Searchable, to: Searchable) => routeLine(from, to)?.lineCode
+
+  it('takes a shared line, the airport line last', () => {
+    expect(code(on('A', 'B'), on('A', 'B', 'C'))).toBe('B')
+    expect(code(on('B', 'C'), on('C'))).toBe('C')
+    expect(code(on('A', 'C'), on('A'))).toBe('A')
+  })
+
+  it('falls back to the origin', () => {
+    expect(code(on('A', 'B'), on('T'))).toBe('B')
+    expect(code(on(), on('B'))).toBeUndefined()
   })
 })
 

@@ -13,8 +13,8 @@ const FIXED: Record<string, number> = {
   'app/components/fare-sheet/car-position-hint.tsx': 1,
   // A sign's own plate
   'app/components/station-exits.tsx': 1,
-  // Dark in every theme
-  'app/components/search-console.tsx': 2,
+  // A dark sign in every theme
+  'app/components/search-console.tsx': 5,
   // On the brand pink
   'app/components/nav-buttons/rail-card.tsx': 1,
   'app/components/nav-buttons/sheet-button.tsx': 1,

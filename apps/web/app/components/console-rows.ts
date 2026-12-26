@@ -1,7 +1,8 @@
 import type { Operator } from '@commute/constants'
-import type { Searchable } from '@commute/schemas'
+import type { Searchable, SearchableLine } from '@commute/schemas'
 import type { RecentEntry } from 'utils/recents'
 import type { RoutePair } from '~/lib/open-place'
+import { sortMixedLinesForDisplay } from '~/utils/lines'
 import { rankSearchables } from './search-sheet/rank-searchables'
 
 const ROWS_SHOWN = 30
@@ -185,6 +186,20 @@ export function consoleRows(searchables: readonly Searchable[], query: string, m
   }
   const keys = [...memory.recents.map(entry => `${entry.type}:${entry.id}`), ...memory.saved.map(id => `STATION:${id}`)]
   return [...new Set(keys)].flatMap(key => byKey.get(key) ?? []).map(toRow)
+}
+
+/** The airport line only carries airport trips, so it comes last. */
+const AIRPORT_LINE = 'KCI:A'
+
+/** A line both ends share, else the origin's first. */
+export function routeLine(from: Searchable, to: Searchable): SearchableLine | undefined {
+  const keyOf = (line: SearchableLine) => `${line.operator}:${line.lineCode}`
+  const linesOf = (place: Searchable) => (place.type === 'LINE' ? [place.line] : sortMixedLinesForDisplay(place.lines))
+  const there = new Set(linesOf(to).map(keyOf))
+  const own = linesOf(from)
+  const shared = own.filter(line => there.has(keyOf(line)))
+  const city = (line: SearchableLine) => keyOf(line) !== AIRPORT_LINE
+  return shared.find(city) ?? shared[0] ?? own.find(city) ?? own[0]
 }
 
 /** Rows grow up from the prompt, so ↑ goes to the next best. Stops at both ends. */
