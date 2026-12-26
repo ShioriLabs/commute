@@ -1,6 +1,6 @@
 # Points of interest (POIs)
 
-**Status:** design, not built. Rewritten 2026-12-26 for the trips planner, OTW
+**Status:** the engine is built, the rest is design. Rewritten 2026-12-26 for the trips planner, OTW
 steps and Temukan; the first version was written for `/fare` alone. Batch 1 is
 fixed, and three of its places go first (see "Build order"). Companion to
 `transit-hubs.md`, `trip-events.md` and `arrive-by.md`.
@@ -280,21 +280,21 @@ Documented, not scheduled. Grouped by the reason each one would be worth adding.
 
 ## Routing
 
-Add access walks to `findRoutes`:
+**Built 2026-12-26**, engine only. `findRoutes` takes the walks at either end:
 
 ```ts
 interface PlanOptions {
-  /** Walks from a place to stations, for a trip that starts there. */
-  accessWalks?: readonly AccessWalk[]   // { stationId, distanceM }
-  /** Walks from stations to a place, for a trip that ends there. */
-  egressWalks?: readonly AccessWalk[]
+  /** Walks from the origin, when it is a place and not a station. */
+  accessWalks?: readonly PlaceWalk[]   // { stationId, distanceM }
+  /** Walks to the destination, when it is a place and not a station. */
+  egressWalks?: readonly PlaceWalk[]
 }
 ```
 
-`Tsundere.findRoutes` builds a small per-request overlay: a new `Map` over the cached
-adjacency (376 entries), a node for the origin POI with walks **out** only, and a walk
-**in** to the destination POI from each of its stations. Copy the edge arrays it
-extends; never push to a cached one.
+`withPlaceWalks` (`libs/tsundere/src/planner/place-walks.ts`) copies the adjacency `Map`
+for that one search. The origin place gets walks **out** only, and each of the
+destination's stations gets a walk **in**. It copies the edge arrays it extends and never
+pushes to a cached one. Without walks, the search is unchanged.
 
 - **A POI can't become a shortcut.** It is only there when asked for, the origin has no
   way in, and the planner never expands a destination. Keep all three.
@@ -304,8 +304,9 @@ extends; never push to a cached one.
 - `findRoute` stays as it is.
 
 **Two POIs that share a station** (GBK to JCC) give a journey that is only walks, with
-metres that go through the station. Drop journeys with no ride when both ends are POIs.
-If none is left, answer `NO_ROUTE` with the client saying the two are close enough to
+metres that go through the station. When both ends are places, the engine never returns
+those. It still lets them compete until the end, or the planner rides out one stop and
+straight back to get around the rule. If nothing is left, answer `NO_ROUTE` with the client saying the two are close enough to
 walk.
 
 ## The API
@@ -401,8 +402,7 @@ won't answer for a POI. Check that they fall back to a plain card and not an err
 First slice: **GBK, Gambir, ICE.** Many stops, a misleading name, and too far to walk.
 Between them they use every rule above except overlapping POIs.
 
-1. **Engine:** `accessWalks` / `egressWalks` in tsundere, with tests that a POI is never
-   passed through and that the cached graph is untouched.
+1. **Engine:** built 2026-12-26, see "Routing".
 2. **Data:** migration, `pois.sql` for the three with measured walks, and the seed test
    (known station and exit ids, routable stops, both "Arah" sides, no shorter chain).
 3. **API:** `PoiIndex`, POI ends on `/_internal/otw`, exits, `transferCount`, steps. Add
