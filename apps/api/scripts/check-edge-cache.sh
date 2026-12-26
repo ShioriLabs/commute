@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks Workers Cache on a deployed API. Local dev and Vitest cannot exercise it.
+# Check Workers Cache on a deployed API; it doesn't exist locally.
 # Usage: scripts/check-edge-cache.sh [base-url]
 set -u
 B=${1:-https://api.commute.shiorilabs.id}
@@ -18,7 +18,7 @@ check() { # label, ok?
 }
 is() { [ "$1" = "$2" ] && echo 1 || echo 0; }
 
-# Unique query strings, so every check starts from an empty cache entry.
+# Unique queries, so every check starts empty.
 for p in "/operators?probe=$N" "/stations/KCI/MRI/timetable/grouped?compact=1&day=WD&probe=$N"; do
   get "$p"; sleep 1; get "$p"
   check "second read is a HIT: ${p%%\?*} ($(hdr cf-cache-status))" "$(is "$(hdr cf-cache-status)" HIT)"
@@ -34,7 +34,7 @@ for p in "/_internal/trips/KCI-BOO/MRTJ-LBB?probe=$N" "/_internal/otw/KCI-BOO/MR
   check "never shared: ${p%%\?*} (${s:-no status}, ${cc:-no cache-control})" $ok
 done
 
-# A 304 the worker sends on a cache miss must not be stored for everyone else.
+# A 304 must never be cached for everyone.
 get "/operators?probe=a$N"; etag=$(hdr etag)
 get "/operators?probe=b$N" -H "If-None-Match: $etag"; first=$code
 sleep 1

@@ -2,7 +2,7 @@ import { WarningCircleIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
 import { reportIssueUrl } from '~/lib/report-issue'
 
-/** "Laporkan masalah" at the foot of a page, as on Android. `page` is the path being reported. */
+/** "Laporkan masalah", as on Android. `page` is the path being reported. */
 export default function ReportIssueLink({ page, className }: { page: string | null, className?: string }) {
   return (
     <a

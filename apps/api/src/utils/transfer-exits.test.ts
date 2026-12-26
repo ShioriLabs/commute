@@ -52,7 +52,7 @@ describe('transferExitResolver', () => {
     const resolve = transferExitResolver([row({ toExit: ref('KCI-OTHER:Z') })])
     expect(resolve('MRTJ-DKA', 'KCI-SUD').fromExit?.id).toBe('MRTJ-DKA:A')
     expect(resolve('MRTJ-DKA', 'KCI-SUD')).not.toHaveProperty('toExit')
-    // Reversed, the foreign door would have become the fromExit; it must not.
+    // Another station's door must not become the fromExit.
     expect(resolve('KCI-SUD', 'MRTJ-DKA')).not.toHaveProperty('fromExit')
   })
 
@@ -72,7 +72,7 @@ describe('transferExitResolver', () => {
 })
 
 describe('getTransferExitResolver', () => {
-  // The module caches its promise per isolate, so each case gets a fresh module.
+  // The module caches per isolate, so load it fresh each time.
   beforeEach(() => {
     getPinnedTransfers.mockReset()
     vi.resetModules()

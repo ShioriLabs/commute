@@ -1,7 +1,4 @@
-/*
- * Hardcoded copies of points.json / manifest values (kept out of the bundle on
- * purpose) that tests hold in sync. Rewrites them from the data after a re-tile.
- */
+/** Update the hardcoded map values from the data after a re-tile. Tests keep them in sync. */
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -42,7 +39,7 @@ export function syncConstants(
   edit(camera, 'FDTJ_PREVIEW_W', /export const FDTJ_PREVIEW_W = .*/, `export const FDTJ_PREVIEW_W = ${preview.w}`)
   edit(camera, 'FDTJ_PREVIEW_H', /export const FDTJ_PREVIEW_H = .*/, `export const FDTJ_PREVIEW_H = ${preview.h}`)
 
-  // FDTJ_SPAWNS hold point midpoints verbatim: swap any whose point moved.
+  /** FDTJ_SPAWNS holds the points' middles. */
   const old = new Map(before.map(p => [p.id, p]))
   let src = readFileSync(order, 'utf8')
   for (const p of after) {

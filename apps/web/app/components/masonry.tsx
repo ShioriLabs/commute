@@ -1,12 +1,9 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import clsx from 'clsx'
 
-/*
- * Masonry that keeps reading order across rows: each child goes into whichever
- * column is shortest so far, in order, unlike CSS columns (which fill top to
- * bottom, so saved order would run down the first column). Children stay put
- * in the DOM and are only positioned, so nothing remounts as heights change.
- * Positioned with left/top, not transform: children may animate transform.
+/**
+ * Masonry in reading order: each child goes to the shortest column. Uses left/top, since children
+ * may animate transform.
  */
 export default function Masonry({ columns, gap, className, children, ...rest }: {
   'columns': number

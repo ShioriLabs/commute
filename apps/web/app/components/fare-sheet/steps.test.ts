@@ -43,7 +43,7 @@ describe('rowsOf', () => {
     expect(say(journey)[1]).toBe('EXIT, WALK, ENTER')
   })
 
-  // Paid bridges (Galunggung): decided to say nothing about tapping.
+  // Paid bridges say nothing about tapping, by decision.
   it('shows only the walk over a bridge with no taps and no doors', () => {
     const bridge = [exit('TJ-A', { tap: undefined }), walk('TJ-A', 'TJ-B'), enter('TJ-B', { tap: undefined })]
     expect(say(otwJourney([{ line: 'TJ:1', stops: ['TJ-X', 'TJ-A'] }, bridge, { line: 'TJ:6', stops: ['TJ-B', 'TJ-Y'] }]))[1]).toBe('WALK')
@@ -79,7 +79,7 @@ describe('rowsOf', () => {
     ])
     expect(say(journey)[1]).toBe('EXIT, WALK, ENTER, WALK, FEE, WALK, ENTER')
     expect(feesOf(journey)[0]).toMatchObject({ from: { id: 'LRTJBDB-DKA' }, to: { id: 'MRTJ-DKA' } })
-    // The walk inside Sudirman has nothing to draw on the map.
+    // There is nothing to draw on the map.
     expect(drawnLegsOf(journey).map(leg => `${leg.from.id}>${leg.to.id}`)).toEqual(['LRTJBDB-SET>LRTJBDB-DKA', 'LRTJBDB-DKA>KCI-SUD', 'KCI-SUD>MRTJ-DKA', 'MRTJ-DKA>MRTJ-LBB'])
   })
 

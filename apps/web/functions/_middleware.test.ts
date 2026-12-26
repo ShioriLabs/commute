@@ -1,16 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildFareBody, crawlerOgCacheKey, crawlerOgMaxAge, fareCopy, hubCopy, isCrawlablePage, sitemapUrls } from './_middleware'
 
-/*
- * The sitemap advertises what Google should crawl, so a URL in it that answers
- * with the bare SPA shell is worse than no URL at all: the shell is
- * byte-identical for every unresolvable path, so a batch of them lands in
- * Search Console as one duplicate cluster ("Duplicate without user-selected
- * canonical"). That is what 68 topology-less TJ feeder lines did.
- *
- * `searchable` is the API's word for "exists for routing, not for discovery" —
- * already true of TJ feeder stops, now also of the feeder lines themselves.
- */
+// Never list a page without content, or Google sees duplicates.
 
 type Operators = Parameters<typeof sitemapUrls>[0]
 type Stations = Parameters<typeof sitemapUrls>[1]
@@ -25,7 +16,7 @@ const line = (lineCode: string, searchable?: boolean) => ({
 const operator = (code: 'TJ' | 'KCI', lines: ReturnType<typeof line>[]): Operators =>
   [{ code, name: code, lines }]
 
-// Stations always carry the flag; the API selects the column unconditionally.
+/** The API always sends the flag. */
 const station = (id: string, searchable: boolean) => ({
   id,
   name: id,
@@ -49,11 +40,7 @@ describe('isCrawlablePage', () => {
     expect(isCrawlablePage({ searchable: false })).toBe(false)
   })
 
-  /*
-   * The `=== false` shape, pinned deliberately: `searchable` is optional on
-   * Line, so a producer that trims it leaves it undefined. Reading absent as
-   * unsearchable would drop every such line from the sitemap.
-   */
+  // Undefined is not false.
   it('treats an absent flag as crawlable, not as false', () => {
     expect(isCrawlablePage({ searchable: undefined })).toBe(true)
   })
@@ -86,8 +73,7 @@ describe('sitemapUrls', () => {
     expect(urls).not.toContain(`${ORIGIN}/stations/TJ/FEEDER1`)
   })
 
-  // Station ids are OPERATOR-CODE, but TJ halte codes contain hyphens of their
-  // own, so only the first segment is the operator.
+  // TJ codes have hyphens.
   it('keeps hyphens inside a station code when splitting off the operator', () => {
     const urls = sitemapUrls(operator('TJ', []), stations(station('TJ-B-01-P', true)), [])
     expect(urls).toContain(`${ORIGIN}/stations/TJ/B-01-P`)
@@ -123,10 +109,7 @@ describe('sitemapUrls', () => {
   })
 })
 
-// Repeat crawls of the same page must not re-hit the API/KV. These two
-// helpers are what onRequest uses to key and expire that edge cache; the
-// handler itself needs caches.default/HTMLRewriter and is only exercisable
-// under wrangler pages dev, so this is the layer worth pinning here.
+// Only the key and the time; the handler needs wrangler.
 describe('crawlerOgCacheKey', () => {
   it('is stable for the same path and query', () => {
     const a = crawlerOgCacheKey('/stations/KCI/BOO', '')
@@ -165,10 +148,7 @@ describe('crawlerOgMaxAge', () => {
   })
 })
 
-/*
- * A `directional` hub is one TJ halte split by direction; crossing sides needs
- * a tap-out, so its crawler copy must never call it an integrated station.
- */
+// A split halte is never "terintegrasi".
 describe('hubCopy', () => {
   it('talks about a halte and buses for a directional hub', () => {
     const copy = hubCopy({ name: 'Tebet Eco Park', kind: 'directional' }, 'Tebet Eco Park Arah Barat, Tebet Eco Park Arah Timur')
@@ -183,11 +163,7 @@ describe('hubCopy', () => {
   })
 })
 
-/*
- * Google showed /fare as "Cek Tarif - Commute" with a snippet scraped from the
- * picker UI. The copy has to carry the words people search: "KRL" first, and
- * "Commuter Line" as well.
- */
+// People search for "KRL", and "Commuter Line" too.
 describe('fareCopy', () => {
   it('names both KRL and Commuter Line in the generic copy', () => {
     const copy = fareCopy()

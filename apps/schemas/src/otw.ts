@@ -3,10 +3,7 @@ import { LineKeySchema, OperatorCodeSchema } from './common'
 import { FareJourneySchema, FareStationSchema, LegDepartureSchema, LineRefSchema, RideLegSchema } from './fare'
 import { ExitRefSchema } from './station'
 
-/*
- * Response of `/_internal/otw/:from/:to`: what the rider does, in order.
- * See docs/trip-events.md. Not in the public OpenAPI spec, like TripResult.
- */
+// Response of `/_internal/otw/:from/:to`. See docs/trip-events.md.
 
 const ride = RideLegSchema.entries
 const journey = FareJourneySchema.entries

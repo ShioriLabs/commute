@@ -11,58 +11,17 @@ import { ServerTiming } from 'utils/server-timing'
 import { getTransferExitResolver, NO_EXITS, type TransferExitResolver } from 'utils/transfer-exits'
 import { stripWalkHops } from 'utils/merge-walks'
 
-/*
- * The request pipeline both journey endpoints run.
- *
- * /fares and /_internal/trips answer the same question with different shapes —
- * one route against several — but everything around the routing call is the
- * same: the SAME_STATION guard, the fare context, the phase timings, the KV
- * read-through, the endpoint existence check, the batched station hydration and
- * the error ladder. Holding that once is what stops the two drifting in their
- * error semantics, which is the failure a reader would never spot in review.
- *
- * What each endpoint still owns is the part that genuinely differs: which
- * routing call to make, and what shape to assemble from the result.
- */
+// The request pipeline shared by /fares and /_internal/trips. Each endpoint only picks the routing
+// call and the shape.
 
-/*
- * KV key for a journey answer.
- *
- * `prefix` separates the namespaces: the two endpoints return different shapes
- * for the same pair, and both stay warm at once — the app reads /trips while
- * the OG worker and shared links still read /fares — so a shared key would
- * serve a TripResult to a caller parsing a FareResult.
- *
- * Keyed on payment method because fare depends on it: the integrated-fare steps
- * must not share a cached body with single-tap stored value.
- *
- * The service day joins it because routing depends on that too: lines run on
- * different days and at different frequencies, so a Saturday answer served from
- * a Tuesday key would route onto a corridor that is not running.
- *
- * The time component is a 20-minute slot rather than the peak/off-peak bucket it
- * used to be. Two buckets could not express a departure time at all — every
- * instant in the morning peak was one entry — so a rider who picked 08:40 was
- * served whichever body happened to warm that window. See departureSlot for why
- * twenty minutes, and note that fare itself still buckets peak/off-peak: this
- * only narrows what the cache calls the same question.
- */
+/** KV key for a journey: endpoint, payment method, service day and 20-minute slot. See departureSlot. */
 export function journeyCacheKey(
   prefix: 'fares' | 'trips' | 'otw',
   fromId: string,
   toId: string,
   context: FareContext,
   apiVersion: string,
-  /*
-   * What the rider excluded from routing, if anything.
-   *
-   * Part of the key because it changes the ANSWER, not just its presentation:
-   * a rail-only search and an everything search for the same pair are two
-   * different journeys, and a 20-hour cache entry that ignored this would serve
-   * one rider the other's route. Absent for an unrestricted search so the
-   * default key is byte-identical to the one before this existed, which keeps
-   * every warm entry warm.
-   */
+  // Anything else that changes the answer, such as exclusions. Leave out for a default search.
   scope?: string
 ): string {
   const day = isCutiBersama(context.departureAt) ? 'CB' : serviceDay(context.departureAt)
@@ -70,59 +29,33 @@ export function journeyCacheKey(
   return scope ? `${base}:${scope}` : base
 }
 
-/*
- * How long a CLOSED answer stays cached.
- *
- * Kept short even though the key's 20-minute slot can now express a 05:00
- * opening, because a CLOSED body carries `nextServiceAt` — a countdown to a
- * moment, which goes stale inside its own slot. Worth revisiting alongside the
- * slot width, but not silently: this value is about the freshness of a promise,
- * not about what the key can distinguish.
- */
+/** Keep short: the body carries `nextServiceAt`. */
 const CLOSED_CACHE_TTL_S = 5 * 60
 
-/*
- * How long a body stays cached when something decorative failed to load while
- * it was built. The answer is still right, just missing a field, so it is worth
- * serving, but not worth freezing for 20 hours: the same TTL as CLOSED, long
- * enough to absorb a burst and short enough to heal on its own.
- */
+/** For answers missing something decorative. Short, so they heal. */
 const DEGRADED_CACHE_TTL_S = 5 * 60
 
-/** What the endpoint-specific half is handed once the shared work is done. */
+/** What `build` gets. */
 export interface JourneyBuildTools {
   router: Tsundere
   timing: ServerTiming
   context: FareContext
   fromId: string
   toId: string
-  /** Batched name lookup. Call with every station id the answer references. */
+  /** Look up names. Pass every station id used. */
   hydrate: (stationIds: string[], options?: StationNamerOptions) => Promise<StationNamer>
-  /**
-   * The doors pinned on transfer walks. Opt-in and lazy: /fares never calls it,
-   * so its contract and its cost stay as they were.
-   *
-   * Never rejects. Doors are decoration, so a failed load yields a resolver that
-   * names none, and the body is cached briefly instead of for the usual 20 hours.
-   */
+  /** Doors on transfer walks. Loaded on demand, never rejects. */
   transferExits: () => Promise<TransferExitResolver>
 }
 
-/*
- * A trip that no line can carry right now, but which a line could carry later.
- *
- * Distinct from "no route" on purpose: a rider standing at a halte at 03:00
- * needs to know the bus starts at 05:00, not that their trip is impossible.
- * Carrying the reopening time is what makes the answer actionable — "closed"
- * on its own leaves them with nothing to do.
- */
+/** Nothing runs now, but something will later. Not the same as no route. */
 export interface ClosedOutcome {
   outcome: 'CLOSED'
-  /** When the trip next becomes possible, as a local (WIB) ISO timestamp. */
+  /** Local (WIB) ISO time. */
   nextServiceAt: string
 }
 
-/** A body, `null` for no route at any time, or CLOSED for "not right now". */
+/** A body, null for no route, or CLOSED for "not now". */
 export type JourneyOutcome<T> = T | null | ClosedOutcome
 
 export function isClosed<T>(result: JourneyOutcome<T>): result is ClosedOutcome {
@@ -131,40 +64,16 @@ export function isClosed<T>(result: JourneyOutcome<T>): result is ClosedOutcome 
 
 export interface JourneyEndpointOptions<T> {
   keyPrefix: 'fares' | 'trips' | 'otw'
-  /**
-   * Extra key component for a request whose answer depends on something beyond
-   * the pair and the fare context. See journeyCacheKey's `scope`.
-   */
+  /** See journeyCacheKey's `scope`. */
   scope?: (c: Context<{ Bindings: Bindings }>) => string | undefined
-  /*
-   * Apply request-time facts to a body on its way out, on BOTH the cache-hit
-   * and the miss path.
-   *
-   * This is what lets a journey carry real clock times while staying cached for
-   * 20 hours. The route a search returns does not change during the day —
-   * measured, 162 of 162 rail pairs return the identical route at six different
-   * hours — so the body is cacheable, but "the 07:14 train" is only true for
-   * the moment asked about. Storing the untimed journey and timing it here is
-   * what keeps a warm answer's times fresh rather than stale by hours.
-   *
-   * It must therefore be a pure function of (body, request) and must never be
-   * applied before `kvRepository.set`, or the times are frozen into the entry.
-   *
-   * Async because it needs the loaded graph, which is memoised per isolate and
-   * so is free after the first request — but awaiting it is what makes that a
-   * fact rather than an assumption.
+  /**
+   * Add request-time facts to a body, cached or fresh. Never call before `kvRepository.set`, or the
+   * times freeze.
    */
   retime?: (body: T, c: Context<{ Bindings: Bindings }>) => Promise<T>
-  /** The retimed body as sent, never cached. Defaults to stripWalkHops, which only knows bodies made of legs. */
+  /** The body as sent. Defaults to stripWalkHops. */
   render?: (body: T, c: Context<{ Bindings: Bindings }>) => unknown
-  /*
-   * Build the response body, return null for "no route", or a ClosedOutcome
-   * when a path exists but nothing serving it is running yet.
-   *
-   * Null rather than a thrown error because the two engines report it
-   * differently — findRoute returns null, findRoutes an empty front — and both
-   * mean a 404, not a 500.
-   */
+  /** Build the body. Null means no route, ClosedOutcome means not running yet. */
   build: (tools: JourneyBuildTools) => Promise<JourneyOutcome<T>>
 }
 
@@ -182,14 +91,7 @@ export async function handleJourneyRequest<T>(
 
   const context = parseContext(c.req.query('paymentMethod'), c.req.query('at'))
 
-  /*
-   * Phase timings, surfaced as Server-Timing on the response.
-   *
-   * The split is the point: routing is the part everyone assumes is expensive,
-   * and off-worker measurement put it at ~0.5 ms against a 17-51 ms cold
-   * request. This is how that gets confirmed on workerd rather than inferred
-   * from a laptop benchmark.
-   */
+  // Phase timings, sent as Server-Timing.
   const timing = new ServerTiming()
 
   const kvRepository = new KVRepository(c.env.KV)
@@ -197,11 +99,9 @@ export async function handleJourneyRequest<T>(
 
   const cached = await timing.measure('kv', () => kvRepository.get<JourneyOutcome<T>>(kvKey))
   if (cached) {
-    // A hit is the whole request, so `kv` alone already tells the story: no
-    // route was computed, and the absence of the other spans says so.
+    // On a hit, only `kv` shows.
     c.header('Server-Timing', timing.header())
-    // A cached CLOSED must replay as CLOSED. Handing it back through Ok would
-    // serve `{outcome: 'CLOSED'}` to a caller parsing a journey list.
+    // Replay a cached CLOSED as CLOSED, never as Ok.
     if (isClosed(cached)) {
       return c.json(
         {
@@ -215,7 +115,7 @@ export async function handleJourneyRequest<T>(
         404
       )
     }
-    // Timed on the way out, never on the way in — see `retime`.
+    // Time on the way out. See `retime`.
     return c.json(Ok(render(retime ? await retime(cached, c) : cached, c)), 200)
   }
 
@@ -228,7 +128,7 @@ export async function handleJourneyRequest<T>(
       return c.json(NotFound('UNKNOWN_STATION', 'One or both stations do not exist.'), 404)
     }
 
-    // Cached per isolate, so this is ~0 on every request after the first.
+    /** Cached per isolate. */
     const router = await timing.measure('graph', () => getRouter(c.env.DB))
 
     const result = await build({
@@ -252,17 +152,7 @@ export async function handleJourneyRequest<T>(
       return c.json(NotFound('NO_ROUTE', 'No route between these stations.'), 404)
     }
 
-    /*
-     * Closed is still a 404 — there is no journey to return — but a different
-     * code, so a caller can tell "come back at 05:00" from "this pair is not
-     * connected" without parsing prose.
-     *
-     * Cached briefly rather than for the usual 20 hours. The key carries the
-     * peak/off-peak bucket, which is far coarser than a service-hour boundary:
-     * 04:30 and 06:00 are both off-peak on a weekday, so a full-length cache
-     * would keep serving "closed" long after the line opened. A short TTL fixes
-     * that without widening the key and costing the OK path its hit rate.
-     */
+    // Still a 404, with its own code. Cache briefly, since a line may open inside the slot.
     if (isClosed(result)) {
       c.executionCtx.waitUntil(kvRepository.set(kvKey, result, CLOSED_CACHE_TTL_S))
       c.header('Server-Timing', timing.header())
@@ -279,11 +169,7 @@ export async function handleJourneyRequest<T>(
       )
     }
 
-    /*
-     * Cache the UNTIMED body. `retime` runs after this, on the value handed
-     * back, so the entry stays true for its whole 20 hours while every rider
-     * reading it gets times resolved against their own request.
-     */
+    // Cache the untimed body.
     c.executionCtx.waitUntil(degraded ? kvRepository.set(kvKey, result, DEGRADED_CACHE_TTL_S) : kvRepository.set(kvKey, result))
 
     c.header('Server-Timing', timing.header())

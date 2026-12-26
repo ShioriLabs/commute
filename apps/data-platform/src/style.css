@@ -3,17 +3,14 @@
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif,
     "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
-  /* JetBrains Mono leads: it is the face this page actually loads (see the
-     Google Fonts link in index.html) and the one the data voice is set in.
-     Behind ui-monospace / SF Mono it never won on any platform that has them,
-     so the download was paid for and discarded. */
+  /* JetBrains Mono first, or the font we load never shows. */
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", "Fira Code", monospace;
   --color-accent: #f55875;
-  /* Dark-only palette (committed) */
+  /* Dark only. */
   --color-ink: #0d0f14; /* near-black ground */
   --color-panel: #14171f; /* raised surfaces */
   --color-line: #232733; /* hairline borders */
-  --color-plate: #0a0c11; /* sign plates (matches the PIDS departures flyout) */
+  --color-plate: #0a0c11; /* sign plates, as in the departures flyout */
   --ease-ios-spring: cubic-bezier(0.36, 0.66, 0.04, 1);
 }
 
@@ -26,38 +23,20 @@ body {
   font-optical-sizing: auto;
 }
 
-/* Mono is used for figures, station codes, and units. Tabular-nums keeps
-   columns aligned when values tick (e.g. 5 -> 4 mnt). */
+/* Mono for figures, codes and units. Tabular, so columns hold still. */
 @layer base {
   .font-mono {
     font-variant-numeric: tabular-nums;
   }
 }
 
-/* Mobile IMAX band.
-   On narrow viewports the content beats get a fixed 1.43:1 band at the top
-   instead of filling the portrait viewport behind the copy (at 0.46 aspect
-   framingPose pulled the camera far back and overlays clipped inside 390px).
-   hero and footer keep the full viewport because they anchor no overlays and
-   the wordmark is unreadable at 273px tall.
-
-   At 390px wide, 1.43 yields a 273px band and 571px of copy. Wider than ~1.6
-   crops below 240px. Desktop is unaffected (see BAND_BREAKPOINT in main.ts). */
+/* On phones, content beats get a 1.43:1 band at the top; hero and footer stay full size. Keep in
+   step with main.ts. */
 @media (width < 48rem) {
-  /* Canvas and overlay boxes (including the height transition) are declared
-     unlayered at the bottom of this file so they outrank Tailwind's `inset-0
-     h-full` utilities. */
+  /* The boxes themselves are at the bottom of this file, unlayered, to beat Tailwind's `inset-0 h-full`. */
 
-  /* Align content beats under the band instead of vertically centring them.
-     Intentionally NOT keyed on [data-map-band]: applyBand() toggles that
-     attribute from onActiveBeat, so mutating layout padding on it caused a
-     feedback loop (measured shifts up to 1097px, oscillating between
-     `cakupan->api` and `api->footer`). Reserving the gutter unconditionally
-     prevents anchor shifts.
-
-     Scoped to section ids because hero and footer stay full-bleed and
-     jpm/jpm-sud/jpm-dka are inner anchors inside a section that already has
-     the gutter. */
+  /* Always reserve the band's space. Never key this on [data-map-band]; the layout would feed back
+     into it. */
   #jadwal,
   #topologi,
   #tarif,
@@ -67,18 +46,14 @@ body {
   #cakupan,
   #api {
     align-items: start;
-    /* Band height plus a gutter. The gutter is what keeps a plate from grazing
-       an overlay card that is resting near the band's lower edge. */
+    /* The band plus a gutter, so plates stay clear of the overlays. */
     padding-top: calc(100vw / 1.43 + 3rem);
 
-    /* Size banded sections to content; `min-h-screen` + `py-32` added
-       148-367px of dead space at 393x851 (worst: tarif). */
+    /* `min-h-screen` leaves dead space here. */
     min-height: auto;
   }
 
-  /* Zero padding-bottom because the next section's gutter provides separation
-     (measured 387px between topologi and tarif: 323px gutter + 64px padding).
-     #api is excluded because no banded section follows it. */
+  /* The next section's gutter already separates them. #api has none after it. */
   #jadwal,
   #topologi,
   #tarif,
@@ -89,8 +64,7 @@ body {
     padding-bottom: 0;
   }
 
-  /* Fixed scrim behind the band so scrolling copy passes behind it (above
-     beats at z-10, below header at z-20). */
+  /* Hide copy scrolling behind the band. Above the beats, below the header. */
   html[data-map-band] body::before {
     content: "";
     position: fixed;
@@ -98,9 +72,7 @@ body {
     height: calc(100vw / 1.43 + 2.5rem);
     z-index: 11;
     pointer-events: none;
-    /* Opaque across the band itself (the canvas draws on top of this, and it
-       clears to transparent, so the ground has to come from here), then fading
-       out over the last 2.5rem so the plate below is not cut by a hard line. */
+    /* Opaque behind the canvas, then fade out. */
     background:
       linear-gradient(
         180deg,
@@ -110,7 +82,7 @@ body {
       );
   }
 
-  /* Keep the map and overlays above the scrim. */
+  /* Above the scrim. */
   html[data-map-band] #network-bg {
     z-index: 12;
   }
@@ -120,8 +92,7 @@ body {
   }
 }
 
-/* Sign plates modelled on Jakarta platform signage and overlay/departures.ts:
-   square-cut with a left bar in the beat's line colour. */
+/* Plates after Jakarta's platform signs, with a bar in the line's colour. */
 @layer components {
   .sign {
     border-left: 3px solid var(--sign-accent, var(--color-accent));
@@ -129,7 +100,7 @@ body {
     backdrop-filter: blur(6px);
   }
 
-  /* Static fallback evidence shown when WebGL2 is unavailable (see main.ts). */
+  /* Shown without WebGL2. See main.ts. */
   .sign-static {
     grid-template-columns: auto 1fr;
     gap: 0.35rem 1rem;
@@ -139,15 +110,12 @@ body {
     text-align: right;
   }
 
-  /* The disclosure arrow on an endpoint row (scripts/build-docs.ts). It carries
-     `transition-transform` in the markup; this is the rule that gives it
-     something to transition. Points right when closed, down when open. */
+  /* Points right when closed, down when open. */
   details[open] > summary .chev {
     transform: rotate(90deg);
   }
 
-  /* Sidebar active state set by scroll-spy in src/docs.ts. Additive: without
-     JS no group is marked active and links remain functional. */
+  /* Set by src/docs.ts. Links work without it. */
   .nav-group.is-active > .nav-head {
     color: rgb(255 255 255 / 0.95);
   }
@@ -156,8 +124,7 @@ body {
     transform: scale(1.35);
   }
 
-  /* The rail picks up the section's own colour, carried as --nav-accent on the
-     group (currentColor would resolve against the wrapper's text, not the tag). */
+  /* --nav-accent is the section's colour; currentColor would be the text's. */
   .nav-group.is-active > div {
     border-left-color: color-mix(in srgb, var(--nav-accent, var(--color-accent)) 55%, transparent);
   }
@@ -166,19 +133,14 @@ body {
     color: rgb(255 255 255 / 0.55);
   }
 
-  /* The mobile section bar's active chip, set by the same scroll-spy that marks
-     the sidebar. Additive: with no JavaScript no chip is active and the strip is
-     still a working row of jump links. */
+  /* The active chip, set by src/docs.ts. */
   [data-spy-chip].is-active {
     border-color: color-mix(in srgb, var(--color-accent) 45%, transparent);
     background: color-mix(in srgb, var(--color-accent) 12%, transparent);
     color: rgb(255 255 255 / 0.9);
   }
 
-  /* CSS-only response tabs. Radio inputs sit at the top of the panel and
-     target tabs/panels via matching `data-res` attributes and sibling
-     combinators, so the first response displays without JS. Sibling form is
-     used instead of :has() for broader compatibility. */
+  /* Tabs without JS: radios matched to panels by `data-res`. */
   .res-radio {
     position: absolute;
     opacity: 0;
@@ -204,7 +166,7 @@ body {
     display: block;
   }
 
-  /* Focus ring for the visually hidden radio control, indexed per tab. */
+  /* Focus ring for the hidden radio, per tab. */
   .res-radio[data-res="0"]:focus-visible ~ * .res-tab[data-res="0"],
   .res-radio[data-res="1"]:focus-visible ~ * .res-tab[data-res="1"],
   .res-radio[data-res="2"]:focus-visible ~ * .res-tab[data-res="2"],
@@ -215,8 +177,7 @@ body {
 }
 
 @layer utilities {
-  /* Lets the hero scrim stay weak enough to keep the map visible behind the
-     copy while the headline still holds contrast. */
+  /* Keeps the headline readable on a weak scrim. */
   .sign-shadow {
     text-shadow:
       0 1px 24px rgba(13, 15, 20, 0.9),
@@ -237,35 +198,28 @@ body {
     animation: rise 500ms var(--ease-ios-spring) forwards;
   }
 
-  /* Collapse duration instead of `animation: none` so opacity does not stay at
-     0 if a user stylesheet disables animations under reduced motion. */
+  /* Shorten instead of `animation: none`, or opacity can stay at 0. */
   @media (prefers-reduced-motion: reduce) {
     .rise {
       animation-duration: 1ms;
     }
   }
 
-  /* Hero entrance, matching apps/web's .wordmark-letter (300ms ease-out with
-     explicit overshoot). Keep the two in sync.
-
-     Omits `display` because headline words already use Tailwind's inline-block
-     and adding it here would break the subhead <p>'s max-w-lg wrapping. */
+  /* Keep in step with apps/web's .wordmark-letter. Never set `display`; it breaks the subhead's wrapping. */
   .word {
     opacity: 0;
-    /* ease-out instead of --ease-ios-spring because overshoot is explicit in
-       the keyframes; stacking a spring curve adds a second bounce. */
+    /* Not --ease-ios-spring: the keyframes already overshoot. */
     animation: word 300ms ease-out forwards;
   }
 
-  /* Collapse duration instead of `animation: none` so opacity does not stay at 0. */
+  /* Shorten instead of `animation: none`, or opacity can stay at 0. */
   @media (prefers-reduced-motion: reduce) {
     .word {
       animation-duration: 1ms;
     }
   }
 
-  /* Shows static evidence when WebGL is off. Must stay in @layer utilities so
-     it overrides Tailwind's `hidden` utility. */
+  /* Must stay in utilities to beat Tailwind's `hidden`. */
   html[data-webgl="off"] .sign-static {
     display: grid;
   }
@@ -274,24 +228,22 @@ body {
 @keyframes word {
   from {
     opacity: 0;
-    /* Focus-pull tuned to the 72px headline. */
+    /* Tuned to the 72px headline. */
     filter: blur(4px);
     transform: translateY(8px);
   }
 
-  /* Overshoot settles early on opacity and blur so the tail is pure motion. */
+  /* Settle early, so the tail is only motion. */
   60% {
     opacity: 1;
-    /* 0px, not 0: a bare zero minifies to an argument-less `blur()`, which
-       Chromium happens to accept as blur(0px) but is not something to rely on. */
+    /* 0px, not 0, which minifies to an empty `blur()`. */
     filter: blur(0px);
     transform: translateY(-2px);
   }
 
   to {
     opacity: 1;
-    /* 0px, not 0: a bare zero minifies to an argument-less `blur()`, which
-       Chromium happens to accept as blur(0px) but is not something to rely on. */
+    /* 0px, not 0, which minifies to an empty `blur()`. */
     filter: blur(0px);
     transform: translateY(0);
   }
@@ -308,31 +260,19 @@ body {
   }
 }
 
-/* Animate the band height instead of snapping 273px -> 844px in one frame.
-
-   Must stay unlayered below every @layer block: both elements carry Tailwind's
-   `inset-0 h-full`, and rules in @layer base/@layer components lose to
-   @layer utilities regardless of selector specificity. Tailwind v4 also drops
-   hand-written rules placed in @layer utilities without error. An explicit
-   base height is required for CSS transitions to interpolate.
-
-   Keep the 540ms duration in sync with BAND_TRANSITION_MS in main.ts. */
+/* Animate the band's height. Keep unlayered and last, or Tailwind's utilities win. Needs an
+   explicit base height. Match BAND_TRANSITION_MS in main.ts. */
 @media (width < 48rem) {
   #network-bg,
   #overlay-root {
     top: 0;
     bottom: auto;
     height: 100dvh;
-    /* 540ms = 3*tau for the camera's 180ms exponential damp (DEFAULT_TAU_MS in
-       gl/camera.ts, ~95% settled). The bezier is a least-squares fit to
-       (1 - e^(-t/180)) normalized to 1 at 540ms, tracking the camera within 0.2
-       percentage points (ease-out-expo hit 79% at 108ms while the camera was at
-       48%). Refit if DEFAULT_TAU_MS or duration changes. */
+    /* Fitted to the camera's damping. Refit when DEFAULT_TAU_MS or the duration changes. */
     transition: height 540ms cubic-bezier(0.23, 0.74, 0.55, 0.94);
   }
 
-  /* Overlays position inside #overlay-root against canvas-space coordinates
-     from project(), so the two boxes MUST stay identical. */
+  /* Both boxes must match, since overlays use canvas coordinates. */
   html[data-map-band] #network-bg,
   html[data-map-band] #overlay-root {
     height: calc(100vw / 1.43);

@@ -11,8 +11,7 @@ WorkingDirectory=/opt/ward
 EnvironmentFile=/etc/ward.env
 Environment=TZ=Asia/Jakarta
 ExecStart=/usr/bin/node src/checkpoint.ts
-# zstd -19 on one core is slow but it is the middle of the night; keep the
-# collector ahead of it.
+# Slow, so let the collector go first.
 Nice=10
 IOSchedulingClass=idle
 NoNewPrivileges=true

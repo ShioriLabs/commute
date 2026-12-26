@@ -1,15 +1,7 @@
-/*
- * Bunching on stretches several TransJakarta lines share: the CV of the gaps
- * between consecutive buses of ANY of a set's lines at a stop.
- *
- * GENERATED — do not edit by hand; re-run `pnpm --filter api fit:tj-shared-waits`.
- * See db/scripts/observedHeadways/shared.ts and docs/adr/tj-shared-waits.md.
- *
- * SHARED_CV[`${dayType}:${block}:${stop}>${next}|${lines}`], where block
- * indexes SHARED_CV_BLOCKS, stop and next are full station ids (next says which
- * way) and lines are the set's codes, sorted, comma-joined. Never pooled across
- * blocks, which would mix headway regimes into false unevenness. A cell needs 30 pooled gaps.
- * Read through utils/tjWaits.ts.
+/**
+ * Bunching on stretches TransJakarta lines share, keyed
+ * `${dayType}:${block}:${stop}>${next}|${lines}`. GENERATED, re-run `pnpm --filter api
+ * fit:tj-shared-waits`. Read through utils/tjWaits.ts. See docs/adr/tj-shared-waits.md.
  */
 
 export const SHARED_CV_BLOCKS = ['00-05', '05-07', '07-10', '10-16', '16-20', '20-24'] as const

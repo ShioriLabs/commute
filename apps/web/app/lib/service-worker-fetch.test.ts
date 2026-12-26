@@ -12,9 +12,7 @@ import {
   type Harness
 } from './service-worker-harness'
 
-// The worker's own timers are injected fakes, so this only flushes microtasks —
-// it lets an in-flight handler reach its next await before a test fires the
-// fake clock or asserts on a background write.
+/** Lets the handler reach its next await. */
 const flush = () => new Promise(resolve => setTimeout(resolve, 0))
 
 function deferred<T>() {
@@ -24,15 +22,12 @@ function deferred<T>() {
     resolve = res
     reject = rej
   })
-  // An unobserved rejection here would fail the run before the worker's own
-  // catch has had a chance to handle it.
+  // The worker handles it later.
   promise.catch(() => {})
   return { promise, resolve, reject }
 }
 
-// Every intercepted request must come back as a real Response. respondWith(undefined)
-// is a hard network error, and the old handler produced one whenever both cache
-// and network failed.
+/** Never undefined, which is a network error. */
 async function expectResponse(dispatch: FetchDispatch): Promise<Response> {
   expect(dispatch.respondWithCalled).toBe(true)
   const response = await dispatch.response
@@ -56,9 +51,7 @@ beforeEach(() => {
 })
 
 describe('navigations', () => {
-  // The reported bug, pinned. A cached index.html points at /assets/<oldhash>
-  // files that stop existing the moment a new deploy lands, so preferring it
-  // over the network is what strands hydration on the splash.
+  // An old shell points to missing files.
   it('never prefers a stale cached shell over the network', async () => {
     await harness.seed('commute-shell-v1', '/', html('<html>OLD SHELL</html>'))
     harness.route('/', () => html('<html>FRESH SHELL</html>'))
@@ -124,9 +117,7 @@ describe('navigations', () => {
     expect(harness.clock.pending()).toEqual([3000])
     harness.clock.fireAll()
 
-    // The navigation timeout no longer settles the race on its own: a cached
-    // shell is only served after the network has also had its grace window,
-    // because serving a stale shell is what loops the app after a deploy.
+    // The shell waits a little longer for the network.
     await flush()
     expect(harness.clock.pending()).toEqual([2000])
     harness.clock.fireAll()
@@ -135,15 +126,7 @@ describe('navigations', () => {
     expect(await response.text()).toContain('OLD SHELL')
   })
 
-  // The reload loop, pinned. The timeout fallback cannot tell "the network is
-  // slow" from "the network is fine but the tile pre-cache is saturating it",
-  // and in the second case the cached shell it serves is guaranteed toxic after
-  // a deploy: its chunks are gone, the SW 504s them, React Router reloads, and
-  // the next navigation races again. Observed in production as ~65 main-frame
-  // navigations in 8s, alternating between the new and the previous build.
-  //
-  // So a timeout must not resolve the race on its own. Once the network does
-  // answer, its shell is authoritative and must win.
+  // A slow network must not serve the old shell, or the app reloads forever.
   it('prefers the network shell even when the timeout fired first', async () => {
     const network = deferred<Response>()
     await harness.seed('commute-shell-v1', '/', html('<html>OLD SHELL</html>'))
@@ -151,11 +134,11 @@ describe('navigations', () => {
 
     const dispatch = harness.dispatchFetch(navigationRequest('/'))
     await flush()
-    // The navigation timeout fires and the cached shell is right there...
+    // The timeout passes with a cached shell...
     expect(harness.clock.pending()).toEqual([3000])
     harness.clock.fireAll()
     await flush()
-    // ...but the network answers inside the grace window, so it still wins.
+    // ...but the network still answers in time.
     network.resolve(html('<html>FRESH SHELL</html>'))
 
     const response = await expectResponse(dispatch)
@@ -187,9 +170,7 @@ describe('navigations', () => {
 })
 
 describe('hashed build assets', () => {
-  // The other half of the reported bug: Cloudflare Pages' SPA fallback answers a
-  // missing chunk with 200 text/html, which fails the module MIME check and
-  // leaves the shell's bare import() rejecting into nothing.
+  // HTML for a missing chunk must never reach the page.
   it('rejects an HTML response for a script request and never caches it', async () => {
     await harness.seed('commute-shell-v1', '/', html('<html>STALE SHELL</html>'))
     harness.route('/assets/root-OLDHASH.js', () => html('<html>spa fallback</html>'))
@@ -202,8 +183,7 @@ describe('hashed build assets', () => {
 
     expect(response.status).toBe(504)
     expect(await harness.cached('commute-assets-v1')).toEqual([])
-    // The stale shell that asked for this chunk is evicted, so the next
-    // navigation cannot re-serve it.
+    // The old shell is dropped.
     expect(harness.caches.stores.has('commute-shell-v1')).toBe(false)
     expect(harness.clients).toEqual([])
   })
@@ -247,16 +227,7 @@ describe('hashed build assets', () => {
     expect(harness.calls).toHaveLength(0)
   })
 
-  // A cache hit is normally authoritative — a content-hashed URL can't change
-  // meaning. But CacheStorage can already hold HTML under a module URL: while a
-  // deploy was mid-flight the edge served the SPA fallback with `immutable`, and
-  // this worker cached whatever it got. Once that entry exists the cache-first
-  // path returns it forever, so fixing the origin (or purging the edge) changes
-  // nothing and the app can only be recovered by clearing site data by hand.
-  //
-  // It also fails silently: the page gets a cached 200, not a 504, so the boot
-  // watchdog sees no evidence and falls through to its bare timeout — the
-  // "Lama banget ya?" panel rather than an actual recovery.
+  // A cache can already hold HTML for a chunk. Drop it, or the app never recovers.
   it('does not serve poisoned HTML from the asset cache', async () => {
     await harness.seed('commute-assets-v1', '/assets/root-ABC12345.js', html('<html>SPA FALLBACK</html>'))
     harness.route('/assets/root-ABC12345.js', () => script('real chunk'))
@@ -293,9 +264,7 @@ describe('hashed build assets', () => {
     await expectResponse(dispatch)
     await dispatch.drain()
 
-    // The old handler appended ?cache-bust=<now> and fetched with
-    // cache: 'no-store', which defeated the `immutable` header in _headers and
-    // re-downloaded the whole bundle on every load.
+    // Once, and from the HTTP cache.
     expect(harness.calls).toHaveLength(1)
     expect(harness.calls[0].url).not.toContain('cache-bust')
     expect(harness.calls[0].init).toBeUndefined()
@@ -353,10 +322,7 @@ describe('map tiles', () => {
     expect(harness.calls).toHaveLength(0)
   })
 
-  // A page holding a stale manifest.json stamps its requests with an old build.
-  // The worker must not forward that stamp: its own TILE_BUILD is the one that
-  // named the cache, and an old `?v=` could be answered from the year-long
-  // `immutable` HTTP entry the whole scheme exists to route around.
+  // Always use the worker's own build.
   it('re-stamps a request carrying a stale build on a cache miss', async () => {
     harness.route(/\/maps\/fdtj\//, () => new Response('tile'))
 
@@ -488,9 +454,7 @@ describe('requests the worker must not touch', () => {
     const response = await expectResponse(dispatch)
     await dispatch.drain()
 
-    // Stale copy answers the page; the background refresh replaces it — these
-    // URLs aren't content-hashed, so cache-first-forever would pin an edited
-    // image indefinitely.
+    // The copy first, the new one next time.
     expect(await response.text()).toBe('stale art')
     expect(harness.calls).toHaveLength(1)
     const store = await harness.caches.open('commute-assets-v1')
@@ -524,19 +488,8 @@ describe('requests the worker must not touch', () => {
 })
 
 describe('lifecycle', () => {
-  // The bug this whole scheme exists to prevent, in one assertion.
-  //
-  // public/_headers serves the tiles `immutable, max-age=31536000`, so the
-  // browser's HTTP disk cache holds them for a year under their *unversioned*
-  // URL. DevTools "Clear site data" wipes CacheStorage and unregisters the
-  // worker but leaves that disk cache intact — so install ran again, refilled
-  // CacheStorage straight out of the year-old disk entries, and cacheFirst's
-  // ignoreSearch then served those bytes to every `?v=` request. The tile
-  // resurrected itself, and only "Empty cache and hard reload" broke the loop.
-  //
-  // The responder below stands in for that disk cache: it yields the stale copy
-  // to anything that could have been answered from it, and fresh bytes only to
-  // a request that defeats it on both axes.
+  // The browser keeps old tiles for a year, so installing must go around its cache. The responder
+  // plays that cache.
   it('pre-caches past a warm HTTP disk cache holding stale tiles', async () => {
     const servedFromDiskCache = (url: string, init?: RequestInit) =>
       init?.cache !== 'reload' || !url.includes('?v=')
@@ -567,15 +520,12 @@ describe('lifecycle', () => {
     const stamped = `?v=${harness.names.TILE_BUILD}`
     expect(harness.calls.every(call => call.url.endsWith(stamped))).toBe(true)
     expect(harness.calls.every(call => call.init?.cache === 'reload')).toBe(true)
-    // Bare keys are what makes the ignoreSearch lookup in cacheFirst and the
-    // IMMUTABLE_MAP_ASSETS sweep in activate agree on one entry per asset.
+    // Without a query, so there is one entry per tile.
     const keys = await harness.cached(harness.names.CACHE_NAME)
     expect(keys.some(key => key.includes('?'))).toBe(false)
   })
 
-  // Stops anyone "simplifying" precacheTiles into a put-as-you-go loop: a
-  // half-filled cache looks complete to the `missing` diff and never heals,
-  // because install's catch swallows the error and lets the worker activate.
+  // All or nothing, or a half-filled cache stays that way.
   it('commits nothing when a single tile fails to fetch', async () => {
     harness.route(/\/maps\/fdtj\//, () => new Response('tile'))
     harness.route('/maps/fdtj/tile-4-2@1x.webp', () => new Response('nope', { status: 404 }))
@@ -599,9 +549,7 @@ describe('lifecycle', () => {
     expect(await harness.cached(harness.names.CACHE_NAME)).toHaveLength(193)
   })
 
-  // The boot watchdog recovers by unregistering the worker, which forces a
-  // reinstall. cache.addAll always hits the network, so without this filter that
-  // recovery would cost a ~9 MB re-download and be worse than the failure.
+  // A reinstall must be cheap.
   it('re-downloads nothing when the tiles are already cached', async () => {
     harness.route(/\/maps\/fdtj\//, () => new Response('tile'))
     await harness.dispatchInstall()
@@ -614,15 +562,13 @@ describe('lifecycle', () => {
   })
 
   it('deletes caches it does not manage but keeps the ones it does', async () => {
-    // A previous generation of the tile cache: same scheme, superseded build.
-    // This is how a re-tile's predecessor gets collected now that CACHE_NAME
-    // carries the build hash — no hand-written migration, just the sweep.
+    // The same scheme, an older build.
     const previousGeneration = 'pwa-cache-v5-deadbeef'
     await harness.seed(previousGeneration, '/maps/fdtj/preview.webp', new Response('old gen'))
     await harness.seed('commute-shell-v1', '/', html('<html>shell</html>'))
     await harness.seed('commute-assets-v1', '/assets/root-ABC12345.js', script('chunk'))
     await harness.seed(harness.names.CACHE_NAME, '/maps/fdtj/preview.webp', new Response('tile'))
-    // Held the response shapes the app no longer reads.
+    // An older response shape.
     await harness.seed('commute-api-v1', `${API_ORIGIN}/stations/KCI/BOO`, json({ name: 'old shape' }))
 
     await harness.dispatchActivate()

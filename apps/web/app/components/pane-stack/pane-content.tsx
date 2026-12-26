@@ -13,26 +13,16 @@ import { SheetTitleSkeleton } from '../skeletons'
 
 interface PaneCardProps {
   pane: PaneDescriptor
-  /** Fires once this card's exit animation has landed. The provider drops the
-   * entry here — never by flipping `open`, which would unmount the card
-   * instantly and skip the animation entirely. */
+  /** Fires after the exit. Drop the entry here, never by flipping `open`. */
   onClose: () => void
 }
 
-/**
- * One pushed card. Renders the same content components the standalone routes
- * do, so a stacked timetable and `/stations/:op/:code/timetable` are the same
- * view in two frames.
- *
- * `open` is hardcoded true for the card's whole lifetime: the deck drives exits
- * through the animated close it registers with the slot, and the entry is
- * removed only once `onClose` reports the exit finished.
- */
+/** A pushed card, with the same content as its page. Always `open`; the deck closes it. */
 export default function PaneCard(props: PaneCardProps) {
   return props.pane.kind === 'line' ? <LinePaneCard {...props} /> : <StationPaneCard {...props} />
 }
 
-// Stacked cards float like the base card: the aura takes the line's colour, or the station's lines'.
+/** The glow takes the line's colour, or the station's. */
 function LinePaneCard(props: PaneCardProps) {
   const lineColour = useLineColour(props.pane.operator, props.pane.code)
   return <PaneFrame {...props} lineColour={lineColour} tints={lineColour ? [lineColour] : []} />
@@ -58,7 +48,7 @@ function PaneFrame({ pane, onClose, lineColour, tints }: PaneCardProps & { lineC
       dock={floating && pane.kind === 'station'
         ? <StationPillActions operator={pane.operator} code={pane.code} stationId={`${pane.operator}-${pane.code}`} />
         : undefined}
-      // The station header's tint fades into the body; a rule would cut it.
+      // A rule would cut the station's tint.
       headerDivider={pane.kind !== 'station'}
       header={() => {
         if (pane.kind === 'timetable') {
@@ -114,13 +104,13 @@ function PaneBody({ pane, actionsElsewhere }: { pane: PaneDescriptor, actionsEls
   }
   if (pane.kind === 'timetable') {
     return (
-      // The direction tabs stick below the standalone page's 6rem header; nothing sits above them in a card.
+      // Nothing sits above the tabs in a card.
       <div style={{ '--timetable-sticky-top': '0px' } as React.CSSProperties}>
         <TimetableContent operator={pane.operator} code={pane.code} />
       </div>
     )
   }
-  // Same header as the base card (StationPaneHeader), so the same body flags.
+  // Match the base card's flags.
   return <StationContent operator={pane.operator} code={pane.code} densityInHeader actionsElsewhere={actionsElsewhere} />
 }
 
@@ -131,9 +121,7 @@ interface TimetablePaneHeaderProps {
   onCloseAll?: () => void
 }
 
-// Mirrors the standalone page's header (name over a "Jadwal Lengkap" label), at
-// card scale. No "open full page" affordance: the pushed timetable's URL is
-// already the one in the address bar.
+/** Like the page's header. No open-page button; the URL already is the page's. */
 function TimetablePaneHeader({ operator, code, onBack, onCloseAll }: TimetablePaneHeaderProps) {
   const { header } = useStationHeader(operator, code)
   return (

@@ -4,15 +4,7 @@ import useSWR from 'swr'
 import { fetcher } from 'utils/fetcher'
 import { operatorOfLineKey } from './line-keys'
 
-/*
- * The line dictionary.
- *
- * API responses refer to lines by key (`KCI:C`) rather than repeating each
- * line's name and colour everywhere it appears — a station carrying full Line
- * objects made `/stations` mostly duplication. `/operators` is where those keys
- * resolve, and it is small, static and cached, so every surface that renders a
- * roundel reads it from here.
- */
+// Turns line keys (`KCI:C`) from the API into names and colours, from `/operators`.
 
 const swrConfig = {
   dedupingInterval: import.meta.env.DEV ? 0 : 60 * 60 * 1000,
@@ -22,18 +14,16 @@ const swrConfig = {
 }
 
 export interface LineLookup {
-  /** Resolve one key. Undefined when the dictionary hasn't loaded yet. */
+  /** Undefined until loaded. */
   line: (key: string | undefined) => Line | undefined
-  /** Resolve a list of keys, dropping any that don't resolve. */
+  /** Drops keys it can't find. */
   lines: (keys: readonly string[] | undefined) => Line[]
-  /** The operator a key belongs to, without a dictionary round trip. */
+  /** Needs no dictionary. */
   operatorOf: (key: string) => string | undefined
   isLoading: boolean
 }
 
-// Key parsing lives in ./line-keys so it can be unit-tested without dragging
-// SWR and utils/fetcher into the test environment. Re-exported here because
-// every call site already imports it from this module.
+// Kept in ./line-keys for tests.
 export { codeOfLineKey, operatorOfLineKey } from './line-keys'
 
 export function useLines(): LineLookup {

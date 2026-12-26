@@ -26,7 +26,7 @@ describe('reweightMorning', () => {
     const kci = reweightMorning([...RIDER_CURVES.KCI], 10, 0.35)
     expect(shareBefore(kci, 10)).toBeCloseTo(0.35, 3)
     expect(sum(kci)).toBeCloseTo(1, 6)
-    // 07h stays the morning maximum: only scaled, never reshaped.
+    // Scaled, never reshaped.
     const morning = kci.slice(0, 10)
     expect(morning.indexOf(Math.max(...morning))).toBe(7)
   })

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { archiveKey, daysBetween, hourFileName, pendingDays, uploadedMarkerName, wibDay, wibHour } from './days.ts'
 
-// 2026-09-29 16:59:59 UTC = 23:59:59 WIB; one second later is the next WIB day.
+/** 23:59:59 WIB; one second later is the next WIB day. */
 const LAST_SECOND = Date.UTC(2026, 8, 29, 16, 59, 59)
 
 describe('WIB calendar', () => {

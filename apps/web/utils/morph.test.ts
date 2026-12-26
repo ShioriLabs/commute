@@ -4,8 +4,7 @@ import { cubicBezierAt, linearEasing, morphStyle, type Box } from './morph'
 const box = (left: number, top: number, width: number, height: number): Box =>
   ({ left, top, width, height })
 
-// A phone-sized sheet and the nav-rail card it morphs from, taken from the real
-// layout: a 168x128 card at (16, 700) against a 412x915 viewport.
+/** A phone sheet and its card, from the real layout. */
 const CARD = box(16, 700, 168, 128)
 const SHEET = box(0, 0, 412, 915)
 
@@ -21,9 +20,7 @@ describe('morphStyle', () => {
   })
 
   it('offsets by the difference between the two origins, not by the card alone', () => {
-    // A sheet that does not start at the viewport origin — `mt-auto` pushes it
-    // down whenever it is shorter than its container, which is exactly the case
-    // the old window.innerHeight-based math got wrong.
+    // A sheet that starts lower.
     const morph = morphStyle(CARD, box(0, 55, 412, 860), 0)
     expect(morph?.transform).toContain('translate(16px, 645px)')
   })
@@ -34,9 +31,7 @@ describe('morphStyle', () => {
     const scaleY = 128 / 915
     expect(morph?.radius).toBe(`${12 / scaleX}px / ${12 / scaleY}px`)
 
-    // The point of the counter-scale: painted through the transform, each axis
-    // comes back out at the card's own 12px rather than the ~5px x ~2px sliver
-    // the uncorrected value produced.
+    // 12px on both sides once scaled.
     expect(12 / scaleX * scaleX).toBeCloseTo(12)
     expect(12 / scaleY * scaleY).toBeCloseTo(12)
   })
@@ -59,8 +54,7 @@ describe('cubicBezierAt', () => {
   })
 
   it('front-loads ease-out', () => {
-    // Matches the panel width Chrome measured one frame into a 250ms morph
-    // (0.22 of the way at 16.7ms).
+    // As measured in Chrome.
     expect(cubicBezierAt([0, 0, 0.2, 1], 1 / 15)).toBeCloseTo(0.22, 2)
   })
 })

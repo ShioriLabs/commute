@@ -3,18 +3,9 @@ import { haversineMeters } from '../../utils/geo'
 import { TJ_COLOR_OVERRIDES, TJ_STOP_FOLD } from './tjStopFold'
 import { TJ_REROUTE_ARTIFACTS } from '../data/topology'
 
-/*
- * TransJakarta GTFS importer. Reads the static feed (extracted under
- * `file_gtfs/`) and emits SQL seeds for the `stations`, `stationLines`, `edges`,
- * and `transfers` tables, plus overwrites `operators/tj/lines.ts` with the
- * corridor `Line` entries. Scope = BRT + Angkutan Umum Integrasi only. Trip-
- * pattern based (no schedules). See docs/tj-gtfs-import.md.
- *
- * Re-run after refreshing the feed:
- *   pnpm --filter api generate:tj
- * Then apply the four .sql files (stations -> stationLines -> edges ->
- * transfers) with `wrangler d1 execute commute --local --file=...`.
- */
+// Import the TransJakarta GTFS feed (BRT + Angkutan Umum Integrasi) into SQL seeds and
+// operators/tj/lines.ts. Run `pnpm --filter api generate:tj`, then apply stations, stationLines,
+// edges and transfers in that order. See docs/tj-gtfs-import.md.
 
 const FEED_DIR = `${__dirname}/file_gtfs`
 const SCRIPTS_DIR = __dirname
@@ -25,7 +16,7 @@ const REGION = 'Jabodetabek'
 const REGION_CODE = 'CGK'
 const SCOPE_DESC = new Set(['BRT', 'Angkutan Umum Integrasi'])
 
-// ── minimal CSV parser (feed has quoted fields with embedded commas) ─────────
+/** minimal CSV parser (the feed has quoted commas) */
 function parseCSV(text: string): Record<string, string>[] {
   const rows: string[][] = []
   let field = ''
@@ -78,20 +69,20 @@ function load(file: string): Record<string, string>[] {
 const esc = (s: string): string => s.replace(/'/g, '\'\'')
 const stationId = (collapsedStopId: string): string => `${OPERATOR}-${collapsedStopId}`
 
-// ── load feed ───────────────────────────────────────────────────────────────
+/** load feed */
 const routes = load('routes.txt')
 const trips = load('trips.txt')
 const stops = load('stops.txt')
 const transfers = load('transfers.txt')
 
-// ── scope: routes + trips ────────────────────────────────────────────────────
+/** scope: routes + trips */
 const scopeRoutes = routes.filter(r => SCOPE_DESC.has(r.route_desc!))
 const scopeRouteIds = new Set(scopeRoutes.map(r => r.route_id))
 const scopeTrips = trips.filter(t => scopeRouteIds.has(t.route_id))
 const scopeTripIds = new Set(scopeTrips.map(t => t.trip_id))
 const tripRoute = new Map(scopeTrips.map(t => [t.trip_id, t.route_id]))
 
-// ── stop catalog + parent collapse ──────────────────────────────────────────
+/** stop catalog + parent collapse */
 const stopById = new Map(stops.map(s => [s.stop_id, s]))
 function collapse(id: string): string {
   const s = stopById.get(id)
@@ -99,7 +90,7 @@ function collapse(id: string): string {
   return TJ_STOP_FOLD[parent] ?? parent
 }
 
-// ── build per-trip ordered, collapsed stop sequences from stop_times ─────────
+/** per-trip collapsed stop sequences from stop_times */
 interface StopTimeRow { seq: number, stop: string, dist: number | null }
 const patterns = new Map<string, StopTimeRow[]>()
 {
@@ -118,18 +109,11 @@ const patterns = new Map<string, StopTimeRow[]>()
   for (const list of patterns.values()) list.sort((a, b) => a.seq - b.seq)
 }
 
-// ── station rows (collapsed stops referenced by scope trips) ─────────────────
+/** station rows */
 const referenced = new Set<string>()
 for (const list of patterns.values()) for (const r of list) referenced.add(r.stop)
 
-// Collapsed stops served by a BRT (koridor) route. Only these are searchable for
-// now: the Angkutan Umum Integrasi feeders route but have no topology, so we hide
-// their feeder-only haltes from search until they're properly modelled. A halte
-// shared with a BRT corridor stays searchable.
-// TODO: re-enable the non-BRT services (Angkutan Umum Integrasi / Mikrotrans /
-// Royaltrans) later — needs per-line topology first (extend generateTJTopology
-// beyond BRT_CODES), then widen this gate; everything downstream (API list
-// filter, search surfaces, sitemap) keys off `searchable` and follows for free.
+/** Stops a BRT route serves. Only these are searchable. TODO: open up feeders once they have topology. */
 const brtRouteIds = new Set(routes.filter(r => r.route_desc === 'BRT').map(r => r.route_id))
 const brtServed = new Set<string>()
 for (const [tripId, list] of patterns) {
@@ -138,20 +122,13 @@ for (const [tripId, list] of patterns) {
   for (const r of list) brtServed.add(r.stop)
 }
 
-// Drop temp-stop cruft (no H/B/G/P prefix convention).
+/** Drop temporary stops, which lack the prefix. */
 const stationStops = [...referenced].filter(id => id.startsWith('H') || id.startsWith('B'))
 stationStops.sort()
 
-// One INSERT statement per row — D1's `wrangler d1 execute` rejects a single
-// multi-thousand-row VALUES list (SQLITE_TOOBIG). Matches generateEdgesSQL.ts.
+/** One INSERT per row; D1 rejects huge VALUES lists. */
 const STATIONS_COLS = 'id, name, code, formattedName, region, regionCode, operator, timetableSynced, searchable, latitude, longitude, createdAt, updatedAt'
-/*
- * An upsert, not INSERT OR REPLACE: REPLACE deletes the old row first, and with
- * foreign keys on that cascades into everything hanging off a station
- * (stationExits, hubStations, transfers pinned to an exit) and resets columns the
- * feed doesn't own (score, amenities, timetableSynced). Only the feed's own
- * columns are refreshed.
- */
+/** Upsert the feed's own columns. INSERT OR REPLACE would cascade into exits, hubs and transfers. */
 const STATIONS_FEED_OWNED = ['name', 'code', 'formattedName', 'region', 'regionCode', 'operator', 'searchable', 'latitude', 'longitude']
 const stationRows: string[] = []
 let searchableCount = 0
@@ -160,8 +137,7 @@ for (const collapsedId of stationStops) {
   const s = stopById.get(collapsedId)
   if (!s) continue
   const isHalte = collapsedId.startsWith('H') || s.location_type === '1'
-  // Searchable only if it's a halte AND served by a BRT corridor. Feeder-only
-  // haltes are hidden for now (no topology yet); see brtServed above.
+  // Hide feeder-only haltes. See brtServed.
   const searchable = isHalte && brtServed.has(collapsedId) ? 1 : 0
   if (searchable) {
     searchableCount++
@@ -177,7 +153,7 @@ for (const collapsedId of stationStops) {
 }
 fs.writeFileSync(`${SCRIPTS_DIR}/tj_stations_insert.sql`, stationRows.join('\n') + '\n')
 
-// ── lines.ts (100 corridor lines) ────────────────────────────────────────────
+/** lines.ts */
 const lineEntries = scopeRoutes
   .slice()
   .sort((a, b) => a.route_short_name!.localeCompare(b.route_short_name!))
@@ -188,17 +164,12 @@ const lineEntries = scopeRoutes
 
 const linesTS
   = `import { Line } from 'models/line'\n\n`
-    + `/*\n`
-    + ` * TransJakarta corridor lines — generated by db/scripts/generateTJSQL.ts from\n`
-    + ` * the GTFS feed's BRT + Angkutan Umum Integrasi routes (lineCode =\n`
-    + ` * route_short_name, name = route_long_name, colorCode = route_color).\n`
-    + ` * Do not edit by hand; re-run \`pnpm --filter api generate:tj\`.\n`
-    + ` */\n`
+    + `/** TransJakarta lines from the GTFS feed. GENERATED, re-run \`pnpm --filter api generate:tj\`. */\n`
     + `export const LINES: readonly Line[] = [\n`
     + lineEntries.join(',\n') + '\n] as const\n'
 fs.writeFileSync(LINES_TS_PATH, linesTS)
 
-// ── stationLines (dedup station×line across trip variants) ───────────────────
+/** stationLines, deduped across trip variants */
 const stationLineKeys = new Set<string>()
 const stationLineRows: string[] = []
 let skippedArtifacts = 0
@@ -211,8 +182,7 @@ for (const [tripId, list] of patterns) {
     const key = `${sid}::${lineCode}`
     if (stationLineKeys.has(key)) continue
     stationLineKeys.add(key)
-    // A detour pattern's stop, not the line's service (db/data/topology.ts).
-    // Skipped here so a feed refresh cannot quietly re-add what the prune removed.
+    // Skip detour stops, so a refresh doesn't bring them back.
     if (TJ_REROUTE_ARTIFACTS.has(`${lineCode}|${r.stop}`)) {
       skippedArtifacts++
       continue
@@ -225,9 +195,7 @@ for (const [tripId, list] of patterns) {
 }
 fs.writeFileSync(`${SCRIPTS_DIR}/tj_stationlines_insert.sql`, stationLineRows.join('\n') + '\n')
 
-// ── edges (directed both ways; distance from shape_dist_traveled diffs) ───────
-// De-dup identical (lineCode, from, to) across trip variants, keeping the
-// smallest distance. Fall back to haversine when a diff is unavailable.
+/** Directed edges, deduped by shortest distance. Falls back to haversine. */
 const coord = (collapsedId: string): { lat: number, lng: number } | null => {
   const s = stopById.get(collapsedId)
   if (!s || !s.stop_lat || !s.stop_lon) return null
@@ -269,10 +237,7 @@ for (const [key, e] of edgeDist) {
 }
 fs.writeFileSync(`${SCRIPTS_DIR}/tj_edges_insert.sql`, edgeRows.join('\n') + '\n')
 
-// ── transfers (feed-provided H<->H pairs, INTERNAL) ──────────────────────────
-// INSERT OR IGNORE: an existing row is left exactly as it is. The distance here
-// is a haversine placeholder, and a row may since have been measured, pinned to
-// exits (fromExitId/toExitId) or marked noTap, all of which a REPLACE would reset.
+/** Feed transfers. INSERT OR IGNORE, so measured or pinned rows survive. */
 const transferRows: string[] = []
 const seenTransfer = new Set<string>()
 for (const t of transfers) {
@@ -294,7 +259,7 @@ for (const t of transfers) {
 }
 fs.writeFileSync(`${SCRIPTS_DIR}/tj_transfers_insert.sql`, transferRows.join('\n') + '\n')
 
-// ── summary ──────────────────────────────────────────────────────────────────
+// summary
 console.log('TransJakarta GTFS import — generated SQL seeds:')
 console.log(`  stations:     ${stationRows.length} (${searchableCount} searchable haltes, ${hiddenCount} hidden roadside)`)
 console.log(`  lines.ts:     ${lineEntries.length} corridor lines`)

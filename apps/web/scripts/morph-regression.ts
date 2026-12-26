@@ -1,14 +1,7 @@
-/*
- * Morph regression: drives the app's scroll- and drag-linked morphs at fixed
- * progress samples and records where every piece is. Needs the dev servers
- * already running (web :5173, API :3000); it never starts them.
- *
- *   pnpm test:morphs --record /tmp/morphs.json
- *   pnpm test:morphs --compare /tmp/morphs.json
- *
- * Elements are found by structure and text, not by morph attributes, so a
- * refactor that renames those can still be compared against an older baseline.
- * Baselines depend on live data: record and compare close together.
+/**
+ * Record where every piece of a morph is, and compare it later. `pnpm test:morphs --record
+ * /tmp/morphs.json`, then `--compare`. Needs the dev servers running, and live data, so run both
+ * close together.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { chromium, type BrowserContext, type Page } from 'playwright'
@@ -16,9 +9,9 @@ import { chromium, type BrowserContext, type Page } from 'playwright'
 const BASE = process.env.MORPH_BASE_URL ?? 'http://localhost:5173'
 const RECT_TOLERANCE = 0.5
 const OPACITY_TOLERANCE = 0.01
-// A daytime departure, so the fare answers exist whatever the hour.
+/** In the daytime, so there are always answers. */
 const FARE_CRITERIA = { paymentMethod: 'STORED_VALUE', fareTime: departureToday(9), modes: 'all', walking: 'AVERAGE' }
-// Opens Manggarai at the map's default camera.
+/** Manggarai, where the map opens. */
 const STATION_TAP = { x: 195, y: 422, name: 'Manggarai' }
 
 interface Piece { rect: [number, number, number, number], opacity: number }
@@ -28,14 +21,13 @@ type Snapshot = Record<string, Scenario>
 
 function departureToday(hour: number): string {
   const at = new Date()
-  // WIB is UTC+7; a time later today, or tomorrow once it has passed.
+  // WIB is UTC+7. Tomorrow when it has passed.
   at.setUTCHours(hour - 7, 0, 0, 0)
   if (at.getTime() < Date.now()) at.setUTCDate(at.getUTCDate() + 1)
   return at.toISOString()
 }
 
-// Runs in the page, as source text (tsx's name helpers don't exist there): each named
-// element's rect and its effective opacity, ancestors included.
+/** As text: each element's box and its real opacity. */
 const COLLECT = `finders => {
   const out = {}
   for (const [key, element] of Object.entries(finders())) {
@@ -68,7 +60,7 @@ async function touchDriver(context: BrowserContext, page: Page, x: number) {
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
 }
 
-/* ---------- A: Temukan's Dari/Ke card folding into the O/D summary ---------- */
+// A: Temukan's Dari/Ke card
 
 const FOLD_FINDERS = `() => {
   const folded = document.querySelector('[data-od-collapsible] > button')
@@ -105,7 +97,7 @@ async function fold(browser: Awaited<ReturnType<typeof chromium.launch>>): Promi
     await page.waitForTimeout(800)
   }
   await page.waitForSelector('[data-od-collapsible] > button', { state: 'attached', timeout: 15000 })
-  // The fold snaps to an end once scrolling stops; this samples it mid-flight.
+  // Stop the snap, to sample the middle.
   await page.evaluate(() => document.documentElement.setAttribute('data-no-collapse-snap', ''))
   await page.waitForTimeout(2000)
   const delta = await page.evaluate(() => {
@@ -125,7 +117,7 @@ async function fold(browser: Awaited<ReturnType<typeof chromium.launch>>): Promi
   return scenario
 }
 
-/* ---------- B + C: a map station sheet rising into its page ---------- */
+// B and C: a station sheet on the map
 
 const STATION_FINDERS = `() => {
   const out = {}
@@ -170,7 +162,7 @@ async function station(browser: Awaited<ReturnType<typeof chromium.launch>>): Pr
   }
   await touch('touchEnd')
   await page.waitForTimeout(1500)
-  // The drag past full scrolls the page; the morph lands against its unscrolled top.
+  // Undo what the drag scrolled.
   await page.evaluate(() => {
     for (const scroller of document.querySelectorAll('[role=dialog] .overflow-y-auto')) scroller.scrollTop = 0
   })
@@ -180,7 +172,7 @@ async function station(browser: Awaited<ReturnType<typeof chromium.launch>>): Pr
   return scenario
 }
 
-/* ---------- D: the map fare chip as the OTW sheet's collapsed state ---------- */
+// D: the map's fare chip
 
 const CHIP_FINDERS = `() => ({
   chip: document.querySelector('[aria-label="Hapus rute dari peta"]')?.closest('.touch-none'),
@@ -202,7 +194,7 @@ async function chip(browser: Awaited<ReturnType<typeof chromium.launch>>): Promi
   }
   const box = await page.locator('[aria-label="Hapus rute dari peta"]').boundingBox()
   if (!box) throw new Error('chip: no fare chip on the map')
-  // Right half: the dev-only map debug panel covers the chip's left half.
+  // The right half; the debug panel covers the left.
   const touch = await touchDriver(context, page, 280)
   const scenario: Scenario = {}
   const y0 = box.y + 60
@@ -237,7 +229,7 @@ async function chip(browser: Awaited<ReturnType<typeof chromium.launch>>): Promi
   return scenario
 }
 
-/* ---------- invariants and comparison ---------- */
+// Checks and comparison
 
 const near = (a: Piece | null | undefined, b: Piece | null | undefined, keys: number[] = [0, 1, 2, 3]) =>
   !!a && !!b && keys.every(i => Math.abs(a.rect[i]! - b.rect[i]!) <= RECT_TOLERANCE)

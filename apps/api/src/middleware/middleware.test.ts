@@ -7,21 +7,12 @@ import type { Bindings } from 'app'
 import { cacheControl, MAX_AGE, noStoreByDefault } from './cache-control'
 import { rateLimit, RATE_LIMITS } from './rate-limit'
 
-/*
- * These middlewares are the two halves of one answer to load: cache headers so
- * well-behaved clients stop refetching, and a limiter so a badly-behaved one
- * cannot pin the origin. The tests worth having are the ones that catch a
- * regression a reader would not notice: a 304 that forgets its validators, an
- * error response that becomes cacheable, a limiter that fails closed.
- */
+// Pin the regressions nobody would notice: a 304 without validators, a cacheable error, a limiter
+// that fails closed.
 
 type Env = { Bindings: Bindings }
 
-/*
- * cacheControl is off on localhost, and Hono resolves a bare path against
- * http://localhost — so every cache-header test must name a deployed host
- * explicitly or it would silently assert the dev behaviour instead.
- */
+/** cacheControl is off on localhost, so tests must name a deployed host. */
 const DEPLOYED = 'https://api.commute.shiorilabs.id'
 
 const app = (...mw: MiddlewareHandler<Env>[]) => {
@@ -43,10 +34,7 @@ describe('cacheControl', () => {
     expect(res.headers.get('ETag')).toMatch(/^W\/"[0-9a-f]+"$/)
   })
 
-  /*
-   * The whole point of the ETag. If this breaks, clients silently go back to
-   * paying for a full body on every request and nothing else fails.
-   */
+  // If this breaks, clients quietly pay for full bodies again.
   it('answers a matching If-None-Match with a bodyless 304', async () => {
     const a = app(cacheControl(MAX_AGE.STATIC))
     const first = await a.request(`${DEPLOYED}/ok`)
@@ -55,7 +43,7 @@ describe('cacheControl', () => {
     const second = await a.request(`${DEPLOYED}/ok`, { headers: { 'If-None-Match': etag } })
     expect(second.status).toBe(304)
     expect(await second.text()).toBe('')
-    // A 304 must still carry the validators, or the client cannot extend its copy.
+    // A 304 needs its validators, or the client can't extend its copy.
     expect(second.headers.get('ETag')).toBe(etag)
     expect(second.headers.get('Cache-Control')).toBe('public, max-age=86400, s-maxage=86400')
   })
@@ -68,11 +56,7 @@ describe('cacheControl', () => {
     expect(await res.json()).toEqual({ status: 200, data: { hello: 'world' } })
   })
 
-  /*
-   * A broad group and a specific path under it: the specific TTL must land.
-   * The broad middleware finishes last, so without the bail-out it overwrote
-   * the specific one, and timetables were served /stations' hour.
-   */
+  // The broad middleware finishes last and must not overwrite the specific TTL.
   it('lets a more specific registration win over a broader one', async () => {
     const a = new Hono()
     a.use('/stations/*', cacheControl(MAX_AGE.TOPOLOGY))
@@ -94,14 +78,7 @@ describe('cacheControl', () => {
     expect(x.headers.get('ETag')).not.toBe(y.headers.get('ETag'))
   })
 
-  /*
-   * Local dev must not be cacheable, and production must not be affected by the
-   * check that makes that true. Both directions are pinned because the failure
-   * is invisible from the response body: a stale answer and a fresh one look
-   * identical, so a regression here reads as a bug in whatever produced the
-   * data. A ten-minute browser cache on /_internal/trips once hid a planner
-   * change completely.
-   */
+  // Local dev must never cache; production must.
   it('disables caching entirely on localhost', async () => {
     const res = await app(cacheControl(MAX_AGE.FARE)).request('http://localhost:3000/ok')
     expect(res.headers.get('Cache-Control')).toBe('no-store')
@@ -114,9 +91,7 @@ describe('cacheControl', () => {
     expect(res.headers.get('ETag')).not.toBeNull()
   })
 
-  /*
-   * A cached 404 outlives the import that fixes it. Errors must stay fresh.
-   */
+  // A cached 404 would outlive its fix.
   it('does not cache non-200 responses', async () => {
     const res = await app(cacheControl(MAX_AGE.STATIC)).request(`${DEPLOYED}/missing`)
     expect(res.status).toBe(404)
@@ -165,7 +140,7 @@ describe('noStoreByDefault', () => {
   })
 })
 
-/** Minimal stand-in for the Cloudflare binding. */
+/** Fake Cloudflare limiter. */
 const limiter = (success: boolean, seen: string[] = []) => ({
   limit: async ({ key }: { key: string }) => {
     seen.push(key)
@@ -198,10 +173,7 @@ describe('rateLimit', () => {
     })
   })
 
-  /*
-   * A limiter fault must not take down a read API for open data. Both the
-   * missing-binding and throwing cases fail open.
-   */
+  // Fail open: a limiter fault must not take the API down.
   it('fails open when the binding is absent', async () => {
     const res = await withEnv(app(rateLimit('DEFAULT')), '/ok', {})
     expect(res.status).toBe(200)
@@ -217,9 +189,7 @@ describe('rateLimit', () => {
     expect(res.status).toBe(200)
   })
 
-  /*
-   * A shared office NAT loading our own map must never rate-limit itself off it.
-   */
+  // A shared office address must not lock out our own site.
   it('exempts our own front ends by Origin', async () => {
     const a = app(rateLimit('DEFAULT'))
     const res = await withEnv(a, '/ok', { RATE_LIMIT_DEFAULT: limiter(false) }, {
@@ -245,10 +215,7 @@ describe('rateLimit', () => {
     expect(seen).toEqual(['FARE:203.0.113.7'])
   })
 
-  /*
-   * Two classes must not share a bucket, or one noisy path exhausts the budget
-   * for the rest.
-   */
+  // One noisy path must not use up the rest's budget.
   it('uses a separate binding per class', async () => {
     const fareSeen: string[] = []
     const defaultSeen: string[] = []
@@ -267,10 +234,7 @@ describe('rateLimit', () => {
     expect(seen).toEqual(['DEFAULT:local'])
   })
 
-  /*
-   * Origin is free to forge. For a write, honouring it would lift the cap on
-   * what one address can store.
-   */
+  // Origin can be forged, so never honour it for writes.
   it('does not exempt our own origins from the upload limit', async () => {
     const a = app(rateLimit('UPLOAD'))
     const res = await withEnv(a, '/ok', { RATE_LIMIT_UPLOAD: limiter(false) }, {
@@ -293,7 +257,7 @@ describe('rateLimit', () => {
 })
 
 describe('a path with an encoded line break', () => {
-  // Hono before 4.13.16 skipped every '*' middleware here (GHSA-h7mg-cq63-vhpq).
+  // Hono before 4.13.16 skipped '*' middleware here (GHSA-h7mg-cq63-vhpq).
   it.each(['%0A', '%0D', '%E2%80%A8'])('still gets the wildcard middleware: %s', async (lineBreak) => {
     const res = await app(noStoreByDefault()).request(`${DEPLOYED}/nope${lineBreak}`)
     expect(res.status).toBe(404)

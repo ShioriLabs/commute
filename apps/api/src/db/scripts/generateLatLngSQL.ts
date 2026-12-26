@@ -1,7 +1,7 @@
 import * as fs from 'node:fs'
 import * as readline from 'node:readline'
 
-// Configuration
+/** Configuration */
 const currentPath = __dirname
 const INPUT_CSV_PATH = `${currentPath}/stations_lat_lng.csv`
 const OUTPUT_SQL_PATH = `${currentPath}/stations_lat_lng.sql`

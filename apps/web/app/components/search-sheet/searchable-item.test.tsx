@@ -9,20 +9,7 @@ const bekasi: SearchableLine = {
   operator: 'LRTJBDB'
 }
 
-/*
- * These assert the SHAPE the search sheet renders from, which is what the
- * crash was really about.
- *
- * Typing "si" matched "Lin Beka(si)" — the one LINE clearing the fuzzy
- * threshold — and the row read its colour off `body`, a field that held the
- * lines serving a station on one type and the line itself (array-wrapped) on
- * another. On a LINE that yielded undefined, so getForegroundColor called
- * `.startsWith` on it and unmounted the tree.
- *
- * `line` (singular) and `lines` (a list) now live on different variants, so
- * the mistake no longer type-checks. What follows pins the arity each variant
- * carries, since that is the invariant the fix rests on.
- */
+// `line` is one line, `lines` a list. Mixing them up crashed the search on "si".
 describe('resolved searchable variants', () => {
   it('gives a LINE exactly one line, not a list', () => {
     const entry: ResolvedSearchableLine = {
@@ -34,7 +21,7 @@ describe('resolved searchable variants', () => {
       line: bekasi
     }
 
-    // The exact read that used to throw.
+    // This used to throw.
     expect(() => getForegroundColor(entry.line.colorCode)).not.toThrow()
     expect(getForegroundColor(entry.line.colorCode)).toBe('LIGHT')
   })
@@ -53,11 +40,7 @@ describe('resolved searchable variants', () => {
     expect(entry.operator).toBe('KCI')
   })
 
-  /*
-   * A hub spans operators, so it carries no single `operator` — roundels read
-   * it off each line instead. Previously the field was optional on one flat
-   * shape, so a hub silently passed `undefined` and lost TJ roundel styling.
-   */
+  // A hub has many operators, so read each line's.
   it('gives a HUB lines without an entry-level operator', () => {
     const entry: ResolvedSearchableHub = {
       type: 'HUB',

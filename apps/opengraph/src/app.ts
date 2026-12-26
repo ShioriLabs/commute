@@ -21,12 +21,10 @@ interface StandardResponse<T = unknown> {
   }
 }
 
-// Generic branded fallback served whenever we can't render a real fare card.
-// Crawlers must always get a valid image, never a 4xx/5xx.
+/** Fallback card. Always give crawlers a valid image. */
 const DEFAULT_OG_IMAGE = 'https://commute.shiorilabs.id/img/og-image.png'
 
-// Full station IDs look like OPERATOR-CODE (e.g. KCI-BOO, MRTJ-BLA). Cheap
-// shape guard before hitting the API; real existence is checked by the fares call.
+/** Match OPERATOR-CODE ids before calling the API. */
 const STATION_ID = /^[A-Z0-9]+-[A-Z0-9-]+$/
 
 const stationPath = (id: string) => {
@@ -36,11 +34,7 @@ const stationPath = (id: string) => {
 
 const app = new Hono<{ Bindings: Bindings }>()
 
-// Same substrings as CRAWLER_UA in apps/web/functions/_middleware.ts / the
-// classifier in apps/api/src/middleware/request-log.ts, kept inline rather
-// than shared: one route in this worker, not worth a cross-app dependency.
-// This worker exists purely to serve OG images to link-preview bots, so which
-// bot it is matters more here than almost anywhere else in the system.
+/** Keep in step with CRAWLER_UA in apps/web/functions/_middleware.ts. */
 const UA_CLASSES: [label: string, needle: string][] = [
   ['facebook', 'facebookexternalhit'],
   ['twitter', 'twitterbot'],
@@ -68,13 +62,7 @@ function classifyUa(ua: string | undefined): string {
   return lower.includes('mozilla/') ? 'browser' : 'other'
 }
 
-/*
- * One structured log line per request: path, status, timing, and who sent it.
- * Same reasoning as apps/api/src/middleware/request-log.ts (written after a
- * KV read spike turned out to be crawler traffic hitting a chain with no
- * cache in front of it) - this worker sits downstream of the same crawlers,
- * so it gets the same treatment.
- */
+// Log one structured line per request.
 app.use('*', async (c, next) => {
   const start = performance.now()
   await next()
@@ -112,8 +100,7 @@ app.use('*', cors({
   allowMethods: ['GET', 'POST', 'OPTIONS']
 }))
 
-// Short-cache redirect to the generic image. Kept brief so a transient API/render
-// outage doesn't get cached for a week.
+/** Redirect to the generic image, cached briefly so an outage doesn't stick. */
 function fallback(): Response {
   return new Response(null, {
     status: 302,
@@ -129,7 +116,7 @@ type Get = <T>(path: string) => Promise<T | null>
 
 const DAY = 86400
 
-/** Draws once per URL, then serves it from the edge; `draw` returns null when there is nothing to draw. */
+/** Draw once per URL, then serve from the edge. `draw` returns null when there is nothing to draw. */
 async function picture(ctx: Ctx, draw: (get: Get) => Promise<{ png: Uint8Array, maxAge: number } | null>): Promise<Response> {
   const cache = caches.default
   const cacheKey = new Request(ctx.req.url)
@@ -158,7 +145,7 @@ async function lineResolver(get: Get): Promise<(key: string) => ChainLine> {
   const colors = new Map((operators ?? []).flatMap(({ code, lines }) => lines.map(line => [`${code}:${line.lineCode}`, line.colorCode])))
   return (key) => {
     const [operator = '', code = ''] = key.split(':')
-    // The app's own fallback for a line it doesn't know.
+    // Match the app's fallback for unknown lines.
     return { operator, code, color: colors.get(key) ?? '#888888' }
   }
 }
@@ -182,7 +169,7 @@ app.get('/fare/:from/:to', (ctx) => {
       price: fare && formatFare(fare.fare),
       detail: fare && fare.peakFare !== null ? `${formatRupiah(fare.peakFare)} pas jam sibuk` : null
     })
-    // A day, as the fare can change; minutes when it couldn't be looked up.
+    // Cache a day, or minutes when the fare lookup failed.
     return { png, maxAge: fare ? DAY : 300 }
   })
 })

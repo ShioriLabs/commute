@@ -1,7 +1,7 @@
 import type { LineTopology } from '../../data/topology'
 import type { Dir, Obs } from './snapshots'
 
-/** Stop order per direction, per TJ line: station id -> index along the path. */
+/** Station id to index along the path, per direction and line. */
 export type StopOrder = Map<string, Record<Dir, Map<string, number>>>
 
 type TopologyLine = Pick<LineTopology, 'operator' | 'lineCode' | 'path' | 'pathReverse'>
@@ -20,19 +20,11 @@ export function buildOrder(topology: readonly TopologyLine[]): StopOrder {
 }
 
 export interface ArrivalOptions {
-  /**
-   * Observations further apart than this don't bound an arrival tightly
-   * enough to keep. A bus standing at a halte stops sending updates for
-   * minutes, so this has to be generous; 2 min dropped half of K1.
-   */
+  /** Ignore observations farther apart than this. Keep it generous; a standing bus goes quiet for minutes. */
   maxObsGapMs: number
-  /**
-   * Credit stops passed between two observations (the bus went A -> C inside
-   * one ~30s interval) with interpolated times. It would wrongly credit
-   * express variants with haltes they skip, hence the switch.
-   */
+  /** Credit stops passed between two observations. Wrong for express variants. */
   interpolate: boolean
-  /** Only arrivals at these times are kept. */
+  /** Keep only arrivals at these times. */
   keep?: (t: number) => boolean
 }
 
@@ -50,7 +42,7 @@ export interface TransitionStats {
 
 export const emptyStats = (): TransitionStats => ({ transitions: 0, adjacent: 0, jump: 0, unknownStop: 0, wideGap: 0, routeChange: 0, ambiguousDir: 0 })
 
-/** One bus passing one stop, in the order the bus passed them. */
+/** One bus passing one stop. */
 export interface Passing {
   route: string
   dir: Dir
@@ -58,19 +50,11 @@ export interface Passing {
   /** Index along the direction's stop order. */
   index: number
   t: number
-  /**
-   * Stops passed inside the one observation interval this came from. 1 means
-   * the time is bounded by two consecutive observations; more means it was
-   * spread evenly across stops the bus went by unseen.
-   */
+  /** Stops passed in this observation interval. Above 1, the time was interpolated. */
   span: number
 }
 
-/**
- * An arrival at stop A is a bus's `next_stops` changing from A to B between
- * two observations. Direction comes from the stop order along the line's path.
- * `list` is one bus's observations, oldest first.
- */
+/** Read arrivals off changes in a bus's `next_stops`. `list` is one bus, oldest first. */
 export function extractPassings(
   list: readonly Obs[],
   order: StopOrder,
@@ -100,7 +84,7 @@ export function extractPassings(
       stats.unknownStop++
       continue
     }
-    // Both directions ascend only on loops/overlaps; the tighter step wins, a tie is unknowable.
+    // Both directions fit only on loops: take the tighter step, drop ties.
     dirs.sort((x, y) => step(x) - step(y))
     if (dirs.length > 1 && step(dirs[0]!) === step(dirs[1]!)) {
       stats.ambiguousDir++
@@ -122,7 +106,7 @@ export function extractPassings(
   return out
 }
 
-/** Every bus's passings folded into times per `${line}@TJ-${stop}@${dir}`, in ms. */
+/** Passing times (ms) per `${line}@TJ-${stop}@${dir}`. */
 export function extractArrivals(
   series: Iterable<Obs[]>,
   order: StopOrder,

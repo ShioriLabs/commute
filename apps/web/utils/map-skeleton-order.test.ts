@@ -33,7 +33,7 @@ function distance(point: number[], x: number, y: number): number {
 
 describe('orderSkeleton', () => {
   it('orients every stroke so it draws away from the anchor', () => {
-    // Second stroke's data runs toward the anchor; it must come back reversed.
+    // The second one runs the wrong way, so it is reversed.
     const result = orderSkeleton([
       stroke('#AAA', 'M10 0L200 0L400 0'),
       stroke('#BBB', 'M400 0L200 0L10 0')
@@ -46,7 +46,7 @@ describe('orderSkeleton', () => {
   })
 
   it('splits a stroke that passes through the anchor so both halves grow outward', () => {
-    // The middle vertex is the closest point, so this becomes two strokes.
+    // The middle point is closest, so it is split.
     const result = orderSkeleton([stroke('#AAA', 'M-300 0L0 0L300 0')], 0, 0, SPAN)
 
     expect(result).toHaveLength(2)
@@ -118,22 +118,17 @@ describe('map-skeleton.json stays in sync with the map', () => {
   })
 
   it('keeps the tap targets on the edition they were authored against', () => {
-    // points.json coordinates are only meaningful for the artwork they were read
-    // off. The 2026-08 rebuild moved Manggarai ~154 units, so a points.json left
-    // on the previous edition puts taps on the wrong markers — silently, since
-    // nothing else compares the two.
+    // Both must be the same edition.
     expect(points.version).toBe(manifest.version)
   })
 
   it('contains enough lines to be worth animating', () => {
-    // The floor that catches a future map edition silently defeating the build script's
-    // colour/width predicate — the failure mode is a thin animation, not an error.
+    // Fail when an edition matches too little.
     expect(skeleton.strokes.length).toBeGreaterThanOrEqual(12)
   })
 
   it('is rail only', () => {
-    // TransJakarta's BRT mesh is stroked at 15 and deliberately excluded; if it ever comes
-    // back the animation silently doubles in density, which is the thing to catch.
+    // Never BRT.
     for (const item of skeleton.strokes) expect(item.w).toBe(25)
   })
 
@@ -171,19 +166,7 @@ describe('per-line spawn points', () => {
     return { x: (p.ax + p.bx) / 2, y: (p.ay + p.by) / 2 }
   }
   const ordered = orderSkeleton(skeleton.strokes, FDTJ_ANCHOR_X, FDTJ_ANCHOR_Y, SPAN)
-  // Colours are matched with the same tolerance the production code uses: every
-  // FDTJ edition is re-rasterised, and colour-profile rounding nudges each line
-  // by a step (2026-06a #CA2B51 -> 2026-08 #CA2A51) with no design change. The
-  // literals below name a line; they are not exact-equality assertions.
-  //
-  // 2026-08c and 2026-10 are the exceptions the tolerance cannot absorb: each
-  // edition was exported from a different colour profile and every line moved far
-  // more than a step (2026-08 -> 08c: #CA2A51 -> #CF0E33, #00BDEE -> #51BAD5, up to
-  // 81 on a channel; 08c -> 2026-10: #CF0E33 -> #CC1C4E, #51BAD5 -> #50C3F1). The
-  // literals here and in FDTJ_SPAWNS were re-read off the new skeleton, pairing
-  // strokes by centroid so each old colour maps to exactly one new one. The
-  // geometry was byte-identical for 15 of 16 strokes, confirming a re-export
-  // rather than a redraw.
+  /** With the same tolerance as the app. Read the colours again when an edition moves them further. */
   const startsNear = (colour: string, at: { x: number, y: number }) =>
     ordered
       .filter(item => sameColour(item.c, colour))
@@ -209,17 +192,14 @@ describe('per-line spawn points', () => {
   })
 
   it('draws MRT Jakarta as one line, not one per source stroke', () => {
-    // The PDF splits MRT into three strokes meeting at Istora and Fatmawati. Chaining has
-    // to fuse them, or the two the spawn does not touch sprout their own origins — the
-    // line was visibly growing out of Istora and Bundaran HI at once.
+    /** The PDF has three strokes; they must become one. */
     const mrt = ordered.filter(item => sameColour(item.c, '#CC1C4E'))
     const istora = spawnOf('MRTJ-IST')
     const fatmawati = spawnOf('MRTJ-FTM')
     expect(startsNear('#CC1C4E', istora)).toHaveLength(0)
     expect(startsNear('#CC1C4E', fatmawati)).toHaveLength(0)
 
-    // And the surviving line has to actually span the route, Bundaran HI through to
-    // Lebak Bulus, rather than having merely dropped the pieces it could not place.
+    /** From Bundaran HI to Lebak Bulus. */
     const line = mrt.find(item => distance(parsePath(item.d)[0], spawnOf('MRTJ-BHI').x, spawnOf('MRTJ-BHI').y) < 150)!
     const path = parsePath(line.d)
     const passesNear = (at: { x: number, y: number }) =>
@@ -240,9 +220,7 @@ describe('per-line spawn points', () => {
     const heads = startsNear('#50C3F1', jatinegara)
     expect(heads).toHaveLength(1)
 
-    // The arc must run Jatinegara -> Pasar Senen -> Kampung Bandan in that order, which is
-    // the whole point of the override: drawn the other way it unzips away from the loop's
-    // closing point instead of towards it.
+    /** Jatinegara, Pasar Senen, Kampung Bandan. */
     const arc = ordered.find(item => sameColour(item.c, '#50C3F1') && distance(parsePath(item.d)[0], jatinegara.x, jatinegara.y) < 150)!
     const nearestIndex = (at: { x: number, y: number }) => {
       const path = parsePath(arc.d)
@@ -260,8 +238,7 @@ describe('per-line spawn points', () => {
   })
 
   it('does not leak a spawn onto other strokes of the same colour', () => {
-    // MRT is drawn as three strokes but only one ends at Bundaran HI, and the Cikarang
-    // main line runs through Jatinegara without terminating there.
+    // Only one MRT stroke ends there, and the Cikarang line only passes Jatinegara.
     const jatinegara = spawnOf('KCI-JNG')
     const cikarang = ordered.filter(item => sameColour(item.c, '#50C3F1'))
     expect(cikarang.length).toBeGreaterThan(1)
@@ -289,14 +266,7 @@ describe('station markers', () => {
   })
 
   it('gives an interchange one marker per line it serves', () => {
-    // Manggarai is three discs on one diagonal — Bogor, Cikarang and the loop — and it
-    // sits dead centre of the loading camera, so an interchange rendered as a single dot
-    // (or, as it was, skipped entirely) is the most visible thing on the screen to get
-    // wrong. Their positions come from the artwork, not from the tap-target capsule.
-    // Located via the anchor rather than a literal: the 2026-08 edition moved
-    // this cluster ~154 units when LRT Jakarta Phase 1B was drawn terminating
-    // here, and the anchor is defined as Manggarai's tap target, so the two
-    // cannot drift apart without the sync test above failing first.
+    /** Three discs, in the middle of the screen. Found from the anchor. */
     const here = skeleton.stations
       .filter(s => distance([s.x, s.y], FDTJ_ANCHOR_X, FDTJ_ANCHOR_Y) < 80)
     expect(here).toHaveLength(3)
@@ -306,11 +276,7 @@ describe('station markers', () => {
   })
 
   it('finds every MRT Jakarta station', () => {
-    // 13 real stations, so this catches the disc predicate drifting either way.
-    // The 2026-08 legend redraws its sample icons ("Stasiun Kereta Api",
-    // "…Awal/Akhir", "…Transit") in the MRT colour, which the extractor cannot
-    // tell from a station — hence the four extras in the column at x=8805.
-    // They are legend furniture and deliberately carry no tap target.
+    /** 13 stations, and four from the legend at x=8805. */
     const discs = skeleton.stations.filter(s => sameColour(s.c, '#CC1C4E'))
     expect(discs.filter(s => s.x < 8000)).toHaveLength(13)
     expect(discs.filter(s => s.x >= 8000)).toHaveLength(4)
@@ -338,8 +304,7 @@ describe('station markers', () => {
   })
 
   it('places a marker later the further along its line it sits', () => {
-    // Bogor line: Cikini is north of Manggarai and the line is split at the anchor, so
-    // both halves start there — a marker near the split must precede one at the far end.
+    /** Both halves start at Manggarai. */
     const bogor = stations.filter(s => sameColour(s.c, '#EE2634')).sort((a, b) => a.delayMs - b.delayMs)
     expect(bogor.length).toBeGreaterThan(2)
     expect(bogor[0].delayMs).toBeLessThan(bogor[bogor.length - 1].delayMs)
@@ -352,9 +317,7 @@ describe('station markers', () => {
 })
 
 describe('the draw radiates from the middle of the screen at any size', () => {
-  // The whole premise of anchoring the animation on Manggarai: previewCamera() centers it
-  // on every viewport, because the map at scale 0.5 (4757x3363 CSS px) is larger than any
-  // real screen on both axes, so neither clamp binds.
+  // The map is larger than any screen.
   it.each([
     ['phone', 390, 844],
     ['tablet', 820, 1180],

@@ -1,76 +1,35 @@
 import type { Line, OperatorCode, Searchable } from '@commute/schemas'
 import { sortLineKeysForDisplay } from '~/utils/lines'
 
-/*
- * A station as the fare picker needs it, derived from the prebuilt search index.
- *
- * The picker used to take a full `Station` from GET /stations. It never needed
- * one: after a pick, the fare flow reads only `id` and `name`, and the three
- * extra fields it did touch — `officialName`, `code`, `regionCode` — were not
- * data but *matching inputs*. `regionCode`/`searchable` filtered the list, which
- * the server now does; `officialName`/`code` were lowercased into per-keystroke
- * match targets, which the server now ships pre-lowercased in `keywords`.
- *
- * Deliberately NOT a `Station`. That type requires `amenities`, `latitude` and
- * `longitude`, which this index does not carry and the picker never reads —
- * synthesising them would make the type lie about what was fetched.
+/**
+ * A station for the fare picker, from the search index. Not a full `Station`, which needs fields
+ * the index lacks.
  */
 export interface PickableStation {
-  /** `OPERATOR-CODE`, the id the fare endpoint is keyed on. */
+  /** `OPERATOR-CODE`. */
   id: string
   name: string
   operator: OperatorCode
-  /** Lines serving the stop, already resolved against the index dictionary. */
+  /** Already resolved. */
   lines: Line[]
-  /**
-   * `lines` in display order, sorted once here rather than per row per render.
-   *
-   * The rows that show these are memoized, but any row that enters, leaves or
-   * reorders re-renders — and every row does on the first paint after the
-   * picker's `renderAll` flips. Sorting inside the row's JSX made that a Map
-   * build plus a sort per row; the order depends only on the station, so it
-   * belongs where the station is built (memoized on `searchables`).
-   */
+  /** Sorted once here; sorting per row is slow. */
   sortedLines: Line[]
-  /**
-   * How busy the station is (0-100), for ordering the no-query list. Measured
-   * ridership where operators publish it, estimated from service and network
-   * structure elsewhere. Absent means 0.
-   */
+  /** How busy it is, 0 to 100. Absent means 0. */
   score?: number
-  /**
-   * The other boarding points folded into this entry, for the 15 directional
-   * halte pairs. Absent for every ordinary station. Only used to resolve deep
-   * links that name the folded-away side — see `resolveStationId`.
-   */
+  /** The other side of an "Arah" pair. See resolveStationId. */
   siblingIds?: string[]
-  /**
-   * Server-built, already lowercased: display name, the operator's own
-   * spelling, and the station code — plus, for a folded directional pair, both
-   * members' names and codes. Replaces the client-side index the picker used to
-   * rebuild on every list change.
-   */
+  /** Lowercased by the server, both sides of a pair included. */
   keywords: string[]
 }
 
-/**
- * The other half of a folded directional pair, when there is one.
- *
- * The index folds the 15 "Arah …" halte pairs into a single entry, because one
- * physical stop should be one search result. A fare is priced between specific
- * boarding points though, so `station-ids` carries every member (primary first)
- * and this reads the rest back out.
- */
+/** The other ids of a folded pair. */
 export function foldedSiblingIds(item: Searchable): string[] {
   const all = item.data?.['station-ids']
   if (!all) return []
   return all.split(',').slice(1).filter(Boolean)
 }
 
-/**
- * Station entries only — the index also carries hubs and lines, and neither can
- * be an endpoint of a fare.
- */
+/** Stations only; hubs and lines can't be an end. */
 export function toPickableStations(items: Searchable[]): PickableStation[] {
   const stations: PickableStation[] = []
   for (const item of items) {
@@ -81,8 +40,7 @@ export function toPickableStations(items: Searchable[]): PickableStation[] {
     stations.push({
       id,
       name: item.title,
-      // Narrowed to STATION above, which carries an operator by definition —
-      // no cast needed. Only hubs omit it.
+      // Stations always have an operator.
       operator: item.operator,
       lines: item.lines,
       sortedLines: sortLinesForDisplay(item.lines, item.operator, sortLineKeysForDisplay),
@@ -94,15 +52,7 @@ export function toPickableStations(items: Searchable[]): PickableStation[] {
   return stations
 }
 
-/**
- * Display order for a station's already-resolved lines.
- *
- * `sortLineKeysForDisplay` works on operator-qualified keys, which is what the
- * picker used to hold; the index resolves `body` into `Line[]` before the
- * picker ever sees it. This keeps the same TJ rules — hidden codes dropped,
- * corridor order applied — by rebuilding the key for each line rather than
- * duplicating the comparison.
- */
+/** The order of sortLineKeysForDisplay, for lines already resolved. */
 export function sortLinesForDisplay(
   lines: Line[],
   operator: OperatorCode,
@@ -114,21 +64,7 @@ export function sortLinesForDisplay(
     .filter((line): line is Line => line !== undefined)
 }
 
-/**
- * Find the entry a station id refers to, including one folded behind a pair's
- * primary.
- *
- * A shared `/fare?from=&to=` link, or an OG card, can name either direction of
- * an "Arah …" halte. Matching only on the primary id would leave those links
- * silently unresolved — the picker would open empty with no indication why.
- *
- * The returned station keeps the id that was ASKED FOR, not the primary's. The
- * two directions of a pair are different boarding points on opposite sides of a
- * road, and 6 of the 15 pairs price differently because of it — Ciliwung to
- * Ancol is Rp 6.500 eastbound and Rp 11.500 westbound. Returning the primary
- * would answer a different question than the link asked, and do it silently.
- * The folded entry supplies the display name and lines; the id stays the user's.
- */
+/** Find a station by id, folded ones too. Keep the id asked for: the two sides can have different fares. */
 export function resolveStationId(
   stations: PickableStation[],
   id: string

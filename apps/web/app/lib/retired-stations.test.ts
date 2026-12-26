@@ -10,8 +10,7 @@ describe('getRetiredStation', () => {
   })
 
   it('folds case, since route params are not normalised', () => {
-    // A lowercase deep link (/stations/kci/kat) must not silently drop the
-    // notice and leave the page claiming the station is in service.
+    // Upper or lower case must not matter.
     expect(getRetiredStation('kci', 'kat')).toEqual(getRetiredStation('KCI', 'KAT'))
   })
 
@@ -20,10 +19,7 @@ describe('getRetiredStation', () => {
   })
 
   it('never overlaps UNSERVED_STATIONS', () => {
-    // The two lists mean opposite things to the page: an unserved station
-    // suppresses every fetch and replaces the page with an empty state, while a
-    // retired one keeps the page and adds a banner. A station in both would get
-    // the empty state and the banner would never render.
+    // Never in both, or the banner is lost.
     for (const id of Object.keys(RETIRED_STATIONS)) {
       expect(UNSERVED_STATIONS[id], `${id} is in both lists`).toBeUndefined()
     }

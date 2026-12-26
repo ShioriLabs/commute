@@ -1,10 +1,6 @@
-/*
- * Navigation regression: walks home's sheets (phone), its pane (desktop) and the
- * direct loads, checking the URL, what shows, that home stayed mounted under
- * them and its scroll. Needs the dev servers already running (web :5173, API
- * :3000); it never starts them.
- *
- *   pnpm test:nav
+/**
+ * Walk home's sheets (phone), its pane (desktop) and direct loads, checking the URL, what shows and
+ * home's scroll. Needs the dev servers running. `pnpm test:nav`.
  */
 import { chromium, type Browser, type Page } from 'playwright'
 
@@ -51,7 +47,7 @@ async function until(page: Page, expected: string) {
   await settle(page)
 }
 
-// Home, scrolled, with its <main> marked: gone or replaced means home was unmounted.
+/** Marks <main>, to see whether home stayed mounted. */
 async function openHome(page: Page) {
   await page.goto(BASE)
   await page.locator('main h1').first().waitFor()
@@ -64,7 +60,7 @@ async function openHome(page: Page) {
 }
 
 async function checkFeed(page: Page, check: Check, when: string, mounted = true) {
-  // The shrink back into the card, on however busy a machine.
+  // The shrink back into the card.
   await page.locator('[role=dialog]').waitFor({ state: 'detached', timeout: 3000 }).catch(() => {})
   check(`${when}: at /`, path(page) === '/', path(page))
   check(`${when}: no sheet left`, await page.locator('[role=dialog]').count() === 0)
@@ -74,7 +70,7 @@ async function checkFeed(page: Page, check: Check, when: string, mounted = true)
   check(`${when}: feed scroll`, Math.abs(y - FEED_SCROLL) <= 1, y)
 }
 
-// Distinct sizes the sheet takes while it closes. One or two means it vanished instead of shrinking.
+/** How many sizes the sheet takes while closing. One or two means it just vanished. */
 const WATCH_CLOSE = `(async () => {
   const sizes = new Set()
   const end = performance.now() + 1500
@@ -187,7 +183,7 @@ async function desktopPane(page: Page, check: Check) {
   check('pane: back from Temukan', path(page) === '/', path(page))
 }
 
-// Loaded directly there is nothing behind the page: its way out goes up instead of doing nothing.
+/** With nothing behind it, the way out goes up. */
 const DIRECT = [
   { from: '/search', button: /^Tutup halaman/, to: '/' },
   { from: '/settings', button: /^Tutup halaman/, to: '/' },
@@ -198,7 +194,7 @@ const DIRECT = [
 
 async function direct(page: Page, check: Check) {
   for (const { from, button, to } of DIRECT) {
-    // A new tab each: the point is an empty history.
+    // A new tab, for an empty history.
     const tab = await page.context().newPage()
     await tab.goto(BASE + from)
     await tab.getByRole('button', { name: button }).first().click({ timeout: 8000 }).catch(() => {})

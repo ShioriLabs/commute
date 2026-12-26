@@ -40,11 +40,10 @@ describe('previewCamera', () => {
   it('uses scale 0.5 with the anchor centered on a phone viewport', () => {
     const { tx, ty, scale } = previewCamera(390, 844)
     expect(scale).toBe(0.5)
-    // Anchor lands under the viewport center: neither clamp binds here because
-    // Manggarai sits deep inside the map on both axes.
+    // Manggarai is deep inside the map, so nothing is clamped.
     expect(tx).toBeCloseTo(390 / 2 - FDTJ_ANCHOR_X * 0.5, 6)
     expect(ty).toBeCloseTo(844 / 2 - FDTJ_ANCHOR_Y * 0.5, 6)
-    // And the clamp invariant holds: map edges outside the viewport.
+    // The map covers the screen.
     expect(tx).toBeLessThanOrEqual(0)
     expect(tx).toBeGreaterThanOrEqual(390 - FDTJ_MAP_W * 0.5)
     expect(ty).toBeLessThanOrEqual(0)
@@ -67,8 +66,7 @@ describe('previewCamera', () => {
   })
 
   it('centers an axis when the scaled map is smaller than the viewport', () => {
-    // A very wide, short viewport: width drives fitScale, so the scaled height
-    // can end up smaller than the viewport height and must center.
+    // Very wide, so the map is shorter than the screen.
     const w = 8000
     const h = 400
     const { ty, scale } = previewCamera(w, h)
@@ -87,10 +85,10 @@ describe('cardZoom', () => {
   it('covers the card on the binding axis and overflows the other', () => {
     const z = cardZoom(card, 1440, 900)!
     expect(z.scale).toBeCloseTo(Math.max(168 / 1440, 128 / 900), 9)
-    // Height binds on a wide desktop: content top/bottom land on the card's.
+    // On desktop, the height fits exactly.
     expect(z.ty).toBeCloseTo(300, 6)
     expect(z.ty + z.scale * 900).toBeCloseTo(428, 6)
-    // Width overflows symmetrically around the card centre.
+    // The width sticks out on both sides.
     expect(z.tx + (z.scale * 1440) / 2).toBeCloseTo(284, 6)
     expect(z.tx).toBeLessThanOrEqual(200)
   })

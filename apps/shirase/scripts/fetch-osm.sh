@@ -1,16 +1,10 @@
 #!/usr/bin/env bash
-# Raw OSM for the road bake: Geofabrik's Java extract (daily, ~860 MB),
-# checked against its published MD5, clipped to the basemap's bounds, then
-# exported as the roads the bake reads (scripts/export-osm-roads.py) and the
-# lane counts its Protomaps fallback matches (scripts/export-osm-lanes.py).
+# Download OSM for the road bake: Geofabrik's Java extract, checked, clipped and exported to
+# data/osm/.
 #
 #   pnpm --filter @commute/shirase fetch:osm
 #
-# One download per run, from Geofabrik's CDN (no Overpass queries). The
-# Python steps need pyosmium, installed on first use into .tools/pylib at a
-# pinned version (no virtualenv needed).
-#
-# Output: data/osm/{java-latest,jabodetabek}.osm.pbf, roads.sqlite, lanes.json
+# About 860 MB per run. Installs a pinned pyosmium into .tools/pylib on first use.
 
 source "$(dirname "${BASH_SOURCE[0]}")/tools.sh"
 

@@ -7,11 +7,7 @@ import { buildLineDetail, collectStationIds, findTopology } from 'utils/topology
 const LINE_C: Line = { name: 'Lin Cikarang', colorCode: '#25B8EB', lineCode: 'C' }
 const OTHER_LINE: Line = { name: 'Other', colorCode: '#000000', lineCode: 'X' }
 
-/*
- * Minimal hydrated-station shape. `name` is already the display name — the
- * repository resolves it before topology sees a station — and `lines` are
- * operator-qualified keys.
- */
+/** A minimal station. `name` is already the display name. */
 function station(code: string, opts: { name?: string, lines?: string[] } = {}) {
   return {
     id: `KCI-${code}`,
@@ -136,7 +132,7 @@ describe('buildLineDetail', () => {
     )
     const s = detail.segments[0]?.stations[0]
     expect(s?.isInterchange).toBe(true)
-    // Line keys, and the current line is excluded.
+    // Leaves out the current line.
     expect(s?.otherLines).toEqual(['KCI:X'])
   })
 
@@ -154,8 +150,7 @@ describe('buildLineDetail', () => {
   })
 
   it('classifies the first trunk-end branch as CONTINUATION and later siblings as RAMP', () => {
-    // Ordering is significant: only the first non-loop branch at the trunk end
-    // reads as the mainline continuation; siblings at the same junction are ramps.
+    // Order matters: only the first non-loop branch continues the mainline.
     const topo: LineTopology = {
       operator: 'KCI',
       lineCode: 'C',

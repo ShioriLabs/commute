@@ -3,30 +3,30 @@ import { IS_LITE } from './build-mode'
 
 export const THEME_MODES = ['system', 'light', 'dark', 'black'] as const
 export type ThemeMode = typeof THEME_MODES[number]
-/** What the page wears once the system setting has been looked at. */
+/** With the system setting applied. */
 export type ThemeLook = Exclude<ThemeMode, 'system'>
 
 export const THEME_STORAGE_KEY = 'commute:theme'
-// What someone who has never picked gets.
+/** For someone who never picked. */
 export const UNSET_MODE: ThemeMode = 'system'
 
 const DARK_QUERY = '(prefers-color-scheme: dark)'
 
-/** Page grounds needed before (or without) the stylesheet. The same values as app.css: theme.test.ts compares them. */
+/** Needed before the stylesheet. Must match app.css; theme.test.ts checks. */
 export const LOOK_COLORS: Record<ThemeLook, { canvas: string, ground: string, text: string }> = {
   light: { canvas: '#FFF8F8', ground: '#FFFFFF', text: '#0F172A' },
   dark: { canvas: '#0C1B2A', ground: '#08141F', text: '#F1F5F9' },
   black: { canvas: '#000000', ground: '#000000', text: '#F1F5F9' }
 }
 
-/** Inlined in <head>, so the first paint and the boot failure panel are right without app.css. */
+/** Inlined in <head>, for the first paint. */
 export const THEME_BOOT_STYLE = (Object.keys(LOOK_COLORS) as ThemeLook[]).map((look) => {
   const { canvas, text } = LOOK_COLORS[look]
   const selector = look === 'light' ? 'html' : `html[data-theme="${look}"]`
   return `${selector}{--boot-ground:${canvas};--boot-text:${text};background:${canvas};color-scheme:${look === 'light' ? 'light' : 'dark'}}`
 }).join('')
 
-/** Inlined in <head> ahead of the stylesheets. Reads everything off `w`, so theme.test.ts can run it on a fake window. */
+/** Inlined in <head>, before the stylesheets. Reads only `w`, for tests. */
 export const THEME_BOOT_SOURCE = `
 ;(function (w) {
   var mode = ${JSON.stringify(UNSET_MODE)}
@@ -50,23 +50,23 @@ export function parseThemeMode(stored: string | null): ThemeMode {
   return (THEME_MODES as readonly string[]).includes(stored) ? stored as ThemeMode : 'system'
 }
 
-/** System never comes to black: that one is only ever picked. */
+/** System never means black. */
 export function resolveTheme(mode: ThemeMode, systemDark: boolean): ThemeLook {
   if (mode !== 'system') return mode
   return systemDark ? 'dark' : 'light'
 }
 
-/** The browser chrome's colour: home and the map sit on the canvas, every other page on the ground. */
+/** The browser bar's colour: the canvas on home and the map, the ground elsewhere. */
 export function themeColor(look: ThemeLook, pathname: string): string {
   return /^\/(map\/?)?$/.test(pathname) ? LOOK_COLORS[look].canvas : LOOK_COLORS[look].ground
 }
 
-// Holds the pick for this page's life when storage is blocked.
+/** The pick, when storage is blocked. */
 let picked: ThemeMode | null = null
 const listeners = new Set<() => void>()
 
 function getMode(): ThemeMode {
-  // The lite build has no settings page to switch back on.
+  // Lite has no settings page.
   if (IS_LITE) return 'light'
   if (picked) return picked
   try {
@@ -76,17 +76,17 @@ function getMode(): ThemeMode {
   }
 }
 
-/** Puts the current theme on <html> and the theme-color tag. Safe to call at any time. */
+/** Set the theme on <html> and theme-color. Safe to call any time. */
 export function applyTheme() {
   const root = document.documentElement
   const look = resolveTheme(getMode(), window.matchMedia(DARK_QUERY).matches)
   if (root.dataset.theme !== look) {
-    // Without this every element with a colour transition fades on its own clock.
+    // Or every element fades by itself.
     root.setAttribute('data-theme-switching', '')
     root.dataset.theme = look
     requestAnimationFrame(() => requestAnimationFrame(() => root.removeAttribute('data-theme-switching')))
   }
-  // Never in JSX: React would add a second one beside the tag the inline script had already recoloured.
+  // Never in JSX, or React adds a second tag.
   let tag = document.querySelector('meta[name="theme-color"]')
   if (!tag) {
     tag = document.createElement('meta')
@@ -106,11 +106,11 @@ export function setThemeMode(mode: ThemeMode) {
   listeners.forEach(listener => listener())
 }
 
-/** Follows the system setting and other tabs. Returns the cleanup. */
+/** Follow the system and other tabs. Returns the cleanup. */
 export function watchTheme(): () => void {
   const media = window.matchMedia(DARK_QUERY)
   const onStorage = (event: StorageEvent) => {
-    // A null key is storage being cleared.
+    // Null means storage was cleared.
     if (event.key !== null && event.key !== THEME_STORAGE_KEY) return
     applyTheme()
     listeners.forEach(listener => listener())

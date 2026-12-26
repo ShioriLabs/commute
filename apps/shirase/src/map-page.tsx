@@ -1,23 +1,8 @@
 /** @jsxImportSource hono/jsx */
 import { html } from 'hono/html'
 
-/*
- * GET /map: a bare MapLibre page over shirase's own tiles, glyphs and sprites,
- * for checking an extract by eye. A test page, not a product surface: Peta Bus
- * in apps/web is where the real map lives.
- *
- * It loads the same /styles/{theme}.json the web app and Android do
- * (src/style.ts), so what this page shows is what the apps get.
- *
- * MapLibre is pinned and loaded from unpkg; nothing here is bundled. MapLibre
- * 6 ships ES modules only, so it is imported from a module script (its worker
- * is resolved next to the module, so unpkg serves that too).
- *
- * Rendered with Hono JSX. The stylesheet and the two inline scripts go in
- * through dangerouslySetInnerHTML: JSX escapes text children, which would
- * mangle CSS and JavaScript. Their contents are constants plus the config
- * JSON, which scriptJson makes safe inside a <script>.
- */
+// GET /map: a bare page for checking an extract by eye. Loads the same styles as the apps. MapLibre
+// 6 is ESM only. Styles and scripts need dangerouslySetInnerHTML, since JSX escapes them.
 
 import { THEMES, type Theme } from './style'
 
@@ -31,10 +16,10 @@ export interface MapPageConfig {
   themes?: Theme[]
 }
 
-/** JSON safe to drop inside a <script> element. */
+/** JSON safe inside a <script>. */
 const scriptJson = (value: unknown): string => JSON.stringify(value).replace(/</g, '\\u003c')
 
-/** The whole document, doctype included (JSX cannot emit one). */
+/** Add the doctype, which JSX can't. */
 export const renderMapPage = (config: MapPageConfig) =>
   html`<!doctype html>${<MapPage {...config} themes={Object.keys(THEMES) as Theme[]} />}`
 
@@ -113,10 +98,7 @@ const CSS = `
   #empty { padding: 24px; }
 `
 
-/*
- * Browser side. Plain script, no template literals, so it can sit inside the
- * module script above without escaping.
- */
+/** Runs in the browser. Never use template literals here. */
 const CLIENT_SCRIPT = `
 (function () {
   var config = JSON.parse(document.getElementById('config').textContent);
@@ -130,7 +112,7 @@ const CLIENT_SCRIPT = `
   var themeSelect = document.getElementById('theme');
   config.themes.forEach(function (name) { themeSelect.add(new Option(name, name, false, name === config.theme)); });
 
-  // Monas, at a zoom that shows streets and halte-scale detail.
+  // Monas.
   var map = new maplibregl.Map({
     container: 'map',
     style: styleUrl(config.theme, config.tileset),
@@ -138,7 +120,7 @@ const CLIENT_SCRIPT = `
     zoom: 13,
     hash: true
   });
-  // For poking at from the console (and the screenshot checks).
+  // For the console and the screenshot checks.
   window.shiraseMap = map;
   map.addControl(new maplibregl.NavigationControl(), 'top-right');
   map.addControl(new maplibregl.ScaleControl(), 'bottom-left');

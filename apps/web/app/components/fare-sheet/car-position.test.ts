@@ -13,7 +13,7 @@ describe('carPositionWords', () => {
 describe('womenOnlyCars', () => {
   const { FRONT, MIDDLE, BACK } = CarPosition
   const ends = (line: string, carPosition?: number, at?: string, arrivesAt?: string) => womenOnlyCars(ridesOf(otwJourney([{ line, at, arrivesAt, board: { carPosition } }]))[0]!)?.ends ?? 0
-  // 28 December 2026 is a Monday.
+  /** 28 December 2026 is a Monday. */
   const on = (day: string, clock: string) => `2026-12-${day}T${clock}:00+07:00`
 
   it('marks both ends on KRL at any hour, even with no time known', () => {

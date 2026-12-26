@@ -75,14 +75,7 @@ describe('buildTimetableSQL', () => {
     expect(generated).toBe(committed)
   })
 
-  /*
-   * The idempotency key that makes two boards able to coexist.
-   *
-   * Each generated file deletes exactly the rows it is about to write. Without
-   * the day in both the id and the DELETE pattern, loading the weekend board
-   * would match and destroy the weekday rows — silently, since the delete
-   * succeeds either way and the loss only shows up as a missing timetable.
-   */
+  // Each file deletes only its own day, or the weekend board wipes the weekday one.
   it('scopes its delete to its own day', () => {
     const weekday = buildTimetableSQL('SET', 'BK', 'JTM', 'WD', ['05:59:00'])
     const weekend = buildTimetableSQL('SET', 'BK', 'JTM', 'WE', ['06:30:00'])
@@ -90,7 +83,7 @@ describe('buildTimetableSQL', () => {
     expect(weekday).toContain('DELETE FROM schedules WHERE id LIKE \'LRTJBDB-SET-BK-WD-%-JTM\'')
     expect(weekend).toContain('DELETE FROM schedules WHERE id LIKE \'LRTJBDB-SET-BK-WE-%-JTM\'')
 
-    // The weekday pattern must not match a weekend row id, nor the reverse.
+    // The pattern must not match the other day's ids.
     expect(weekend).not.toContain('LRTJBDB-SET-BK-WD-')
     expect(weekday).not.toContain('LRTJBDB-SET-BK-WE-')
   })
@@ -108,11 +101,7 @@ describe('parseTimetableFilename day slot', () => {
     })
   })
 
-  /*
-   * The day slot is required rather than optional-defaulting-to-weekday. A
-   * weekend file that lost its suffix would otherwise load as weekday data and
-   * wipe a hand-transcribed board; this turns that into a parse error instead.
-   */
+  // Require the day, or a weekend file wipes the weekday board.
   it('rejects a filename with no day slot', () => {
     expect(parseTimetableFilename('SET_BK_JTM.csv')).toHaveProperty('error')
   })

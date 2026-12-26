@@ -9,7 +9,7 @@ const at = (iso: string) => new Date(iso)
 
 describe('carPositionAt', () => {
   it('flips Setiabudi from back to middle at 10:00', () => {
-    // 2026-12-14 is a Monday.
+    // A Monday.
     expect(carPositionAt(SETIABUDI, at('2026-12-14T09:59:00+07:00'))).toBe(CarPosition.BACK)
     expect(carPositionAt(SETIABUDI, at('2026-12-14T10:00:00+07:00'))).toBe(CarPosition.MIDDLE)
   })
@@ -23,7 +23,7 @@ describe('carPositionAt', () => {
     const weekdayMorning: CarPositionWindow[] = [{ from: '06:00', to: '09:00', days: ['WD'], mask: CarPosition.FRONT }]
     expect(carPositionAt(weekdayMorning, at('2026-12-14T10:00:00+07:00'))).toBe(0)
     expect(carPositionAt(weekdayMorning, at('2026-12-14T07:00:00+07:00'))).toBe(CarPosition.FRONT)
-    // Saturday.
+    // A Saturday.
     expect(carPositionAt(weekdayMorning, at('2026-12-19T07:00:00+07:00'))).toBe(0)
   })
 })

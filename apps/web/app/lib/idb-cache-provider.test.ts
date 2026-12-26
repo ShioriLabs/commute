@@ -1,9 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// idb-keyval talks to real IndexedDB, which doesn't exist under the node-only
-// vitest config. Mocking it is also what lets these tests drive the failure
-// modes that matter here: storage that rejects rather than storage that is
-// merely empty.
+/** Mocked, so storage can also fail. */
 const mocks = vi.hoisted(() => ({
   getAllKeys: vi.fn(),
   get: vi.fn(),
@@ -39,11 +36,7 @@ describe('idbCacheProvider hydrate', () => {
     expect(provider.get('/stations/A')).toEqual({ name: 'A' })
   })
 
-  // The reason this file exists. hydrate() is called without an await, so a
-  // rejection escaping it becomes an unhandled rejection — which boot-watchdog
-  // treats as positive evidence the app failed to boot, purging caches and
-  // reloading a page that is actually fine. Blocked IndexedDB (private
-  // browsing, denied storage, quota) must degrade to a cold start instead.
+  // Never reject, or the watchdog thinks the app failed.
   it('resolves rather than rejecting when the key listing fails', async () => {
     mocks.getAllKeys.mockRejectedValue(new Error('storage disabled'))
 
@@ -66,8 +59,7 @@ describe('idbCacheProvider hydrate', () => {
     expect(provider.get('/stations/B')).toEqual({ name: 'B' })
   })
 
-  // SWR may fill a key from the network while the async IDB read is in flight;
-  // the persisted snapshot is older, so it must never clobber it.
+  // The stored copy is older.
   it('never overwrites an entry SWR already populated', async () => {
     mocks.getAllKeys.mockResolvedValue(['/stations/C'])
     mocks.get.mockResolvedValue({ name: 'stale' })

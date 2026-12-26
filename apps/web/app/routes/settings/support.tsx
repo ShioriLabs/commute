@@ -18,12 +18,7 @@ export default function SupportSettingsPage() {
   const handleBack = usePageClose('/settings')
   const [copied, setCopied] = useState(false)
 
-  /*
-   * The app's own origin rather than this page's URL: the rider is sharing
-   * Commute, not a settings page. The share sheet first, the clipboard when
-   * there is none. A cancelled sheet is the rider changing their mind, so it
-   * must not quietly copy the link anyway.
-   */
+  /** Share the app, not this page: the share sheet, else the clipboard. A cancelled sheet never copies. */
   const handleShare = useCallback(async () => {
     const url = window.location.origin
     if (navigator.share) {

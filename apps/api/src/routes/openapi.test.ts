@@ -1,14 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import app from 'app'
 
-/*
- * Guards on the generated OpenAPI document.
- *
- * The point of generating docs from the code is that they cannot quietly lie.
- * The test that earns its keep here is "every public route is described" — it
- * fails when someone adds a route and forgets to annotate it, which is exactly
- * how hand-maintained API docs rot.
- */
+// Check the generated OpenAPI document. Fails when a public route has no annotation.
 
 interface Spec {
   openapi: string
@@ -27,8 +20,7 @@ beforeAll(async () => {
   spec = await res.json() as Spec
 })
 
-// Every public read route the API serves. Adding one here without annotating
-// the handler fails the "is described" test below, and vice versa.
+/** Every public read route. Keep in step with the annotated handlers. */
 const PUBLIC_ROUTES = [
   '/stations',
   '/stations/{operator}',
@@ -50,8 +42,7 @@ const PUBLIC_ROUTES = [
 describe('GET /openapi.json', () => {
   it('serves a valid OpenAPI 3.1 document', () => {
     expect(spec.openapi).toMatch(/^3\.1\./)
-    // Public surface: this names the class in every generated client, so it is
-    // pinned rather than merely checked for truthiness.
+    // This names the class in generated clients.
     expect(spec.info.title).toBe('Commute Data API')
     expect(spec.info.version).toBeTruthy()
   })
@@ -60,12 +51,7 @@ describe('GET /openapi.json', () => {
     expect(spec.servers?.[0]?.url).toBe('https://api.commute.shiorilabs.id')
   })
 
-  /*
-   * The prose is Indonesian, so this asserts on the parts that do not
-   * translate — the field names and the worked JSON example. Those are what a
-   * reader actually needs from this section, and they stay stable if the
-   * wording is ever rephrased.
-   */
+  // The prose is Indonesian, so check field names and the JSON example.
   it('explains the response envelope, which every route shares', () => {
     expect(spec.info.description).toContain('`status`')
     expect(spec.info.description).toContain('`data`')
@@ -75,24 +61,19 @@ describe('GET /openapi.json', () => {
   })
 })
 
-/*
- * hono-openapi only emits paths that carry a describeRoute, so comparing the
- * spec against itself can never reveal an unannotated route — it is simply
- * absent from both sides. Hono's own route table is the ground truth, so the
- * coverage check below reads from there.
- */
+/** Read routes from Hono; the document leaves out unannotated ones. */
 function registeredRoutes() {
   const routes = (app as unknown as { routes: { path: string, method: string }[] }).routes
   return [...new Set(
     routes
       .filter(route => route.method === 'GET')
-      // `ALL /*` is the CORS middleware, not a route.
+      // CORS middleware, not a route.
       .filter(route => route.path !== '/*')
-      // Documentation endpoints describe the API; they are not part of it.
+      // These describe the API.
       .filter(route => route.path !== '/openapi.json')
-      // Mutations and internal endpoints are deliberately undocumented.
+      // Undocumented on purpose.
       .filter(route => !/^\/(sync|cache|_internal|uploads)\b/.test(route.path))
-      // Hono writes `:param`; OpenAPI writes `{param}`.
+      // Hono writes `:param`, OpenAPI `{param}`.
       .map(route => route.path.replace(/:(\w+)/g, '{$1}'))
   )]
 }
@@ -106,8 +87,7 @@ describe('coverage', () => {
     expect(Object.keys(spec.paths).sort()).toEqual([...PUBLIC_ROUTES].sort())
   })
 
-  // The test that earns its keep: add a public GET without a describeRoute and
-  // this fails, naming the route you forgot.
+  // Names any route you forgot to annotate.
   it('describes every public GET the app actually serves', () => {
     const undocumented = registeredRoutes().filter(path => !(path in spec.paths))
     expect(undocumented, `these routes are served but undocumented: ${undocumented.join(', ')}`).toEqual([])
@@ -137,15 +117,7 @@ describe('coverage', () => {
   })
 })
 
-/*
- * The sync handlers exist in the repo but are NOT mounted: mutating routes that
- * took no credentials at all, reachable by anyone with curl. CORS restrains
- * browsers, not clients, so it was never a control here. The /cache bust routes
- * were deleted outright; the paths stay asserted so they cannot quietly return.
- *
- * This asserts they are unreachable rather than merely undocumented — the
- * difference between "we didn't advertise it" and "it isn't there".
- */
+// Never mount these: they change data without credentials.
 describe('maintenance routes', () => {
   it.each([
     ['POST', '/sync/stations/KCI'],
@@ -156,7 +128,7 @@ describe('maintenance routes', () => {
     expect(res.status).toBe(404)
   })
 
-  // The anonymous trip-log upload is the one deliberate write (routes/uploads.ts).
+  // The one deliberate write. See routes/uploads.ts.
   it('registers no mutating route but the trip-log upload', () => {
     const routes = (app as unknown as { routes: { method: string, path: string }[] }).routes
     const mutating = routes
@@ -167,8 +139,7 @@ describe('maintenance routes', () => {
 })
 
 describe('what must never be published', () => {
-  // These mutate data or are shaped for one consumer. Publishing them would
-  // invite exactly the traffic they are not built for.
+  // These change data or serve one consumer.
   it.each(['sync', 'cache', '_internal', 'uploads'])('leaks no %s route', (segment) => {
     const leaked = Object.keys(spec.paths).filter(path => path.includes(segment))
     expect(leaked).toEqual([])
@@ -203,22 +174,12 @@ describe('schema integrity', () => {
     for (const code of ['KCI', 'MRTJ', 'LRTJ', 'LRTJBDB', 'TJ', 'APCGK']) {
       expect(json, `operator ${code} missing from the spec`).toContain(`"${code}"`)
     }
-    // NUL is an internal placeholder and must not be offered to consumers.
+    // NUL is internal.
     expect(json).not.toContain('"NUL"')
   })
 })
 
-/*
- * The registered schemas are the public vocabulary — `Station`, `FareResult`
- * and the rest — and a consumer meets them by name in generated clients and on
- * the reference page. An undescribed one is a name with no meaning attached.
- *
- * This also guards a bug that already bit once: `v.metadata({ ref })` must be
- * the LAST entry in a valibot pipe, because the standard-openapi adapter
- * converts the schema and returns `{ $ref }` the moment it sees it. Anything
- * piped after — including v.description() — is silently discarded, and every
- * schema-level description vanished from the document without any error.
- */
+// Every schema needs a description. `v.metadata({ ref })` must come last in the pipe, or it is dropped.
 describe('components/schemas', () => {
   it('registers shared shapes rather than inlining them', () => {
     const schemas = spec.components?.schemas ?? {}
@@ -238,11 +199,7 @@ describe('components/schemas', () => {
   })
 })
 
-/*
- * There is no /docs route: the reference moved to CDP, which builds it from this
- * document. Asserting its absence keeps a Scalar-style page from creeping back
- * onto the worker.
- */
+// The reference lives on CDP; keep it off the worker.
 describe('GET /docs', () => {
   it('is not served by the API', async () => {
     const res = await app.request('/docs')

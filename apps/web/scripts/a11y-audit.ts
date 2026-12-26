@@ -1,16 +1,8 @@
-/*
- * WCAG audit: opens every page, pane and sheet on phone and desktop, runs axe
- * on each, and writes a report grouped by rule. Needs the dev servers already
- * running (web :5173, API :3000); it never starts them.
- *
- *   pnpm test:a11y                          all scenarios, both viewports
- *   pnpm test:a11y --only station --viewport phone
- *   pnpm test:a11y --theme dark --jobs 4
- *   pnpm test:a11y --out /tmp/a11y --fail-on critical --apca-fail --headed
- *
- * Writes <out>/report.md (read this) and <out>/report.json (raw results).
- * Exits 1 when any axe violation at or above --fail-on (default serious) remains.
- * APCA is advisory (WCAG 3 draft) unless --apca-fail is passed.
+/**
+ * Run axe on every page, pane and sheet, and write a report by rule. Needs the dev servers running
+ * (web :5173, API :3000). `pnpm test:a11y [--only station] [--viewport phone] [--theme dark]
+ * [--jobs 4] [--out /tmp/a11y] [--fail-on critical] [--apca-fail] [--headed]`. Writes report.md and
+ * report.json. Exits 1 on any violation at or above --fail-on (serious).
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -19,7 +11,7 @@ import { chromium, type Browser, type Page } from 'playwright'
 import { APCA_COLLECT, apcaContrast, requiredLc, type ApcaSample, type Rgb } from './lib/apca'
 import { newContext, openScenario, SCENARIOS, type Scenario, type Viewport } from './lib/scenarios'
 
-// axe-core's own types aren't a direct dependency under pnpm; take them from the builder.
+/** axe-core's types aren't a direct dependency. */
 type AxeResults = Awaited<ReturnType<AxeBuilder['analyze']>>
 type Result = AxeResults['violations'][number]
 type ImpactValue = NonNullable<Result['impact']>
@@ -38,8 +30,7 @@ interface Run {
 }
 
 async function audit(page: Page, scope?: string) {
-  // [data-dev-only]: the map's debug panel, absent from production.
-  // The Tally signup form is third-party markup (it brings its own <main>), not ours to fix.
+  // Skip the dev panel, and Tally's form, which isn't ours.
   let builder = new AxeBuilder({ page }).withTags(TAGS).exclude('[data-dev-only]').exclude('iframe[data-tally-src]')
   if (scope) builder = builder.include(scope)
   const { violations, incomplete } = await builder.analyze()
@@ -67,7 +58,7 @@ async function runScenario(browser: Browser, scenario: Scenario, viewport: Viewp
   }
 }
 
-/* ---------- report ---------- */
+// Report
 
 interface RuleSummary {
   id: string
@@ -83,7 +74,7 @@ interface RuleSummary {
 function summarise(runs: Run[], kind: 'violations' | 'incomplete') {
   const rules = new Map<string, RuleSummary>()
   for (const run of runs) {
-    // A scoped pass repeats a subset of its page pass; count nodes from page passes only.
+    // Count page passes only; scoped ones repeat them.
     for (const result of run.results?.[kind] ?? [] as Result[]) {
       const rule = rules.get(result.id) ?? {
         id: result.id, impact: result.impact ?? 'minor', help: result.help, helpUrl: result.helpUrl,
@@ -118,8 +109,7 @@ interface ApcaGroup {
 
 const hex = (rgb: Rgb) => '#' + rgb.map(c => c.toString(16).padStart(2, '0')).join('')
 
-// Text under its APCA floor, one group per element and font, kept at its worst reading
-// (animated text, like the chevron shimmer, reads differently every frame).
+/** Text under its APCA limit, by element and font, at its worst. */
 function apcaFailures(runs: Run[]) {
   const groups = new Map<string, ApcaGroup>()
   const unknown = new Map<string, Set<string>>()
@@ -227,7 +217,7 @@ function report(runs: Run[]): string {
   return lines.join('\n')
 }
 
-/* ---------- main ---------- */
+// Main
 
 function arg(name: string): string | undefined {
   const index = process.argv.indexOf(`--${name}`)

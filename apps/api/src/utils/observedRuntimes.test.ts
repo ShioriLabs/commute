@@ -5,10 +5,7 @@ import { blockAt, estimateTjLeg, MIN_PRICED_SHARE } from './observedRuntimes'
 import { tjDirOf } from './tjHops'
 import { bunchingFactor } from './tjWaits'
 
-/*
- * Fixtures come from the generated table itself, so a refit changes the numbers
- * these check against rather than breaking them.
- */
+// Take fixtures from the generated table, so a refit doesn't break them.
 
 type RideLeg = Extract<RouteLeg, { type: 'RIDE' }>
 
@@ -25,7 +22,7 @@ const leg = (lineCode: string, stationIds: string[]): RideLeg => ({
 const at = (h: number, m = 0) => h * 3600 + m * 60
 const MIDDAY = 3 // the 10-16 block
 
-// A line-direction whose weekday midday bucket prices hops 1..4.
+/** A line that prices hops 1..4 on a weekday midday. */
 const [lineDir, line] = Object.entries(TJ_RUNTIMES).find(([, l]) => l.WD[MIDDAY] && l.WD[MIDDAY].s.slice(1, 5).every(s => s > 0))!
 const code = lineDir.slice(0, lineDir.lastIndexOf('@'))
 const bucket = line.WD[MIDDAY]!
@@ -66,11 +63,7 @@ describe('estimateTjLeg', () => {
     expect(estimateTjLeg(leg(code, stops), at(12), { ...inputs, headways })!.waitS).toBe(Math.round(120 * bunching))
   })
 
-  /*
-   * 13E is never reported on Karet Kuningan -> Kuningan Madya -> Setiabudi
-   * Integritas, but 6 runs the same road there: the leg is priced on 6 rather
-   * than dropped.
-   */
+  // 6 runs the same road, so price the leg on 6.
   it('prices the ride on another line of a shared stretch the boarded one cannot', () => {
     const shared = ['TJ-H00098P', 'TJ-H00114P', 'TJ-H00215P']
     const headways = new Map([['13E', 600], ['6', 600]])
@@ -92,7 +85,7 @@ describe('estimateTjLeg', () => {
     expect(estimateTjLeg({ ...leg(code, stops), operator: 'KCI' }, at(12), inputs)).toBeNull()
   })
 
-  // A weekday bucket with a hole between two measured hops, if the data has one.
+  /** A hole between two measured hops, if there is one. */
   const hole = (() => {
     for (const [ld, l] of Object.entries(TJ_RUNTIMES)) {
       for (const [b, bk] of l.WD.entries()) {
@@ -105,7 +98,7 @@ describe('estimateTjLeg', () => {
 
   it.skipIf(!hole)('prices an unmeasured hop at the leg\'s own pace only while most of it is measured', () => {
     const { lineCode, line: l, block, i } = hole!
-    // Mid-block clocks, so the leg stays in `block` after a wait of up to one headway.
+    // Mid-block, so the wait doesn't leave the block.
     const clock = [at(1), at(5, 30), at(8), at(12), at(17), at(21)][block]!
     const around = leg(lineCode, l.stops.slice(i - 1, i + 3))
     const measuredM = l.metres[i - 1]! + l.metres[i + 1]!

@@ -1,10 +1,10 @@
 import * as fs from 'node:fs'
 import { BOGUS_MEMBERSHIPS, TOPOLOGY, type Stop } from '../data/topology'
 
-// Corrects the stationLines table: prunes schedule-derived rows that aren't real
-// stops, then backfills stationNumber with the official per-line code from the
-// topology. Apply with:
-//   wrangler d1 execute commute --local --file=src/db/scripts/station-codes.sql
+/**
+ * Prune bogus stationLines rows and fill in stationNumber. Apply with `wrangler d1 execute commute
+ * --local --file=src/db/scripts/station-codes.sql`.
+ */
 const OUTPUT_SQL_PATH = `${__dirname}/station-codes.sql`
 
 const esc = (s: string): string => s.replace(/'/g, '\'\'')

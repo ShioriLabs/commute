@@ -4,10 +4,9 @@ import { formatDepartureLabel } from 'utils/departure-time'
 import type { FareCriteria } from 'utils/fare-criteria'
 import { MODES_LABELS, PAYMENT_METHOD_SHORT_LABELS, WALKING_SHORT_LABELS } from './criteria/labels'
 
-/*
- * A route's two ends as two lines: origin, then the destination behind the
- * line-coloured arrow. Names wrap, never truncate. Shared by the folded Dari/Ke
- * card and the map's fare chip, so one can morph into the other.
+/**
+ * Origin, then the destination behind a coloured arrow. Names wrap, never truncate. Shared, so the
+ * card can morph into the map's chip.
  */
 export default function FoldedPairNames({ from, to, accent }: { from: string, to: string, accent: string }) {
   return (
@@ -23,7 +22,7 @@ export default function FoldedPairNames({ from, to, accent }: { from: string, to
   )
 }
 
-// The criteria under the names: payment, then anything off its default, then the departure time.
+/** Payment, then anything not default, then the time. */
 export function FoldedPairSettings({ criteria }: { criteria: FareCriteria }) {
   const settings = [
     PAYMENT_METHOD_SHORT_LABELS[criteria.paymentMethod],

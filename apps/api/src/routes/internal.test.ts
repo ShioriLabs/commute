@@ -5,16 +5,7 @@ import type { Bindings } from 'app'
 import { fareCacheKey } from 'routes/fares'
 import { tripCacheKey } from 'routes/internal'
 
-/*
- * `/_internal` is not public, but it is as reachable as everything else, and
- * `/_internal/trips` runs findRoutes — more work than the findRoute behind
- * `/fares`. What is tested here is the part that is easy to lose: that the
- * namespace is actually wired to the limiter and the cache headers, and that a
- * trip answer can never be served from a fare's cache entry.
- *
- * The limiter's own behaviour (fail-open, exemptions, per-class keys) is
- * covered in middleware/middleware.test.ts and is not repeated.
- */
+// Check that /_internal gets the limiter and cache headers, and never shares a fare's cache entry.
 
 const peak = { paymentMethod: 'STORED_VALUE', departureAt: new Date('2026-07-20T08:00:00+07:00') } as const
 const offpeak = { paymentMethod: 'STORED_VALUE', departureAt: new Date('2026-07-20T12:00:00+07:00') } as const
@@ -22,7 +13,7 @@ const jaklingko = { paymentMethod: 'JAKLINGKO', departureAt: new Date('2026-07-2
 
 describe('tripCacheKey', () => {
   it('encodes payment method, service day and departure slot', () => {
-    // 2026-07-20 is a Monday, so the service day is WD; 08:00 floors to 0800.
+    // A Monday, so WD; 08:00 is slot 0800.
     expect(tripCacheKey('KCI-BKS', 'MRTJ-LBB', peak, 'v3')).toBe('trips:KCI-BKS:MRTJ-LBB:STORED_VALUE:WD:0800:v3')
   })
 
@@ -32,48 +23,31 @@ describe('tripCacheKey', () => {
     expect(tripCacheKey('KCI-BKS', 'MRTJ-LBB', offpeak, 'v3')).not.toBe(base) // slot differs
   })
 
-  /*
-   * The two endpoints answer the same question with different shapes — one
-   * journey against several. Sharing a key would serve a `TripResult` to a
-   * caller parsing a `FareResult`, and both stay warm for the same pair at the
-   * same time — the app reads /trips while the OG card and shared links still
-   * read /fares.
-   */
+  // The shapes differ, so the keys must.
   it('never collides with a fare key for the same arguments', () => {
     expect(tripCacheKey('KCI-BKS', 'MRTJ-LBB', peak, 'v3'))
       .not.toBe(fareCacheKey('KCI-BKS', 'MRTJ-LBB', peak, 'v3'))
   })
 })
 
-/** Minimal stand-in for the Cloudflare binding, as in middleware.test.ts. */
+/** Fake Cloudflare limiter. */
 const limiter = (success: boolean) => ({ limit: async () => ({ success }) })
 
-/*
- * A deployed host, not localhost: cacheControl disables itself on localhost so a
- * developer's browser cannot serve a stale answer over a change they just made,
- * and these tests are about the production headers.
- */
+/** Must be a deployed host; cacheControl is off on localhost. */
 const ORIGIN = 'https://api.commute.shiorilabs.id'
 
 const request = (path: string, env: Partial<Bindings>, init?: RequestInit) =>
   app.fetch(new Request(`${ORIGIN}${path}`, init), env as Bindings)
 
 describe('/_internal/trips', () => {
-  /*
-   * Reaches the handler's own guard before any binding is touched, so it holds
-   * with an empty env. Also the cheapest proof the route is still mounted.
-   */
+  // Rejected before any binding is used. Also proves the route is mounted.
   it('rejects an identical origin and destination', async () => {
     const res = await request('/_internal/trips/KCI-BKS/KCI-BKS', {})
     expect(res.status).toBe(404)
     expect(await res.json()).toMatchObject({ error: { code: 'SAME_STATION' } })
   })
 
-  /*
-   * The wiring these tests exist for. Without the `app.use('/_internal/*')`
-   * line these two pass a 404 and a null header instead, which is exactly the
-   * state the beta switch must not ship into.
-   */
+  // Fails without the `app.use('/_internal/*')` line.
   it('is behind the fare limiter', async () => {
     const res = await request('/_internal/trips/KCI-BKS/MRTJ-LBB', { RATE_LIMIT_FARE: limiter(false) })
     expect(res.status).toBe(429)
@@ -83,7 +57,7 @@ describe('/_internal/trips', () => {
     const res = await request('/_internal/trips/KCI-BKS/KCI-BKS', { RATE_LIMIT_FARE: limiter(false) }, {
       headers: { Origin: 'https://transportforjakarta.or.id' }
     })
-    // Past the limiter, so the handler's own 404 is what comes back.
+    // Past the limiter; this 404 is the handler's.
     expect(res.status).toBe(404)
   })
 })
@@ -101,10 +75,7 @@ describe('/_internal/otw', () => {
   })
 })
 
-/*
- * `/searchables` is shared at the edge while the rest of `/_internal` is private.
- * The full policy per route is in middleware/cache-policy.test.ts.
- */
+// Only `/searchables` is shared at the edge. See middleware/cache-policy.test.ts.
 describe('/_internal cache headers', () => {
   it('carries the fare TTL and an ETag on a 200', async () => {
     const env = { KV: { get: async () => ({ stations: [] }) }, API_VERSION: 'v1' }
@@ -126,7 +97,7 @@ describe('/_internal cache headers', () => {
 })
 
 describe('/_internal/track-shapes', () => {
-  // cacheControl is off on localhost, so name the deployed host (see middleware.test.ts).
+  // cacheControl is off on localhost.
   const url = 'https://api.commute.shiorilabs.id/_internal/track-shapes'
   const env = {} as Bindings
 
@@ -138,11 +109,7 @@ describe('/_internal/track-shapes', () => {
     expect(body.data.shapes['KCI-BPR>KCI-BST']).toBeTypeOf('string')
   })
 
-  /*
-   * It sits under `/_internal/*`, whose FARE cache is ten minutes. The shapes
-   * only change on a deploy, so the path-specific STATIC registration has to be
-   * the one that lands, or every app revalidates six times an hour for nothing.
-   */
+  // The specific STATIC cache must win over `/_internal/*`'s ten minutes.
   it('is cached for a day, not the ten minutes the rest of /_internal gets', async () => {
     const res = await app.request(url, {}, env)
     expect(res.headers.get('Cache-Control')).toBe('public, max-age=86400, s-maxage=86400')

@@ -1,74 +1,14 @@
-/*
- * Observed TransJakarta headways, fitted from ward's vehicle snapshots.
- *
- * GENERATED — do not edit by hand; re-run `pnpm --filter api fit:headways`.
- * See scripts/fitObservedHeadways.ts and docs/adr/ward-collector.md.
- *
- * A multiplicative model: the headway of a stop at an hour is
- *
- *     OBSERVED_PROFILE_S[`${dayType}:${hour}:${line}@${dir}`] / OBSERVED_STOP_FACTOR[`${line}@${stationId}@${dir}`]
- *
- * where the profile is the headway at an average stop of that line-direction
- * and the factor (mean 1 per line-direction) says how much more or less often
- * than average this stop is served. A stop with no factor takes its
- * line-direction's profile at factor 1 where the schedule does not call it
- * rarer, and the scaled schedule otherwise. Hour is the WIB hour of day;
- * dayType is WD (Mon-Fri) or WE (Sat+Sun pooled — too few weekends yet to split).
- *
- * It is the RATE headway: healthy time divided by arrivals, what "every N
- * minutes" means. Bunching makes the wait a rider experiences longer than half
- * of it; the pooled CV is kept in OBSERVED_CV_PROFILE for that decision.
- *
- * A profile cell is ABSENT when it fails the floors (fewer than 3 days with 15
- * healthy minutes, or under 30 pooled arrivals) or when the backtest does not
- * vouch for its stratum of its (dayType, hour): cells the model puts under 15
- * minutes apart and cells it puts at or over are judged separately, each needing
- * at least 100 held-out buckets (counted with zeros, so a stop that barely ran is
- * scored on that) and a lower Poisson deviance than the fallback that would be
- * shown instead. A consumer then reads,
- * in order, OBSERVED_PROFILE_INTERP_S, the scaled schedule below, and
- * finally headways.ts as it was. The upstream relay is almost never healthy
- * in the weekday rush hours, so those hours have nothing to fit or to
- * validate.
+/**
+ * Observed TransJakarta headways from ward's snapshots. GENERATED, re-run `pnpm --filter api
+ * fit:headways`. Read through utils/observedHeadways.ts. See scripts/fitObservedHeadways.ts and
+ * docs/adr/ward-collector.md.
  *
  * Hours present, WIB: weekday 00 01 02 03 04 05 06 08 10 12 13 14 15 16 19 20 21 22 23; weekend 00 01 02 03 04 05 06 07 10 11 12 13 14 21 22 23.
- *
- * The hours the backtest did not vouch for are filled in two steps, so the
- * curve across a day stays continuous:
- *   1. OBSERVED_PROFILE_INTERP_S: the line-direction's own profile
- *      interpolated between its nearest measured hours (at most 8h apart; held
- *      for at most 2h past the first or last). Same key format as the profile.
- *      A column is left out (see interpolationRejected) where the model's own
- *      unvouched values contradict the interpolation by more than 1.3x in the
- *      median: those are hours that WERE observed, across a service-regime
- *      change (overnight), so a line between the neighbours would be wrong.
- *      The hours between two measured hours are judged together, a single
- *      cell more than 2x from the model's own value is dropped on its own,
- *      and a line-direction the model saw in a column that had data but found
- *      too few arrivals to fit (it barely ran there) is not filled from its
- *      busier neighbours.
- *   2. OBSERVED_GTFS_SCALE (pooled per-stop schedule values) and
- *      OBSERVED_GTFS_SCALE_DIR (directional ones): the schedule value
- *      (headways.ts) times the column's scale, for what is left, never above
- *      OBSERVED_GTFS_CAP_S for that column (observed headways saturate; see
- *      scale.ts) and never below the schedule value itself. Scales are measured
- *      for every column the model had data for, vouched or not, and only
- *      columns with no data (the weekday rush hours) are interpolated (see
- *      scaleMeasured). Caps are measured only on vouched columns.
- *
- * Profile values are clamped to the same [120, 3600] seconds as headways.ts.
- * Read by utils/observedHeadways.ts (planner and station headway endpoint).
- *
- * Unverified: this is consistent from day to day (see the backtest below) but
- * its absolute level is not checked against ground truth. Arrivals the method
- * misses would make every value read long.
- *
- * Model M2 factorised, days 20260929..20261011 (9 weekday, 4 weekend).
  * Leave-one-day-out: M2 0.191, pooled 0.177, shipped fallback 0.303, GTFS raw 0.823 (median |log err|, 70719 buckets)
  * Rolling next-day: M2 0.198, pooled 0.177, shipped fallback 0.314, GTFS raw 0.820 (median |log err|, 28517 buckets)
  */
 
-/** Headway at an average stop of a line-direction. Key: `${dayType}:${hour}:${line}@${dir}`. */
+/** Headway at an average stop, keyed `${dayType}:${hour}:${line}@${dir}`. */
 export const OBSERVED_PROFILE_S: Record<string, number> = {
   'WD:0:1@F': 1523,
   'WD:0:1@R': 1139,
@@ -1650,7 +1590,7 @@ export const OBSERVED_PROFILE_S: Record<string, number> = {
   'WE:23:14@R': 2802
 }
 
-/** Relative arrival rate of a stop within its line-direction (mean 1); absent means no observed value. Key: `${line}@${stationId}@${dir}`. */
+/** Relative arrival rate of a stop (mean 1), keyed `${line}@${stationId}@${dir}`. */
 export const OBSERVED_STOP_FACTOR: Record<string, number> = {
   '1@TJ-H00010P@F': 1.2,
   '1@TJ-H00010P@R': 1.11,
@@ -2535,7 +2475,7 @@ export const OBSERVED_STOP_FACTOR: Record<string, number> = {
   'L13E@TJ-H00257P@R': 1.15
 }
 
-/** Interpolated profile cells for hours with no measured one. Same keys as the profile; never overlaps it. */
+/** Interpolated cells for hours with no measured one. Never overlaps the profile. */
 export const OBSERVED_PROFILE_INTERP_S: Record<string, number> = {
   'WD:7:1@F': 180,
   'WD:7:1@R': 164,
@@ -3236,7 +3176,7 @@ export const OBSERVED_PROFILE_INTERP_S: Record<string, number> = {
   'WE:20:14@R': 832
 }
 
-/** Schedule-to-observed multiplier per `${dayType}:${hour}`: the fallback where the profile is absent. */
+/** Schedule-to-observed multiplier per `${dayType}:${hour}`, for when the profile is absent. */
 export const OBSERVED_GTFS_SCALE: Record<string, number> = {
   'WD:0': 10.629,
   'WD:1': 12.675,
@@ -3288,7 +3228,7 @@ export const OBSERVED_GTFS_SCALE: Record<string, number> = {
   'WE:23': 9.517
 }
 
-/** As OBSERVED_GTFS_SCALE, for the schedule's directional values (`line@stop@dir`), measured against those. */
+/** As OBSERVED_GTFS_SCALE, for directional values (`line@stop@dir`). */
 export const OBSERVED_GTFS_SCALE_DIR: Record<string, number> = {
   'WD:0': 8.045,
   'WD:1': 9.658,
@@ -3340,7 +3280,7 @@ export const OBSERVED_GTFS_SCALE_DIR: Record<string, number> = {
   'WE:23': 7.004
 }
 
-/** Ceiling for the scaled schedule value per `${dayType}:${hour}`: the 90th percentile of the measured line-level headways. */
+/** Ceiling for the scaled schedule value per `${dayType}:${hour}`. */
 export const OBSERVED_GTFS_CAP_S: Record<string, number> = {
   'WD:0': 2758,
   'WD:1': 2604,
@@ -3392,7 +3332,7 @@ export const OBSERVED_GTFS_CAP_S: Record<string, number> = {
   'WE:23': 3600
 }
 
-/** Diagnostic: CV of consecutive headways, pooled over a line-direction's stops. Same keys as the profile (where a CV exists). */
+/** Diagnostic: CV of consecutive headways, keyed like the profile. */
 export const OBSERVED_CV_PROFILE: Record<string, number> = {
   'WD:0:1@F': 0.43,
   'WD:0:1@R': 0.72,
@@ -4970,7 +4910,7 @@ export const OBSERVED_META = {
   days: { WD: 9, WE: 4 },
   scaleMeasured: ['WD:0', 'WD:1', 'WD:2', 'WD:3', 'WD:4', 'WD:5', 'WD:6', 'WD:8', 'WD:9', 'WD:10', 'WD:11', 'WD:12', 'WD:13', 'WD:14', 'WD:15', 'WD:16', 'WD:19', 'WD:20', 'WD:21', 'WD:22', 'WD:23', 'WE:0', 'WE:1', 'WE:2', 'WE:3', 'WE:4', 'WE:5', 'WE:6', 'WE:7', 'WE:8', 'WE:9', 'WE:10', 'WE:11', 'WE:12', 'WE:13', 'WE:14', 'WE:15', 'WE:16', 'WE:17', 'WE:18', 'WE:19', 'WE:20', 'WE:21', 'WE:22', 'WE:23'],
   interpolationRejected: [],
-  /** Healthy hours behind each `${dayType}:${hour}`, summed over the fitted days. */
+  // Healthy hours behind each `${dayType}:${hour}`.
   healthyHours: {
     'WD:0': 8,
     'WD:1': 7.9,

@@ -4,8 +4,7 @@ import { tripsToCsv, type ApiTrip } from 'operators/lrtj/fetchTimetable'
 
 const stop = (id: string, start: string | null, arrival: string | null) => ({ id, start_at: start, arrival_at: arrival })
 
-// Kelapa Gading -> Manggarai as the API returns it: Velodrome dwells a minute
-// (arrival 05:43, departure 05:44) and the end stations have one time each.
+/** A real trip: Velodrome dwells a minute, end stations have one time. */
 const southbound: ApiTrip = {
   time_at: '05:30',
   stop_detail: [

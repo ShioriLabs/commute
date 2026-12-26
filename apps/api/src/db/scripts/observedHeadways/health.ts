@@ -1,20 +1,8 @@
 import type { Gap } from './snapshots'
 
-/*
- * Which snapshots count as usable.
- *
- * The relay keeps sending snapshots while the positions inside them freeze, so a
- * snapshot is judged by how many vehicles actually updated since the previous
- * one.
- *
- *   share  fresh / inScope >= minShare, where inScope is the in-scope vehicles
- *          that updated within SCOPE_FRESH_MS. The default. The ratio is
- *          bimodal in real data (about 0 frozen, about 0.87 healthy), so the
- *          cut is not sensitive, and it scales with how many buses are running,
- *          which a fixed count does not.
- *   count  fresh >= min. The original gate (400). It undercounts healthy time
- *          2-4x at night and on weekends, when fewer buses run; kept so the
- *          analysis CLI can reproduce older numbers.
+/**
+ * Which snapshots to trust, by how many vehicles updated since the last one. `share` is the
+ * default; `count` only reproduces older numbers.
  */
 export type HealthGate
   = | { kind: 'count', min: number }
@@ -22,7 +10,7 @@ export type HealthGate
 
 export const DEFAULT_GATE: HealthGate = { kind: 'share', minShare: 0.5, minScope: 20 }
 
-/** A vehicle updated this recently counts towards a snapshot's in-scope population. */
+/** A vehicle updated this recently is in scope. */
 export const SCOPE_FRESH_MS = 600_000
 
 export function isHealthy(gate: HealthGate, fresh: number, scope: number): boolean {
@@ -32,7 +20,7 @@ export function isHealthy(gate: HealthGate, fresh: number, scope: number): boole
 
 export type Interval = [number, number]
 
-/** Merged, sorted [from, to] intervals with binary-search lookups. */
+/** Merged, sorted [from, to] intervals with binary search. */
 export function intervals(gaps: Gap[]) {
   const merged: Interval[] = []
   for (const g of [...gaps].sort((a, b) => a.from - b.from)) {
@@ -40,7 +28,7 @@ export function intervals(gaps: Gap[]) {
     if (last && g.from <= last[1]) last[1] = Math.max(last[1], g.to)
     else merged.push([g.from, g.to])
   }
-  /** Index of the last interval starting at or before t, or -1. */
+  /** Last interval starting at or before t, or -1. */
   const floor = (t: number) => {
     let lo = 0, hi = merged.length - 1, found = -1
     while (lo <= hi) {
@@ -72,10 +60,7 @@ const WIB_OFFSET_MS = 7 * HOUR_MS
 
 export const wibHour = (t: number) => (new Date(t).getUTCHours() + 7) % 24
 
-/**
- * Healthy seconds per WIB hour of day inside [t0, t1]: the span minus the
- * unhealthy intervals, split at hour boundaries.
- */
+/** Healthy seconds per WIB hour inside [t0, t1]. */
 export function healthySecondsByHour(t0: number, t1: number, unhealthy: readonly Interval[]): number[] {
   const out = new Array<number>(24).fill(0)
   if (!(t1 > t0)) return out

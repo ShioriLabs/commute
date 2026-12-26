@@ -1,57 +1,30 @@
-/*
- * build-network.ts — one-off generator for the hero's baked rail topology.
- *
- * Joins the api app's source-of-truth data into a single committed constant
- * (`src/network.ts`) that the homepage renders at runtime with ZERO queries.
- *
- * Sources (all read-only, under ../../api/src):
- *   - db/data/topology.ts          ordered stops per line (+ Bogor fork, Cikarang loop)
- *   - operators/{op}/lines.ts      per-line hex colorCode + name
- *   - db/scripts/stations_lat_lng.sql   station coords, keyed by `${op}-${code}`
- *   - db/scripts/hubs.sql          cross-operator interchange members
- * Plus a one-off live fetch of https://api.commute.shiorilabs.id/stations/{op}
- * to resolve display names.
- *
- * RUN (from apps/api, so the topology's bare imports resolve via api tsconfig):
- *   npm run generate:dataplatform-network
- *   # or: node_modules/.bin/tsx src/db/scripts/generateDataPlatformNetwork.ts
- *
- * Output apps/data-platform/src/network.ts is committed — re-run only when the
- * rail topology, colors, or coords change. Rail-only: TJ codes excluded by filter.
- *
- * NOTE: this generator lives under apps/api (not apps/data-platform) so tsx
- * resolves TOPOLOGY's transitive workspace imports (@commute/constants, etc.)
- * with the api tsconfig — a data-platform-located entry collapses the named
- * exports through CJS interop and TOPOLOGY comes back undefined.
+/**
+ * Bake the rail network into apps/data-platform/src/network.ts. Run `npm run
+ * generate:dataplatform-network` from apps/api when topology, colours or coordinates change. Keep
+ * it here: tsx needs the api tsconfig.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 
-// The line color/name table is inlined below to mirror
-// apps/api/src/operators/{op}/lines.ts without importing each (keeps this
-// generator's imports to the single topology source).
+// Inline this table; keep it in step with operators/{op}/lines.ts.
 import { TOPOLOGY, type LineTopology, type Stop } from '../data/topology'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const API_SRC = resolve(__dirname, '../..') // apps/api/src
 const OUT = resolve(__dirname, '../../../../data-platform/src/network.ts')
 
-// Fixed dot-lattice the hero snaps stations onto. Baked here (not in the
-// renderer) so the diagram is identical at every viewport width — re-snapping
-// per-resize made octilinear doglegs drift ("kinks" that moved with width).
+/** Snap onto a fixed lattice here, so the diagram is the same at every width. */
 const GRID_COLS = 120
-const GRID_INSET = 2 // keep stations >= this many cells from the lattice edge
+const GRID_INSET = 2 // cells to keep clear at the lattice edge
 
 const RAIL_OPERATORS = ['KCI', 'MRTJ', 'LRTJ', 'LRTJBDB'] as const
-// 'A' (Soekarno-Hatta airport) deliberately excluded from the hero: it's
-// skip-stop (sparse) and its near-black #262262 barely reads on the dark
-// ground. All its stops (MRI/SUDB/DU/RW/BPR) still appear via other lines.
+/** Leave out 'A': it is skip-stop and too dark for the background. */
 const RAIL_LINE_CODES = new Set(['C', 'B', 'R', 'T', 'TP', 'M', 'S', 'BK', 'CB'])
 const API_BASE = 'https://api.commute.shiorilabs.id'
 
-// operator:lineCode -> { name, color } — mirrors apps/api/src/operators/*/lines.ts
+/** `operator:lineCode` to name and colour. Mirror operators/{op}/lines.ts. */
 const LINE_META = new Map<string, { name: string, color: string }>([
   ['KCI:C', { name: 'Lin Cikarang', color: '#25B8EB' }],
   ['KCI:B', { name: 'Lin Bogor', color: '#EE3D43' }],
@@ -64,7 +37,7 @@ const LINE_META = new Map<string, { name: string, color: string }>([
   ['LRTJBDB:CB', { name: 'Lin Cibubur', color: '#21409A' }]
 ])
 
-/** Parse `stations_lat_lng.sql` -> Map<stationId, {lat,lng}>. */
+/** Parse `stations_lat_lng.sql`. */
 function parseCoords(): Map<string, { lat: number, lng: number }> {
   const sql = readFileSync(resolve(API_SRC, 'db/scripts/stations_lat_lng.sql'), 'utf8')
   const re = /latitude\s*=\s*(-?[\d.]+),\s*longitude\s*=\s*(-?[\d.]+)[^']*id\s*=\s*'([^']+)'/g
@@ -73,14 +46,7 @@ function parseCoords(): Map<string, { lat: number, lng: number }> {
   return out
 }
 
-/**
- * Parse the FDTJ schematic map's hand-authored station points into
- * Map<stationId, {sx,sy}> (the diagram-space center of each station). This is
- * the layout source for the hero: the arms are already collapsed and the core
- * expanded, so stations sit on an even schematic lattice rather than sprawling
- * geographically. Points are oriented dumbbells (ax,ay -> bx,by); the midpoint
- * is the station center.
- */
+/** Centre of each station on the FDTJ map: the midpoint of its dumbbell. Drives the layout. */
 function parseSchematicPoints(): Map<string, { sx: number, sy: number }> {
   const raw = readFileSync(resolve(API_SRC, '../../web/app/data/points.json'), 'utf8')
   const parsed = JSON.parse(raw) as { points: Array<{ id: string, ax: number, ay: number, bx: number, by: number }> }
@@ -89,7 +55,7 @@ function parseSchematicPoints(): Map<string, { sx: number, sy: number }> {
   return out
 }
 
-/** Parse `hubs.sql` hubStations rows -> Set<stationId> that belong to a hub. */
+/** Station ids that belong to a hub. */
 function parseHubMembers(): Set<string> {
   const sql = readFileSync(resolve(API_SRC, 'db/scripts/hubs.sql'), 'utf8')
   const re = /INSERT OR REPLACE INTO hubStations[^;]*?VALUES\s*\('[^']*',\s*'[^']*',\s*'([^']+)'/g
@@ -98,13 +64,10 @@ function parseHubMembers(): Set<string> {
   return out
 }
 
-/**
- * Normalize the operators' inconsistent name formats (KCI SHOUTS, MRTJ prefixes
- * "Stasiun ") into clean Title Case for roundel labels.
- */
+/** Turn the operators' name formats into Title Case. */
 function normalizeName(raw: string): string {
   let s = raw.trim().replace(/^Stasiun\s+/i, '')
-  // Title-case only if the source is all-caps (KCI); leave mixed-case as-is.
+  // Only when the source is all caps (KCI).
   if (s === s.toUpperCase()) {
     s = s
       .toLowerCase()
@@ -120,11 +83,7 @@ interface APIStation {
   coords: Map<string, { lat: number, lng: number }>
 }
 
-/**
- * One-off fetch of display names + coords from the live API, keyed by station
- * id. Coords here are the fallback for stations not yet in stations_lat_lng.sql
- * (e.g. newly-opened JTK/JIS), so the generator self-heals as the DB grows.
- */
+/** Fetch names and coordinates from the live API; the coordinates are a fallback. */
 async function fetchStations(): Promise<APIStation> {
   const names = new Map<string, string>()
   const coords = new Map<string, { lat: number, lng: number }>()
@@ -149,16 +108,12 @@ interface NetNode {
   name: string
   lng: number
   lat: number
-  sx: number // FDTJ schematic-space x (layout driver)
-  sy: number // FDTJ schematic-space y
-  col: number // baked lattice column (fixed grid; renderer just scales)
-  row: number // baked lattice row
+  sx: number // FDTJ x, drives the layout
+  sy: number // FDTJ y
+  col: number // lattice column
+  row: number // lattice row
   interchange: boolean
-  /**
-   * A bend point, not a station: it steers the octilinear route through a cell
-   * the printed diagram passes through, and the renderer draws no roundel for it.
-   * See ROUTE_WAYPOINTS.
-   */
+  /** A bend point, not a station. See ROUTE_WAYPOINTS. */
   waypoint?: boolean
 }
 interface NetLine {
@@ -175,15 +130,14 @@ async function main() {
   const hubMembers = parseHubMembers()
   const { names, coords: apiCoords } = await fetchStations()
 
-  // Fall back to live-API coords for any station missing from the checked-in
-  // SQL (SQL wins where present, to stay in sync with the seeded DB).
+  // Use live coordinates only where the SQL has none.
   for (const [id, c] of apiCoords) if (!coords.has(id)) coords.set(id, c)
 
   const railTopo: LineTopology[] = TOPOLOGY.filter(
     t => RAIL_LINE_CODES.has(t.lineCode) && (RAIL_OPERATORS as readonly string[]).includes(t.operator)
   )
 
-  // First pass: how many distinct lines touch each station id (>1 => interchange).
+  // Count the lines at each station; more than one is an interchange.
   const lineTouch = new Map<string, Set<string>>()
   const touch = (op: string, code: string, station: string) => {
     const id = `${op}-${station}`
@@ -203,12 +157,11 @@ async function main() {
     if (nodes.has(id)) return true
     const s = schematic.get(id)
     if (!s) {
-      // Schematic coord is the layout driver now; a node without one can't be
-      // placed on the hero diagram, so drop it (splits the polyline at the gap).
+      // Drop stations without a schematic position, splitting the line there.
       missing.push(id)
       return false
     }
-    const c = coords.get(id) // geographic, kept for reference; may be absent
+    const c = coords.get(id) // for reference; may be absent
     const crossOperatorHub = hubMembers.has(id)
     const multiLine = (lineTouch.get(id)?.size ?? 0) > 1
     nodes.set(id, {
@@ -225,8 +178,7 @@ async function main() {
     return true
   }
 
-  // Build ordered segments (dropping nodes with no coords, splitting the
-  // polyline at the gap so we never draw a line to a phantom point).
+  /** Build ordered segments, splitting where a station was dropped. */
   const buildSegments = (op: string, stops: Stop[]): string[][] => {
     const segs: string[][] = []
     let cur: string[] = []
@@ -247,8 +199,7 @@ async function main() {
     const meta = LINE_META.get(`${t.operator}:${t.lineCode}`)
     if (!meta) throw new Error(`No line meta for ${t.operator}:${t.lineCode}`)
     const segments = buildSegments(t.operator, t.path)
-    // Branches: prepend the junction id so the branch polyline visibly connects
-    // to the trunk (Bogor's Nambo fork, Cikarang's loop tail).
+    // Start a branch at its junction, so it joins the trunk.
     for (const b of t.branches ?? []) {
       const junctionId = `${t.operator}-${b.fromStation}`
       const branchSegs = buildSegments(t.operator, b.path)
@@ -256,7 +207,7 @@ async function main() {
         if (nodes.has(junctionId) && seg[0] !== junctionId) seg.unshift(junctionId)
         segments.push(seg)
       }
-      // Loop closure (Cikarang): draw the tail back to closeTo.
+      // Close the Cikarang loop.
       if (b.closeTo && b.path.length) {
         const lastId = `${t.operator}-${b.path[b.path.length - 1]!.station}`
         const closeId = `${t.operator}-${b.closeTo}`
@@ -284,9 +235,7 @@ async function main() {
     maxY: Math.max(...sys)
   }
 
-  // ── Bake the fixed dot-lattice ───────────────────────────────────────────
-  // Snap every station to an integer (col,row) ONCE, so the diagram is stable
-  // across viewport widths (the renderer only scales col/row -> pixels).
+  // Snap every station to a lattice cell once
   const schemW = schematicBounds.maxX - schematicBounds.minX
   const schemH = schematicBounds.maxY - schematicBounds.minY
   const gridCols = GRID_COLS
@@ -310,7 +259,7 @@ async function main() {
     }
     return { col: c0, row: r0 }
   }
-  // Snap interchanges first so hubs claim their intended cell before feeders.
+  /** Snap interchanges first, so hubs get their cell. */
   const snapOrder = [...nodeList].sort((a, b) => Number(b.interchange) - Number(a.interchange))
   for (const node of snapOrder) {
     const rawC = Math.round(loC + ((node.sx - schematicBounds.minX) / schemW) * (hiC - loC))
@@ -323,22 +272,11 @@ async function main() {
     node.row = cell.row
   }
 
-  // ── Collinearity tie-break ───────────────────────────────────────────────
-  // Rounding each station independently can split a run the FDTJ map draws dead
-  // straight: MRTJ-STB / DKA / BHI span only 0.57 cells in x (ideal cols 49.96,
-  // 50.48, 50.53) but round to 50, 50, 51 — so a vertical corridor renders with
-  // a 45° jog on Dukuh Atas, which the tarif beat frames. KCI-CKR -> KCI-TLM
-  // does the same in y.
-  //
-  // Works on RUNS, not pairs. Adjacent stations whose true separation on one
-  // axis is under half a cell form a chain by transitivity, and fixing such a
-  // chain pairwise just walks the kink down it (aligning DKA to BHI opens a new
-  // jog at STB -> DKA). So: collect each maximal connected run of near-collinear
-  // neighbours, then move the whole run onto one shared value — the candidate
-  // that costs the least total rounding error and whose cells are all free.
+  // Collinearity tie-break: move each run of nearly collinear stations onto one value together.
+  // Fixing pairs only moves the kink along.
   const cellPerSx = (hiC - loC) / schemW
   const cellPerSy = (hiR - loR) / schemH
-  const COLLINEAR_TOL = 0.55 // cells; a true delta under this rounded apart
+  const COLLINEAR_TOL = 0.55 // cells
   const idealCol = (n: NetNode) => loC + ((n.sx - schematicBounds.minX) / schemW) * (hiC - loC)
   const idealRow = (n: NetNode) => loR + ((n.sy - schematicBounds.minY) / schemH) * (hiR - loR)
   const aligned: string[] = []
@@ -348,7 +286,7 @@ async function main() {
     const perCell = axis === 'col' ? cellPerSx : cellPerSy
     const coord = axis === 'col' ? (n: NetNode) => n.sx : (n: NetNode) => n.sy
 
-    // Union-find over stations linked by a near-collinear adjacency.
+    // Union-find over nearly collinear neighbours.
     const parent = new Map<string, string>()
     const find = (x: string): string => {
       let r = x
@@ -379,13 +317,12 @@ async function main() {
       if (run.length < 2) continue
       const values = new Set(run.map(n => n[axis]))
       if (values.size === 1) continue // already collinear
-      // Try every value the run currently occupies, plus the rounded mean of the
-      // run's ideal positions; keep the cheapest that every member can reach.
+      /** Try each value in the run plus the mean, and keep the cheapest that every member can reach. */
       const meanIdeal = Math.round(run.reduce((s, n) => s + idealOf(n), 0) / run.length)
       let best: { value: number, cost: number } | null = null
       for (const value of new Set([...values, meanIdeal])) {
         if (axis === 'col' ? value < loC || value > hiC : value < loR || value > hiR) continue
-        // Cells the run would vacate are fair game for its own members.
+        /** Let members use cells the run vacates. */
         const freed = new Set(run.map(n => `${n.col},${n.row}`))
         let cost = 0
         let ok = true
@@ -412,19 +349,10 @@ async function main() {
     }
   }
 
-  // ── Hand-authored layout corrections ─────────────────────────────────────
-  // A short list of places where the automatic passes above land defensibly but
-  // still disagree with the printed FDTJ diagram. Keyed by station, applied
-  // before spacing so the spacing pass can react to them. Each entry cites what
-  // the map shows — check tile-1-1/tile-1-2 in web/public/maps/fdtj before
-  // adding to this list.
+  // Hand-made layout fixes, applied before spacing. Check the FDTJ tiles before adding one.
   const LAYOUT_FIXES: Array<{ id: string, col?: number, row?: number, why: string }> = [
     {
-      // FDTJ draws Angke, Duri and Tanah Abang on ONE vertical cyan trunk. Angke's
-      // sx (2959) is 0.6 cells right of the other two (2918/2917), so it rounds to
-      // col 41 while they take col 40 — a one-cell jog in a line the map shows dead
-      // straight. The collinearity pass can't catch it: AK->DU is 6 rows apart, so
-      // the pair is nowhere near the sub-cell tolerance that pass keys on.
+      // Angke, Duri and Tanah Abang share one vertical trunk on the map.
       id: 'KCI-AK',
       col: 40,
       why: 'FDTJ: Angke/Duri/Tanah Abang share one vertical trunk'
@@ -446,35 +374,21 @@ async function main() {
     layoutFixed.push(`${fix.id} -> ${dest} (${fix.why})`)
   }
 
-  // ── Minimum station spacing ──────────────────────────────────────────────
-  // Neighbours one cell apart leave no dark dot between their roundels, so they
-  // read as one blob (MRTJ-DKA/BHI and LRTJBDB-RAS/KUA were the obvious ones).
-  // Spread them until at least one unlit lattice cell always separates two
-  // stations.
-  //
-  // Works on a whole CORRIDOR, not a pair at a time. Nudging each station away
-  // from its predecessor independently makes them leapfrog: on the Cikarang
-  // trunk it produced ...TLM(115) CIT(112) TB(114)..., i.e. stations drawn out
-  // of sequence, which is far worse than two of them touching. So instead:
-  // take each maximal run of stations that share a row (or column), sort it
-  // along that corridor, and re-lay the members out in order with a minimum
-  // stride — preserving sequence by construction.
+  // Minimum spacing: keep an unlit cell between stations. Re-lay a whole corridor in order; nudging
+  // pairs makes them leapfrog.
   const MIN_SPACING = 2
   const spaced: string[] = []
-  // Both passes below can open one gap while closing another (moving KCI-JMU off
-  // KCI-PDJ walked it into KCI-SDM), so run them to a fixed point. Converges in
-  // 2-3 rounds; the cap only guards against a cluster with nowhere to go.
+  // Repeat until stable; one pass can close the gap another opened.
   for (let round = 0; round < 8; round++) {
     const before = spaced.length
     for (const axis of ['col', 'row'] as const) {
-    // The axis the corridor runs ALONG; the other one it's constant on.
+    // The axis the corridor runs along.
       const along = axis
       const across: 'col' | 'row' = axis === 'col' ? 'row' : 'col'
       const lo = along === 'col' ? loC : loR
       const hi = along === 'col' ? hiC : hiR
 
-      // Group stations by (line, segment, shared across-value) so a corridor is a
-      // contiguous stretch of one line, not every station that happens to share a row.
+      // Group by line and segment, so a corridor is one stretch of one line.
       for (const line of lines) {
         for (const seg of line.segments) {
           let run: NetNode[] = []
@@ -501,43 +415,31 @@ async function main() {
       }
 
       function relayout(run: NetNode[], seg: string[]): void {
-      // Already comfortably spread? leave it alone.
+      /** Leave comfortable runs alone. */
         const sorted = [...run].sort((x, y) => x[along] - y[along])
         let tight = false
         for (let i = 1; i < sorted.length; i++) {
           if (sorted[i]![along] - sorted[i - 1]![along] < MIN_SPACING) tight = true
         }
         if (!tight) return
-        // The stations immediately before and after this run in the segment. A run
-        // spread outward must not overshoot them, or the line doubles back: the
-        // Rangkasbitung row-56 tail, re-laid out from its west end, walked KCI-RU
-        // east past KCI-SDM (row 55, col 26) and the polyline went west, east,
-        // then west again. Occupancy alone does not catch this — SDM is on a
-        // different row, so no cell ever collides.
+        // Stations on either side of the run. Never overshoot them, or the line doubles back.
         const first = run[0]!
         const last = run[run.length - 1]!
         const iFirst = seg.indexOf(first.id)
         const iLast = seg.indexOf(last.id)
         const before = iFirst > 0 ? nodes.get(seg[iFirst - 1]!) : undefined
         const after = iLast >= 0 && iLast < seg.length - 1 ? nodes.get(seg[iLast + 1]!) : undefined
-        // A run needs (len-1)*MIN_SPACING cells of span. Long runs against the
-        // lattice edge (the Rangkasbitung tail reaches col 3) cannot get that by
-        // pushing away from their head, so try anchoring each end and keep the
-        // first layout that fits. Anchoring the head is preferred — it leaves
-        // upstream geometry alone — but a run that only fits from the tail is
-        // still better than one drawn out of sequence.
+        // Anchor the head if it fits, else the tail.
         const ascending = run[run.length - 1]![along] >= run[0]![along]
         const ordered = ascending ? sorted : [...sorted].reverse()
         const outside = new Set(
           nodeList.filter(n => !run.includes(n)).map(n => `${n.col},${n.row}`)
         )
         const attempt = (fromHead: boolean): Array<{ node: NetNode, value: number }> | null => {
-        // Walking from the tail is the same problem mirrored: reverse the list
-        // and the stride direction.
+        // From the tail, reverse both the list and the stride.
           const walk = fromHead ? ordered : [...ordered].reverse()
           const dir = (ascending ? 1 : -1) * (fromHead ? 1 : -1)
-          // Whichever end this walk grows toward is the one that can overshoot the
-          // adjacent station, so bound the cursor by that neighbour.
+          // Bound the cursor by the neighbour this walk grows toward.
           const limitNode = fromHead ? after : before
           const limit = limitNode && !limitNode.waypoint ? limitNode[along] : null
           const out: Array<{ node: NetNode, value: number }> = []
@@ -546,10 +448,10 @@ async function main() {
           for (let i = 1; i < walk.length; i++) {
             const n = walk[i]!
             const want = cursor + dir * MIN_SPACING
-            // Only push outward; never pull a station back toward its neighbour.
+            // Only push outward.
             const next = dir > 0 ? Math.max(n[along], want) : Math.min(n[along], want)
             if (next < lo || next > hi) return null
-            // Crossing the neighbour that feeds this run reverses the line.
+            // Crossing the neighbour reverses the line.
             if (limit !== null && (dir > 0 ? next >= limit : next <= limit)) return null
             const dest = along === 'col'
               ? `${next},${n.row}`
@@ -572,16 +474,11 @@ async function main() {
         spaced.push(moved.join(', '))
       }
     }
-    // The relayout above vacates cells lazily; rebuild occupancy from the nodes so
-    // later checks see the truth.
+    // Rebuild occupancy after moving cells.
     taken.clear()
     for (const n of nodeList) taken.add(`${n.col},${n.row}`)
 
-    // Diagonal touchers: a pair one cell apart on BOTH axes belongs to no
-    // shared-axis corridor, so the run-based pass above never sees it
-    // (KCI-PDJ/KCI-JMU on the Rangkasbitung descent). Step the downstream station
-    // one further out along the pair's own diagonal, which keeps the bearing the
-    // line already has.
+    // Pairs touching diagonally: step the downstream station out along the same diagonal.
     for (const line of lines) {
       for (const seg of line.segments) {
         for (let i = 0; i < seg.length - 1; i++) {
@@ -591,10 +488,7 @@ async function main() {
           if (Math.abs(a.col - b.col) !== 1 || Math.abs(a.row - b.row) !== 1) continue
           const dc = Math.sign(b.col - a.col)
           const dr = Math.sign(b.row - a.row)
-          // Moving a station that sits on a straight run with its OTHER neighbour
-          // would bend that run to unhug this pair — trading a touch for a kink,
-          // which is the worse defect. On the Rangkasbitung tail this pulled
-          // KCI-RU off row 56 into a zigzag. Prefer the end that is free to move.
+          /** Prefer the station that isn't on a straight run, or it bends. */
           const onCorridor = (n: NetNode, other: NetNode): boolean => {
             const k = seg.indexOf(n.id)
             for (const j of [k - 1, k + 1]) {
@@ -623,21 +517,9 @@ async function main() {
     if (spaced.length === before) break
   }
 
-  // ── Route waypoints ──────────────────────────────────────────────────────
-  // Two stations can be adjacent on a line yet far apart on the diagram, and
-  // there the straight octilinear run between them is simply the wrong shape.
-  // The Cikarang loop tail is the case: Kampung Bandan (C07) -> Angke (C08) is
-  // one hop but spans 27 columns, and routed straight it dives to row 11 and
-  // cuts through the Jakarta Kota / Jayakarta / Mangga Besar block. FDTJ draws
-  // that stretch arcing NORTH of Jakarta Kota (see tile-1-1 / tile-1-2 in
-  // web/public/maps/fdtj — the cyan C line curves over the top).
-  //
-  // A waypoint is a bend point inserted into the segment: it steers the route
-  // but draws no roundel (NetNode.waypoint). Applied after spacing so the
-  // spacing passes never see, or shuffle, these synthetic cells.
+  // Bend points for hops the map doesn't draw straight. Add after spacing, so they stay put.
   const ROUTE_WAYPOINTS: Record<string, Array<{ col: number, row: number }>> = {
-    // Row 4 is clear right across cols 40..67, so the tail runs above Jakarta
-    // Kota (row 6) and rejoins Angke's column before descending to it.
+    // Run above Jakarta Kota, then descend to Angke.
     'KCI-KPB>KCI-AK': [{ col: 64, row: 4 }, { col: 43, row: 4 }]
   }
   const wayptAdded: string[] = []
@@ -646,7 +528,7 @@ async function main() {
     let hits = 0
     for (const line of lines) {
       for (const seg of line.segments) {
-        // Either direction: the loop tail can be emitted reversed.
+        // The segment may be reversed.
         let i = seg.indexOf(fromId)
         let ordered = cells
         if (i < 0 || seg[i + 1] !== toId) {
@@ -688,10 +570,10 @@ async function main() {
 
   const grid = { cols: gridCols, rows: gridRows }
 
-  const header = `// GENERATED by src/db/scripts/generateDataPlatformNetwork.ts — do not edit by hand.
-// Baked Jabodetabek rail topology (KRL/MRT/LRT) for the hero network canvas.
-// Layout is FDTJ schematic space (sx/sy); lng/lat kept for reference only.
-// Re-generate: cd apps/api && npm run generate:dataplatform-network
+  const header = `/**
+ * GENERATED, re-run \`pnpm --filter api generate:dataplatform-network\`. Rail topology in schematic
+ * space (sx/sy).
+ */
 `
   const body = `${header}
 export interface NetNode {
@@ -704,7 +586,7 @@ export interface NetNode {
   col: number
   row: number
   interchange: boolean
-  /** Bend point that steers a route but draws no station roundel. */
+  /** A bend, not a station. */
   waypoint?: boolean
 }
 

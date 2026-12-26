@@ -1,27 +1,12 @@
 import * as fs from 'node:fs'
 import { parseCSV } from './gtfs'
 
-/*
- * The 2026-11 TransJakarta feed ships NO `shape_dist_traveled` (stop_times and
- * shapes both blank), which the importers read for edge metres and topology
- * `cumM`. This fills the stop_times column by snapping each trip's stops onto
- * its own shape and measuring metres along it, so the generators run unchanged.
- *
- *   pnpm --filter api fill:tj-shape-dist
- *
- * Run it right after unpacking a feed that lacks the column, BEFORE
- * generate:tj / generate:tj-topology. The raw file is kept as
- * stop_times.raw.txt and the run is idempotent (always re-reads the raw file).
- *
- * Snapping is a Viterbi pass: each stop may land on any shape segment close to
- * it, along-shape position must never go backwards, and the cheapest total
- * perpendicular offset wins. That keeps out-and-back and loop routes (where a
- * stop is near the shape twice) on the correct pass.
- */
+// Fill the missing `shape_dist_traveled` by snapping stops onto each trip's shape. Run `pnpm
+// --filter api fill:tj-shape-dist` after unpacking a feed, before generate:tj. Safe to re-run.
 
 const FEED_DIR = `${__dirname}/file_gtfs`
 const R = 6371008.8
-const MAX_SNAP_M = 120 // beyond this a stop is off its shape: reported, distance still best-effort
+const MAX_SNAP_M = 120 // beyond this, report the stop as off its shape
 const WINDOW_M = 100 // candidates within nearest + WINDOW_M
 
 const load = (f: string) => parseCSV(fs.readFileSync(`${FEED_DIR}/${f}`, 'utf8'))
@@ -68,7 +53,7 @@ function candidates(sh: Shape, sx: number, sy: number): Cand[] {
   }
   const best = Math.min(...all.map(c => c.off))
   const keep = all.filter(c => c.off <= best + WINDOW_M)
-  // collapse neighbouring segments of one pass to the closest of the run
+  // Collapse neighbouring segments of one pass to the closest.
   keep.sort((a, b) => a.along - b.along)
   const out: Cand[] = []
   for (const c of keep) {
@@ -103,8 +88,7 @@ function snapTrip(
         if (c.along + 25 < p.along) return // never backwards (25 m GPS slack)
         const hop = Math.hypot(pts[i]!.x - pts[i - 1]!.x, pts[i]!.y - pts[i - 1]!.y)
         const detour = Math.max(0, (c.along - p.along) - hop * 3) * 0.02
-        // The same stop pair on other trips usually agrees; a hop far longer than
-        // that is a wrong-pass snap (shape runs near the stop twice), not a detour.
+        // A hop far longer than on other trips is a wrong-pass snap.
         const pr = prior?.(i)
         const gap = c.along - p.along
         const consensus = pr === undefined ? 0 : Math.max(0, gap - (pr * 1.3 + 60)) * 0.5
@@ -118,7 +102,7 @@ function snapTrip(
       back[i]![j] = bestK
     })
   })
-  // fall back to nearest-forward if monotonic path was impossible
+  // Fall back to the nearest one forward.
   const last = cost.length - 1
   let j = cost[last]!.indexOf(Math.min(...cost[last]!))
   if (!Number.isFinite(cost[last]![j]!)) return pts.map((_, i) => ({ along: NaN, off: cands[i]![0]?.off ?? NaN }))

@@ -3,15 +3,12 @@ import type { EdgeInput, TransferInput } from '@commute/tsundere'
 import { routerFromInputs } from 'routes/fares'
 import type { PlaceIndex } from 'utils/places'
 
-/*
- * The committed copy of prod's graph rows (from `generate:route-snapshot`), as
- * the router and places the app would load. For tests: CI has no D1.
- */
+/** The committed copy of prod's graph, for tests without D1. */
 interface NetworkSnapshot {
   generatedAt: string
   edges: EdgeInput[]
   transfers: TransferInput[]
-  /** Groups of stations that are one place to a rider (utils/places.ts). */
+  /** Groups of stations that are one place. See utils/places.ts. */
   places: string[][]
 }
 

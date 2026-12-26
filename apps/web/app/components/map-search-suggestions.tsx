@@ -13,15 +13,13 @@ import { rankSearchables } from '~/components/search-sheet/rank-searchables'
 import { sortMixedLinesForDisplay } from '~/utils/lines'
 
 const TILE_ROUNDELS = 3
-// Two rows of three; the rest are a link away.
+/** Two rows of three. */
 const TILES_SHOWN = 6
 const RECENTS_SHOWN = 5
 
-/*
- * The desktop map search bar's empty state: Temukan's, trimmed to what the map
- * can open in place. Saved stations as tinted tiles, then the latest stations
- * searched. Saved routes and hubs stay in Temukan. With neither to show, the
- * caller's own list (`fallback`) stands in.
+/**
+ * The empty search bar: saved and recent stations, else `fallback`. No routes or hubs, which can't
+ * open here.
  */
 export default function MapSearchSuggestions({ onSelect, fallback }: { onSelect: (stationId: string) => void, fallback: ReactNode }) {
   const { searchables } = useSearchables()
@@ -34,7 +32,7 @@ export default function MapSearchSuggestions({ onSelect, fallback }: { onSelect:
     return index
   }, [searchables])
 
-  // Read once per open; the bar remounts this each time it is focused.
+  /** Remounted on every focus. */
   const saved = useMemo(() => readSavedStations().map(id => byId.get(id)).filter(s => s !== undefined), [byId])
   const recents = useMemo(() => readRecents()
     .filter(entry => entry.type === 'STATION')
@@ -50,7 +48,7 @@ export default function MapSearchSuggestions({ onSelect, fallback }: { onSelect:
       {saved.length > 0 && (
         <section className="flex flex-col gap-2">
           <h3 className="px-4 text-xs font-bold text-slate-600">Disimpan</h3>
-          {/* A grid, not Temukan's sideways row: a mouse wheel cannot scroll one. */}
+          {/* A grid, since a wheel can't scroll sideways. */}
           <ul className="px-4 grid grid-cols-3 gap-2">
             {saved.slice(0, TILES_SHOWN).map((station) => {
               const lines = sortMixedLinesForDisplay(station.lines)
@@ -62,7 +60,7 @@ export default function MapSearchSuggestions({ onSelect, fallback }: { onSelect:
                     className="w-full h-20 rounded-xl p-2.5 flex flex-col justify-between text-left cursor-pointer transition-transform duration-150 ease-out active:scale-[0.97]"
                     style={{ backgroundColor: lines[0] ? getTintFromColor(lines[0].colorCode, 0.15) : 'var(--color-stone-100)' }}
                   >
-                    {/* A long sponsor on its own small line, like everywhere else; the name gets one line then. */}
+                    {/* A long sponsor gets its own line. */}
                     {(() => {
                       const { name, sponsor } = splitSponsor(station.title)
                       return (
@@ -93,7 +91,7 @@ export default function MapSearchSuggestions({ onSelect, fallback }: { onSelect:
       {recents.length > 0 && (
         <section className="flex flex-col gap-2">
           <h3 className="px-4 text-xs font-bold text-slate-600">Terakhir Dicari</h3>
-          {/* Temukan's own rows and box, with only the pick wired (no pin, no OTW). */}
+          {/* Temukan's rows, picking only. */}
           <ul className={clsx('mx-4', SEARCH_BOX)}>
             {recents.map((station, index) => (
               <SearchableItem
@@ -110,13 +108,10 @@ export default function MapSearchSuggestions({ onSelect, fallback }: { onSelect:
   )
 }
 
-// Enough to cover any real query; the box scrolls past it.
+/** More than any real query needs. */
 const RESULTS_SHOWN = 30
 
-/*
- * The bar's results while typing: Temukan's ranking and rows, stations only
- * (hubs and lines are opened from Temukan), pick wired and nothing else.
- */
+/** Results while typing, stations only. */
 export function MapSearchResults({ query, onSelect }: { query: string, onSelect: (stationId: string) => void }) {
   const { searchables } = useSearchables()
   const deferredQuery = useDeferredValue(query)
@@ -130,7 +125,7 @@ export function MapSearchResults({ query, onSelect }: { query: string, onSelect:
   }
   return (
     <div className="max-h-[60vh] overflow-y-auto overscroll-contain py-3">
-      {/* No row entrance: the list changes per keystroke, and Temukan's stagger replayed on every letter. */}
+      {/* No entrance; it would replay on every letter. */}
       <ul className={clsx('mx-4 no-row-entrance', SEARCH_BOX)}>
         {results.map((station, index) => (
           <SearchableItem

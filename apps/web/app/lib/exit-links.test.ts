@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { canonicalUrlFor, isLiteSurface, resolveExitFor } from './exit-links'
 
-// `resolveExitFor` takes the flag rather than reading IS_LITE, so both builds
-// are covered here without stubbing import.meta.env. The one thing these tests
-// cannot check is that the call sites pass the right flag — that is what
-// `resolveExit`'s one-line body is for.
+// Takes the flag, so both builds are tested.
 
 describe('isLiteSurface', () => {
   it.each([
@@ -24,8 +21,7 @@ describe('isLiteSurface', () => {
   })
 
   it('does not treat a route that merely starts with a surface name as hosted', () => {
-    // '/mapping' is not '/map'. Prefix matching has to respect the segment
-    // boundary or an unrelated future route silently stops funnelling out.
+    // '/mapping' is not '/map'.
     expect(isLiteSurface('/mapping')).toBe(false)
     expect(isLiteSurface('/fares-legacy')).toBe(false)
   })

@@ -13,15 +13,10 @@ import { timetableDestinations } from '~/lib/timetable-directions'
 import { useClock } from '~/hooks/clock'
 import { usePageClose } from '~/hooks/page-close'
 
-// A route-param title rather than a "loading" placeholder: the SPA shell's
-// crawler-rewritten title is replaced on hydration, and the real name only
-// arrives after an API fetch, so a placeholder here is what Google indexes
-// whenever its render snapshot wins that race.
-// The description needs the station name, which arrives after the API fetch,
-// so the page renders its own <meta> (React 19 hoists it into <head>) instead
-// of meta() returning one. The crawler middleware's description is replaced
-// on hydration, so without this Google indexed the generic site description
-// and quoted the header's line badges ("ALin Soekarno-Hatta…") as the snippet.
+/**
+ * Never title it "loading"; Google may index it. The page renders its own description once loaded,
+ * or Google quotes the header.
+ */
 export function meta({ params, location }: Route.MetaArgs) {
   return [
     { title: servedTitleOr(location.pathname, timetablePageTitle(params.operator, null, params.code)) }
@@ -72,8 +67,7 @@ export default function TimetablePage({ params }: Route.ComponentProps) {
       >
         <p className="text-sm font-semibold text-slate-600">Jadwal Lengkap</p>
       </PageHeader>
-      {/* The live board is noise as a search snippet ("22.0522.2222.52"), so
-          Google is pointed at the meta description instead. */}
+      {/* Keep live times out of Google's snippet. */}
       <div data-nosnippet>
         <TimetableContent operator={params.operator} code={params.code} />
       </div>

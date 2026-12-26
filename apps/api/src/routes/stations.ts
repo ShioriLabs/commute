@@ -37,21 +37,12 @@ import { memoize } from 'utils/memo'
 import { lineCodeOf, lineKey } from 'utils/ids'
 import { DENSITY_LEVELS } from 'db/data/density'
 
-/*
- * Which day a request is about: `?day=` when given, otherwise today in Jakarta.
- *
- * Resolved server-side on purpose. The caller's clock may be in any timezone,
- * and a departure board is a fact about Jakarta rather than about the reader.
- */
+/** The requested day, else today in Jakarta. Never the caller's clock. */
 function requestedDay(raw: string | undefined, operator: Operator): ServiceDayName {
   return parseDay(raw) ?? serviceDay(new Date(), operator)
 }
 
-/*
- * Whole hours of the Jakarta clock. `?hour=` for an explicit one, otherwise the
- * hour it is now, the same default as `day`. Anything that is not an integer
- * 0-23 falls back to now rather than erroring, like every other query param here.
- */
+/** The requested hour, else now in Jakarta. */
 function requestedHour(raw: string | undefined): number {
   const parsed = raw === undefined || raw === '' ? Number.NaN : Number(raw)
   if (Number.isInteger(parsed) && parsed >= 0 && parsed <= 23) return parsed
@@ -64,11 +55,7 @@ const hourParam = queryParam(
   '8'
 )
 
-/**
- * A headway row as it sits in KV: the schedule number plus what is needed to
- * resolve it for an hour at request time. Hour is deliberately NOT in the key,
- * so this stays one entry per (station, day) however many hours are asked for.
- */
+/** A cached headway row. The hour is resolved per request, so it isn't in the key. */
 interface CachedHeadwayRow {
   row: HeadwayRow
   kind: RowKind
@@ -84,9 +71,7 @@ const dayParam = queryParam(
 
 const app = new Hono<{ Bindings: Bindings }>()
 
-// Direction derivation inputs are stable per isolate (fares.ts cachedGraph
-// pattern): membership counts are pure TOPOLOGY, the name index needs one D1
-// query per operator per isolate.
+/** Cached per isolate. */
 const membershipCountCache = new Map<Operator, Map<string, number>>()
 const nameIndexCache = new Map<Operator, StationNameIndex>()
 
@@ -103,13 +88,7 @@ async function getNameIndex(operator: Operator, stationRepository: StationReposi
   return index
 }
 
-/*
- * The flat departures list, optionally narrowed to one line. `/timetable` and
- * `/timetable/:line` are the same query; they differ in the key segment, in
- * which existence check runs, and in whether the station's `timetableSynced`
- * flag is consulted (a line-scoped request answers from its own station-line
- * row instead).
- */
+/** Departures as a flat list, optionally for one line. */
 async function flatTimetable(c: Context<{ Bindings: Bindings }>, lineCode?: string): Promise<Response> {
   const operatorCode = c.req.param('operator') as string
   const stationCode = c.req.param('stationCode') as string
@@ -128,12 +107,7 @@ async function flatTimetable(c: Context<{ Bindings: Bindings }>, lineCode?: stri
   const stationRepository = new StationRepository(c.env.DB)
   const stationID = `${operator.code}-${stationCode}`
 
-  /*
-   * The window and the day are both part of the key. Caching a filtered body
-   * under the plain key would serve a morning-only timetable to the next
-   * caller who asked for the whole day, and a weekday board to a caller
-   * asking about Saturday.
-   */
+  // Key on window and day, or a filtered board gets served as a full one.
   const kvKey = `timetable:${stationID}:${day}:${lineCode === undefined ? '' : `${lineCode}:`}${windowCacheKey(window)}:${c.env.API_VERSION}`
 
   return readThrough(
@@ -299,15 +273,14 @@ app.get(
     const kvKey = `timetable:${operator.code}-${stationCode}:${day}:grouped:${compactMode ? 'compact' : 'full'}:${windowCacheKey(window)}:${c.env.API_VERSION}`
 
     return readThrough(c, kvKey, async () => {
-      // optimistic check, fails slower but faster happy path
+      // Try the happy path first.
       const stationID = `${operator.code}-${stationCode}`
       const [
         checkStationResult,
         schedules
       ] = await Promise.allSettled([
         stationRepository.checkIfExists(stationID),
-        // Compact mode only needs the grouping/compact columns; full mode embeds
-        // whole Schedule rows in the response, so keep selectAll there.
+        // Compact mode needs fewer columns.
         compactMode
           ? stationRepository.getGroupingTimetableFromStationId(stationID, DAY_MASK[day])
           : stationRepository.getTimetableFromStationId(stationID, DAY_MASK[day])
@@ -328,8 +301,7 @@ app.get(
         )
       }
 
-      // Direction derivation is KCI-only (per-line topology walks). Other
-      // operators keep one group per boundFor — same shape, unchanged rendering.
+      // Directions are KCI-only; others group by boundFor.
       const isKCI = operator.code === OPERATORS.KCI.code
       const nameIndex = isKCI ? await getNameIndex(operator.code, stationRepository) : null
       const membershipCount = isKCI ? getMembershipCount(operator.code) : new Map<string, number>()
@@ -378,24 +350,10 @@ app.get(
         }
       }
 
-      /*
-       * One array typed as the union of both shapes. Declaring it via a ternary
-       * gave `A[] | B[]`, which TypeScript narrows to `A[] & B[]` at the push —
-       * an impossible intersection. The element union is what we actually mean:
-       * every entry is one shape or the other, chosen by compactMode.
-       */
+      // Type the element as the union; a ternary narrows to an impossible type.
       const timetable: (LineGroupedTimetable[number] | CompactLineGroupedTimetable[number])[] = []
 
-      /*
-       * Applied per destination, after grouping.
-       *
-       * Grouping runs over the full day on purpose: directions and platforms are
-       * derived by walking topology across all of a line's departures, so
-       * narrowing the input first would make a board's shape depend on the
-       * window — a rider asking for 06:00–09:00 could lose a direction entirely
-       * because its only trips fall outside. Filtering here keeps the board's
-       * structure stable and empties the departure lists instead.
-       */
+      /** Filter after grouping, or directions disappear with the window. */
       const inWindow = <T extends { estimatedDeparture: unknown }>(rows: T[]): T[] =>
         window ? filterByWindow(rows, window) : rows
 
@@ -417,8 +375,7 @@ app.get(
             })
           : entries.map(syntheticGroup)
 
-        // Shared per-group fields; only `schedules` differs between the two
-        // wire formats, so the split happens once at the destination level.
+        /** Fields both wire formats share. */
         const groupShell = (group: typeof groups[number]) => ({
           key: group.key,
           label: group.label,
@@ -426,8 +383,7 @@ app.get(
             ? PLATFORM_CODES[`${stationID}:${line.lineCode}:${group.nextHopCode}`] ?? null
             : null
         })
-        // A line key rather than its denormalised name/colour: the same
-        // dictionary from /operators resolves it, as everywhere else.
+        // Send a line key; /operators resolves it.
         const groupLine = lineKey(operator.code, line.lineCode)
 
         if (compactMode) {
@@ -500,12 +456,9 @@ app.get(
 
     const kvKey = `transfers:${operator.code}-${stationCode}:${c.env.API_VERSION}`
 
-    // Caches the result even when it's empty (the default). A station having no
-    // transfers is a stable topological fact, so re-running both D1 queries on
-    // every request is wasted work; without caching, no-transfer stations never
-    // get a KV hit.
+    // Cache empty results too; most stations have none.
     return readThrough(c, kvKey, async () => {
-      // optimistic check, fails slower but faster happy path
+      // Try the happy path first.
       const stationID = `${operator.code}-${stationCode}`
       const [
         checkStationResult,
@@ -547,8 +500,7 @@ app.get(
 
     const kvKey = `exits:${operator.code}-${stationCode}:${c.env.API_VERSION}`
 
-    // Cached even when empty: most stations have no exits recorded yet, and the
-    // set only changes with a seed, which ships alongside an API_VERSION bump.
+    // Cache empty results too. Exits change only with a seed and an API_VERSION bump.
     return readThrough(c, kvKey, async () => {
       const stationID = `${operator.code}-${stationCode}`
       const [checkStationResult, exits] = await Promise.allSettled([
@@ -565,20 +517,7 @@ app.get(
   }
 )
 
-/*
- * How often a vehicle passes, per line serving this station.
- *
- * Deliberately NOT a timetable. TransJakarta publishes none at all, and the rail
- * operators only publish per-station boards, so "when is the next one" stays
- * unanswerable — but "how long do you usually wait" is derivable for both, and
- * that is what a rider standing on a platform actually wants to know.
- *
- * Both maps are module constants (generated by generateHeadways.ts), so the only
- * round trip here is the station lookup that also gives us the 404 and the line
- * list. A per-stop value beats the line-level one wherever it exists: a TJ
- * corridor's short-turn variants serve only its inner haltes, and rail
- * departures thin out toward a terminus.
- */
+// How often each line passes. Prefer the stop's value over the line's.
 app.get(
   '/:operator/:stationCode/headway',
   doc({
@@ -602,11 +541,7 @@ app.get(
       return c.json(UnknownOperator(operatorCode), 404)
     }
 
-    /*
-     * Which day the rider is asking about. `?day=` for an explicit one,
-     * otherwise today in Jakarta — so the halte page shows what is running now
-     * without the caller having to say so.
-     */
+    // The requested day, else today.
     const day = requestedDay(c.req.query('day'), operator.code)
     const hour = requestedHour(c.req.query('hour'))
     const stationID = `${operator.code}-${stationCode}`
@@ -614,36 +549,20 @@ app.get(
     const kvRepository = new KVRepository(c.env.KV)
     const stationRepository = new StationRepository(c.env.DB)
 
-    /*
-     * What a cached row becomes for the asked hour: the observed value where the
-     * model has one for exactly this row, else the schedule value scaled to the
-     * hour, else the schedule value as it was (utils/observedHeadways.ts). The
-     * schedule number stays alongside as `scheduledS` so a client can show both.
-     *
-     * Applied on a cache hit and on a miss alike, and never before the write
-     * below: the entry holds the schedule numbers, so one entry serves every
-     * hour and the kill switch takes effect without a purge.
-     */
+    // Resolve a cached row for the hour. Keep only schedule numbers in the cache.
     const enabled = observedHeadwaysEnabledFor(c.req.raw)
     const resolve = (entries: CachedHeadwayRow[]): HeadwayRow[] => entries.map(({ row, kind, lineCode, dir }) => {
       const { headwayS, basis } = resolveHeadway({
         nominalS: row.headwayS, kind, lineCode, stationId: stationID, dir, day, hour, enabled,
-        // `OPERATOR:CODE`. Lets integration and feeder lines that never route
-        // take the scale fallback, which the bare line code cannot tell apart
-        // from a rail line.
+        // Tells TJ lines without topology from rail lines.
         tj: row.line.startsWith('TJ:')
       })
-      // Unchanged schedule number (rail, a line that does not run, the kill
-      // switch off): the row is exactly what it was before observed values
-      // existed, so `basis` absent always means "the schedule, as is".
+      // No `basis` means the schedule as is.
       if (basis === 'SCHEDULE') return row
       return { ...row, headwayS, basis, scheduledS: row.headwayS }
     })
 
-    // The day is part of the key: frequencies differ by day, and some corridors
-    // do not run at all, so a Saturday body served from a Tuesday key would show
-    // a weekday-only line as though it were running. The hour is not: see above.
-    // `headway2` because the cached shape carries what resolve() needs.
+    // Key on the day, not the hour.
     const kvKey = `headway2:${operator.code}-${stationCode}:${day}:${c.env.API_VERSION}`
     const cached = await kvRepository.get<CachedHeadwayRow[]>(kvKey)
     if (cached) return c.json(Ok(resolve(cached)), 200)
@@ -653,20 +572,9 @@ app.get(
       return c.json(UnknownStation(stationCode, operator.code), 404)
     }
 
-    /*
-     * Headway for a (line, key) on this day: the day's own figure where one
-     * exists, otherwise the weekday number.
-     *
-     * DAY_HEADWAYS_S is sparse — only the pairs that genuinely differ — so the
-     * fallback is the common path rather than an error case.
-     *
-     * The base lookup gates the override deliberately. A day delta can exist at
-     * a granularity the weekday table has no entry for — `SUN:4@TJ-H00181P` is
-     * real while `4@TJ-H00181P` is not, because corridor 4 only reaches that
-     * halte on Sundays — and returning it unguarded would report a per-stop
-     * figure for a stop that was never measured on a weekday, breaking the
-     * `source: 'STOP' | 'LINE'` distinction the whole table rests on. An
-     * override refines a measurement; it does not create one.
+    /**
+     * The day's figure, else the weekday's. An override never stands in for a stop without a
+     * weekday value.
      */
     const headwayOn = (
       table: Record<string, number>,
@@ -675,27 +583,18 @@ app.get(
     ): number | undefined => {
       const override = DAY_HEADWAYS_S[`${day}:${key}`]
       const base = table[key]
-      /*
-       * A line that does not run on weekdays has no base value anywhere — the
-       * weekday tables are simply empty for it — so its only real figure IS the
-       * override. Accepting it there is not promotion, it is the measurement.
-       */
+      // Weekend-only lines have no weekday value, so the override is the measurement.
       if (base === undefined) return days.includes('WD') ? undefined : override
       return override ?? base
     }
 
-    // Days a line runs. Absent from the mask means every day.
+    /** Absent from the mask means every day. */
     const daysOf = (lineCode: string): readonly ServiceDayName[] => {
       const mask = LINE_DAY_MASK[lineCode]
       if (mask === undefined) return DAY_ORDER
       return DAY_ORDER.filter((_, i) => (mask & (1 << (DAY_ORDER.length - 1 - i))) !== 0)
     }
-    /*
-     * Terminus names for any line whose two directions differ here. Resolved from
-     * the stations table rather than baked into the generated data, so renaming a
-     * station does not need a regeneration — one extra query, and only when a
-     * split actually applies at this station.
-     */
+    /** Terminus names, looked up only when a split applies. */
     const splitLines = station.lines.filter((key) => {
       const lineCode = lineCodeOf(key)
       return DIRECTIONAL_HEADWAYS_S[`${lineCode}@${station.id}@F`] !== undefined
@@ -714,16 +613,7 @@ app.get(
       for (const s of await stationRepository.getByIds([...ids])) terminusName.set(s.id, s.name)
     }
 
-    /*
-     * The corridor's operating hours on this day, as the planner reads them:
-     * the day's own window, else the every-day one.
-     *
-     * TJ only. Its spans are exact, from GTFS frequencies.txt; rail windows are
-     * inferred from the timetable, which the rail station page already shows in
-     * full. Keyed by bare line code, which is safe while no TJ corridor shares a
-     * code with a rail line. A line with no entry gets no field: that means
-     * unknown, and saying "24 jam" for it would be a guess.
-     */
+    /** Operating hours, TJ only; rail windows are inferred. No entry means unknown, so send nothing. */
     const hhmm = (s: number) =>
       `${String(Math.floor(s / 3600) % 24).padStart(2, '0')}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}`
     const serviceHoursOf = (key: string, lineCode: string): Pick<HeadwayRow, 'serviceHours'> => {
@@ -741,14 +631,7 @@ app.get(
       const lineCode = lineCodeOf(key)
       const days = daysOf(lineCode)
 
-      /*
-       * What a row says about the days it runs.
-       *
-       * `days` is omitted for a line that runs all week, which is most of them.
-       * `weekendOnly` is the old shape of this same fact and is still emitted
-       * whenever the line skips weekdays, so existing callers keep working
-       * until the web app has shipped against `days`.
-       */
+      // Omit `days` for lines that run all week. `weekendOnly` is the old form, kept for older callers.
       const dayFields = {
         ...(days.length === DAY_ORDER.length
           ? {}
@@ -756,14 +639,7 @@ app.get(
         ...serviceHoursOf(key, lineCode)
       }
 
-      /*
-       * Directional rows, when the generated table has anything to say about this
-       * (line, stop). Two entries mean the directions genuinely differ and the
-       * rider — who has not chosen a destination yet — is shown both. ONE entry
-       * means the corridor only passes here in that direction, so the single row
-       * gets labelled rather than silently reporting a one-way frequency as if it
-       * applied both ways.
-       */
+      /** Two entries when directions differ, one when the line passes one way. */
       const directional = (['F', 'R'] as const)
         .map(dir => ({ dir, headwayS: headwayOn(DIRECTIONAL_HEADWAYS_S, `${lineCode}@${station.id}@${dir}`, days) }))
         .filter((entry): entry is { dir: 'F' | 'R', headwayS: number } => entry.headwayS !== undefined)
@@ -787,34 +663,19 @@ app.get(
         continue
       }
       const perLine = headwayOn(HEADWAYS_S, lineCode, days)
-      /*
-       * No value at either level. Two different cases, and only one of them is
-       * a row: a line that does not run on the requested day at all still gets
-       * a labelled row carrying `null`, so the page says "akhir pekan saja"
-       * rather than dropping the corridor off the halte silently. A line we
-       * simply derive no headway for (a feeder with no topology) is omitted.
-       */
+      // Send `null` for a line not running that day. Omit lines without any headway.
       if (perLine !== undefined) entries.push({ kind: 'line', lineCode, row: { line: key, headwayS: perLine, source: 'LINE', ...dayFields } })
       else if (!days.includes(day)) entries.push({ kind: 'line', lineCode, row: { line: key, headwayS: null, source: 'LINE', ...dayFields } })
     }
 
-    // Cache an empty result too. A station with no headway data is a stable fact
-    // about the operator, not a miss worth recomputing on every request — the
-    // same reasoning the transfers handler above spells out.
+    // Cache empty results too.
     c.executionCtx.waitUntil(kvRepository.set(kvKey, entries))
 
     return c.json(Ok(resolve(entries)), 200)
   }
 )
 
-/*
- * Forecast crowding for one station, hour by hour, for one day type.
- *
- * Pure lookup into the generated DENSITY_LEVELS, so there is no KV entry: the
- * module is in memory and versioned with the deploy. The station lookup is only
- * there to tell an unknown code (404) from a known station we have no estimate
- * for (24 nulls). A TJ halte is the second case, not an error.
- */
+// Forecast crowding by hour. Unknown stations are 404; stations without an estimate get 24 nulls.
 app.get(
   '/:operator/:stationCode/density',
   doc({
@@ -844,7 +705,7 @@ app.get(
       return c.json(NotFound('UNKNOWN_STATION', `Unknown Station Code ${stationCode} in Operator ${operator.code}`), 404)
     }
 
-    // Two 24-character digit strings, '-' where there is no estimate.
+    // 24 digits each, '-' for no estimate.
     const levels = DENSITY_LEVELS[stationID]?.[day]
     const rangeAt = (hour: number): DensityRange | null => {
       const min = levels?.min[hour]

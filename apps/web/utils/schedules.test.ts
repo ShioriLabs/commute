@@ -24,8 +24,7 @@ describe('getRelativeDepartureLabel', () => {
     expect(getRelativeDepartureLabel(now, at(now, 29))).toBe('29 mnt')
   })
 
-  // The reason the window moved from 15 to 30: these used to fall back to an
-  // absolute clock time, putting adjacent rows in mixed units.
+  // Neighbouring rows must use the same units.
   it('keeps the 15-30 minute band relative', () => {
     expect(getRelativeDepartureLabel(now, at(now, 15))).toBe('15 mnt')
     expect(getRelativeDepartureLabel(now, at(now, 22))).toBe('22 mnt')
@@ -58,8 +57,7 @@ describe('isImminentDeparture', () => {
     expect(isImminentDeparture(now, at(now, 20))).toBe(false)
   })
 
-  // getNextSchedules retains the first departure of the day when nothing
-  // upcoming matches; that row must not pulse as if a train were arriving.
+  // Never show it as arriving.
   it('ignores stale first-train-of-day rows in the past', () => {
     expect(isImminentDeparture(now, at(now, -240))).toBe(false)
   })

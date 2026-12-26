@@ -1,26 +1,15 @@
-// Service worker registration and update handling.
-//
-// This used to be a bare register() call in root.tsx that did nothing with the
-// registration — no update check, no controllerchange handling. That meant a
-// long-lived PWA session could never discover a fixed worker, which matters
-// because the worker is a static file: when it ships broken, the only way out
-// is for a running tab to notice a new one.
-//
-// Dependencies are injected rather than read off globals so this can be driven
-// under the node-only vitest config, matching map-context-recovery.ts.
+/**
+ * Register the service worker and pick up new ones, or a broken one stays forever. Takes its
+ * dependencies, for tests.
+ */
 
-// Shared with app/lib/boot-watchdog.ts. sessionStorage rather than
-// localStorage: per-tab and dies with the tab, so a broken deploy can't
-// permanently disable reload recovery for the fixed deploy that follows.
+/** Shared with app/lib/boot-watchdog.ts. sessionStorage, so one broken deploy can't block recovery later. */
 export const RECOVERY_STORAGE_KEY = 'commute:boot-recovery'
 
-// A page that reloads more than this per tab session is looping, not
-// recovering. The watchdog spends one of these; this leaves one for a genuine
-// worker update in the same session.
+/** More than this is a loop. */
 export const MAX_RELOADS_PER_SESSION = 2
 
-// mobile Safari fires visibilitychange on every app switch. Without a floor,
-// each one would cost a network round trip to re-check the worker script.
+/** mobile Safari fires visibilitychange on every app switch. */
 export const UPDATE_THROTTLE_MS = 60_000
 
 export interface RegistrationLike {
@@ -28,10 +17,10 @@ export interface RegistrationLike {
 }
 
 export interface ServiceWorkerDeps {
-  /** False in dev, or when the browser has no service worker support. */
+  /** False in dev, or without support. */
   enabled: boolean
   register: () => Promise<RegistrationLike>
-  /** Whether a worker was already controlling this page at load time. */
+  /** Whether a worker already ran this page. */
   hasController: () => boolean
   onControllerChange: (handler: () => void) => void
   onVisibilityChange: (handler: () => void) => void
@@ -46,14 +35,11 @@ export interface ServiceWorkerDeps {
 export function registerServiceWorker(deps: ServiceWorkerDeps): void {
   if (!deps.enabled) return
 
-  // Captured before registering. If the page loaded with no controller, the
-  // first controllerchange is this worker's own initial clients.claim() — not
-  // an update. Reloading there would reload every user's very first visit.
+  // Read before registering. On a first visit, the first change is not an update.
   const hadController = deps.hasController()
 
   let reloading = false
-  // Negative infinity, not 0: the first check must never be throttled, whatever
-  // origin the clock happens to have.
+  // Not 0, or the first check may be skipped.
   let lastUpdateCheck = Number.NEGATIVE_INFINITY
   let registration: RegistrationLike | null = null
 
@@ -64,9 +50,7 @@ export function registerServiceWorker(deps: ServiceWorkerDeps): void {
       deps.writeCount(count + 1)
       return true
     } catch {
-      // Storage disabled (private mode, blocked cookies). No working guard
-      // means no automatic reload — the only safe default, since an unbounded
-      // reload loop is exactly what can't be debugged on those devices.
+      // No storage means no guard, so never reload.
       return false
     }
   }
@@ -75,12 +59,7 @@ export function registerServiceWorker(deps: ServiceWorkerDeps): void {
     if (!hadController || reloading) return
     if (!claimReload()) return
     reloading = true
-    // The worker calls skipWaiting() + clients.claim(), so a new one takes over
-    // a page that is already running against the old one's caching rules. That
-    // is deliberate — it's what makes a worker fix land on the next page load
-    // rather than eventually — and reloading here is what keeps the page and
-    // its controller coherent. The app is a read-only timetable with no forms
-    // and no unsaved state, so the interruption is cheap.
+    // Reload, so the page and the new worker match. Nothing is lost; the app has no forms.
     deps.reload()
   })
 
@@ -99,12 +78,11 @@ export function registerServiceWorker(deps: ServiceWorkerDeps): void {
     .catch(deps.onError)
 }
 
-/** Wires `registerServiceWorker` to real browser globals. */
+/** With the browser's own objects. */
 export function createBrowserDeps(enabled: boolean): ServiceWorkerDeps {
   return {
     enabled: enabled && 'serviceWorker' in navigator,
-    // updateViaCache: 'none' keeps the update check off the HTTP cache
-    // entirely, so it never depends on edge or intermediary behaviour.
+    // Never check through the HTTP cache.
     register: () => navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' }),
     hasController: () => Boolean(navigator.serviceWorker.controller),
     onControllerChange: handler =>

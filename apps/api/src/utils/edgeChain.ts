@@ -1,31 +1,21 @@
 import type { LineTopology, Stop } from '../db/data/topology'
 
-/*
- * One adjacency generateEdgesSQL turns into edge rows.
- *
- * `via` lists the stops a vehicle runs THROUGH without calling, in travel
- * order, so the caller can price the hop as the track it actually covers
- * rather than a straight line between its ends.
+/**
+ * One adjacency to turn into edges. `via` lists stops passed without calling, so the hop is priced
+ * over its track.
  */
 export interface Hop {
   from: Stop
   to: Stop
   via: Stop[]
   bothWays: boolean
-  /** Which walk produced a one-way hop; absent when `bothWays`. */
+  /** Which walk made a one-way hop. */
   direction?: 'forward' | 'reverse'
 }
 
-/*
- * The hops a stop list describes, honouring `Stop.serves` and `Stop.passThrough`.
- *
- * A list with no directional stop is paired up exactly as it always was, one
- * hop per neighbour pair, emitted both ways, with any pass-through stops folded
- * into the hop that runs past them. A list with one is walked once per
- * direction instead, each walk leaving out the stops that direction does not
- * serve, so the unserved direction gets a single hop straight past them.
- *
- * Kept free of coordinates and SQL so the rule can be tested on its own.
+/**
+ * Hops of a stop list, honouring `Stop.serves` and `Stop.passThrough`. A list with a one-way stop
+ * is walked once per direction.
  */
 export function chainHops(stops: Stop[]): Hop[] {
   const ends = [stops[0], stops[stops.length - 1]]
@@ -72,14 +62,7 @@ function walk(ordered: Stop[], direction: 'forward' | 'reverse'): Hop[] {
   return hops
 }
 
-/*
- * The stop lists a line is chained from: its `path`, then each branch as one
- * list running junction -> branch stops -> closure. Chaining a branch whole,
- * rather than as three pieces, is what lets a directional stop sit next to a
- * junction and still have a neighbour to bridge to.
- *
- * Not for `pathReverse` lines, whose two chains are already directional.
- */
+/** A line's `path`, then each branch from junction to closure. Not for `pathReverse` lines. */
 export function stopLists(line: LineTopology): Stop[][] {
   const byCode = new Map<string, Stop>()
   for (const s of line.path) byCode.set(s.station, s)
@@ -94,17 +77,9 @@ export function stopLists(line: LineTopology): Stop[][] {
   ]
 }
 
-/*
- * The U-turns a one-way stop creates, as (from, via, to) station codes.
- *
- * Once PSE is served northbound only, PSE -> KMO -> GST and KMO -> GST -> PSE
- * are the only same-line ways between those stops — and both are really two
- * trains, out one way and back the other. On one line code the planner cannot
- * tell, so each is charged a boarding as a service break (see SERVICE_BREAKS).
- *
- * A turn is a one-way hop into a stop followed by one out of it in the other
- * direction. Straight back to where it came from is left out: that revisits a
- * stop, and no search keeps it.
+/**
+ * U-turns a one-way stop creates, as (from, via, to). Both are two trains, so they cost a boarding.
+ * See SERVICE_BREAKS.
  */
 export function oneWayTurns(line: LineTopology): { from: string, via: string, to: string }[] {
   if (line.pathReverse) return []

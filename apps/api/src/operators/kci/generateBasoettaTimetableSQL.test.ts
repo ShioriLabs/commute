@@ -8,8 +8,7 @@ import {
   type ScheduleRow
 } from 'operators/kci/generateBasoettaTimetableSQL'
 
-// A verbatim trip object from the live flight stream, nested fareLists and all
-// — the nesting is the point, since parsing is brace-matched rather than JSON.
+/** A verbatim trip. Keep the nesting; parsing matches braces. */
 const TRIP_801 = '{"key":"801A802A","noka":"801A802A","tripdate":"2026-08-31","tripid":10139009,'
   + '"orderorg":1,"orderdes":6,"arriveadd":0,"departadd":0,"stasiuncodeorg":"MRI",'
   + '"stasiunnameorg":"MANGGARAI","stasiuncodedes":"BST","stasiunnamedes":"BANDARA SOEKARNO HATTA",'
@@ -24,7 +23,7 @@ const TRIP_801 = '{"key":"801A802A","noka":"801A802A","tripdate":"2026-08-31","t
 const TRIP_805 = '{"key":"805A806A","noka":"805A806A","arrival":"0616","departure":"0530",'
   + '"fareLists":[{"totamount":85000}]}'
 
-// The real response wraps trips in RSC chunk noise on both sides.
+/** The real response has RSC noise on both sides. */
 const STREAM = `2:I[339756,["/_next/static/chunks/0yt64124o3m2u.js"],"LoadingBoundaryProvider"]\n`
   + `a:{"schedule":[${TRIP_801},${TRIP_805}]}\n`
 
@@ -78,11 +77,7 @@ describe('normalizeTime', () => {
 })
 
 describe('buildRequestBody', () => {
-  /*
-   * The silent-empty trap: the API matches on the name fields as well as the
-   * code, and a mismatch returns zero trips rather than an error — which reads
-   * exactly like the airport not being served.
-   */
+  // The API returns nothing, not an error, when the names don't match.
   it('fills the name fields alongside the codes', () => {
     const body = JSON.parse(buildRequestBody('MRI', 'BST', '2026-08-31')) as [Record<string, unknown>, unknown]
     expect(body[0]).toMatchObject({
@@ -127,10 +122,7 @@ describe('buildTimetableSQL', () => {
     )
   })
 
-  /*
-   * These stations also carry Cikarang/Tangerang/Rangkasbitung rows from the
-   * ordinary KCI sync; a station-wide delete would take those with it.
-   */
+  // A station-wide delete would take the other lines' rows.
   it('scopes the delete to line A so other lines survive', () => {
     const sql = buildTimetableSQL(rows, '2026-08-31')
     expect(sql).toContain('DELETE FROM schedules WHERE stationId = \'KCI-DU\' AND lineCode = \'A\';')

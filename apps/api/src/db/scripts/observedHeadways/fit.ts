@@ -1,53 +1,28 @@
 import { clampHeadway } from '../../../utils/headwayBounds'
 import type { DayAggregate, DayType } from './aggregate'
 
-/*
- * Stage 1: smoothed observed headways per (line, stop, direction, day type, hour).
- *
- * Three estimators over the same pooled counts, so the backtest can pick:
- *
- *   M0 pooled      healthy time / arrivals for the key-hour. Unbiased, noisy
- *                  where a stop saw few buses.
- *   M1 shrunk      Gamma-Poisson shrinkage of M0 towards the line-direction's
- *                  median stop at the same hour.
- *   M2 factorised  rate(key, hour) = profile(line-dir, hour) x factor(stop).
- *                  Arrivals along one line-direction are the same buses seen
- *                  at different stops, so the stop factor (estimated across
- *                  every hour) and the hourly profile (across every stop)
- *                  each borrow far more data than a key-hour cell holds, and
- *                  the result is ~2.5k numbers rather than ~30k.
- *
- * All of them return headways in seconds, UNCLAMPED; `clampHeadway` is for the
- * generated file.
- */
+// Fit observed headways three ways: M0 pooled, M1 shrunk towards the line's median, M2 line profile
+// times stop factor. All in unclamped seconds.
 
 export const COLUMNS = 48
-/** Column index of (day type, WIB hour). */
+/** Column of (day type, WIB hour). */
 export const column = (dayType: DayType, hour: number) => (dayType === 'WD' ? 0 : 24) + hour
 export const columnHour = (c: number) => c % 24
 export const columnDayType = (c: number): DayType => (c < 24 ? 'WD' : 'WE')
 
-/** A key-hour needs this many arrivals and this much healthy time to be a datum on its own. */
+/** Arrivals and healthy time a key-hour needs to stand alone. */
 export const MIN_ARRIVALS = 5
 export const MIN_HEALTHY_S = 1800
-/** A day counts towards a column only with this much healthy time in that hour. */
+/** Healthy time a day needs to count towards a column. */
 export const MIN_DAY_HEALTHY_S = 900
-/** Emission floors: a profile cell needs this many such days and pooled arrivals. */
+/** Days and arrivals a profile cell needs to ship. */
 export const MIN_COLUMN_DAYS = 3
 export const MIN_PROFILE_ARRIVALS = 30
-/** A stop factor needs this many arrivals overall; below it the stop has no observed value. */
+/** Arrivals a stop factor needs. */
 export const MIN_STOP_ARRIVALS = 30
-/**
- * A stop seen less than this often relative to its line-direction's average is
- * more likely a detection artefact (an origin terminal where the next stop never
- * changes, a halte the 30s sampling keeps skipping) than a real 3x headway, so
- * it gets no factor. The runtime then gives it its line's observed level when the
- * schedule does not call it rarer, and the scaled schedule otherwise
- * (utils/observedHeadways.ts). Judgment call: 32 of 919 stops on the 2026-10-12
- * data. Revisit once arrivals are validated.
- */
+/** Give no factor below this; it is probably a detection artefact. */
 export const MIN_STOP_FACTOR = 0.3
-/** Pseudo-arrivals pulling a stop factor towards its line-direction's mean. */
+/** Pull towards the line-direction's mean, in arrivals. */
 export const STOP_SHRINK_KAPPA = 5
 export const SHRINK_KAPPAS = [2, 4, 6, 12]
 
@@ -66,9 +41,9 @@ export interface KeyCounts {
 }
 
 export interface Pool {
-  /** Healthy seconds per column, summed over days. */
+  /** Per column, summed over days. */
   healthySec: Float64Array
-  /** Days with at least MIN_DAY_HEALTHY_S in the column. */
+  /** Days with enough healthy time in the column. */
   daysOk: Int32Array
   keys: Map<string, KeyCounts>
   days: number
@@ -107,23 +82,13 @@ export function buildPool(days: readonly DayAggregate[]): Pool {
 }
 
 export interface RateModel {
-  /** Expected seconds between vehicles, or undefined where the model has no basis. */
+  /** Expected seconds between vehicles, or undefined. */
   headway: (key: string, dayType: DayType, hour: number) => number | undefined
-  /**
-   * The headway that decides a key's backtest stratum (frequent or sparse), when
-   * it is not `headway` itself. M2 ships and is vouched per line-direction cell,
-   * so its stops are scored in the stratum of their line-direction's profile,
-   * not of their own factor-adjusted value.
-   */
+  /** Headway that picks the backtest stratum, when not `headway` itself. */
   stratumHeadway?: (key: string, dayType: DayType, hour: number) => number | undefined
 }
 
-/**
- * The held-out day a model is being fitted for, when it is fitted inside a
- * backtest fold. Most models ignore it; the fallback baseline needs the
- * service day (a Saturday's schedule differs from a Sunday's), which the pooled
- * day type alone cannot tell it.
- */
+/** The held-out day in a backtest fold. */
 export interface FoldInfo {
   day: string
   dayType: DayType
@@ -152,7 +117,7 @@ export function fitPooled(pool: Pool): RateModel {
   }
 }
 
-/** M1: Gamma-Poisson shrinkage towards the line-direction's median stop rate. */
+/** M1: shrink towards the line-direction's median rate. */
 export function fitShrunk(pool: Pool, kappa: number): RateModel {
   const priors = new Map<string, number>()
   const rates = new Map<string, number[]>()
@@ -182,13 +147,13 @@ export function fitShrunk(pool: Pool, kappa: number): RateModel {
 }
 
 export interface FactorisedModel extends RateModel {
-  /** `${line}@${dir}|${column}` -> arrivals per second at an average stop. */
+  /** `${line}@${dir}|${column}` to arrivals per second at an average stop. */
   profile: Map<string, number>
-  /** key -> relative arrival rate of this stop within its line-direction (mean 1). Absent: no observed value. */
+  /** Relative arrival rate of a stop (mean 1). */
   factor: Map<string, number>
 }
 
-/** M2: profile(line-dir, hour) x factor(stop), fitted by iterative proportional fitting. */
+/** M2: profile times stop factor. */
 export function fitFactorised(pool: Pool): FactorisedModel {
   const profile = new Map<string, number>()
   const factor = new Map<string, number>()
@@ -209,7 +174,7 @@ export function fitFactorised(pool: Pool): FactorisedModel {
     const enough = allKeys.filter(k => total(k) >= MIN_STOP_ARRIVALS)
     if (enough.length === 0) continue
 
-    /** Iterative proportional fitting of profile x factor over these stops. */
+    /** Iterative proportional fitting over these stops. */
     const ipf = (keys: string[]) => {
       const f = new Array<number>(keys.length).fill(1)
       const p = new Float64Array(COLUMNS)
@@ -233,8 +198,7 @@ export function fitFactorised(pool: Pool): FactorisedModel {
       return { f, p }
     }
 
-    // Fit, drop the stops the method barely sees, and fit again without them so
-    // they don't drag the profile down.
+    // Fit, drop barely seen stops, then refit without them.
     let keys = enough
     let fit = ipf(keys)
     const kept = keys.filter((_, i) => fit.f[i]! >= MIN_STOP_FACTOR)
@@ -268,7 +232,7 @@ export function fitFactorised(pool: Pool): FactorisedModel {
   }
 }
 
-/** Bunching diagnostic: CV of consecutive healthy gaps, pooled over a line-direction's stops. */
+/** CV of consecutive healthy gaps, pooled over a line-direction. */
 export function pooledCv(pool: Pool): Map<string, number> {
   const sums = new Map<string, { g: number, sumH: number, sumH2: number }>()
   for (const [key, counts] of pool.keys) {

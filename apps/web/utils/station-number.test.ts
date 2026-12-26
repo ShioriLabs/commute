@@ -9,14 +9,13 @@ describe('splitStationNumber', () => {
   })
 
   it('keeps the KCI irregulars intact', () => {
-    // Nambo branch is lowercase; Karet carries a suffix letter.
+    // Nambo is in lowercase; Karet has a letter after.
     expect(splitStationNumber('b23')).toEqual({ prefix: 'b', num: '23' })
     expect(splitStationNumber('C11a')).toEqual({ prefix: 'C', num: '11a' })
   })
 
   it('splits TransJakarta corridor-sequence numbers on the hyphen', () => {
-    // FDTJ prints these as corridor over sequence, the same stacked shape as
-    // the rail codes above — there is just no letter to split on.
+    // TJ has no letter, so it splits at the hyphen.
     expect(splitStationNumber('13-4')).toEqual({ prefix: '13', num: '4' })
     expect(splitStationNumber('1-1')).toEqual({ prefix: '1', num: '1' })
     expect(splitStationNumber('9-26')).toEqual({ prefix: '9', num: '26' })

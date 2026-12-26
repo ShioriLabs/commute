@@ -1,26 +1,24 @@
 import { cubicBezierAt, type CubicBezier } from 'utils/morph'
 
-// --ease-ios-spring, sampled in JS because the snap drives the scroll position.
+/** --ease-ios-spring, for JS. */
 const IOS_SPRING: CubicBezier = [0.36, 0.66, 0.04, 1]
 const SNAP_MS = 300
 const IDLE_MS = 120
 const SUPPORTS_SCROLLEND = typeof window !== 'undefined' && 'onscrollend' in window
 
 interface CollapseSnapOptions {
-  // How far scrolling has carried the collapse, in px, and how far it goes.
+  /** How far it has collapsed, and how far it can, in px. */
   scrolled: () => number
   distance: () => number
-  // Moves the scroll so that scrolled() reads `value`.
+  /** Scroll so that scrolled() is `value`. */
   scrollTo: (value: number) => void
-  // The most scrolled() can reach; a collapse it can't finish snaps open instead.
+  /** The most scrolled() can reach. Open again when that is too little. */
   maxScrolled: () => number
 }
 
-/*
- * Like M3 and One UI: a scroll-driven collapse left mid-flight settles to the
- * nearer end once scrolling stops (scrollend, or a quiet moment without it).
- * A touch or wheel cancels a settle in flight. Call onScroll from the owner's
- * scroll handler; the returned dispose removes everything.
+/**
+ * Settle a half-done collapse to the nearer end once scrolling stops. Touch or wheel cancels it.
+ * Call onScroll while scrolling, and dispose at the end.
  */
 export function collapseSnap({ scrolled, distance, scrollTo, maxScrolled }: CollapseSnapOptions) {
   let frame = 0
@@ -34,7 +32,7 @@ export function collapseSnap({ scrolled, distance, scrollTo, maxScrolled }: Coll
   const snap = () => {
     const d = distance()
     const from = scrolled()
-    // data-no-collapse-snap on <html>: tests that sample fixed mid-collapse positions.
+    // For tests that need a fixed position.
     if (frame || touching || d <= 0 || from <= 0 || from >= d || document.documentElement.hasAttribute('data-no-collapse-snap')) return
     const to = from < d / 2 || maxScrolled() < d ? 0 : d
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -65,7 +63,7 @@ export function collapseSnap({ scrolled, distance, scrollTo, maxScrolled }: Coll
     if (!SUPPORTS_SCROLLEND) later()
   }
 
-  // Capture: a scrolling container's scrollend doesn't bubble to the document.
+  // Capture, since scrollend doesn't bubble.
   document.addEventListener('scrollend', snap, { capture: true })
   window.addEventListener('touchstart', onTouchStart, { passive: true })
   window.addEventListener('touchend', onTouchEnd, { passive: true })

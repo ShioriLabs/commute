@@ -1,19 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DAY_MASK, DAY_MASK_ALL } from 'db/schemas/schedules'
 
-// The repository builds queries via the `db(d1)` Kysely factory and then runs a
-// pure mapping loop over the rows. We mock `db` so the query builder is a chainable
-// no-op whose terminal methods (execute / executeTakeFirst / ...) return queued
-// fixture rows — that exercises the real mapping/branching without a live D1.
+/** Mock `db` with a chainable no-op that returns queued rows, to test the mapping without D1. */
 const terminalResults: unknown[] = []
 
 function nextResult() {
   return terminalResults.length ? terminalResults.shift() : []
 }
 
-// A Proxy-based chainable builder: any property access returns a function that
-// either resolves a queued terminal result (for execute*) or returns the builder
-// itself (for selectFrom/where/leftJoin/... callbacks are accepted and ignored).
+/** Every property is chainable; execute* returns the next queued result. */
 function makeBuilder(): unknown {
   const builder: Record<string, unknown> = {}
   const proxy: unknown = new Proxy(builder, {
@@ -24,8 +19,7 @@ function makeBuilder(): unknown {
         return () => Promise.resolve(nextResult())
       }
       if (prop === 'compile') return () => ({ sql: 'SELECT 1', parameters: [] })
-      // Every other builder method (selectFrom, select, where, leftJoin, groupBy,
-      // insertInto, values, onConflict, orderBy, limit, offset, set, ...) is chainable.
+      // Everything else chains.
       return () => proxy
     }
   })
@@ -36,7 +30,7 @@ vi.mock('db', () => ({
   db: () => makeBuilder()
 }))
 
-// Imported after the mock is registered.
+/** Import after registering the mock. */
 const { StationRepository } = await import('db/repositories/stations')
 
 function makeD1() {
@@ -71,7 +65,7 @@ describe('StationRepository.getAll (row mapping)', () => {
     expect(result[0]?.operator).toBe('KCI')
     expect(result[0]?.searchable).toBe(true)
     expect(result[0]?.amenities).toEqual([{ type: 'TOILET' }])
-    // Operator-qualified line keys, not embedded Line objects.
+    // Keys, not embedded lines.
     expect(result[0]?.lines.slice().sort()).toEqual(['KCI:B', 'KCI:C'])
   })
 
@@ -170,16 +164,10 @@ describe('StationRepository.getByIds', () => {
     expect(result.map(s => s.operator)).toEqual(['KCI', 'MRTJ'])
   })
 
-  /*
-   * Each id is bound twice (lines subquery + outer filter), so a long id list
-   * overruns D1's bound-variable limit. That was invisible until a fare answer
-   * started carrying several journeys and unioned ~55 stations, which 500'd on
-   * Bogor <-> Rangkasbitung. Splitting must not lose or reorder rows.
-   */
+  // Long id lists must be split for D1 without losing or reordering rows.
   it('splits a long id list across queries and concatenates the rows', async () => {
     const ids = Array.from({ length: 95 }, (_, i) => `KCI-S${i}`)
-    // 95 ids at a chunk size of 40 is three queries; the mock hands one queued
-    // result to each execute() call, so three pushes means three chunks.
+    // 95 ids at 40 per chunk is three queries.
     for (const chunk of [ids.slice(0, 40), ids.slice(40, 80), ids.slice(80)]) {
       terminalResults.push(chunk.map(id => ({ id, operator: 'KCI', lines: 'C', amenities: null, searchable: 1 })))
     }
@@ -190,8 +178,7 @@ describe('StationRepository.getByIds', () => {
 
   it('issues a single query when the list is short enough', async () => {
     terminalResults.push([{ id: 'KCI-BOO', operator: 'KCI', lines: 'C', amenities: null, searchable: 1 }])
-    // A second queued result would be consumed by a second chunk; leaving the
-    // queue empty means an unexpected extra query yields no rows and fails here.
+    // An extra query would get no rows.
     await expect(repo().getByIds(['KCI-BOO'])).resolves.toHaveLength(1)
   })
 })
@@ -231,8 +218,7 @@ describe('StationRepository write methods', () => {
 
   it('insertMany issues one statement per chunk of 10', async () => {
     const data = Array.from({ length: 23 }, (_, i) => ({ id: `KCI-${i}` })) as never
-    // Each executeTakeFirstOrThrow consumes one queued result: 23 rows is 3 chunks,
-    // so of 4 queued, exactly one must be left.
+    // 23 rows is 3 chunks, so one of 4 results is left.
     terminalResults.push({}, {}, {}, {})
     await repo().insertMany(data)
     expect(terminalResults).toHaveLength(1)
@@ -257,25 +243,23 @@ describe('StationRepository write methods', () => {
 
 describe('StationRepository.getTransfersFromStationId', () => {
   it('shapes INTERNAL and EXTERNAL transfers and skips unresolvable ones', async () => {
-    // 1st execute(): the transfers rows.
+    // 1st query: the transfers.
     terminalResults.push([
       { id: 1, dataType: 'INTERNAL', toStationId: 'KCI-BOO', distance: 100, notes: 'a' },
       { id: 2, dataType: 'INTERNAL', toStationId: 'GONE', distance: 50, notes: null },
       { id: 3, dataType: 'EXTERNAL', toStationData: JSON.stringify({ name: 'Ext' }), distance: 200, notes: null },
       { id: 4, dataType: 'UNKNOWN', distance: 0, notes: null }
     ])
-    // 2nd execute(): getByIds() lookup for INTERNAL targets (only KCI-BOO resolves).
+    // 2nd query: INTERNAL targets, only KCI-BOO found.
     terminalResults.push([
       { id: 'KCI-BOO', code: 'BOO', operator: 'KCI', lines: 'C', amenities: null, searchable: 1, name: 'Bogor', formattedName: null }
     ])
 
     const result = await repo().getTransfersFromStationId('KCI-DP')
-    // INTERNAL#1 resolves, INTERNAL#2 (GONE) skipped, EXTERNAL#3 shaped, UNKNOWN#4 skipped.
+    // Skips the missing station and the unknown type.
     expect(result.map(t => t.id)).toEqual([1, 3])
     const internal = result[0]
     expect(internal?.dataType).toBe('INTERNAL')
-    // A StationRef: `id` like every other station reference, operator as a code,
-    // lines as keys.
     expect(internal?.toStation).toEqual({
       id: 'KCI-BOO',
       name: 'Bogor',
@@ -340,18 +324,7 @@ describe('StationRepository.insertTimetable', () => {
     expect((d1.batch as ReturnType<typeof vi.fn>)).toHaveBeenCalledOnce()
   })
 
-  /*
-   * The wipe is scoped to the day being loaded.
-   *
-   * Before day-typed boards this deleted every schedule for the station, which
-   * was right when a station had exactly one board. Now a weekday sync must
-   * leave the weekend board alone — otherwise each sync would destroy the other
-   * day's data and the two would never coexist.
-   *
-   * Asserted as a batch shape here (this suite mocks the dialect, so the SQL
-   * text never reaches the D1 stub); the WHERE clause itself is covered against
-   * a real database by db/migrations/0015 verification.
-   */
+  // Only wipe the synced days, or a weekday sync deletes the weekend board.
   it('still writes exactly one delete alongside the inserts', async () => {
     terminalResults.push({ id: 'MRTJ-LBB', operator: 'MRTJ', lines: null, amenities: null, searchable: 1 })
     const d1 = makeD1()
@@ -359,7 +332,7 @@ describe('StationRepository.insertTimetable', () => {
       .insertTimetable('MRTJ-LBB', [{ id: 'x', boundFor: 'A' }] as never[], DAY_MASK.WD)
 
     const batched = (d1.batch as ReturnType<typeof vi.fn>).mock.calls[0]![0] as unknown[]
-    // delete + one insert chunk + the timetableSynced update.
+    // Delete, one insert chunk and the synced flag.
     expect(batched).toHaveLength(3)
   })
 })

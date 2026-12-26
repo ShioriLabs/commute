@@ -11,8 +11,10 @@ export function meta() {
   ]
 }
 
-// Standalone page for direct loads, and desktop home's pane (routes/home.tsx);
-// the phone home opens the same content inside the morphing sheet (see nav-buttons/search-stations).
+/**
+ * The page, and desktop home's pane. On phones the same content opens in a sheet; see
+ * nav-buttons/search-stations.
+ */
 export default function SearchPage() {
   const pane = usePane()
   const close = usePageClose('/')

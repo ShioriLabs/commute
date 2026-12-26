@@ -1,12 +1,11 @@
 name = "commute-api"
 main = "src/app.ts"
-# Dev ports are fixed per app; see docs/dev-ports.md before changing one.
+# Fixed; see docs/dev-ports.md.
 dev.port = 3000
 dev.inspector_port = 9230
 compatibility_date = "2025-10-18"
 
-# Serves repeat reads without running the worker. What may be shared is decided
-# by src/middleware/cache-control.ts; anything unmarked is no-store.
+# src/middleware/cache-control.ts decides what may be cached; the rest is no-store.
 [cache]
 enabled = true
 
@@ -15,7 +14,7 @@ enabled = true
 head_sampling_rate = 0.4
 
 [[d1_databases]]
-binding = "DB" # available in your Worker on env.DB
+binding = "DB"
 database_name = "commute"
 database_id = "1d187383-95a3-4e34-aee8-7c99b45aeaa0"
 migrations_dir = "src/db/migrations"
@@ -28,34 +27,28 @@ binding = "KV"
 id = "000e0f51c09844f1b9f85ad26e068129"
 preview_id = "6cb9d95fe3324afeb9017776a11a0d4d"
 
-# Abuse backstop, not a quota — see src/middleware/rate-limit.ts for why the
-# limits are generous and undocumented. `period` may only be 10 or 60.
-# namespace_id is an arbitrary integer unique within the account, not a
-# resource that needs creating.
+# Against abuse only; see src/middleware/rate-limit.ts. `period` must be 10 or 60, and
+# namespace_id any number unique in the account.
 [[ratelimits]]
 name = "RATE_LIMIT_DEFAULT"
 namespace_id = "1001"
 simple = { limit = 600, period = 60 }
 
-# Fares run Dijkstra and cache-key on payment method + time bucket, so they are
-# both the costliest route and the easiest to miss cache on deliberately.
+# Fares cost the most and miss the cache easily.
 [[ratelimits]]
 name = "RATE_LIMIT_FARE"
 namespace_id = "1002"
 simple = { limit = 120, period = 60 }
 
-# Anonymous trip-log uploads (src/routes/uploads.ts). Writes are the one thing
-# here that costs storage, so the limit is per IP and ignores the Origin
-# exemption.
+# See src/routes/uploads.ts. Always per IP; the Origin exemption doesn't apply.
 [[ratelimits]]
 name = "RATE_LIMIT_UPLOAD"
 namespace_id = "1003"
 simple = { limit = 10, period = 60 }
 
-# Trip-mode GPS traces from the Android app, keyed trips/YYYY/MM/DD/<uuid>.ndjson.zst.
-# Create once with: wrangler r2 bucket create commute-trip-logs
-# Then expire uploads after 7 days (TRIP_LOG_RETENTION_DAYS; lifecycle rules
-# are bucket config and can't be declared here):
+# GPS traces from the Android app, at trips/YYYY/MM/DD/<uuid>.ndjson.zst. Create the bucket and
+# its 7-day limit (TRIP_LOG_RETENTION_DAYS) once, by hand:
+#   wrangler r2 bucket create commute-trip-logs
 #   wrangler r2 bucket lifecycle add commute-trip-logs expire-trips trips/ --expire-days 7
 [[r2_buckets]]
 binding = "TRIP_LOGS"

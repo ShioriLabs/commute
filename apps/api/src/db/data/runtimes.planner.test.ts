@@ -4,11 +4,7 @@ import { OBSERVED_HOP_S } from './runtimes.observed'
 import { TJ_RUNTIME_BLOCKS, TJ_RUNTIMES } from './runtimes.planner'
 import { TOPOLOGY } from './topology'
 
-/*
- * The compact planner table must say exactly what runtimes.observed.ts says,
- * and still fit TOPOLOGY: the worker reads it by position, so a shifted stop
- * list would price the wrong hops without failing anything else.
- */
+// The compact table must match runtimes.observed.ts and TOPOLOGY; it is read by position.
 
 const geometry = lineGeometry(TOPOLOGY)
 

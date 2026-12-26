@@ -28,7 +28,7 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
   const timetableData = timetable.data?.data
   const networkStatus = useNetworkStatus()
 
-  // Rebuilt once per service day, not every 10s tick.
+  // Once per service day, not every tick.
   const serviceDayKey = serviceDayMidnight(now).getTime()
   const groups = useMemo(() => {
     if (!timetableData) return []
@@ -57,7 +57,7 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
   const nowHour = now.getHours()
   const blocks = hourBlocks(group.rows)
   const next = group.rows.find(r => r.sortKey >= cutoff)
-  // Fold leading hours that are fully gone, unless service is over for the day.
+  // Fold the hours that are over, unless the whole day is.
   let pastHours = 0
   if (next) {
     while (pastHours < blocks.length) {
@@ -80,8 +80,8 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
         </div>
       )}
 
-      {/* 6rem clears the standalone page's sticky header; the pushed pane sets the var to 0. */}
-      {/* --jump-bar-bg: the desktop map card clears it over its wash, like the station jump bar */}
+      {/* 6rem clears the page's header; the pane sets 0. */}
+      {/* --jump-bar-bg: clear over the desktop card's colour */}
       <div className="sticky top-[var(--timetable-sticky-top,6rem)] z-[9] bg-(--jump-bar-bg,color-mix(in_srgb,var(--color-ground)_90%,transparent)) backdrop-blur-[var(--jump-bar-blur,var(--blur-sm))] border-b border-slate-100">
         <div role="tablist" aria-label="Pilih arah" className="flex gap-2 overflow-x-auto px-4 py-2 no-scrollbar">
           {groups.map((g) => {
@@ -118,7 +118,7 @@ const TimetableContent = memo(function TimetableContent({ operator, code }: Prop
             <p className="text-xs font-semibold text-slate-600">{group.lineName}</p>
             <h2 className="flex items-start gap-1.5 text-base font-bold text-slate-900">
               <span className="sr-only">Arah</span>
-              {/* h-lh keeps the arrow on the first line when the name wraps */}
+              {/* h-lh keeps the arrow on the first line */}
               <span className="h-lh flex items-center shrink-0">
                 <ArrowCircleRightIcon weight="fill" aria-hidden className="w-5 h-5" style={{ color: lineStroke(group.lineColor) }} />
               </span>

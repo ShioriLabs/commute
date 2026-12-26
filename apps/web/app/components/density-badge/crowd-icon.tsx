@@ -1,14 +1,9 @@
 import clsx from 'clsx'
 
-/*
- * Four people, one per level, filled up to `level` in that level's status
- * colour; the rest stay a translucent ink, which takes on the tint behind it
- * (a cool grey clashed with the floating header's warm scrims). Status colours, never line colours, so it can't
- * be mistaken for a LineRoundel.
- */
+/** Four people, filled up to `level` in its status colour. Never use line colours. */
 const LEVEL_FILLS = ['fill-emerald-500', 'fill-amber-400', 'fill-orange-500', 'fill-rose-600'] as const
 
-/** Left edge of each person in the 20-unit box: 3 wide, 2 apart, 1 of margin each side. 20 units so w-5 lands on whole pixels. */
+/** Left edge of each person, in 20 units so w-5 is whole pixels. */
 const PEOPLE_X = [1, 6, 11, 16] as const
 
 export default function CrowdIcon({ level, className }: { level: number, className?: string }) {

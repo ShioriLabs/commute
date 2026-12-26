@@ -2,20 +2,11 @@ import * as v from 'valibot'
 import type { HexColored } from './common'
 import { OperatorCodeSchema } from './common'
 
-/*
- * Prebuilt search index served by GET /_internal/searchables.
- *
- * Excluded from the public OpenAPI spec (`_internal` targets
- * commute.shiorilabs.id's search sheet and has no compatibility guarantee),
- * defined here so producer and consumer share the schema.
- */
+// Search index from /_internal/searchables. Not in the public OpenAPI spec.
 
 export const SearchableTypeSchema = v.picklist(['STATION', 'LINE', 'HUB'])
 
-/*
- * Common fields for all searchable entries. Type-specific fields (lines,
- * operator) are on the variants below.
- */
+/** Fields common to every entry. */
 const searchableBase = {
   title: v.pipe(v.string(), v.metadata({ examples: ['Dukuh Atas'] })),
   to: v.pipe(v.string(), v.description('Link relatif ke aplikasi buat hasil ini.'), v.metadata({ examples: ['/stations/KCI/AC'] })),
@@ -61,21 +52,14 @@ export const SearchableLineEntrySchema = v.pipe(
     ...searchableBase,
     type: v.literal('LINE'),
     operator: OperatorCodeSchema,
-    // Singular because a LINE entry represents one line (a 1-element array
-    // previously let a consumer accidentally read line fields off the array).
+    // One key, not an array: a LINE entry is one line.
     lineKey: v.pipe(v.string(), v.description(`Lin yang diwakili entri ini. ${lineKeysDescription}`))
   }),
   // Title 'SearchableLine' belongs to the dictionary entry below.
   v.title('SearchableLineEntry')
 )
 
-/*
- * Discriminated on `type`. Splitting the old `body` field into `lineKeys`
- * (STATION/HUB) and `lineKey` (LINE) prevents reading `.colorCode` off an array
- * for LINE entries (which crashed the search sheet).
- *
- * `OPERATOR` is omitted until an endpoint produces it.
- */
+/** Discriminate on `type`. Add `OPERATOR` once an endpoint produces it. */
 export const SearchableSchema = v.pipe(
   v.variant('type', [SearchableStationSchema, SearchableHubSchema, SearchableLineEntrySchema]),
   v.title('Searchable')
@@ -106,17 +90,13 @@ export type SearchableType = v.InferOutput<typeof SearchableTypeSchema>
 export type SearchableLine = HexColored<v.InferOutput<typeof SearchableLineSchema>>
 export type SearchableIndex = HexColored<v.InferOutput<typeof SearchableIndexSchema>>
 
-/* Wire shapes with dictionary keys; resolved to `Searchable` on the client. */
+/** Wire shapes; the client resolves them to `Searchable`. */
 export type RawSearchableStation = v.InferOutput<typeof SearchableStationSchema>
 export type RawSearchableHub = v.InferOutput<typeof SearchableHubSchema>
 export type RawSearchableLine = v.InferOutput<typeof SearchableLineEntrySchema>
 export type RawSearchable = v.InferOutput<typeof SearchableSchema>
 
-/*
- * Client-resolved shapes with `lines`/`line` populated from the dictionary.
- * Discriminated union so narrowing on `type` fixes available fields (STATION
- * has one operator, HUB has none, LINE has one `line`).
- */
+/** Client shapes, with `lines`/`line` filled from the dictionary. */
 export type ResolvedSearchableStation =
   Omit<RawSearchableStation, 'lineKeys'> & { lines: SearchableLine[] }
 export type ResolvedSearchableHub =

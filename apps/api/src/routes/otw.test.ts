@@ -14,12 +14,9 @@ import { transferExitResolver } from 'utils/transfer-exits'
 import { ROUTE_CASES } from './trips.regression.cases'
 import { places, router } from './trips.snapshot'
 
-/*
- * /_internal/otw on real journeys: the network snapshot, the committed
- * timetable, and the same functions the endpoint calls. See docs/trip-events.md.
- */
+// /_internal/otw on real journeys, with the snapshot and committed timetable. See docs/trip-events.md.
 
-// The snapshot has no doors; these two stand in for the pinned rows.
+/** The snapshot has no doors; these two stand in. */
 const door = (id: string) => ({ id, ref: id.split(':')[1]!, name: null, signs: null })
 const exitsOf = transferExitResolver([
   { fromStationId: 'KCI-SUD', toStationId: 'LRTJBDB-DKA', fromExit: door('KCI-SUD:C'), toExit: door('LRTJBDB-DKA:B') },
@@ -48,7 +45,7 @@ function ask(from: string, to: string, { at = '07:30', walking, paymentMethod = 
   }
 }
 
-/** One step in a few words, without clock times: the timetable is refreshed, the instructions are not. */
+/** One step in a few words. No clock times, since the timetable changes. */
 function say(step: OtwStep): string {
   const tapped = 'tap' in step && step.tap
     ? ` tap ${step.tap.direction} ${step.tap.operator}${step.tap.segment === undefined ? '' : `#${step.tap.segment}`}${step.tap.surcharge ? ` Rp${step.tap.surcharge.fare}` : ''}`
@@ -142,7 +139,7 @@ describe('steps of a journey', () => {
   it('walks across the station where the platforms are far apart', () => {
     const manggarai = byKey(ask('KCI-CUK', 'KCI-DP').otw, 'C.CUK-MRI~B.MRI-DP')
     expect(manggarai.steps.map(say).slice(3, 6)).toEqual(['ALIGHT KCI-MRI', 'WALK KCI-MRI KCI-MRI CONCOURSE', 'BOARD KCI:B'])
-    // Platforms 1/2 to 5/6: only the trains tell which.
+    // Platforms 1/2 to 5/6 depend on the train.
     expect(stepsOf('KCI-MRI', 'KCI-PSE', 'C.MRI-JNG~C.JNG-PSE', { at: '09:00' })).toContain('WALK KCI-JNG KCI-JNG CONCOURSE')
   })
 
@@ -158,7 +155,7 @@ describe('steps of a journey', () => {
     expect(stepsOf('KCI-TNG', 'KCI-SUD', 'T.TNG-DU~C.DU-SUD').slice(3, 5)).toEqual(['ALIGHT KCI-DU', 'BOARD KCI:C'])
   })
 
-  // Setiabudi's escalators switch at 10.00, so a later train can need another car.
+  // Setiabudi's escalators switch at 10.00.
   it('says when the car position depends on the train, which /trips does not', () => {
     const { otw, trips } = ask('LRTJBDB-DKA', 'LRTJBDB-SET')
     const boards = otw.journeys.flatMap(j => j.steps.filter(s => s.type === 'BOARD' && s.at && s.carPosition !== undefined))
@@ -212,7 +209,7 @@ describe('a journey that starts or ends on foot', () => {
   })
 })
 
-// Dukuh Atas to Galunggung: the skybridge stays inside the paid area.
+// Dukuh Atas to Galunggung.
 describe('a bridge inside the paid area', () => {
   it('has no taps between two rides, which are one fare segment', () => {
     const journey = byKey(ask('TJ-H00127P', 'TJ-H00215P').otw, '1.H00127P-H00047P~_H00283P~6.H00283P-H00215P')
@@ -234,7 +231,7 @@ describe('a bridge inside the paid area', () => {
 })
 
 describe('inside=1', () => {
-  // What each id stands for, taps aside: `inside` may change whether an EXIT is tapped.
+  /** What each id stands for. Leaves out taps, which `inside` can change. */
   const named = (journey: OtwJourney) => new Map(journey.steps.map(s => [s.id, say(s).replace(/ tap .*/, '')]))
 
   it('opens on the platform when the rider boards here', () => {
@@ -261,10 +258,7 @@ describe('inside=1', () => {
   })
 })
 
-/*
- * Rules every answer keeps, on the regression routes plus the pairs above, at
- * different hours and paces.
- */
+/** Rules every answer keeps, at different hours and paces. */
 const PAIRS = [
   ...ROUTE_CASES.map(c => [c.from, c.to] as const),
   ['KCI-CUK', 'LRTJBDB-RAS'], ['LRTJBDB-SET', 'MRTJ-BLM'], ['LRTJBDB-SET', 'KCI-BKS'], ['LRTJBDB-SET', 'KCI-SUD'],
@@ -280,7 +274,7 @@ const ASKS: Ask[] = [
   { at: '23:40', walking: 'SLOW' }
 ]
 
-/** What may come right after each step; null is the end of the trip. */
+/** What may follow each step. Null ends the trip. */
 const AFTER: Record<OtwStep['type'], (OtwStep['type'] | null)[]> = {
   ENTER: ['BOARD', 'EXIT', 'WALK'],
   EXIT: ['WALK', null],
@@ -314,7 +308,7 @@ describe.each(PAIRS)('every answer from %s to %s', (from, to) => {
   })
 
   it('gives one route the same ids whenever it is asked', () => {
-    // Clock-dependent steps aside: which train is caught decides a STAY.
+    // A STAY depends on the train, so skip those.
     const seen = new Map<string, string>()
     for (const { journey } of journeys) {
       if (journey.steps.some(s => s.type === 'STAY')) continue
@@ -335,7 +329,7 @@ describe.each(PAIRS)('every answer from %s to %s', (from, to) => {
         if (tapIn.segment === undefined) expect(tapOut.surcharge).toBeDefined()
         else expect(journey.segments[tapIn.segment]!.operator).toBe(tapIn.operator)
       }
-      // Every segment is tapped once, in order, so the fares on the taps are the fare paid.
+      // One tap per segment, in order.
       expect(taps.filter(t => t.direction === 'IN' && t.segment !== undefined).map(t => t.segment)).toEqual(journey.segments.map((_, i) => i))
     }
   })
@@ -367,7 +361,7 @@ describe.each(PAIRS)('every answer from %s to %s', (from, to) => {
     }
   })
 
-  // The client moves riders onto later trains with minChangeS, so the walk it shows must be the same number.
+  // The client re-times with minChangeS, so the walks must match.
   it('times its walks as the change the engine charged', () => {
     for (const { journey } of journeys) {
       for (const { step, minChangeS } of journey.departures?.byBoard ?? []) {

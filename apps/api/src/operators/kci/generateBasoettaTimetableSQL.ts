@@ -2,47 +2,19 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { DAY_MASK_ALL } from 'db/schemas/schedules'
 
-/*
- * Timetable generator for the Soekarno-Hatta airport line (A), a.k.a. Basoetta.
- *
- * KAI moved this service off the commuter API onto a separate Next.js booking
- * app: `kci.id/api/krl/schedules?stationid=BST` returns 404, and the service is
- * absent from every other line-A station's board too. The live data now only
- * exists at airport-train.kci.id as a React Server Component action.
- *
- * That endpoint is a BOOKING api, not a departure board — it is date-scoped,
- * returns fares and seat availability, and is pinned to a build hash that
- * changes whenever KCI redeploys. It has no business in the live /sync path, so
- * this is an offline generator that emits a committed .sql file for manual
- * review and apply, exactly like the hand-transcribed LRT Jabodebek timetables
- * (operators/lrtjbdb/generateTimetableSQL.ts) which exist for the same reason.
- *
- * Usage:
- *   pnpm --filter api generate:basoetta-timetable
- *   pnpm --filter api generate:basoetta-timetable --date=2026-09-05
- */
+// Generate the Soekarno-Hatta line's timetable from KCI's booking app. Offline only; never put it
+// in /sync. Run `pnpm --filter api generate:basoetta-timetable [--date=2026-09-05]`.
 
 const ENDPOINT = 'https://airport-train.kci.id/train-schedule'
 const OUTPUT_SQL_PATH = path.resolve(__dirname, '../../db/scripts/kci_basoetta_timetable.sql')
 
-/*
- * Next.js server-action id. This is a BUILD HASH: it changes every time KCI
- * redeploys the booking app, and a stale value makes the endpoint return the
- * page shell with no trips at all rather than an error — which is why main()
- * treats an empty result as fatal instead of writing an empty timetable.
- *
- * Re-grab it from DevTools > Network > train-schedule > Request Headers >
- * next-action.
+/**
+ * Changes on every KCI redeploy; a stale one returns no trips. Copy it from DevTools > Network >
+ * train-schedule > Request Headers > next-action.
  */
 const NEXT_ACTION = '60d731219d2a2fa7de70494d4a721b4eff2eaf3457'
 
-/*
- * The API matches on these name strings as well as the station code, and a
- * mismatch returns ZERO TRIPS SILENTLY rather than an error — passing
- * stadestinationcode 'BST' with the wrong name reads exactly like "the airport
- * is not served". Deliberately NOT stations.formattedName: the booking app
- * wants 'bni city' and an unspaced 'batuceper'.
- */
+/** Must match the booking app exactly, or it silently returns no trips. Not stations.formattedName. */
 const QUERY_NAMES: Record<string, string> = {
   MRI: 'manggarai',
   SUDB: 'bni city',
@@ -52,21 +24,17 @@ const QUERY_NAMES: Record<string, string> = {
   BST: 'bandara soekarno hatta'
 }
 
-// boundFor uses the terminus's display name (stations.formattedName).
+/** The terminus's display name. */
 const BOUND_FOR: Record<string, string> = {
   BST: 'Bandara Soekarno-Hatta',
   MRI: 'Manggarai'
 }
 
-/*
- * A response carries only the ORIGIN departure and the DESTINATION arrival — no
- * intermediate stop times — so a per-station board needs one query per origin.
- * Ten queries cover the whole line in both directions.
- */
+/** Responses have no intermediate stops, so query each origin. */
 const NORTHBOUND_ORIGINS = ['MRI', 'SUDB', 'DU', 'RW', 'BPR'] // -> BST
 const SOUTHBOUND_ORIGINS = ['BST', 'BPR', 'RW', 'DU', 'SUDB'] // -> MRI
 
-// Courtesy delay between requests: this is someone's live booking backend.
+/** Be polite: this is a live booking backend. */
 const REQUEST_DELAY_MS = 400
 
 export interface Trip {
@@ -82,10 +50,7 @@ export interface ScheduleRow {
   trip: Trip
 }
 
-/*
- * The two-element server-action payload. The second element is the empty
- * arrival/depart filter the booking form sends; the endpoint expects both.
- */
+/** Two elements; the second is the form's empty time filter. */
 export function buildRequestBody(origin: string, destination: string, tripdate: string): string {
   const originName = QUERY_NAMES[origin]
   const destinationName = QUERY_NAMES[destination]
@@ -109,15 +74,9 @@ export function buildRequestBody(origin: string, destination: string, tripdate: 
   ])
 }
 
-/*
- * The response is an RSC flight stream, not JSON: trip objects sit inline among
- * chunk references and cannot be parsed whole. Find each `"noka":"` marker,
- * scan back to the enclosing brace, then forward tracking depth to its match,
- * and parse that slice. Objects repeat across the stream, so dedupe by noka.
- *
- * A slice that fails to parse is skipped rather than fatal — the stream is
- * truncated at the tail often enough that one bad object should not lose the
- * other 34 trips.
+/**
+ * Pull trip objects out of an RSC stream: find each `"noka":"` and match its braces. Skip slices
+ * that don't parse; the tail is often cut.
  */
 export function parseFlightStream(text: string): Trip[] {
   const byNoka = new Map<string, Trip>()
@@ -169,11 +128,7 @@ export function parseFlightStream(text: string): Trip[] {
   return [...byNoka.values()]
 }
 
-/*
- * The feed gives 'HHMM'; schedules stores 'HH:MM:SS'. The zero-padded hour is
- * load-bearing rather than cosmetic: timetables sort lexically on
- * estimatedDeparture, so an unpadded '6:18:00' sorts after the 11pm departures.
- */
+/** 'HHMM' to 'HH:MM:SS'. Always zero-pad: timetables sort as text. */
 export function normalizeTime(raw: string): string | null {
   const match = raw.trim().match(/^([01]\d|2[0-3])([0-5]\d)$/)
   if (!match?.[1] || !match[2]) return null
@@ -182,14 +137,7 @@ export function normalizeTime(raw: string): string | null {
 
 const esc = (value: string): string => value.replace(/'/g, '\'\'')
 
-/*
- * Emits one file for the whole line. Per station: clear the rows this file owns,
- * insert the fresh set, then flag the station synced.
- *
- * The DELETE is scoped by stationId AND lineCode. These stations also carry
- * Cikarang/Tangerang/Rangkasbitung rows written by the ordinary KCI sync, and a
- * station-wide delete would take those with it.
- */
+/** One file for the line. Delete by station and line, since KCI sync owns the other rows. */
 export function buildTimetableSQL(rows: ScheduleRow[], tripdate: string): string {
   const byStation = new Map<string, ScheduleRow[]>()
   for (const row of rows) {
@@ -214,13 +162,7 @@ export function buildTimetableSQL(rows: ScheduleRow[], tripdate: string): string
 
     blocks.push(
       `-- ${stationId}: ${stationRows.length} departures\n`
-      /*
-       * Scoped by line rather than by day: the Soekarno-Hatta service runs the
-       * same board every day, so this file owns every row for line A at the
-       * station and the day carries no information here. It is written
-       * explicitly rather than left to the column default so the mask is
-       * visible in the committed SQL.
-       */
+      // Same board every day; write the mask explicitly.
       + `DELETE FROM schedules WHERE stationId = '${esc(stationId)}' AND lineCode = 'A';\n`
       + 'INSERT INTO schedules (id, stationId, tripNumber, estimatedDeparture, estimatedArrival, boundFor, lineCode, dayMask, createdAt, updatedAt) VALUES\n'
       + values.join(',\n') + ';\n'
@@ -245,8 +187,7 @@ export function buildTimetableSQL(rows: ScheduleRow[], tripdate: string): string
 export function resolveTripDate(argv: string[], today = new Date()): string | { error: string } {
   const flag = argv.find(arg => arg.startsWith('--date='))
   if (!flag) {
-    // Two days out: today's early departures have already gone, and the booking
-    // app stops selling same-day seats close to departure.
+    // Two days out, since same-day seats sell out of the listing.
     const target = new Date(today)
     target.setDate(target.getDate() + 2)
     return target.toISOString().slice(0, 10)

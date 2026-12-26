@@ -13,7 +13,7 @@ import {
   watchTheme
 } from './theme'
 
-// One window for both the inline script and the module: they have to agree.
+/** One window for the inline script and the module, which must agree. */
 function fakeWindow({ stored = null, dark = false, path = '/', blocked = false }: {
   stored?: string | null
   dark?: boolean
@@ -143,7 +143,7 @@ describe('switching', () => {
     expect(attributes['data-theme']).toBe('dark')
   })
 
-  // Last: with storage blocked the pick lives in the module.
+  // Last, since the choice stays in the module.
   it('still switches with storage blocked', () => {
     const { attributes } = install({ blocked: true })
     setThemeMode('dark')

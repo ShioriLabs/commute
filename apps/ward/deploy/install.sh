@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Idempotent VPS bootstrap for ward. Run as root from /opt/ward after syncing
-# the app there (see apps/ward/README.md). Safe to re-run on every deploy.
+# Set ward up on the VPS, or update it. Run as root from /opt/ward. See apps/ward/README.md.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
@@ -48,7 +47,7 @@ echo "== systemd"
 install -m 644 deploy/ward-collect.service deploy/ward-checkpoint.service deploy/ward-checkpoint.timer /etc/systemd/system/
 systemctl daemon-reload
 
-# Don't start a collector that would crash-loop on a blank feed URL.
+# Never start without a feed URL; it would crash-loop.
 if grep -Eq '^WARD_FEED_URL=.+' "$ENV_FILE"; then
   systemctl enable --now ward-collect.service
   systemctl restart ward-collect.service

@@ -9,7 +9,7 @@ declare const __APP_VERSION__: string
 
 const ICON = 'w-5 h-5 shrink-0 text-slate-700'
 
-/** The settings rows in their boxes, plus the version: the sheet's body and the desktop panel's. */
+/** The settings rows and the version, for the sheet and the panel. */
 export default function SettingsList() {
   const { isInstallable, showIOSInstructions } = useInstall()
   const inPanel = useContext(SettingsListContext) !== null

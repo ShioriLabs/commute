@@ -6,37 +6,23 @@ import { dayTypeOf } from './observedHeadways'
 import { stationCodeOf } from './ids'
 import { expectedWaitS } from './tjWaits'
 
-/*
- * Estimated TransJakarta ride times for the trip planner, from the observed run
- * times (db/data/runtimes.planner.ts, fitted by `fit:tj-runtimes`; see
- * docs/tj-observed-timings.md).
- *
- * These are ESTIMATES, used only for `estimate` on a journey and, in sort mode,
- * its place in the arrival order (utils/journey-times.ts). They are never
- * stamped onto a leg as a departure or arrival: every client reads those as
- * timetable facts, and TransJakarta has no timetable.
- *
- * Pure lookups over the generated table; the index is built once per isolate.
- */
+// Estimate TransJakarta ride times from observed ones. Never stamp these on a leg; clients read leg
+// times as timetable facts. See docs/tj-observed-timings.md.
 
 type RideLeg = Extract<RouteLeg, { type: 'RIDE' }>
 
-/** Which statistic to sum: the median, or the p75 for a more cautious arrival. */
+/** Median, or p75 for a cautious arrival. */
 export type RuntimeStatistic = 'median' | 'p75'
 
-/**
- * Share of a leg's metres that must come from measured hops before the rest may
- * be priced at the leg's own pace. Below it the leg gets no estimate at all
- * rather than one mostly made of extrapolation.
- */
+/** Share of a leg that must be measured before the rest is extrapolated. */
 export const MIN_PRICED_SHARE = 0.5
 
 const DAY_S = 86_400
 
-/** First hour of each block, from the generated labels ('07-10' -> 7). */
+/** First hour of each block ('07-10' is 7). */
 const BLOCK_STARTS = TJ_RUNTIME_BLOCKS.map(label => Number(label.slice(0, 2)))
 
-/** The block a moment falls in. Past midnight it wraps; the day type stays the request's. */
+/** The block a moment falls in. Wraps past midnight. */
 export function blockAt(clockS: number): number {
   const hour = Math.floor((((clockS % DAY_S) + DAY_S) % DAY_S) / 3600)
   let block = 0
@@ -53,7 +39,7 @@ interface HopRef {
 
 let index: Map<string, HopRef> | undefined
 
-/** `${line}|${from}>${to}` -> the line-direction table and hop position. */
+/** `${line}|${from}>${to}` to the table and hop position. */
 function getIndex(): Map<string, HopRef> {
   if (index) return index
   index = new Map()
@@ -68,33 +54,18 @@ function getIndex(): Map<string, HopRef> {
 
 export interface TjEstimateInputs {
   day: ServiceDay
-  /** The headway map the search used for this request (fares.ts headwaysFor). */
+  /** The search's headway map. */
   headways: ReadonlyMap<string, number>
-  /** Service windows for the request's day (fares.ts serviceHoursMap). */
+  /** Service windows for the day. */
   serviceHours: ReadonlyMap<string, ServiceWindow>
-  /** Observed headways in force for this request; off waits plain h/2 (utils/tjWaits.ts). Default on. */
+  /** Observed headways in force. Off waits half a headway. */
   observed?: boolean
   statistic?: RuntimeStatistic
 }
 
 /**
- * The expected wait and the ride for one TransJakarta leg, given when the rider
- * is standing at its boarding stop. Null when it cannot be estimated honestly:
- * not a TJ leg, no headway, every line that serves it closed by the time a bus
- * would come, or no serving line whose hops the table can price.
- *
- * - Wait: utils/tjWaits.ts, the same model the search ranks by. A leg on a
- *   stretch several lines share waits for any of them (findInterliningLineCodes,
- *   narrowed to the lines running when the rider arrives).
- * - Ride: each hop's median (or p75) in the block the running clock is in, so a
- *   leg crossing 10:00 changes block halfway. Hops without a cell are priced at
- *   the leg's own pace if MIN_PRICED_SHARE of its metres are measured. Priced on
- *   the boarded line, else the first other serving line the table covers: they
- *   run the same road, and a line whose hops were never reported (4D's
- *   Kuningan Madya -> Setiabudi Integritas) must not sink the estimate.
- * - Bias: summed medians undershoot a whole trip (right-skewed hops), so the
- *   line's trip-sum bias in the boarding block is applied in proportion to how
- *   much of the line the leg covers. Not applied to p75 sums.
+ * Expected wait and ride for one TJ leg, or null when it can't be estimated. Sums hop medians by
+ * the block the clock is in, then corrects the median's bias.
  */
 export function estimateTjLeg(leg: RideLeg, atS: number, inputs: TjEstimateInputs): { waitS: number, rideS: number } | null {
   if (leg.operator !== 'TJ' || leg.stationIds.length < 2) return null
@@ -124,7 +95,7 @@ export function estimateTjLeg(leg: RideLeg, atS: number, inputs: TjEstimateInput
   return null
 }
 
-/** The leg ridden on one line from `boardS`, or null when the table cannot price it on that line. */
+/** The ride on one line, or null when the table can't price it. */
 function rideOn(lineCode: string, leg: RideLeg, boardS: number, inputs: TjEstimateInputs): number | null {
   const dayType = dayTypeOf(inputs.day)
   const statistic = inputs.statistic ?? 'median'
@@ -146,7 +117,7 @@ function rideOn(lineCode: string, leg: RideLeg, boardS: number, inputs: TjEstima
       measuredM += metres
       clockS += seconds
     } else {
-      // Unknown metres cannot be priced at any pace.
+      // Unknown metres have no price.
       if (metres <= 0) return null
       unmeasuredM += metres
     }

@@ -5,62 +5,36 @@ import { encodePolyline, simplify, type LngLat } from '../../utils/polyline'
 import { haversineMeters } from '../../utils/geo'
 import { parseCSV } from './gtfs'
 
-/*
- * The real shape of every hop a ride leg can contain, prebaked into
- * data/trackShapes.generated.ts and served at /_internal/track-shapes for the
- * Android trip mode, which otherwise projects a rider onto the straight line
- * between two stops (see docs/track-shapes.md).
- *
- * Keyed `${fromStationId}>${toStationId}`: the consecutive stops of a leg's
- * `stops`, with no line code, since track between two stations is the same
- * whichever line runs it and a merged interlined leg cannot name one line per
- * hop. A missing key means "no shape"; the app keeps the straight line.
- *
- * Sources:
- *   - Rail: the OSM traces in data/geometry (generateTrackGeometry.ts), one per
- *     pair of consecutive stops. A hop that runs past stops without calling
- *     (Stop.passThrough, Stop.serves) is stitched from every segment it covers,
- *     exactly as generateEdgesSQL prices it. Both directions.
- *   - TransJakarta: the GTFS shapes, cut at each halte by shape_dist_traveled.
- *     Directed, since a bus can take a different street each way.
- *
- * Re-run after generate:track-geometry or a TJ GTFS import, then re-run
- * generate:edges, which prices the TJ poster-override corridors from these:
- *   pnpm --filter api generate:track-shapes
- * TJ needs the feed extracted under scripts/file_gtfs/, as generateTJSQL does.
- */
+// Bake the shape of every hop, keyed `${fromStationId}>${toStationId}`: rail from data/geometry,
+// TransJakarta from GTFS. After generate:track-geometry or a TJ import, run `pnpm --filter api
+// generate:track-shapes`, then generate:edges. See docs/track-shapes.md.
 
 const GEOMETRY_DIR = `${__dirname}/../data/geometry`
 const FEED_DIR = `${__dirname}/file_gtfs`
 const OUTPUT_PATH = `${__dirname}/../data/trackShapes.generated.ts`
 
-// Same scope as generateTJSQL: the services the router knows about.
+/** Match generateTJSQL's scope. */
 const TJ_SCOPE_DESC = new Set(['BRT', 'Angkutan Umum Integrasi'])
 
-// Finer than any GPS fix the app will compare against, coarse enough to drop
-// the OSM and GTFS vertices that only restate a straight run.
+/** Finer than any GPS fix, coarse enough to drop needless vertices. */
 const SIMPLIFY_M = 3
 
-// A TJ cut whose end lands further than this from the feed's own halte is a bad
-// shape_dist_traveled, not a halte set back from the road: dropped, so the app
-// keeps its straight line rather than placing the halte somewhere it isn't.
-// Harmoni came out 1.5 km off in the 2026-06-29 feed.
+/** Drop a TJ cut ending farther than this from its halte; its shape_dist_traveled is bad. */
 const MAX_END_OFFSET_M = 150
 
-// How far past a matched stop the shape must carry on before placeStops stops
-// looking for a closer match: well beyond any halte's own platform and road.
+/** How far past a match to keep looking for a closer one. */
 const LEAVE_STOP_M = 2_000
 
 const ATTRIBUTION = 'Rail: © OpenStreetMap contributors, ODbL-1.0 (https://www.openstreetmap.org/copyright). TransJakarta: TransJakarta GTFS.'
 
 export const shapeKey = (from: string, to: string): string => `${from}>${to}`
 
-/** A traced segment as stored in data/geometry: its coordinates run from `from` to `to`. */
+/** A traced segment, with coordinates from `from` to `to`. */
 export interface Segment { from: string, to: string, coords: LngLat[] }
 
 const pairKey = (a: string, b: string): string => [a, b].sort().join('|')
 
-/** The segments of data/geometry, by unordered station pair. */
+/** Segments by unordered station pair. */
 export function indexSegments(segments: Segment[]): Map<string, Segment> {
   return new Map(segments.map(s => [pairKey(s.from, s.to), s]))
 }
@@ -71,12 +45,7 @@ function oriented(index: Map<string, Segment>, from: string, to: string): LngLat
   return segment.from === from ? segment.coords : [...segment.coords].reverse()
 }
 
-/*
- * One hop's shape: the segments between each pair of the stops it covers, end
- * to end. Consecutive segments meet at the same snapped station point, so the
- * joint is kept once. Null when any segment is missing: a partial shape would
- * place the rider on track that stops short of the station.
- */
+/** Join the segments a hop covers. Null when any is missing. */
 export function stitch(index: Map<string, Segment>, stationIds: string[]): LngLat[] | null {
   const out: LngLat[] = []
   for (let i = 1; i < stationIds.length; i++) {
@@ -87,10 +56,7 @@ export function stitch(index: Map<string, Segment>, stationIds: string[]): LngLa
   return out
 }
 
-/*
- * The hops a rail line's legs can contain, directed: the same walk
- * generateEdgesSQL makes, so every edge the router can ride has a matching key.
- */
+/** Directed hops of a rail line, the same walk generateEdgesSQL makes. */
 export function railHops(line: LineTopology): { from: string, to: string, covered: string[] }[] {
   const id = (s: Stop) => `${line.operator}-${s.station}`
   const lists = line.pathReverse ? [line.path, line.pathReverse] : stopLists(line)
@@ -101,7 +67,7 @@ export function railHops(line: LineTopology): { from: string, to: string, covere
       if (covered.some(s => s.unbuilt)) continue
       const ids = covered.map(id)
       hops.push({ from: ids[0]!, to: ids[ids.length - 1]!, covered: ids })
-      // A pathReverse line lists each direction itself, so its hops are one-way.
+      // `pathReverse` already lists the other direction.
       if (hop.bothWays && !line.pathReverse) {
         const back = [...ids].reverse()
         hops.push({ from: back[0]!, to: back[back.length - 1]!, covered: back })
@@ -126,14 +92,10 @@ export function railShapes(lines: LineTopology[], index: Map<string, Segment>): 
   return { shapes, missing }
 }
 
-/** A GTFS shape point: position plus distance along the shape, in metres. */
+/** A GTFS shape point, with metres along the shape. */
 export interface ShapePoint { lng: number, lat: number, dist: number }
 
-/*
- * The stretch of `shape` between two distances along it, with both ends
- * interpolated onto the exact distance so the cut starts and ends where the
- * feed puts the stops. Null when the range is empty or off the shape.
- */
+/** Cut the shape between two distances, interpolating both ends. Null when out of range. */
 export function cutShape(shape: ShapePoint[], from: number, to: number): LngLat[] | null {
   if (!(to > from) || shape.length < 2) return null
   if (from < shape[0]!.dist || to > shape[shape.length - 1]!.dist) return null
@@ -154,7 +116,7 @@ export function cutShape(shape: ShapePoint[], from: number, to: number): LngLat[
   return [at(from), ...inner, at(to)]
 }
 
-/** Distance along a shape, measured, for a feed that leaves shape_dist_traveled empty. */
+/** Measure along a shape when the feed gives no distances. */
 export function measureShape(points: LngLat[]): ShapePoint[] {
   let dist = 0
   return points.map(([lng, lat], i) => {
@@ -163,16 +125,9 @@ export function measureShape(points: LngLat[]): ShapePoint[] {
   })
 }
 
-/*
- * Where along `shape` each stop sits, in metres, for a feed whose stop_times
- * carry no shape_dist_traveled (the 2026-07-24 export has none at all).
- *
- * Forward only: each stop is searched for from where the last one landed, so a
- * route that passes the same road twice (a loop, an out-and-back) places its
- * second visit on the second pass. The search stops once it has a match within
- * MAX_END_OFFSET_M and the shape has wandered well away from the stop again.
- * A stop with no match that close is null and does not advance the search: its
- * two hops go without a shape rather than being cut somewhere wrong.
+/**
+ * Place each stop along `shape`, searching forward only, so loops match the right pass. Null when
+ * nothing is close.
  */
 export function placeStops(shape: ShapePoint[], stops: (LngLat | null)[]): (number | null)[] {
   let from = 0
@@ -207,13 +162,9 @@ function loadFeed(file: string): Record<string, string>[] {
   return parseCSV(fs.readFileSync(`${FEED_DIR}/${file}`, 'utf-8'))
 }
 
-/*
- * TransJakarta hops from the GTFS feed: every pair of consecutive median or
- * roadside haltes on an in-scope trip, cut out of that trip's shape. Stops are
- * collapsed to their parent halte and the pair skipped unless both are H/B
- * stops, exactly as generateTJSQL builds `edges`, so the keys line up with the
- * station ids the router uses. Where trip variants disagree on a pair, the
- * shortest cut wins, the same rule that picks the edge distance.
+/**
+ * TransJakarta hops cut from the feed's shapes. Collapse stops as generateTJSQL does; the shortest
+ * cut wins.
  */
 function tjShapes(): { shapes: Map<string, { coords: LngLat[], length: number }>, rejected: string[] } {
   const routes = loadFeed('routes.txt')
@@ -234,12 +185,7 @@ function tjShapes(): { shapes: Map<string, { coords: LngLat[], length: number }>
     return at ? haversineMeters(at[1], at[0], p[1], p[0]) : 0
   }
 
-  /*
-   * The feed's own distances are used only when a shape and every stop on a
-   * trip carry them, since they must share one scale. Otherwise the shape is
-   * measured and the stops placed on it (measureShape, placeStops): the
-   * 2026-07-24 export dropped shape_dist_traveled from both files.
-   */
+  // Use the feed's distances only when the shape and every stop have them.
   const rawShapes = new Map<string, { seq: number, point: LngLat, dist: number | null }[]>()
   for (const p of loadFeed('shapes.txt')) {
     const list = rawShapes.get(p.shape_id!) ?? []
@@ -264,7 +210,7 @@ function tjShapes(): { shapes: Map<string, { coords: LngLat[], length: number }>
     list.push({
       seq: Number(r.stop_sequence),
       stop: parent,
-      // The platform's own position where the feed has one: it sits on the bus's side of the road.
+      // Prefer the platform's position, on the bus's side of the road.
       at: stopAt.get(r.stop_id!) ?? stopAt.get(parent) ?? null,
       dist: r.shape_dist_traveled === '' ? null : Number(r.shape_dist_traveled)
     })
@@ -305,7 +251,7 @@ function tjShapes(): { shapes: Map<string, { coords: LngLat[], length: number }>
     }
   }
   if (placed > 0) console.log(`Placed haltes on the shape for ${placed} of ${stopTimes.size} TJ trips (no shape_dist_traveled in the feed).`)
-  // A pair another trip cut cleanly is fine; only report the ones left without.
+  // Report only pairs no trip could cut.
   return { shapes: out, rejected: [...rejected].filter(k => !out.has(k)) }
 }
 
@@ -320,7 +266,7 @@ function loadSegments(): Segment[] {
   return segments
 }
 
-// FNV-1a, hex: the version only has to change when the shapes do.
+/** FNV-1a, hex. Changes only when the shapes do. */
 function fnv1a(text: string): string {
   let hash = 0x811c9dc5
   for (let i = 0; i < text.length; i++) {
@@ -330,7 +276,7 @@ function fnv1a(text: string): string {
   return hash.toString(16).padStart(8, '0')
 }
 
-// Encoded polylines use ASCII 63-126, which includes the backslash.
+/** Encoded polylines can contain backslashes. */
 const quote = (s: string): string => `'${s.replace(/\\/g, '\\\\')}'`
 
 function main(): void {
@@ -347,9 +293,7 @@ function main(): void {
   const body = entries.map(([k, v]) => `    ${quote(k)}: ${quote(v)}`).join(',\n')
   fs.writeFileSync(OUTPUT_PATH, `import type { TrackShapes } from '@commute/schemas'
 
-// GENERATED by \`pnpm --filter api generate:track-shapes\` from data/geometry
-// (rail) and the TransJakarta GTFS shapes. Do not edit; see
-// db/scripts/generateTrackShapes.ts and docs/track-shapes.md.
+/** GENERATED, re-run \`pnpm --filter api generate:track-shapes\`. See docs/track-shapes.md. */
 export const TRACK_SHAPES: TrackShapes = {
   version: ${quote(version)},
   attribution: ${quote(ATTRIBUTION)},
@@ -359,7 +303,7 @@ ${body}
 }
 `)
 
-  // Coverage against the hops the router can ride, per operator family.
+  // Coverage of routable hops, per operator family.
   const covered = { rail: [0, 0], tj: [0, 0] }
   for (const line of TOPOLOGY) {
     const bucket = line.operator === 'TJ' ? covered.tj : covered.rail

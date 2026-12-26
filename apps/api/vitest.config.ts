@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { defineConfig } from 'vitest/config'
 
-// tsconfig has baseUrl: "src"; mirror the src-root import style for tests.
+/** Resolve from src, as tsconfig's baseUrl does. */
 export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
@@ -11,8 +11,8 @@ export default defineConfig({
       include: ['src/**/*.ts'],
       exclude: [
         'src/**/*.test.ts',
-        'src/db/scripts/**', // one-off codegen (generate*SQL.ts)
-        'src/operators/**/generate*.ts', // codegen (e.g. lrtjbdb/generateTimetableSQL.ts)
+        'src/db/scripts/**', // codegen
+        'src/operators/**/generate*.ts', // codegen
         'src/db/schemas/**', // Kysely type/schema declarations
         'src/db/data/**', // static topology data
         'src/app.ts' // Worker entry / wiring

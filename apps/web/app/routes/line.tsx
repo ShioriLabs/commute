@@ -23,14 +23,10 @@ const swrConfig = {
   shouldRetryOnError: false
 }
 
-// A route-param title rather than a "loading" placeholder: the SPA shell's
-// crawler-rewritten title is replaced on hydration, and the real name only
-// arrives after an API fetch, so a placeholder here is what Google indexes
-// whenever its render snapshot wins that race.
-// The description needs the API data, so the page renders its own <meta>
-// (React 19 hoists it into <head>) instead of meta() returning one. The
-// middleware's crawler description is replaced on hydration, so without this
-// Google indexed the generic site description. See station.tsx.
+/**
+ * Never title it "loading"; Google may index it. The page renders its own description once loaded.
+ * See station.tsx.
+ */
 export function meta({ params, location }: Route.MetaArgs) {
   return [
     { title: servedTitleOr(location.pathname, linePageTitle(params.operator, params.lineCode, null)) }
@@ -80,7 +76,7 @@ export default function LinePage({ params }: Route.ComponentProps) {
             onRetry={() => void mutate()}
           />
         )}
-        {/* Keyed per line so branch-view state resets when navigating between lines. */}
+        {/* Keyed by line, to reset the branch. */}
         {!isLoading && detail && <LineStrip key={`${params.operator}-${params.lineCode}`} detail={detail} />}
         {!isLoading && <ReportIssueLink page={`/lines/${params.operator}/${params.lineCode}`} className="mt-8 mx-4" />}
       </div>

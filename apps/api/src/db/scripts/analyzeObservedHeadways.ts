@@ -6,39 +6,9 @@ import { SnapshotCollector } from './observedHeadways/collector'
 import { DEFAULT_GATE, type HealthGate, intervals, wibHour } from './observedHeadways/health'
 import { type Dir, inputFiles, lines, type SnapshotRecord } from './observedHeadways/snapshots'
 
-/*
- * Observed TJ headways from ward's snapshots (apps/ward, docs/adr/ward-collector.md),
- * compared against the GTFS-derived values in headways.ts.
- *
- *   pnpm --filter api analyze:headways --dir <dir> [--days 30] [--hours 17-19]
- *     [--lines 1,9] [--healthy-min 400] [--no-interpolate] [--max-obs-gap-ms 300000]
- *
- * <dir> holds ward's daily archives and/or hourly files (see
- * observedHeadways/snapshots.ts). Extraction, the health gate and the
- * arrival rules live in observedHeadways/ and are shared with
- * fitObservedHeadways.ts; this script is the one-window report.
- *
- * Method (settled during the 2026-09-29 spike):
- *   - An arrival at stop A is a bus's `next_stops` changing from A to B
- *     between two observations. Stops passed between two observations (the bus
- *     went A -> C inside one ~30s interval) are credited with interpolated times
- *     (--no-interpolate turns that off; it would wrongly credit express
- *     variants with haltes they skip).
- *   - Direction comes from the stop order along the line's path/pathReverse.
- *   - Observations further apart than --max-obs-gap-ms don't bound an arrival
- *     tightly enough to keep. A bus standing at a halte stops sending updates
- *     for minutes, so this has to be generous; 2 min dropped half of K1.
- *   - The relay can send snapshots whose positions are stale. A snapshot is
- *     healthy when at least half the in-scope buses that are running updated
- *     since the previous one (--healthy-min N switches to the old fixed count
- *     of N fresh buses, which undercounts nights and weekends). Unhealthy
- *     stretches count as gaps, and so does any silence over 90s between
- *     snapshots (collector restarts, missing days).
- *   - Headway = healthy time / arrivals inside healthy time (a rate). The
- *     mean of consecutive gaps is also shown, but it is biased short when
- *     healthy windows are brief: a long headway is the one most likely to
- *     straddle a gap and get dropped.
- */
+// Report observed TJ headways against GTFS for one window. Run `pnpm --filter api analyze:headways
+// --dir <dir> [--days 30] [--hours 17-19] [--lines 1,9] [--healthy-min 400] [--no-interpolate]
+// [--max-obs-gap-ms 300000]`. See docs/adr/ward-collector.md.
 
 const HEALTHY_STEP_MS = 10_000
 
@@ -74,7 +44,7 @@ async function main() {
 
   const order = buildOrder(TOPOLOGY)
 
-  // ── stream snapshots → per-vehicle series, deduped on the relay's update time ──
+  // Stream snapshots into per-vehicle series
   const collector = new SnapshotCollector(new Set(order.keys()), GATE)
   for (const file of files) {
     for await (const line of lines(file)) {
@@ -84,14 +54,14 @@ async function main() {
   const { t0, t1, snapCount, degradedSnaps } = collector
   const unhealthy = intervals(collector.gaps)
 
-  // ── transitions → arrivals ─────────────────────────────────────────────────
+  // Turn transitions into arrivals
   const { arrivals, stats } = extractArrivals(collector.series.values(), order, {
     maxObsGapMs: MAX_OBS_GAP_MS,
     interpolate: INTERPOLATE,
     keep: inHours
   })
 
-  // ── per (line, stop, dir) metrics ─────────────────────────────────────────────
+  // Metrics per (line, stop, dir)
   let healthyMs = 0
   for (let t = t0; t < t1; t += HEALTHY_STEP_MS) if (inHours(t) && !unhealthy.contains(t)) healthyMs += HEALTHY_STEP_MS
 
@@ -120,7 +90,7 @@ async function main() {
     })
   }
 
-  // ── report ───────────────────────────────────────────────────────────────────
+  /** report */
   const fmt = (t: number) => new Date(t).toLocaleString('en-GB', { timeZone: 'Asia/Jakarta' })
   const q = (a: number[], p: number) => a[Math.floor(p * (a.length - 1))] ?? NaN
   const dist = (a: number[]) => {

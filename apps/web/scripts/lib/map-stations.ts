@@ -18,7 +18,7 @@ export async function fetchStations(base = PROD_API): Promise<Map<string, Statio
 interface LineDetail { segments: { stations: { id: string, stationNumber: string | null }[] }[] }
 interface Operator { code: string, mode: string, lines: { lineCode: string }[] }
 
-/** Station id -> the numbers printed in its rail roundels ("B20", "AB01"). TJ haltes print none. */
+/** Station id to its printed numbers. TJ prints none. */
 export async function fetchStationNumbers(base = PROD_API): Promise<Map<string, string[]>> {
   const operators = await get<Operator[]>(base, '/operators')
   const out = new Map<string, Set<string>>()

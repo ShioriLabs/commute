@@ -58,10 +58,7 @@ function Segmented<T extends string>({ label, options, value, onChange }: {
   )
 }
 
-/*
- * Every standing criterion in one sheet. Changes apply as they are tapped; the
- * descriptions are why these are not inline toggles on the bar.
- */
+/** Every setting in one sheet. Applies on tap. */
 export default function CriteriaSettingsSheet({ open, criteria, onChange, onClose }: Props) {
   const set = (next: Partial<FareCriteria>) => {
     haptic()

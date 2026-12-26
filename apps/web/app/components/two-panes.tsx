@@ -3,7 +3,7 @@ import { CaretLeftIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
 import { pageTitleBackdrop } from '~/components/page-header'
 
-// Scrolls with the page until its end is on screen, then holds there. One that fits never moves.
+/** Scrolls until its end shows, then stays. */
 const PANE = 'sticky top-[min(0px,calc(100dvh-var(--pane-h,100dvh)))] pt-6 pb-10'
 
 function usePaneHeight<T extends HTMLElement>() {
@@ -24,19 +24,15 @@ interface Props {
   tints: readonly string[]
   onClose: () => void
   closeLabel: string
-  // What the left panel is, for readers.
+  /** For screen readers. */
   label: string
-  // On the back chevron's line.
+  /** Beside the back button. */
   lead?: ReactNode
   panel: ReactNode
   children: ReactNode
 }
 
-/*
- * A desktop page in home's frame: a panel where home's rail is, the content
- * beside it. Both scroll with the page, and the shorter one waits at its end
- * while the other finishes. Used by the station and hub pages.
- */
+/** A panel and the content beside it. Both scroll with the page; the shorter one waits at its end. */
 export default function TwoPanes({ tints, onClose, closeLabel, label, lead, panel, children }: Props) {
   const panelRef = usePaneHeight<HTMLElement>()
   const contentRef = usePaneHeight<HTMLDivElement>()

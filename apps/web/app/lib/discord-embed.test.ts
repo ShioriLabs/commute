@@ -35,7 +35,7 @@ describe('fareEmbed', () => {
     expect(texts({ rides: [ride('LRTJBDB:BK', 'Cikoko', 'Jatimulya', 'Jatimulya')] })[1]).toBe('Naik LRT Lin Bekasi, turun di **Jatimulya**')
   })
 
-  // Discord rejects the whole card over any other button key.
+  // Discord rejects any other key.
   it('uses link buttons only', () => {
     const row = JSON.parse(fareEmbed(input({}))).component.components.at(-1)
     for (const button of row.components) expect(Object.keys(button).sort()).toEqual(['label', 'style', 'type', 'url'])

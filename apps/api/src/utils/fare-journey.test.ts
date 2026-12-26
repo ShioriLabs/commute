@@ -3,15 +3,7 @@ import type { FareContext } from '@commute/constants'
 import type { Criteria, RideLeg, RouteLeg, TransferLeg } from '@commute/tsundere'
 import { assembleJourney, planJourney, stationNamer } from 'utils/fare-journey'
 
-/*
- * The assembly pipeline, lifted out of routes/fares.ts.
- *
- * It was untestable while it lived inside the request handler, which is how a
- * 130-line block of corridor folding, interlining and headsign resolution ended
- * up with no coverage at all. The fixtures below are captured from real
- * production responses, so these double as the regression harness proving the
- * extraction changed nothing.
- */
+// Test the pipeline on captured production responses.
 
 const CONTEXT: FareContext = {
   paymentMethod: 'STORED_VALUE',
@@ -47,7 +39,7 @@ const walk = (from: string, to: string, distanceM: number): TransferLeg => ({
   noTap: false
 })
 
-/** Names every id as `Name:<id>`, so a missing lookup is visible in assertions. */
+/** Name ids as `Name:<id>`, so a missing one shows. */
 const namerFor = (legs: RouteLeg[], extra: string[] = []) => {
   const ids = new Set([
     ...legs.flatMap(l => l.type === 'RIDE' ? l.stationIds : [l.fromStationId, l.toStationId]),
@@ -63,14 +55,12 @@ const build = (legs: RouteLeg[], over: Partial<Criteria> = {}, labels: Parameter
 
 describe('planJourney', () => {
   it('reports every station it will need a name for, including headsign termini', () => {
-    // The batched lookup in routes/fares.ts is built from exactly this list, so
-    // an id missing here surfaces as a raw `KCI-BOO` leaking into the response
-    // rather than as a crash — the failure mode that makes it worth pinning.
+    // An id missing here leaks raw into the response.
     const { plan } = build([ride('LRTJBDB', 'BK', ['DKA', 'SET', 'RAS'], 3000)])
     for (const id of ['LRTJBDB-DKA', 'LRTJBDB-SET', 'LRTJBDB-RAS']) {
       expect(plan.stationIds).toContain(id)
     }
-    // Headsign termini are off-path but still rendered, so they must be fetched.
+    // Headsign termini are off the path but still shown.
     expect(plan.stationIds.length).toBeGreaterThan(3)
   })
 
@@ -107,17 +97,13 @@ describe('assembleJourney', () => {
     expect(transfer).toBeDefined()
     if (transfer?.type !== 'TRANSFER') return
     expect(transfer.distanceM).toBe(90)
-    // Free walks carry neither field; only surcharged corridors do.
+    // Only surcharged corridors carry these.
     expect(transfer.fare).toBeUndefined()
     expect(transfer.corridorLabel).toBeUndefined()
     expect(journey.transferCount).toBe(1)
   })
 
-  /*
-   * Interlining: the LRT Jabodebek DKA..CWG trunk is served by both the Bekasi
-   * and Cibubur lines, so either train gets the rider there. Captured from
-   * production's /fares/LRTJBDB-DKA/LRTJBDB-CWG.
-   */
+  // Both lines serve the DKA..CWG trunk. Captured from /fares/LRTJBDB-DKA/LRTJBDB-CWG.
   describe('back-to-back walks', () => {
     const legs = () => [
       walk('TJ-X', 'KCI-BOO', 560),
@@ -138,11 +124,7 @@ describe('assembleJourney', () => {
       expect(merged.transferCount).toBe(separate.transferCount)
     })
 
-    /*
-     * Routes are compared on walking, here and again after retiming, so the
-     * total stays raw: rounding only merged walks up could hand LEAST_WALKING
-     * to the route that walks further.
-     */
+    // Keep the total raw; rounding could favour the longer walk.
     it('keeps the walking total raw for comparing routes', () => {
       expect(build(legs(), { walkDistanceM: 650 }).journey.walkDistanceM).toBe(650)
       expect(build(legs()).plan.criteria).toBeDefined()
@@ -168,11 +150,10 @@ describe('assembleJourney', () => {
   })
 
   it('omits a headsign whose terminus is not in the database', () => {
-    // A terminus the lookup cannot resolve would otherwise echo its raw id into
-    // rider-facing text.
+    // Never show a raw terminus id.
     const legs = [ride('LRTJBDB', 'BK', ['DKA', 'SET', 'RAS'], 3000)]
     const plan = planJourney(legs, criteria(), [], CONTEXT)
-    // Deliberately resolve only the stops, never the headsign termini.
+    /** Resolve the stops, not the termini. */
     const partial = stationNamer(legs[0]!.stationIds.map(id => ({ id, name: `Name:${id}` })))
     const journey = assembleJourney(plan, partial, CONTEXT)
     const leg = journey.legs[0]!
@@ -180,13 +161,8 @@ describe('assembleJourney', () => {
     expect(leg.headsign).toBeNull()
   })
 
-  /*
-   * The Dukuh Atas corridor: MRT Dukuh Atas -> KCI Sudirman -> LRT Dukuh Atas is
-   * two walks in the graph but one paid interchange to a rider, and it hides a
-   * 140m walk inside the paid area that no edge accounts for. Captured from
-   * /fares/MRTJ-BNH/LRTJBDB-CWG?paymentMethod=QRIS_TAP, which returns exactly
-   * one 540m transfer at Rp 3.000.
-   */
+  // Two walks in the graph, one paid change to a rider. Captured from
+  // /fares/MRTJ-BNH/LRTJBDB-CWG?paymentMethod=QRIS_TAP.
   describe('surcharged corridor folding', () => {
     const corridorLegs = () => [
       ride('MRTJ', 'M', ['BNH', 'DKA'], 2000),
@@ -212,7 +188,7 @@ describe('assembleJourney', () => {
     })
 
     it('adds the internal peron walk no edge accounts for', () => {
-      // 90 + 310 walked between stations, plus 140m inside the paid area.
+      /** 90 + 310 between stations, 140m inside the paid area. */
       const transfer = assemble().legs.find(l => l.type === 'TRANSFER')
       if (transfer?.type !== 'TRANSFER') throw new Error('expected a transfer leg')
       expect(transfer.distanceM).toBe(540)
@@ -223,19 +199,10 @@ describe('assembleJourney', () => {
     })
   })
 
-  /*
-   * Platform badges, from the field-verified PLATFORM_CODES table.
-   *
-   * Worth pinning because the lookup fails SILENTLY: the key wants a bare
-   * topology code for the next hop (`KRI`) while the leg carries full ids
-   * (`KCI-KRI`), and a miss is indistinguishable from "no platform known" —
-   * which is the correct answer at most stations. Without this test a broken
-   * key would look exactly like normal operation.
-   */
+  // A wrong key fails silently: it looks like "no platform known".
   describe('platform codes', () => {
     it('names the boarding platform, keyed on the direction of travel', () => {
-      // Cakung eastbound to Bekasi leaves via KRI (peron 1/2); the same station
-      // westbound leaves via KLDB (peron 3/4). Same station, same line.
+      // Eastbound leaves from 1/2, westbound from 3/4.
       const east = build([ride('KCI', 'C', ['CUK', 'KRI', 'BKS'], 6000)]).journey.legs[0]!
       if (east.type !== 'RIDE') throw new Error('expected a ride leg')
       expect(east.platformCode).toBe('1/2')
@@ -246,8 +213,7 @@ describe('assembleJourney', () => {
     })
 
     it('omits the field entirely where no verified platform exists', () => {
-      // MRT has no entries at all. Absent, never null: the UI renders nothing
-      // rather than a blank badge, and a guess would send a rider trackside.
+      // Unknown means absent, never null or a guess.
       const leg = build([ride('MRTJ', 'M', ['DKA', 'LBB'], 8000)]).journey.legs[0]!
       if (leg.type !== 'RIDE') throw new Error('expected a ride leg')
       expect(leg.platformCode).toBeUndefined()
@@ -291,12 +257,12 @@ describe('assembleJourney', () => {
     })
 
     it('falls back to the any-target entry on Lin Cikarang, Jatinegara to Kranji', () => {
-      // Cakung has exits but no default exit, so only `*` can answer.
+      // No default exit, so only `*` can answer.
       const east = rideOf([ride('KCI', 'C', ['JNG', 'KLD', 'BUA', 'KLDB', 'CUK'], 6000)])
       expect(east.carPosition).toBe(2)
       expect('carPositionFor' in east).toBe(false)
 
-      // A walk on keeps the middle hint and names where it is heading.
+      // A walk on keeps the middle hint.
       const changing = rideOf([
         ride('KCI', 'C', ['BKS', 'KRI'], 3000),
         walk('KCI-KRI', 'TJ-H00001', 200),
@@ -314,9 +280,9 @@ describe('assembleJourney', () => {
         if (leg.type !== 'RIDE') throw new Error('expected a ride leg')
         return leg
       }
-      // SUDB-bound (from Manggarai): exit C is middle–back.
+      // From Manggarai: exit C is middle to back.
       expect(legOf(['MRI', 'SUD'])).toMatchObject({ carPosition: 6, carPositionFor: 'KCI-SUD:C' })
-      // MRI-bound (from Sudirman Baru): exit C is front–middle.
+      // From Sudirman Baru: exit C is front to middle.
       expect(legOf(['SUDB', 'SUD'])).toMatchObject({ carPosition: 3, carPositionFor: 'KCI-SUD:C' })
     })
 
@@ -340,12 +306,7 @@ describe('assembleJourney', () => {
     expect(journey.walkDistanceM).toBe(460)
   })
 
-  /*
-   * /fares/:from/:to runs this pipeline on a findRoute result, which has no
-   * criteria vector at all — only the planner produces one. Both figures are
-   * then counted off the legs, and must agree with what the planner would have
-   * reported for the same journey.
-   */
+  // findRoute gives no criteria, so count from the legs. Must match the planner.
   describe('without an engine criteria vector', () => {
     const legs = [
       ride('KCI', 'C', ['BOO', 'SUD'], 4000),
@@ -366,8 +327,7 @@ describe('assembleJourney', () => {
     })
 
     it('agrees with the planner on the same journey', () => {
-      // The planner increments boardings exactly when it boards a line, which
-      // is one per RIDE leg once interlined legs have been merged.
+      // One boarding per RIDE leg, after merging.
       const planned = planJourney(legs, criteria({ boardings: 2, walkDistanceM: 90 }), [], CONTEXT)
       const fromCriteria = assembleJourney(planned, namerFor(planned.legs, planned.stationIds), CONTEXT)
       expect(assemble().boardings).toBe(fromCriteria.boardings)
@@ -379,8 +339,7 @@ describe('assembleJourney', () => {
     const { journey } = build([ride('KCI', 'C', ['BOO', 'MRI'], 1000)], {}, ['CHEAPEST', 'LEAST_WALKING'])
     expect(journey.labels).toEqual(['CHEAPEST', 'LEAST_WALKING'])
 
-    // Empty is normal and correct: a journey that wins nothing outright has
-    // nothing to badge, and inventing one would claim an untested property.
+    // A journey that wins nothing has no badge.
     const { journey: plain } = build([ride('KCI', 'C', ['BOO', 'MRI'], 1000)])
     expect(plain.labels).toEqual([])
   })
@@ -400,7 +359,7 @@ describe('stationNamer', () => {
     expect(known(null)).toBe(false)
   })
 
-  // /fares is the public contract; coordinates are a /_internal/trips addition.
+  // Coordinates are for /_internal/trips only.
   it('leaves coordinates off by default', () => {
     const { ref } = stationNamer([{ id: 'KCI-SUD', name: 'Sudirman', latitude: -6.2026, longitude: 106.8233 }])
     expect(ref('KCI-SUD')).toEqual({ id: 'KCI-SUD', name: 'Sudirman' })
@@ -457,7 +416,7 @@ describe('assembleJourney exits', () => {
   })
 
   it('gives a plain surcharged walk no doors, even when the resolver has some', () => {
-    // Ends on the walk, so it is priced on its own rather than folded into an anchor.
+    // Ends on the walk, so it is priced alone.
     const qris: FareContext = { ...CONTEXT, paymentMethod: 'QRIS_TAP' }
     const resolver = vi.fn(() => ({ fromExit: { id: 'X:a', ref: 'a', name: null, signs: null }, toExit: { id: 'Y:b', ref: 'b', name: null, signs: null } }))
     const plan = planJourney([

@@ -24,10 +24,7 @@ const swrConfig = {
   shouldRetryOnError: false
 }
 
-/*
- * One fetch shared by a hub's header and body: the tile switcher in the header
- * and the member content below it must agree on the same member list.
- */
+/** One fetch, so header and body agree on the members. */
 export function useHub(slug: string | null): { hub: Hub | null, isLoading: boolean } {
   const hubUrl = useMemo(() => (slug
     ? new URL(`/hubs/${slug}`, import.meta.env.VITE_API_BASE_URL).href
@@ -38,16 +35,12 @@ export function useHub(slug: string | null): { hub: Hub | null, isLoading: boole
   return { hub: response.data?.data ?? null, isLoading: response.isLoading }
 }
 
-/*
- * A place hub's body: the selected member's own station content. Keyed by
- * member so switching side or operator starts that station fresh instead of
- * carrying the previous one's expanded cards along.
- */
+/** The selected member's station content. Keyed by member, to start fresh on a switch. */
 export function HubPlaceContent({ selection, onSelectDeparture, onIsolateLine, dockedActions }: {
   selection: HubSelection
   onSelectDeparture?: (end: 'from' | 'to') => void
   onIsolateLine?: (key: string) => void
-  // See StationContent: the map sheet docks the actions itself.
+  /** See StationContent. */
   dockedActions?: boolean
 }) {
   const { member } = selection
@@ -63,11 +56,7 @@ export function HubPlaceContent({ selection, onSelectDeparture, onIsolateLine, d
   )
 }
 
-// A `hub`-kind complex (Dukuh Atas, CSW) as its member stations grouped by
-// operator, each linking to that station's own page. Members are ordered by the
-// API (hubStations.position).
-//
-// `onSelect`: the desktop page, whose rows pick the station shown beside the list instead.
+/** A complex's stations by operator, in the API's order. With `onSelect`, rows pick instead of link. */
 const HubContent = memo(function HubContent({ hub, selectedId, onSelect }: { hub: Hub, selectedId?: string, onSelect?: (id: string) => void }) {
   const { lines: resolveLines } = useLines()
 

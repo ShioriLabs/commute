@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 
-// Tailwind's `lg` breakpoint. Below it the map's detail surface is a bottom
-// sheet; at or above it the same content becomes a floating left card.
+/** Tailwind's `lg`. The detail is a sheet below it, a card from it. */
 const QUERY = '(min-width: 1024px)'
 
 function matches(): boolean {
@@ -9,12 +8,7 @@ function matches(): boolean {
   return window.matchMedia(QUERY).matches
 }
 
-// Whether the viewport is desktop-width.
-//
-// Read in JS rather than expressed as a Tailwind variant because the two
-// surfaces are different components, not two skins of one: the sheet owns a
-// pointer-driven snap/drag engine that has no desktop counterpart. Rendering
-// both and hiding one with `lg:` classes would keep that engine live.
+/** In JS, since the two are different components. */
 export function useIsDesktop(): boolean {
   const [desktop, setDesktop] = useState(matches)
 
@@ -24,9 +18,7 @@ export function useIsDesktop(): boolean {
     const query = window.matchMedia(QUERY)
     const handleChange = (event: MediaQueryListEvent) => setDesktop(event.matches)
 
-    // Re-read on mount: the initial state was computed during render, which on
-    // a prerendered route happens before the viewport is knowable. A false→true
-    // flip is harmless here because detail surfaces only open post-mount.
+    // Read again on mount; prerendering can't know the width.
     setDesktop(query.matches)
     query.addEventListener('change', handleChange)
     return () => query.removeEventListener('change', handleChange)

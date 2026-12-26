@@ -1,11 +1,8 @@
 import type { ColumnType, Insertable, Selectable, Updateable } from 'kysely'
 
-/*
- * A station's exit or gate. Owned by the station rather than by a POI or a
- * transfer, so several of either can point at the same exit. `ref` is kept as
- * signed on site ('A', 'Utara') because riders match what they see. `source` is
- * required so provenance is never ambiguous and OSM-derived rows (ODbL) can be
- * exported, attributed or dropped as a set.
+/**
+ * A station's exit. Keep `ref` as signed on site. `source` is required, so OSM rows (ODbL) can be
+ * handled as a set.
  */
 export type StationExitSource = 'FIELD' | 'OPERATOR' | 'OSM'
 

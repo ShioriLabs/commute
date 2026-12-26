@@ -1,6 +1,6 @@
 import type { FareLegDeparture, OperatorCode, OtwJourney, OtwStep } from '@commute/schemas'
 
-// Journeys for the tests, in the shape /_internal/otw sends.
+// Journeys for tests, shaped like /_internal/otw's.
 
 type NoId<T> = T extends unknown ? Omit<T, 'id'> : never
 
@@ -16,13 +16,13 @@ export interface RideFixture {
   minChangeS?: number
   board?: Partial<Extract<OtwStep, { type: 'BOARD' }>>
   run?: Partial<Extract<OtwStep, { type: 'RIDE' }>>
-  /** Where the train renumbers, splitting the ride in two. */
+  /** Where the train renumbers. */
   stayAt?: string
 }
 
 export type LegFixture = RideFixture | NoId<OtwStep>[]
 
-/** Rides and the steps between them, with ids by position as the API makes them (`l0.board`). */
+/** Rides and the steps between. Ids go by position, as in the API (`l0.board`). */
 export function otwJourney(legs: LegFixture[], over: Partial<OtwJourney> = {}): OtwJourney {
   const steps: OtwStep[] = []
   const byBoard: NonNullable<OtwJourney['departures']>['byBoard'] = []

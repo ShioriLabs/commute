@@ -18,7 +18,7 @@ describe('boardingsPerDay', () => {
   })
 
   it('inverts the measured score scale when there is no anchor', () => {
-    // score 100 sits at DEMAND_CEIL (250,000 in+out) → 125,000 boardings
+    // Score 100 is 250,000 in + out, so 125,000 boardings.
     expect(boardingsPerDay(undefined, 100)).toBeCloseTo(125_000, -2)
     expect(boardingsPerDay(undefined, 0)).toBeCloseTo(250, -1)
   })

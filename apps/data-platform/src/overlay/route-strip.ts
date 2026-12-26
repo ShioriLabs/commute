@@ -1,9 +1,4 @@
-// The journey strip for the rute beat. Where the fare tag (overlay/fare-tag.ts)
-// shows what a corridor COSTS, this shows what the router DECIDED: the ordered
-// legs of Pancoran -> Pasar Minggu, the walk between them, and the totals.
-//
-// Dual-mode like the API panel: anchored beside the map on desktop, docked into
-// the page below md: where the strip is too tall to float over the copy.
+/** The rute beat's journey: legs, walk and totals. Docked into the page below md:. */
 import type { FrameContext } from '../gl/renderer'
 import type { Vec3 } from '../scene/network-scene'
 import type { FareResult, FareLeg } from '../data/network-types'
@@ -27,47 +22,23 @@ const FLOAT_CLASS
     + 'bg-plate/95 shadow-xl shadow-black/40 backdrop-blur-sm will-change-transform'
 const DOCK_CLASS = 'w-full overflow-hidden border border-line bg-plate'
 
-// Anchored off the transfer itself rather than an endpoint: the interchange is
-// what the beat is about, and it sits mid-route so the strip doesn't hang off
-// the top or bottom of the L.
-//
-// Unlike the other anchored overlays, this one is CENTRED IN THE OPEN HALF
-// rather than hung off its anchor.
-//
-// The other beats can anchor because their subject is a point (a station) that
-// the pose parks mid-screen, so "beside the roundel" and "centred in the open
-// column" are the same place. This beat's subject is a 12-unit L, and the pose
-// frames the whole shape — which puts the interchange near the TOP of frame.
-// Hanging the strip off it landed the card at y=166 while every other beat's
-// overlay centres around y=500-570, and that mismatch is what reads as wrong.
-//
-// So: centre like coverage-panel.ts, and let the connector do the pointing.
-// Inboard of the right half's outer edge. 0.85 put the strip hard against the
-// viewport edge, where a narrower laptop window clips it; 0.72 keeps it clear of
-// the route running down the middle of that half while staying comfortably
-// inside the frame at any width the beat is read at.
+/** Centred in the open half, not on its anchor; the line does the pointing. 0.72 stays clear of the edge. */
 const HALF_CENTRE_X = 0.72
-// High in the frame. The route descends diagonally through this half and its
-// Cikoko corner lands around 0.49 of viewport height, so anything centred here
-// covers the very roundel the leader line points at — and the camera shift can't
-// fix that, because it slides the route along its own diagonal. Sitting the strip
-// above the corner is what leaves it visible.
+/** High up, or it covers the Cikoko corner. */
 const HALF_CENTRE_Y = 0.24
-const TOP_GUTTER = 64 // sticky header; don't tuck the first rows under the nav
+const TOP_GUTTER = 64 // sticky header
 
 function rupiah(n: number): string {
   return `Rp${n.toLocaleString('id-ID')}`
 }
 
-// 7263 -> "7,3 km"; 600 -> "600 m". Metres below 1 km stay metres, because the
-// 600 m walk reads as a real distance and "0,6 km" reads as a rounding artefact.
+/** 7263 to "7,3 km", 600 to "600 m". */
 function distance(m: number): string {
   if (m < 1000) return `${m} m`
   return `${(m / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 })} km`
 }
 
-// Station names carry sponsor suffixes ("Cawang", but also "Blok M BCA"). The
-// strip is narrow and the sponsor is never the point. Mirrors fare-tag.ts.
+/** Drop the sponsor, as in fare-tag.ts. */
 function shortName(name: string): string {
   return name
     .replace(/\s+(Bank\s+\w+|BNI|BCA|Mandiri|Indomaret|Mastercard|TUKU|Astra|Bank Syariah Indonesia|Bank DKI)\b.*$/i, '')
@@ -89,10 +60,7 @@ function rideHTML(leg: Extract<FareLeg, { type: 'RIDE' }>): string {
   )
 }
 
-// The walk. Deliberately styled as a BREAK in the list rather than another line
-// item: on the map Cikoko and Cawang are diagonally adjacent cells, so the two
-// rides visually touch and the highlight alone cannot show that you get off and
-// walk. This row is what makes the transfer legible.
+/** The walk, styled as a break: on the map the two rides touch. */
 function walkHTML(leg: Extract<FareLeg, { type: 'TRANSFER' }>): string {
   const paid = typeof leg.fare === 'number' && leg.fare > 0
     ? ` &middot; ${rupiah(leg.fare)}`
@@ -131,8 +99,7 @@ export function createRouteStrip(
 
   let visible = false
   let state: State = { kind: 'loading' }
-  // See fare-tag.ts: the first placement must land with transitions off, or the
-  // strip visibly slides in from the overlay origin at (0,0).
+  // Place without a transition first, or it slides in.
   let placed = false
   let docked = window.innerWidth < 768 && dock !== null
 
@@ -210,13 +177,11 @@ export function createRouteStrip(
       docked = nowDocked
       mount(docked)
     }
-    // Docked, the strip is ordinary page content: always present, scrolled with
-    // the copy, no projection.
+    // Docked: ordinary page content.
     if (docked) return
 
     const p = ctx.project([anchorWorld.x, anchorWorld.y, anchorWorld.z], ctx.viewportW, ctx.viewportH)
-    // project() reports (0,0) behind the camera and reuses a stale matrix before
-    // the camera is first driven; either would park the strip in the corner.
+    // project() gives (0,0) behind the camera or before it moves.
     const anchored = Number.isFinite(p.x) && Number.isFinite(p.y) && !(p.x === 0 && p.y === 0)
     const show = visible && p.visible && anchored && ctx.progress > 0.6
     if (!show) {
@@ -229,18 +194,11 @@ export function createRouteStrip(
     const y = Math.round(p.y)
     const w = card.offsetWidth || 260
     const h = card.offsetHeight || 200
-    // Centred in the open half and vertically in the viewport, so the strip sits
-    // where the reader's eye already is — level with the copy plate opposite it,
-    // matching where every other beat's overlay lands.
+    // Level with the copy plate opposite.
     const cardX = clamp(Math.round(ctx.viewportW * HALF_CENTRE_X - w / 2), 8, ctx.viewportW - w - 8)
     const cardY = clamp(Math.round(ctx.viewportH * HALF_CENTRE_Y - h / 2), TOP_GUTTER, ctx.viewportH - h - 8)
     const cardTransform = `translate3d(${cardX}px, ${cardY}px, 0)`
-    // The card no longer sits level with its anchor, so the connector has to be
-    // a real leader line rather than a horizontal rule: it runs from the middle
-    // of whichever vertical edge FACES the anchor, to the roundel, at whatever
-    // angle that takes. Rotated about its left end (origin-left), so width = the
-    // distance. Picking the near edge (rather than always the right one) is what
-    // lets the strip sit on either side of its subject.
+    // Run the line from the edge facing the anchor, rotated about its left end.
     const originX = x >= cardX + w / 2 ? cardX + w : cardX
     const originY = cardY + h / 2
     const dx = x - originX
@@ -263,9 +221,7 @@ export function createRouteStrip(
     card.style.opacity = '1'
     card.style.transform = cardTransform
 
-    // Leader line from the card to the interchange roundel. Hidden only when the
-    // anchor is almost touching the card, where a stub is just noise — NOT on
-    // `dx > 0`, which would blank the line whenever the anchor sits to the left.
+    // Hide only when nearly touching. Never test `dx > 0`; the anchor may be on the left.
     if (reach > 12) {
       connector.style.opacity = '0.5'
       connector.style.width = `${Math.round(reach)}px`

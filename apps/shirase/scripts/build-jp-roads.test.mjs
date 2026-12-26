@@ -5,11 +5,11 @@ import { decodeLayer, project, ringArea } from './lib/tiles.mjs'
 
 const { Clipper } = ClipperLib
 const spec = loadSpec()
-// 1 unit = 1 m keeps the synthetic geometry readable.
+/** 1 unit is 1 m. */
 const UPM = 1
 const feature = (kind_detail, line, extra = {}) => ({ props: { kind_detail, ...extra }, lines: [line] })
 const length = line => line.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - line[i][0], p[1] - line[i][1]), 0)
-/** Points every half metre along lines, so long straight segments are checked too. */
+/** Points every half metre along the lines. */
 const sample = lines => lines.flatMap(l => l.slice(1).flatMap((b, i) => {
   const a = l[i]
   const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5))
@@ -26,7 +26,7 @@ describe('rowFor', () => {
 
   it('leaves out private service roads but keeps gated streets and access=no busways', () => {
     expect(rowFor(spec, { kind_detail: 'service', access: 'private', name: 'Jalan Gedung' })).toBeNull()
-    // Kebayoran's portal-gated streets: private, but real named streets.
+    // Kebayoran's gated streets are private but named.
     expect(rowFor(spec, { kind_detail: 'residential', access: 'private', name: 'Jalan Lamandau' })?.id).toBe('local')
     expect(rowFor(spec, { kind_detail: 'residential', access: 'destination' })?.id).toBe('local')
     expect(rowFor(spec, { kind_detail: 'busway', access: 'no' })?.id).toBe('busway')
@@ -60,8 +60,7 @@ describe('offsetPolyline', () => {
 })
 
 describe('toPath', () => {
-  // Clipper 6 never returns from an open-path clip containing a repeated
-  // point; this hung the first full build on one rural tile for an hour.
+  // Clipper 6 hangs on an open path with a repeated point.
   it('drops repeated points that integer rounding creates', () => {
     const path = toPath([[0, 0], [0.001, 0.001], [10, 0], [10, 0], [10.0001, 5]])
     expect(path).toEqual([{ X: 0, Y: 0 }, { X: 160, Y: 0 }, { X: 160, Y: 80 }])
@@ -127,7 +126,7 @@ describe('findJunctions', () => {
 
 describe('medianStretchesFor', () => {
   it('gives each tile the stretches that reach it, boxed in its tile units', () => {
-    // Rasuna Said's stretch, at the tile holding Karet Kuningan.
+    // The tile with Karet Kuningan.
     const [fx, fy] = project(106.8317, -6.2215, 15)
     const [x, y] = [Math.floor(fx), Math.floor(fy)]
     const here = medianStretchesFor(spec, x, y)
@@ -135,7 +134,7 @@ describe('medianStretchesFor', () => {
     const [x0, y0, x1, y1] = here.find(s => s.name === 'Rasuna Said').rect
     expect(x0).toBeLessThan(x1)
     expect(y0).toBeLessThan(y1)
-    // Far away (Bekasi), none.
+    // Far away in Bekasi.
     const [bx, by] = project(107.0, -6.24, 15)
     expect(medianStretchesFor(spec, Math.floor(bx), Math.floor(by))).toEqual([])
   })
@@ -147,7 +146,7 @@ describe('laneRow (lanes from raw OSM)', () => {
     expect(row.widthM).toBeCloseTo(4 * 3.25 + 1)
     const edge = row.lines.find(l => l.edge)
     expect(edge.offsetM).toBeCloseTo(row.widthM / 2 - 0.5)
-    // Lane lines at 0 and ±3.25: three of them for four lanes.
+    // Three lane lines for four lanes.
     expect(row.lines.filter(l => !l.edge).map(l => l.offsetM).sort()).toEqual([0, 3.25])
   })
 
@@ -184,12 +183,12 @@ describe('lane changes', () => {
     const pieces = lanePieces(oneway, line, runs, UPM)
     expect(pieces.map(p => Boolean(p.taper))).toEqual([false, true, false])
     expect(pieces[1].taper).toEqual([2 * 3.25 + 1, 3 * 3.25 + 1])
-    // 30 m, centred on the change at 200 m along (x = 300), overlapping its neighbours by half a metre.
+    // 30 m centred on x = 300, overlapping by half a metre.
     expect(pieces[1].line[0][0]).toBeCloseTo(284.5)
     expect(pieces[1].line.at(-1)[0]).toBeCloseTo(315.5)
     expect(pieces[0].line.at(-1)[0]).toBeCloseTo(285.5)
     expect(pieces[2].line[0][0]).toBeCloseTo(314.5)
-    // Square where pieces meet, round only at the road's own ends.
+    // Square where pieces meet, round at the road's ends.
     expect(pieces.map(p => [p.buttStart, p.buttEnd])).toEqual([[false, true], [true, true], [true, false]])
   })
 
@@ -198,10 +197,9 @@ describe('lane changes', () => {
       const { surfaces, paint } = buildTile(spec, [feature('primary', drawn, { oneway: 'yes' })], UPM, { lanesFor: () => runs })
       const asphalt = surfaces.find(s => s.paving === 'asphalt').polygons
       expect(asphalt.length).toBe(1)
-      // An outer ring and no holes (a reversed taper cancelled its neighbours).
+      // One ring, no holes.
       expect(asphalt[0].length).toBe(1)
-      // The lane line between the first two lanes runs on through both joints
-      // (a joint read as a junction cut it there): paint near x = 285 and 315.
+      /** The lane line runs on through both joints. */
       const lines = sample(paint.filter(p => p.kind === 'mark').flatMap(p => p.lines))
       expect(lines.some(([x]) => Math.abs(x - 280) < 2)).toBe(true)
       expect(lines.some(([x]) => Math.abs(x - 320) < 2)).toBe(true)
@@ -222,7 +220,7 @@ describe('lane changes', () => {
       }
       return hit
     }
-    // Scanned outward from the centreline in 5 cm steps.
+    /** Scan outward in 5 cm steps. */
     const halfWidthAt = (x) => {
       let h = 0
       while (inside([x, 1000 + h + 0.05])) h += 0.05
@@ -242,11 +240,10 @@ describe('buildTile', () => {
       feature('tertiary', [[100, 1000], [3000, 1000]]),
       feature('tertiary', [[1500, 1000], [1500, 2000]])
     ], UPM).surfaces.find(s => s.paving === 'asphalt')
-    // Plain union of the two 7 m roads (2900 + 1000 long, overlap 7 x 3.5) plus
-    // round ends, versus the same with two 5 m kerb fillets (each ~5.4 m²).
+    // Both roads plus round ends, then two 5 m kerb fillets of about 5.4 m².
     const plain = 2900 * 7 + 1000 * 7 - 7 * 3.5 + Math.PI * 3.5 ** 2 * 1.5
     expect(area(t.polygons)).toBeGreaterThan(plain + 8)
-    // Two parallel one-way roads 8 m apart (a 1 m median) never meet: no fill.
+    /** Parallel roads never meet, so nothing is filled. */
     const pair = buildTile(spec, [
       feature('tertiary', [[100, 1000], [3000, 1000]], { oneway: 'yes' }),
       feature('tertiary', [[100, 1008], [3000, 1008]], { oneway: 'yes' })
@@ -270,11 +267,11 @@ describe('buildTile', () => {
       feature('residential', [[1500, 1000], [1500, 2000]])
     ], UPM)
     const edge = sample(paint.filter(p => p.colour === 'white' && p.width === 0.15).flatMap(p => p.lines))
-    // Along the main road on the side street's side, 0.5 m in from the 3.5 m edge...
+    // Along the main road, 0.5 m inside its edge...
     expect(edge.some(([x, y]) => Math.abs(x - 1300) < 0.3 && Math.abs(y - 1003) < 0.1)).toBe(true)
-    // ...but nothing across the side street's 5 m mouth.
+    // ...nothing across the side street...
     expect(edge.some(([x, y]) => x > 1498 && x < 1502 && y > 1002 && y < 1004)).toBe(false)
-    // And it turns the corner: there is edge line in the kerb return's quarter.
+    // ...and round the corner.
     expect(edge.some(([x, y]) => x > 1502.5 && x < 1508 && y > 1003.2 && y < 1008)).toBe(true)
   })
 
@@ -285,19 +282,18 @@ describe('buildTile', () => {
     ], UPM)
     expect(paint.every(p => ['kerb', 'edge', 'mark'].includes(p.kind))).toBe(true)
     const kerb = sample(paint.filter(p => p.kind === 'kerb').flatMap(p => p.lines))
-    // On the main road's kerb (3.5 m off its centreline)...
+    // On the main road's kerb...
     expect(kerb.some(([x, y]) => Math.abs(x - 1300) < 0.3 && Math.abs(y - 1003.5) < 0.1)).toBe(true)
-    // ...turning the corner through the kerb return's quarter...
+    // ...round the corner...
     expect(kerb.some(([x, y]) => x > 1503 && x < 1507 && y > 1004 && y < 1007.5)).toBe(true)
-    // ...and never across the side street's mouth.
+    // ...and never across the side street.
     expect(kerb.some(([x, y]) => x > 1498 && x < 1502 && y > 1002 && y < 1004)).toBe(false)
-    // The road runs off both tile edges; the tile's clip edge is not a kerb.
+    // The clip edge is not a kerb.
     expect(kerb.some(([x, y]) => (Math.abs(x + 32) < 0.5 || Math.abs(x - 4128) < 0.5) && Math.abs(y - 1000) < 3)).toBe(false)
   })
 
   it('marks a road with no junction in its tile', () => {
-    // Clipper's difference against no junction zones returned no open paths,
-    // dropping centre and lane lines on such stretches.
+    // Without junctions, Clipper returns no open paths.
     const { paint } = buildTile(spec, [feature('tertiary', [[100, 1000], [3000, 1000]])], UPM)
     const centre = sample(paint.filter(p => p.kind === 'mark').flatMap(p => p.lines))
     expect(centre.filter(([, y]) => Math.abs(y - 1000) < 0.1).length).toBeGreaterThan(2000)
@@ -315,20 +311,20 @@ describe('buildTile', () => {
     }))
     const { surfaces } = buildTile(spec, [
       feature('tertiary', [[100, 1000], [3000, 1000]]),
-      // 5.5 m beyond the 3.5 m kerb: a mapped sidewalk off our guessed width.
+      // A sidewalk 5.5 m beyond the kerb.
       feature('sidewalk', [[200, 1009], [2900, 1009]]),
-      // 30 m off: no kerb within reach.
+      // 30 m off, out of reach.
       feature('sidewalk', [[200, 1060], [2900, 1060]]),
       // A pedestrian street, 6 m wide.
       feature('pedestrian', [[1500, 1200], [1500, 1400]])
     ], UPM)
     const pave = surfaces.find(s => s.paving === 'sidewalk').polygons
-    // From the kerb to a metre past the sidewalk line...
+    // From the kerb to a metre past the sidewalk...
     for (const y of [1004, 1007, 1009.8]) expect(inside(pave, [1500, y]), `y ${y}`).toBe(true)
-    // ...never over the road, nor beyond the strip.
+    // ...never over the road or beyond the strip.
     expect(inside(pave, [1500, 1002])).toBe(false)
     expect(inside(pave, [1500, 1011])).toBe(false)
-    // The far one: its 2 m strip and nothing towards the road.
+    // The far one is just its strip.
     expect(inside(pave, [1500, 1060])).toBe(true)
     expect(inside(pave, [1500, 1050])).toBe(false)
     expect(inside(pave, [1502.5, 1300])).toBe(true)
@@ -336,7 +332,7 @@ describe('buildTile', () => {
   })
 
   it('ends a T\'s stem square, so it never pokes past a narrow main road\'s far kerb', () => {
-    // A one-lane main road (OSM lanes=1: 3.25 + 1 m) and a 5 m side street ending on it.
+    // A narrow main road, and a wider side street ending on it.
     const runs = [{ from: 0, to: 2000, lanes: 1, width: null }]
     const { surfaces } = buildTile(spec, [
       feature('tertiary', [[100, 1000], [2100, 1000]], { oneway: 'yes' }),
@@ -349,7 +345,7 @@ describe('buildTile', () => {
   })
 
   it('reads a road through a junction where every road ends, and ends the stem square (Kendal / Latuharhari)', () => {
-    // Two one-lane streets of different names meet end to end; a wider street starts there too.
+    // Two streets meet end to end, and a wider one starts there.
     const oneLane = [{ from: 0, to: 1400, lanes: 1, width: null }]
     const { surfaces } = buildTile(spec, [
       feature('tertiary', [[100, 1000], [1500, 1000]], { oneway: 'yes', name: 'Kendal' }),
@@ -382,7 +378,7 @@ describe('buildTile', () => {
       while (inside([x, 1000 + h + 0.05])) h += 0.05
       return h
     }
-    // Its own 7 m well before the bridge, the bridge's 14 m at the abutment, in between across the taper.
+    // 7 m before the bridge, 14 m at it, in between on the taper.
     expect(Math.abs(halfWidthAt(900) - 3.5)).toBeLessThan(0.1)
     expect(Math.abs(halfWidthAt(999) - 7)).toBeLessThan(0.4)
     expect(halfWidthAt(985)).toBeGreaterThan(4)
@@ -397,7 +393,7 @@ describe('buildTile', () => {
     ], UPM)
     const ground = surfaces.find(s => s.level === 'g' && s.paving === 'asphalt').polygons
     const ys = x => ground.flatMap(poly => poly[0]).filter(([px]) => Math.abs(px - x) < 1.5).map(([, py]) => py)
-    // Bridge-wide (14 m) at both joins, its own 7 m in the middle.
+    // 14 m at both joins, 7 m in the middle.
     expect(Math.max(...ys(501)) - 1000).toBeGreaterThan(6)
     expect(Math.max(...ys(699)) - 1000).toBeGreaterThan(6)
   })
@@ -423,10 +419,10 @@ describe('buildTile', () => {
       return h
     }
     const full = rowFor(spec, { kind_detail: 'busway' }).widthM / 2
-    // Full width mid-way, and at the join between the two busways (no fade there)...
+    // Full width mid-way and where the busways join...
     expect(halfAt(300)).toBeCloseTo(full, 1)
     expect(halfAt(600)).toBeCloseTo(full, 1)
-    // ...narrowing to a point at both dead ends.
+    // ...narrow at both dead ends.
     expect(halfAt(999)).toBeLessThan(0.5)
     expect(halfAt(101)).toBeLessThan(0.5)
     expect(halfAt(987)).toBeGreaterThan(0.5)
@@ -434,24 +430,24 @@ describe('buildTile', () => {
   })
 
   it('paints the gap between a named road\'s carriageways as a median, only on its stretch', () => {
-    // Two one-way carriageways 16 m apart: 10.75 m surfaces leave a 5.25 m gap.
+    /** 16 m apart, leaving a 5.25 m gap. */
     const pair = (name, y) => [
       feature('primary', [[100, y], [2000, y]], { oneway: 'yes', name }),
       feature('primary', [[2000, y + 16], [100, y + 16]], { oneway: 'yes', name })
     ]
-    // The stretch: Rasuna Said, boxed to x 300..1800 (the whole test road's middle).
+    // The stretch covers the middle of the road.
     const medianStretches = [{ name: 'Rasuna Said', rect: [300, 900, 1800, 1100] }]
     const { surfaces } = buildTile(spec, [...pair('Jalan HR Rasuna Said', 1000), ...pair('Jalan Lain', 1300)], UPM, { medianStretches })
     const median = surfaces.find(s => s.paving === 'median')
     expect(median).toBeDefined()
-    // Along the middle of the road (at its test ends, round caps leave a notch the median fills).
+    /** Look mid-road; the round ends leave notches. */
     const ys = median.polygons.flatMap(poly => poly[0].filter(([x]) => x > 300 && x < 1800).map(([, y]) => y))
-    // Between Rasuna Said's carriageways (their inner edges at 1005.375 and 1010.625)...
+    // Between Rasuna Said's carriageways...
     expect(Math.min(...ys)).toBeGreaterThan(1005)
     expect(Math.max(...ys)).toBeLessThan(1011)
-    // ...not between the other road's, which has no stretch...
+    // ...not the other road's...
     expect(median.polygons.flatMap(poly => poly[0]).some(([, y]) => y > 1100)).toBe(false)
-    // ...and only inside the stretch's box.
+    /** ...and only inside the stretch. */
     const xs = median.polygons.flatMap(poly => poly[0].map(([x]) => x))
     expect(Math.min(...xs)).toBeGreaterThanOrEqual(299.9)
     expect(Math.max(...xs)).toBeLessThanOrEqual(1800.1)
@@ -461,27 +457,27 @@ describe('buildTile', () => {
     const ring = (x0, y0, x1, y1) => toPath([[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
     const cw = r => (Clipper.Area(r) > 0 ? r : [...r].reverse())
     const ccw = r => [...cw(r)].reverse()
-    // A road surface with two holes: a 10x10 island and a 200x200 block.
+    // A 10x10 island and a 200x200 block.
     const paved = [cw(ring(0, 0, 1000, 1000)), ccw(ring(100, 100, 110, 110)), ccw(ring(400, 400, 600, 600))]
     const median = [cw(ring(111, 100, 300, 104))]
     const found = islandsNear(paved, median, 500, 4)
     expect(found).toHaveLength(1)
-    // The island, as a polygon wound as an outline.
+    // The island, wound as an outline.
     expect(Clipper.Area(found[0])).toBeCloseTo(Clipper.Area(cw(ring(100, 100, 110, 110))), -2)
-    // Too far from the median, none.
+    // Too far from the median.
     expect(islandsNear(paved, [cw(ring(150, 150, 300, 154))], 500, 4)).toHaveLength(0)
   })
 
   it('shapes a traffic island as built: straight sides, rounded tips', () => {
-    // A 40 m triangle whose long side wobbles by 0.2 m (the kerb returns' leftovers).
+    // A triangle whose long side wobbles by 0.2 m.
     const wobbly = [[0, 0], [10, 0.2], [20, -0.2], [30, 0.2], [40, 0], [20, 30]]
     const [island] = kerbedIsland(toPath(wobbly), 0.4, 1.5)
-    // Clipper paths are in toPath's fixed-point units; one tile unit spans as many as (40, 0) does.
+    // Clipper's units per tile unit.
     const unit = toPath([[1, 0]])[0].X
     const xy = island.map(({ X, Y }) => [X / unit, Y / unit])
-    // The wobbly side is straight now: nothing on it dips below y = 0 by more than a hair.
+    // The side is straight now.
     expect(Math.min(...xy.map(([, y]) => y))).toBeGreaterThan(-0.05)
-    // The tips are rounded: no vertex reaches the sharp corners.
+    // The tips are rounded.
     for (const [cx, cy] of [[0, 0], [40, 0], [20, 30]]) {
       expect(Math.min(...xy.map(([x, y]) => Math.hypot(x - cx, y - cy)))).toBeGreaterThan(0.5)
     }
@@ -489,30 +485,30 @@ describe('buildTile', () => {
 
   it('merges a divided road: the strip between its carriageways is the median, one name on its centre line', () => {
     const name = 'Jalan Doktor Ide Anak Agung Gde Agung'
-    // Two one-way secondaries 20 m apart (centre to centre), running opposite ways.
+    // Two opposite one-way roads, 20 m apart.
     const gap = 20 * UPM
     const merged = buildTile(spec, [
       { props: { kind_detail: 'secondary', kind: 'major_road', oneway: 'yes', name }, lines: [[[200, 1000], [1800, 1000]]] },
       { props: { kind_detail: 'secondary', kind: 'major_road', oneway: 'yes', name }, lines: [[[1800, 1000 + gap], [200, 1000 + gap]]] },
-      // A crossing road: it cuts the median, and never pairs.
+      // A crossing road cuts the median and never pairs.
       { props: { kind_detail: 'secondary', kind: 'major_road', oneway: 'no', name: 'Jalan Lain' }, lines: [[[1000, 600], [1000, 1600]]] },
-      // A driveway ending at the far carriageway: it must not.
+      // A driveway must not cut it.
       { props: { kind_detail: 'service', kind: 'minor_road', oneway: 'no' }, lines: [[[1500, 1000 + gap], [1500, 1000 + gap + 60]]] }
     ], UPM, { mergeStretches: [{ name, rect: [0, 0, 4096, 4096], medianM: 3, green: true }] })
     const median = merged.surfaces.find(s => s.paving === 'median')
     expect(median).toBeDefined()
-    // medianM wide down the centre line, whatever the gap, cut at the crossing road: two pieces.
+    // medianM wide, cut in two by the crossing.
     expect(median.polygons.length).toBe(2)
     const half = (3 / 2) * UPM
     for (const poly of median.polygons) {
       const ys = poly[0].map(([, y]) => y)
       expect(Math.min(...ys)).toBeCloseTo(1000 + gap / 2 - half, 1)
       expect(Math.max(...ys)).toBeCloseTo(1000 + gap / 2 + half, 1)
-      // Each piece lies wholly to one side of the crossing road's centre.
+      /** Each piece stays on one side. */
       const xs = poly[0].map(([x]) => x)
       expect(Math.max(...xs) < 1000 || Math.min(...xs) > 1000).toBe(true)
     }
-    // One road kerb to kerb: the gap between the carriageways is paved.
+    /** The gap is paved. */
     const asphalt = merged.surfaces.find(s => s.paving === 'asphalt')
     const inside = ([px, py]) => asphalt.polygons.some((poly) => {
       const hit = (ring) => {
@@ -531,10 +527,7 @@ describe('buildTile', () => {
     expect(merged.labels).toHaveLength(1)
     expect(merged.labels[0].name).toBe(name)
     for (const line of merged.labels[0].lines) for (const [, y] of line) expect(y).toBeCloseTo(1000 + gap / 2, 0)
-    // Close together (Ide Anak Agung's ~10 m between centre lines), a road
-    // alongside that never crosses the median (there: a stretch of one
-    // carriageway OSM left unnamed) reached over it with its surface and
-    // kerb allowance and broke it. Only a road whose line enters it may.
+    // A road alongside must not break the median, only one that enters it.
     const tight = 10 * UPM
     const drive = buildTile(spec, [
       { props: { kind_detail: 'secondary', kind: 'major_road', oneway: 'yes', name }, lines: [[[200, 1000], [1800, 1000]]] },
@@ -543,24 +536,21 @@ describe('buildTile', () => {
     ], UPM, { mergeStretches: [{ name, rect: [0, 0, 4096, 4096], medianM: 3, green: true }] })
     const whole = drive.surfaces.find(s => s.paving === 'median').polygons
     expect(whole).toHaveLength(1)
-    // No notch: every vertex lies on one of its two long edges.
+    // No notch: every vertex is on a long edge.
     const mid = 1000 + tight / 2
     for (const [, y] of whole[0][0]) expect(Math.abs(Math.abs(y - mid) - 1.5 * UPM)).toBeLessThan(0.05)
-    // A busway down the middle (Sudirman's Koridor 1) never breaks the median,
-    // and the median never covers it.
+    // A median busway never breaks the median, nor is covered by it.
     const wide = 30 * UPM
     const withBus = buildTile(spec, [
       { props: { kind_detail: 'primary', kind: 'major_road', oneway: 'yes', name }, lines: [[[200, 1000], [1800, 1000]]] },
       { props: { kind_detail: 'primary', kind: 'major_road', oneway: 'yes', name }, lines: [[[1800, 1000 + wide], [200, 1000 + wide]]] },
-      // Two busways, 3 m either side of the centre line: their lines enter a 5 m median.
+      // Two busways inside a 5 m median.
       { props: { kind_detail: 'busway', kind: 'other', oneway: 'yes', name: 'Transjakarta Busway Koridor 1' }, lines: [[[200, 1000 + wide / 2 - 3], [1800, 1000 + wide / 2 - 3]]] },
       { props: { kind_detail: 'busway', kind: 'other', oneway: 'yes', name: 'Transjakarta Busway Koridor 1' }, lines: [[[1800, 1000 + wide / 2 + 3], [200, 1000 + wide / 2 + 3]]] }
     ], UPM, { mergeStretches: [{ name, rect: [0, 0, 4096, 4096], medianM: 5, green: true }] })
     const busMedian = withBus.surfaces.find(s => s.paving === 'median')
     expect(busMedian).toBeDefined()
-    // Whole along its length, and mid-road (away from where the test's busways
-    // taper off at their free ends) only between the busways' paving: 3.5 m
-    // wide 3 m either side of the centre, so 1.25 m either side of it.
+    // In one piece, and between the busways mid-road.
     expect(busMedian.polygons).toHaveLength(1)
     const inMedian = ([px, py]) => busMedian.polygons.some((poly) => {
       const hit = (ring) => {
@@ -579,7 +569,7 @@ describe('buildTile', () => {
     expect(inMedian([1000, centre + 1])).toBe(true)
     expect(inMedian([1000, centre + 2])).toBe(false)
     expect(inMedian([1000, centre - 2])).toBe(false)
-    // A stretch that says nothing gets a plain divider at the default width.
+    // The default is a plain divider.
     const plainDivider = buildTile(spec, [
       { props: { kind_detail: 'secondary', kind: 'major_road', oneway: 'yes', name }, lines: [[[200, 1000], [1800, 1000]]] },
       { props: { kind_detail: 'secondary', kind: 'major_road', oneway: 'yes', name }, lines: [[[1800, 1000 + gap], [200, 1000 + gap]]] }
@@ -588,7 +578,7 @@ describe('buildTile', () => {
     const divider = plainDivider.surfaces.find(s => s.paving === 'divider')
     const dys = divider.polygons.flatMap(poly => poly[0].map(([, y]) => y))
     expect(Math.max(...dys) - Math.min(...dys)).toBeCloseTo(spec.merge.medianM * UPM, 1)
-    // Outside a merge stretch, nothing.
+    // Nothing outside a stretch.
     const plain = buildTile(spec, [
       { props: { kind_detail: 'secondary', kind: 'major_road', oneway: 'yes', name }, lines: [[[200, 1000], [1800, 1000]]] },
       { props: { kind_detail: 'secondary', kind: 'major_road', oneway: 'yes', name }, lines: [[[1800, 1000 + gap], [200, 1000 + gap]]] }
@@ -598,30 +588,30 @@ describe('buildTile', () => {
   })
 
   it('bakes a footbridge and its stairs as one deck, square-ended, with its outline as the rim', () => {
-    // A JPO deck across, and a stair leg turning down from its east end (an L).
+    // A deck, and stairs turning down from its end.
     const { surfaces, paint } = buildTile(spec, [
       { props: { kind_detail: 'footbridge', kind: 'path', is_bridge: true }, lines: [[[1000, 1000], [2000, 1000]]] },
       { props: { kind_detail: 'steps', kind: 'path' }, lines: [[[2000, 1000], [2000, 1400]]] }
     ], UPM)
     const deck = surfaces.find(s => s.paving === 'footbridge')
     expect(deck.level).toBe('f')
-    // One shape, no seam where the stairs meet the deck.
+    // One shape without a seam.
     expect(deck.polygons).toHaveLength(1)
     const xs = deck.polygons[0][0].map(([x]) => x)
     const ys = deck.polygons[0][0].map(([, y]) => y)
     const half = (spec.footbridges.widthM / 2) * UPM
-    // Square ends exactly at the line ends: the deck's west end, the stairs' foot.
+    // Square ends, right at the line's ends.
     expect(Math.min(...xs)).toBeCloseTo(1000, 0)
     expect(Math.max(...ys)).toBeCloseTo(1400, 0)
     expect(Math.max(...xs)).toBeCloseTo(2000 + half, 0)
     const rim = paint.find(p => p.level === 'f' && p.kind === 'kerb')
     expect(rim.lines.length).toBeGreaterThan(0)
-    // No roads at all in the tile, and still drawn; jp's levels never include f.
+    // Drawn even without roads; jp has no level f.
     expect(surfaces.every(s => s.level === 'f')).toBe(true)
   })
 
   it('paves a narrow gap between a busway and the road beside it as one span, keeping a wide one open', () => {
-    // A one-way primary (10.75 m) with a busway (3.5 m) 1 m off its edge, and another 8 m off.
+    // One busway 1 m off the edge, another 8 m.
     const near = 1000 + 10.75 / 2 + 1 + 3.5 / 2
     const far = 2000 + 10.75 / 2 + 8 + 3.5 / 2
     const { surfaces } = buildTile(spec, [
@@ -645,7 +635,7 @@ describe('buildTile', () => {
     })
     // The 1 m gap is road now...
     expect(inside([1000, 1000 + 10.75 / 2 + 0.5])).toBe(true)
-    // ...the 8 m one is still open ground.
+    // ...the 8 m one is not.
     expect(inside([1000, 2000 + 10.75 / 2 + 4])).toBe(false)
   })
 
@@ -656,9 +646,9 @@ describe('buildTile', () => {
       feature('tertiary', [[1100, 1000], [2000, 1000]])
     ], UPM)
     const kerb = sample(paint.filter(p => p.kind === 'kerb' && p.level === 'b').flatMap(p => p.lines))
-    // Its sides, along the deck...
+    // Its sides...
     expect(kerb.some(([x, y]) => x > 1040 && x < 1060 && Math.abs(Math.abs(y - 1000) - 3.5) < 0.2)).toBe(true)
-    // ...but nothing across its ends.
+    // ...but not its ends.
     expect(kerb.some(([x, y]) => (Math.abs(x - 1000) < 0.2 || Math.abs(x - 1100) < 0.2) && Math.abs(y - 1000) < 3)).toBe(false)
   })
 
@@ -673,7 +663,7 @@ describe('buildTile', () => {
     const xs = tunnel.polygons[0][0].map(([x]) => x)
     expect(Math.min(...xs)).toBeCloseTo(1000, 0)
     expect(Math.max(...xs)).toBeCloseTo(1100, 0)
-    // The ground road stops square at the portal, not with a round end over the tunnel.
+    /** The road ends square at the portal. */
     const asphalt = surfaces.find(s => s.level === 'g' && s.paving === 'asphalt').polygons
     const groundXs = asphalt.flatMap(poly => poly[0].map(([x]) => x))
     expect(groundXs.some(x => x > 1001 && x < 1099)).toBe(false)
@@ -702,9 +692,7 @@ describe('buildTile', () => {
   })
 
   it('keeps a kerb return that closing welded to a long hairline sliver', () => {
-    // An access road runs beside the side street, 0.3 m off its east edge:
-    // closing fills that 100 m gap in one piece with the east kerb return,
-    // too long to pass as a kerb whole (as on Jalan Sawo).
+    // The access road's gap joins the kerb return, as on Jalan Sawo.
     const { paint } = buildTile(spec, [
       feature('tertiary', [[100, 1000], [3000, 1000]]),
       feature('residential', [[1500, 1000], [1500, 1120]]),
@@ -715,25 +703,21 @@ describe('buildTile', () => {
   })
 
   it('clears the inside of a fork\'s shared stretch, keeping only its two outer edges', () => {
-    // Two one-way collectors leave a node 3 m apart per 100 m: their 7 m
-    // carriageways overlap for ~230 m before they separate.
+    // Two roads part at 3 m per 100 m, sharing about 230 m.
     const { paint } = buildTile(spec, [
       feature('tertiary', [[500, 2000], [1000, 2000]], { oneway: 'yes' }),
       feature('tertiary', [[1000, 2000], [2000, 2000]], { oneway: 'yes' }),
       feature('tertiary', [[1000, 2000], [2000, 2030]], { oneway: 'yes' })
     ], UPM)
-    // Markings only: the kerb outline (light and dark's) runs everywhere.
+    /** Markings only; the kerb runs everywhere. */
     const lines = paint.filter(p => p.kind !== 'kerb').flatMap(p => p.lines)
-    // Along the shared stretch, paint may only sit on the straight branch's
-    // outer edge (y 1997) or the diverging branch's outer edge (3 m left of
-    // its centreline): every centre dash and inner edge is cut.
+    /** On the shared stretch, only outer edges may be painted. */
     const onOuterEdge = ([x, y]) => Math.abs(y - 1997) < 0.3 || Math.abs(y - (2003 + 0.03 * (x - 1000))) < 0.3
-    // (The diverging branch's centreline leaves the straight branch's 3.5 m
-    // half-width at x ≈ 1117, after which it is its own lane and is painted.)
+    /** The branch gets its own lane from x ≈ 1117. */
     const inShared = sample(lines).filter(([x]) => x > 1010 && x < 1110)
     expect(inShared.length).toBeGreaterThan(0)
     for (const p of inShared) expect(onOuterEdge(p), `paint at ${p}`).toBe(true)
-    // Once the branches have separated, each has its full markings again.
+    // Full markings again once they part.
     expect(lines.some(l => l.some(([x, y]) => x > 1600 && Math.abs(y - 2000) < 0.01))).toBe(true)
   })
 
@@ -751,9 +735,7 @@ describe('buildTile', () => {
   })
 
   it('keeps a median bus lane whole where a too-wide road overlaps it (Galunggung)', () => {
-    // A one-way primary (guessed 10.75 m wide) with a busway 4 m off its
-    // centreline: their carriageways overlap along the whole stretch, and
-    // they meet at a node at the start, as OSM median busways do.
+    // A busway inside a wide road, as OSM maps them.
     const { surfaces, paint } = buildTile(spec, [
       feature('primary', [[500, 1000], [2500, 1000]], { oneway: 'yes' }),
       feature('busway', [[500, 1000], [600, 1004], [2500, 1004]], { oneway: 'yes' })
@@ -762,12 +744,12 @@ describe('buildTile', () => {
     expect(bus.polygons.length).toBe(1)
     const xs = bus.polygons[0][0].map(([x]) => x)
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(1500)
-    // The busway keeps its yellow lines along the stretch...
+    /** The busway keeps its yellow lines... */
     const yellow = paint.filter(p => p.colour === 'yellow').flatMap(p => p.lines)
     expect(yellow.some(l => l.some(([x]) => x > 2000))).toBe(true)
-    // ...and no white car marking runs inside the bus lane (y 1002.25..1005.75).
+    /** ...without white ones inside it. */
     const white = paint.filter(p => p.colour === 'white').flatMap(p => p.lines)
-    // (Up to where the busway ends; past it the primary's rounded end wraps round.)
+    // Only up to the busway's end.
     for (const [x, y] of sample(white)) if (x > 700 && x < 2400) expect(y < 1002.2 || y > 1005.8, `white at ${x},${y}`).toBe(true)
   })
 
@@ -816,7 +798,7 @@ describe('encodeBuilt', () => {
     expect(surface.extent).toBe(8192)
     expect(surface.features[0]).toMatchObject({ type: 3, props: { l: 'g', p: 'asphalt' } })
     expect(ringArea(surface.features[0].rings[0])).toBeGreaterThan(0)
-    // The kerb outline, the edge lines and the centre dashes, each tagged by kind.
+    // Each tagged by kind.
     expect(paint.features.map(f => `${f.props.k}:${f.props.c}`).sort()).toEqual(['edge:white', 'kerb:kerb', 'mark:white'])
     expect(paint.features[0].type).toBe(2)
   })

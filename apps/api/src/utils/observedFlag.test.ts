@@ -6,11 +6,7 @@ import {
   setObservedRuntimesMode
 } from './observedFlag'
 
-/*
- * The observed-runtimes mode switch. The headway kill switch beside it is tested
- * in observedHeadways.test.ts; this one has three values instead of two, and the
- * part worth pinning is what an unknown value means.
- */
+// Three modes. Pin what an unknown value means.
 describe('observed-runtimes mode', () => {
   const keys: string[] = []
   const kv = (value: string | null | Error) => ({

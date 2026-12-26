@@ -1,11 +1,6 @@
-/*
- * Scanner honeypot: paths that only vulnerability scanners and Shodan-style
- * bots ever request. Nothing in this repo serves any of them, so a hit is never
- * a rider. Shared by the API worker and the web Pages Function so both hosts
- * answer the same way.
- *
- * Every response is a 200, because a 404 is what tells a scanner to move on.
- * All credentials in the fake files are the public documentation examples.
+/**
+ * Paths only vulnerability scanners request. Answer 200, since a 404 tells them to move on. Fake
+ * credentials are public documentation examples.
  */
 
 export type TrapKind = 'wordpress' | 'dbadmin' | 'admin' | 'env' | 'git' | 'probe'
@@ -60,7 +55,7 @@ const EXACT: Record<string, TrapKind> = {
   '/phpinfo.php': 'probe'
 }
 
-// Anything beneath these is the same kind of trap as the directory itself.
+/** Treat anything beneath these as the same trap. */
 const PREFIX: [prefix: string, kind: TrapKind][] = [
   ['/wp-admin/', 'wordpress'],
   ['/wp-content/', 'wordpress'],
@@ -70,7 +65,7 @@ const PREFIX: [prefix: string, kind: TrapKind][] = [
   ['/vendor/phpunit/', 'probe']
 ]
 
-/** Paths for robots.txt, so well-behaved crawlers never see the fake pages. */
+/** Paths for robots.txt, to keep good crawlers out. */
 export const TRAP_ROBOTS_DISALLOW = [
   '/wp-admin', '/wp-login.php', '/wp-content/', '/wp-includes/', '/xmlrpc.php',
   '/phpmyadmin', '/admin', '/administrator', '/.env', '/.git/', '/.aws/'

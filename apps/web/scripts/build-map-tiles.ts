@@ -1,18 +1,6 @@
-/*
- * Builds a 4x4 grid of self-contained SVG tiles from the FDTJ Jakarta integration map PDF.
- *
- * Pipeline:
- *   1. pdf2svg <pdf> -> temp master.svg (system binary; install via apt/brew).
- *   2. Launch Playwright Chromium, load master.svg, walk the tree calling getBBox() to
- *      get document-space bounds for each leaf element.
- *   3. Split the master viewBox into a 4x4 grid. Assign each leaf to every tile its
- *      bbox intersects.
- *   4. Emit one self-contained SVG per tile with the tile's sub-viewBox, the kept
- *      elements (parent transforms preserved), and a pruned <defs> containing only
- *      ids referenced by those elements.
- *   5. Emit manifest.json describing the tile layout.
- *
- * Run: pnpm map:update "<edition>.pdf" (or MAP_PDF=... MAP_VERSION=... pnpm build:map-tiles)
+/**
+ * Cut the FDTJ map PDF into a grid of SVG and WebP tiles, with a manifest. Needs pdf2svg and
+ * Playwright. Run `pnpm map:update "<edition>.pdf"`.
  */
 
 import { execFileSync } from 'node:child_process'
@@ -27,8 +15,7 @@ import { stampServiceWorker } from './stamp-service-worker'
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
 const WEB_ROOT = path.resolve(SCRIPT_DIR, '..')
 const REPO_ROOT = path.resolve(WEB_ROOT, '..', '..')
-// No defaults: a stale default silently rebuilt an old edition twice. Normally run via `pnpm map:update`.
-// VERSION is what the manifest and tile URLs carry; the rasters are served immutable.
+// No defaults, or an old edition is built by mistake.
 if (!process.env.MAP_PDF || !process.env.MAP_VERSION) {
   throw new Error('MAP_PDF and MAP_VERSION are required; use `pnpm map:update "<edition>.pdf"`')
 }
@@ -36,45 +23,15 @@ const PDF_PATH = path.resolve(REPO_ROOT, process.env.MAP_PDF)
 const VERSION = process.env.MAP_VERSION
 const OUT_DIR = path.join(WEB_ROOT, 'public', 'maps', 'fdtj')
 const SW_PATH = path.join(WEB_ROOT, 'public', 'service-worker.js')
-// Grid granularity. This is the single biggest lever on GPU memory, though not
-// in the obvious way: total pixels are fixed by the map's size and the tier, so
-// a finer grid doesn't reduce them. What it reduces is the *working set* — how
-// much you must hold resident to fill one screen.
-//
-// At 4x4 a tier-2 tile is 4757x3363 (~42 MB with mipmaps) and covers a quarter
-// of the map, so a phone viewport clipping four tile corners pays for all four
-// in full: ~256 MB worst case, which is why the map could sit at ~600 MB after
-// panning and why it outgrew the renderer's eviction budget outright.
-//
-// At 8x8 a tier-2 tile is 2378x1682 (~10.7 MB) and the same worst-case viewport
-// costs ~85 MB — comfortably inside the budget in map-renderer-webgl.ts. Going
-// finer stops helping (12x12 is also ~85 MB) while multiplying request count and
-// per-file overhead, so 8 is the knee of the curve.
+/** 8 is the best trade: 4 needs three times the memory on phones, 12 only adds requests. */
 const GRID_ROWS = 8
 const GRID_COLS = 8
-// Padding around each tile's bbox (in master SVG units) to avoid hairline gaps at seams.
+/** Avoids gaps between tiles, in SVG units. */
 const TILE_PAD = 0.5
-// Raster output tiers (pixel ratio relative to the SVG's intrinsic tile size).
-// Tier 1 ~= 1:1 with the SVG viewBox; tier 2 covers 2x DPR phones up to
-// moderate zoom. Tier 4 is intentionally absent — see app/lib/map-renderer.ts
-// pickTier maxTier cap.
-// Tier 0.5 is a real half-resolution raster, not a placeholder. Between the
-// point where the preview stops being sufficient and roughly 4x zoom, a tile is
-// drawn minified 2.2-7x, so half-res still supplies >=1 texel per device pixel
-// while costing a quarter of the GPU bytes. That band is the memory peak — it
-// is the only time the whole grid is resident — so serving it at 0.5 halves the
-// worst case (see MIN_TIER / pickTier in app/lib/map-renderer.ts).
+/** Scale per tier. 0.5 halves the memory at its peak. No tier 4; see pickTier in app/lib/map-renderer.ts. */
 const RASTER_TIERS = [0.5, 1, 2] as const
 const RASTER_QUALITY = 80
-// Width of the preview rendered as a first-paint placeholder under the tile
-// grid, and the underlay drawn wherever a visible tile has no pixels yet.
-//
-// 1280 was sized for a second role — being the *only* thing drawn when zoomed
-// out (map-renderer-webgl.ts). That branch does not currently trigger: the map
-// uses cover-fit, so at minimum zoom it still spans ~3400 device px on a phone.
-// The width is kept because it is also what the underlay is judged by, and a
-// sharper underlay is the difference between "briefly low-res" and "obviously
-// broken" while tiles stream in. Dropping to 768 would save ~90 KB.
+/** Shown first, and under tiles still loading. 768 would save 90 KB but look worse. */
 const PREVIEW_WIDTH = 1280
 
 type BBox = { x: number, y: number, w: number, h: number }
@@ -84,14 +41,7 @@ function log(msg: string): void {
   console.log(`[build-map-tiles] ${msg}`)
 }
 
-/**
- * Short content hash over every raster this build emitted, in a stable order.
- *
- * Only the rasters are hashed: they are what the renderer fetches through the
- * versioned URLs. The per-tile SVGs are a fallback the happy path never reads,
- * and including them would change the stamp on cosmetic SVG churn that no user
- * would ever see.
- */
+/** Only the rasters, since only they are fetched with a version. */
 function hashTileOutputs(): string {
   const h = createHash('sha256')
   const names = readdirSync(OUT_DIR)
@@ -125,13 +75,7 @@ function bboxesIntersect(a: BBox, b: BBox): boolean {
   return !(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y)
 }
 
-/**
- * Walks the loaded master SVG in the headless page and returns a flat list of leaf
- * elements (paths, uses, rects, images, etc.) with their document-space bboxes and
- * a stable CSS selector path back to them.
- *
- * We treat <g> as containers and recurse. We don't descend into <defs>.
- */
+/** Every drawn element with its box and selector. Goes into <g>, never <defs>. */
 async function collectLeafBBoxes(page: Page): Promise<LeafInfo[]> {
   return await page.evaluate(() => {
     const LEAF_TAGS = new Set([
@@ -165,10 +109,9 @@ async function collectLeafBBoxes(page: Page): Promise<LeafInfo[]> {
           const b = (el as SVGGraphicsElement).getBBox()
           if (!isFinite(b.x) || !isFinite(b.y) || !isFinite(b.width) || !isFinite(b.height)) return
           if (b.width === 0 && b.height === 0) return
-          // Transform local bbox to document SVG coordinates using getCTM.
+          // To document coordinates.
           const ctm = (el as SVGGraphicsElement).getCTM()
-          // getCTM gives transform from this element to the nearest viewport (the <svg>).
-          // For elements inside the master SVG, that's document space.
+          // The nearest viewport is the <svg>.
           let x1 = b.x, y1 = b.y, x2 = b.x + b.width, y2 = b.y + b.height
           if (ctm) {
             const pts = [
@@ -187,11 +130,11 @@ async function collectLeafBBoxes(page: Page): Promise<LeafInfo[]> {
             bbox: { x: x1, y: y1, w: x2 - x1, h: y2 - y1 }
           })
         } catch {
-          // ignore elements where getBBox throws (defs glyphs, etc.)
+          // some elements have no box
         }
         return
       }
-      // Containers (g, svg, symbol, marker, etc.) — recurse.
+      // Go into containers.
       for (const child of Array.from(el.children)) {
         walk(child)
       }
@@ -203,11 +146,7 @@ async function collectLeafBBoxes(page: Page): Promise<LeafInfo[]> {
   })
 }
 
-/**
- * Walks the master SVG DOM (via Playwright) and emits, for a given set of leaf
- * selectors, the minimal subtree that preserves their ancestor <g transform=...>
- * groups so coordinates resolve correctly. Returns an HTML/SVG fragment string.
- */
+/** The given elements with their parents, whose transforms they need. */
 async function extractSubtreeForTile(page: Page, selectors: string[]): Promise<string> {
   return await page.evaluate((sels: string[]) => {
     const root = document.querySelector('svg')!
@@ -216,14 +155,14 @@ async function extractSubtreeForTile(page: Page, selectors: string[]): Promise<s
       const el = root.querySelector(`:scope > ${sel}`)
       if (!el) continue
       keep.add(el)
-      // Mark every ancestor up to (but not including) the <svg> root as "keep".
+      // Keep every parent below the root.
       let p = el.parentElement
       while (p && (p as Element) !== (root as Element)) {
         keep.add(p)
         p = p.parentElement
       }
     }
-    // Clone the master subtree, pruning anything not in `keep`.
+    /** Drop anything not in `keep`. */
     const cloneFiltered = (src: Element): Element | null => {
       if (!keep.has(src) && !sels.length) return null
       if (!keep.has(src)) return null
@@ -244,12 +183,7 @@ async function extractSubtreeForTile(page: Page, selectors: string[]): Promise<s
   }, selectors)
 }
 
-/**
- * Walks the master <defs> in the page DOM and returns a map of id -> outerHTML for
- * every descendant element that carries an id. Flattening like this lets pruneDefs
- * emit those elements directly under the tile's <defs>, regardless of how deep they
- * were nested in the master (e.g. all glyph <g>s sit inside an id-less wrapper <g>).
- */
+/** By id, however deep, so pruneDefs can use them directly. */
 async function collectDefsById(page: Page): Promise<Map<string, string>> {
   const entries = await page.evaluate(() => {
     const defs = document.querySelector('svg > defs')
@@ -264,10 +198,7 @@ async function collectDefsById(page: Page): Promise<Map<string, string>> {
   return new Map(entries)
 }
 
-/**
- * Scans an SVG fragment for id references (xlink:href="#id", href="#id",
- * url(#id), clip-path="url(#id)", fill="url(#id)", etc.) and returns the set.
- */
+/** From href and url(#id). */
 function collectReferencedIds(fragment: string): Set<string> {
   const ids = new Set<string>()
   const patterns = [
@@ -282,12 +213,7 @@ function collectReferencedIds(fragment: string): Set<string> {
   return ids
 }
 
-/**
- * Given the master defs id->outerHTML map and the set of ids referenced by a tile,
- * return a flattened <defs> block containing each kept entry, plus the transitive
- * closure of ids those entries themselves reference (e.g. a clipPath that
- * references another path id, a glyph that references another glyph).
- */
+/** The definitions a tile uses, and those they use. */
 function pruneDefs(defsById: Map<string, string>, keepIds: Set<string>): string {
   if (!defsById.size) return ''
   const finalIds = new Set<string>()
@@ -331,13 +257,7 @@ function writeTile(row: number, col: number, viewBox: BBox, defsBlock: string, b
   writeFileSync(filename, svg)
 }
 
-/**
- * Render a single SVG file (already on disk) to WebP at the given pixel size,
- * via Playwright. Reuses the passed page; the SVG is loaded via file://.
- *
- * Playwright's screenshot API only supports JPEG/PNG. To produce WebP we draw
- * the SVG to a canvas inside the page context and use canvas.toBlob('image/webp').
- */
+/** Draw an SVG to WebP through a canvas; Playwright only takes PNG and JPEG. */
 async function rasterizeSvgToWebP(
   page: Page,
   svgPath: string,
@@ -346,15 +266,11 @@ async function rasterizeSvgToWebP(
   pxH: number,
   quality: number
 ): Promise<void> {
-  // Read the SVG on the Node side and pass its text into the page. Avoids
-  // Chromium's file:// subresource restriction: a page on about:blank (opaque
-  // origin) can't <img src="file://..."> regardless of the parent navigation.
+  // Read here, since the page can't load file:// images.
   const svgText = readFileSync(svgPath, 'utf8')
   const html = `<!DOCTYPE html><html><head><style>html,body{margin:0;padding:0;background:#fff}canvas{display:block}</style></head><body><canvas id="c" width="${pxW}" height="${pxH}"></canvas></body></html>`
   await page.setViewportSize({ width: pxW, height: pxH })
-  // Ensure the current document is HTML before setContent. The earlier
-  // page.goto('file://master.svg') leaves us on an SVG document, where
-  // Document.open() (which setContent uses) throws InvalidStateError.
+  // setContent fails while an SVG is open.
   await page.goto('about:blank')
   await page.setContent(html, { waitUntil: 'load' })
 
@@ -398,10 +314,7 @@ async function rasterizeSvgToWebP(
   writeFileSync(outPath, Buffer.from(base64, 'base64'))
 }
 
-/**
- * Render the master SVG to a small WebP preview, painted under the tile grid
- * for instant first paint while real tiles load.
- */
+/** A small picture of the whole map, shown first. */
 async function rasterizePreview(
   page: Page,
   masterSvgPath: string,
@@ -433,8 +346,7 @@ async function main(): Promise<void> {
     log('launching headless Chromium to measure element bboxes...')
     const browser = await chromium.launch()
     const page = await browser.newPage()
-    // tsx (via esbuild keepNames) emits __name() calls inside the function we ship to
-    // page.evaluate. The browser context lacks that helper, so shim it as a no-op.
+    // tsx adds __name() calls, which the browser lacks.
     await page.addInitScript(() => {
       // @ts-expect-error - shim for esbuild keepNames helper
       globalThis.__name = (fn: unknown) => fn
@@ -450,7 +362,7 @@ async function main(): Promise<void> {
     const leaves = await collectLeafBBoxes(page)
     log(`collected ${leaves.length} leaf bboxes`)
 
-    // Build tile bounds.
+    // Tile bounds
     const tileW = viewBox.w / GRID_COLS
     const tileH = viewBox.h / GRID_ROWS
     const tileBounds: BBox[][] = []
@@ -467,7 +379,7 @@ async function main(): Promise<void> {
       tileBounds.push(row)
     }
 
-    // Assign leaves to tiles.
+    /** Elements per tile */
     const tileSelectors: string[][][] = tileBounds.map(row => row.map(() => []))
     for (const leaf of leaves) {
       for (let r = 0; r < GRID_ROWS; r++) {
@@ -479,7 +391,7 @@ async function main(): Promise<void> {
       }
     }
 
-    // For each tile, extract the pruned subtree and emit the SVG.
+    // Write the SVGs.
     for (let r = 0; r < GRID_ROWS; r++) {
       for (let c = 0; c < GRID_COLS; c++) {
         const sels = tileSelectors[r][c]
@@ -497,9 +409,7 @@ async function main(): Promise<void> {
       }
     }
 
-    // Rasterize each tile SVG to WebP at every configured tier. Done in a
-    // second pass (rather than inline above) so the SVGs are fully written
-    // before the rasterizer reads them back through file://.
+    // After all the SVGs are written.
     log(`rasterizing tiles to WebP at tiers ${RASTER_TIERS.join(', ')}...`)
     for (let r = 0; r < GRID_ROWS; r++) {
       for (let c = 0; c < GRID_COLS; c++) {
@@ -514,7 +424,7 @@ async function main(): Promise<void> {
       }
     }
 
-    // Low-res preview of the whole map for instant first paint.
+    // The preview.
     log(`rendering preview.webp at width ${PREVIEW_WIDTH}px...`)
     const previewSize = await rasterizePreview(
       page,
@@ -528,22 +438,13 @@ async function main(): Promise<void> {
 
     await browser.close()
 
-    // Cache-busting stamp for the tile URLs. `version` tracks the source PDF
-    // edition, so it does NOT change when the same artwork is re-tiled — that
-    // is exactly how a 4x4 build and an 8x8 build came to share tile filenames
-    // and URLs. Cloudflare serves those `immutable, max-age=31536000`, so the
-    // edge kept handing out year-old bytes for the overlapping coordinates.
-    //
-    // Hashing the emitted bytes (rather than stamping the time) keeps the build
-    // deterministic: rebuilding identical tiles produces the same stamp and
-    // costs nobody a re-download.
+    // A hash of the output. `version` is the PDF's edition and stays the same on a re-tile, so the
+    // edge would serve old tiles.
     const buildHash = hashTileOutputs()
 
     const manifest = {
       version: VERSION,
-      // Short content hash over every emitted raster. Appended to tile URLs as
-      // `?v=` so regenerated tiles get fresh URLs — see tileUrl() in
-      // app/lib/map-renderer-tile-source.ts.
+      // Added to tile URLs as `?v=`. See tileUrl() in app/lib/map-renderer-tile-source.ts.
       build: buildHash,
       source: path.basename(PDF_PATH),
       viewBox: [viewBox.x, viewBox.y, viewBox.w, viewBox.h],
@@ -562,11 +463,7 @@ async function main(): Promise<void> {
     writeFileSync(path.join(OUT_DIR, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
     log(`wrote manifest.json + ${GRID_ROWS * GRID_COLS} SVG tiles + ${GRID_ROWS * GRID_COLS * RASTER_TIERS.length} WebP rasters + preview to ${OUT_DIR}`)
 
-    // The service worker names its tile cache after this same hash, so the two
-    // files have to be written — and committed — together. Doing it here rather
-    // than by hand is the fix for the bug where manifest.build rotated on every
-    // re-tile while the worker's CACHE_NAME never did, leaving every client
-    // pinned to the previous build's bytes for good.
+    // The service worker names its cache after this. Write and commit both together.
     writeFileSync(SW_PATH, stampServiceWorker(readFileSync(SW_PATH, 'utf8'), buildHash))
     log(`stamped TILE_BUILD=${buildHash} into ${path.relative(WEB_ROOT, SW_PATH)}`)
   } finally {

@@ -1,35 +1,16 @@
 import * as fs from 'node:fs'
 import { execFileSync } from 'node:child_process'
 
-/*
- * Seeds `stationExits` for MRT Jakarta from OpenStreetMap.
- *
- * MRT Jakarta's own site has no exit data (its station CMS carries addresses,
- * facilities and feeder routes, and the "locality map" is one placeholder Google
- * link shared by all 13 stations), so OSM `railway=subway_entrance` nodes are the
- * source, as docs/points-of-interest.md planned.
- *
- * ODbL: the data is (c) OpenStreetMap contributors. Every row is written with
- * source = 'OSM' so it stays identifiable and separable (attribute it, export it
- * or drop it as a set: DELETE FROM stationExits WHERE source = 'OSM').
- *
- * Each entrance goes to the nearest MRTJ station within MAX_DISTANCE_M, labelled
- * by its `ref` (else `name`), as signed. Unlabelled and unmatched nodes are
- * skipped and reported rather than guessed at. A duplicate label at one station
- * aborts the run, since the id is `${stationId}:${ref}`.
- *
- * Idempotent and non-destructive: the upsert only touches rows that are still
- * 'OSM', so a FIELD or OPERATOR row for the same exit is never overwritten, and
- * `name` (hand-written, OSM has no street) is never touched. Run:
- *   pnpm --filter api generate:station-exits [-- --remote]
- *   wrangler d1 execute commute --local --file=src/db/scripts/station_exits_osm_seed.sql
- * Then bump API_VERSION in wrangler.toml. Apply the seed BEFORE the deploy.
+/**
+ * Seed MRT Jakarta exits from OpenStreetMap (ODbL, so rows keep source = 'OSM'). Never overwrites
+ * FIELD or OPERATOR rows. Run `pnpm --filter api generate:station-exits [-- --remote]`, apply
+ * `station_exits_osm_seed.sql`, then bump API_VERSION and deploy.
  */
 const LOCAL = !process.argv.includes('--remote')
 const DB_NAME = 'commute'
 const OUT = `${__dirname}/station_exits_osm_seed.sql`
 const MAX_DISTANCE_M = 250
-// Jakarta MRT corridor, Lebak Bulus to Bundaran HI, with margin.
+/** Lebak Bulus to Bundaran HI, with margin. */
 const BBOX = '-6.315,106.76,-6.17,106.84'
 const OVERPASS = 'https://overpass-api.de/api/interpreter'
 

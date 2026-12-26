@@ -1,8 +1,4 @@
-/*
- * APCA (APCA-W3 0.0.98G-4g) lightness contrast, plus the readability floor a text
- * size and weight needs. Thresholds are the README's Bronze levels for non-body
- * text, not the full Silver font lookup table: stricter at 12-14px.
- */
+/** APCA contrast, and the least a text size and weight needs. Uses the README's Bronze levels. */
 
 export type Rgb = [number, number, number]
 
@@ -15,7 +11,7 @@ function luminance([r, g, b]: Rgb): number {
   return y < BLACK_THRESHOLD ? y + (BLACK_THRESHOLD - y) ** BLACK_CLAMP : y
 }
 
-/** Lc: positive for dark text on light, negative for light on dark. */
+/** Positive for dark on light, negative for light on dark. */
 export function apcaContrast(text: Rgb, background: Rgb): number {
   const yText = luminance(text)
   const yBackground = luminance(background)
@@ -28,7 +24,7 @@ export function apcaContrast(text: Rgb, background: Rgb): number {
   return sapc > -0.1 ? 0 : (sapc + 0.027) * 100
 }
 
-/** Minimum |Lc| for text at this size (CSS px) and weight. */
+/** The least |Lc| at this size (px) and weight. */
 export function requiredLc(px: number, weight: number): number {
   if (px >= 36 || (px >= 24 && weight >= 700)) return 45
   if (px >= 24 || (px >= 21 && weight >= 500) || (px >= 18 && weight >= 600) || (px >= 16 && weight >= 700)) return 60
@@ -36,11 +32,9 @@ export function requiredLc(px: number, weight: number): number {
   return 90
 }
 
-/*
- * Runs in the page as source text (tsx's name helpers don't exist there). Returns
- * every visible text element's colour, the colour painted behind its centre and its
- * font. What's behind comes from elementsFromPoint, so overlapping siblings (morph
- * frames, scrims) count, not only ancestors. Gradients and images give no colour.
+/**
+ * Runs in the page as text. Uses elementsFromPoint, so siblings behind count too. Gradients and
+ * images give no colour.
  */
 export const APCA_COLLECT = `() => {
   const canvas = document.createElement('canvas')
@@ -79,7 +73,7 @@ export const APCA_COLLECT = `() => {
     if (node.textContent.trim() && node.parentElement) elements.add(node.parentElement)
   }
 
-  // Hit-testing decides whether text is covered; it has to be the page's own, so it runs first.
+  // First, with the page's own hit testing, to see what is covered.
   const hitStacks = new Map()
   for (const element of elements) {
     if (element.closest('script,style,noscript,svg,[data-dev-only]')) continue
@@ -87,7 +81,7 @@ export const APCA_COLLECT = `() => {
     if (box.width < 1 || box.height < 1) continue
     hitStacks.set(element, document.elementsFromPoint(box.left + box.width / 2, box.top + box.height / 2).includes(element))
   }
-  // Then every layer takes hits, so a pointer-events:none surface (a sheet's own white ground) counts as what's behind the text.
+  // Then make every layer hittable, so a sheet's background counts.
   const override = document.createElement('style')
   override.textContent = '* { pointer-events: auto !important }'
   document.head.appendChild(override)
@@ -106,7 +100,7 @@ export const APCA_COLLECT = `() => {
     if (opacity < 0.1) continue
     const stack = document.elementsFromPoint(x, y)
     const start = stack.indexOf(element)
-    // Something else covers the text (a sheet over the page): not what the rider sees.
+    // Covered by something else.
     if (start < 0 || hitStacks.get(element) === false) {
       skipped++
       continue
@@ -154,6 +148,6 @@ export interface ApcaSample {
   bg?: Rgb
   px?: number
   weight?: number
-  /** Set when the background is a guess (a gradient or image sits somewhere behind). */
+  /** Set when there is a gradient or image behind. */
   reason: string | null
 }

@@ -1,49 +1,22 @@
 import * as fs from 'node:fs'
 import { TJ_STOP_FOLD } from './tjStopFold'
 
-/*
- * TransJakarta BRT topology generator. Reads the static GTFS feed (extracted
- * under `file_gtfs/`) and emits `db/data/topology.tj.ts` — the `TJ_TOPOLOGY`
- * array that `topology.ts` merges into `TOPOLOGY`, giving TJ BRT corridors the
- * same per-line path structure as rail. That structure drives edge generation
- * (generateEdgesSQL.ts) and the interlining merge (utils/interlining.ts) so a
- * one-seat ride (e.g. 13E Puri Beta 2 -> Karet Kuningan) renders as one leg
- * rather than fragmenting across sibling corridor codes.
- *
- * Scope: BRT corridors only (the "koridor utama" trunk routes), not the
- * Angkutan Umum Integrasi feeders. The BRT_CODES list below is the authoritative
- * set from TransJakarta's official BRT corridor poster.
- *
- * Path reconstruction: TransJakarta models each trip as a full out-and-back
- * round trip (Blok M -> ... -> Blok M). We take the LONGEST trip per line and
- * keep its OUTBOUND half — the sequence up to the first repeated stop — which is
- * the clean one-way corridor. `cumM` comes from shape_dist_traveled so
- * generateEdgesSQL emits real track distances (not haversine).
- *
- * Re-run: pnpm --filter api generate:tj-topology  (then generate:edges)
- */
+// Generate TJ_TOPOLOGY for the BRT corridors from GTFS. Run `pnpm --filter api
+// generate:tj-topology`, then generate:edges.
 
 const FEED_DIR = `${__dirname}/file_gtfs`
 const OUT_PATH = `${__dirname}/../data/topology.tj.ts`
 
 const OPERATOR = 'TJ'
 
-// Authoritative BRT corridor set (TransJakarta BRT poster). L7 is intentionally
-// absent: it is in the poster but NOT in this GTFS dataset, so it cannot be
-// authored here — add it when the feed includes it.
-//
-// 10D is also absent, but for the opposite reason: the corridor was retired and
-// dropped out of the feed entirely (last seen in the 2026-06-29 export, gone by
-// 2026-07-24). Do not re-add it on a feed refresh without checking it actually
-// runs again — all 20 of its haltes are served by other corridors, so nothing
-// depends on it.
+/** Corridors on the official BRT poster. L7 is missing from the feed; 10D is retired. */
 const BRT_CODES = [
   '1', '2', '2A', '3', '3F', '3H', '4', '4D', '5', '5C', '6', '6A', '6B', '6V',
   '7', '7F', '8', '9', '9A', '9C', '9N', '10', '10H', '11', '12', '13',
   '13B', '13E', 'L13E', '14'
 ]
 
-// ── minimal CSV parser (matches generateTJSQL.ts) ────────────────────────────
+/** minimal CSV parser (matches generateTJSQL.ts) */
 function parseCSV(text: string): Record<string, string>[] {
   const rows: string[][] = []
   let field = ''
@@ -91,7 +64,7 @@ function parseCSV(text: string): Record<string, string>[] {
 const load = (file: string): Record<string, string>[] =>
   parseCSV(fs.readFileSync(`${FEED_DIR}/${file}`, 'utf-8'))
 
-// ── load + scope to BRT routes in BRT_CODES ──────────────────────────────────
+/** load BRT routes in BRT_CODES */
 const routes = load('routes.txt')
 const trips = load('trips.txt')
 const stops = load('stops.txt')
@@ -111,7 +84,7 @@ const collapse = (id: string): string => {
   return TJ_STOP_FOLD[parent] ?? parent
 }
 
-// ── per-trip ordered, collapsed halte sequences (haltes = H…) ────────────────
+/** per-trip collapsed halte sequences */
 interface Row { seq: number, stop: string, dist: number | null }
 const patterns = new Map<string, Row[]>()
 {
@@ -131,13 +104,7 @@ const patterns = new Map<string, Row[]>()
   for (const list of patterns.values()) list.sort((a, b) => a.seq - b.seq)
 }
 
-// ── all directional half-sequences per corridor ──────────────────────────────
-// TransJakarta trips are out-and-back and often SHORT-TURNS: no single trip
-// necessarily spans the full corridor (Koridor 1's longest trip only reaches
-// Taman Sari, not Kota). So instead of "longest trip → its outbound half" we
-// split EVERY trip into its maximal no-repeat runs ("halves") and keep the
-// longest run per travel direction — which reconstructs the full corridor even
-// when it only appears across several short-turn trips.
+/** Split every trip into runs without repeats; short-turns mean no single trip covers a corridor. */
 const halvesByCode = new Map<string, Row[][]>()
 for (const [tripId, list] of patterns) {
   const routeId = tripRoute.get(tripId)
@@ -148,8 +115,7 @@ for (const [tripId, list] of patterns) {
   halvesByCode.set(code, bucket)
 }
 
-// Cut a round-trip stop list into maximal runs with no repeated stop; each run
-// is one travel direction (a repeat marks the turnaround into the return leg).
+/** Cut a round trip into one-way runs; a repeat marks the turnaround. */
 function splitHalves(list: Row[]): Row[][] {
   const out: Row[][] = []
   let seen = new Set<string>()
@@ -167,10 +133,7 @@ function splitHalves(list: Row[]): Row[][] {
   return out
 }
 
-// Count adjacent (a→b) stop pairs of `half` that appear, in the same order, as
-// adjacent pairs of `ref`. Used to decide whether `half` runs the SAME direction
-// as `ref` (score high) or the OPPOSITE direction (score low; its reverse scores
-// high instead).
+/** Count adjacent stop pairs shared in the same order. High means the same direction. */
 function adjacencyOverlap(half: Row[], ref: Row[]): number {
   const refPairs = new Set<string>()
   for (let i = 1; i < ref.length; i++) refPairs.add(`${ref[i - 1]!.stop}>${ref[i]!.stop}`)
@@ -179,9 +142,7 @@ function adjacencyOverlap(half: Row[], ref: Row[]): number {
   return n
 }
 
-// The longest half running the OPPOSITE direction to `ref`: among halves whose
-// reverse aligns with `ref` better than their forward orientation does, the
-// longest. Empty when the corridor only ever runs one direction in the feed.
+/** The longest half running opposite to `ref`, or empty. */
 function longestOpposite(halves: Row[][], ref: Row[]): Row[] {
   let best: Row[] = []
   for (const h of halves) {
@@ -192,9 +153,7 @@ function longestOpposite(halves: Row[][], ref: Row[]): Row[] {
   return best
 }
 
-// True when the reverse direction serves a different ordered stop set than the
-// mirror of `path` — i.e. a genuinely asymmetric corridor (Koridor 1: Kejagung
-// path-only; ASEAN/Kali Besar/Museum Sejarah pathReverse-only).
+/** Whether the reverse direction serves other stops than the mirror of `path`. */
 function isAsymmetric(path: Row[], reverse: Row[]): boolean {
   if (reverse.length === 0) return false
   const mirror = path.map(r => r.stop).reverse()
@@ -203,8 +162,7 @@ function isAsymmetric(path: Row[], reverse: Row[]): boolean {
   return mirror.some((stop, i) => stop !== back[i])
 }
 
-// Render a stop list to `topology.tj.ts` Stop literals, normalising cumM to 0 at
-// the leg's origin so generateEdgesSQL emits real per-segment distances.
+/** Render stops as literals, with cumM starting at 0. */
 function renderStops(rows: Row[]): string {
   const base = rows[0]?.dist ?? 0
   return rows.map((r) => {
@@ -214,19 +172,12 @@ function renderStops(rows: Row[]): string {
   }).join(',\n')
 }
 
-// ── hand-authored overrides ──────────────────────────────────────────────────
-// Corridors whose real service can't be reconstructed from the GTFS shapes (e.g.
-// day/night terminus differences, one-way-only termini). When a lineCode appears
-// here its path/pathReverse are emitted VERBATIM instead of the GTFS-derived run,
-// so these corrections survive `generate:tj-topology`. cumM is metres from each
-// leg's origin (0-based). Keep the reason note current.
+/** Corridors the shapes can't reconstruct, emitted as written. Keep the note current. */
 interface OverrideStop { station: string, cumM: number }
 interface Override { note: string, path: OverrideStop[], pathReverse?: OverrideStop[] }
 const HAND_OVERRIDES: Record<string, Override> = {
-  // K13 west end is a loop with a day/night split: DAY D'MASIV–CBD Ciledug–Puri
-  // Beta 1, NIGHT D'MASIV–Puri Beta 2–Puri Beta 1. Puri Beta 2 (H00190P) is
-  // WESTBOUND-only (appears in pathReverse, not path). Eastbound leaves via
-  // CBD → Puri Beta 1 → D'MASIV. cumM for the west-loop tail is haversine-based.
+  // Day trains end at Puri Beta 1, night ones pass Puri Beta 2, which is westbound-only. The west
+  // loop's cumM is haversine.
   '13': {
     note: 'day/night west-loop; Puri Beta 2 westbound-only; both termini kept',
     path: [
@@ -244,8 +195,7 @@ const HAND_OVERRIDES: Record<string, Override> = {
       { station: 'H00190P', cumM: 12578 }, { station: 'H00031P', cumM: 14372 }, { station: 'H00189P', cumM: 17385 }
     ]
   },
-  // K13B terminus is Pancoran Arah Timur (H00198S); the return loops via Pancoran
-  // Arah Barat (H00203S) + Tegal Mampang (H00246P). Eastbound ends at the terminus.
+  // Ends at Pancoran Arah Timur; returns via Pancoran Arah Barat and Tegal Mampang.
   '13B': {
     note: 'terminus Pancoran Arah Timur; return via Pancoran Arah Barat + Tegal Mampang',
     path: [
@@ -265,13 +215,12 @@ const HAND_OVERRIDES: Record<string, Override> = {
   }
 }
 
-// Render hand-override stops (already 0-based cumM) to Stop literals.
+/** Render override stops as literals. */
 function renderOverrideStops(stops: OverrideStop[]): string {
   return stops.map(s => `      { station: '${s.station}', pos: '', cumM: ${s.cumM} }`).join(',\n')
 }
 
-// ── emit topology.tj.ts ──────────────────────────────────────────────────────
-// H… id is the DB station code (no TJ- prefix).
+/** emit topology.tj.ts */
 const entries: string[] = []
 const summary: { code: string, stops: number, asymmetric: boolean, override?: boolean }[] = []
 const missing: string[] = []
@@ -279,7 +228,7 @@ const missing: string[] = []
 for (const code of BRT_CODES) {
   const override = HAND_OVERRIDES[code]
   if (override) {
-    // Emit the hand-authored shape verbatim (see HAND_OVERRIDES note above).
+    // Emit the hand-written shape as is.
     let body = `    // HAND-OVERRIDE: ${override.note}\n    path: [\n${renderOverrideStops(override.path)}\n    ]`
     if (override.pathReverse) body += `,\n    pathReverse: [\n${renderOverrideStops(override.pathReverse)}\n    ]`
     entries.push(`  {\n    operator: '${OPERATOR}',\n    lineCode: '${code.replace(/'/g, '\\\'')}',\n${body}\n  }`)
@@ -292,17 +241,14 @@ for (const code of BRT_CODES) {
     missing.push(code)
     continue
   }
-  // path = the longest half in either direction; pathReverse = the longest half
-  // running the opposite direction (reconstructs the full corridor across the
-  // feed's short-turn trips).
+  /** Take the longest half, then the longest one opposite to it. */
   const path = halves.reduce((a, b) => (b.length > a.length ? b : a), halves[0]!)
   const reverse = longestOpposite(halves, path)
   const asymmetric = isAsymmetric(path, reverse)
 
   let body = `    path: [\n${renderStops(path)}\n    ]`
   if (asymmetric) {
-    // Reverse direction serves a different stop set — keep it verbatim so the
-    // edge generator emits directed edges per true direction (no mirroring).
+    // Keep the reverse as is, so edges are emitted per direction.
     body += `,\n    pathReverse: [\n${renderStops(reverse)}\n    ]`
   }
   entries.push(
@@ -313,32 +259,16 @@ for (const code of BRT_CODES) {
 
 const fileTS
   = `import type { LineTopology } from './topology'\n\n`
-    + `/*\n`
-    + ` * TransJakarta BRT corridor topology — generated by\n`
-    + ` * db/scripts/generateTJTopology.ts from the GTFS feed's BRT routes.\n`
-    + ` * Each path is the longest one-directional run across ALL of the corridor's\n`
-    + ` * trips (feed trips are out-and-back and often short-turns, so no single trip\n`
-    + ` * need span the whole corridor). \`pos\` is empty (TJ has no official per-line\n`
-    + ` * codes); \`cumM\` is metres from the line origin (shape_dist_traveled) so\n`
-    + ` * generateEdgesSQL emits real distances. Merged into TOPOLOGY by topology.ts.\n`
-    + ` * Corridors whose return direction is NOT the mirror of \`path\` also carry a\n`
-    + ` * \`pathReverse\` (the longest opposite-direction run) — e.g. Koridor 1, where\n`
-    + ` * Kejagung is served Blok M-bound only and ASEAN/Kali Besar/Museum Sejarah\n`
-    + ` * Kota-bound only. generateEdgesSQL emits directed edges per direction there.\n`
-    + ` * Do not edit by hand; re-run \`pnpm --filter api generate:tj-topology\`.\n`
-    + ` * A few corridors (marked HAND-OVERRIDE — e.g. 13, 13B) come from the\n`
-    + ` * HAND_OVERRIDES map in the generator, not the feed: their real service\n`
-    + ` * (day/night termini, one-way termini) can't be reconstructed from the GTFS\n`
-    + ` * shapes. Correct those in generateTJTopology.ts, not here.\n`
-    + ` * NOTE: corridor L7 is in the official BRT poster but absent from this GTFS\n`
-    + ` * dataset, so it is not represented here.\n`
+    + `/**\n`
+    + ` * BRT corridors from the GTFS feed. GENERATED, re-run \`pnpm --filter api generate:tj-topology\`. Fix\n`
+    + ` * HAND-OVERRIDE corridors in generateTJTopology.ts, not here.\n`
     + ` */\n`
     + `export const TJ_TOPOLOGY: LineTopology[] = [\n`
     + entries.join(',\n') + '\n]\n'
 
 fs.writeFileSync(OUT_PATH, fileTS)
 
-// ── summary ──────────────────────────────────────────────────────────────────
+// summary
 console.log('TransJakarta BRT topology — generated topology.tj.ts:')
 console.log(`  lines emitted: ${summary.length}`)
 for (const s of summary) console.log(`    ${s.code.padEnd(5)} ${s.stops} stops${s.asymmetric ? '  (asymmetric — pathReverse emitted)' : ''}${s.override ? '  [HAND-OVERRIDE]' : ''}`)

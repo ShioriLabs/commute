@@ -1,10 +1,6 @@
 import * as v from 'valibot'
 
-/*
- * The prebaked hop shapes served by GET /_internal/track-shapes, for the
- * Android trip mode (docs/track-shapes.md). Internal like /_internal/searchables:
- * no compatibility promise, but one definition shared by producer and consumer.
- */
+/** Hop shapes from GET /_internal/track-shapes. See docs/track-shapes.md. */
 export const TrackShapesSchema = v.pipe(
   v.object({
     version: v.pipe(

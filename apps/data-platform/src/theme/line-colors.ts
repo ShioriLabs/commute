@@ -1,32 +1,13 @@
-// Publishes the baked network's line colours to CSS as custom properties.
-//
-// Line colour is DATA, not a design choice: KAI Commuter publishes Lin Cikarang
-// as #25B8EB and that hex is as much a property of the line as its station
-// order. It used to be duplicated across four files — generated network.ts (the
-// canonical copy), five inline `--sign-accent` values in index.html, MRT_COLOR
-// in overlay/fare-tag.ts, and LOGO_COLOR in gl/renderer.ts — so a plate's left
-// bar could silently disagree with the line the map was highlighting beside it.
-// That's a data-integrity bug wearing a CSS costume.
-//
-// Emits one property per line, keyed the same way the rest of the app keys
-// stations and lines (`OPERATOR-CODE`):
-//
-//   --line-KCI-C: #25B8EB
-//   --line-MRTJ-M: #ca2a51
-//
-// Must run on the no-WebGL path too — the static evidence plates keep their
-// coloured bars there — so main.ts calls this at module scope, outside
-// bootNetworkBackground().
+/**
+ * Publish line colours as CSS properties, e.g. `--line-KCI-C`. Read them from NETWORK, never copy a
+ * hex. Needed without WebGL too.
+ */
 import { NETWORK } from '../network'
 
-/**
- * The brand accent, mirrored from `--color-accent` in style.css. Kept here
- * because the GL side needs it as floats and cannot read a CSS custom property:
- * one constant both surfaces derive from, rather than two literals that drift.
- */
+/** Keep in step with `--color-accent` in style.css. GL can't read CSS properties. */
 export const ACCENT_HEX = '#f55875'
 
-/** '#f55875' -> [0.961, 0.345, 0.459], the 0..1 triple the shaders want. */
+/** '#f55875' to [0.961, 0.345, 0.459]. */
 export function hexToRgbFloat(hex: string): [number, number, number] {
   const h = hex.replace('#', '')
   return [
@@ -36,7 +17,7 @@ export function hexToRgbFloat(hex: string): [number, number, number] {
   ]
 }
 
-/** `--line-<operator>-<code>` for one line, e.g. `--line-LRTJBDB-BK`. */
+/** `--line-<operator>-<code>`, e.g. `--line-LRTJBDB-BK`. */
 function lineColorVar(operator: string, code: string): string {
   return `--line-${operator}-${code}`
 }

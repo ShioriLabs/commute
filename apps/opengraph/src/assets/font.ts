@@ -1,6 +1,4 @@
-// Plus Jakarta Sans Bold (subset), vendored from apps/web/scripts/assets as a
-// base64 constant. resvg needs the actual font BYTES; the SVG's font-family is
-// only a name reference. Decoded once at module scope.
+/** Plus Jakarta Sans Bold (subset), as base64. resvg needs the font bytes. */
 
 const FONT_B64 =
   'AAEAAAAPAIAAAwBwR0RFRg0wB/0AAAD8AAAAjkdQT1N6tlPmAAABjAAAFbZHU1VC6lHzGAAAF0QAAAQyT1MvMmCdJQ8AABt4AAAAYFNUQVTl38wgAAAb2AAA' +

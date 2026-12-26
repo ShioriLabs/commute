@@ -1,33 +1,21 @@
 import { AMENITY_TYPES, type AmenityType } from '@commute/constants'
 
-/*
- * Facilities folded for display: a toilet and an accessible toilet are one
- * toilet, and an escalator in the public area and one in the paid area are one
- * escalator. The tile names the facility once and lists what each variant adds
- * underneath.
- *
- * Display only. The API and every other reader keep the flat list; this just
- * decides how the station page draws it.
- *
- * Only what is recorded is listed. A lift present only in the paid area shows
- * "Area berbayar" and nothing more: a missing amenity means unknown, not
- * absent, so the tile never claims the other side has none.
- */
+// Group facilities for display: one tile per facility, its variants below. List only what is
+// recorded; missing means unknown, never absent.
 
 export interface AmenityVariant {
-  // "Aksesibel", "Area umum", "Area berbayar"; null for the plain variant.
+  /** Null for the plain one. */
   label: string | null
-  // Signs the label with the wheelchair mark.
+  /** Adds the wheelchair mark. */
   accessible: boolean
-  // The record's own qualifier ("Pintu Dr. Saharjo"), kept with its variant.
+  /** The record's own detail ("Pintu Dr. Saharjo"). */
   text: string | null
 }
 
 export interface AmenityGroup {
   key: string
   name: string
-  // Whose icon the tile shows: the plain variant's, so a merged toilet is
-  // drawn as a toilet rather than as the accessible one.
+  /** The plain variant's icon. */
   iconType: AmenityType
   variants: AmenityVariant[]
 }
@@ -38,7 +26,7 @@ interface Fold {
   iconType: AmenityType
   label: string | null
   accessible: boolean
-  // Position among the group's variants.
+  /** Within the group. */
   order: number
 }
 
@@ -51,7 +39,7 @@ const FOLDS: Partial<Record<AmenityType, Fold>> = {
   ELEVATOR_PAID: { key: 'ELEVATOR', name: 'Lift', iconType: 'ELEVATOR_UNPAID', label: 'Area berbayar', accessible: false, order: 1 }
 }
 
-/** Groups in the order their first member appears; variants in fixed order. */
+/** Groups in data order, variants in a fixed one. */
 export function groupAmenities(amenities: readonly { type: AmenityType, text?: string }[]): AmenityGroup[] {
   const groups = new Map<string, AmenityGroup & { orders: number[] }>()
 
@@ -69,7 +57,7 @@ export function groupAmenities(amenities: readonly { type: AmenityType, text?: s
       group = { key: fold.key, name: fold.name, iconType: fold.iconType, variants: [], orders: [] }
       groups.set(fold.key, group)
     }
-    // Insert by order so "Area umum" leads whatever order the data lists them.
+    /** "Area umum" always comes first. */
     const at = group.orders.findIndex(order => order > fold.order)
     const index = at === -1 ? group.orders.length : at
     group.orders.splice(index, 0, fold.order)
@@ -79,17 +67,7 @@ export function groupAmenities(amenities: readonly { type: AmenityType, text?: s
   return pairRows([...groups.values()].map(({ key, name, iconType, variants }) => ({ key, name, iconType, variants })))
 }
 
-/*
- * Related facilities share a row of the two-column grid: a rider looking for a
- * toilet with a baby is looking for the nursing room too, and someone avoiding
- * stairs reads escalator and lift together. Sharing a row also evens their
- * heights, since both of a pair tend to carry the same kind of detail.
- *
- * A row only holds if the pair starts in the left column, so complete pairs
- * lead and everything else follows in data order. A pair with one half
- * missing is not a pair: that half joins the rest rather than sitting beside
- * an empty cell.
- */
+/** Pairs that share a row. Complete ones go first, or a pair would split over two rows. */
 const ROW_PAIRS: [string, string][] = [
   ['TOILET', 'NURSING_ROOM'],
   ['ESCALATOR', 'ELEVATOR']

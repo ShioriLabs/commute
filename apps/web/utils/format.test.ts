@@ -3,7 +3,7 @@ import { formatClock, formatDuration, formatEstimate, formatKm, formatFare, form
 
 describe('formatRupiah', () => {
   it('renders whole rupiah with no fractional part', () => {
-    // The tariff has no sub-rupiah precision, so a ",00" would overstate it.
+    // Fares are whole.
     expect(formatRupiah(14000)).not.toContain(',00')
   })
 
@@ -18,7 +18,7 @@ describe('formatRupiah', () => {
   })
 
   it('rounds rather than truncating', () => {
-    // Guards the maximumFractionDigits: 0 setting: 2500.6 must not read 2.500.
+    // It must round, not cut.
     expect(formatRupiah(2500.6)).toContain('2.501')
   })
 
@@ -51,21 +51,17 @@ describe('formatKm', () => {
 
 describe('formatClock', () => {
   it('renders a Jakarta wall clock with the dot separator', () => {
-    // id-ID uses a dot, matching the station departure board and timetable.
+    // With a dot, as on the boards.
     expect(formatClock('2026-09-07T07:14:00+07:00')).toBe('07.14')
     expect(formatClock('2026-09-07T19:05:00+07:00')).toBe('19.05')
   })
 
-  /*
-   * Pinned to Asia/Jakarta rather than the device: a rider abroad checking a
-   * Jakarta journey wants the time on the platform sign, not their own.
-   */
+  // Always Jakarta time.
   it('reads in Jakarta time whatever zone the instant is written in', () => {
     expect(formatClock('2026-09-07T00:14:00+00:00')).toBe('07.14')
   })
 
-  // A journey the engine reported past midnight arrives as the next day's
-  // instant, so the clock reads 00.23 rather than 24.23.
+  // 00.23, never 24.23.
   it('shows a past-midnight arrival as a small-hours time', () => {
     expect(formatClock('2026-09-08T00:23:00+07:00')).toBe('00.23')
   })
@@ -82,22 +78,19 @@ describe('formatDuration', () => {
     expect(formatDuration('2026-09-07T08:00:00+07:00', '2026-09-07T10:01:00+07:00')).toBe('2 j 1 mnt')
   })
 
-  // The API stamps a real +07:00 instant on both, so a journey over midnight is
-  // an ordinary subtraction rather than a wrap to be undone.
+  // Plain subtraction works.
   it('crosses midnight without wrapping', () => {
     expect(formatDuration('2026-09-07T23:10:00+07:00', '2026-09-08T00:15:00+07:00')).toBe('65 mnt')
   })
 
-  // Defensive: the caller only reaches here with a fully timed journey, so a
-  // negative span means the inputs were wrong and inventing a figure from them
-  // would be worse than saying nothing.
+  // Never below zero.
   it('says nothing when the span is impossible', () => {
     expect(formatDuration('2026-09-07T09:00:00+07:00', '2026-09-07T08:00:00+07:00')).toBe('')
   })
 })
 
 describe('formatEstimate', () => {
-  // The ± is what keeps an observed bus estimate from reading as a timetable figure.
+  // It must not look like a timetable.
   it('marks the figure as approximate, in the same shape as a duration', () => {
     expect(formatEstimate(45 * 60)).toBe('±45 mnt')
     expect(formatEstimate(65 * 60)).toBe('±65 mnt')

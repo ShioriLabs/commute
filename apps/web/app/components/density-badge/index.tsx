@@ -4,27 +4,16 @@ import CrowdIcon from './crowd-icon'
 import DensityLegendSheet from './legend-sheet'
 import { densityLabel } from './format'
 
-/*
- * The forecast crowding for this hour: "Perkiraan Keramaian" then icons, one
- * when the model is sure (`min === max`), `min ~ max` when it isn't. Plain text
- * on the page, right-aligned, so it reads as a hint rather than a headline.
- *
- * The words ("Biasanya padat jam segini") are the tooltip on hover and the
- * button's accessible name, so a screen reader and a mouse get them without
- * the badge spending a row on them. Tapping opens the legend, which is how a
- * touch rider learns what the icons mean.
+/**
+ * This hour's forecast crowding, as one icon or a `min ~ max` pair. Tap for the legend; the words
+ * are its accessible name.
  */
 export default function DensityBadge({ range, variant = 'page' }: {
   range: DensityRange | null
-  /*
-   * `page`: right-aligned above the board, a hint. `header`: under the
-   * station's name (map floating header, station page), where it reads as part
-   * of the station's own status ("Manggarai, crowded right now").
-   */
+  /** `page` sits above the board, `header` under the station's name. */
   variant?: 'page' | 'header'
 }) {
-  // Bumped per opening and used as the sheet's key: re-opening during the close
-  // animation is otherwise a silent no-op (memory: bottom-sheet-reopen-race).
+  // Used as the key, or reopening mid-close does nothing.
   const [opening, setOpening] = useState(0)
   const [open, setOpen] = useState(false)
   const label = densityLabel(range)
@@ -33,7 +22,7 @@ export default function DensityBadge({ range, variant = 'page' }: {
     <div className={variant === 'header' ? 'flex flex-row' : 'flex flex-row justify-end mb-4'}>
       <button
         type="button"
-        // Starts with the visible words, so a voice-control rider can say what they see.
+        // Start with the visible words, for voice control.
         aria-label={`Perkiraan Keramaian: ${label}`}
         onClick={() => {
           setOpening(n => n + 1)

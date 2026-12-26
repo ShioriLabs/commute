@@ -17,10 +17,7 @@ import { feesOf, ridesOf } from './steps'
 
 const operatorName = (code: string) => (OPERATORS as Record<string, { name: string }>)[code as Operator]?.name ?? code
 
-/*
- * The "why" as glyph tokens, after JR East's 早/楽/安. Named once by the legend
- * above the list, and on each token for screen readers.
- */
+/** Why to pick a route, as glyphs, after JR East's 早/楽/安. */
 const LABEL_TOKENS: Record<FareJourneyLabel, { icon: ReactNode, bg: string }> = {
   CHEAPEST: { icon: <CoinsIcon weight="fill" />, bg: 'bg-amber-400' },
   FEWEST_CHANGES: { icon: <ArmchairIcon weight="fill" />, bg: 'bg-emerald-500' },
@@ -48,7 +45,7 @@ function Token({ icon, bg, name, small = false }: { icon: ReactNode, bg: string,
 
 const isLastTrain = (journey: OtwJourney) => journey.steps.some(step => step.type === 'BOARD' && step.lastService)
 
-// Names only the tokens this answer uses, once, above the list.
+/** Names the glyphs in use, once. */
 export function TokenLegend({ journeys }: { journeys: OtwJourney[] }) {
   const used = new Set(journeys.flatMap(journey => journey.labels))
   const lastTrain = journeys.some(isLastTrain)
@@ -74,17 +71,11 @@ export function TokenLegend({ journeys }: { journeys: OtwJourney[] }) {
   )
 }
 
-/*
- * One option in the list. Leads with when to go ("8 mnt lagi" within the hour,
- * else the clock), after Transit; the lines and fare on the right; where it
- * boards and the later trains, after Citymapper; transfers and the "why"
- * tokens at the foot. Counts and the route bar live on the detail page.
- */
+/** One option: when to go, lines, fare, later trains and why. The rest is on the detail page. */
 export function JourneyOptionRow({ journey, onSelect, departures }: {
   journey: OtwJourney
   onSelect: () => void
-  // Live boardings, soonest first (home's saved routes): the answer is cached per
-  // slot, so the journey's own train may have left; lead with [0] instead.
+  /** Boardings still to come, soonest first. The cached answer's own train may have left. */
   departures?: readonly FareJourneyDeparture[]
 }) {
   const now = useClock()
@@ -137,7 +128,7 @@ export function JourneyOptionRow({ journey, onSelect, departures }: {
                   </>
                 )
               : boardsAt
-                // The lead is already the clock: say when it lands instead.
+                // The lead is already a clock, so show the arrival.
                 ? [arrivalAt ? `tiba ${formatClock(arrivalAt)}` : null, duration].filter(Boolean).join(' · ')
                 : onFoot ? 'Jalan kaki aja' : duration ? 'Bus tanpa jadwal, perkiraan' : 'Bus tanpa jadwal'}
           </p>
@@ -152,7 +143,7 @@ export function JourneyOptionRow({ journey, onSelect, departures }: {
         : null}
       <div className="mt-2 flex items-center gap-2">
         <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 text-ground px-2 py-0.5 text-[11px] font-bold">
-          {/* White badge on the dark chip: the arrows take the chip's colour. */}
+          {/* White badge on a dark chip. */}
           <TransferIcon className="w-3 h-3" arrowsClassName="text-slate-800" />
           {journey.transferCount === 0 ? 'Langsung' : `${journey.transferCount}× pindah`}
         </span>
@@ -165,24 +156,16 @@ export function JourneyOptionRow({ journey, onSelect, departures }: {
   )
 }
 
-/** The chosen option in full: itinerary, fare breakdown, disclaimer. */
+/** The chosen option in full. */
 function JourneyDetail({ journey, timed, onPick }: {
   journey: OtwJourney
   timed: TimedLeg[]
   onPick: (rideId: string, tripId: string) => void
 }) {
-  // Corridor fees (Dukuh Atas) aren't ride segments but are in totalFare, so they
-  // need their own rows for the items to add up.
+  // Corridor fees are in totalFare, so list them too.
   const fees = feesOf(journey)
 
-  /*
-   * The whole journey's clock, shown only when every ride leg is timed.
-   *
-   * The API omits `arrivalAt` the moment one ride cannot be timed, so this is
-   * all-or-nothing by construction rather than by a check here — a total that
-   * skipped an untimed leg would read as more certain than the legs it came
-   * from.
-   */
+  // Only when every ride has a time; the API then sends `arrivalAt`.
   const boardsAt = ridesOf(journey)[0]?.board.at
   const recapDuration = boardsAt && journey.arrivalAt
     ? formatDuration(boardsAt, journey.arrivalAt)
@@ -190,10 +173,7 @@ function JourneyDetail({ journey, timed, onPick }: {
 
   return (
     <>
-      {/*
-        * Tonight's service is over: say so, and when it starts again, rather
-        * than leave a timeline that looks like a journey someone can take.
-        */}
+      {/* Service is over, so say when it resumes. */}
       {journey.departures?.resumesAt
         ? (
             <p data-unroll-fade className="mt-4 rounded-sm bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">
@@ -204,21 +184,9 @@ function JourneyDetail({ journey, timed, onPick }: {
         : null}
       <JourneyCards journey={journey} timed={timed} onPick={onPick} />
 
-      {/*
-        * The journey in one line, after the itinerary that justifies it.
-        *
-        * JR East closes its detail the same way, and the reason it works is
-        * that every figure here was already drawn above in context — this is a
-        * recap for someone who has finished reading, not the first statement of
-        * any of them. Duration on a fully timed journey, for the reason
-        * formatDuration documents, or the ±-marked TransJakarta estimate; the
-        * rest are always knowable.
-        */}
+      {/* A recap in one line. Show a duration only when timed or estimated. */}
       <div data-unroll className="mt-6 px-4 flex flex-wrap items-center gap-x-3 gap-y-1 figure text-sm text-slate-600" style={{ '--unroll-i': 2 } as CSSProperties}>
-        {/* Not gated on journeyClock: that one is deliberately null on a
-            single-ride journey (it would repeat the leg's own times), but a
-            one-seat ride still has a duration worth stating here. The real
-            precondition is the pair of published times formatDuration needs. */}
+        {/* Not journeyClock, which is null for a single ride. */}
         {recapDuration ? <b className="text-slate-700">{ recapDuration }</b> : null}
         <span>
           {'transit '}
@@ -274,15 +242,9 @@ function JourneyDetail({ journey, timed, onPick }: {
   )
 }
 
-/*
- * One option, face and detail together, with the rider's train picks.
- *
- * The picks live here, above both, because the plate and the timeline must tell
- * the same story: choosing a later train changes the plate's clock as well as
- * the leg's. Keyed by the caller on the selected option, so a pick never
- * carries over to a different route; and a pick that no longer matches any
- * train (a fresh answer arrived) is ignored by resolveTimedLegs rather than
- * applied. The clock drops trains that have left while the page was open.
+/**
+ * One option with the rider's train picks, which move both the summary and the timeline. Key by
+ * option, so picks don't carry over.
  */
 export function JourneyPage({ journey }: { journey: OtwJourney }) {
   const [picks, setPicks] = useState<Record<string, string>>({})
@@ -308,49 +270,21 @@ export default function FareResultCard({
   openOnDetail = false
 }: {
   result: OtwResult
-  /*
-   * Which option is open, lifted.
-   *
-   * Optional, and uncontrolled when omitted — every surface but the map keeps
-   * owning selection here, because nothing outside the card needs to know. The
-   * map does: its overlay draws the chosen journey's legs and its chip shows
-   * that journey's total, so a selection private to this component would leave
-   * the corridor on screen disagreeing with the card the rider just tapped.
-   */
+  /** Which option is open. Only the map controls it. */
   selectedIndex?: number
   onSelectIndex?: (index: number) => void
-  /*
-   * Open on the chosen journey rather than the list, for a link that named a
-   * route (`?j=`). See journey-pager.ts.
-   */
+  /** Open on the detail, for a `?j=` link. See journey-pager.ts. */
   openOnDetail?: boolean
 }) {
-  /*
-   * Every journey the answer carries, however many that is.
-   *
-   * One entry is a normal answer, not a special case: a pair with a single
-   * non-dominated journey gets one card, and the engine already declines to
-   * label a lone journey — a badge is a comparison, and "paling murah" means
-   * nothing beside no alternative. So the list needs no trimming here.
-   */
+  // Often one entry, which is a normal answer.
   const journeys = result.journeys
 
-  /*
-   * The uncontrolled half. Declared unconditionally — hooks cannot be skipped —
-   * and simply ignored when the caller controls selection.
-   */
+  // Ignored when the caller controls it.
   const [ownSelected, setOwnSelected] = useState(0)
   const controlled = selectedIndex !== undefined
   const selected = controlled ? selectedIndex : ownSelected
 
-  /*
-   * Reset on a new answer. The index is an ordinal into a set recomputed per
-   * request, not a stable identifier: change the payment method and the third
-   * option may be a different route, or may not exist at all.
-   *
-   * A controlled caller resets its own — the map keys its state on the same
-   * response, so doing it here too would fight it.
-   */
+  // Reset on a new answer; the index means nothing across answers.
   useEffect(() => {
     if (!controlled) setOwnSelected(0)
   }, [result, controlled])
@@ -360,7 +294,7 @@ export default function FareResultCard({
   const select = (index: number) => {
     if (!controlled) setOwnSelected(index)
     onSelectIndex?.(index)
-    // Picking an option is asking to see it, not to stay in the list.
+    // Picking an option shows it.
     toDetail()
   }
 
@@ -368,16 +302,7 @@ export default function FareResultCard({
 
   return (
     <article className="mt-6">
-      {/*
-        * A way back, and only where there is something to go back to.
-        *
-        * The list and the timeline answer different questions — "which of
-        * these" and "what is this one" — and a rider is only ever asking one of
-        * them. Stacking both meant every plate had to be scrolled past to reach
-        * the detail of the one just chosen, which at six rows put it off screen
-        * entirely. Same reasoning, and the same two pages, as the map's trip
-        * card; see journey-pager.ts.
-        */}
+      {/* A way back, only when there is a list. See journey-pager.ts. */}
       {hasOptions
         ? (
             <div className="flex items-center h-8 px-4">

@@ -1,15 +1,6 @@
 import { Compression, EtagMismatch, findTile, PMTiles, ResolvedValueCache, zxyToTileId, type Header, type RangeResponse, type Source } from 'pmtiles'
 
-/*
- * A PMTiles archive in R2, read with ranged gets.
- *
- * The `pmtiles` package does the format work (header, directories, the
- * directory cache), but its getZxy hands back DECOMPRESSED tile bytes. The
- * archive stores each tile already gzipped, which is exactly what we want to
- * send, so getRawTile walks the directories itself with the package's own
- * exported pieces and returns the stored bytes untouched. Decompressing to
- * have the edge recompress every tile would be pure waste.
- */
+// Read PMTiles from R2, returning the stored gzip bytes. The package's getZxy would decompress them.
 
 export class ArchiveNotFound extends Error {}
 
@@ -20,12 +11,7 @@ export class R2Source implements Source {
     return this.key
   }
 
-  /*
-   * `etag` is the one the header was read with. A different one means the
-   * object was replaced under a live isolate; EtagMismatch makes the caller
-   * drop its cached header and directories and read again. Archives are
-   * versioned by filename, so this is a guard, not the refresh path.
-   */
+  /** A changed `etag` means the object was replaced, so read the header again. */
   async getBytes(offset: number, length: number, _signal?: AbortSignal, etag?: string): Promise<RangeResponse> {
     const object = await this.bucket.get(this.key, { range: { offset, length } })
     if (!object) throw new ArchiveNotFound(this.key)
@@ -40,21 +26,7 @@ export interface Archive {
   pmtiles: PMTiles
 }
 
-/*
- * One archive per tileset per isolate, so the header and directory cache
- * persist across requests instead of costing two extra R2 reads per tile.
- *
- * The cache is ResolvedValueCache, NOT SharedPromiseCache. The shared one
- * stores the in-flight promise so concurrent requests join one read, but a
- * Worker promise can only settle in the request that created it
- * (handle_cross_request_promise_resolution, on by default since the
- * compatibility_date). When the creating request ended first, every request
- * awaiting its promise threw "This promise was created by a request that has
- * since ended" and answered 500: ~14% of uncached tiles on a cold isolate,
- * only a map view's burst of concurrent tiles. The resolved-value cache holds
- * finished values only, so a cold burst may read a directory twice, and a
- * failed read is never remembered.
- */
+/** One archive per isolate. Never use SharedPromiseCache: a Worker can't await another request's promise. */
 const archives = new Map<string, Archive>()
 
 export function openArchive(bucket: R2Bucket, tileset: string): Archive {
@@ -68,17 +40,12 @@ export function openArchive(bucket: R2Bucket, tileset: string): Archive {
   return archive
 }
 
-/*
- * Forget one archive, so the next request opens it afresh. Called when the
- * object turned out to be missing: the pmtiles cache keeps the failed header
- * read, so without this an archive asked for before it was uploaded stays a
- * 404 for the life of the isolate (seen with jp-roads-v2 locally).
- */
+/** Forget an archive. Without this, one asked for before its upload stays a 404. */
 export function closeArchive(tileset: string): void {
   archives.delete(`${tileset}.pmtiles`)
 }
 
-/** For tests: forget every open archive. */
+/** For tests. */
 export function closeArchives(): void {
   archives.clear()
 }
@@ -88,13 +55,7 @@ export interface RawTile {
   compression: Compression
 }
 
-/*
- * The stored bytes of one tile, or null when the archive has no tile there
- * (open sea, outside the extract). Throws RangeError for a z/x/y that is not
- * a tile at all, so the route can answer 404 instead of 204.
- *
- * Mirrors PMTiles.getZxyAttempt, minus the final decompress.
- */
+/** One tile's stored bytes, or null when there is none. Throws RangeError for an impossible z/x/y. */
 export async function getRawTile(archive: Archive, z: number, x: number, y: number): Promise<{ header: Header, tile: RawTile | null }> {
   if (!Number.isInteger(z) || z < 0 || z > 26) throw new RangeError(`zoom ${z}`)
   const size = 2 ** z
@@ -118,7 +79,7 @@ async function attempt(archive: Archive, z: number, x: number, y: number): Promi
   const tileId = zxyToTileId(z, x, y)
   let offset = header.rootDirectoryOffset
   let length = header.rootDirectoryLength
-  // Root plus up to three levels of leaf directories, as the spec allows.
+  // The root and up to three leaf levels.
   for (let depth = 0; depth <= 3; depth++) {
     const directory = await archive.cache.getDirectory(archive.source, offset, length, header)
     const entry = findTile(directory, tileId)
@@ -133,7 +94,7 @@ async function attempt(archive: Archive, z: number, x: number, y: number): Promi
   throw new Error('PMTiles directory depth exceeded')
 }
 
-/** The Content-Encoding for a stored tile, or null when it is stored plain. */
+/** Content-Encoding of a stored tile, or null. */
 export function contentEncoding(compression: Compression): string | null {
   switch (compression) {
     case Compression.Gzip: return 'gzip'

@@ -2,9 +2,7 @@ import { useSyncExternalStore } from 'react'
 
 export type NetworkStatus = 'ONLINE' | 'OFFLINE'
 
-// One window-level subscription shared by every consumer — the home feed
-// renders a card per saved station, and each used to register its own
-// online/offline listener pair.
+/** One listener for every component. */
 const listeners = new Set<() => void>()
 
 function notify() {

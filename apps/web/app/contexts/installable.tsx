@@ -29,7 +29,7 @@ export function InstallableProvider({ children }: { children: React.ReactNode })
   const [isStandalone, setIsStandalone] = useState(false)
 
   useEffect(() => {
-    // Check if already running as installed app
+    // Already installed
     const standalone = window.matchMedia('(display-mode: standalone)').matches
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       || (window.navigator as any).standalone
@@ -37,12 +37,11 @@ export function InstallableProvider({ children }: { children: React.ReactNode })
 
     setIsStandalone(standalone)
 
-    // If already installed, don't show anything
     if (standalone) {
       return
     }
 
-    // Detect iOS Safari
+    // iOS Safari
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
     const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent)
 
@@ -51,7 +50,7 @@ export function InstallableProvider({ children }: { children: React.ReactNode })
       return
     }
 
-    // For Chrome/Edge on Android - wait for beforeinstallprompt
+    /** Chrome and Edge on Android. */
     const handler = (e: Event) => {
       e.preventDefault()
       setDeferredPrompt(e as BeforeInstallPromptEvent)

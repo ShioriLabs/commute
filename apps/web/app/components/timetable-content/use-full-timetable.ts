@@ -13,7 +13,7 @@ const swrConfig = {
 }
 
 export function useFullTimetable(operator: string, code: string, now: Date) {
-  // Same URL as the station board, so the two share a cache entry.
+  // The station board's URL, so both share a cache.
   const day = serviceDayOf(now, operator)
   const url = useMemo(() =>
     new URL(`/stations/${operator}/${code}/timetable/grouped?compact=1&day=${day}`, import.meta.env.VITE_API_BASE_URL).href,

@@ -1,8 +1,4 @@
-// The JR-East-style PIDS departures flyout for the schedule beat. An HTML card
-// anchored each frame to the projected Manggarai roundel (via the renderer's
-// onFrame `project` hook — same camera matrix as the map, no drift). Shows the
-// next few real departures fetched from the API; has loading / error / empty /
-// ready states. Only visible while the schedule beat is active.
+/** Departure board for the schedule beat, anchored to Manggarai. */
 import type { FrameContext } from '../gl/renderer'
 import type { Vec3 } from '../scene/network-scene'
 import type { DepartureRow } from '../data/next-departures'
@@ -21,10 +17,9 @@ export interface DeparturesFlyout {
   dispose(): void
 }
 
-const OFFSET_X = 22 // px, place the card to the upper-right of the roundel
+const OFFSET_X = 22 // px, up and right of the roundel
 const OFFSET_Y = -12
-// Bottom keep-out. Larger than the 8px used on the other three edges because the
-// copy plate butts directly against the band's lower edge on mobile.
+/** Larger than the other edges; the copy plate sits right below on mobile. */
 const EDGE_GAP_Y = 20
 
 export function createDeparturesFlyout(
@@ -33,15 +28,14 @@ export function createDeparturesFlyout(
   reduceMotion: boolean
 ): DeparturesFlyout {
   const card = document.createElement('div')
-  // Square-cut to match the page's sign plates (.sign in style.css), which take
-  // their cue from this card in the first place.
+  // Match `.sign` in style.css.
   card.className
     = 'absolute left-0 top-0 w-[248px] overflow-hidden border border-line/70 '
       + 'bg-plate/95 shadow-xl shadow-black/40 backdrop-blur-sm will-change-transform'
   card.style.opacity = '0'
   card.style.transition = reduceMotion ? 'none' : 'opacity 220ms ease, transform 220ms ease'
 
-  // A short connector line from the roundel to the card.
+  // Line from the roundel to the card.
   const connector = document.createElement('div')
   connector.className = 'absolute left-0 top-0 h-px origin-left bg-white/25'
   connector.style.opacity = '0'
@@ -51,10 +45,7 @@ export function createDeparturesFlyout(
 
   let visible = false
   let state: State = { kind: 'loading' }
-  // The card starts untransformed at the overlay origin. Animating transform on
-  // the very first reveal would fly it in from the top-left corner, so the first
-  // positioning is applied with transitions suppressed — after that the card
-  // always holds a sane last position and can ease normally.
+  // Place without a transition first, or it slides in.
   let placed = false
 
   function headerHTML(): string {
@@ -121,10 +112,7 @@ export function createDeparturesFlyout(
 
   function update(ctx: FrameContext): void {
     const p = ctx.project([anchorWorld.x, anchorWorld.y, anchorWorld.z], ctx.viewportW, ctx.viewportH)
-    // project() reports (0,0) for a point behind the camera, and returns whatever
-    // the last viewProj gave before the camera has been driven at least once.
-    // Showing the card on such a frame parks it in the viewport's top-left corner,
-    // so require a real projected position, not just p.visible.
+    // project() gives (0,0) behind the camera or before it moves.
     const anchored = Number.isFinite(p.x) && Number.isFinite(p.y) && !(p.x === 0 && p.y === 0)
     const show = visible && p.visible && anchored && ctx.progress > 0.6
     if (!show) {
@@ -134,24 +122,17 @@ export function createDeparturesFlyout(
     }
     const x = Math.round(p.x)
     const y = Math.round(p.y)
-    // Prefer the roundel's upper-right, but clamp into the frame. This card is
-    // 248px wide in a 390px-wide mobile band, so on a phone it does not fit
-    // beside its own anchor at any offset and has to slide rather than flip —
-    // same reasoning as the fare tag. Unclamped it hung ~70px off the right edge
-    // and lost its header and every time.
+    // Clamp into the frame; it can't fit beside its anchor on a phone.
     const w = card.offsetWidth || 248
     const h = card.offsetHeight || 140
     const cardX = clamp(x + OFFSET_X, 8, Math.max(8, ctx.viewportW - w - 8))
-    // On mobile the frame IS the map band and the copy plate begins immediately
-    // under it, so a card resting on the bottom edge gets its last rows clipped
-    // by the plate. Hold it clear of that edge.
+    // Stay clear of the copy plate below.
     const cardY = clamp(y + OFFSET_Y, 8, Math.max(8, ctx.viewportH - h - EDGE_GAP_Y))
     const cardTransform = `translate3d(${cardX}px, ${cardY}px, 0)`
     const connectorTransform = `translate3d(${x}px, ${y}px, 0)`
 
     if (!placed) {
-      // Jump to the anchor with transitions off, flush it, then restore them so
-      // the reveal below is a fade in place rather than a slide from (0,0).
+      // Jump there first, then restore transitions, so it only fades.
       const cardEase = card.style.transition
       card.style.transition = 'none'
       card.style.transform = cardTransform
@@ -164,8 +145,7 @@ export function createDeparturesFlyout(
     card.style.opacity = '1'
     card.style.transform = cardTransform
 
-    // Connector: from the roundel to wherever the (possibly clamped) card landed.
-    // Hidden when the card overlaps its anchor, where a stub is just noise.
+    // Hidden when the card overlaps its anchor.
     const reach = cardX - x
     if (reach > 6) {
       connector.style.opacity = '0.5'

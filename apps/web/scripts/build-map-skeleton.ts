@@ -1,32 +1,8 @@
-/*
- * Builds two files out of one extraction pass over the map artwork:
- *
- *   - app/data/map-skeleton.json — the rail centrelines, used by
- *     components/map-skeleton.tsx to draw the network while the real tiles load.
- *   - app/data/map-corridors.json — rail AND BRT centrelines, used by
- *     app/lib/map-corridors.ts so a fare route traces the corridor it rides instead of
- *     cutting a straight chord across the artwork.
- *
- * They stay separate files on purpose: the ~4 KB of duplicated rail geometry buys the
- * guarantee that retuning corridors can never change the load animation.
- *
- * Source is the committed tile SVGs in public/maps/fdtj/, NOT the master SVG that
- * build-map-tiles.ts works from. Two reasons:
- *   - The master only exists inside that script's tmpdir, and rebuilding it needs the
- *     source PDF plus a system `pdf2svg`. The tiles are in the repo, so anyone who can
- *     clone can regenerate the skeleton.
- *   - build-map-tiles.ts hashes its own outputs into manifest.build, which is the `?v=`
- *     on all 193 tile URLs. Keeping this a separate script means a skeleton retune can
- *     never invalidate ~9 MB of tile cache for every user.
- *
- * Extracting from tiles is lossless here because writeTile() clones whole leaf elements
- * (with their transform chain intact) into every tile their bbox intersects. A corridor
- * that crosses a seam therefore appears *complete* and byte-identical in each of those
- * tiles, so deduplicating world-space geometry recovers the master's paths exactly. And
- * a tile's user space IS master world space — the viewBox windows it without rescaling
- * (width/height equal viewBox w/h) — so no per-tile offset correction is needed.
- *
- * Run: pnpm build:map-skeleton
+/**
+ * Build app/data/map-skeleton.json (rail, for the loading animation) and
+ * app/data/map-corridors.json (rail and BRT, for tracing routes) from the tiles in
+ * public/maps/fdtj/. Separate files, so tuning one never changes the other. Run `pnpm
+ * build:map-skeleton`.
  */
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -40,144 +16,61 @@ const TILE_DIR = path.join(WEB_ROOT, 'public', 'maps', 'fdtj')
 const OUT_PATH = path.join(WEB_ROOT, 'app', 'data', 'map-skeleton.json')
 const CORRIDORS_OUT_PATH = path.join(WEB_ROOT, 'app', 'data', 'map-corridors.json')
 
-// Line selection. The schematic's transit lines are the only saturated strokes on the
-// sheet: everything else is white casing/halo, near-gray furniture, or near-black label ink.
-// A saturation threshold beats a hex allowlist because the palette shifts between map
-// editions, and a list of "the KRL colours" goes stale silently — the failure mode is a
-// thinner animation, which nobody notices — whereas MIN_STROKES below fails the build.
-//
-// This deliberately yields only *operating* lines. Planned corridors are drawn dashed, and
-// pdf2svg renders a dashed stroke as dozens of short clipped fragments inside <defs> rather
-// than one path, so they have no centreline to extract. Restoring them would mean stitching
-// fragments back together — not worth it for a loading animation of the network as it runs.
+/**
+ * Lines are the only saturated strokes. A threshold, since the hexes change per edition. Dashed
+ * (planned) lines are left out.
+ */
 const MIN_SATURATION = 0.18
 const MIN_LIGHTNESS = 0.12
 const MAX_LIGHTNESS = 0.92
-// Rail only — KRL, MRT and LRT, stroked at 25. TransJakarta's BRT corridors are the
-// thinner 15 and are deliberately excluded: they are a dense urban mesh of ~39 short,
-// heavily parallel segments that reads as noise at the loading camera, where rail is a
-// handful of long radials that actually draw as recognisable lines.
-//
-// Widths carry sub-unit jitter from the PDF (24.755 occurs), and the tolerance covers
-// that without reaching the nearest furniture weights on either side — 22.677 gray
-// route casing below, 34 white halo above.
+/** Rail is 25 wide. BRT (15) is too dense for the animation. The tolerance covers the PDF's jitter. */
 const WIDTH_CLASSES = [25]
-// The route overlay's corridors file wants BRT too: a TransJakarta leg has to trace its
-// own corridor, and the mesh that reads as noise under the loading camera is exactly the
-// geometry a drawn route needs. Extraction runs once over the union and the two outputs
-// partition it afterwards, so the skeleton is unaffected.
+/** The route overlay needs BRT too. */
 const CORRIDOR_WIDTH_CLASSES = [25, 15]
 const WIDTH_TOLERANCE = 1.2
-/*
- * Interchange connectors: the near-black bars the artwork draws between stations a rider
- * walks between (Manggarai's C13 to S11, Cawang, most LRT Jabodebek to halte links). They
- * are the one stroke on the sheet that is neither saturated nor furniture: all of them one
- * ink, rgb(16,13,15), at 27 (26.8 and 28.8 also occur). A walk traces them the way a ride
- * traces its corridor.
- *
- * Route overlay only. They go to the corridors file and never reach the skeleton, which
- * draws the lines people ride while the app loads.
- */
+/** The near-black bars between stations, which walks trace. Never in the skeleton. */
 const CONNECTOR_WIDTH = 27
 const CONNECTOR_WIDTH_TOLERANCE = 2
-// Max channel for the connector ink. Label ink is the same near-black, but it is filled
-// glyphs in <defs>, never a stroke this wide.
+/** The highest channel for a connector. */
 const CONNECTOR_MAX_CHANNEL = 40
-// 29 on the 2026-08c edition. Fails the build if an edition changes how they are drawn,
-// rather than quietly shipping walks without them.
+/** 29 in 2026-08c. Fail the build when they disappear. */
 const MIN_CONNECTORS = 15
-/*
- * Lines drawn in a neutral grey, which the saturation gate rejects as furniture. Only the
- * Soekarno-Hatta skytrain (Kalayang, APCGK) is: rgb(84,81,82) at rail width 25. A sheet-wide
- * survey found no other grey stroke at 25 in this lightness band (the rest are white label
- * halos and light #B1AEA6 badge outlines), so the band is what admits it.
- *
- * Route overlay only, like the connectors: the skeleton keeps the saturated lines it was
- * tuned on.
- */
+/** The Kalayang is drawn in grey, the only such stroke at 25. Never in the skeleton. */
 const NEUTRAL_LINE_MIN_LIGHTNESS = 0.2
 const NEUTRAL_LINE_MAX_LIGHTNESS = 0.45
 const NEUTRAL_LINE_WIDTH = 25
-// Below this a "stroke" is a station tick or an icon detail, not a corridor.
-//
-// Shared by both width classes. The corridors design doc expected BRT to need a lower
-// cutoff (its segments are shorter), but measuring said otherwise: dropping to 80 pulls
-// in ~34 more width-15 strokes — corner fillets and stubs — and matches exactly zero
-// additional stop pairs, because the long strokes already cover those corridors. All the
-// extra ones do is give the matcher's nearest-corridor tiebreak more chances to pick a
-// fillet over the line a route actually rides.
+/** Shorter is a tick or an icon. Lowering it for BRT only adds stubs. */
 const MIN_LENGTH = 320
-/*
- * The length floor applied while EXTRACTING, as opposed to MIN_LENGTH above which now
- * only filters what reaches the skeleton.
- *
- * 320 was a proxy for "is this stroke a transit line", and a lossy one: the artwork draws
- * short connector pieces that are unmistakably line — right width, right colour — and are
- * exactly the geometry a route needs where two long strokes stop short of each other. Four
- * rail connectors were being dropped, one of them the cyan piece running to within 38 units
- * of Jatinegara, which route tracing then had to reinvent as a hand-authored bridge.
- *
- * Width and colour already answer the question the length was standing in for, so this only
- * has to reject specks: a stroke shorter than a station marker is wide (44) cannot be a
- * corridor anyone rides.
- */
+/** For extraction, so short connecting pieces are kept. Only rejects specks. */
 const MIN_EXTRACT_LENGTH = 40
-// How many tiles one browser page handles before it is replaced. See the loop in main().
+/** Tiles per browser page. See the loop in main(). */
 const PAGE_RECYCLE_TILES = 8
 
-// Sampling step in world units. The schematic is straight runs plus small corner fillets,
-// so flattening curves at this resolution is visually exact once RDP collapses the runs.
+/** In world units. */
 const SAMPLE_STEP = 8
 const MAX_SAMPLES = 4000
-// Douglas-Peucker tolerance, world units. The initial camera draws at scale 0.5, so 2.5
-// world units is 1.25 CSS px — below the threshold of visibility, and enough to collapse
-// an 8-unit-sampled straight run back to its two endpoints.
+/** In world units; 1.25px where the skeleton is drawn. */
 const SIMPLIFY_EPSILON = 2.5
-/*
- * The corridors file's own Douglas-Peucker tolerance, world units.
- *
- * Far tighter than SIMPLIFY_EPSILON because the two outputs are viewed at different
- * scales. The skeleton is drawn once, at scale 0.5, and never zoomed; corridors are drawn
- * under the map camera, which reaches scale ~8 on a corner. At that scale the skeleton's
- * 2.5 units is 20 CSS px of chord error, which is what makes a drawn route read as blocky
- * where the artwork curves.
- *
- * 0.35 keeps a 90-degree fillet's arc under a quarter-pixel of error at the deepest zoom
- * while still collapsing the long straight runs — which are most of the network — back to
- * their endpoints. The cost is vertices, and the guardrail below is what bounds it.
- */
+/** Much finer, since routes are seen zoomed in and corners would look blocky. */
 const CORRIDOR_SIMPLIFY_EPSILON = 0.35
 
-// Guardrails. MIN_STROKES is the one that matters: it is what turns "a future map edition
-// changed its stroke widths and the predicate now matches nothing" from a silently empty
-// animation into a failed build.
+/** Fail the build when an edition matches nothing, instead of an empty animation. */
 const MIN_STROKES = 12
 const MAX_STROKES = 120
 const MAX_VERTICES = 12000
 const MAX_BYTES = 120 * 1024
-// Corridors guardrails, same purpose: a map edition that renames its stroke weights
-// should fail the build rather than ship a route overlay that silently draws every leg
-// as a straight chord again.
+/** The same for corridors, or every route becomes straight lines. */
 const MIN_RAIL_CORRIDORS = 12
 const MIN_BRT_CORRIDORS = 20
 const MAX_CORRIDOR_BYTES = 64 * 1024
 
-// Station markers. Every station on this map — plain or interchange — is the same object:
-// a saturated disc with a white disc stacked on it, so the ring is the sliver of the lower
-// one that shows. Plain stations are 44x44 (MRT uses 50x50), and an interchange is simply
-// several of them strung along its line, one per line served. So there is no interchange
-// case to handle: pull the discs and each is a marker.
+/** A station is a white disc on a coloured one. An interchange is several in a row. */
 const DISC_MIN = 36
 const DISC_MAX = 56
 const DISC_SQUARENESS = 3
-// A marker sits directly on its line (real ones are within 3 units). This is what rejects
-// the legend keys and route badges drawn in the margins, which are the same discs but
-// nowhere near track.
+/** Real ones are within 3 units. Rejects the legend's discs. */
 const STATION_ON_LINE = 30
-// The disc carries its own fill, which differs from the line it belongs to by a point or
-// two per channel (#EF3839 against the line's #EF3637). Requiring them to agree this
-// closely is what proves the disc was matched to the right line rather than to whichever
-// line happened to pass nearest.
+/** The disc must match its line's colour, or it was matched to the wrong line. */
 const STATION_COLOUR_TOLERANCE = 20
 const MIN_STATIONS = 60
 
@@ -202,35 +95,13 @@ export interface SkeletonStroke {
   d: string
 }
 
-// One extracted corridor as it travels through this script: the shipped skeleton shape
-// plus the rounded points behind its `d`.
-//
-// `corridorPts` is a SECOND, finer reduction of the same raw samples rather than a reuse
-// of `pts`. The skeleton draws the network at scale 0.5 for a loading animation, where
-// 2.5-unit error and integer coordinates are both invisible; the route overlay draws the
-// same geometry under a camera the user can zoom into a corner, where they are not. The
-// artwork's corner fillets are quarter-arcs a few tens of units across, so the skeleton's
-// tolerance keeps about three vertices through a 90-degree turn and the overlay's capsules
-// then render that turn as three flat facets.
+/** `corridorPts` is a finer reduction of the same samples, for zooming in. */
 interface ExtractedStroke extends SkeletonStroke {
   pts: number[][]
   corridorPts: number[][]
 }
 
-/*
- * The corridors file's entry. No id — there is nothing to key one on — but it does carry
- * the artwork colour.
- *
- * That colour used to be dropped here, on the grounds that the hex is duplicated across
- * lines and matching is geometric anyway. The first half is still true; the second is what
- * this corrects. Distance alone cannot separate two strokes drawn on the same alignment, and
- * where it guesses wrong the route is drawn along a different line's colour — Koridor 3's
- * yellow legs traced onto a blue stub 213 channels away. Duplicated hexes do not stop a
- * colour telling yellow from blue.
- *
- * Still not an identity: several lines share one hex, so this is a discriminator to filter
- * candidates with, never a key to look one up by.
- */
+/** The colour tells apart strokes on one path. Never a key; lines share hexes. */
 interface CorridorEntry {
   w: number
   c: string
@@ -240,9 +111,9 @@ interface CorridorEntry {
 export interface SkeletonStation {
   x: number
   y: number
-  /** Outer radius in world units, straight from the disc's own bbox. */
+  /** In world units. */
   r: number
-  /** Ring colour: the line this marker sits on. */
+  /** The colour of its line. */
   c: string
 }
 
@@ -251,13 +122,8 @@ function log(msg: string): void {
 }
 
 /**
- * Pulls every corridor centreline out of the SVG document currently loaded in the page,
- * in world coordinates.
- *
- * Runs entirely in the browser because the geometry needs three things only a rendering
- * engine has: resolved presentation styles (pdf2svg writes stroke as rgb(%) attributes,
- * but weights can also arrive via inherited properties), getTotalLength/getPointAtLength
- * for curve flattening, and getScreenCTM for the transform chain.
+ * Read every line's centre from the page, in world coordinates. In the browser, for styles, curves
+ * and transforms.
  */
 async function extractStrokes(page: import('playwright').Page): Promise<RawStroke[]> {
   return await page.evaluate((cfg: {
@@ -277,9 +143,7 @@ async function extractStrokes(page: import('playwright').Page): Promise<RawStrok
     maxSamples: number
   }) => {
     const root = document.querySelector('svg')!
-    // getScreenCTM composition rather than getCTM: both factors share the same screen
-    // basis, so the product is exactly element-local -> root user space even if the
-    // converter ever nests an <svg>/<symbol> viewport in between.
+    // Never getCTM; this also survives a nested viewport.
     const rootInverse = root.getScreenCTM()!.inverse()
 
     const rgbToHsl = (r: number, g: number, b: number) => {
@@ -299,8 +163,7 @@ async function extractStrokes(page: import('playwright').Page): Promise<RawStrok
     const paths = Array.from(document.querySelectorAll('path'))
 
     for (const el of paths) {
-      // Glyph outlines live in <defs> and are painted through <use>; they are label
-      // artwork, never corridors.
+      // Label shapes, never lines.
       if (el.closest('defs')) continue
 
       const style = getComputedStyle(el)
@@ -311,8 +174,7 @@ async function extractStrokes(page: import('playwright').Page): Promise<RawStrok
       const b = Number(match[3])
       const width = parseFloat(style.strokeWidth)
       if (!Number.isFinite(width)) continue
-      // A connector is ink, which the saturation gate below exists to reject, so it is
-      // admitted on its own terms first and tagged with its own width class.
+      // Check first, since the saturation test rejects them.
       const isConnector = Math.max(r, g, b) <= cfg.connectorMaxChannel
         && Math.abs(width - cfg.connectorWidth) <= cfg.connectorWidthTolerance
       let widthClass: number | undefined
@@ -329,16 +191,12 @@ async function extractStrokes(page: import('playwright').Page): Promise<RawStrok
       if (widthClass === undefined) continue
 
       const rawD = el.getAttribute('d') ?? ''
-      // Splitting a compound path on 'M' is only sound while every command is absolute.
-      // pdf2svg emits absolute exclusively; fail the build rather than silently emit
-      // geometry that has been reassembled wrong if that ever changes.
+      // Splitting needs absolute commands. Fail if pdf2svg ever changes.
       if (/[achlmqstvz]/.test(rawD)) {
         throw new Error(`relative path command in ${rawD.slice(0, 60)}...`)
       }
 
-      // getPointAtLength walks straight across a subpath boundary, so sampling a compound
-      // path emits a phantom connector between its pieces. Split first, reusing the same
-      // parent and transform so each piece resolves through an identical CTM.
+      /** Split first, or sampling joins the pieces. */
       const subpaths = rawD.split(/(?=M)/).map(x => x.trim()).filter(Boolean)
       const parent = el.parentNode!
 
@@ -357,8 +215,7 @@ async function extractStrokes(page: import('playwright').Page): Promise<RawStrok
           if (len < cfg.minLength) continue
 
           const ctm = rootInverse.multiply(target.getScreenCTM()!)
-          // Area scale of the matrix, so the sample step stays in world units whatever
-          // the local transform does. pdf2svg's matrix(1,0,0,-1,tx,ty) gives exactly 1.
+          // Keeps the step in world units.
           const areaScale = Math.sqrt(Math.abs(ctm.a * ctm.d - ctm.b * ctm.c)) || 1
           const count = Math.min(cfg.maxSamples, Math.max(2, Math.ceil(len * areaScale / cfg.sampleStep)))
 
@@ -398,7 +255,7 @@ async function extractStrokes(page: import('playwright').Page): Promise<RawStrok
   })
 }
 
-/** Perpendicular distance from p to the segment ab. */
+/** From p to the segment ab. */
 function pointSegmentDistance(p: number[], a: number[], b: number[]): number {
   const dx = b[0] - a[0]
   const dy = b[1] - a[1]
@@ -409,7 +266,7 @@ function pointSegmentDistance(p: number[], a: number[], b: number[]): number {
   return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy))
 }
 
-/** Douglas-Peucker, iterative so a 4000-point sample can't blow the stack. */
+/** Douglas-Peucker, without recursion. */
 function simplify(points: number[][], epsilon: number): number[][] {
   if (points.length <= 2) return points
 
@@ -438,17 +295,8 @@ function simplify(points: number[][], epsilon: number): number[][] {
   return points.filter((_, i) => keep[i])
 }
 
-/**
- * Integer world coordinates. One world unit is 0.5 CSS px at the initial camera, so
- * rounding is invisible, and it is by far the biggest lever on file size.
- *
- * Split from serialize() because both outputs consume it: the skeleton wants an SVG
- * `d` string, the corridors file wants the raw pairs. Rounding once here is what stops
- * the two files disagreeing about where a corridor is.
- */
-// Polyline length in world units. Used to re-apply MIN_LENGTH to the skeleton after
-// extraction stopped enforcing it, so the corridors file can keep short connectors while
-// the loading animation keeps the long radials it was tuned on.
+// Whole units, for file size. Round once, for both files.
+/** In world units, to filter the skeleton. */
 function strokeLength(points: number[][]): number {
   let total = 0
   for (let i = 0; i < points.length - 1; i++) {
@@ -469,16 +317,7 @@ function roundPoints(points: number[][]): number[][] {
   return rounded
 }
 
-/*
- * The corridors file's rounding: one decimal rather than roundPoints' integers.
- *
- * Integer coordinates put a vertex on a 1-unit lattice, so a fillet's vertices are
- * displaced by up to half a unit in a direction unrelated to the curve. Under the loading
- * camera that is a fifth of a pixel and irrelevant; zoomed in on a corner it is a visible
- * kink, and it lands precisely on the few vertices that describe the curve. One decimal
- * costs ~2 bytes a vertex and puts the quantisation an order of magnitude below the
- * simplification tolerance, where it stops being the thing you can see.
- */
+/** One decimal; whole units show as kinks when zoomed in. */
 function roundCorridorPoints(points: number[][]): number[][] {
   const rounded: number[][] = []
   for (const [x, y] of points) {
@@ -496,7 +335,7 @@ function serialize(rounded: number[][]): string {
   return 'M' + rounded.map(([x, y]) => `${x} ${y}`).join('L')
 }
 
-/** Every station disc in the SVG currently loaded in the page, in world coordinates. */
+/** In world coordinates. */
 async function extractDiscs(page: import('playwright').Page): Promise<RawDisc[]> {
   return await page.evaluate((cfg: {
     minSaturation: number
@@ -545,7 +384,7 @@ async function extractDiscs(page: import('playwright').Page): Promise<RawDisc[]>
   })
 }
 
-/** Shortest distance from p to segment ab. */
+/** From p to the segment ab. */
 function segmentDistance(p: number[], a: number[], b: number[]): number {
   const dx = b[0] - a[0]
   const dy = b[1] - a[1]
@@ -555,7 +394,7 @@ function segmentDistance(p: number[], a: number[], b: number[]): number {
   return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy))
 }
 
-// Below the saturation gate: a grey the extractor only admitted as a neutral line.
+/** A grey, admitted only as a neutral line. */
 function isNeutralHex(hex: string): boolean {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
   const max = Math.max(r, g, b)
@@ -574,15 +413,7 @@ function channelDistance(a: string, b: string): number {
   return worst
 }
 
-/**
- * Pairs each extracted disc with the line it belongs to, dropping anything that is not a
- * station on a rail line.
- *
- * Two independent things have to agree: the disc must sit on the line geometrically, and
- * its own fill must match that line's colour. Either alone is too weak — at an interchange
- * three discs sit within 40 units of each other and of all three lines, so distance alone
- * would happily assign the red disc to the cyan line.
- */
+/** Match by both position and colour; distance alone fails at interchanges. */
 function collectStations(
   strokes: readonly SkeletonStroke[],
   discs: readonly RawDisc[]
@@ -613,14 +444,7 @@ function collectStations(
   return out
 }
 
-/*
- * The route overlay's corridor centrelines — see app/lib/map-corridors.ts.
- *
- * Deliberately a separate file from the skeleton rather than a widened one, even though
- * the rail geometry is duplicated between them (~4 KB). The skeleton drives the load
- * animation; keeping them apart means retuning corridors can never change what the app
- * looks like while it boots.
- */
+/** Write the corridors apart from the skeleton. See app/lib/map-corridors.ts. */
 function writeCorridors(extracted: ExtractedStroke[], version: string): void {
   const corridors: CorridorEntry[] = extracted
     .filter(s => CORRIDOR_WIDTH_CLASSES.includes(s.w))
@@ -638,8 +462,7 @@ function writeCorridors(extracted: ExtractedStroke[], version: string): void {
     throw new Error(`only ${brt} BRT corridors (min ${MIN_BRT_CORRIDORS}) — the width-15 predicate probably no longer matches this map edition`)
   }
 
-  // Bare point lists: a connector has no colour or width worth carrying, they are all
-  // the same ink at the same weight.
+  /** Points only; they all look the same. */
   const connectors = extracted.filter(s => s.w === CONNECTOR_WIDTH).map(s => s.corridorPts)
   log(`connectors: ${connectors.length}`)
   if (connectors.length < MIN_CONNECTORS) {
@@ -661,13 +484,7 @@ async function main(): Promise<void> {
   const viewBox: number[] = manifest.viewBox
 
   const browser = await chromium.launch()
-  /*
-   * tsx (via esbuild keepNames) emits __name() calls inside the function we ship to
-   * page.evaluate. The browser context lacks that helper, so shim it as a no-op.
-   *
-   * Wrapped in the page factory because the loop replaces the page periodically, and a
-   * replacement without the shim fails on its first evaluate.
-   */
+  /** tsx adds __name() calls, which the browser lacks. Every new page needs this. */
   const newPage = async () => {
     const p = await browser.newPage()
     await p.addInitScript(() => {
@@ -678,23 +495,14 @@ async function main(): Promise<void> {
   }
   let page = await newPage()
 
-  // Insertion-ordered, so identical geometry from a later tile collapses onto the first
-  // occurrence and the output stays deterministic across runs.
+  // In order, so runs give the same output.
   const strokes = new Map<string, ExtractedStroke>()
   const discs = new Map<string, RawDisc>()
 
   try {
     for (let i = 0; i < tiles.length; i++) {
       const tile = tiles[i]
-      /*
-       * A fresh page every so often.
-       *
-       * One page walked through all 64 tiles accumulates enough retained DOM to be
-       * killed part-way — each tile is a ~1 MB document with thousands of glyph paths in
-       * <defs>, and the crash lands on a different tile each run, which is what makes it
-       * read as flaky rather than as a bug in a particular tile. Recycling bounds the
-       * live set; the extraction itself is per-tile and stateless, so nothing is lost.
-       */
+      // A new page every so often, or Chromium runs out of memory.
       if (i > 0 && i % PAGE_RECYCLE_TILES === 0) {
         await page.close()
         page = await newPage()
@@ -718,14 +526,12 @@ async function main(): Promise<void> {
           cy: Math.round((Math.min(...ys) + Math.max(...ys)) / 2),
           d,
           pts,
-          // Reduced from the same raw samples, not from `pts` — simplifying an
-          // already-simplified polyline can only compound the error it is meant to avoid.
+          // From the raw samples, never from `pts`.
           corridorPts: roundCorridorPoints(simplify(stroke.points, CORRIDOR_SIMPLIFY_EPSILON))
         })
       }
 
-      // Same seam duplication as the strokes: a disc near a tile edge is cloned into every
-      // tile it touches, so collapse on rounded position.
+      // A disc near an edge is in several tiles.
       for (const disc of await extractDiscs(page)) {
         discs.set(`${Math.round(disc.x)}|${Math.round(disc.y)}|${disc.colour}`, disc)
       }
@@ -739,23 +545,15 @@ async function main(): Promise<void> {
 
   writeCorridors(extracted, manifest.version)
 
-  /*
-   * Everything below is the skeleton, which stays rail-only.
-   *
-   * The filter is load-bearing rather than cosmetic: collectStations() claims a disc for
-   * whichever stroke it sits on and whose colour it matches, so letting BRT strokes reach
-   * it would let a TJ halte disc attach itself to a rail line. Keeping the skeleton path
-   * on exactly the strokes it had before also means this file's output is unchanged by
-   * the corridors work — verify with `git diff app/data/map-skeleton.json`.
+  /**
+   * Rail only from here, or a TJ disc could join a rail line. Check with `git diff
+   * app/data/map-skeleton.json`.
    */
   const list: SkeletonStroke[] = extracted
     .filter(s => WIDTH_CLASSES.includes(s.w))
-    // The grey skytrain is corridors-only; see NEUTRAL_LINE_MIN_LIGHTNESS.
+    // See NEUTRAL_LINE_MIN_LIGHTNESS.
     .filter(s => !isNeutralHex(s.c))
-    // Re-applied here rather than at extraction, which now admits short connectors for the
-    // corridors file. The animation wants long radials that read as lines; a 67-unit stub
-    // adds nothing to it. Keeping this filter is what holds map-skeleton.json byte-identical
-    // across the corridors change.
+    // Long lines only, for the animation.
     .filter(s => strokeLength(s.pts) >= MIN_LENGTH)
     .map(({ c, w, cx, cy, d }) => ({ c, w, cx, cy, d }))
   const vertices = list.reduce((n, s) => n + s.d.split('L').length, 0)
@@ -777,9 +575,7 @@ async function main(): Promise<void> {
     throw new Error(`only ${stations.length} stations (min ${MIN_STATIONS}) — check the operator filter against points.json`)
   }
 
-  // Self-describing: the route fallback needs the skeleton *before* manifest.json has
-  // resolved, so it cannot depend on the manifest for its coordinate space. A test
-  // cross-checks the two rather than making the manifest a second source of truth.
+  // Has its own viewBox, since it is needed before the manifest. A test compares them.
   const doc = { version: manifest.version, viewBox, strokes: list, stations }
   const json = JSON.stringify(doc) + '\n'
   if (json.length > MAX_BYTES) throw new Error(`${json.length} bytes exceeds ${MAX_BYTES}`)

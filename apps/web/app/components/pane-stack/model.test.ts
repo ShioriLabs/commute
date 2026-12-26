@@ -32,7 +32,7 @@ describe('paneUrl', () => {
   })
 
   it('passes operator and code through untouched', () => {
-    // Halte codes contain hyphens and case that the API treats as canonical.
+    // Halte codes have hyphens, and case matters.
     expect(paneUrl({ kind: 'station', operator: 'TJ', code: 'H00037C-b' }))
       .toBe('/stations/TJ/H00037C-b')
   })
@@ -48,18 +48,14 @@ describe('paneKey', () => {
   })
 
   it('separates a line from a station that shares its code', () => {
-    // Line codes and station codes live in different namespaces and DO collide:
-    // KCI has both a 'C' line and stations whose codes are single letters. The
-    // kind prefix is what keeps a push of one from being read as a duplicate of
-    // the other.
+    // A line and a station can share a code.
     expect(paneKey(lineDetail)).not.toBe(paneKey({ kind: 'station', operator: 'KCI', code: 'C' }))
   })
 })
 
 describe('deckGeometry', () => {
   it('leaves the top card exactly where it is', () => {
-    // The regression guard for "an empty stack looks like it did before": if
-    // this is ever non-identity, every existing map detail card moves.
+    // A single card must never move.
     expect(deckGeometry(0)).toEqual({ x: 0, scale: 1 })
   })
 
@@ -72,8 +68,7 @@ describe('deckGeometry', () => {
   })
 
   it('keeps the deepest reachable card on screen', () => {
-    // The card is `left-4`, a 16px inset. A card whose left edge goes negative
-    // is clipped by the viewport and stops reading as part of the deck.
+    // A card must stay on screen.
     const CARD_LEFT_INSET_PX = 16
     expect(CARD_LEFT_INSET_PX + deckGeometry(MAX_PANE_STACK_DEPTH).x).toBeGreaterThan(0)
   })
@@ -89,8 +84,7 @@ describe('deckGeometry', () => {
 
 describe('deckZ', () => {
   it('paints a covering card over the one it covers', () => {
-    // The whole point of the function: this used to be DOM order alone, so a
-    // reorder in the provider silently put the base card on top.
+    // Never leave it to the DOM's order.
     expect(deckZ(0)).toBeGreaterThan(deckZ(1))
   })
 
@@ -102,9 +96,7 @@ describe('deckZ', () => {
   })
 
   it('keeps the whole deck inside its own layer', () => {
-    // Offsets are added to --z-index-detail-surface (30), and the next layer up
-    // is --z-index-map-morph (40). A deck that outgrew that gap would start
-    // painting over the morph overlay instead of under it.
+    // Must stay below --z-index-map-morph.
     const LAYER_GAP = 10
     expect(deckZ(0)).toBeLessThan(LAYER_GAP)
     expect(deckZ(MAX_PANE_STACK_DEPTH)).toBeGreaterThanOrEqual(0)
@@ -125,8 +117,7 @@ describe('canPush', () => {
   })
 
   it('refuses once the stack is at the depth cap', () => {
-    // At the cap the caller navigates instead, which is what the timetable link
-    // does today anyway — a refused push is never a dead click.
+    /** When full, callers navigate instead. */
     const full = Array.from({ length: MAX_PANE_STACK_DEPTH }, (_, i) =>
       stacked({ kind: 'station', operator: 'KCI', code: `S${i}` }))
     expect(canPush(full, timetable)).toBe(false)

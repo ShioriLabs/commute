@@ -8,7 +8,7 @@ type Rect = [number, number, number, number]
 
 export interface Grid { rows: number, cols: number, tileW: number, tileH: number }
 
-/** Per tile, the world bbox of pixels that changed between two @1x WebP sets. */
+/** Per tile, the area that differs between two @1x sets. */
 export async function changedRegions(beforeDir: string, afterDir: string, grid: Grid) {
   const out: { tile: string, px: number, rect: Rect }[] = []
   for (let r = 0; r < grid.rows; r++) {
@@ -86,7 +86,7 @@ async function panel(r: Raster, rings: { x: number, y: number, r: number, color:
     .toBuffer()
 }
 
-/** old | new crops per non-trivial outcome. Red = old coords, magenta = new. */
+/** Old and new side by side. Red is old, magenta new. */
 export async function pointSheets(
   outDir: string,
   outcomes: Outcome[],

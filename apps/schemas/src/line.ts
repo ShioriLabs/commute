@@ -51,7 +51,7 @@ export const LineSegmentSchema = v.pipe(
 export const LineDetailSchema = v.pipe(
   v.object({
     operator: OperatorSchema,
-    // Embedded full object because this endpoint describes the line itself.
+    // Embed the full object; this endpoint describes the line itself.
     line: LineSchema,
     segments: v.pipe(
       v.array(LineSegmentSchema),
@@ -63,10 +63,7 @@ export const LineDetailSchema = v.pipe(
   v.metadata({ ref: 'LineDetail' })
 )
 
-/*
- * Line dictionary returned by /operators. Other endpoints reference lines by
- * key (`KCI:C`), which resolve to full Line objects here.
- */
+/** Line dictionary from /operators; other endpoints reference lines by key. */
 export const OperatorWithLinesSchema = v.pipe(
   v.object({
     ...OperatorDetailSchema.entries,
@@ -83,6 +80,6 @@ export type LineSegmentKind = LineSegment['kind']
 export type LineDetail = HexColored<v.InferOutput<typeof LineDetailSchema>>
 export type OperatorWithLines = HexColored<v.InferOutput<typeof OperatorWithLinesSchema>>
 
-/* Aliases matching existing names in apps/web. */
+/** Aliases for the web app's names. */
 export type LineDetailStation = LineStation
 export type LineDetailSegment = LineSegment

@@ -4,10 +4,7 @@ import { serviceDayOf } from './aggregate'
 import { shippedFallbackSpec } from './fallback'
 import { buildPool } from './fit'
 
-/*
- * The backtest baseline must be what a rider would be shown instead: the
- * runtime's scaled schedule, from scales fitted on the TRAINING days only.
- */
+/** The baseline must match what riders would see instead, with scales fitted on training days only. */
 function day(date: string, headwayFor: (line: number) => number): DayAggregate {
   const healthySecByHour = new Array<number>(24).fill(0)
   healthySecByHour[10] = 3600
@@ -20,7 +17,7 @@ function day(date: string, headwayFor: (line: number) => number): DayAggregate {
   return { schema: 1, day: date, dayType: 'WD', t0: 0, t1: 0, healthySecByHour, keys }
 }
 
-// 10 lines x 6 stops, enough arrivals per stop (>= 30 over the days) to clear the fit's floors.
+/** 10 lines x 6 stops, enough to clear the fit's floors. */
 const DATES = ['20261005', '20261006', '20261007', '20261008', '20261009']
 const training = DATES.map(d => day(d, l => 200 + l * 30))
 const pool = buildPool(training)
@@ -54,16 +51,14 @@ describe('shippedFallbackSpec', () => {
   it('never goes below the schedule value, and is undefined without one', () => {
     const spec = shippedFallbackSpec({ base: () => 9000, baseDir: () => undefined, serviceDayOf })
     const model = spec.fit(pool, { day: '20261005', dayType: 'WD' })
-    // The measured scale is far below 1 (modelled ~300 against a 9000 schedule), so the
-    // scaled value is ~300; the schedule itself is the floor, which clamps to 3600.
+    // Scaled to about 300, then floored at the schedule and clamped to 3600.
     expect(model.headway('L0@TJ-S0@F', 'WD', 10)).toBe(3600)
     const none = shippedFallbackSpec({ base: () => undefined, baseDir: () => undefined, serviceDayOf })
     expect(none.fit(pool, { day: '20261005', dayType: 'WD' }).headway('L0@TJ-S0@F', 'WD', 10)).toBeUndefined()
   })
 
   it('uses the directional scale against directional schedule values', () => {
-    // Directional schedule values 1.5x the pooled ones: the directional scale is smaller, so the
-    // two paths land on about the same modelled level instead of the directional one overshooting.
+    /** Directional values run longer, so their scale is smaller and both land on the same level. */
     const spec = shippedFallbackSpec({
       base: () => 100,
       baseDir: key => (key.endsWith('@F') ? 150 : undefined),

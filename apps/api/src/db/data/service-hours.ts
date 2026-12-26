@@ -1,27 +1,12 @@
-/*
- * Service windows: when each line runs, in seconds since local midnight.
- *
- * GENERATED — do not edit by hand; re-run `pnpm --filter api generate:service-hours`.
- *
- * A window is `[startS, endS]`. `endS < startS` means it crosses midnight,
- * which is normal for rail: KCI's Bogor line runs 03:50 to 01:07. Compare
- * with `inWindow` from @commute/tsundere rather than by hand — a plain
- * `t >= start && t <= end` matches nothing at all on a crossing window.
- *
- * `ALL` means the window is the same on every day. A line may instead carry
- * WD / SAT / SUN keys when its span genuinely differs. Read the specific day
- * first, then ALL, then treat a missing line as always in service — so a
- * line we have no window for keeps today's behaviour rather than closing.
- *
- * TJ spans come from GTFS frequencies.txt and are exact. Rail windows are
- * inferred from the schedules table as the complement of the largest gap
- * between departures; a line with no gap long enough to be an overnight
- * break is omitted, which is how the 24-hour corridors stay open.
+/**
+ * When each line runs, as `[startS, endS]` since local midnight. GENERATED, re-run `pnpm --filter
+ * api generate:service-hours`. Windows can cross midnight, so compare with `inWindow`. A missing
+ * line is always in service.
  */
 
 import type { ServiceWindow } from '@commute/tsundere'
 
-/** Day buckets a window can be keyed by, plus ALL for "every day". */
+/** Day buckets, plus ALL for every day. */
 export type ServiceDay = 'WD' | 'SAT' | 'SUN' | 'ALL'
 
 export const SERVICE_HOURS: Record<string, Partial<Record<ServiceDay, ServiceWindow>>> = {

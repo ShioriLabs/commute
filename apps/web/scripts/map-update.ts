@@ -1,11 +1,7 @@
-/*
- * One command for a new FDTJ map edition: tiles, skeleton, palette, points, labels,
- * lines, tests, then a report of what changed and what still needs a human.
- *
- *   pnpm map:update "2026-12 Peta Integrasi Jakarta FDTJ Web.pdf"
- *     [--from=<step>] [--only=<step>] [--api=<url>] [--version=<v>] [--resnapshot]
- *
- * Never commits, never touches git, never deploys. See docs/map-update.md.
+/**
+ * Update the FDTJ map to a new edition: every build step, the tests, then a report. `pnpm
+ * map:update "<edition>.pdf" [--from=<step>] [--only=<step>] [--api=<url>] [--version=<v>]
+ * [--resnapshot]`. Never commits or deploys. See docs/map-update.md.
  */
 
 import { spawnSync } from 'node:child_process'

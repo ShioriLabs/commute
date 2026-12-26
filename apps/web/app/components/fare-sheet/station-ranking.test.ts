@@ -11,12 +11,7 @@ import {
   topByPopularity
 } from './station-ranking'
 
-/*
- * The ranking behind both fare pickers — the phone's full-screen dialog and the
- * desktop rail's inline list. Tested here rather than through either surface
- * because the suite is node-only, and because the two must not be able to
- * disagree about what "the best match" means.
- */
+// The ranking both pickers share.
 
 const station = (
   id: string,
@@ -43,8 +38,7 @@ const stations: PickableStation[] = [
 
 describe('rankStations', () => {
   it('falls back to the popular head for a query under two characters', () => {
-    // One letter matches most of the network and orders it by popularity alone,
-    // which is the no-query list wearing a hat.
+    // One letter is just popularity.
     expect(rankStations(stations, 'm').map(s => s.id))
       .toEqual(topByPopularity(stations, NO_QUERY_ROWS).map(s => s.id))
     expect(rankStations(stations, '')[0].id).toBe('KCI-MRI')
@@ -55,8 +49,7 @@ describe('rankStations', () => {
   })
 
   it('finds a station by an alias the operator uses', () => {
-    // "sudirman baru" has to keep finding BNI City — only the operator's own
-    // spelling carries that, which is why keywords exist.
+    // Only the operator's own spelling has it.
     expect(rankStations(stations, 'sudirman baru')[0].id).toBe('KCI-SUDB')
   })
 
@@ -65,8 +58,7 @@ describe('rankStations', () => {
   })
 
   it('tolerates a typo', () => {
-    // The search-lag fix widened the threshold precisely so "dukuj" reaches
-    // Dukuh Atas; the same tolerance has to survive the extraction.
+    // Typos must still match.
     expect(rankStations(stations, 'manggarei')[0].id).toBe('KCI-MRI')
   })
 
@@ -117,8 +109,7 @@ describe('quickPickStations', () => {
   })
 
   it('ignores a recent id that is no longer pickable', () => {
-    // Recents live in localStorage and outlive the station list they were
-    // written against — a retired id must not blank out a row.
+    // A recent station can be gone.
     const picks = quickPickStations(stations, ['KCI-GONE', 'KCI-JNG'])
     expect(picks.map(s => s.id)).not.toContain('KCI-GONE')
     expect(picks[0].id).toBe('KCI-JNG')
@@ -134,16 +125,7 @@ describe('quickPickStations', () => {
   })
 })
 
-/*
- * The recents store, shared by both pickers because both write it: a station
- * picked in the rail has to surface in the phone's dialog.
- *
- * localStorage does not exist in this node-only suite, so it is stubbed. That is
- * the point rather than a workaround — every branch here exists for a browser
- * that refuses storage (private mode, full quota) or hands back something that
- * is not what was written, and those are exactly the cases a real browser makes
- * hard to reach on purpose.
- */
+// Both pickers share it. Stubbed, to test storage that fails.
 describe('recent picks storage', () => {
   const withStore = (initial?: string) => {
     const store = new Map<string, string>()
@@ -172,7 +154,7 @@ describe('recent picks storage', () => {
     expect(readRecentPicks()).toEqual([])
   })
 
-  // Whatever is in there, `quickPickStations` is going to look these up by id.
+  // These are looked up by id.
   it('drops anything that is not a station id', () => {
     withStore(JSON.stringify(['KCI-MRI', 42, null, { id: 'x' }]))
     expect(readRecentPicks()).toEqual(['KCI-MRI'])
@@ -189,7 +171,7 @@ describe('recent picks storage', () => {
     expect(JSON.parse(store.get(RECENT_PICKS_KEY)!)).toEqual(['MRTJ-BLA', 'KCI-MRI'])
   })
 
-  // Re-picking a station moves it to the front rather than listing it twice.
+  // Moves to the front.
   it('does not repeat a station already remembered', () => {
     expect(recordRecentPick('KCI-MRI', ['MRTJ-BLA', 'KCI-MRI'])).toEqual(['KCI-MRI', 'MRTJ-BLA'])
   })
@@ -200,11 +182,7 @@ describe('recent picks storage', () => {
     expect(recordRecentPick('NEW', full)[0]).toBe('NEW')
   })
 
-  /*
-   * The pick still stands, it just is not remembered. This is the branch the
-   * phone's picker was missing: it called setItem inside a state updater with no
-   * guard, so Safari private mode threw mid-render.
-   */
+  // Still picked, just not remembered.
   it('still answers when the browser refuses to store', () => {
     vi.stubGlobal('localStorage', {
       getItem: () => null,

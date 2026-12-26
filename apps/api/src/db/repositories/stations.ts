@@ -11,21 +11,9 @@ import { getOperatorByCode } from 'utils/operator'
 import { lineKey } from 'utils/ids'
 import { ownedExit, StationExitRepository } from './station-exits'
 
-/*
- * The public Station shape.
- *
- * Deliberately not a row: `createdAt`/`updatedAt`/`timetableSynced` describe our
- * database rather than the network, and `region` is 1:1 with `regionCode`, so
- * none of them are emitted. `operator` collapses to its code and `lines` to
- * operator-qualified keys — both resolve against /operators, which every client
- * already fetches, instead of repeating the same names and colours on all 393
- * stations.
- *
- * NOTE `officialName` is the operator's own spelling ("Stasiun Lebak Bulus"),
- * `name` the display one ("Lebak Bulus Bank Syariah Indonesia"). They are two
- * different names, not a formatted pair — search matches on both, and 236 of 361
- * indexed stations are reachable only via the official one ("sudirman baru" →
- * BNI City).
+/**
+ * The public Station shape. `officialName` is the operator's spelling, `name` the display one;
+ * search needs both.
  */
 export interface PublicStation {
   id: string
@@ -42,13 +30,7 @@ export interface PublicStation {
   searchable: boolean
 }
 
-/*
- * Station as referenced from another resource — hub members, transfers.
- *
- * `officialName` is carried despite the trim: it is the search alias, and hub
- * members are precisely where it earns its keep ("sudirman baru" must keep
- * finding the Dukuh Atas hub via its BNI City member).
- */
+/** A station as referenced elsewhere. Keep `officialName`: search uses it as an alias. */
 export interface StationRef {
   id: string
   name: string
@@ -102,8 +84,7 @@ function mapStationRow<T extends {
 
   return {
     id: station.id,
-    // The display name wins the plain `name`; callers stop writing
-    // `formattedName ?? name`.
+    // Prefer the display name.
     name: station.formattedName || station.name,
     officialName: station.name,
     code: station.code,
@@ -120,7 +101,7 @@ function mapStationRow<T extends {
 
 type StationRow = Parameters<typeof mapStationRow>[0]
 
-// Rows whose operator no longer resolves are dropped rather than surfaced.
+/** Drop rows whose operator no longer resolves. */
 function toPublicStations(rows: StationRow[]): PublicStation[] {
   return rows
     .map(row => mapStationRow(row))
@@ -149,8 +130,7 @@ export class StationRepository extends Repository {
       linesSubquery = linesSubquery.where('stationLines.stationId', 'in', ids)
     }
 
-    // Explicit column list, not selectAll: the response shape is a design
-    // decision, and selectAll would silently re-add every future column to it.
+    // List columns explicitly, so new ones don't leak into the response.
     return db(this.d1)
       .selectFrom('stations')
       .leftJoin(linesSubquery.groupBy('stationLines.stationId').as('linesSubquery'), 'linesSubquery.stationId', 'stations.id')
@@ -170,8 +150,7 @@ export class StationRepository extends Repository {
       .select(['linesSubquery.lines'])
   }
 
-  // Topology-only stops (TJ feeders) are routable but not listed; they stay
-  // reachable via getById/getByIds (detail pages, transfers, fare legs).
+  /** Skip unsearchable stops; they stay reachable by id. */
   private async listSearchable(operator?: Operator) {
     let query = this.stationsQuery().where('stations.searchable', '=', 1)
     if (operator) {
@@ -194,17 +173,7 @@ export class StationRepository extends Repository {
     return station ? mapStationRow(station) : null
   }
 
-  /*
-   * Chunked, because each id is bound TWICE — once in the lines subquery and
-   * once in the outer filter — and D1 rejects a statement with too many bound
-   * variables. A single fare journey never came close; a fare answer carrying
-   * several alternative journeys unions ~55 stations and does, which surfaced
-   * as a 500 on long cross-network pairs (Bogor <-> Rangkasbitung).
-   *
-   * 40 leaves generous headroom under the limit even doubled. The chunks are
-   * issued together rather than in sequence, so this stays one round trip's
-   * worth of latency rather than N.
-   */
+  /** Chunk the ids: each is bound twice, and D1 caps bound parameters. */
   async getByIds(ids: string[]) {
     const results = await Promise.all(
       chunkArray(ids, 40).map(chunk => this.stationsQuery(chunk).where('id', 'in', chunk).execute())
@@ -265,8 +234,7 @@ export class StationRepository extends Repository {
     return data
   }
 
-  // Chunked to stay under D1's bound-parameter limit; one statement per chunk,
-  // in order, as every operator sync did before this lived here.
+  /** Chunk to stay under D1's parameter limit. */
   async insertMany(data: NewStation[]) {
     for (const chunk of chunkArray(data, 10)) {
       await db(this.d1)
@@ -303,7 +271,7 @@ export class StationRepository extends Repository {
       .executeTakeFirst()
   }
 
-  // Lean rows for resolving schedule boundFor display names to station codes.
+  /** Lean rows for matching boundFor names to station codes. */
   async getNameIndexRowsByOperator(operator: Operator) {
     return await db(this.d1)
       .selectFrom('stations')
@@ -312,19 +280,9 @@ export class StationRepository extends Repository {
       .execute()
   }
 
-  /*
-   * `dayMask` is a bitwise filter, not an equality one.
-   *
-   * A board stored as "every day" (7) has to answer a Saturday query, and a
-   * weekend board (3) has to answer both a Saturday and a Sunday one. Matching
-   * on equality would return only boards whose days are exactly the day asked
-   * about, which is almost never what is wanted — an every-day board would
-   * vanish from every single-day query.
-   *
-   * Only the lines this station actually serves (per stationLines). KAI's feed
-   * lists passage times for trains that pass through without stopping (e.g.
-   * Soekarno-Hatta trains at Kalideres); those lines aren't in stationLines, so
-   * this keeps them out of the timetable across resyncs.
+  /**
+   * Filter `dayMask` by bits, so an every-day board answers any day. Keep only lines the station
+   * serves; the feed also lists trains passing through.
    */
   private timetableQuery(id: string, dayMask: number) {
     return db(this.d1)
@@ -345,17 +303,14 @@ export class StationRepository extends Repository {
     return await query.execute()
   }
 
-  // Projected variant for the grouped-timetable compact path: selects only the
-  // columns the grouping + compact response consume, so cache-miss requests
-  // marshal fewer bytes from D1. Same filtering/ordering as
-  // getTimetableFromStationId. See GroupingSchedule.
+  /** Select only the columns grouping needs. */
   async getGroupingTimetableFromStationId(id: string, dayMask: number) {
     return await this.timetableQuery(id, dayMask)
       .select(['id', 'lineCode', 'boundFor', 'estimatedDeparture', 'tripNumber'])
       .execute()
   }
 
-  // Where given trips head from one station, for trips that change number there.
+  /** Where given trips head from a station, for trips that change number there. */
   async getBoundForByTripNumbers(stationId: string, dayMask: number, lineCode: string, tripNumbers: string[]) {
     const results = await Promise.all(
       chunkArray(tripNumbers, 40).map(chunk => db(this.d1)
@@ -370,7 +325,7 @@ export class StationRepository extends Repository {
     return results.flat()
   }
 
-  // Internal transfers' endpoints for many stations at once (line detail).
+  /** Internal transfer endpoints for many stations. */
   async getTransferTargetsFromStationIds(ids: string[]) {
     const results = await Promise.all(
       chunkArray(ids, 40).map(chunk => db(this.d1)
@@ -391,7 +346,7 @@ export class StationRepository extends Repository {
 
     const transfers = await query.execute()
 
-    // fetch INTERNAL stations
+    /** Fetch INTERNAL stations. */
     const internalToStationIDs = transfers.filter(transfer => transfer.dataType === 'INTERNAL').map(transfer => transfer.toStationId!)
     const internalToStations = mapify((await this.getByIds(internalToStationIDs)), item => item.id)
 
@@ -407,8 +362,6 @@ export class StationRepository extends Repository {
         const toStationData = internalToStations.get(transfer.toStationId)
         if (!toStationData) continue
 
-        // `id`, not `stationId`: every other shape in the API refers to a
-        // station by `id`, and `operator` as a code rather than a display name.
         toStation = toStationRef(toStationData)
       } else if (transfer.dataType === 'EXTERNAL') {
         if (!transfer.toStationData) continue
@@ -421,10 +374,9 @@ export class StationRepository extends Repository {
         id: transfer.id,
         dataType: transfer.dataType,
         toStation,
-        // `distanceM`, matching FareLeg.distanceM and FareResult.totalDistanceM.
         distanceM: transfer.distance,
         notes: transfer.notes,
-        // Absent rather than null: most transfers have no exit pinned yet.
+        // Leave out when no exit is pinned.
         ...(ownedExit(transfer.fromExitId, transfer.fromStationId) && exitRefs.has(transfer.fromExitId!) && { fromExit: exitRefs.get(transfer.fromExitId!) }),
         ...(transfer.dataType === 'INTERNAL' && ownedExit(transfer.toExitId, transfer.toStationId) && exitRefs.has(transfer.toExitId!) && { toExit: exitRefs.get(transfer.toExitId!) })
       })
@@ -433,39 +385,21 @@ export class StationRepository extends Repository {
     return returningTransfers
   }
 
-  // Atomically replaces a station's entire board with exactly what the feed
-  // returned. The feed's train IDs are volatile (KAI has changed their format,
-  // e.g. `1676` -> `1676C`), so an upsert keyed on id would pile new rows on top
-  // of stale ones instead of updating them. Replacing wholesale keeps the board
-  // in sync and drops orphaned/removed departures.
-  /*
-   * `dayMask` scopes the wipe, and is REQUIRED rather than defaulted.
-   *
-   * The delete below clears what it is about to replace. Before day-typed
-   * boards it could clear the whole station, because a station had exactly one
-   * board; now a weekday sync would wipe the weekend board it knows nothing
-   * about. Making every caller name its mask is what forces that decision to be
-   * made — a default would let a caller silently keep the old whole-station
-   * wipe and lose the other day's data on the next sync.
-   */
+  // Replace the whole board. Never upsert: the feed's train ids change format.
+  /** Replace a station's board for the days in `dayMask`. Always pass it, or a sync wipes other days. */
   async insertTimetable(id: string, timetable: NewSchedule[], dayMask: number) {
     const station = await this.getById(id)
     if (!station) return undefined
 
-    // Success-but-empty upstream response: leave the existing board intact
-    // rather than wiping the station.
+    // Keep the existing board when the feed returns nothing.
     if (timetable.length === 0) return timetable
 
-    // One row per id; dedupe (last wins) so a single batched INSERT can't roll
-    // back on an intra-feed duplicate primary key.
+    /** Dedupe by id, last wins, or one duplicate rolls back the batch. */
     const deduped = Array.from(new Map(timetable.map(schedule => [schedule.id, schedule])).values())
 
     const databaseInstance = db(this.d1)
 
-    // Clear the station's schedules, insert the fresh set (chunked to stay under
-    // D1's bound-parameter limit), then flag it synced. D1 batch runs as a single
-    // non-interactive transaction and rolls back on any failure — no partial-write
-    // window and no moment where the station has no board.
+    /** Clear, insert and flag in one D1 batch, which rolls back as a whole. */
     const queries = [
       databaseInstance.deleteFrom('schedules').where('stationId', '=', id).where('dayMask', '=', dayMask),
       ...chunkArray(deduped, 10).map(chunk => databaseInstance.insertInto('schedules').values(chunk)),

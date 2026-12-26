@@ -2,12 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { LineTopology } from '../data/topology'
 import { cutShape, indexSegments, measureShape, placeStops, railShapes, stitch, type Segment } from './generateTrackShapes'
 
-/*
- * A four-stop line A-B-C-D, each segment a two-point trace stored in the
- * direction the tracer happened to write it. B->C is deliberately stored
- * backwards (C to B), as data/geometry does whenever another line listed the
- * pair first.
- */
+/** Line A-B-C-D. B->C is stored backwards, as the real data can be. */
 const segments: Segment[] = [
   { from: 'KCI-A', to: 'KCI-B', coords: [[0, 0], [1, 0]] },
   { from: 'KCI-C', to: 'KCI-B', coords: [[2, 0], [1.5, 0.5], [1, 0]] },
@@ -55,7 +50,7 @@ describe('railShapes', () => {
   })
 
   it('gives a one-way stop its own direction only, and bridges the other past it', () => {
-    // B is served going A->D only: forward runs A>B>C, the reverse C>A runs past it.
+    /** B is served from A to D only. */
     const path = line().path.map(s => (s.station === 'B' ? { ...s, serves: 'forward' as const } : s))
     const { shapes } = railShapes([line({ path })], index)
     expect(shapes.has('KCI-A>KCI-B')).toBe(true)
@@ -92,7 +87,7 @@ describe('cutShape', () => {
 
 describe('measureShape', () => {
   it('measures cumulative metres along the points', () => {
-    // 0.001 degrees of latitude is ~110.6 m.
+    // About 110.6 m.
     const measured = measureShape([[106.8, -6.2], [106.8, -6.201], [106.8, -6.202]])
     expect(measured[0]!.dist).toBe(0)
     expect(measured[1]!.dist).toBeCloseTo(111.2, 0)
@@ -101,7 +96,7 @@ describe('measureShape', () => {
 })
 
 describe('placeStops', () => {
-  // An out-and-back along one street: east 1.1 km, then back west on the same road.
+  // East 1.1 km, then back on the same road.
   const outAndBack = measureShape([[106.8, -6.2], [106.81, -6.2], [106.8, -6.2]])
 
   it('places each stop where the shape passes it', () => {
@@ -111,7 +106,7 @@ describe('placeStops', () => {
   })
 
   it('puts a stop passed twice on the later pass once the route has gone beyond it', () => {
-    // Out to the far end, then the same mid-street stop again on the way back.
+    // To the far end, then the mid-street stop again.
     const [, far, back] = placeStops(outAndBack, [[106.8, -6.2], [106.81, -6.2], [106.805, -6.2]])
     expect(back!).toBeGreaterThan(far!)
     expect(back).toBeCloseTo(outAndBack[1]!.dist * 1.5, -1)

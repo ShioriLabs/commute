@@ -7,8 +7,7 @@ export function meta() {
   ]
 }
 
-// Loaded directly it is a page. From phone home it is the sheet (nav-buttons/settings.tsx),
-// and desktop home shows the same list in its panel.
+/** The page when loaded directly. A sheet on phones, home's panel on desktop. */
 export default function SettingsPage() {
   const close = usePageClose('/')
   return (

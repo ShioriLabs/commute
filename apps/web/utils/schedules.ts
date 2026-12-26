@@ -1,15 +1,11 @@
-// Compact departures arrive as minutes since local midnight; pin them to today so
-// they share one timeline (post-midnight service still rolls forward via
-// departureSortKey). setMinutes normalizes values >59 into hours.
+/** Minutes since midnight, as today. See departureSortKey for after midnight. */
 export function parseMinute(minute: number): Date {
   const date = new Date(new Date().toDateString())
   date.setMinutes(minute)
   return date
 }
 
-// parseMinute pins every departure to today, so post-midnight service (00:xx–03:xx)
-// sorts ahead of tonight's late-evening departures. During late night, roll
-// those after-midnight times forward a day so chronological ordering holds.
+/** Late at night, move times after midnight to tomorrow, so they sort last. */
 export function departureSortKey(parsed: Date, now: Date): number {
   const key = parsed.getTime()
   if (now.getHours() >= 21 && parsed.getHours() < 4) {
@@ -23,10 +19,7 @@ export function isImmediateDeparture(now: Date, scheduledDeparture: Date) {
   return diff >= -60000 && diff <= 60000
 }
 
-// Departure is close enough to warrant the PIDS arriving-now treatment.
-// Two-sided by design: getNextSchedules falls back to the first departure of
-// the day when nothing upcoming matches, so a row can hold a time many hours
-// in the past — that must never render as imminent.
+/** In minutes, both ways, since a row can hold a time from hours ago. */
 export const IMMINENT_DEPARTURE_WINDOW_MINUTES = 3
 
 export function isImminentDeparture(now: Date, departure: Date): boolean {
@@ -34,17 +27,10 @@ export function isImminentDeparture(now: Date, departure: Date): boolean {
   return minutes >= -1 && minutes <= IMMINENT_DEPARTURE_WINDOW_MINUTES
 }
 
-// 30 minutes so the lead departure stays relative across a typical headway.
-// At 15 the label flipped to an absolute clock time while the "lalu" times
-// beside it stayed absolute too, leaving adjacent rows in mixed units and
-// forcing the reader to do arithmetic to compare their options.
+/** 30, so neighbouring rows use the same units. */
 export const RELATIVE_DEPARTURE_WINDOW_MINUTES = 30
 
-// Returns 'Sekarang' | '<n> mnt' when the departure is within the relative
-// window, or null when the absolute time should be shown instead. The -1
-// lower bound keeps just-departed trains relative, while departures that
-// parseMinute pinned to the wrong day (cross-midnight schedules, the
-// first-train-of-day fallback) fall far below it and stay absolute.
+/** 'Sekarang', '<n> mnt', or null for a clock time. -1 keeps a train that just left. */
 export function getRelativeDepartureLabel(now: Date, departure: Date): string | null {
   const minutes = Math.round((departure.getTime() - now.getTime()) / 60000)
   if (minutes < -1 || minutes >= RELATIVE_DEPARTURE_WINDOW_MINUTES) return null

@@ -6,11 +6,7 @@ export const FareStationSchema = v.pipe(
   v.object({
     id: v.pipe(v.string(), v.metadata({ examples: ['KCI-SUD'] })),
     name: v.pipe(v.string(), v.metadata({ examples: ['Sudirman'] })),
-    /*
-     * Populated only by /_internal/trips for Android trip mode so routing-only
-     * haltes (absent from /stations) can be matched against location fixes.
-     * Omitted when the station row has no coordinates.
-     */
+    // Sent only by /_internal/trips. Omitted when the station has no coordinates.
     latitude: v.pipe(
       v.optional(v.number()),
       v.description('Lintang stasiun. Cuma ada kalau koordinat stasiunnya kami punya.'),
@@ -51,11 +47,7 @@ export const LegDepartureSchema = v.pipe(
       v.optional(v.string()),
       v.description('Stasiun akhir yang dituju kendaraan ini, kalau jadwalnya mencantumkan.')
     ),
-    /*
-     * For transfers across a level crossing, gate closure depends on train
-     * timing instead of walk duration alone. Any arrival on the previous timed
-     * ride at or before this time connects to this departure.
-     */
+    // Latest arrival on the previous ride that still catches this one, given level crossing closures.
     connectBy: v.pipe(
       v.optional(v.string()),
       v.description('Paling telat jam berapa kendaraan di tahap naik sebelumnya harus sampai supaya kendaraan ini masih kekejar. Cuma ada di perpindahan yang lewat perlintasan rel di dalam stasiun, yang buka tutupnya tergantung kereta yang lewat. Kalau ada, pakai ini, bukan `minChangeS`.')
@@ -98,11 +90,7 @@ export const RideLegSchema = v.pipe(
       v.optional(v.array(LineRefSchema)),
       v.description('Cuma muncul di jalur yang dipakai bersama beberapa lin, jadi naik yang mana pun tetap sampai. Lin utamanya ditaruh paling depan.')
     ),
-    /*
-     * Published timetable times only; omitted when unknown (TransJakarta has no
-     * timetable, and some rail trips lack intermediate stops). Observed bus
-     * estimates go in `estimate` on FareJourneySchema instead.
-     */
+    // Timetable times only; put observed bus estimates in `estimate`.
     departureAt: v.pipe(
       v.optional(v.string()),
       v.description('Jam berangkat dari stasiun naik, sesuai jadwal resmi. Cuma ada di tahap yang jadwalnya kami punya.'),
@@ -117,11 +105,7 @@ export const RideLegSchema = v.pipe(
       v.optional(v.literal(true)),
       v.description('Ada dan bernilai `true` kalau ini kendaraan terakhir hari ini yang bisa dinaiki dari stasiun naik sampai stasiun turun tahap ini. Ketinggalan berarti tahap ini baru bisa dinaiki besok. Cuma ada di tahap yang jadwalnya kami punya.')
     ),
-    /*
-     * Scheduled time at each stop, index-aligned with `stops` (per-request,
-     * uncached). Ends match `departureAt` and `arrivalAt`. Null means no
-     * recorded time at that stop; consumers interpolate instead of guessing here.
-     */
+    // Scheduled time per stop, aligned with `stops`. Null means no recorded time.
     stopTimes: v.pipe(
       v.optional(v.array(v.nullable(v.string()))),
       v.description('Jam kendaraan ada di tiap stasiun, urut sama dengan `stops`. Null kalau jamnya tidak tercatat. Cuma ada di tahap yang jadwalnya kami punya.'),
@@ -131,50 +115,27 @@ export const RideLegSchema = v.pipe(
       v.optional(v.string()),
       v.description('Penanda perjalanan kendaraan yang dinaiki. Jangan diurai, cuma buat membandingkan. Cuma ada di tahap yang jadwalnya kami punya.')
     ),
-    /*
-     * The engine's shortest change into this leg from the timed ride before it,
-     * walks and in-station allowances included, at the rider's walking pace.
-     * A client offering a later train on an earlier leg uses it to tell which
-     * of `upcomingDepartures` that train still makes, instead of guessing.
-     */
+    // Shortest change into this leg from the previous timed ride, at the rider's pace.
     minChangeS: v.pipe(
       v.optional(v.number()),
       v.description('Waktu pindah paling singkat dalam detik, dari turun di tahap naik sebelumnya sampai bisa naik di tahap ini, termasuk jalan kaki, sesuai kecepatan jalan penumpang. Tidak ada di tahap naik pertama atau tahap yang tidak punya jadwal.')
     ),
-    /*
-     * How the rider reaches this leg's platform when a level crossing stands
-     * between (see tsundere's crossing.ts): over it, or round by the concourse
-     * because it will be shut for a train.
-     */
+    // How the rider gets past a level crossing. See tsundere's crossing.ts.
     crossingVia: v.pipe(
       v.optional(v.picklist(['CROSSING', 'CONCOURSE'])),
       v.description('Cara pindah ke peron tahap ini kalau harus menyeberang rel di dalam stasiun. `CROSSING` lewat perlintasan, `CONCOURSE` naik ke concourse lalu turun lagi karena perlintasannya bakal ditutup buat kereta yang lewat.')
     ),
-    /*
-     * Reachable departures for this leg, starting with the selected train
-     * (per-request, uncached). Every entry is reachable from the previous leg.
-     * Omitted for untimed legs.
-     */
+    // Reachable departures, starting with the selected train. Omitted for untimed legs.
     upcomingDepartures: v.pipe(
       v.optional(v.array(LegDepartureSchema)),
       v.description('Kendaraan yang bisa dinaiki di tahap ini, urut dari yang paling cepat. Yang pertama selalu kendaraan yang dipakai di `departureAt`. Cuma ada di tahap yang jadwalnya kami punya.')
     ),
-    /*
-     * Trains due shortly BEFORE the caught one, which may still be at the
-     * platform because trains run late. Kept out of `upcomingDepartures` so
-     * its first entry stays the caught train for every client that reads it.
-     * On a later leg some are only reachable from an earlier train on the leg
-     * before; `minChangeS` tells which.
-     */
+    // Trains due just before the caught one that may still be at the platform.
     earlierDepartures: v.pipe(
       v.optional(v.array(LegDepartureSchema)),
       v.description('Kendaraan yang jadwalnya sudah lewat sedikit sebelum `departureAt` tapi mungkin masih di peron kalau telat, urut dari yang paling awal. Cuma ada kalau memang ada.')
     ),
-    /*
-     * Optional; PLATFORM_CODES contains only field-verified assignments since
-     * platforms change with engineering work and operations. Omitted when
-     * unknown. String to support island platform ranges such as "1/2".
-     */
+    // Field-verified platforms only. String, to allow ranges such as "1/2".
     platformCode: v.pipe(
       v.optional(v.string()),
       v.description('Peron tempat naik, kalau datanya sudah diverifikasi. Bisa berupa rentang kalau peronnya pulau.'),
@@ -188,7 +149,7 @@ export const RideLegSchema = v.pipe(
       })),
       v.description('Ada kalau keretanya ganti nomor di tengah jalan dan jalan terus (misalnya Full Racket di Kampung Bandan). Penumpang tetap di kereta.')
     ),
-    // Bitmask of thirds (1 front, 2 middle, 4 back). Field-checked entries only; see docs/best-car-position.md.
+    // Bitmask of thirds (1 front, 2 middle, 4 back). See docs/best-car-position.md.
     carPosition: v.pipe(
       v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(6))),
       v.description('Posisi gerbong paling pas buat naik supaya turunnya dekat tujuan di stasiun turun. Bitmask: 1 depan, 2 tengah, 4 belakang, bisa digabung (3 = depan atau tengah). Depan = ujung yang jalan duluan. Cuma ada kalau datanya sudah dicek.'),
@@ -199,7 +160,7 @@ export const RideLegSchema = v.pipe(
       v.description('Tujuan yang dipakai buat `carPosition`: id pintu keluar (`LRTJBDB-SET:A`), `transfer:<kode lin>` buat ganti lin di stasiun yang sama, atau `transfer:<id stasiun>` buat jalan kaki ke stasiun lain. Tidak ada kalau sarannya berlaku ke mana pun tujuannya.'),
       v.metadata({ examples: ['LRTJBDB-SET:A'] })
     ),
-    // Untimed answers only: the rider's arrival time picks the window, so the client renders them all.
+    // Untimed answers only; the client renders every window.
     carPositionWindows: v.pipe(
       v.optional(v.array(v.object({
         from: v.pipe(v.string(), v.description('Jam mulai (HH:mm), inklusif.')),
@@ -234,11 +195,7 @@ export const TransferLegSchema = v.pipe(
       v.optional(v.string()),
       v.description('Nama koridor yang dilewati waktu pindah, kalau ada.')
     ),
-    /*
-     * Populated only by /_internal/trips (keeps /fares stable for OG cards and
-     * embeds). OpenAPI emits a bare $ref for described objects, so the field
-     * description is omitted from the spec.
-     */
+    // Sent only by /_internal/trips.
     fromExit: v.pipe(
       v.optional(ExitRefSchema),
       v.description('Pintu di stasiun asal tempat jalan kakinya mulai. Cuma diisi di /_internal/trips, dan cuma kalau sudah dicatat.')
@@ -283,12 +240,7 @@ export const FareJourneyLabelSchema = v.pipe(
   v.metadata({ ref: 'FareJourneyLabel' })
 )
 
-/*
- * Intentionally omits `waitS` (used internally for SHORTEST_WAIT). It derives
- * from average headways instead of a timetable, so exposing seconds would imply
- * countdown precision the engine cannot guarantee. Per-leg `departureAt` values
- * come from published schedules and are omitted when no timetable exists.
- */
+/** One journey. Omits `waitS`: it comes from average headways, not a timetable. */
 export const FareJourneySchema = v.pipe(
   v.object({
     legs: v.pipe(v.array(FareLegSchema), v.description('Perjalanan dari sisi penumpang: naik apa saja dan transfer di mana saja.')),
@@ -306,39 +258,24 @@ export const FareJourneySchema = v.pipe(
     ),
     boardings: v.pipe(v.number(), v.description('Berapa kali naik kendaraan. Beda tipis dari `transferCount`: ganti kereta di peron yang sama tetap dihitung naik, tapi tidak dihitung transit.')),
     walkDistanceM: v.pipe(v.number(), v.description('Total jarak jalan kaki di pilihan rute ini dalam meter, apa adanya tanpa pembulatan, buat membandingkan rute. Buat ditampilkan, jumlahkan `distanceM` tahap jalan kakinya supaya sama dengan yang tertulis di tiap tahap.')),
-    /*
-     * Present only when every ride leg is timed, so the arrival time never
-     * skips an untimed leg.
-     */
+    // Set only when every ride leg is timed.
     arrivalAt: v.pipe(
       v.optional(v.string()),
       v.description('Jam sampai tujuan. Cuma ada kalau semua tahap naik kendaraannya punya jadwal, jadi kalau ada tahap yang pakai TransJakarta memang tidak muncul.'),
       v.metadata({ examples: ['2026-09-07T08:02:00+07:00'] })
     ),
-    /*
-     * Distinguishes untimed routes (TransJakarta, incomplete rail stop lists)
-     * from timed routes whose service has ended for the day. Set only in the
-     * latter case so the UI can report when service resumes.
-     */
+    // Set only when a timed route has ended for the day, never for untimed routes.
     resumesAt: v.pipe(
       v.optional(v.string()),
       v.description('Jam berangkat pertama rute ini di hari layanan berikutnya. Cuma ada kalau rutenya punya jadwal tapi layanan hari ini sudah selesai.'),
       v.metadata({ examples: ['2026-09-08T04:05:00+07:00'] })
     ),
-    /*
-     * Later departures for the same route (dominated departures that leave
-     * earlier without arriving sooner are excluded).
-     */
+    // Later departures on the same route, without dominated ones.
     moreDepartures: v.pipe(
       v.optional(v.array(JourneyDepartureSchema)),
       v.description('Keberangkatan lain rute ini dalam satu jam ke depan, urut dari yang paling cepat, tidak termasuk yang ditampilkan di tahap-tahapnya. Cuma ada di rute yang jadwalnya kami punya.')
     ),
-    /*
-     * Estimate from observed TransJakarta run times and expected wait
-     * (utils/observedRuntimes.ts). Set only when a journey includes TransJakarta,
-     * has no `arrivalAt`, and every ride leg is timed or estimated. Kept off
-     * individual legs so leg times remain timetable-only; never render as a clock time.
-     */
+    // Estimate from observed TransJakarta run times. Never render as a clock time.
     estimate: v.pipe(
       v.optional(v.object({
         durationS: v.pipe(
@@ -383,11 +320,7 @@ export const FareResultSchema = v.pipe(
   v.metadata({ ref: 'FareResult' })
 )
 
-/*
- * Multi-journey response served by `/_internal/trips/:from/:to`.
- * Excluded from the public OpenAPI spec (`_internal` targets apps/web with no
- * compatibility guarantee); defined here so both apps share the schema.
- */
+/** Response of `/_internal/trips/:from/:to`. Not in the public OpenAPI spec. */
 export const TripResultSchema = v.pipe(
   v.object({
     from: FareStationSchema,
@@ -415,7 +348,7 @@ export type FareJourney = v.InferOutput<typeof FareJourneySchema>
 export type FareResult = v.InferOutput<typeof FareResultSchema>
 export type TripResult = v.InferOutput<typeof TripResultSchema>
 
-/* Aliases matching the web app's long-standing names for these shapes. */
+/** Aliases for the web app's names. */
 export type FareResultStation = FareStation
 export type FareResultLineRef = FareLineRef
 export type FareResultRideLeg = FareRideLeg

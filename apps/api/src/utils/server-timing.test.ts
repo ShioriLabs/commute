@@ -20,11 +20,7 @@ describe('ServerTiming', () => {
     expect(t.header()).toBe('kv;dur=1, db;dur=2, route;dur=3')
   })
 
-  /*
-   * Two decimals: findRoute runs in well under a millisecond, so integer
-   * rounding would report the fastest phase as 0 and make the split unreadable
-   * — which is the one thing this header exists to show.
-   */
+  // Rounding would show the fastest phase as 0.
   it('keeps sub-millisecond spans legible', () => {
     const t = new ServerTiming()
     t.record('route', 0.5119)
@@ -45,11 +41,7 @@ describe('ServerTiming', () => {
       expect(t.header()).toContain('db;dur=')
     })
 
-    /*
-     * A phase that throws still took time, and a request that 500s is exactly
-     * when the split matters. Recording before rethrowing keeps the header
-     * honest on the error path.
-     */
+    // A failing request needs the split too.
     it('records the span even when the body throws, then rethrows', async () => {
       const t = new ServerTiming()
       await expect(t.measure('db', async () => {
@@ -65,11 +57,7 @@ describe('ServerTiming', () => {
     })
   })
 
-  /*
-   * Names go into a response header, so a stray quote or semicolon would let a
-   * caller-derived name break the syntax. Nothing passes user input today; this
-   * pins that it stays safe if anything ever does.
-   */
+  // A stray quote or semicolon would break the header.
   it('strips characters that would break header syntax', () => {
     const t = new ServerTiming()
     t.record('we;ird "name"', 1)

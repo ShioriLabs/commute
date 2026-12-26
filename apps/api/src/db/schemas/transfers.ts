@@ -9,13 +9,9 @@ export interface TransferSchema {
   toStationData: ColumnType<ExternalTransferStationData | null, string | ExternalTransferStationData | null, string | ExternalTransferStationData | null> // for external data
   distance: number
   notes: string | null
-  // Set when the walk stays inside a single paid zone (no fare gate on either
-  // side, e.g. a busway underpass between two halte). D1 stores 0/1; consumers
-  // coerce to a boolean on read.
+  /** The walk stays in one paid zone. The repository maps 0/1 to a boolean. */
   noTap: ColumnType<number, number | undefined, number | undefined>
-  // Optional pins to `stationExits.id`: the exit this walk leaves fromStationId by
-  // and the one it enters toStationId by. Null for most rows; external transfers
-  // have no toStationId, so only fromExitId applies to them.
+  /** Optional pins to `stationExits.id`, for each end of the walk. */
   fromExitId: ColumnType<string | null, string | null | undefined, string | null | undefined>
   toExitId: ColumnType<string | null, string | null | undefined, string | null | undefined>
   createdAt: ColumnType<Date, string | undefined, never>

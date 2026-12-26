@@ -9,10 +9,7 @@ import { HubSchema } from '@commute/schemas'
 
 const app = new Hono<{ Bindings: Bindings }>()
 
-/*
- * `score` is our search ranking, not a fact about the hub: the searchables index
- * reads it off the repository, consumers never see it.
- */
+/** `score` is our search ranking; never send it. */
 type RepositoryHub = Awaited<ReturnType<HubRepository['getBySlug']>>
 function toPublicHub(hub: NonNullable<RepositoryHub>) {
   return {

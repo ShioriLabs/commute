@@ -21,7 +21,7 @@ function getNextSchedules(
   limit = 3
 ) {
   const now = new Date()
-  const cutoff = now.getTime() - 60000 /* keep just departed trains */
+  const cutoff = now.getTime() - 60000 /* keep trains that just left */
 
   const upcoming = schedules
     .map(schedule => ({
@@ -42,52 +42,34 @@ function getNextSchedules(
 
 interface Props {
   line: CompactLineTimetable
-  // When set, the card header links to the line's page (/lines/{operator}/{lineCode}).
+  /** Link the header to the line's page. */
   operator?: string
-  /*
-   * Map-only: isolate this line on the map instead of navigating, holding it at
-   * full strength while the rest of the network fades. Supplied by StationSheet;
-   * the standalone station page leaves it unset and the header stays a link to
-   * the line page.
-   *
-   * Isolating is not a lesser action than the link it replaces: it opens the
-   * line sheet too, so the rider gets the detail AND sees the shape on the map.
-   * Must be referentially stable, like onSelectDeparture beside it.
-   */
+  /** Map only: show this line alone and open its sheet. Must be stable. */
   onIsolateLine?: (key: string) => void
-  /*
-   * The same line on the next service day's board, for "mulai lagi" once a
-   * destination has finished. See useNextDayTimetable. Undefined while it loads
-   * or where the line does not run tomorrow; the row then says when it ended.
-   */
+  /** Tomorrow's board, for "mulai lagi". Undefined while loading or when it doesn't run. */
   nextDayLine?: CompactLineTimetable
-  // Home glance: one row per platform direction, soonest train only.
+  /** For home: one row per direction, next train only. */
   compact?: boolean
-  // Picks station-dependent direction names (LINE_DIRECTION_SECTIONS).
+  /** Picks direction names that depend on the station. */
   stationCode?: string
 }
 
 export default function LineCard({ line, operator, onIsolateLine, nextDayLine, compact, stationCode }: Props) {
   const stack = usePaneStack()
-  // Shared 10s clock — one timer for the whole feed instead of one per card.
+  // One timer for every card.
   const nowMs = useClock()
   const lastUpdated = useMemo(() => new Date(nowMs), [nowMs])
 
-  /*
-   * The timetable carries a line key; its name and colour come from the
-   * dictionary. Falls back to the bare code and a neutral grey while
-   * /operators is still in flight, so the card renders rather than blanking.
-   */
+  // Fall back to the code in grey while /operators loads.
   const { line: lookupLine } = useLines()
   const resolved = lookupLine(line.line)
   const lineCode = codeOfLineKey(line.line)
   const lineName = resolved?.name ?? (lineCode || 'Lin lain')
   const lineColor = resolved?.colorCode ?? '#94a3b8'
 
-  /*
-   * Where this line's service day starts, from its overnight gap. Over the whole
-   * line on purpose: a peak-only short-turn has a midday gap longer than its
-   * night. Null for a line that never stops, which is never "over".
+  /**
+   * The start of the service day, over the whole line; a short-turn's midday gap is longer than its
+   * night. Null when it never stops.
    */
   const serviceStart = useMemo(
     () => serviceStartMinute(line.timetable.flatMap(group =>
@@ -109,22 +91,12 @@ export default function LineCard({ line, operator, onIsolateLine, nextDayLine, c
       .map((group) => {
         const destinations = group.destinations
           .map((destination) => {
-            /*
-             * Past the last departure, say so, rather than let getNextSchedules
-             * fall back to the first train of the day and present it as next.
-             * Per destination, so a short-turn that finished at 21.00 reads as
-             * done while the full run beside it is still going.
-             */
+            // Say it is over, or tomorrow's first train shows as next. Per destination.
             const last = serviceStart === null
               ? undefined
               : lastDepartures(destination.schedules, serviceStart, 1)[0]
             const over = last !== undefined && serviceStart !== null && isServiceOver(nowMinute, last[1], serviceStart)
-            /*
-             * When it starts again. Before the line's first train in the small
-             * hours that is today's board; any other time it is tomorrow's,
-             * matched by group and destination so a short-turn restarts with
-             * its own first train rather than the full run's.
-             */
+            // Before the first train, today's board; otherwise tomorrow's. Match the destination too.
             let restart: CompactSchedule | undefined
             if (over) {
               if (restartsToday(nowMinute, serviceStart)) {
@@ -167,7 +139,7 @@ export default function LineCard({ line, operator, onIsolateLine, nextDayLine, c
     [compact, upcomingGroups, lastUpdated]
   )
 
-  // The full board under the same curated names; destinations no name covers keep their group.
+  /** The full board, under the same names. */
   const boardGroups = useMemo(
     () => compact
       ? []
@@ -185,29 +157,9 @@ export default function LineCard({ line, operator, onIsolateLine, nextDayLine, c
   const title = <h1 id={`line-name-${lineName}`} className="font-bold text-base">{lineName}</h1>
   const chevron = <CaretRightIcon weight="bold" className="w-4 h-4 text-slate-600" />
 
-  /*
-   * Three headers, in order of what the tap can usefully do.
-   *
-   * On the map the header ISOLATES rather than navigates: the rider is already
-   * looking at the network, so drawing the line in place beats sending them to a
-   * page about it — and beginIsolate opens the line sheet too, so no detail is
-   * lost. Off the map there is nothing to isolate, so it stays a link.
-   *
-   * TJ has no line-detail (topology) page yet, and a card off a stale cache can
-   * arrive with no line key at all; neither has anywhere to go, so both render
-   * as plain text.
-   */
+  // On the map, show the line; elsewhere, link to it. Plain text when there is no page.
   const actionable = operator && operator !== 'TJ' && lineCode
-  /*
-   * On a desktop map the header pushes the line onto the deck, so the line sits
-   * beside the station it was opened from instead of replacing it. The push and
-   * the isolate are one gesture: PaneLink owns the card, onIsolateLine draws the
-   * line on the map underneath it.
-   *
-   * Where there is no deck (a phone, or the standalone station page) PaneLink
-   * falls through to a normal navigation, so the isolate-only button stays the
-   * behaviour there.
-   */
+  // Push the line's card and show it on the map in one tap. Without a deck, only show it.
   const heading = !actionable
     ? title
     : onIsolateLine
@@ -217,9 +169,7 @@ export default function LineCard({ line, operator, onIsolateLine, nextDayLine, c
               pane={{ kind: 'line', operator, code: lineCode }}
               className="flex items-center justify-between gap-2"
               aria-label={`Lihat rute ${lineName}`}
-              // onPushed, not onClick: the isolate belongs to the card, so it
-              // must not fire on a ⌘-click opening a new tab or on a refused
-              // push that falls through to a normal navigation.
+              // onPushed, not onClick: never on a ⌘-click or a refused push.
               onPushed={() => onIsolateLine(`${operator}:${lineCode}`)}
             >
               {title}
@@ -300,10 +250,7 @@ export default function LineCard({ line, operator, onIsolateLine, nextDayLine, c
           </li>
         ))}
         {!compactList && boardGroups.map((group) => {
-          // Synthetic/shimmed single-destination groups label themselves by
-          // their terminus; a "menuju X" header over an "X" row is noise.
-          // A platform badge still has to surface though, so keep the header
-          // (minus the redundant label) whenever there is one to show.
+          // Hide a label that repeats its only row, but keep the platform.
           const labelIsRedundant = (
             group.destinations.length === 1
             && group.label.length === 1
@@ -341,8 +288,7 @@ const formatMinute = (minute: number) => parseMinute(minute).toLocaleTimeString(
 const destinationKey = (destination: { boundFor: string, via: string | null }) =>
   `${destination.boundFor}${destination.via ? `:${destination.via}` : ''}`
 
-// "mulai lagi" is what a rider can act on; the last time is only the fallback
-// for when tomorrow's board has not said.
+/** When it starts again, else when it ended. */
 function endedNote(restart: CompactSchedule | undefined, last: CompactSchedule) {
   return restart ? `mulai lagi ${formatMinute(restart[1])}` : `terakhir ${formatMinute(last[1])}`
 }
@@ -377,7 +323,7 @@ function PlatformPill({ platformCode, lineColor }: { platformCode: string, lineC
   )
 }
 
-// Large rows read "Direction (Terminus)" like Transit's single-terminus rows.
+/** "Direction (Terminus)", as in Transit. */
 function CompactDepartureRow({ departure, direction, large, lineColor, now }: {
   departure: CompactDeparture
   direction?: string
@@ -389,7 +335,7 @@ function CompactDepartureRow({ departure, direction, large, lineColor, now }: {
   const relativeLabel = getRelativeDepartureLabel(now, time)
   const label = relativeLabel ?? time.toLocaleTimeString('id-ID', { timeStyle: 'short' })
   const imminent = isImminentDeparture(now, time)
-  // Skip whatever the direction name already says.
+  /** Leave out what the direction already says. */
   const said = (stop: string) => direction?.includes(stop) ?? false
   const name = large && direction ? direction : departure.boundFor
   const via = departure.via && !said(departure.via) ? `via ${shortStationName(departure.via)}` : ''
@@ -398,12 +344,12 @@ function CompactDepartureRow({ departure, direction, large, lineColor, now }: {
     : `(${[shortStationName(departure.boundFor), via].filter(Boolean).join(' ')})`
   const spoken = `Arah ${departure.boundFor}${departure.via ? ` via ${departure.via}` : ''}, tiba pukul ${time.toLocaleTimeString('id-ID', { timeStyle: 'short' })}`
 
-  // Readers get one sentence per row; everything visible is aria-hidden.
+  // One sentence for screen readers; the rest is aria-hidden.
   return (
     <li className="flex items-center justify-between gap-3">
       <span className="sr-only">{spoken}</span>
       <span className={`flex items-start gap-1.5 min-w-0 ${large ? 'text-base' : 'text-sm'}`}>
-        {/* h-lh keeps the arrow on the first line when the name wraps */}
+        {/* h-lh keeps the arrow on the first line */}
         <span className="h-lh flex items-center shrink-0">
           <ArrowCircleRightIcon weight="fill" aria-hidden className={large ? 'w-5 h-5' : 'w-4 h-4'} style={{ color: lineStroke(lineColor) }} />
         </span>

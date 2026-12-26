@@ -7,7 +7,7 @@ const ORIGIN = 'https://shirase.example'
 const TILESET = 'jabodetabek-20261114'
 const styleFor = (theme: Theme) => buildStyle({ origin: ORIGIN, tileset: TILESET, theme })
 
-/** Every font name a style's text-font values can ask for, expressions included. */
+/** Every font a text-font value can ask for. */
 function fontsIn(value: unknown, out = new Set<string>()): Set<string> {
   if (typeof value === 'string' && /^(PT|Noto) Sans/.test(value)) out.add(value)
   else if (Array.isArray(value)) value.forEach(v => fontsIn(v, out))
@@ -16,7 +16,7 @@ function fontsIn(value: unknown, out = new Set<string>()): Set<string> {
 
 describe('buildStyle', () => {
   it.each(Object.keys(THEMES) as Theme[])('produces a valid MapLibre style for %s', (theme) => {
-    // The style spec's own validator: what GL JS and Native both build on.
+    // The validator GL JS and Native build on.
     expect(validateStyleMin(styleFor(theme))).toEqual([])
   })
 

@@ -7,18 +7,9 @@ import { DEFAULT_GATE, wibHour } from './observedHeadways/health'
 import { lineGeometry } from './observedHeadways/runtimes'
 import type { Dir } from './observedHeadways/snapshots'
 
-/*
- * Measurement pass for TJ run times and service windows (docs/tj-observed-timings.md,
- * "Measurement pass"). Builds nothing: it reports how much of ward's sample turns
- * into trips and hop times. fit:tj-runtimes is the step that produces data.
- *
- *   pnpm --filter api analyze:tj-trips --dir <archive dir> [--cache <dir>] [--days N]
- *     [--lines 1,13E,9C] [--min-hop-n 30]
- *
- * Trips, hops and window edges come from observedHeadways/dayTrips.ts, cached per
- * day (shared with fit:tj-runtimes). Both terminus hops are structurally
- * unusable (see there), so viability is judged on the interior hops only.
- */
+// Report how much of ward's sample turns into trips and hop times. Run `pnpm --filter api
+// analyze:tj-trips --dir <archive dir> [--cache <dir>] [--days N] [--lines 1,13E,9C] [--min-hop-n
+// 30]`. See docs/tj-observed-timings.md.
 
 const { values: args } = parseArgs({
   options: {
@@ -49,7 +40,7 @@ async function main() {
   const days = await loadDayTrips(args.dir, args.cache ?? path.join(args.dir, '.fit-cache'), order, DEFAULT_GATE, args.days ? Number(args.days) : undefined)
   if (days.length === 0) throw new Error(`no snapshot files in ${args.dir}`)
 
-  /** `${dt}|${line}@${dir}|${hop}|${block}` and `${dt}|${line}@${dir}|${block}`, pooled over days. */
+  // `${dt}|${line}@${dir}|${hop}|${block}`, pooled over days.
   const hops = new Map<string, number[]>()
   const trips = new Map<string, number[]>()
   const counts = new Map<string, [number, number]>()
@@ -90,7 +81,7 @@ async function main() {
 
   const hopsOf = (dt: string, key: string, i: number, b: number) => hops.get(`${dt}|${key}|${i}|${b}`) ?? []
 
-  // ── focus lines in detail ──
+  // focus lines in detail
   for (const line of FOCUS) {
     for (const dir of ['F', 'R'] as Dir[]) {
       const key = `${line}@${dir}`
@@ -127,7 +118,7 @@ async function main() {
     }
   }
 
-  // ── every line: is per-hop viable? ──
+  // every line: is per-hop viable?
   console.log(`\n## All lines: share of interior hops (terminus hops excluded) with >= ${MIN_HOP_N} observations, per WD/WE block`)
   console.log('line@dir   stops  trips  full   ' + ['WD', 'WE'].flatMap(dt => BLOCKS.map((_, b) => `${dt} ${blockLabel(b)}`)).join(' '))
   const summary = { lineDirs: 0, viableWdMidday: 0, viableWdPeaks: 0 }
@@ -136,7 +127,7 @@ async function main() {
       const key = `${line}@${dir}`
       const c = counts.get(key)
       const hopCount = ord[dir].size - 1
-      // Hops 1 .. hopCount-2: hop 0 carries the layover and the last hop is never seen.
+      // Skip the end hops: one has the layover, the other is never seen.
       const interior = hopCount - 2
       if (interior < 1) continue
       summary.lineDirs++

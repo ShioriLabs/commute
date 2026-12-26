@@ -9,12 +9,12 @@ User=ward
 Group=ward
 WorkingDirectory=/opt/ward
 EnvironmentFile=/etc/ward.env
-# Hour and day boundaries are WIB regardless of the host's zone.
+# Always WIB.
 Environment=TZ=Asia/Jakarta
 ExecStart=/usr/bin/node src/collect.ts
 Restart=always
 RestartSec=5
-# Measured ~70MB resident; the cap catches a leak long before the box swaps.
+# Uses about 70MB; the limit catches leaks.
 MemoryMax=300M
 NoNewPrivileges=true
 ProtectSystem=strict

@@ -3,29 +3,10 @@ import { createMiddleware } from 'hono/factory'
 import type { Bindings } from 'app'
 import { EXEMPT_ORIGINS } from './rate-limit'
 
-/*
- * One structured log line per request: path, status, timing, and who sent it.
- *
- * Written to answer "which route is hottest, which clients are hitting it,
- * what does it cost" after a KV read spike turned out to be crawler traffic
- * with no cache in front of it (see _middleware.ts on the web app for the
- * fix). Cloudflare's automatic per-invocation Workers Log captures request
- * metadata too, but its exact field set isn't documented precisely enough to
- * rely on for grouping by User-Agent - a structured console.log of exactly the
- * fields worth slicing by is what the dashboard's Query Builder can reliably
- * filter and group on, at unlimited cardinality.
- *
- * Mounted first in app.ts, ahead of CORS/rateLimit/cacheControl, so the timing
- * covers the whole request including a 429 from the limiter. This is a
- * worker-side request log, not the client-facing Server-Timing header
- * (utils/server-timing.ts) - that one reports intra-request phase timings to
- * the caller; this one is for us, after the fact, in the dashboard.
- */
+// Log one structured line per request, for the dashboard's Query Builder. Mount first, so timing
+// covers everything.
 
-// Same substrings as CRAWLER_UA in apps/web/functions/_middleware.ts, kept
-// separate rather than shared: that file is a Pages Function (different
-// runtime/package), and this classifier only needs to bucket, not exactly
-// match the crawler-serving decision made there.
+/** Keep in step with CRAWLER_UA in apps/web/functions/_middleware.ts. */
 const UA_CLASSES: [label: string, needle: string][] = [
   ['googlebot', 'googlebot'],
   ['bingbot', 'bingbot'],
@@ -52,18 +33,11 @@ function classifyUa(ua: string | undefined): string {
   for (const [label, needle] of UA_CLASSES) {
     if (lower.includes(needle)) return label
   }
-  // A browser UA always carries "Mozilla/" for historical reasons; anything
-  // else claiming to be neither a known bot nor a browser is worth its own
-  // bucket rather than folding into "browser".
+  // Browsers always send "Mozilla/"; anything else is its own bucket.
   return lower.includes('mozilla/') ? 'browser' : 'other'
 }
 
-/*
- * Buckets a Referer against EXEMPT_ORIGINS (middleware/rate-limit.ts) so
- * "which surface sent this" reads as a name instead of a raw URL: our own
- * front end, the FDTJ embed, or CDP, vs. everything else (crawlers and direct
- * API/curl callers rarely send a Referer at all).
- */
+/** Name the surface a Referer belongs to, from EXEMPT_ORIGINS. */
 function classifyReferer(referer: string | undefined): string {
   if (!referer) return 'none'
 
@@ -87,11 +61,7 @@ export function requestLog() {
 
     await next()
 
-    /*
-     * Never let a logging bug take down a request: this runs after the
-     * response is already decided, so a throw here must be swallowed rather
-     * than surfaced as a 500 for what was otherwise a successful request.
-     */
+    // Never let a logging bug fail the request.
     try {
       const cf = c.req.raw.cf as IncomingRequestCfProperties | undefined
       console.log(JSON.stringify({
@@ -107,7 +77,7 @@ export function requestLog() {
         ms: Math.round((performance.now() - start) * 100) / 100
       }))
     } catch {
-      // Logging must never affect the response.
+      // Never let logging affect the response.
     }
   })
 }

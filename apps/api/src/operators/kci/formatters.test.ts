@@ -24,8 +24,7 @@ describe('tryGetFormattedName', () => {
   })
 
   it('does not leak literal "undefined" for empty/whitespace input', () => {
-    // Empty tokens (from empty input or double spaces) must be dropped, not
-    // rendered as the literal word "undefined".
+    // Drop empty tokens, or they render as "undefined".
     expect(tryGetFormattedName('XXX', '')).toBe('')
     expect(tryGetFormattedName('XXX', 'TANAH  ABANG')).toBe('Tanah Abang')
   })
@@ -68,11 +67,7 @@ describe('getLineInfoByLineCode', () => {
 })
 
 describe('toFeedStationCode', () => {
-  /*
-   * KCI renamed two stations upstream in September 2026. We keep our own codes —
-   * they are referenced by edges, topology and the network dump — and translate
-   * only on the way out to the feed.
-   */
+  // KCI renamed two stations. Keep our codes and translate for the feed.
   it('maps the stations KCI renamed to the code the feed now serves', () => {
     expect(toFeedStationCode('TTI')).toBe('THI')
     expect(toFeedStationCode('GGL')).toBe('GRG')
@@ -85,8 +80,7 @@ describe('toFeedStationCode', () => {
   })
 
   it('never maps a feed code back to ours, so a rename cannot reach the database', () => {
-    // syncTimetable writes ids from OUR code and fetches with the feed's. If this
-    // were symmetric, a station would start writing rows under the feed's id.
+    // One way only, or rows land under the feed's id.
     expect(toFeedStationCode('THI')).toBe('THI')
     expect(toFeedStationCode('GRG')).toBe('GRG')
   })
