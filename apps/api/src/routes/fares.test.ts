@@ -70,6 +70,22 @@ describe('fareCacheKey', () => {
     expect(sunday).toContain(':SUN:')
   })
 
+  // Both are Saturdays in the same slot; only the price differs.
+  it('separates the fares before and after a tariff change', () => {
+    const on = (iso: string) =>
+      fareCacheKey('TJ-A', 'TJ-B', { paymentMethod: 'STORED_VALUE', departureAt: new Date(iso) }, 'v3')
+    expect(on('2026-12-26T12:00:00+07:00')).toBe('fares:TJ-A:TJ-B:STORED_VALUE:SAT:1200:v3')
+    expect(on('2027-01-02T12:00:00+07:00')).toBe('fares:TJ-A:TJ-B:STORED_VALUE:SAT:1200:v3:2027-01-02')
+  })
+
+  // Both are Sunday service in the same slot.
+  it('keeps promo days apart from ordinary ones', () => {
+    const on = (iso: string) =>
+      fareCacheKey('TJ-A', 'TJ-B', { paymentMethod: 'STORED_VALUE', departureAt: new Date(iso) }, 'v3')
+    expect(on('2026-12-27T12:00:00+07:00')).toBe('fares:TJ-A:TJ-B:STORED_VALUE:SUN:1200:v3')
+    expect(on('2027-01-01T12:00:00+07:00')).toBe('fares:TJ-A:TJ-B:STORED_VALUE:SUN:1200:v3:promo-2027-01-01')
+  })
+
   it('keys a national holiday as a Sunday', () => {
     // A Monday, but Hari Kemerdekaan runs Sunday service.
     const holiday = fareCacheKey(

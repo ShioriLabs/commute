@@ -1,16 +1,18 @@
-import { CUTI_BERSAMA, CUTI_BERSAMA_WEEKEND_OPERATORS, DEPARTURE_SLOT_MINUTES, FareContext, HOLIDAYS, Operator, OPERATORS, SURCHARGED_CORRIDORS, SurchargedCorridor } from '@commute/constants'
+import { CUTI_BERSAMA, CUTI_BERSAMA_WEEKEND_OPERATORS, DEPARTURE_SLOT_MINUTES, FARE_PROMOS, FareContext, FarePromo, HOLIDAYS, Operator, OPERATORS, SURCHARGED_CORRIDORS, SurchargedCorridor } from '@commute/constants'
 import { getAirportFare } from 'operators/kci/airportFares'
 import { APT_CGK_LINE } from 'operators/kci/lines'
 import { getLRTJBDBFare } from 'operators/lrtjbdb/fares'
 import { getMRTJFare } from 'operators/mrtj/fares'
-import { TJ_FLAT_FARE } from 'operators/tj/fares'
+import { tjTariffOn, type TJTariff } from 'operators/tj/fares'
 import type { RouteLeg } from '@commute/tsundere'
 
 /** Tariffs per operator, in rupiah and metres. Checked 2026-07-06; LRT Jabodebek 2026-10-09. */
 export const KCI_BASE_FARE = 3000
 export const LRTJBDB_FARE_CAP_PEAK = 20000
 export const LRTJBDB_FARE_CAP_OFFPEAK = 10000
-/** Cap on the integrated part of a JakLingko journey. Applied in summarizeFares. */
+/** JakLingko integrated fare: a base plus a rate per km, capped (Kepgub 733/2022). Applied in summarizeFares. */
+export const JAKLINGKO_BASE_FARE = 2500
+export const JAKLINGKO_FARE_PER_KM = 250
 export const JAKLINGKO_JOURNEY_CAP = 10000
 
 export interface FareSegmentInput {
@@ -37,6 +39,27 @@ export function fareTimeBucket(date: Date): FareTimeBucket {
   const hour = wib(date).getUTCHours()
   const isPeak = (hour >= 6 && hour < 9) || (hour >= 16 && hour < 20)
   return isPeak ? 'peak' : 'offpeak'
+}
+
+const wibDate = (date: Date) => wib(date).toISOString().slice(0, 10)
+
+/** The TransJakarta tariff at a moment. */
+export function tjTariffAt(date: Date): TJTariff {
+  return tjTariffOn(wibDate(date))
+}
+
+/** The promo a rider gets on this operator, if any. */
+export function farePromoFor(operator: string, context: FareContext): FarePromo | undefined {
+  const date = wibDate(context.departureAt)
+  return FARE_PROMOS.find(promo => promo.dates.includes(date)
+    && promo.operators.has(operator as Operator)
+    && (promo.qrisTap || context.paymentMethod !== 'QRIS_TAP'))
+}
+
+/** What prices depend on beyond the day type, for cache keys. Null on the oldest tariff. */
+export function fareRulesKey(date: Date): string | null {
+  const day = wibDate(date)
+  return FARE_PROMOS.some(promo => promo.dates.includes(day)) ? `promo-${day}` : tjTariffOn(day).from
 }
 
 /** Departure time floored to a 20-minute slot, e.g. `0840`, for cache keys. Fares use `fareTimeBucket`. */
@@ -90,6 +113,11 @@ export function atSecondsOfDay(on: Date, secondsS: number): Date {
 }
 
 export function calculateSegmentFare(segment: FareSegmentInput, context: FareContext): number | null {
+  const fare = normalSegmentFare(segment, context)
+  return fare === null ? null : farePromoFor(segment.operator, context)?.fare ?? fare
+}
+
+function normalSegmentFare(segment: FareSegmentInput, context: FareContext): number | null {
   const { operator, distanceM } = segment
   switch (operator) {
     case OPERATORS.KCI.code:
@@ -109,7 +137,7 @@ export function calculateSegmentFare(segment: FareSegmentInput, context: FareCon
     case OPERATORS.MRTJ.code:
       return getMRTJFare(segment.fromStationCode, segment.toStationCode)
     case OPERATORS.TJ.code:
-      return TJ_FLAT_FARE
+      return tjTariffAt(context.departureAt).fare
     // Free, so 0. The null default would leave the whole journey unpriced.
     case OPERATORS.APCGK.code:
       return 0
