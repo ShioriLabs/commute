@@ -70,6 +70,8 @@ export interface RouteGraph {
    * `findRoute`: `/fares`, share links and the FDTJ embed depend on its output.
    */
   serviceBreaks: Set<string>
+  /** Stops with a service break, to skip building the key everywhere else. */
+  breakStops: Set<string>
 }
 
 export interface RideLeg {
@@ -155,7 +157,7 @@ export function buildGraph(
   const breakSet = new Set(serviceBreaks.map(
     b => serviceBreakKey(b.lineCode, b.fromStationId, b.viaStationId, b.toStationId)
   ))
-  return { adjacency, serviceBreaks: breakSet }
+  return { adjacency, serviceBreaks: breakSet, breakStops: new Set(serviceBreaks.map(b => b.viaStationId)) }
 }
 
 /** Lines to leave out of the search entirely. */
