@@ -56,14 +56,17 @@ export class Bag<T> {
     return this.#labels
   }
 
-  /** Offer a label. True if kept, which means the stop is worth expanding again. */
+  /**
+   * Offer a label. True if kept, which means the stop is worth expanding again. Never create a named
+   * function in here: Wrangler's `keep_names` makes each one slow, and this is the hottest path.
+   */
   insert(label: Label<T>): boolean {
     /**
      * Compare only labels on the same line. Across lines, TJ 6 deleted the 6V label and with it the
      * one-seat ride to Pasar Santa.
      */
-    const comparable = (existing: Label<T>) =>
-      this.#comparesAcrossLines || existing.incomingLine === label.incomingLine
+    const acrossLines = this.#comparesAcrossLines
+    const line = label.incomingLine
 
     const instrument = this.#instrument
     if (instrument) {
@@ -72,7 +75,7 @@ export class Bag<T> {
     }
 
     for (const existing of this.#labels) {
-      if (!comparable(existing)) continue
+      if (!acrossLines && existing.incomingLine !== line) continue
       if (dominates(existing.criteria, label.criteria)) {
         if (instrument) instrument.rejectedByDominance++
         return false
@@ -89,7 +92,8 @@ export class Bag<T> {
     let kept = 0
     for (let i = 0; i < this.#labels.length; i++) {
       const existing = this.#labels[i]!
-      if (!comparable(existing) || !dominates(label.criteria, existing.criteria)) this.#labels[kept++] = existing
+      const comparable = acrossLines || existing.incomingLine === line
+      if (!comparable || !dominates(label.criteria, existing.criteria)) this.#labels[kept++] = existing
     }
     if (instrument) {
       instrument.dominatedOut += this.#labels.length - kept
@@ -150,6 +154,9 @@ export class Bag<T> {
 
   /** True when anything here dominates `criteria`. For target pruning. */
   isDominated(criteria: Criteria): boolean {
-    return this.#labels.some(existing => dominates(existing.criteria, criteria))
+    for (const existing of this.#labels) {
+      if (dominates(existing.criteria, criteria)) return true
+    }
+    return false
   }
 }

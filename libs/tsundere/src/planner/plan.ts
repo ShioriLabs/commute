@@ -157,7 +157,7 @@ export function plan(
   const originIds = [...(options.originIds ?? [fromStationId])]
   const targetIds = options.targetIds ?? new Set([toStationId])
 
-  const { adjacency, serviceBreaks } = graph
+  const { adjacency, serviceBreaks, breakStops } = graph
   const origins = originIds.filter(id => adjacency.has(id))
   if (origins.length === 0 || ![...targetIds].some(id => adjacency.has(id))) return []
 
@@ -219,14 +219,14 @@ export function plan(
     return w
   }
 
-  const bagFor = new Map<string, Bag<PlanTrace | null>>()
-  const bagKey = (stop: string, round: number) => `${round}:${stop}`
+  // One map per round. A joined string key is slow to build and hash.
+  const bagsByRound: Map<string, Bag<PlanTrace | null>>[] = []
   const getBag = (stop: string, round: number): Bag<PlanTrace | null> => {
-    const key = bagKey(stop, round)
-    let bag = bagFor.get(key)
+    const bags = bagsByRound[round] ??= new Map()
+    let bag = bags.get(stop)
     if (!bag) {
       bag = new Bag<PlanTrace | null>({ maxSize: maxBagSize, weights, instrument })
-      bagFor.set(key, bag)
+      bags.set(stop, bag)
     }
     return bag
   }
@@ -260,17 +260,19 @@ export function plan(
     while (head < pending.length) {
       const stop = pending[head++]!
       queued.delete(stop)
+      const edges = adjacency.get(stop) ?? []
+      const hasBreak = breakStops.has(stop)
 
       for (const label of [...getBag(stop, round).labels()]) {
         if (instrument) instrument.labelsExpanded++
-        for (const edge of adjacency.get(stop) ?? []) {
+        for (const edge of edges) {
           if (instrument) instrument.adjacencyLookups++
           const isWalk = edge.lineCode === null
           // A service break is a change of train on the same line, so it costs a boarding (see
           // ServiceBreak). The previous stop is on the trace's last hop.
           const sameLine = !isWalk && edge.lineCode === label.incomingLine
           const brokenTurn = sameLine
-            && serviceBreaks.size > 0
+            && hasBreak
             && label.trace !== null
             && serviceBreaks.has(serviceBreakKey(edge.lineCode!, label.trace.hop.from, stop, edge.to))
           const boarding = !isWalk && (!sameLine || brokenTurn)
