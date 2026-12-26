@@ -83,6 +83,16 @@ export const SCENARIOS: Scenario[] = [
   { name: 'search-route', viewports: ['phone'], path: '/search', open: pickRoute },
   { name: 'settings', viewports: BOTH, path: '/settings' },
   ...settingsPages.map(sub => ({ name: `settings/${sub}`, viewports: BOTH, path: `/settings/${sub}` })),
+  {
+    name: 'console',
+    viewports: ['desktop'],
+    path: '/',
+    open: async (page) => {
+      await page.keyboard.press('Control+k')
+      await page.getByRole('combobox', { name: 'Cari stasiun, halte, atau lin' }).fill('manggarai')
+    },
+    scope: '[role=dialog]'
+  },
   { name: 'fare', viewports: BOTH, path: '/fare?from=KCI-MRI&to=KCI-BOO' },
   { name: 'station', viewports: BOTH, path: '/stations/KCI/MRI' },
   { name: 'timetable', viewports: BOTH, path: '/stations/KCI/MRI/timetable' },

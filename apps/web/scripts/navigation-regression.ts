@@ -183,6 +183,61 @@ async function desktopPane(page: Page, check: Check) {
   check('pane: back from Temukan', path(page) === '/', path(page))
 }
 
+const consoleInput = (page: Page) => page.getByRole('combobox', { name: 'Cari stasiun, halte, atau lin' })
+
+async function openConsole(page: Page) {
+  await page.keyboard.press('Control+k')
+  await consoleInput(page).waitFor()
+}
+
+/** Ctrl+K: over any page, back where it was, and the map opens places in place. */
+async function desktopConsole(page: Page, check: Check) {
+  await openHome(page)
+  const scrollY = () => page.evaluate(() => window.scrollY)
+  const before = await scrollY()
+  const closed = async () => {
+    await settle(page)
+    return await consoleInput(page).count() === 0
+  }
+  await openConsole(page)
+  await page.keyboard.press('Control+k')
+  check('console: Ctrl+K closes it', await closed())
+  await openConsole(page)
+  await page.keyboard.type('blok')
+  await page.keyboard.press('Control+k')
+  await page.keyboard.press('Control+k')
+  await page.waitForTimeout(100)
+  check('console: reopened while closing, it starts empty', await consoleInput(page).inputValue() === '' && await consoleInput(page).evaluate(el => el === document.activeElement))
+  await page.mouse.click(640, 700)
+  check('console: a click outside closes it', await closed())
+  check('console: leaves the feed alone', path(page) === '/' && await scrollY() === before && await page.locator('main[data-nav-probe]').count() === 1)
+
+  await card(page, 'Mau ke mana?').click()
+  await until(page, '/search')
+  await openConsole(page)
+  await page.keyboard.press('Escape')
+  check('console: Escape leaves the pane open', await closed() && path(page) === '/search', path(page))
+
+  await openConsole(page)
+  // No pause, so Enter beats the deferred rows.
+  await page.keyboard.type('lin bogor')
+  await page.keyboard.press('Enter')
+  await until(page, '/lines/KCI/B')
+  check('console: opens a line', path(page) === '/lines/KCI/B', path(page))
+
+  await page.goto(`${BASE}/map`)
+  await page.waitForTimeout(4000)
+  for (const [name, cardName] of [['Blok M BCA', 'Detail stasiun'], ['Lin Bogor', 'Detail lin']]) {
+    await openConsole(page)
+    await page.keyboard.type(name)
+    await page.waitForTimeout(300)
+    await page.keyboard.press('Enter')
+    const opened = page.getByRole('dialog', { name: cardName })
+    await opened.waitFor({ timeout: 5000 }).catch(() => {})
+    check(`console on the map: opens ${name} there`, path(page) === '/map' && await opened.isVisible(), path(page))
+  }
+}
+
 /** With nothing behind it, the way out goes up. */
 const DIRECT = [
   { from: '/search', button: /^Tutup halaman/, to: '/' },
@@ -211,6 +266,7 @@ async function main() {
     scenario(browser, 'phone settings', PHONE, phoneSettings),
     scenario(browser, 'phone station', PHONE, phoneStation),
     scenario(browser, 'desktop pane', DESKTOP, desktopPane),
+    scenario(browser, 'desktop console', DESKTOP, desktopConsole),
     scenario(browser, 'phone direct', PHONE, direct),
     scenario(browser, 'desktop direct', DESKTOP, direct)
   ])

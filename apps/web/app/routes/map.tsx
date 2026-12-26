@@ -21,6 +21,7 @@ import { haptic } from 'utils/haptics'
 import { staggerDelay, type StaggerOptions } from 'utils/stagger'
 import { IS_LITE } from '~/lib/build-mode'
 import { HOME_EXIT } from '~/lib/exit-links'
+import { OPEN_PLACE_EVENT, type Place } from '~/lib/open-place'
 import {
   createRenderer,
   DESKTOP_TILE_BUDGET_CEILING_BYTES,
@@ -1995,6 +1996,42 @@ export default function MapPage() {
     beginSpotlight(marker, SPOTLIGHT_NEUTRAL_COLOR)
     flyToPoint(marker, { floatingHeader: true, focusScale: SEARCH_FOCUS_SCALE })
   }
+
+  /** From the console. False when the map can't show it. */
+  const openPlace = (place: Place): boolean => {
+    if (place.kind === 'line') {
+      if (!beginIsolate(place.key)) return false
+      const [minX, minY, maxX, maxY] = findLine(linesManifest, place.key)!.bbox
+      pendingFitRef.current = { bbox: { minX, minY, maxX, maxY }, hasPolyline: true }
+      return true
+    }
+    if (place.kind === 'station') {
+      openStationFromSearch(place.id)
+      return true
+    }
+    openDetailSurface({ kind: 'hub', hubSlug: place.slug })
+    haptic()
+    // A hub without its own point uses a member's.
+    const members = new Set(hubs?.data?.find(hub => hub.slug === place.slug)?.members.map(member => member.id))
+    const points = hitPointsRef.current
+    const marker = points.find(p => hubSlugById.get(p.id) === place.slug) ?? points.find(p => members.has(pointStationId(p)))
+    if (marker) {
+      beginSpotlight(marker, hubColorById.get(marker.id) ?? SPOTLIGHT_NEUTRAL_COLOR)
+      flyToPoint(marker, { floatingHeader: true, focusScale: SEARCH_FOCUS_SCALE })
+    }
+    return true
+  }
+  const openPlaceRef = useRef(openPlace)
+  useEffect(() => {
+    openPlaceRef.current = openPlace
+  })
+  useEffect(() => {
+    const onPlace = (event: Event) => {
+      if (openPlaceRef.current((event as CustomEvent<Place>).detail)) event.preventDefault()
+    }
+    window.addEventListener(OPEN_PLACE_EVENT, onPlace)
+    return () => window.removeEventListener(OPEN_PLACE_EVENT, onPlace)
+  }, [])
 
   const doubleTapZoom = (clientX: number, clientY: number) => {
     const t = targetRef.current

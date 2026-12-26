@@ -29,6 +29,7 @@ import SettingsList from '~/components/settings-sheet/settings-list'
 import { SettingsListContext } from '~/components/settings-sheet/settings-item'
 import { DesktopPaneProvider, DesktopPaneView, paneStateOf, prefetchPanePages, usePane } from '~/components/desktop-pane'
 import { prefetchSearchables } from '~/hooks/use-searchables'
+import SearchHotkeyHint from '~/components/search-hotkey-hint'
 import { TemukanPanel } from '~/components/search-sheet/search-content'
 import CommuteLogotype from 'public/img/logotype.svg'
 import { useIsDesktop } from '~/hooks/is-desktop'
@@ -231,6 +232,7 @@ function PaneSearchCard() {
       accent
       onIntent={warm}
       title="Mau ke mana?"
+      hint={<SearchHotkeyHint className="bg-black/20 text-white" />}
       subtitle={(
         <>
           Cari stasiun

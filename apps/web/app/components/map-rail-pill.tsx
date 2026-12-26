@@ -5,6 +5,8 @@ import { useReducedMotion } from '~/hooks/reduced-motion'
 import StationSearchList from './fare-sheet/station-search-list'
 import type { PickableStation } from './fare-sheet/pickable-station'
 import MapSearchSuggestions, { MapSearchResults } from './map-search-suggestions'
+import SearchHotkeyHint from './search-hotkey-hint'
+import { IS_LITE } from '~/lib/build-mode'
 import { recordRecent } from 'utils/recents'
 
 interface MapRailPillProps {
@@ -114,7 +116,7 @@ export default function MapRailPill({ onSearchStation, onSearchingChange, onOtw,
         className={clsx('shrink-0 overflow-hidden', !reduced && 'transition-[width] duration-200 ease-ios-spring', searchMounted ? SEARCH_SURFACE_CLASS : SURFACE_CLASS, barHidden && 'invisible')}
         style={{ width: searching ? '100%' : `calc(100% - ${otwIdleWidth + OTW_ROW_GAP_PX}px)` }}
       >
-        <div style={{ height: PILL_HEIGHT_PX }} className="flex items-center gap-3 px-4">
+        <div style={{ height: PILL_HEIGHT_PX }} className="relative flex items-center gap-3 px-4">
           <span className="w-8 h-8 -ml-1.5 shrink-0 grid place-items-center">
             <MagnifyingGlassIcon weight="bold" aria-hidden className="w-5 h-5 text-slate-500" />
           </span>
@@ -137,6 +139,8 @@ export default function MapRailPill({ onSearchStation, onSearchingChange, onOtw,
             aria-label="Cari stasiun di peta"
             className="flex-1 min-w-0 h-full bg-transparent font-bold text-base text-slate-800 placeholder:text-slate-800 focus:placeholder:text-slate-500 outline-none"
           />
+          {/* Over the input, so a click on it lands there. */}
+          {searching || IS_LITE ? null : <SearchHotkeyHint className="absolute right-4 top-1/2 -translate-y-1/2 bg-stone-100 text-slate-600" />}
         </div>
 
         {/* The clip has the height; the list slides inside. */}

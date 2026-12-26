@@ -14,6 +14,7 @@ const webDependencies = [
   { name: '@phosphor-icons/react', license: 'MIT', url: 'https://github.com/phosphor-icons/react' },
   { name: '@react-router/node', license: 'MIT', url: 'https://github.com/remix-run/react-router' },
   { name: '@react-router/serve', license: 'MIT', url: 'https://github.com/remix-run/react-router' },
+  { name: '@tanstack/react-hotkeys', license: 'MIT', url: 'https://github.com/TanStack/hotkeys' },
   { name: 'clsx', license: 'MIT', url: 'https://github.com/lukeed/clsx' },
   { name: 'idb-keyval', license: 'Apache-2.0', url: 'https://github.com/jakearchibald/idb-keyval' },
   { name: 'isbot', license: 'Unlicense', url: 'https://github.com/omrilotan/isbot' },
