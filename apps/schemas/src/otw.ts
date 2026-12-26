@@ -181,6 +181,7 @@ export const OtwJourneySchema = v.pipe(
     labels: journey.labels,
     arrivalAt: journey.arrivalAt,
     late: journey.late,
+    leaveBy: journey.leaveBy,
     estimate: v.pipe(
       v.optional(v.object({
         durationS: v.pipe(v.number(), v.description('Perkiraan lama perjalanan dalam detik, dari `at` sampai tiba')),

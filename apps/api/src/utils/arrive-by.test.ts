@@ -8,13 +8,16 @@ import { searchTrips } from 'routes/internal'
 import { arriveByContext, arriveByTrips, parseArriveBy } from 'utils/arrive-by'
 import { atSecondsOfDay, secondsSinceLocalMidnight, serviceDay } from 'utils/fare'
 import { assembleJourney, planJourney, stationNamer } from 'utils/fare-journey'
-import { clockOnce, hasTjRide, toRouteLegs } from 'utils/journey-times'
+import { budgetOnce, clockOnce, hasTjRide, toRouteLegs } from 'utils/journey-times'
+import { plannerHeadways } from 'utils/observedHeadways'
+import { budgetWaitS } from 'utils/observedRuntimes'
 import { toOtwResult } from 'utils/otw-steps'
+import { TOPOLOGY } from 'db/data/topology'
 import { places, router } from '../routes/trips.snapshot'
 
 const wibTime = (iso: string | undefined) => iso?.slice(11, 16)
 
-function ask(from: string, to: string, by: string, { modes, paymentMethod = 'STORED_VALUE', walking }: { modes?: 'rail', paymentMethod?: PaymentMethod, walking?: WalkingPreference } = {}) {
+function ask(from: string, to: string, by: string, { modes, paymentMethod = 'STORED_VALUE', walking, observed = true, mode = 'sort' }: { modes?: 'rail', paymentMethod?: PaymentMethod, walking?: WalkingPreference, observed?: boolean, mode?: 'off' | 'sort' } = {}) {
   const deadline = new Date(`${by}:00+07:00`)
   const context = arriveByContext(deadline, paymentMethod)
   const namer = stationNamer([])
@@ -24,13 +27,15 @@ function ask(from: string, to: string, by: string, { modes, paymentMethod = 'STO
     to: namer.ref(to),
     journeys: journeys.map(j => assembleJourney(planJourney(j.legs, j.criteria, j.labels, context), namer, context))
   }
-  const result = arriveByTrips(untimed, router, context, deadline, walking, { mode: 'sort', ...estimateInputs(context, true) })
+  const result = arriveByTrips(untimed, router, context, deadline, walking, { mode, ...estimateInputs(context, observed) })
   return { ...result, context, deadline }
 }
 
 const boardsAt = (journey: FareJourney) => journey.legs.find(leg => leg.type === 'RIDE' && leg.departureAt) as { departureAt: string } | undefined
 const rides = (journey: FareJourney) => journey.legs.flatMap(leg => (leg.type === 'RIDE' ? [leg] : []))
 const isTimed = (journey: FareJourney) => journey.arrivalAt !== undefined
+/** With a bus, and an answer. */
+const isBudgeted = (journey: FareJourney) => hasTjRide(journey) && (journey.leaveBy ?? boardsAt(journey)) !== undefined
 /** Walks after the last ride, which `arrivalAt` leaves out. */
 const tailMs = (journey: FareJourney) => {
   const { legs } = toRouteLegs(journey.legs)
@@ -125,26 +130,15 @@ describe('the contract, on the real network', () => {
     expect(late).toBeGreaterThan(0)
   }, 60_000)
 
-  it('puts the latest departure first, then late rows, then rows without times', () => {
+  it('puts trains first, latest departure leading, then buses, then late trains, then rows without times', () => {
     for (const [from, to] of [...PAIRS, ['KCI-MRI', 'TJ-H00069P'], ['KCI-BKS', 'MRTJ-BLA']] as [string, string][]) {
       const { journeys } = ask(from, to, '2026-12-28T08:30')
-      const group = (j: FareJourney) => (!isTimed(j) ? 2 : j.late ? 1 : 0)
+      const group = (j: FareJourney) => (isBudgeted(j) ? 1 : !isTimed(j) ? 3 : j.late ? 2 : 0)
       const groups = journeys.map(group)
       expect(groups).toEqual([...groups].sort())
       const departures = journeys.filter(j => group(j) === 0).map(j => Date.parse(boardsAt(j)!.departureAt))
       expect(departures).toEqual([...departures].sort((a, b) => b - a))
     }
-  })
-
-  it('keeps clock times off journeys with a bus, but estimates them', () => {
-    const { journeys } = ask('KCI-BOO', 'TJ-H00069P', '2026-12-28T08:30')
-    const buses = journeys.filter(hasTjRide)
-    expect(buses.length).toBeGreaterThan(0)
-    for (const bus of buses) {
-      expect(rides(bus).every(leg => leg.departureAt === undefined)).toBe(true)
-      expect(bus.arrivalAt).toBeUndefined()
-    }
-    expect(buses.some(bus => bus.estimate && bus.estimate.durationS > bus.estimate.fromS)).toBe(true)
   })
 
   it('answers a deadline after midnight with a train from the night before', () => {
@@ -243,5 +237,123 @@ describe('arriveByTrips on a small timetable', () => {
     expect(rows).toHaveLength(1)
     expect(rows[0]!.arrivalAt).toBeUndefined()
     expect(rows[0]!.late).toBeUndefined()
+  })
+})
+
+describe('arriveByTrips with TransJakarta', () => {
+  const BUS_PAIRS: [string, string][] = [
+    ['TJ-H00114P', 'TJ-H00210S'], // two or three buses
+    ['TJ-H00047P', 'LRTJBDB-RAS'], // a walk first
+    ['TJ-H00130P', 'TJ-H00140P'], // a walk after the last bus
+    ['TJ-H00003P', 'MRTJ-LBB'], // a train after the bus
+    ['TJ-H00089P', 'KCI-BOO'],
+    ['MRTJ-DKA', 'TJ-H00127P'], // a train first
+    ['KCI-BOO', 'TJ-H00069P'],
+    ['LRTJBDB-JTM', 'TJ-H00069P'],
+    ['KCI-CIT', 'TJ-H00139P'], // two trains, then a bus
+    ['KCI-SRP', 'TJ-H00097P'],
+    ['TJ-H00226P', 'LRTJBDB-CKK'], // a bus that beats the first train
+    ['KCI-KLD', 'LRTJ-VEL']
+  ]
+  const CLOCKS = ['00:30', '03:30', '05:20', '08:30', '13:10', '18:00', '23:40']
+
+  it('leaves as late as a slow bus allows, on every route', () => {
+    let byBus = 0
+    let byTrain = 0
+    for (const [from, to] of BUS_PAIRS) for (const day of DAYS) for (const clock of CLOCKS) {
+      const { journeys, context, deadline } = ask(from, to, `${day}T${clock}`)
+      const inputs = estimateInputs(context, true)
+      const base = atSecondsOfDay(context.departureAt, 0).getTime()
+      for (const journey of journeys.filter(isBudgeted)) {
+        const where = `${from} to ${to} by ${day} ${clock}`
+        const route = toRouteLegs(journey.legs)
+        const limitS = (deadline.getTime() - tailMs(journey) - base) / 1000
+        const arrivesS = (startS: number) => budgetOnce(route, router, context, startS, undefined, inputs)
+        // Buses and arrivals are never clock times.
+        expect(journey.arrivalAt, where).toBeUndefined()
+        expect(rides(journey).filter(leg => leg.operator === 'TJ').every(leg => leg.departureAt === undefined), where).toBe(true)
+        expect(journey.late, where).toBeUndefined()
+
+        if (journey.leaveBy) {
+          byBus++
+          const leaveS = (Date.parse(journey.leaveBy) - base) / 1000
+          expect(Math.abs(leaveS % 300), where).toBe(0)
+          expect(arrivesS(leaveS)!.arrivalS, where).toBeLessThanOrEqual(limitS)
+          for (let startS = leaveS + 300; startS <= limitS; startS += 300) {
+            expect(arrivesS(startS)?.arrivalS ?? Infinity, `${where}: leaving later also makes it`).toBeGreaterThan(limitS)
+          }
+          // The typical trip is shorter than the one allowed for.
+          if (journey.estimate) expect(leaveS + journey.estimate.durationS, where).toBeLessThanOrEqual(limitS)
+        } else {
+          byTrain++
+          const boardS = (Date.parse(boardsAt(journey)!.departureAt) - base) / 1000
+          let latestS = 0
+          for (let startS = boardS - 30 * 60; startS <= limitS; startS += 60) {
+            const timed = arrivesS(startS)
+            if (timed && timed.arrivalS <= limitS) latestS = Math.max(latestS, timed.departureS)
+          }
+          expect(latestS, where).toBe(boardS)
+          // No listed train arrives after the one that catches the bus.
+          const last = rides(journey).filter(leg => leg.arrivalAt).at(-1)!
+          expect(last.upcomingDepartures!.at(-1)!.arrivalAt <= last.arrivalAt!, where).toBe(true)
+          for (const other of journey.moreDepartures ?? []) expect(Date.parse(other.departureAt), where).toBeLessThan(base + boardS * 1000)
+        }
+      }
+    }
+    expect(byBus).toBeGreaterThan(150)
+    expect(byTrain).toBeGreaterThan(100)
+  }, 60_000)
+
+  it('waits by the night headway at night', () => {
+    // One bus, no walk: check the sum by hand.
+    const line9 = TOPOLOGY.find(line => line.operator === 'TJ' && line.lineCode === '9')!
+    const { journeys, context } = ask(`TJ-${line9.path[3]!.station}`, `TJ-${line9.path[12]!.station}`, '2026-12-29T03:30')
+    const nights = journeys.filter(j => j.leaveBy && rides(j).length === 1 && j.legs.length === 1)
+    const day = serviceDay(context.departureAt)
+    for (const journey of nights) {
+      const [leg] = rides(journey)
+      const leave = new Date(journey.leaveBy!)
+      const hour = Math.floor(secondsSinceLocalMidnight(leave) / 3600)
+      const code = leg!.line.slice(leg!.line.indexOf(':') + 1)
+      const headwayS = plannerHeadways(day, hour, true).get(`${code}@${leg!.from.id}`) ?? plannerHeadways(day, hour, true).get(code)!
+      const dayS = plannerHeadways(day, 6, true).get(code)!
+      expect(headwayS).toBeGreaterThan(dayS)
+      expect(leave.getTime() + budgetWaitS(code, headwayS) * 1000).toBeLessThan(Date.parse('2026-12-29T03:30:00+07:00'))
+    }
+    expect(nights.length).toBeGreaterThan(0)
+  })
+
+  it('lists only trains that still catch the bus', () => {
+    const journey = ask('MRTJ-DKA', 'TJ-H00127P', '2026-12-28T08:30').journeys.find(isBudgeted)!
+    const trains = rides(journey)[0]!.upcomingDepartures!
+    expect(trains.at(-1)!.departureAt).toBe(boardsAt(journey)!.departureAt)
+    expect(trains.map(train => train.departureAt).reverse()).toEqual([boardsAt(journey)!.departureAt, ...journey.moreDepartures!.map(d => d.departureAt)])
+  })
+
+  it('puts a bus that makes it above a train that does not', () => {
+    for (const [from, to] of [['TJ-H00226P', 'LRTJBDB-CKK'], ['KCI-KLD', 'LRTJ-VEL']] as const) {
+      const { journeys } = ask(from, to, '2026-12-28T05:20')
+      const late = journeys.findIndex(j => j.late)
+      expect(late).toBeGreaterThan(0)
+      expect(journeys.slice(0, late).some(isBudgeted)).toBe(true)
+      expect(journeys.slice(late).some(isBudgeted)).toBe(false)
+    }
+  })
+
+  it('gives no time without the observed headways or run times', () => {
+    for (const options of [{ observed: false }, { mode: 'off' as const }]) {
+      const { journeys } = ask('TJ-H00114P', 'TJ-H00210S', '2026-12-28T08:30', options)
+      expect(journeys.length).toBeGreaterThan(0)
+      expect(journeys.some(isBudgeted)).toBe(false)
+    }
+  })
+
+  it('sends the time to the steps', () => {
+    const { from, to, journeys, arriveBy } = ask('TJ-H00114P', 'TJ-H00210S', '2026-12-28T08:30')
+    const otw = toOtwResult({ from, to, journeys, arriveBy }, { inside: false })
+    expect(v.safeParse(OtwResultSchema, otw).success).toBe(true)
+    expect(otw.journeys[0]!.leaveBy).toBe(journeys[0]!.leaveBy)
+    expect(otw.journeys[0]!.leaveBy).toBeDefined()
+    expect(otw.journeys[0]!.steps.every(step => step.type !== 'BOARD' || step.at === undefined)).toBe(true)
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { arriveByBudgetS, fillHoles, replay, type StopPassings, type TripTimes } from './lateness'
+import { fillHoles, replay, type StopPassings, type TripTimes } from './lateness'
 
 const MIN = 60_000
 const trip = (entries: [number, number][]): TripTimes => new Map(entries)
@@ -47,12 +47,5 @@ describe('replay', () => {
 
   it('gives up past the longest wait', () => {
     expect(replay(atBoard, 25 * MIN, 5, { ...opts, maxWaitMs: 10 * MIN })).toEqual({ kind: 'noBus', skipped: 1 })
-  })
-})
-
-describe('arriveByBudgetS', () => {
-  it('budgets 1.5 headways of wait on frequent lines and one on long-headway lines', () => {
-    expect(arriveByBudgetS(600, 900)).toBe(1800)
-    expect(arriveByBudgetS(1200, 900)).toBe(2100)
   })
 })

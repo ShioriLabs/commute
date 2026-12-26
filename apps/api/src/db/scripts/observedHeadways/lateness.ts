@@ -57,11 +57,3 @@ export function replay(
   }
   return { kind: 'noBus', skipped }
 }
-
-/** Budget one headway of wait from here up, 1.5 below. */
-export const ARRIVE_BY_LONG_HEADWAY_S = 20 * 60
-
-/** Arrive-by budget for a TJ leg: 1.5 headways of wait, or 1 at 20 min and over, plus the p75 ride. */
-export function arriveByBudgetS(headwayS: number, rideP75S: number): number {
-  return (headwayS >= ARRIVE_BY_LONG_HEADWAY_S ? 1 : 1.5) * headwayS + rideP75S
-}

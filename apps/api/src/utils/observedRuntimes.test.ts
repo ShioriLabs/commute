@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { RouteLeg } from '@commute/tsundere'
 import { TJ_RUNTIMES } from '../db/data/runtimes.planner'
-import { blockAt, estimateTjLeg, MIN_PRICED_SHARE } from './observedRuntimes'
+import { blockAt, budgetTjLeg, budgetWaitS, estimateTjLeg, MIN_PRICED_SHARE } from './observedRuntimes'
+import { findInterliningLineCodes } from './interlining'
 import { tjDirOf } from './tjHops'
 import { bunchingFactor } from './tjWaits'
 
@@ -111,5 +112,59 @@ describe('estimateTjLeg', () => {
     } else {
       expect(result).toBeNull()
     }
+  })
+})
+
+describe('budgetWaitS', () => {
+  it('allows 1.5 headways, or one on long headways', () => {
+    expect(budgetWaitS('9', 600)).toBe(900)
+    expect(budgetWaitS('9', 1200)).toBe(1200)
+  })
+  it('allows more on lines that ran late too often', () => {
+    for (const lineCode of ['1', '3F', '4D']) expect(budgetWaitS(lineCode, 600)).toBeCloseTo(1200)
+    expect(budgetWaitS('12', 600)).toBe(1800)
+  })
+})
+
+describe('budgetTjLeg', () => {
+  /** A stretch no other line shares, so the wait is this line's alone. */
+  const [aloneDir, alone] = Object.entries(TJ_RUNTIMES).find(([lineDir, l]) => {
+    const own = lineDir.slice(0, lineDir.lastIndexOf('@'))
+    return l.WD[MIDDAY]?.s.slice(1, 5).every(s => s > 0) && l.WD[0]?.s.slice(1, 5).every(s => s > 0)
+      && budgetWaitS(own, 600) === 900
+      && findInterliningLineCodes('TJ', l.stops.slice(1, 6).map(id => id.slice(3))).length === 1
+  })!
+  const own = aloneDir.slice(0, aloneDir.lastIndexOf('@'))
+  const ride = leg(own, alone.stops.slice(1, 6))
+  const open = { day: 'WD' as const, serviceHours: new Map() }
+  const every = (seconds: number) => () => new Map([[own, seconds]])
+
+  it('allows for a slow bus: more wait than expected, and the p75 ride', () => {
+    const budget = budgetTjLeg(ride, at(12), { ...open, headwaysAt: every(600) })!
+    expect(budget).toEqual({ waitS: 900, rideS: alone.WD[MIDDAY]!.p75.slice(1, 5).reduce((a, b) => a + b, 0) })
+    const expected = estimateTjLeg(ride, at(12), { ...open, headways: every(600)() })!
+    expect(budget.waitS).toBeGreaterThan(expected.waitS)
+  })
+  it('reads the headway at the hour of the wait, past midnight too', () => {
+    const headwaysAt = (hour: number) => new Map([[own, hour < 5 ? 1800 : 300]])
+    expect(budgetTjLeg(ride, at(2), { ...open, headwaysAt })!.waitS).toBe(1800)
+    expect(budgetTjLeg(ride, at(26), { ...open, headwaysAt })!.waitS).toBe(1800)
+    expect(budgetTjLeg(ride, at(-1), { ...open, headwaysAt })!.waitS).toBe(450)
+  })
+  it('waits for whichever line comes sooner on a shared stretch', () => {
+    const shared = Object.entries(TJ_RUNTIMES).flatMap(([lineDir, l]) => {
+      const code = lineDir.slice(0, lineDir.lastIndexOf('@'))
+      const stops = l.stops.slice(1, 4)
+      const other = findInterliningLineCodes('TJ', stops.map(id => id.slice(3))).find(found => found !== code && budgetWaitS(found, 600) === 900)
+      return other && budgetWaitS(code, 600) === 900 && l.WD[MIDDAY]?.s.slice(1, 3).every(s => s > 0) ? [{ code, stops, other }] : []
+    })[0]!
+    const headwaysAt = () => new Map([[shared.code, 900], [shared.other, 400]])
+    expect(budgetTjLeg(leg(shared.code, shared.stops), at(12), { ...open, headwaysAt })!.waitS).toBe(600)
+  })
+  it('gives nothing when the line is closed, closes during the wait, or has no headway', () => {
+    const until = (h: number) => new Map([[own, [at(5), at(h)] as [number, number]]])
+    expect(budgetTjLeg(ride, at(23), { ...open, serviceHours: until(22), headwaysAt: every(600) })).toBeNull()
+    expect(budgetTjLeg(ride, at(21, 50), { ...open, serviceHours: until(22), headwaysAt: every(600) })).toBeNull()
+    expect(budgetTjLeg(ride, at(12), { ...open, headwaysAt: () => new Map() })).toBeNull()
   })
 })
