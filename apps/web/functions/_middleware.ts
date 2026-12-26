@@ -1,4 +1,4 @@
-import { matchTrap, trapResponse } from '@commute/constants'
+import { matchTrap, securityTxtResponse, trapResponse } from '@commute/constants'
 import type { CompactGroupedTimetable, Hub, Line, LineDetail, OperatorWithLines, Station } from '@commute/schemas'
 import {
   FARE_PAGE_DESCRIPTION,
@@ -651,6 +651,9 @@ export const onRequest: PagesFunction<Env> = async (ctx) => {
   // Scanners get a fake page.
   const trap = matchTrap(url.pathname)
   if (trap) return trapResponse(trap, request.method)
+
+  const securityTxt = securityTxtResponse(url.pathname, request.method)
+  if (securityTxt) return securityTxt
 
   // For everyone.
   if (url.pathname === '/sitemap.xml') {
