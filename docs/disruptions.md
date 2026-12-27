@@ -1,7 +1,7 @@
 # Disruptions
 
-Status: **spec, not started** (written 2026-12-27). Disruption notices written by hand, from Discord,
-before Commute Network exists (`commute-network.md`, 2d).
+Status: **step 1 built 2026-12-27, not deployed**, see "Steps". Disruption notices written by hand,
+from Discord, before Commute Network exists (`commute-network.md`, 2d).
 
 ## The idea
 
@@ -41,16 +41,19 @@ that, and operators' own posts are free text, sometimes late, and often never sa
 | `minutes` | No | Until it expires. Default 60, at most 240 |
 
 1. The bot answers with a preview, exactly as riders will see it, and **Kirim** and **Batal**.
-2. After Kirim, the same message gets **Masih** (starts the time again) and **Udah normal** (ends it
-   now).
-3. `/disruptions` lists what is showing, with the same buttons.
+2. After Kirim, the same message gets **Masih** and **Udah normal** (ends it now, for good). Masih
+   starts the chosen time again, also after the notice expired.
+3. `/disruptions` lists up to five active notices with the same buttons, only visible to whoever asked.
+
+It is used in a channel of a private server. While riders can't see notices yet, a sent one says
+"Belum tampil di aplikasi". Remove that line with step 2.
 
 Nothing reminds the reporter. If they fall asleep, the notice expires, which is the safe way to fail.
 
 ## How it works
 
 - **Discord calls the API over HTTP**, so no bot has to stay connected. One route:
-  `POST /_internal/discord`.
+  `POST /_internal/discord`, in `routes/discord.ts` and `utils/discord/`.
 - **Check the signature** of every request (`X-Signature-Ed25519` and `X-Signature-Timestamp`, over
   the raw body) and refuse the rest. Discord tests this when the address is set.
 - **Answer within 3 seconds**, Discord's limit. One database write fits.
@@ -60,6 +63,22 @@ Nothing reminds the reporter. If they fall asleep, the notice expires, which is 
   suggestions.
 - **No timed job.** The API has none, and needs none here: a notice past `expiresAt` is left out
   when read. Buttons on an old message still work, since each tap is a new request.
+
+### Setting it up
+
+Once, by the maintainer:
+
+1. Create an app in the Discord developer portal and add it to the server with the
+   `applications.commands` scope.
+2. Set the secrets with `wrangler secret put`: `DISCORD_PUBLIC_KEY`, from the portal, and
+   `DISCORD_ALLOWED_USERS`, the allowed Discord user IDs separated by commas. Without both, the route
+   answers 503.
+3. Apply migration `0019_add_disruptions.sql` to production, then deploy the API.
+4. In the portal, set the Interactions Endpoint URL to
+   `https://api.commute.shiorilabs.id/_internal/discord`. Discord tests it before saving.
+5. Run `pnpm discord:register` in `apps/api`, with `DISCORD_APP_ID`, `DISCORD_GUILD_ID` and
+   `DISCORD_BOT_TOKEN` in the shell. Run it again when `utils/discord/commands.ts` changes. The bot
+   token never goes to the Worker.
 
 ## The tables
 
@@ -186,10 +205,33 @@ Not on the map, and no banner on home for a line the rider doesn't use.
 ## Steps
 
 1. The tables, the Discord route and the commands, with nothing shown to riders. Use it for two weeks
-   and see how often there is something to report, and how long after it started.
+   and see how often there is something to report, and how long after it started. Built, waiting for
+   the deploy.
 2. The line and station pages.
 3. The commute card, saved routes and Temukan.
 4. A few trusted reporters. Decide then whether a second person must confirm.
+
+### After the two weeks
+
+- **How often, and where?** If it is twice a month, stop here.
+
+  ```sql
+  SELECT date(d.createdAt, '+7 hours') AS day, s.operator, s.lineCode, d.note
+  FROM disruptions d JOIN disruptionScopes s ON s.disruptionId = d.id
+  WHERE d.publishedAt IS NOT NULL ORDER BY d.createdAt;
+  ```
+
+- **How late?** The ID in an X link holds the time of the post, so no start time has to be typed. This
+  is the delay after the post, not after the problem started.
+
+  ```sql
+  SELECT note, (publishedAt - ((CAST(substr(link, instr(link, '/status/') + 8) AS INTEGER) >> 22)
+    + 1288834974657) / 1000) / 60 AS minutesLate
+  FROM disruptions WHERE publishedAt IS NOT NULL AND link LIKE '%/status/%';
+  ```
+
+- **Is 60 minutes right?** Compare `endedAt` with `expiresAt`, and count the notices that needed Masih
+  (`confirmedAt > publishedAt`).
 
 ## Later
 

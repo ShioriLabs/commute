@@ -128,13 +128,13 @@ describe('maintenance routes', () => {
     expect(res.status).toBe(404)
   })
 
-  // The one deliberate write. See routes/uploads.ts.
-  it('registers no mutating route but the trip-log upload', () => {
+  // The two deliberate writes. See routes/uploads.ts and routes/discord.ts.
+  it('registers no mutating route but the trip-log upload and Discord', () => {
     const routes = (app as unknown as { routes: { method: string, path: string }[] }).routes
     const mutating = routes
       .filter(r => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(r.method))
       .map(r => `${r.method} ${r.path}`)
-    expect(mutating, `unexpected mutating routes: ${mutating.join(', ')}`).toEqual(['POST /uploads/trips'])
+    expect(mutating, `unexpected mutating routes: ${mutating.join(', ')}`).toEqual(['POST /_internal/discord', 'POST /uploads/trips'])
   })
 })
 

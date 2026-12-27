@@ -73,8 +73,8 @@ The id is `POI-<NAME>`, stable, and the prefix is how code tells a POI from a st
 
 ## Storage
 
-Migration `0019_add_pois.sql`, types in `db/schemas/pois.ts`. Both tables are empty until
-the walks are checked.
+Provisional migration `add_pois.sql.provisional`, types in `db/schemas/pois.ts`. Wrangler skips it
+because of its name. Give it the next free number and a `.sql` ending when the walks are checked.
 
 ```sql
 CREATE TABLE IF NOT EXISTS pois (
@@ -417,7 +417,7 @@ First slice: **GBK, Gambir, ICE.** Many stops, a misleading name, and too far to
 Between them they use every rule above except overlapping POIs.
 
 1. **Engine:** built 2026-12-26, see "Routing".
-2. **Data:** the migration is written (2026-12-27). Left: `pois.sql` for the three with
+2. **Data:** the migration is written (2026-12-27) but provisional, see "Storage". Left: `pois.sql` for the three with
    measured walks, and the seed test (known station ids, exits that belong to their station,
    routable stops, both "Arah" sides, no mix of walks and too-far links, no shorter chain).
 3. **API:** `PoiIndex`, POI ends on `/_internal/otw`, exits, `transferCount`, steps. Add
