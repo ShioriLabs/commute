@@ -1,3 +1,4 @@
+import { DisruptionSchema, DisruptionScopeSchema } from './disruptions'
 import { EdgeSchema } from './edges'
 import { HubSchema, HubStationSchema } from './hubs'
 import { PoiSchema, PoiStationSchema } from './pois'
@@ -18,4 +19,6 @@ export interface Database {
   stationExits: StationExitSchema
   pois: PoiSchema
   poiStations: PoiStationSchema
+  disruptions: DisruptionSchema
+  disruptionScopes: DisruptionScopeSchema
 }

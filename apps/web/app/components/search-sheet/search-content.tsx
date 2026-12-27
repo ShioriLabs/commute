@@ -325,7 +325,8 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
     handleSelect,
     handleSwap,
     resetPair,
-    setPair
+    setPair,
+    askFor
   } = fareQuery
 
   // Lifted, so sharing names the route on screen.
@@ -504,11 +505,12 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
     appliedKey.current = location.key
     if (!from && !to) return
     setPair(from, to)
+    askFor(askedRoute.when ?? null)
     askJourney(askedRoute.journey ? { key: askedRoute.journey, boardsAt: askedRoute.boardsAt } : null)
     setOtwOpenId(null)
     setRoute({ armed: null })
     setSearchQuery('')
-  }, [askedRoute, location.key, searchables, setPair, askJourney, captureBox])
+  }, [askedRoute, location.key, searchables, setPair, askFor, askJourney, captureBox])
 
   /** Keep what was typed as Dari. */
   const handleStartRoute = useCallback(() => {

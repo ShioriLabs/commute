@@ -56,6 +56,11 @@ function getSnapshot() {
   return now
 }
 
+/** Something worked out from the time. Renders again only when it changes, so return a primitive. */
+export function useClockValue<T extends string | number | boolean | null>(valueAt: (now: number) => T): T {
+  return useSyncExternalStore(subscribe, () => valueAt(getSnapshot()))
+}
+
 /** Epoch ms, every 10s while visible. */
 export function useClock() {
   return useSyncExternalStore(subscribe, getSnapshot)

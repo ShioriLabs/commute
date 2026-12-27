@@ -1,4 +1,5 @@
--- Migration number: 0019 	 2026-12-27T00:00:00.000Z
+-- PROVISIONAL, never applied. Wrangler only reads names ending in .sql, so it skips this one. When
+-- the POI data is ready, rename it to the next free number, ending in .sql.
 
 -- A POI is a named place that can be a trip's end, linked to stations by walks.
 -- It is never a stop. See docs/points-of-interest.md.

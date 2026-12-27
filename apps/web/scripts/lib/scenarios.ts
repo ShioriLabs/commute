@@ -68,7 +68,7 @@ async function pickRoute(page: Page) {
 }
 
 const settingsPages = [
-  'saved-stations', 'appearance', 'shortcuts', 'manage-data', 'installation', 'legal', 'legal/privacy-policy', 'legal/terms-conditions',
+  'saved-stations', 'commute-places', 'appearance', 'shortcuts', 'manage-data', 'installation', 'legal', 'legal/privacy-policy', 'legal/terms-conditions',
   'legal/oss-attributions', 'legal/creative-assets-attributions', 'legal/data-attributions', 'about', 'support',
   'android-prereg'
 ]
@@ -167,6 +167,7 @@ export const SCENARIOS: Scenario[] = [
 ]
 
 const fareCriteria = (now: Date) => ({ paymentMethod: 'STORED_VALUE', fareTime: departureToday(9, now), modes: 'all', walking: 'AVERAGE' })
+const PLACES = { home: { stationId: 'KCI-DP', minutes: 15 }, other: { stationId: 'MRTJ-SNY', minutes: 5 }, label: 'KANTOR', startsAt: 540, endsAt: 1020, days: [0, 1, 2, 3, 4, 5, 6], holidays: true }
 const SAVED = ['KCI-MRI', 'MRTJ-DKA', { type: 'ROUTE', from: 'KCI-MRI', to: 'KCI-BOO' }]
 
 const viewports = new WeakMap<Page, Viewport>()
@@ -178,11 +179,12 @@ export async function newContext(browser: Browser, viewport: Viewport, scenario:
   const context = viewport === 'phone'
     ? await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })
     : await browser.newContext({ viewport: { width: 1440, height: 900 } })
-  await context.addInitScript(([criteria, saved, theme]) => {
+  await context.addInitScript(([criteria, saved, theme, places]) => {
     localStorage.setItem('commute:theme', theme!)
     localStorage.setItem('fare-criteria', criteria!)
     if (saved) localStorage.setItem('saved-stations', saved)
-  }, [JSON.stringify(fareCriteria(now)), empty ? '' : JSON.stringify(SAVED), theme])
+    if (places) localStorage.setItem('commute-places', places)
+  }, [JSON.stringify(fareCriteria(now)), empty ? '' : JSON.stringify(SAVED), theme, empty ? '' : JSON.stringify(PLACES)])
   return context
 }
 

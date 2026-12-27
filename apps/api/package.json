@@ -11,6 +11,7 @@
     "lint": "eslint",
     "lint:fix": "eslint --fix",
     "migration:up": "wrangler d1 migrations apply commute",
+    "discord:register": "tsx ./scripts/registerDiscordCommands.ts",
     "build": "pnpm --filter @commute/tsundere build && wrangler build",
     "start": "wrangler dev",
     "generate:lrtjbdbtimetable": "tsx ./src/operators/lrtjbdb/generateTimetableSQL.ts",

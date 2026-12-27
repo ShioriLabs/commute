@@ -1,5 +1,6 @@
 import type { Searchable } from '@commute/schemas'
 import type { Location } from 'react-router'
+import type { FareCriteria } from 'utils/fare-criteria'
 
 /** Asks the page to show a place or a route where it is. When no page takes it, navigate. */
 export const OPEN_PLACE_EVENT = 'commute:open-place'
@@ -10,6 +11,8 @@ export interface RoutePair {
   /** The option to open, and which of its trains. Temukan only. */
   journey?: string
   boardsAt?: string
+  /** The time to ask for, this once. Left out, the rider's own. */
+  when?: Pick<FareCriteria, 'fareTime' | 'timeMode'>
 }
 
 /** What Temukan opens on: a route, or one end of it. */

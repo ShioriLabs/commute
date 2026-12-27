@@ -17,6 +17,16 @@ export function BadRequest(errorCode: string = 'BAD_REQUEST', message: string = 
   }
 }
 
+export function Unauthorized(errorCode: string = 'UNAUTHORIZED', message: string = 'Unauthorized'): StandardResponse {
+  return {
+    status: 401,
+    error: {
+      code: errorCode,
+      message
+    }
+  }
+}
+
 export function NotFound(errorCode: string = 'NOT_FOUND', message: string = 'Not found'): StandardResponse {
   return {
     status: 404,

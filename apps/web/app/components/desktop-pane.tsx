@@ -24,6 +24,7 @@ export function paneStateOf(location: Location): PaneState | null {
 const LOADERS: Record<string, () => Promise<unknown>> = {
   '/search': () => import('~/routes/search'),
   '/settings/saved-stations': () => import('~/routes/settings/saved-stations'),
+  '/settings/commute-places': () => import('~/routes/settings/commute-places'),
   '/settings/appearance': () => import('~/routes/settings/appearance'),
   '/settings/shortcuts': () => import('~/routes/settings/shortcuts'),
   '/settings/manage-data': () => import('~/routes/settings/manage-data'),
@@ -58,6 +59,7 @@ export function paneHandles(path: string): boolean {
 /** The panel's order, so siblings enter from the right side. Keep in step with settings-list.tsx. */
 const LIST_ORDER = [
   '/settings/saved-stations',
+  '/settings/commute-places',
   '/settings/appearance',
   '/settings/shortcuts',
   '/settings/manage-data',
