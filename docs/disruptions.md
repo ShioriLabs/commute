@@ -1,6 +1,6 @@
 # Disruptions
 
-Status: **step 1 built 2026-12-27, not deployed**, see "Steps". Disruption notices written by hand,
+Status: **step 1 live since 2026-12-27**, see "Steps". Disruption notices written by hand,
 from Discord, before Commute Network exists (`commute-network.md`, 2d).
 
 ## The idea
@@ -205,8 +205,8 @@ Not on the map, and no banner on home for a line the rider doesn't use.
 ## Steps
 
 1. The tables, the Discord route and the commands, with nothing shown to riders. Use it for two weeks
-   and see how often there is something to report, and how long after it started. Built, waiting for
-   the deploy.
+   and see how often there is something to report, and how long after it started. Live since
+   2026-12-27, review around 2027-01-10.
 2. The line and station pages.
 3. The commute card, saved routes and Temukan.
 4. A few trusted reporters. Decide then whether a second person must confirm.
