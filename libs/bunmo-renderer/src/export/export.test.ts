@@ -30,6 +30,12 @@ describe('vector export', () => {
     expect(Math.abs(Math.max(...xs) - width)).toBeLessThan(12)
   })
 
+  it('keeps the halo of a second row off the letters above it', () => {
+    const row = { kind: 'text', font: 'narrow', size: 40, color: '#000000', halo: 4 } as const
+    const drawn = outlines([{ ...row, at: { x: 0, y: 0 }, text: 'Forger' }, { ...row, at: { x: 0, y: 38 }, text: 'CBD' }], fonts)
+    expect(drawn.map(o => o.stroke ? 'halo' : 'letters')).toEqual(['halo', 'halo', 'letters', 'letters'])
+  })
+
   it('writes an SVG the size of the page, with its title escaped', () => {
     const svg = toSvg(paths, scene.page!, 'A & <b>')
     expect(svg).toContain('<title>A &#38; &#60;b&#62;</title>')

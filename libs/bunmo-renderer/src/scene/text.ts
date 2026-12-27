@@ -1,4 +1,5 @@
 import atlas from '../assets/glyph-atlas.json' with { type: 'json' }
+import type { Shape } from './build-scene'
 
 export type FontName = 'narrow' | 'narrow-bold' | 'bold' | 'italic' | 'bold-italic'
 /** x, y, w, h, xoffset, yoffset, advance, in atlas pixels. */
@@ -63,4 +64,18 @@ export function textWidth(text: string, font: FontName, size: number): number {
     widths.set(key, width)
   }
   return width * size
+}
+
+export type TextShape = Extract<Shape, { kind: 'text' }>
+
+/** Groups text that is drawn in a row. Its halos go before any letter, or each would eat into its neighbours. */
+export function haloRuns(shapes: Shape[]): (Exclude<Shape, TextShape> | TextShape[])[] {
+  const out: (Exclude<Shape, TextShape> | TextShape[])[] = []
+  for (const s of shapes) {
+    const last = out[out.length - 1]
+    if (s.kind !== 'text') out.push(s)
+    else if (Array.isArray(last)) last.push(s)
+    else out.push([s])
+  }
+  return out
 }

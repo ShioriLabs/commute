@@ -2,7 +2,7 @@ import type { Font } from 'opentype.js'
 import type { Point } from '../model/types'
 import type { Shape } from '../scene/build-scene'
 import { WHITE } from '../scene/style'
-import { layoutText, type FontName } from '../scene/text'
+import { haloRuns, layoutText, type FontName } from '../scene/text'
 
 /** Path steps, all in absolute map units. */
 export type Step =
@@ -62,7 +62,7 @@ function letters(s: Extract<Shape, { kind: 'text' }>, font: Font): Step[] {
 
 /** The scene as plain paths, for formats that have no notion of our shapes. */
 export function outlines(shapes: Shape[], fonts: Fonts): Outline[] {
-  return shapes.flatMap((s): Outline[] => {
+  const paint = (s: Exclude<Shape, { kind: 'text' }>): Outline[] => {
     if (s.kind === 'stroke') return [{ steps: polyline(s.points), rule: 'evenodd', stroke: { color: s.color, width: s.width, cap: s.flat ? 'butt' : 'round' } }]
     if (s.kind === 'fill') {
       return [{
@@ -72,13 +72,15 @@ export function outlines(shapes: Shape[], fonts: Fonts): Outline[] {
         ...s.radius && { stroke: { color: s.color, width: s.radius * 2, cap: 'round' } }
       }]
     }
-    if (s.kind === 'disc') {
-      if (!s.inner) return [{ steps: circle(s.at, s.radius), rule: 'evenodd', fill: s.color }]
-      return [{ steps: circle(s.at, (s.radius + s.inner) / 2), rule: 'evenodd', stroke: { color: s.color, width: s.radius - s.inner, cap: 'butt' } }]
-    }
-    const steps = letters(s, fonts[s.font])
-    if (!steps.length) return []
-    const text: Outline = { steps, rule: 'nonzero', fill: s.color }
-    return s.halo ? [{ steps, rule: 'nonzero', fill: WHITE, stroke: { color: WHITE, width: s.halo * 2, cap: 'round' } }, text] : [text]
+    if (!s.inner) return [{ steps: circle(s.at, s.radius), rule: 'evenodd', fill: s.color }]
+    return [{ steps: circle(s.at, (s.radius + s.inner) / 2), rule: 'evenodd', stroke: { color: s.color, width: s.radius - s.inner, cap: 'butt' } }]
+  }
+  return haloRuns(shapes).flatMap((run): Outline[] => {
+    if (!Array.isArray(run)) return paint(run)
+    const drawn = run.map(s => ({ s, steps: letters(s, fonts[s.font]) })).filter(({ steps }) => steps.length)
+    return [
+      ...drawn.filter(({ s }) => s.halo).map(({ s, steps }): Outline => ({ steps, rule: 'nonzero', fill: WHITE, stroke: { color: WHITE, width: s.halo * 2, cap: 'round' } })),
+      ...drawn.map(({ s, steps }): Outline => ({ steps, rule: 'nonzero', fill: s.color }))
+    ]
   })
 }
