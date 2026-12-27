@@ -11,6 +11,7 @@ Maps drawn in bunmo. Open them with Open map file. The tests use them too.
 | `transjakarta-6.json` | Transjakarta corridor 6 and its family, 6A to 6W. BRT and ordinary buses together, with roadside stops beside the median stations, loops and one-way stops. |
 | `kaohsiung.json` | Metro, light rail loop, TRA and HSR, with parks, water, a planned section and a connection area. |
 | `taoyuan.json` | The Airport MRT and the Green line that's still being built, with TRA and HSR. Mostly planned track, and interchanges with stations that aren't open yet. Metro stations have their station code as their app ID. |
+| `taipei.json` | The Taipei Metro, with the Danhai light rail and the start of the Airport MRT. Drawn by hand. Branches, planned sections, many interchanges and a walkway between two stations. Schematic and not official. |
 | `new-york-ace.json` | The A, C and E trains, all in one blue. Branches, a branch off a branch, and express and local trains side by side. Every station has its MTA stop ID as its app ID. |
 | `bart-locked-in.json` | BART's daytime lines, with an imaginary ring around the bay to San José. A yellow line pale enough to need its edge, and lines that end one station apart. |
 | `pyongyang.json` | The Pyongyang Metro. Two lines, a closed station trains pass through, and planned ends on both lines. |
