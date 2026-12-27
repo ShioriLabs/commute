@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:og": "node scripts/build-og.mjs",
     "preview": "vite preview",
     "start": "vite build && wrangler dev",
     "deploy": "vite build && wrangler deploy",
@@ -23,6 +24,7 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "@tailwindcss/vite": "^4.0.0",
     "@types/node": "^24.0.0",
     "@types/react": "^19.0.1",
