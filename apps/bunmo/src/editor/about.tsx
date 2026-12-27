@@ -67,7 +67,10 @@ export default function About() {
               <Away href="https://www.aozora.gr.jp/cards/000081/files/456_15050.html">Kenji Miyazawa’s novel</Away>
             </Credit>
           </dl>
-          <p className="rounded-xl bg-stone-100/80 px-3.5 py-3 text-xs leading-relaxed text-slate-600">bunmo! is unofficial, and none of the organisations above or on the example maps made or endorsed it</p>
+          <div className="grid gap-2 rounded-xl bg-stone-100/80 px-3.5 py-3 text-xs leading-relaxed text-slate-600">
+            <p>bunmo! is unofficial, and none of the organisations above or on the example maps made or endorsed it</p>
+            <p>We use Cloudflare Web Analytics to count visits anonymously</p>
+          </div>
         </div>
       </dialog>
     </>

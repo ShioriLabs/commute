@@ -17,8 +17,25 @@ function splash(): Plugin {
   }
 }
 
+/** Cloudflare Web Analytics, only in builds so local use isn't counted. */
+function analytics(): Plugin {
+  return {
+    name: 'bunmo-analytics',
+    apply: 'build',
+    transformIndexHtml: () => [{
+      tag: 'script',
+      attrs: {
+        'type': 'module',
+        'src': 'https://static.cloudflareinsights.com/beacon.min.js',
+        'data-cf-beacon': '{"token": "2ab567edf3c64ee8998bb9e8ab9aad17"}'
+      },
+      injectTo: 'body'
+    }]
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), splash()],
+  plugins: [react(), tailwindcss(), splash(), analytics()],
   // Fixed port: docs/dev-ports.md
   server: { port: 5175, strictPort: true }
 })

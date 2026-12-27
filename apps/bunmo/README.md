@@ -6,7 +6,7 @@ A transit map editor with the look of the Jakarta integration map, for fictional
 
 Named for 「ヒカリのぶんも」 (*Hikari no bun mo*, "Hikari's share too"), the *Blue Archive* line about Tachibana Hikari, one half of Highlander Railroad Academy's train twins. Fittingly, most of the work here is lines sharing track.
 
-It all runs in the browser, with no server:
+It all runs in the browser, with no server. The live site counts visits with Cloudflare Web Analytics, which never sees your maps:
 
 - **Draws lines** on a 45/90 grid, rail, BRT or bus. Lines that follow each other share the track and stay evenly spaced through bends, joins and loops.
 - **Places labels itself.** Names move to the clearest side, line up in rows and columns, and slant at 45 degrees where it's tight, until you pin them.
