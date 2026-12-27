@@ -77,7 +77,7 @@ Once, by the maintainer:
 4. In the portal, set the Interactions Endpoint URL to
    `https://api.commute.shiorilabs.id/_internal/discord`. Discord tests it before saving.
 5. Run `pnpm discord:register` in `apps/api`, with `DISCORD_APP_ID`, `DISCORD_GUILD_ID` and
-   `DISCORD_BOT_TOKEN` in the shell. Run it again when `utils/discord/commands.ts` changes. The bot
+   `DISCORD_BOT_TOKEN` in `apps/api/.env`. Run it again when `utils/discord/commands.ts` changes. The bot
    token never goes to the Worker.
 
 ## The tables
