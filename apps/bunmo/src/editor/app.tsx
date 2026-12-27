@@ -1,16 +1,23 @@
 import { useEffect, useRef } from 'react'
 import MapCanvas, { type CanvasHandle } from './canvas'
 import Panel from './panel'
-import { deleteSelection, dropDraftPoint, finishDraft, getState, pickTool, save, set, stepHistory, type Tool } from './store'
+import { deleteSelection, dropDraftPoint, finishDraft, getState, pickTool, save, set, stepHistory, useEditor, type Tool } from './store'
 import Toolbar, { saveFile } from './toolbar'
 
 const TOOL_KEYS: Record<string, Tool> = { v: 'select', l: 'line', s: 'station', k: 'link' }
 
 export default function App() {
   const canvas = useRef<CanvasHandle | null>(null)
+  const name = useEditor().history.present.name.trim()
+
+  useEffect(() => {
+    document.title = name ? `${name} - bunmo!` : 'bunmo!'
+  }, [name])
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      // About has the keyboard while it's open.
+      if (document.querySelector('dialog[open]')) return
       const mod = e.ctrlKey || e.metaKey
       const k = e.key.toLowerCase()
       if (mod && k === 's') {
@@ -62,7 +69,7 @@ export default function App() {
   return (
     <div className="relative h-dvh overflow-hidden text-slate-900">
       <main>
-        <h1 className="sr-only">Bunmo map editor</h1>
+        <h1 className="sr-only">bunmo! map editor</h1>
         <MapCanvas handleRef={canvas} />
         <Toolbar canvas={canvas} />
       </main>

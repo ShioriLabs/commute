@@ -8,7 +8,7 @@ function isObject(v: unknown): v is Raw {
 }
 
 function fail(what: string): never {
-  throw new Error(`This isn't a valid bunmo map: ${what}`)
+  throw new Error(`This isn't a valid bunmo! map: ${what}`)
 }
 
 function str(v: unknown, what: string): string {
@@ -35,7 +35,7 @@ function list<T>(raw: unknown, what: string, parse: (item: Raw, name: string) =>
 export function parseMap(raw: unknown): MapDoc {
   if (!isObject(raw)) fail('not a map file')
   // Maps saved before the format was written down say 1 or 2. Drop those before a real version 1.
-  if (typeof raw.version === 'number' && raw.version > 2) throw new Error('This map was made with a newer version of bunmo')
+  if (typeof raw.version === 'number' && raw.version > 2) throw new Error('This map was made with a newer version of bunmo!')
   if (![0, 1, 2].includes(raw.version as number)) fail(`version ${String(raw.version)} isn't supported`)
   if (!isObject(raw.nodes) || !Array.isArray(raw.lines) || !Array.isArray(raw.links)) fail('missing parts')
 

@@ -5,7 +5,7 @@ import {
 } from '@phosphor-icons/react'
 import { emptyMap, ICON_LABELS, ICON_NAMES, parseMap, type MapDoc } from '@commute/bunmo-renderer/editor'
 import { exportPng, exportSize, exportVector, fitsCanvas } from '@commute/bunmo-renderer/export'
-import logo from '../assets/bunmo.svg'
+import About from './about'
 import type { CanvasHandle } from './canvas'
 import { MapGlyph } from './icons'
 import { FLOATING } from './ui'
@@ -186,13 +186,13 @@ export default function Toolbar({ canvas }: { canvas: React.RefObject<CanvasHand
       replaceMap(parseMap(JSON.parse(await f.text())))
       canvas.current?.fit()
     } catch (e) {
-      set({ notice: e instanceof SyntaxError ? 'This isn’t a bunmo map file' : (e as Error).message })
+      set({ notice: e instanceof SyntaxError ? 'This isn’t a bunmo! map file' : (e as Error).message })
     }
   }
 
   return (
     <div className="pointer-events-none absolute left-3 right-90 top-3 flex flex-wrap gap-2 *:pointer-events-auto">
-      <div className={`${FLOATING} flex items-center px-4`}><img src={logo} alt="" width={250} height={66} className="h-7 w-auto" /></div>
+      <About />
       <div className={GROUP} role="group" aria-label="File">
         <IconButton label="Create Map" icon={FilePlusIcon} onClick={() => replaceMap(emptyMap())} />
         <IconButton label="Open Map File" icon={FolderOpenIcon} onClick={() => file.current!.click()} />

@@ -63,7 +63,7 @@ export async function toPdf(paths: Outline[], page: Bounds, title: string): Prom
   object('<< /Type /Pages /Kids [3 0 R] /Count 1 >>')
   object(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(width * scale)} ${n(height * scale)}] /Resources << >> /Contents 4 0 R >>`)
   object(`<< /Length ${content.length} /Filter /FlateDecode >>\nstream\n`, content, '\nendstream')
-  object(`<< /Title <${name}> /Creator (bunmo) >>`)
+  object(`<< /Title <${name}> /Creator (bunmo!) >>`)
   const start = length
   put(`xref\n0 ${offsets.length + 1}\n0000000000 65535 f \n${offsets.map(o => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`)
   put(`trailer\n<< /Size ${offsets.length + 1} /Root 1 0 R /Info 5 0 R >>\nstartxref\n${start}\n%%EOF\n`)

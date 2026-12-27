@@ -8,7 +8,7 @@ interface Example {
 }
 
 export const EXAMPLES: Example[] = [
-  { name: 'Greater Taichung', about: 'Trains, HSR and metro', load: () => import('@commute/bunmo-renderer/fixtures/taichung-raya.json') },
+  { name: 'Greater Taichung', about: 'Trains, HSR, and metro', load: () => import('@commute/bunmo-renderer/fixtures/taichung-raya.json') },
   { name: 'Glasgow Subway', about: 'One small loop', load: () => import('@commute/bunmo-renderer/fixtures/glasgow.json') },
   { name: 'BART If They Locked In', about: 'With an imaginary ring around the bay', load: () => import('@commute/bunmo-renderer/fixtures/bart-locked-in.json') },
   { name: 'Night on the Galactic Railroad', about: 'From Kenji Miyazawa’s novel', load: () => import('@commute/bunmo-renderer/fixtures/galactic-railroad.json') }

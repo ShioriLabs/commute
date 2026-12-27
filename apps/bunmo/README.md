@@ -1,4 +1,4 @@
-# bunmo
+# bunmo!
 
 A transit map editor with the look of the Jakarta integration map, for fictional networks (Cities: Skylines) and real ones.
 
@@ -116,6 +116,8 @@ pnpm --filter @commute/bunmo --filter @commute/bunmo-renderer lint
 - Phone editing
 
 ## Attribution
+
+The logo opens these in the app too, so change both.
 
 - Fonts: PT Sans and PT Sans Narrow, © ParaType, [SIL Open Font License 1.1](../../libs/bunmo-renderer/scripts/fonts/OFL-PTSans.txt).
 - Map icons: [Phosphor](https://phosphoricons.com), MIT.
