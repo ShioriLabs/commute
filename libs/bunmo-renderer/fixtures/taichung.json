@@ -1,0 +1,4043 @@
+{
+  "version": 0,
+  "name": "Taichung",
+  "nodes": {
+    "nmxzm8cb81": {
+      "id": "nmxzm8cb81",
+      "x": -100,
+      "y": 0,
+      "station": {
+        "name": " ",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmxzm8cb82": {
+      "id": "nmxzm8cb82",
+      "x": -600,
+      "y": -500
+    },
+    "nmxzm8cb83": {
+      "id": "nmxzm8cb83",
+      "x": -1800,
+      "y": -500,
+      "station": {
+        "name": "Providence University",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cb94": {
+      "id": "nmxzm8cb94",
+      "x": -550,
+      "y": -450,
+      "station": {
+        "name": "2nd Market",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cb95": {
+      "id": "nmxzm8cb95",
+      "x": -400,
+      "y": -600
+    },
+    "nmxzm8cb96": {
+      "id": "nmxzm8cb96",
+      "x": -400,
+      "y": -750
+    },
+    "nmxzm8cb97": {
+      "id": "nmxzm8cb97",
+      "x": -850,
+      "y": -750
+    },
+    "nmxzm8cb98": {
+      "id": "nmxzm8cb98",
+      "x": -950,
+      "y": -850
+    },
+    "nmxzm8cb99": {
+      "id": "nmxzm8cb99",
+      "x": -950,
+      "y": -3000,
+      "station": {
+        "name": "Xiushan Village",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cb9a": {
+      "id": "nmxzm8cb9a",
+      "x": -1250,
+      "y": -3300,
+      "station": {
+        "name": "Zhongqing-Wenhua",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmxzm8cb9b": {
+      "id": "nmxzm8cb9b",
+      "x": -1750,
+      "y": -3300,
+      "station": {
+        "name": "Taichung Airport",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cb9c": {
+      "id": "nmxzm8cb9c",
+      "x": -500,
+      "y": 2150
+    },
+    "nmxzm8cb9d": {
+      "id": "nmxzm8cb9d",
+      "x": -250,
+      "y": 2150,
+      "station": {
+        "name": "KuangFu J.H.S. and E.S.",
+        "label": "se",
+        "pinned": false
+      }
+    },
+    "nmxzm8cb9e": {
+      "id": "nmxzm8cb9e",
+      "x": -100,
+      "y": 2000,
+      "station": {
+        "name": "T.P.C.C.",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cb9f": {
+      "id": "nmxzm8cb9f",
+      "x": -400,
+      "y": -1050,
+      "station": {
+        "name": "Shin-min S.H.S.",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cb9g": {
+      "id": "nmxzm8cb9g",
+      "x": -300,
+      "y": -1150,
+      "station": {
+        "name": "Shin-min S.H.S.",
+        "label": "n",
+        "pinned": true
+      }
+    },
+    "nmxzm8cb9h": {
+      "id": "nmxzm8cb9h",
+      "x": -1400,
+      "y": 1600,
+      "station": {
+        "name": " ",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmxzm8cb9i": {
+      "id": "nmxzm8cb9i",
+      "x": -1400,
+      "y": 1500
+    },
+    "nmxzm8cb9j": {
+      "id": "nmxzm8cb9j",
+      "x": -100,
+      "y": 200,
+      "station": {
+        "name": "Taichung Winery",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8cbak": {
+      "id": "nmxzm8cbak",
+      "x": 700,
+      "y": -3650,
+      "station": {
+        "name": "Wong-Zi E.S.",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cbal": {
+      "id": "nmxzm8cbal",
+      "x": 50,
+      "y": -3650,
+      "station": {
+        "name": " ",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmxzm8cbam": {
+      "id": "nmxzm8cbam",
+      "x": 50,
+      "y": -4000
+    },
+    "nmxzm8cban": {
+      "id": "nmxzm8cban",
+      "x": -350,
+      "y": -4000
+    },
+    "nmxzm8cbao": {
+      "id": "nmxzm8cbao",
+      "x": -450,
+      "y": -3900
+    },
+    "nmxzm8cbap": {
+      "id": "nmxzm8cbap",
+      "x": -450,
+      "y": -3350
+    },
+    "nmxzm8cbaq": {
+      "id": "nmxzm8cbaq",
+      "x": -400,
+      "y": -3300
+    },
+    "nmxzm8cbar": {
+      "id": "nmxzm8cbar",
+      "x": -100,
+      "y": -3300
+    },
+    "nmxzm8cbas": {
+      "id": "nmxzm8cbas",
+      "x": -50,
+      "y": -3250,
+      "station": {
+        "name": "Fengyuan Police",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cbat": {
+      "id": "nmxzm8cbat",
+      "x": -50,
+      "y": -3150
+    },
+    "nmxzm8cbau": {
+      "id": "nmxzm8cbau",
+      "x": -400,
+      "y": -2800,
+      "station": {
+        "name": "Tanyashen Bikeway",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cbav": {
+      "id": "nmxzm8cbav",
+      "x": -650,
+      "y": -350
+    },
+    "nmxzm8cbaw": {
+      "id": "nmxzm8cbaw",
+      "x": -650,
+      "y": -150
+    },
+    "nmxzm8cbax": {
+      "id": "nmxzm8cbax",
+      "x": -400,
+      "y": 100
+    },
+    "nmxzm8cbay": {
+      "id": "nmxzm8cbay",
+      "x": 600,
+      "y": 100,
+      "station": {
+        "name": "Greensky Railway",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cbaz": {
+      "id": "nmxzm8cbaz",
+      "x": -700,
+      "y": 100,
+      "station": {
+        "name": "Guang Ming J.H.S.",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cba10": {
+      "id": "nmxzm8cba10",
+      "x": -100,
+      "y": 100
+    },
+    "nmxzm8cba11": {
+      "id": "nmxzm8cba11",
+      "x": -50,
+      "y": 50
+    },
+    "nmxzm8cba12": {
+      "id": "nmxzm8cba12",
+      "x": -50,
+      "y": -250
+    },
+    "nmxzm8cba13": {
+      "id": "nmxzm8cba13",
+      "x": -400,
+      "y": -850
+    },
+    "nmxzm8cba14": {
+      "id": "nmxzm8cba14",
+      "x": -50,
+      "y": -1200
+    },
+    "nmxzm8cba15": {
+      "id": "nmxzm8cba15",
+      "x": -50,
+      "y": -3650,
+      "station": {
+        "name": " ",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cbb16": {
+      "id": "nmxzm8cbb16",
+      "x": -2050,
+      "y": -3750
+    },
+    "nmxzm8cbb17": {
+      "id": "nmxzm8cbb17",
+      "x": -2050,
+      "y": 2350,
+      "station": {
+        "name": "Changhua",
+        "label": "w",
+        "pinned": false
+      }
+    },
+    "nmxzm8cbb18": {
+      "id": "nmxzm8cbb18",
+      "x": -2050,
+      "y": 2150,
+      "station": {
+        "name": "Zhuifen",
+        "label": "w",
+        "pinned": false
+      }
+    },
+    "nmxzm8cbb19": {
+      "id": "nmxzm8cbb19",
+      "x": -1850,
+      "y": 2150,
+      "station": {
+        "name": "Chenggong",
+        "label": "slant-n",
+        "pinned": false
+      }
+    },
+    "nmxzm8cbc1a": {
+      "id": "nmxzm8cbc1a",
+      "x": -1450,
+      "y": -3750
+    },
+    "nmxzm8cbc1b": {
+      "id": "nmxzm8cbc1b",
+      "x": -1450,
+      "y": 2250
+    },
+    "nmxzm8cbc1c": {
+      "id": "nmxzm8cbc1c",
+      "x": 0,
+      "y": -4300
+    },
+    "nmxzm8cbc1d": {
+      "id": "nmxzm8cbc1d",
+      "x": 0,
+      "y": 300
+    },
+    "nmxzm8cbc1e": {
+      "id": "nmxzm8cbc1e",
+      "x": -2050,
+      "y": 2600
+    },
+    "nmxzm8cbd1f": {
+      "id": "nmxzm8cbd1f",
+      "x": 250,
+      "y": -1550,
+      "station": {
+        "name": "Beitun Main",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmxzm8cbd1g": {
+      "id": "nmxzm8cbd1g",
+      "x": -1000,
+      "y": -1550
+    },
+    "nmxzm8cbd1h": {
+      "id": "nmxzm8cbd1h",
+      "x": -1100,
+      "y": -1450
+    },
+    "nmxzm8cbd1i": {
+      "id": "nmxzm8cbd1i",
+      "x": -1100,
+      "y": 1500
+    },
+    "nmxzm8cbd1j": {
+      "id": "nmxzm8cbd1j",
+      "x": -1350,
+      "y": 1750,
+      "station": {
+        "name": "HSR Taichung Station",
+        "label": "se",
+        "pinned": false
+      }
+    },
+    "nmxzm8cbf1k": {
+      "id": "nmxzm8cbf1k",
+      "x": 0,
+      "y": -4150,
+      "station": {
+        "name": "Houli",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cbg1l": {
+      "id": "nmxzm8cbg1l",
+      "x": 0,
+      "y": -900,
+      "station": {
+        "name": "Taiyuan",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cbi1m": {
+      "id": "nmxzm8cbi1m",
+      "x": 0,
+      "y": -500,
+      "station": {
+        "name": "Jingwu",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cbj1n": {
+      "id": "nmxzm8cbj1n",
+      "x": 0,
+      "y": 0,
+      "station": {
+        "name": "Taichung",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cbk1o": {
+      "id": "nmxzm8cbk1o",
+      "x": 0,
+      "y": -3650,
+      "station": {
+        "name": "Fengyuan",
+        "label": "nw",
+        "pinned": false
+      }
+    },
+    "nmxzm8cbk1p": {
+      "id": "nmxzm8cbk1p",
+      "x": -400,
+      "y": 700,
+      "station": {
+        "name": "Wuquan",
+        "label": "se",
+        "pinned": true
+      }
+    },
+    "nmxzm8cbl1q": {
+      "id": "nmxzm8cbl1q",
+      "x": -1100,
+      "y": 1400,
+      "station": {
+        "name": "Daqing",
+        "label": "se",
+        "pinned": false
+      }
+    },
+    "nmxzm8cbl1r": {
+      "id": "nmxzm8cbl1r",
+      "x": -1250,
+      "y": 1550,
+      "station": {
+        "name": "Wuri",
+        "label": "slant-n",
+        "pinned": false
+      }
+    },
+    "nmxzm8cbm1s": {
+      "id": "nmxzm8cbm1s",
+      "x": -1400,
+      "y": 1700,
+      "station": {
+        "name": "Xinwuri",
+        "label": "slant-n",
+        "pinned": false
+      }
+    },
+    "nmxzm8cbn1t": {
+      "id": "nmxzm8cbn1t",
+      "x": -2050,
+      "y": -3500,
+      "station": {
+        "name": "Rinan",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmxzm8cbo1u": {
+      "id": "nmxzm8cbo1u",
+      "x": -2050,
+      "y": -3000,
+      "station": {
+        "name": "Dajia",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmxzm8cbo1v": {
+      "id": "nmxzm8cbo1v",
+      "x": -2050,
+      "y": -2250,
+      "station": {
+        "name": "Taichung Port",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmxzm8cbp1w": {
+      "id": "nmxzm8cbp1w",
+      "x": -2050,
+      "y": -1650,
+      "station": {
+        "name": "Qingshui",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmxzm8cbp1x": {
+      "id": "nmxzm8cbp1x",
+      "x": -2050,
+      "y": -600,
+      "station": {
+        "name": "Shalu",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmxzm8cbq1y": {
+      "id": "nmxzm8cbq1y",
+      "x": -2050,
+      "y": 250,
+      "station": {
+        "name": "Longjing",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmxzm8cbr1z": {
+      "id": "nmxzm8cbr1z",
+      "x": -2050,
+      "y": 1100,
+      "station": {
+        "name": "Dadu",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmxzm8cbs20": {
+      "id": "nmxzm8cbs20",
+      "x": -1450,
+      "y": 1650,
+      "station": {
+        "name": "HSR Taichung",
+        "label": "w",
+        "pinned": false
+      }
+    },
+    "nmxzm8cbt21": {
+      "id": "nmxzm8cbt21",
+      "x": 150,
+      "y": -1550,
+      "station": {
+        "name": "Jiushe",
+        "label": "s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cbu22": {
+      "id": "nmxzm8cbu22",
+      "x": 0,
+      "y": -1550,
+      "station": {
+        "name": "Songzhu",
+        "label": "ne",
+        "pinned": true
+      }
+    },
+    "nmxzm8cbv23": {
+      "id": "nmxzm8cbv23",
+      "x": -200,
+      "y": -1550,
+      "station": {
+        "name": "Sihwei E.S.",
+        "label": "n",
+        "pinned": true
+      }
+    },
+    "nmxzm8cbv24": {
+      "id": "nmxzm8cbv24",
+      "x": -400,
+      "y": -1550,
+      "station": {
+        "name": "Wenxin Chongde",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8cbw25": {
+      "id": "nmxzm8cbw25",
+      "x": -950,
+      "y": -1550,
+      "station": {
+        "name": "Wenxin Zhongqing",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8cbx26": {
+      "id": "nmxzm8cbx26",
+      "x": -1100,
+      "y": -1300,
+      "station": {
+        "name": "Wenhua S.H.S.",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cby27": {
+      "id": "nmxzm8cby27",
+      "x": -1100,
+      "y": -950,
+      "station": {
+        "name": "Wenxin Yinghua",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cby28": {
+      "id": "nmxzm8cby28",
+      "x": -1100,
+      "y": -500,
+      "station": {
+        "name": "Taichung City Hall",
+        "label": "se",
+        "pinned": false
+      }
+    },
+    "nmxzm8cbz29": {
+      "id": "nmxzm8cbz29",
+      "x": -1100,
+      "y": -250,
+      "station": {
+        "name": "Shui-an Temple",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cbz2a": {
+      "id": "nmxzm8cbz2a",
+      "x": -1100,
+      "y": 50,
+      "station": {
+        "name": "Wenxin Forest Park",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cc02b": {
+      "id": "nmxzm8cc02b",
+      "x": -1100,
+      "y": 350,
+      "station": {
+        "name": "Nantun",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cc02c": {
+      "id": "nmxzm8cc02c",
+      "x": -1100,
+      "y": 650,
+      "station": {
+        "name": "Feng-le Park",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cc02d": {
+      "id": "nmxzm8cc02d",
+      "x": -1150,
+      "y": 1550,
+      "station": {
+        "name": "Jiuzhangli",
+        "label": "se",
+        "pinned": false
+      }
+    },
+    "nmxzm8cc12e": {
+      "id": "nmxzm8cc12e",
+      "x": -1200,
+      "y": 1600,
+      "station": {
+        "name": "Jiude",
+        "label": "se",
+        "pinned": false
+      }
+    },
+    "nmxzm8cc22f": {
+      "id": "nmxzm8cc22f",
+      "x": -1250,
+      "y": 1650,
+      "station": {
+        "name": "Wuri",
+        "label": "se",
+        "pinned": false
+      }
+    },
+    "nmxzm8cc32g": {
+      "id": "nmxzm8cc32g",
+      "x": -50,
+      "y": 0,
+      "station": {
+        "name": " ",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmxzm8cc42h": {
+      "id": "nmxzm8cc42h",
+      "x": -250,
+      "y": -150,
+      "station": {
+        "name": "First Square",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cc52i": {
+      "id": "nmxzm8cc52i",
+      "x": -400,
+      "y": -300,
+      "station": {
+        "name": "Chang Hwa Bank",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cc62j": {
+      "id": "nmxzm8cc62j",
+      "x": -500,
+      "y": -500,
+      "station": {
+        "name": "Guang Fu E.S.",
+        "label": "se",
+        "pinned": true
+      }
+    },
+    "nmxzm8cc72k": {
+      "id": "nmxzm8cc72k",
+      "x": -450,
+      "y": -550,
+      "station": {
+        "name": "Taichung Park",
+        "label": "se",
+        "pinned": true
+      }
+    },
+    "nmxzm8cc82l": {
+      "id": "nmxzm8cc82l",
+      "x": -400,
+      "y": -650,
+      "station": {
+        "name": "NUTC",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmxzm8cc92m": {
+      "id": "nmxzm8cc92m",
+      "x": -400,
+      "y": -700,
+      "station": {
+        "name": "Chungyo Dept. Store",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmxzm8cca2n": {
+      "id": "nmxzm8cca2n",
+      "x": -400,
+      "y": -800,
+      "station": {
+        "name": "Sanmin-Jinxin",
+        "label": "ne",
+        "pinned": false
+      }
+    },
+    "nmxzm8ccb2o": {
+      "id": "nmxzm8ccb2o",
+      "x": -400,
+      "y": -1000,
+      "station": {
+        "name": "Sport Center",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8ccd2p": {
+      "id": "nmxzm8ccd2p",
+      "x": -600,
+      "y": -400,
+      "station": {
+        "name": "Mei Rong Pharmacy",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cce2q": {
+      "id": "nmxzm8cce2q",
+      "x": -650,
+      "y": -250,
+      "station": {
+        "name": "Prefectural Hall",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cce2r": {
+      "id": "nmxzm8cce2r",
+      "x": -300,
+      "y": 100,
+      "station": {
+        "name": "Minquan-Jiguang",
+        "label": "n",
+        "pinned": true
+      }
+    },
+    "nmxzm8ccf2s": {
+      "id": "nmxzm8ccf2s",
+      "x": -200,
+      "y": 100,
+      "station": {
+        "name": "Minzu Road",
+        "label": "sw",
+        "pinned": true
+      }
+    },
+    "nmxzm8ccg2t": {
+      "id": "nmxzm8ccg2t",
+      "x": -650,
+      "y": -500,
+      "station": {
+        "name": "Jen-ai Hospital",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmxzm8ccg2u": {
+      "id": "nmxzm8ccg2u",
+      "x": -700,
+      "y": -500,
+      "station": {
+        "name": "Zhonghua Road",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmxzm8cch2v": {
+      "id": "nmxzm8cch2v",
+      "x": -750,
+      "y": -500,
+      "station": {
+        "name": "Yuanzi Street",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmxzm8cci2w": {
+      "id": "nmxzm8cci2w",
+      "x": -800,
+      "y": -500,
+      "station": {
+        "name": "Qiedongjiao",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmxzm8ccj2x": {
+      "id": "nmxzm8ccj2x",
+      "x": -850,
+      "y": -500,
+      "station": {
+        "name": "Chung-Cheng E.S.",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmxzm8ccj2y": {
+      "id": "nmxzm8ccj2y",
+      "x": -950,
+      "y": -500,
+      "station": {
+        "name": "Science Museum",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmxzm8cck2z": {
+      "id": "nmxzm8cck2z",
+      "x": -1000,
+      "y": -500,
+      "station": {
+        "name": "Chungming E.S.",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmxzm8ccl30": {
+      "id": "nmxzm8ccl30",
+      "x": -1050,
+      "y": -500,
+      "station": {
+        "name": "Dinghecuo",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmxzm8ccm31": {
+      "id": "nmxzm8ccm31",
+      "x": -1150,
+      "y": -500,
+      "station": {
+        "name": "Shin Kong/Top City",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8ccm32": {
+      "id": "nmxzm8ccm32",
+      "x": -1200,
+      "y": -500,
+      "station": {
+        "name": "Maple Garden",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8ccn33": {
+      "id": "nmxzm8ccn33",
+      "x": -1250,
+      "y": -500,
+      "station": {
+        "name": "Fu-an",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cco34": {
+      "id": "nmxzm8cco34",
+      "x": -1300,
+      "y": -500,
+      "station": {
+        "name": "Zhonggang",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmxzm8ccp35": {
+      "id": "nmxzm8ccp35",
+      "x": -1350,
+      "y": -500,
+      "station": {
+        "name": "Cheng Ching Hospital",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmxzm8ccq36": {
+      "id": "nmxzm8ccq36",
+      "x": -1400,
+      "y": -500,
+      "station": {
+        "name": "Yumen Road",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmxzm8ccr37": {
+      "id": "nmxzm8ccr37",
+      "x": -1500,
+      "y": -500,
+      "station": {
+        "name": "Veterans Hosp./Tunghai",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8ccs38": {
+      "id": "nmxzm8ccs38",
+      "x": -1550,
+      "y": -500,
+      "station": {
+        "name": "Donghai Villa",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cct39": {
+      "id": "nmxzm8cct39",
+      "x": -1600,
+      "y": -500,
+      "station": {
+        "name": "Pingding",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cct3a": {
+      "id": "nmxzm8cct3a",
+      "x": -1650,
+      "y": -500,
+      "station": {
+        "name": "Zhengying Road",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8ccu3b": {
+      "id": "nmxzm8ccu3b",
+      "x": -1700,
+      "y": -500,
+      "station": {
+        "name": "Hungkuang University",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8ccv3c": {
+      "id": "nmxzm8ccv3c",
+      "x": -1750,
+      "y": -500,
+      "station": {
+        "name": "Jinjiangliao",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8ccx3d": {
+      "id": "nmxzm8ccx3d",
+      "x": -650,
+      "y": -750,
+      "station": {
+        "name": "Wuquan-Xueshi",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmxzm8ccy3e": {
+      "id": "nmxzm8ccy3e",
+      "x": -700,
+      "y": -750,
+      "station": {
+        "name": "Wuchang Village",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmxzm8ccy3f": {
+      "id": "nmxzm8ccy3f",
+      "x": -750,
+      "y": -750,
+      "station": {
+        "name": "Guangda Village",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmxzm8ccz3g": {
+      "id": "nmxzm8ccz3g",
+      "x": -800,
+      "y": -750,
+      "station": {
+        "name": "Taichung 2nd S.H.S.",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmxzm8cd03h": {
+      "id": "nmxzm8cd03h",
+      "x": -950,
+      "y": -950,
+      "station": {
+        "name": "Zhongqing-Yingcai",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cd13i": {
+      "id": "nmxzm8cd13i",
+      "x": -950,
+      "y": -1000,
+      "station": {
+        "name": "Qiucuo Village",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cd23j": {
+      "id": "nmxzm8cd23j",
+      "x": -950,
+      "y": -1050,
+      "station": {
+        "name": "Zhongqing-Jianxing",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cd33k": {
+      "id": "nmxzm8cd33k",
+      "x": -950,
+      "y": -1100,
+      "station": {
+        "name": "Dadaogong Temple",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cd43l": {
+      "id": "nmxzm8cd43l",
+      "x": -950,
+      "y": -1150,
+      "station": {
+        "name": "Zhongqing-Zhongming",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cd53m": {
+      "id": "nmxzm8cd53m",
+      "x": -950,
+      "y": -1250,
+      "station": {
+        "name": "Zhongqing-Taiyuan",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cd63n": {
+      "id": "nmxzm8cd63n",
+      "x": -950,
+      "y": -1300,
+      "station": {
+        "name": "Zhongqing-Hankou",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cd83o": {
+      "id": "nmxzm8cd83o",
+      "x": -950,
+      "y": -1400,
+      "station": {
+        "name": "Stella Matutina Girls' S.H.S.",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cd93p": {
+      "id": "nmxzm8cd93p",
+      "x": -950,
+      "y": -1450,
+      "station": {
+        "name": "Tianjin Shopping Dist.",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cdb3q": {
+      "id": "nmxzm8cdb3q",
+      "x": -950,
+      "y": -1650,
+      "station": {
+        "name": "Xiashuinan",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cdd3r": {
+      "id": "nmxzm8cdd3r",
+      "x": -950,
+      "y": -1700,
+      "station": {
+        "name": "Shuinan",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cde3s": {
+      "id": "nmxzm8cde3s",
+      "x": -950,
+      "y": -1750,
+      "station": {
+        "name": "Shuinan Market",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cdg3t": {
+      "id": "nmxzm8cdg3t",
+      "x": -950,
+      "y": -1800,
+      "station": {
+        "name": "Dade J.H.S.",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cdh3u": {
+      "id": "nmxzm8cdh3u",
+      "x": -950,
+      "y": -1850,
+      "station": {
+        "name": "Quanmin Hospital",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cdi3v": {
+      "id": "nmxzm8cdi3v",
+      "x": -950,
+      "y": -1900,
+      "station": {
+        "name": "Chenping",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cdj3w": {
+      "id": "nmxzm8cdj3w",
+      "x": -950,
+      "y": -1950,
+      "station": {
+        "name": "Dingchenping",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cdk3x": {
+      "id": "nmxzm8cdk3x",
+      "x": -950,
+      "y": -2000,
+      "station": {
+        "name": "Houzhuangzi",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cdm3y": {
+      "id": "nmxzm8cdm3y",
+      "x": -950,
+      "y": -2050,
+      "station": {
+        "name": "Zhongqing-Houzhuang",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cdn3z": {
+      "id": "nmxzm8cdn3z",
+      "x": -950,
+      "y": -2100,
+      "station": {
+        "name": "Houzhuang Civil House",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cdo40": {
+      "id": "nmxzm8cdo40",
+      "x": -950,
+      "y": -2150,
+      "station": {
+        "name": "Maoyi 3rd Village",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cdp41": {
+      "id": "nmxzm8cdp41",
+      "x": -950,
+      "y": -2200,
+      "station": {
+        "name": "Zhongqing-Tongrong",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cdq42": {
+      "id": "nmxzm8cdq42",
+      "x": -950,
+      "y": -2250,
+      "station": {
+        "name": "Xiagangwei",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cdr43": {
+      "id": "nmxzm8cdr43",
+      "x": -950,
+      "y": -2300,
+      "station": {
+        "name": "Zhongqing-Huanzhong",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cds44": {
+      "id": "nmxzm8cds44",
+      "x": -950,
+      "y": -2350,
+      "station": {
+        "name": "Gangwei",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cdt45": {
+      "id": "nmxzm8cdt45",
+      "x": -950,
+      "y": -2400,
+      "station": {
+        "name": "Gangwei Bridge",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cdu46": {
+      "id": "nmxzm8cdu46",
+      "x": -950,
+      "y": -2450,
+      "station": {
+        "name": "Touzhang",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cdv47": {
+      "id": "nmxzm8cdv47",
+      "x": -950,
+      "y": -2500,
+      "station": {
+        "name": "Dingtouzhang",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cdx48": {
+      "id": "nmxzm8cdx48",
+      "x": -950,
+      "y": -2550,
+      "station": {
+        "name": "Daya Interchange",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cdy49": {
+      "id": "nmxzm8cdy49",
+      "x": -950,
+      "y": -2600,
+      "station": {
+        "name": "Longshan Temple",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cdz4a": {
+      "id": "nmxzm8cdz4a",
+      "x": -950,
+      "y": -2650,
+      "station": {
+        "name": "Dahwa J.H.S.",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8ce04b": {
+      "id": "nmxzm8ce04b",
+      "x": -950,
+      "y": -2700,
+      "station": {
+        "name": "Nandaya",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8ce14c": {
+      "id": "nmxzm8ce14c",
+      "x": -950,
+      "y": -2750,
+      "station": {
+        "name": "Zhongqing-Yatan",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8ce34d": {
+      "id": "nmxzm8ce34d",
+      "x": -950,
+      "y": -2800,
+      "station": {
+        "name": "Daya",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8ce44e": {
+      "id": "nmxzm8ce44e",
+      "x": -950,
+      "y": -2850,
+      "station": {
+        "name": "Daya Precinct",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8ce54f": {
+      "id": "nmxzm8ce54f",
+      "x": -950,
+      "y": -2900,
+      "station": {
+        "name": "Daming",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8ce64g": {
+      "id": "nmxzm8ce64g",
+      "x": -950,
+      "y": -2950,
+      "station": {
+        "name": "Daming E.S.",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8ce84h": {
+      "id": "nmxzm8ce84h",
+      "x": -1000,
+      "y": -3050,
+      "station": {
+        "name": "Tai-Nian Enterprise Company",
+        "label": "ne",
+        "pinned": true
+      }
+    },
+    "nmxzm8cea4i": {
+      "id": "nmxzm8cea4i",
+      "x": -1050,
+      "y": -3100,
+      "station": {
+        "name": "Liubao Village",
+        "label": "ne",
+        "pinned": true
+      }
+    },
+    "nmxzm8ceb4j": {
+      "id": "nmxzm8ceb4j",
+      "x": -1100,
+      "y": -3150,
+      "station": {
+        "name": "Yadong Company",
+        "label": "ne",
+        "pinned": true
+      }
+    },
+    "nmxzm8ced4k": {
+      "id": "nmxzm8ced4k",
+      "x": -1150,
+      "y": -3200,
+      "station": {
+        "name": "Liuzhangli",
+        "label": "ne",
+        "pinned": true
+      }
+    },
+    "nmxzm8cee4l": {
+      "id": "nmxzm8cee4l",
+      "x": -1200,
+      "y": -3250,
+      "station": {
+        "name": "Fule Community",
+        "label": "ne",
+        "pinned": true
+      }
+    },
+    "nmxzm8ceg4m": {
+      "id": "nmxzm8ceg4m",
+      "x": -1300,
+      "y": -3300,
+      "station": {
+        "name": "Zhongqing-Xinyi",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmxzm8ceh4n": {
+      "id": "nmxzm8ceh4n",
+      "x": -1350,
+      "y": -3300,
+      "station": {
+        "name": "Zhongqing-Qingquan",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmxzm8cej4o": {
+      "id": "nmxzm8cej4o",
+      "x": -1400,
+      "y": -3300,
+      "station": {
+        "name": "Qingquan Village",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmxzm8cek4p": {
+      "id": "nmxzm8cek4p",
+      "x": -1500,
+      "y": -3300,
+      "station": {
+        "name": "Qingquan Police Station",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cem4q": {
+      "id": "nmxzm8cem4q",
+      "x": -1550,
+      "y": -3300,
+      "station": {
+        "name": "Gongming Village",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cen4r": {
+      "id": "nmxzm8cen4r",
+      "x": -1600,
+      "y": -3300,
+      "station": {
+        "name": "Lequn 2nd Village",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8ceo4s": {
+      "id": "nmxzm8ceo4s",
+      "x": -1650,
+      "y": -3300,
+      "station": {
+        "name": "Zhongqing-Renai",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cep4t": {
+      "id": "nmxzm8cep4t",
+      "x": -1700,
+      "y": -3300,
+      "station": {
+        "name": "Gong-Ming J.H.S.",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8ces4u": {
+      "id": "nmxzm8ces4u",
+      "x": -450,
+      "y": 2150,
+      "station": {
+        "name": "Zhu Zi Keng Bilingual E.S.",
+        "label": "slant-s",
+        "pinned": false
+      }
+    },
+    "nmxzm8cet4v": {
+      "id": "nmxzm8cet4v",
+      "x": -400,
+      "y": 2150,
+      "station": {
+        "name": "Luocuo",
+        "label": "slant-s",
+        "pinned": false
+      }
+    },
+    "nmxzm8cev4w": {
+      "id": "nmxzm8cev4w",
+      "x": -350,
+      "y": 2150,
+      "station": {
+        "name": "Asia University Ando Museum",
+        "label": "slant-s",
+        "pinned": false
+      }
+    },
+    "nmxzm8cew4x": {
+      "id": "nmxzm8cew4x",
+      "x": -300,
+      "y": 2150,
+      "station": {
+        "name": "Wangcuo",
+        "label": "slant-s",
+        "pinned": false
+      }
+    },
+    "nmxzm8cez4y": {
+      "id": "nmxzm8cez4y",
+      "x": -200,
+      "y": 2100,
+      "station": {
+        "name": "Kengkou Village",
+        "label": "se",
+        "pinned": false
+      }
+    },
+    "nmxzm8cf14z": {
+      "id": "nmxzm8cf14z",
+      "x": -150,
+      "y": 2050,
+      "station": {
+        "name": "Bade Bridge",
+        "label": "se",
+        "pinned": false
+      }
+    },
+    "nmxzm8cf350": {
+      "id": "nmxzm8cf350",
+      "x": -100,
+      "y": 1950,
+      "station": {
+        "name": "Wu Feng E.S.",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cf551": {
+      "id": "nmxzm8cf551",
+      "x": -100,
+      "y": 1900,
+      "station": {
+        "name": "Ministry of Education",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cf652": {
+      "id": "nmxzm8cf652",
+      "x": -100,
+      "y": 1850,
+      "station": {
+        "name": "Wufeng Post Office",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cf853": {
+      "id": "nmxzm8cf853",
+      "x": -100,
+      "y": 1800,
+      "station": {
+        "name": "Wufeng",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cfa54": {
+      "id": "nmxzm8cfa54",
+      "x": -100,
+      "y": 1750,
+      "station": {
+        "name": "Zhongzheng-Caohu",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cfc55": {
+      "id": "nmxzm8cfc55",
+      "x": -100,
+      "y": 1700,
+      "station": {
+        "name": "Jiayin",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cfe56": {
+      "id": "nmxzm8cfe56",
+      "x": -100,
+      "y": 1650,
+      "station": {
+        "name": "Wufeng Agr. Ind. S.H.S.",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cfh57": {
+      "id": "nmxzm8cfh57",
+      "x": -100,
+      "y": 1600,
+      "station": {
+        "name": "Zhongzheng-Jifeng",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cfj58": {
+      "id": "nmxzm8cfj58",
+      "x": -100,
+      "y": 1550,
+      "station": {
+        "name": "Zhongxing-Dongnan",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cfk59": {
+      "id": "nmxzm8cfk59",
+      "x": -100,
+      "y": 1500,
+      "station": {
+        "name": "Caohu",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cfm5a": {
+      "id": "nmxzm8cfm5a",
+      "x": -100,
+      "y": 1450,
+      "station": {
+        "name": "Printing Plant",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cfo5b": {
+      "id": "nmxzm8cfo5b",
+      "x": -100,
+      "y": 1400,
+      "station": {
+        "name": "Dali Library",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cfp5c": {
+      "id": "nmxzm8cfp5c",
+      "x": -100,
+      "y": 1350,
+      "station": {
+        "name": "Youth S.H.S.",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cfr5d": {
+      "id": "nmxzm8cfr5d",
+      "x": -100,
+      "y": 1300,
+      "station": {
+        "name": "Zhongxing-Renhua",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cft5e": {
+      "id": "nmxzm8cft5e",
+      "x": -100,
+      "y": 1250,
+      "station": {
+        "name": "Datuliao",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cfu5f": {
+      "id": "nmxzm8cfu5f",
+      "x": -100,
+      "y": 1200,
+      "station": {
+        "name": "Fiber Museum",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cfw5g": {
+      "id": "nmxzm8cfw5g",
+      "x": -100,
+      "y": 1150,
+      "station": {
+        "name": "Xianeixin",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cfx5h": {
+      "id": "nmxzm8cfx5h",
+      "x": -100,
+      "y": 1100,
+      "station": {
+        "name": "Liren S.H.S.",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cg05i": {
+      "id": "nmxzm8cg05i",
+      "x": -100,
+      "y": 1050,
+      "station": {
+        "name": "Zhongxing-Dali",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cg15j": {
+      "id": "nmxzm8cg15j",
+      "x": -100,
+      "y": 1000,
+      "station": {
+        "name": "Neixin Market",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cg35k": {
+      "id": "nmxzm8cg35k",
+      "x": -100,
+      "y": 950,
+      "station": {
+        "name": "Provincial Farmers' Association",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cg55l": {
+      "id": "nmxzm8cg55l",
+      "x": -100,
+      "y": 900,
+      "station": {
+        "name": "Zhongxing-Neixin",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cg65m": {
+      "id": "nmxzm8cg65m",
+      "x": -100,
+      "y": 850,
+      "station": {
+        "name": "Puti Hospital",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cg85n": {
+      "id": "nmxzm8cg85n",
+      "x": -100,
+      "y": 800,
+      "station": {
+        "name": "Tobacco Factory",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cg95o": {
+      "id": "nmxzm8cg95o",
+      "x": -100,
+      "y": 750,
+      "station": {
+        "name": "Nanmen Qiaotou",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cgb5p": {
+      "id": "nmxzm8cgb5p",
+      "x": -100,
+      "y": 700,
+      "station": {
+        "name": "Ming-Der S.H.S.",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cgc5q": {
+      "id": "nmxzm8cgc5q",
+      "x": -100,
+      "y": 650,
+      "station": {
+        "name": "Nanmenzi",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cge5r": {
+      "id": "nmxzm8cge5r",
+      "x": -100,
+      "y": 600,
+      "station": {
+        "name": "NCHU Agricultural S.H.S.",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cgg5s": {
+      "id": "nmxzm8cgg5s",
+      "x": -100,
+      "y": 550,
+      "station": {
+        "name": "Taichung E.S.",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cgi5t": {
+      "id": "nmxzm8cgi5t",
+      "x": -100,
+      "y": 500,
+      "station": {
+        "name": "The Third Market",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cgj5u": {
+      "id": "nmxzm8cgj5u",
+      "x": -1350,
+      "y": 1450,
+      "station": {
+        "name": "Wuri J.H.S.",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8cgl5v": {
+      "id": "nmxzm8cgl5v",
+      "x": -1300,
+      "y": 1400,
+      "station": {
+        "name": "Wuri",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8cgn5w": {
+      "id": "nmxzm8cgn5w",
+      "x": -1250,
+      "y": 1350,
+      "station": {
+        "name": "Zhongshan-Wuguang",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8cgo5x": {
+      "id": "nmxzm8cgo5x",
+      "x": -1200,
+      "y": 1300,
+      "station": {
+        "name": "Zhonghe Textile Company",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8cgq5y": {
+      "id": "nmxzm8cgq5y",
+      "x": -1150,
+      "y": 1250,
+      "station": {
+        "name": "Wuri Bridge",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8cgs5z": {
+      "id": "nmxzm8cgs5z",
+      "x": -1050,
+      "y": 1150,
+      "station": {
+        "name": "Mingdao High School",
+        "label": "se",
+        "pinned": true
+      }
+    },
+    "nmxzm8cgu60": {
+      "id": "nmxzm8cgu60",
+      "x": -1000,
+      "y": 1100,
+      "station": {
+        "name": "MingDao Garden City",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8cgw61": {
+      "id": "nmxzm8cgw61",
+      "x": -950,
+      "y": 1050,
+      "station": {
+        "name": "Jiuzhangli",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8cgy62": {
+      "id": "nmxzm8cgy62",
+      "x": -900,
+      "y": 1000,
+      "station": {
+        "name": "Shuzijiao",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8ch063": {
+      "id": "nmxzm8ch063",
+      "x": -850,
+      "y": 950,
+      "station": {
+        "name": "Fuxing-Huanzhong",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8ch264": {
+      "id": "nmxzm8ch264",
+      "x": -800,
+      "y": 900,
+      "station": {
+        "name": "Qingong Police Station",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8ch465": {
+      "id": "nmxzm8ch465",
+      "x": -750,
+      "y": 850,
+      "station": {
+        "name": "Fuxing-Daqing",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8ch666": {
+      "id": "nmxzm8ch666",
+      "x": -700,
+      "y": 800,
+      "station": {
+        "name": "Fuxing-Wenxin S.",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8ch867": {
+      "id": "nmxzm8ch867",
+      "x": -650,
+      "y": 750,
+      "station": {
+        "name": "Taichung Ind. S.H.S.",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8cha68": {
+      "id": "nmxzm8cha68",
+      "x": -600,
+      "y": 700,
+      "station": {
+        "name": "Fuxing-Nanping",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8chb69": {
+      "id": "nmxzm8chb69",
+      "x": -550,
+      "y": 650,
+      "station": {
+        "name": "Heping E.S.",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8che6a": {
+      "id": "nmxzm8che6a",
+      "x": -500,
+      "y": 600,
+      "station": {
+        "name": "Fuxing-Xinhe",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8chg6b": {
+      "id": "nmxzm8chg6b",
+      "x": -450,
+      "y": 550,
+      "station": {
+        "name": "Szyu J.H.S.",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8chi6c": {
+      "id": "nmxzm8chi6c",
+      "x": -400,
+      "y": 500,
+      "station": {
+        "name": "Taichung High Court",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8chk6d": {
+      "id": "nmxzm8chk6d",
+      "x": -350,
+      "y": 450,
+      "station": {
+        "name": "Public Information Library",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8chm6e": {
+      "id": "nmxzm8chm6e",
+      "x": -300,
+      "y": 400,
+      "station": {
+        "name": "3rd Precinct",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8cho6f": {
+      "id": "nmxzm8cho6f",
+      "x": -250,
+      "y": 350,
+      "station": {
+        "name": "Fuxing-Youheng",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8chq6g": {
+      "id": "nmxzm8chq6g",
+      "x": -200,
+      "y": 300,
+      "station": {
+        "name": "Linzucuo",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8cht6h": {
+      "id": "nmxzm8cht6h",
+      "x": -150,
+      "y": 250,
+      "station": {
+        "name": "Cultural Heritage Park",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8ci16i": {
+      "id": "nmxzm8ci16i",
+      "x": 650,
+      "y": -3650,
+      "station": {
+        "name": "Wangjiacuo",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8ci56j": {
+      "id": "nmxzm8ci56j",
+      "x": 600,
+      "y": -3650,
+      "station": {
+        "name": "Fengyang J.H.S.",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8ci76k": {
+      "id": "nmxzm8ci76k",
+      "x": 550,
+      "y": -3650,
+      "station": {
+        "name": "Fuyang Rd. 235th Lane",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cia6l": {
+      "id": "nmxzm8cia6l",
+      "x": 500,
+      "y": -3650,
+      "station": {
+        "name": "Nanxing Temple",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cic6m": {
+      "id": "nmxzm8cic6m",
+      "x": 450,
+      "y": -3650,
+      "station": {
+        "name": "Fengyuan S.H.S.",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cie6n": {
+      "id": "nmxzm8cie6n",
+      "x": 400,
+      "y": -3650,
+      "station": {
+        "name": "Shuiyuan-Fengyuan Boulevard",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cig6o": {
+      "id": "nmxzm8cig6o",
+      "x": 350,
+      "y": -3650,
+      "station": {
+        "name": "Feng Chuen E.S.",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cij6p": {
+      "id": "nmxzm8cij6p",
+      "x": 300,
+      "y": -3650,
+      "station": {
+        "name": "Shuiyuan-Fengdong",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cil6q": {
+      "id": "nmxzm8cil6q",
+      "x": 250,
+      "y": -3650,
+      "station": {
+        "name": "Dafengshu Fude Temple",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cin6r": {
+      "id": "nmxzm8cin6r",
+      "x": 200,
+      "y": -3650,
+      "station": {
+        "name": "Fengshi-Mingxing",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cit6s": {
+      "id": "nmxzm8cit6s",
+      "x": 50,
+      "y": -3750,
+      "station": {
+        "name": "Shuiyuan-Aiguo",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8ciw6t": {
+      "id": "nmxzm8ciw6t",
+      "x": 50,
+      "y": -3850,
+      "station": {
+        "name": "Yuanhuan E.-Shuiyuan",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8ciz6u": {
+      "id": "nmxzm8ciz6u",
+      "x": 50,
+      "y": -3950,
+      "station": {
+        "name": "Yuanhuan N.-Jiaotan",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzm8cj16v": {
+      "id": "nmxzm8cj16v",
+      "x": -100,
+      "y": -4000,
+      "station": {
+        "name": "Yuanhuan N.-Dashun",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cj36w": {
+      "id": "nmxzm8cj36w",
+      "x": -200,
+      "y": -4000,
+      "station": {
+        "name": "Beihuan Fude Temple",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cj56x": {
+      "id": "nmxzm8cj56x",
+      "x": -300,
+      "y": -4000,
+      "station": {
+        "name": "Riverfront Womens Hospital",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmxzm8cj76y": {
+      "id": "nmxzm8cj76y",
+      "x": -400,
+      "y": -3950,
+      "station": {
+        "name": "Danan Village Community Center",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cja6z": {
+      "id": "nmxzm8cja6z",
+      "x": -450,
+      "y": -3850,
+      "station": {
+        "name": "Yuanhuan N.-Zhongshan",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cjd70": {
+      "id": "nmxzm8cjd70",
+      "x": -450,
+      "y": -3750,
+      "station": {
+        "name": "Huludun Park",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cjf71": {
+      "id": "nmxzm8cjf71",
+      "x": -450,
+      "y": -3650,
+      "station": {
+        "name": "Yuanhuan W.-Fengshe",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cji72": {
+      "id": "nmxzm8cji72",
+      "x": -450,
+      "y": -3550,
+      "station": {
+        "name": "Yuanhuan S.-Zhongzheng",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cjk73": {
+      "id": "nmxzm8cjk73",
+      "x": -450,
+      "y": -3450,
+      "station": {
+        "name": "Yuanhuan S.-Zhongxing",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cjm74": {
+      "id": "nmxzm8cjm74",
+      "x": -350,
+      "y": -3300,
+      "station": {
+        "name": "Yuanhuan S.-Zhongshan",
+        "label": "sw",
+        "pinned": true
+      }
+    },
+    "nmxzm8cjr75": {
+      "id": "nmxzm8cjr75",
+      "x": -50,
+      "y": -3200,
+      "station": {
+        "name": "Power Distribution",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cju76": {
+      "id": "nmxzm8cju76",
+      "x": -100,
+      "y": -3100,
+      "station": {
+        "name": "Daming-Hezuo 76th Lane",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8cjw77": {
+      "id": "nmxzm8cjw77",
+      "x": -150,
+      "y": -3050,
+      "station": {
+        "name": "Daming-Xishi",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8cjz78": {
+      "id": "nmxzm8cjz78",
+      "x": -200,
+      "y": -3000,
+      "station": {
+        "name": "Sancuen Village",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8ck179": {
+      "id": "nmxzm8ck179",
+      "x": -250,
+      "y": -2950,
+      "station": {
+        "name": "Ho-Tso E.S.",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8ck37a": {
+      "id": "nmxzm8ck37a",
+      "x": -300,
+      "y": -2900,
+      "station": {
+        "name": "Jumbo International",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8ck57b": {
+      "id": "nmxzm8ck57b",
+      "x": -350,
+      "y": -2850,
+      "station": {
+        "name": "Chengde-Sanshe E.",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "nmxzm8cka7c": {
+      "id": "nmxzm8cka7c",
+      "x": -400,
+      "y": -2700,
+      "station": {
+        "name": "Jinshizhen Community",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8ckd7d": {
+      "id": "nmxzm8ckd7d",
+      "x": -400,
+      "y": -2650,
+      "station": {
+        "name": "Chongdelu Community",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8ckj7e": {
+      "id": "nmxzm8ckj7e",
+      "x": -400,
+      "y": -2600,
+      "station": {
+        "name": "Chongde-Tanfu",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8ckn7f": {
+      "id": "nmxzm8ckn7f",
+      "x": -400,
+      "y": -2550,
+      "station": {
+        "name": "European Community",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8ckq7g": {
+      "id": "nmxzm8ckq7g",
+      "x": -400,
+      "y": -2500,
+      "station": {
+        "name": "Tianmu Community",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cks7h": {
+      "id": "nmxzm8cks7h",
+      "x": -400,
+      "y": -2450,
+      "station": {
+        "name": "Chongde-Yatan",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cku7i": {
+      "id": "nmxzm8cku7i",
+      "x": -400,
+      "y": -2400,
+      "station": {
+        "name": "Chongde-Dafeng 1st",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8ckx7j": {
+      "id": "nmxzm8ckx7j",
+      "x": -400,
+      "y": -2350,
+      "station": {
+        "name": "Hongsheng Gas Station",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cl07k": {
+      "id": "nmxzm8cl07k",
+      "x": -400,
+      "y": -2300,
+      "station": {
+        "name": "Chongde-Huanzhong",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cl27l": {
+      "id": "nmxzm8cl27l",
+      "x": -400,
+      "y": -2250,
+      "station": {
+        "name": "Baseball Stadium",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cl57m": {
+      "id": "nmxzm8cl57m",
+      "x": -400,
+      "y": -2200,
+      "station": {
+        "name": "Jincun Market",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cl77n": {
+      "id": "nmxzm8cl77n",
+      "x": -400,
+      "y": -2150,
+      "station": {
+        "name": "Chongde-Fengle",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cla7o": {
+      "id": "nmxzm8cla7o",
+      "x": -400,
+      "y": -2100,
+      "station": {
+        "name": "Chongde 10th Road",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8clc7p": {
+      "id": "nmxzm8clc7p",
+      "x": -400,
+      "y": -2050,
+      "station": {
+        "name": "Chongde 9th Road",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8clf7q": {
+      "id": "nmxzm8clf7q",
+      "x": -400,
+      "y": -1950,
+      "station": {
+        "name": "Chongde-Shanxi",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cli7r": {
+      "id": "nmxzm8cli7r",
+      "x": -400,
+      "y": -1900,
+      "station": {
+        "name": "Beitun District Admin. Building",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cll7s": {
+      "id": "nmxzm8cll7s",
+      "x": -400,
+      "y": -1850,
+      "station": {
+        "name": "Chongde 6th Road",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cln7t": {
+      "id": "nmxzm8cln7t",
+      "x": -400,
+      "y": -1800,
+      "station": {
+        "name": "Chongde 5th Road",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8clq7u": {
+      "id": "nmxzm8clq7u",
+      "x": -400,
+      "y": -1750,
+      "station": {
+        "name": "Chongde 1st Road",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cls7v": {
+      "id": "nmxzm8cls7v",
+      "x": -400,
+      "y": -1700,
+      "station": {
+        "name": "Chongde J.H.S.",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8clv7w": {
+      "id": "nmxzm8clv7w",
+      "x": -400,
+      "y": -1650,
+      "station": {
+        "name": "Chongde-Shenyang",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cly7x": {
+      "id": "nmxzm8cly7x",
+      "x": -400,
+      "y": -1500,
+      "station": {
+        "name": "Chongde-Beiping",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cm17y": {
+      "id": "nmxzm8cm17y",
+      "x": -400,
+      "y": -1350,
+      "station": {
+        "name": "Chongde-Qingdao",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cm37z": {
+      "id": "nmxzm8cm37z",
+      "x": -400,
+      "y": -1200,
+      "station": {
+        "name": "Chongde Bridge",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cm780": {
+      "id": "nmxzm8cm780",
+      "x": -400,
+      "y": -1100,
+      "station": {
+        "name": "Chongde-Dehua",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cme81": {
+      "id": "nmxzm8cme81",
+      "x": 200,
+      "y": 100,
+      "station": {
+        "name": "Dazhi North Road",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cmh82": {
+      "id": "nmxzm8cmh82",
+      "x": 250,
+      "y": 100,
+      "station": {
+        "name": "Mode Mall",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cmk83": {
+      "id": "nmxzm8cmk83",
+      "x": 300,
+      "y": 100,
+      "station": {
+        "name": "Dazhi-Zhongxiao",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cmm84": {
+      "id": "nmxzm8cmm84",
+      "x": 350,
+      "y": 100,
+      "station": {
+        "name": "Jiancheng-Dazhen",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cmp85": {
+      "id": "nmxzm8cmp85",
+      "x": 450,
+      "y": 100,
+      "station": {
+        "name": "New Jianguo Market",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cms86": {
+      "id": "nmxzm8cms86",
+      "x": 500,
+      "y": 100,
+      "station": {
+        "name": "New Jianguo Market",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cmv87": {
+      "id": "nmxzm8cmv87",
+      "x": 550,
+      "y": 100,
+      "station": {
+        "name": "Factory Of Teikoku Seitou",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cn388": {
+      "id": "nmxzm8cn388",
+      "x": -650,
+      "y": 100,
+      "station": {
+        "name": "Chaoyang-Sanmin",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cn789": {
+      "id": "nmxzm8cn789",
+      "x": -600,
+      "y": 100,
+      "station": {
+        "name": "Budokan Martial Arts Hall",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cna8a": {
+      "id": "nmxzm8cna8a",
+      "x": -550,
+      "y": 100,
+      "station": {
+        "name": "Taichung District Court",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cnd8b": {
+      "id": "nmxzm8cnd8b",
+      "x": -500,
+      "y": 100,
+      "station": {
+        "name": "Taichung Girls S.H.S.",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzm8cng8c": {
+      "id": "nmxzm8cng8c",
+      "x": -150,
+      "y": -350,
+      "station": {
+        "name": "Gancheng",
+        "label": "ne",
+        "pinned": true
+      }
+    },
+    "nmxzm8cnj8d": {
+      "id": "nmxzm8cnj8d",
+      "x": -250,
+      "y": -450,
+      "station": {
+        "name": "Taichung Park",
+        "label": "ne",
+        "pinned": true
+      }
+    },
+    "nmxzm8cnm8e": {
+      "id": "nmxzm8cnm8e",
+      "x": -350,
+      "y": -550,
+      "station": {
+        "name": "Chunghsing Hall",
+        "label": "ne",
+        "pinned": true
+      }
+    },
+    "nmxzm8cnp8f": {
+      "id": "nmxzm8cnp8f",
+      "x": -350,
+      "y": -900,
+      "station": {
+        "name": "Yixin Market",
+        "label": "se",
+        "pinned": true
+      }
+    },
+    "nmxzm8cns8g": {
+      "id": "nmxzm8cns8g",
+      "x": -300,
+      "y": -950,
+      "station": {
+        "name": "Shin-min S.H.S.",
+        "label": "se",
+        "pinned": true
+      }
+    },
+    "nmxzm8cnu8h": {
+      "id": "nmxzm8cnu8h",
+      "x": -250,
+      "y": -1000,
+      "station": {
+        "name": "Baojue Temple",
+        "label": "se",
+        "pinned": true
+      }
+    },
+    "nmxzm8cny8i": {
+      "id": "nmxzm8cny8i",
+      "x": -200,
+      "y": -1050,
+      "station": {
+        "name": "Motor Vehicles",
+        "label": "se",
+        "pinned": true
+      }
+    },
+    "nmxzm8co18j": {
+      "id": "nmxzm8co18j",
+      "x": -150,
+      "y": -1100,
+      "station": {
+        "name": "Beitun E.S.",
+        "label": "se",
+        "pinned": true
+      }
+    },
+    "nmxzm8co68k": {
+      "id": "nmxzm8co68k",
+      "x": -100,
+      "y": -1150,
+      "station": {
+        "name": "Beitun",
+        "label": "se",
+        "pinned": true
+      }
+    },
+    "nmxzm8coa8l": {
+      "id": "nmxzm8coa8l",
+      "x": -50,
+      "y": -1250,
+      "station": {
+        "name": "Sanguang J.H.S.",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cog8m": {
+      "id": "nmxzm8cog8m",
+      "x": -50,
+      "y": -1300,
+      "station": {
+        "name": "Dakengkou",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cok8n": {
+      "id": "nmxzm8cok8n",
+      "x": -50,
+      "y": -1350,
+      "station": {
+        "name": "Beitun-Wenxin",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8coo8o": {
+      "id": "nmxzm8coo8o",
+      "x": -50,
+      "y": -1400,
+      "station": {
+        "name": "B&Q Beitun Branch",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cou8p": {
+      "id": "nmxzm8cou8p",
+      "x": -50,
+      "y": -1450,
+      "station": {
+        "name": "Beitun-Chongde 2nd",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cp08q": {
+      "id": "nmxzm8cp08q",
+      "x": -50,
+      "y": -1500,
+      "station": {
+        "name": "Beixin J.H.S.",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cp48r": {
+      "id": "nmxzm8cp48r",
+      "x": -50,
+      "y": -1550,
+      "station": {
+        "name": " ",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cp88s": {
+      "id": "nmxzm8cp88s",
+      "x": -50,
+      "y": -1650,
+      "station": {
+        "name": "Beitun-Biliu 1st Lane",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cpe8t": {
+      "id": "nmxzm8cpe8t",
+      "x": -50,
+      "y": -1700,
+      "station": {
+        "name": "Zhongshan 1st Lane",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cpl8u": {
+      "id": "nmxzm8cpl8u",
+      "x": -50,
+      "y": -1800,
+      "station": {
+        "name": "Jiamao Zhongshan Hall",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cpr8v": {
+      "id": "nmxzm8cpr8v",
+      "x": -50,
+      "y": -1850,
+      "station": {
+        "name": "Zhongshan-Zhongxing",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cpw8w": {
+      "id": "nmxzm8cpw8w",
+      "x": -50,
+      "y": -1900,
+      "station": {
+        "name": " ",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cq38x": {
+      "id": "nmxzm8cq38x",
+      "x": 0,
+      "y": -1900,
+      "station": {
+        "name": "Toujiacuo",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmxzm8cq78y": {
+      "id": "nmxzm8cq78y",
+      "x": -50,
+      "y": -1950,
+      "station": {
+        "name": "Wayao",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cqc8z": {
+      "id": "nmxzm8cqc8z",
+      "x": -50,
+      "y": -2050,
+      "station": {
+        "name": "Chyau-Zhong E.S.",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cqh90": {
+      "id": "nmxzm8cqh90",
+      "x": -50,
+      "y": -2100,
+      "station": {
+        "name": "Zhongshan-Hezuo",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cqn91": {
+      "id": "nmxzm8cqn91",
+      "x": -50,
+      "y": -2200,
+      "station": {
+        "name": "Yuantong S. Road",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cqr92": {
+      "id": "nmxzm8cqr92",
+      "x": -50,
+      "y": -2250,
+      "station": {
+        "name": "Zhongshan-Tanzi",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cqv93": {
+      "id": "nmxzm8cqv93",
+      "x": -50,
+      "y": -2300,
+      "station": {
+        "name": " ",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cr094": {
+      "id": "nmxzm8cr094",
+      "x": 0,
+      "y": -2300,
+      "station": {
+        "name": "Tanzi",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmxzm8cr495": {
+      "id": "nmxzm8cr495",
+      "x": -50,
+      "y": -2350,
+      "station": {
+        "name": "Tanzi E.S.",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cr896": {
+      "id": "nmxzm8cr896",
+      "x": -50,
+      "y": -2400,
+      "station": {
+        "name": "TTIP",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8crb97": {
+      "id": "nmxzm8crb97",
+      "x": -50,
+      "y": -2500,
+      "station": {
+        "name": "OKUMA CENTER",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8crf98": {
+      "id": "nmxzm8crf98",
+      "x": -50,
+      "y": -2550,
+      "station": {
+        "name": "S.P.I.L.",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cri99": {
+      "id": "nmxzm8cri99",
+      "x": -50,
+      "y": -2600,
+      "station": {
+        "name": "Hong Wen S.H.S.",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8crm9a": {
+      "id": "nmxzm8crm9a",
+      "x": -50,
+      "y": -2700,
+      "station": {
+        "name": "Zhongshan-Xianghe",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8crq9b": {
+      "id": "nmxzm8crq9b",
+      "x": -50,
+      "y": -2750,
+      "station": {
+        "name": "Xiaolilin",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cru9c": {
+      "id": "nmxzm8cru9c",
+      "x": -50,
+      "y": -2800,
+      "station": {
+        "name": " ",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8crx9d": {
+      "id": "nmxzm8crx9d",
+      "x": 0,
+      "y": -2800,
+      "station": {
+        "name": "Lilin",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmxzm8cs19e": {
+      "id": "nmxzm8cs19e",
+      "x": -50,
+      "y": -2850,
+      "station": {
+        "name": "Tobacco Factory",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cs49f": {
+      "id": "nmxzm8cs49f",
+      "x": -50,
+      "y": -2900,
+      "station": {
+        "name": "Cultural Community",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8cs89g": {
+      "id": "nmxzm8cs89g",
+      "x": -50,
+      "y": -3350,
+      "station": {
+        "name": "Fengyuan Voc. School",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8csc9h": {
+      "id": "nmxzm8csc9h",
+      "x": -50,
+      "y": -3400,
+      "station": {
+        "name": "Fengyuan Telecom Office",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8csf9i": {
+      "id": "nmxzm8csf9i",
+      "x": -50,
+      "y": -3500,
+      "station": {
+        "name": "Taiwan Business Bank",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8csj9j": {
+      "id": "nmxzm8csj9j",
+      "x": -50,
+      "y": -3550,
+      "station": {
+        "name": "Mazu Temple",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzm8csn9k": {
+      "id": "nmxzm8csn9k",
+      "x": -50,
+      "y": -3600,
+      "station": {
+        "name": "Heping Street",
+        "label": "w",
+        "pinned": true
+      }
+    }
+  },
+  "lines": [
+    {
+      "id": "300",
+      "code": "300",
+      "name": "Taiwan Boulevard",
+      "color": "#D8232F",
+      "type": "brt",
+      "path": [
+        "nmxzm8cb81",
+        "nmxzm8cc42h",
+        "nmxzm8cc52i",
+        "nmxzm8cb94",
+        "nmxzm8cb82",
+        "nmxzm8ccg2t",
+        "nmxzm8ccg2u",
+        "nmxzm8cch2v",
+        "nmxzm8cci2w",
+        "nmxzm8ccj2x",
+        "nmxzm8ccj2y",
+        "nmxzm8cck2z",
+        "nmxzm8ccl30",
+        "nmxzm8cby28",
+        "nmxzm8ccm31",
+        "nmxzm8ccm32",
+        "nmxzm8ccn33",
+        "nmxzm8cco34",
+        "nmxzm8ccp35",
+        "nmxzm8ccq36",
+        "nmxzm8ccr37",
+        "nmxzm8ccs38",
+        "nmxzm8cct39",
+        "nmxzm8cct3a",
+        "nmxzm8ccu3b",
+        "nmxzm8ccv3c",
+        "nmxzm8cb83"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "both",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {
+        "nmxzm8cc42h": "back",
+        "nmxzm8cc52i": "back"
+      },
+      "beside": true,
+      "besideText": "",
+      "besideAt": {}
+    },
+    {
+      "id": "500",
+      "code": "500",
+      "name": "Zhongqing",
+      "color": "#2A4FA5",
+      "type": "brt",
+      "path": [
+        "nmxzm8cb81",
+        "nmxzm8cc42h",
+        "nmxzm8cc52i",
+        "nmxzm8cb94",
+        "nmxzm8cc62j",
+        "nmxzm8cc72k",
+        "nmxzm8cb95",
+        "nmxzm8cc82l",
+        "nmxzm8cc92m",
+        "nmxzm8cb96",
+        "nmxzm8ccx3d",
+        "nmxzm8ccy3e",
+        "nmxzm8ccy3f",
+        "nmxzm8ccz3g",
+        "nmxzm8cb97",
+        "nmxzm8cb98",
+        "nmxzm8cd03h",
+        "nmxzm8cd13i",
+        "nmxzm8cd23j",
+        "nmxzm8cd33k",
+        "nmxzm8cd43l",
+        "nmxzm8cd53m",
+        "nmxzm8cd63n",
+        "nmxzm8cd83o",
+        "nmxzm8cd93p",
+        "nmxzm8cbw25",
+        "nmxzm8cdb3q",
+        "nmxzm8cdd3r",
+        "nmxzm8cde3s",
+        "nmxzm8cdg3t",
+        "nmxzm8cdh3u",
+        "nmxzm8cdi3v",
+        "nmxzm8cdj3w",
+        "nmxzm8cdk3x",
+        "nmxzm8cdm3y",
+        "nmxzm8cdn3z",
+        "nmxzm8cdo40",
+        "nmxzm8cdp41",
+        "nmxzm8cdq42",
+        "nmxzm8cdr43",
+        "nmxzm8cds44",
+        "nmxzm8cdt45",
+        "nmxzm8cdu46",
+        "nmxzm8cdv47",
+        "nmxzm8cdx48",
+        "nmxzm8cdy49",
+        "nmxzm8cdz4a",
+        "nmxzm8ce04b",
+        "nmxzm8ce14c",
+        "nmxzm8ce34d",
+        "nmxzm8ce44e",
+        "nmxzm8ce54f",
+        "nmxzm8ce64g",
+        "nmxzm8cb99",
+        "nmxzm8ce84h",
+        "nmxzm8cea4i",
+        "nmxzm8ceb4j",
+        "nmxzm8ced4k",
+        "nmxzm8cee4l",
+        "nmxzm8cb9a",
+        "nmxzm8ceg4m",
+        "nmxzm8ceh4n",
+        "nmxzm8cej4o",
+        "nmxzm8cek4p",
+        "nmxzm8cem4q",
+        "nmxzm8cen4r",
+        "nmxzm8ceo4s",
+        "nmxzm8cep4t",
+        "nmxzm8cb9b"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "both",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {
+        "nmxzm8cc42h": "forward",
+        "nmxzm8cc52i": "forward",
+        "nmxzm8cb94": "forward"
+      },
+      "beside": true,
+      "besideText": "",
+      "besideAt": {}
+    },
+    {
+      "id": "200",
+      "code": "200",
+      "name": "Zhongxing",
+      "color": "#3DB851",
+      "type": "brt",
+      "path": [
+        "nmxzm8cb9c",
+        "nmxzm8ces4u",
+        "nmxzm8cet4v",
+        "nmxzm8cev4w",
+        "nmxzm8cew4x",
+        "nmxzm8cb9d",
+        "nmxzm8cez4y",
+        "nmxzm8cf14z",
+        "nmxzm8cb9e",
+        "nmxzm8cf350",
+        "nmxzm8cf551",
+        "nmxzm8cf652",
+        "nmxzm8cf853",
+        "nmxzm8cfa54",
+        "nmxzm8cfc55",
+        "nmxzm8cfe56",
+        "nmxzm8cfh57",
+        "nmxzm8cfj58",
+        "nmxzm8cfk59",
+        "nmxzm8cfm5a",
+        "nmxzm8cfo5b",
+        "nmxzm8cfp5c",
+        "nmxzm8cfr5d",
+        "nmxzm8cft5e",
+        "nmxzm8cfu5f",
+        "nmxzm8cfw5g",
+        "nmxzm8cfx5h",
+        "nmxzm8cg05i",
+        "nmxzm8cg15j",
+        "nmxzm8cg35k",
+        "nmxzm8cg55l",
+        "nmxzm8cg65m",
+        "nmxzm8cg85n",
+        "nmxzm8cg95o",
+        "nmxzm8cgb5p",
+        "nmxzm8cgc5q",
+        "nmxzm8cge5r",
+        "nmxzm8cgg5s",
+        "nmxzm8cgi5t",
+        "nmxzm8cb9j",
+        "nmxzm8cba10",
+        "nmxzm8cb81",
+        "nmxzm8cc42h",
+        "nmxzm8cc52i",
+        "nmxzm8cb94",
+        "nmxzm8cc62j",
+        "nmxzm8cc72k",
+        "nmxzm8cb95",
+        "nmxzm8cc82l",
+        "nmxzm8cc92m",
+        "nmxzm8cb96",
+        "nmxzm8cca2n",
+        "nmxzm8cba13",
+        "nmxzm8ccb2o",
+        "nmxzm8cb9f",
+        "nmxzm8cb9g"
+      ],
+      "numbers": {},
+      "skips": [
+        "nmxzm8cb9j",
+        "nmxzm8cca2n",
+        "nmxzm8cb9f"
+      ],
+      "badges": "both",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {
+        "nmxzm8cfm5a": "forward",
+        "nmxzm8cc42h": "forward",
+        "nmxzm8cc52i": "forward",
+        "nmxzm8cb94": "forward",
+        "nmxzm8ccb2o": "forward"
+      },
+      "beside": true,
+      "besideText": "",
+      "besideAt": {}
+    },
+    {
+      "id": "100",
+      "code": "100",
+      "name": "Fuxing",
+      "color": "#F9B233",
+      "type": "brt",
+      "path": [
+        "nmxzm8cb9h",
+        "nmxzm8cb9i",
+        "nmxzm8cgj5u",
+        "nmxzm8cgl5v",
+        "nmxzm8cgn5w",
+        "nmxzm8cgo5x",
+        "nmxzm8cgq5y",
+        "nmxzm8cgs5z",
+        "nmxzm8cgu60",
+        "nmxzm8cgw61",
+        "nmxzm8cgy62",
+        "nmxzm8ch063",
+        "nmxzm8ch264",
+        "nmxzm8ch465",
+        "nmxzm8ch666",
+        "nmxzm8ch867",
+        "nmxzm8cha68",
+        "nmxzm8chb69",
+        "nmxzm8che6a",
+        "nmxzm8chg6b",
+        "nmxzm8chi6c",
+        "nmxzm8chk6d",
+        "nmxzm8chm6e",
+        "nmxzm8cho6f",
+        "nmxzm8chq6g",
+        "nmxzm8cht6h",
+        "nmxzm8cb9j",
+        "nmxzm8cba10",
+        "nmxzm8cb81"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "both",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {
+        "nmxzm8ch666": "forward"
+      },
+      "beside": true,
+      "besideText": "",
+      "besideAt": {}
+    },
+    {
+      "id": "700",
+      "code": "700",
+      "name": "Chongde",
+      "color": "#6E3083",
+      "type": "brt",
+      "path": [
+        "nmxzm8cbak",
+        "nmxzm8ci16i",
+        "nmxzm8ci56j",
+        "nmxzm8ci76k",
+        "nmxzm8cia6l",
+        "nmxzm8cic6m",
+        "nmxzm8cie6n",
+        "nmxzm8cig6o",
+        "nmxzm8cij6p",
+        "nmxzm8cil6q",
+        "nmxzm8cin6r",
+        "nmxzm8cbal",
+        "nmxzm8cit6s",
+        "nmxzm8ciw6t",
+        "nmxzm8ciz6u",
+        "nmxzm8cbam",
+        "nmxzm8cj16v",
+        "nmxzm8cj36w",
+        "nmxzm8cj56x",
+        "nmxzm8cban",
+        "nmxzm8cj76y",
+        "nmxzm8cbao",
+        "nmxzm8cja6z",
+        "nmxzm8cjd70",
+        "nmxzm8cjf71",
+        "nmxzm8cji72",
+        "nmxzm8cjk73",
+        "nmxzm8cbap",
+        "nmxzm8cbaq",
+        "nmxzm8cjm74",
+        "nmxzm8cbar",
+        "nmxzm8cbas",
+        "nmxzm8cjr75",
+        "nmxzm8cbat",
+        "nmxzm8cju76",
+        "nmxzm8cjw77",
+        "nmxzm8cjz78",
+        "nmxzm8ck179",
+        "nmxzm8ck37a",
+        "nmxzm8ck57b",
+        "nmxzm8cbau",
+        "nmxzm8cka7c",
+        "nmxzm8ckd7d",
+        "nmxzm8ckj7e",
+        "nmxzm8ckn7f",
+        "nmxzm8ckq7g",
+        "nmxzm8cks7h",
+        "nmxzm8cku7i",
+        "nmxzm8ckx7j",
+        "nmxzm8cl07k",
+        "nmxzm8cl27l",
+        "nmxzm8cl57m",
+        "nmxzm8cl77n",
+        "nmxzm8cla7o",
+        "nmxzm8clc7p",
+        "nmxzm8clf7q",
+        "nmxzm8cli7r",
+        "nmxzm8cll7s",
+        "nmxzm8cln7t",
+        "nmxzm8clq7u",
+        "nmxzm8cls7v",
+        "nmxzm8clv7w",
+        "nmxzm8cbv24",
+        "nmxzm8cly7x",
+        "nmxzm8cm17y",
+        "nmxzm8cm37z",
+        "nmxzm8cm780",
+        "nmxzm8cb9f",
+        "nmxzm8ccb2o",
+        "nmxzm8cba13",
+        "nmxzm8cca2n",
+        "nmxzm8cb96",
+        "nmxzm8cc92m",
+        "nmxzm8cc82l",
+        "nmxzm8cb95",
+        "nmxzm8cc72k",
+        "nmxzm8cc62j",
+        "nmxzm8cb94",
+        "nmxzm8ccd2p",
+        "nmxzm8cbav",
+        "nmxzm8cce2q",
+        "nmxzm8cbaw",
+        "nmxzm8cbax",
+        "nmxzm8cce2r",
+        "nmxzm8ccf2s",
+        "nmxzm8cba10",
+        "nmxzm8cme81",
+        "nmxzm8cmh82",
+        "nmxzm8cmk83",
+        "nmxzm8cmm84",
+        "nmxzm8cmp85",
+        "nmxzm8cms86",
+        "nmxzm8cmv87",
+        "nmxzm8cbay"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "both",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {
+        "nmxzm8cbak": "forward",
+        "nmxzm8ci16i": "forward",
+        "nmxzm8ci56j": "forward",
+        "nmxzm8ci76k": "forward",
+        "nmxzm8cia6l": "forward",
+        "nmxzm8cic6m": "forward",
+        "nmxzm8cie6n": "forward",
+        "nmxzm8cig6o": "forward",
+        "nmxzm8cij6p": "forward",
+        "nmxzm8cjf71": "forward",
+        "nmxzm8cji72": "forward",
+        "nmxzm8cca2n": "forward",
+        "nmxzm8cb94": "forward",
+        "nmxzm8ccf2s": "forward",
+        "nmxzm8cmh82": "forward",
+        "nmxzm8cmk83": "forward",
+        "nmxzm8cmm84": "forward",
+        "nmxzm8cmp85": "forward",
+        "nmxzm8cms86": "forward",
+        "nmxzm8cmv87": "forward"
+      },
+      "beside": true,
+      "besideText": "",
+      "besideAt": {}
+    },
+    {
+      "id": "900",
+      "code": "900",
+      "name": "Beitun",
+      "color": "#009FA6",
+      "type": "brt",
+      "path": [
+        "nmxzm8cbaz",
+        "nmxzm8cn388",
+        "nmxzm8cn789",
+        "nmxzm8cna8a",
+        "nmxzm8cnd8b",
+        "nmxzm8cbax",
+        "nmxzm8cce2r",
+        "nmxzm8ccf2s",
+        "nmxzm8cba10",
+        "nmxzm8cba11",
+        "nmxzm8cc32g",
+        "nmxzm8cba12",
+        "nmxzm8cng8c",
+        "nmxzm8cnj8d",
+        "nmxzm8cnm8e",
+        "nmxzm8cb95",
+        "nmxzm8cc82l",
+        "nmxzm8cc92m",
+        "nmxzm8cb96",
+        "nmxzm8cca2n",
+        "nmxzm8cba13",
+        "nmxzm8cnp8f",
+        "nmxzm8cns8g",
+        "nmxzm8cnu8h",
+        "nmxzm8cny8i",
+        "nmxzm8co18j",
+        "nmxzm8co68k",
+        "nmxzm8cba14",
+        "nmxzm8coa8l",
+        "nmxzm8cog8m",
+        "nmxzm8cok8n",
+        "nmxzm8coo8o",
+        "nmxzm8cou8p",
+        "nmxzm8cp08q",
+        "nmxzm8cp48r",
+        "nmxzm8cp88s",
+        "nmxzm8cpe8t",
+        "nmxzm8cpl8u",
+        "nmxzm8cpr8v",
+        "nmxzm8cpw8w",
+        "nmxzm8cq78y",
+        "nmxzm8cqc8z",
+        "nmxzm8cqh90",
+        "nmxzm8cqn91",
+        "nmxzm8cqr92",
+        "nmxzm8cqv93",
+        "nmxzm8cr495",
+        "nmxzm8cr896",
+        "nmxzm8crb97",
+        "nmxzm8crf98",
+        "nmxzm8cri99",
+        "nmxzm8crm9a",
+        "nmxzm8crq9b",
+        "nmxzm8cru9c",
+        "nmxzm8cs19e",
+        "nmxzm8cs49f",
+        "nmxzm8cbat",
+        "nmxzm8cjr75",
+        "nmxzm8cbas",
+        "nmxzm8cs89g",
+        "nmxzm8csc9h",
+        "nmxzm8csf9i",
+        "nmxzm8csj9j",
+        "nmxzm8csn9k",
+        "nmxzm8cba15"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "both",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {
+        "nmxzm8cn388": "forward",
+        "nmxzm8cn789": "forward",
+        "nmxzm8cc32g": "forward",
+        "nmxzm8csn9k": "forward"
+      },
+      "beside": true,
+      "besideText": "",
+      "besideAt": {}
+    },
+    {
+      "id": "C",
+      "code": "C",
+      "name": "TRA Coast line",
+      "color": "#00A3A1",
+      "type": "rail",
+      "path": [
+        "nmxzm8cbb16",
+        "nmxzm8cbn1t",
+        "nmxzm8cbo1u",
+        "nmxzm8cbo1v",
+        "nmxzm8cbp1w",
+        "nmxzm8cbp1x",
+        "nmxzm8cbq1y",
+        "nmxzm8cbr1z",
+        "nmxzm8cbb18",
+        "nmxzm8cbb17"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "both",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "besideAt": {}
+    },
+    {
+      "id": "CZ",
+      "code": "CZ",
+      "name": "TRA Chengzhui line",
+      "color": "#8B8F94",
+      "type": "rail",
+      "path": [
+        "nmxzm8cbb18",
+        "nmxzm8cbb19"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "both",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "besideAt": {}
+    },
+    {
+      "id": "HSR",
+      "code": "HSR",
+      "name": "Taiwan High Speed Rail",
+      "color": "#F05A28",
+      "type": "rail",
+      "path": [
+        "nmxzm8cbc1a",
+        "nmxzm8cbs20",
+        "nmxzm8cbc1b"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "both",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "besideAt": {}
+    },
+    {
+      "id": "M",
+      "code": "M",
+      "name": "TRA Mountain line",
+      "color": "#262D61",
+      "type": "rail",
+      "path": [
+        "nmxzm8cbc1c",
+        "nmxzm8cbf1k",
+        "nmxzm8cbk1o",
+        "nmxzm8crx9d",
+        "nmxzm8cr094",
+        "nmxzm8cq38x",
+        "nmxzm8cbu22",
+        "nmxzm8cbg1l",
+        "nmxzm8cbi1m",
+        "nmxzm8cbj1n",
+        "nmxzm8cbc1d",
+        "nmxzm8cbk1p",
+        "nmxzm8cbl1q",
+        "nmxzm8cbl1r",
+        "nmxzm8cbm1s",
+        "nmxzm8cbb19",
+        "nmxzm8cbb17",
+        "nmxzm8cbc1e"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "both",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "besideAt": {}
+    },
+    {
+      "id": "G",
+      "code": "G",
+      "name": "MRT Green line",
+      "color": "#8CC63F",
+      "type": "rail",
+      "path": [
+        "nmxzm8cbd1f",
+        "nmxzm8cbt21",
+        "nmxzm8cbu22",
+        "nmxzm8cp48r",
+        "nmxzm8cbv23",
+        "nmxzm8cbv24",
+        "nmxzm8cbw25",
+        "nmxzm8cbd1g",
+        "nmxzm8cbd1h",
+        "nmxzm8cbx26",
+        "nmxzm8cby27",
+        "nmxzm8cby28",
+        "nmxzm8cbz29",
+        "nmxzm8cbz2a",
+        "nmxzm8cc02b",
+        "nmxzm8cc02c",
+        "nmxzm8cbl1q",
+        "nmxzm8cbd1i",
+        "nmxzm8cc02d",
+        "nmxzm8cc12e",
+        "nmxzm8cc22f",
+        "nmxzm8cbd1j"
+      ],
+      "numbers": {
+        "nmxzm8cbd1f": "103a",
+        "nmxzm8cbt21": "103",
+        "nmxzm8cbu22": "104",
+        "nmxzm8cbv23": "105",
+        "nmxzm8cbv24": "106",
+        "nmxzm8cbw25": "107",
+        "nmxzm8cbx26": "108",
+        "nmxzm8cby27": "109",
+        "nmxzm8cby28": "110",
+        "nmxzm8cbz29": "111",
+        "nmxzm8cbz2a": "112",
+        "nmxzm8cc02b": "113",
+        "nmxzm8cc02c": "114",
+        "nmxzm8cbl1q": "115",
+        "nmxzm8cc02d": "116",
+        "nmxzm8cc12e": "117",
+        "nmxzm8cc22f": "118",
+        "nmxzm8cbd1j": "119"
+      },
+      "skips": [
+        "nmxzm8cp48r"
+      ],
+      "badges": "both",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "besideAt": {}
+    }
+  ],
+  "links": [
+    {
+      "id": "kmxzm8cst9l",
+      "a": "nmxzm8cb81",
+      "b": "nmxzm8cc32g"
+    },
+    {
+      "id": "kmxzm8cst9m",
+      "a": "nmxzm8cc32g",
+      "b": "nmxzm8cbj1n"
+    },
+    {
+      "id": "kmxzm8cst9n",
+      "a": "nmxzm8cp48r",
+      "b": "nmxzm8cbu22"
+    },
+    {
+      "id": "kmxzm8cst9o",
+      "a": "nmxzm8cpw8w",
+      "b": "nmxzm8cq38x"
+    },
+    {
+      "id": "kmxzm8cst9p",
+      "a": "nmxzm8cqv93",
+      "b": "nmxzm8cr094"
+    },
+    {
+      "id": "kmxzm8cst9q",
+      "a": "nmxzm8cru9c",
+      "b": "nmxzm8crx9d"
+    },
+    {
+      "id": "kmxzm8cst9r",
+      "a": "nmxzm8cba15",
+      "b": "nmxzm8cbk1o"
+    },
+    {
+      "id": "kmxzm8cst9s",
+      "a": "nmxzm8cbk1o",
+      "b": "nmxzm8cbal"
+    },
+    {
+      "id": "kmxzm8cst9t",
+      "a": "nmxzm8cb9h",
+      "b": "nmxzm8cbs20"
+    },
+    {
+      "id": "kmxzm8cst9u",
+      "a": "nmxzm8cbs20",
+      "b": "nmxzm8cbm1s"
+    },
+    {
+      "id": "kmxzm8cst9v",
+      "a": "nmxzm8cbm1s",
+      "b": "nmxzm8cbd1j"
+    }
+  ],
+  "trackOrders": {
+    "nmxzm8cb95|nmxzm8cc72k": {
+      "order": [
+        "200",
+        "500",
+        "700"
+      ],
+      "anchor": "700"
+    },
+    "nmxzm8cc62j|nmxzm8cc72k": {
+      "order": [
+        "700",
+        "500",
+        "200"
+      ],
+      "anchor": "700"
+    },
+    "nmxzm8cb94|nmxzm8cc62j": {
+      "order": [
+        "700",
+        "500",
+        "200"
+      ],
+      "anchor": "700"
+    }
+  },
+  "areas": [],
+  "texts": [],
+  "icons": [],
+  "sheet": {
+    "shown": true,
+    "title": "Taichung",
+    "subtitle": "Railways and trunk bus lines"
+  }
+}

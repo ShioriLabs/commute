@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+/* For line roundels only, as in the web app. */
+@font-face {
+  font-family: "PT Sans Roundel";
+  src: url("../../../libs/bunmo-renderer/scripts/fonts/PT_Sans-Web-Bold.ttf") format("truetype");
+  font-weight: 700;
+}
+
+@font-face {
+  font-family: "PT Sans Narrow Roundel";
+  src: url("../../../libs/bunmo-renderer/scripts/fonts/PT_Sans-Narrow-Web-Bold.ttf") format("truetype");
+  font-weight: 700;
+}
+
+/* Copied from apps/web/app/app.css, except the colours. */
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-roundel: "PT Sans Roundel", "Plus Jakarta Sans", ui-sans-serif, sans-serif;
+  --font-roundel-narrow: "PT Sans Narrow Roundel", "PT Sans Roundel", "Plus Jakarta Sans", ui-sans-serif, sans-serif;
+  --ease-ios-spring: cubic-bezier(0.36, 0.66, 0.04, 1);
+  /* The Rangkasbitung line's green. White is too faint on it, so what goes on top is dark. */
+  --color-brand: #96C83E;
+  /* From Hikari's hair, for what's switched on. */
+  --color-highlight: #E9FBC8;
+  /* For text and thin lines, where the brand green is too faint. */
+  --color-deep: #3F6212;
+}
+
+body {
+  font-optical-sizing: auto;
+  font-weight: 500;
+}
+
+@layer base {
+  button:not(:disabled), select, input[type="checkbox"], input[type="radio"], input[type="color"] {
+    cursor: pointer;
+  }
+
+  input[type="checkbox"], input[type="radio"] {
+    accent-color: var(--color-brand);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-deep);
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  .menu-in {
+    transform-origin: top left;
+    transition: opacity 150ms var(--ease-ios-spring), scale 150ms var(--ease-ios-spring);
+
+    @starting-style {
+      opacity: 0;
+      scale: 0.96;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+}
