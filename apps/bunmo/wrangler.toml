@@ -8,8 +8,13 @@ dev.inspector_port = 9235
 # Keep this here, so every deploy keeps the domain.
 routes = [{ pattern = "bunmo.shiorilabs.id", custom_domain = true }]
 workers_dev = false
+# Off by default without workers_dev.
+preview_urls = true
 
 [assets]
 directory = "./dist"
 # One page, so an unknown path is a 404.
 not_found_handling = "none"
+
+# Needed for preview builds of other branches, even when empty.
+[previews]
