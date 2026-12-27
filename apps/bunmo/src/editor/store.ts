@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import {
-  addArea, addIcon, addText, bendBetween, boxBetween, buildScene, closeOutline, deleteCorner, deleteDecor, deleteLine, deleteLink, deleteNode, drawLine, emptyMap, findCrossings, isRail, isStrip, joins, newId, PALETTE, parseMap, placeLabels, startsDiagonal, straighten,
+  addArea, addIcon, addText, bendBetween, boxBetween, buildScene, closeOutline, deleteCorner, deleteDecor, deleteLine, deleteLink, deleteNode, drawLine, emptyMap, findCrossings, isClosed, isRail, isStrip, joins, newId, PALETTE, parseMap, placeLabels, startsDiagonal, straighten,
   type AreaKind, type Crossing, type DraftPoint, type Hit, type IconName, type Line, type LineType, type MapDoc, type NewLine, type Point, type Scene, type TextStyle
 } from '@commute/bunmo-renderer/editor'
 import { begin, commit, redo, undo, type History } from './history'
@@ -137,6 +137,13 @@ export function canDrag(doc: MapDoc, s: Selection | null, hit: Hit | null): bool
   return s.kind === hit.kind && s.id === hit.id
 }
 
+/** Whether the selected line can be pulled off its track here, away from another line. */
+export function canDetach(doc: MapDoc, s: Selection | null, hit: Hit | null): hit is Extract<Hit, { kind: 'node' }> {
+  if (s?.kind !== 'line' || hit?.kind !== 'node') return false
+  const on = doc.lines.filter(l => l.path.includes(hit.id))
+  return on.length > 1 && on.some(l => l.id === s.id)
+}
+
 function stillThere(doc: MapDoc, s: Selection | null): Selection | null {
   if (!s) return null
   if (s.kind === 'node') return doc.nodes[s.id] ? s : null
@@ -271,19 +278,24 @@ function nextBranch({ id, code, name, color, type }: Line): NewLine {
   return { id: newId('l'), code, name: `${name} branch`, color, type, badges: 'both', branchOf: id }
 }
 
-/** Whether a line started at `p` carries on the selected one. */
-export function isSelectedEnd({ selection, history: { present: doc } }: EditorState, p: Point): boolean {
-  const line = selection?.kind === 'line' && doc.lines.find(l => l.id === selection.id)
-  return !!line && [line.path[0], line.path[line.path.length - 1]].some(id => !(line.branchOf && joins(doc, line, id)) && doc.nodes[id].x === p.x && doc.nodes[id].y === p.y)
+/** The line that drawing from here carries on: the selected one, or the only one here, at a free end. */
+export function lineToExtend({ selection, branchFrom, history: { present: doc } }: EditorState, p: Point): Line | undefined {
+  if (branchFrom) return undefined
+  const endsHere = (line: Line) => [line.path[0], line.path[line.path.length - 1]].some(id => !(line.branchOf && joins(doc, line, id)) && doc.nodes[id].x === p.x && doc.nodes[id].y === p.y)
+  const selected = selection?.kind === 'line' && doc.lines.find(l => l.id === selection.id)
+  if (selected && endsHere(selected)) return selected
+  const here = doc.lines.filter(l => l.path.some(id => doc.nodes[id].x === p.x && doc.nodes[id].y === p.y))
+  return here.length === 1 && !isClosed(here[0]) && endsHere(here[0]) ? here[0] : undefined
 }
 
-export function addDraftPoint(p: DraftPoint) {
-  const { draft, history, selection, newType, flipped, branchFrom } = state
+/** `fresh` starts a new line even where one could be carried on. */
+export function addDraftPoint(p: DraftPoint, fresh = false) {
+  const { draft, history, newType, flipped, branchFrom } = state
   const doc = history.present
   if (!draft) {
     const main = doc.lines.find(l => l.id === branchFrom)
-    const extending = isSelectedEnd(state, p)
-    set({ draft: { line: extending ? doc.lines.find(l => l.id === selection!.id)! : main ? nextBranch(main) : nextLine(doc, newType), points: [p] }, selection: extending ? selection : null })
+    const extended = fresh ? undefined : lineToExtend(state, p)
+    set({ draft: { line: extended ?? (main ? nextBranch(main) : nextLine(doc, newType)), points: [p] }, selection: extended ? { kind: 'line', id: extended.id } : null })
     return
   }
   const last = draft.points[draft.points.length - 1]

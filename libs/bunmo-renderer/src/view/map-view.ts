@@ -45,7 +45,7 @@ export function createMapView(canvas: HTMLCanvasElement, initial: MapDoc, { onTa
   function redraw() {
     frame ||= requestAnimationFrame(() => {
       frame = 0
-      if (size.width && size.height) renderer?.draw(view(), size, devicePixelRatio, false)
+      if (size.width && size.height) renderer?.draw(view(), size, devicePixelRatio, 0)
     })
   }
 

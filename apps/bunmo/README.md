@@ -14,7 +14,7 @@ It all runs in the browser, with no server:
 - **Exports PNG, SVG and PDF.** All three match the screen.
 - **Adds a title and legend** around the map when you want one, listing your lines and the symbols you used.
 
-**Local and private for now.** The visual style is FDTJ's design work. Talk to them before publishing the app, or sharing maps made with it.
+The look is based on Jakarta's wayfinding guidebook ([Kepgub DKI Jakarta 31/2022](https://jdih.jakarta.go.id/dokumenPeraturanDirectory/0031/2022KEPGUB003131.pdf)) and [FDTJ](https://transportforjakarta.or.id)'s Jakarta integration map. Bunmo isn't an FDTJ or government product. See [Attribution](#attribution).
 
 ## Running locally
 
@@ -32,6 +32,8 @@ Draw in whichever order suits the network:
 
 - **Line first**, good for BRT corridors. Pick Draw Line and click where the stations go. Shift+click adds a bend instead.
 - **Stations first**, good for rail. Place them with Add Station, then draw a line through them. Every station on the path joins the line.
+
+To carry on a line, pick Draw Line and start at its end. Where more than one line meets, select yours first. Alt+click starts a new line there instead.
 
 Lines stay at 45 and 90 degrees, and corners are added for you. Draw along another line to share its track. Lines sharing track sort themselves to cross as little as possible. Click a shared stretch to set the order yourself, and Auto-Order Lines undoes that.
 
@@ -53,9 +55,9 @@ Press A for the Add menu.
 
 - **Water, parks, land and rivers:** click the corners, then press Enter. Sides follow the 45/90 grid while you draw, and corners can go anywhere on the grid afterwards. The small dot on a side adds a corner.
 - **Connection areas:** drag a box with its edges on the stations that connect by walking outside. The border should run through their dots.
-- **Text and icons:** click where they go. They move in half grid steps, and station names keep clear of them.
+- **Text and icons:** click where they go. They always move in half grid steps, and station names keep clear of them.
 
-Click anything to select it before you drag it. Until then, dragging pans the map, so nothing moves by accident. With a line selected, its bends can be dragged right away.
+Click anything to select it before you drag it. Until then, dragging pans the map, so nothing moves by accident. Hold Shift while dragging for half grid steps. With a line selected, its bends can be dragged right away. That moves every line sharing the bend. To take only the selected line off the shared track, hold Alt while dragging one of its bends or stations. The stretch moves along up to the next turns, and the other lines keep the stations.
 
 ### Title and legend
 
@@ -67,7 +69,10 @@ With nothing selected, turn on **Show Title and Legend** in the side panel. The 
 | --- | --- |
 | V / L / S / K | Select / Draw Line / Add Station / Link Stations |
 | A | Add areas, text and icons |
-| Shift+click | Add a bend while drawing |
+| Shift+click | Add a bend while drawing a line |
+| Alt+click | Start a new line at the end of another |
+| Alt+drag | Take the selected line off track it shares |
+| Shift | Use half grid steps while dragging, adding stations or drawing areas |
 | F | Flip the next corner while drawing |
 | Backspace | Take back the last click while drawing, or delete the selection |
 | Enter or Esc | Finish the line or area |
@@ -115,4 +120,5 @@ pnpm --filter @commute/bunmo --filter @commute/bunmo-renderer lint
 - Fonts: PT Sans and PT Sans Narrow, © ParaType, [SIL Open Font License 1.1](../../libs/bunmo-renderer/scripts/fonts/OFL-PTSans.txt).
 - Map icons: [Phosphor](https://phosphoricons.com), MIT.
 - Fixture maps: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL), and Wikipedia. Details are in [their README](../../libs/bunmo-renderer/fixtures/README.md).
-- Visual style: after FDTJ's Jakarta integration map.
+- Line badges and typeface: Jakarta's wayfinding guidebook, adopted by [Kepgub DKI Jakarta 31/2022](https://jdih.jakarta.go.id/dokumenPeraturanDirectory/0031/2022KEPGUB003131.pdf).
+- Map style: measured from the Jakarta integration map by [FDTJ](https://transportforjakarta.or.id), © 2026-12 (AYS, AP, F(A), FHW, HFS, MAD, MD, MIS, RG). Their map isn't included here.

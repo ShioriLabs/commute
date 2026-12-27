@@ -1,4 +1,4 @@
-import { familyOf, joins, mainId, tieBranches } from './branches'
+import { familyOf, isClosed, joins, mainId, tieBranches } from './branches'
 import { isLoop, isRail, newId, segmentKey, type LabelAlign, type LabelSide, type Line, type Link, type MapDoc, type NewLine, type Point, type SectionStyle, type Station, type TrackOrder } from './types'
 
 const EPS = 1e-6
@@ -140,6 +140,7 @@ function normalize(doc: MapDoc): MapDoc {
   }
 
   weld(doc)
+  for (const line of doc.lines) line.path = unfold(line.path)
   // Before branches are tied, or one could end up on a line that's about to go.
   doc.lines = doc.lines.filter(l => l.path.length > 1)
   tieBranches(doc)
@@ -208,6 +209,25 @@ function weld(doc: MapDoc) {
     }
     line.path = path
   }
+}
+
+/**
+ * Takes out track a line runs back over, left by a node dragged past its neighbours: there, back and
+ * there again is just there, and so is an end that turns back. Real reversals go on somewhere else.
+ */
+function unfold(path: string[]): string[] {
+  for (let turn = 1; turn < path.length - 1; turn++) {
+    let back = 0
+    while (turn - back > 0 && turn + back < path.length - 1 && path[turn - back - 1] === path[turn + back + 1]) back++
+    if (!back) continue
+    if (turn + back === path.length - 1) return unfold(path.slice(0, turn + 1))
+    if (turn - back === 0) return unfold(path.slice(turn))
+    for (let k = back; k > 0; k--) {
+      const there = path.slice(turn - k, turn + 1)
+      if (there.every((id, i) => id === path[turn + k + i])) return unfold([...path.slice(0, turn), ...path.slice(turn + 2 * k)])
+    }
+  }
+  return path
 }
 
 /** Drops plain nodes that every line runs straight through. */
@@ -304,6 +324,79 @@ export function moveNode(doc: MapDoc, id: string, to: Point): MapDoc {
       }
     })
   }
+  return normalize(next)
+}
+
+/**
+ * Pulls one line off the track it shares, by one of its nodes. The run it's on moves along up to the
+ * next turns, and the other lines keep the old track with its stations.
+ */
+export function detachLine(doc: MapDoc, lineId: string, id: string, to: Point): MapDoc {
+  const next = clone(doc)
+  const line = next.lines.find(l => l.id === lineId)
+  if (!line?.path.includes(id)) return doc
+  const others = next.lines.filter(l => l !== line)
+  const from = next.nodes[id]
+  if (same(from, to)) return doc
+
+  const taken = new Set(others.flatMap(l => l.path.slice(1).map((n, i) => segmentKey(l.path[i], n))))
+  const shared = (a: string, b: string) => taken.has(segmentKey(a, b))
+  // Lines that end on this one. They follow where it's pulled, and hold it everywhere else.
+  const ending = (node: string) => others.filter(l => joins(next, l, node) === line)
+
+  // A closed line has no ends, so its path goes round.
+  const closed = isClosed(line)
+  const ring = closed ? line.path.slice(0, -1) : line.path
+  const at = (i: number): string | undefined => closed ? ring[(i + ring.length) % ring.length] : ring[i]
+  // By place on the path: what goes there instead, or nothing.
+  const changed = new Map<number, string | null>()
+  const put = (i: number, node: string | null) => changed.set((i + ring.length) % ring.length, node)
+  const pulled = nodeAt(next, to)
+  for (const [middle, node] of ring.entries()) {
+    if (node !== id) continue
+    put(middle, pulled)
+    for (const step of [-1, 1]) {
+      let i = middle + step
+      for (let passed = 0; passed < ring.length; passed++, i += step) {
+        const [before, here, after] = [at(i - step), at(i), at(i + step)]
+        if (!before || !here || !after || here === id || after === id || ending(here).length) break
+        if (!between(next.nodes[here], next.nodes[before], next.nodes[after])) break
+        // Its own stations stay on it, and so does the last one it shares.
+        if (next.nodes[here].station && !(shared(before, here) && shared(here, after))) break
+        put(i, null)
+      }
+      const [turn, beyond] = [at(i), at(i + step)]
+      if (!turn || !beyond || turn === id || beyond === id || next.nodes[turn].station || ending(turn).length) continue
+      const slid = meet(next.nodes[beyond], next.nodes[turn], from, to)
+      put(i, slid && nodeAt(next, slid))
+    }
+  }
+
+  for (const other of ending(id)) {
+    const last = other.path.length - 1
+    if (other.path[0] === id) other.path[0] = pulled
+    if (other.path[last] === id) other.path[last] = pulled
+  }
+  const path: string[] = []
+  let left: [string, string][] = []
+  const old = line.path
+  for (const [i, node] of old.entries()) {
+    if (i > 0) left.push([old[i - 1], node])
+    const place = i % ring.length
+    const now = changed.has(place) ? changed.get(place)! : node
+    if (!now) continue
+    const last = path[path.length - 1]
+    if (last === now) continue
+    // New track keeps the line's own style, but not the order it had beside others.
+    if (last) for (const [a, b] of left) {
+      const style = line.sections[segmentKey(a, b)]
+      if (style) line.sections[segmentKey(last, now)] ??= style
+    }
+    left = []
+    path.push(now)
+  }
+  if (closed && path[0] !== path[path.length - 1]) path.push(path[0])
+  line.path = path
   return normalize(next)
 }
 

@@ -42,9 +42,10 @@ for fictional networks (Cities: Skylines) and real ones. The user currently uses
 tennessine.co.uk/metro, whose output reads as TfL. This would be the Jakarta
 equivalent.
 
-**Settle first:** the visual language is FDTJ's design work, and we have a working
-relationship with them. Personal use is fine. Anything published or branded
-"FDTJ-style" gets run past FDTJ, or built with them.
+**Credit:** the line badges and typeface follow Jakarta's wayfinding guidebook
+([Kepgub DKI Jakarta 31/2022](https://jdih.jakarta.go.id/dokumenPeraturanDirectory/0031/2022KEPGUB003131.pdf)).
+The rest of the look was measured from FDTJ's integration map, © 2026-12. Credit both, don't
+call bunmo an FDTJ product, and don't include their map or a redraw of it.
 
 ## The style, as already measured
 
@@ -126,7 +127,3 @@ Before Commute's `/map` can use the renderer:
 
 - **Renderer:** WebGL2 for the whole canvas.
 - **Theme:** FDTJ look only.
-
-## Open question
-
-- Scope of "FDTJ-style" without FDTJ's sign-off, before anything is published.

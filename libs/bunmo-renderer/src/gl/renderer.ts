@@ -1,5 +1,4 @@
 import * as twgl from 'twgl.js'
-import { GRID } from '../model/types'
 import type { Shape } from '../scene/build-scene'
 import { DISTANCE_RANGE } from '../scene/text'
 import { buildBuffers, quadIndices, type Batch } from './buffers'
@@ -12,7 +11,8 @@ export type LayerName = 'ground' | 'under' | 'map' | 'over'
 export interface Renderer {
   setLayer(name: LayerName, shapes: Shape[]): void
   /** `size` in CSS pixels; the canvas is resized to match. */
-  draw(camera: Camera, size: Size, ratio: number, grid: boolean): void
+  /** `grid` is how far apart its dots are, or 0 for none. */
+  draw(camera: Camera, size: Size, ratio: number, grid: number): void
   /** The map alone on white, as top-down RGBA rows. `camera.zoom` is pixels per world unit. */
   readTile(camera: Camera, size: Size): Uint8ClampedArray<ArrayBuffer>
   maxTile: number
@@ -109,7 +109,7 @@ export function createRenderer(canvas: HTMLCanvasElement, atlas: TexImageSource)
     }
   }
 
-  function draw(camera: Camera, size: Size, ratio: number, grid: boolean) {
+  function draw(camera: Camera, size: Size, ratio: number, grid: number) {
     const [width, height] = [Math.max(1, Math.round(size.width * ratio)), Math.max(1, Math.round(size.height * ratio))]
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width
@@ -123,7 +123,7 @@ export function createRenderer(canvas: HTMLCanvasElement, atlas: TexImageSource)
     const soft = 0.6 / (camera.zoom * ratio)
     drawLayer('ground', m, soft)
     if (grid) {
-      let step = GRID
+      let step = grid
       while (step * camera.zoom < 14) step *= 2
       gl!.useProgram(gridProgram.program)
       gl!.bindVertexArray(gridVao.vertexArrayObject!)

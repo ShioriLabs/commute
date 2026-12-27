@@ -2,7 +2,7 @@
 
 Draws the maps made in [bunmo](../../apps/bunmo/README.md), in WebGL2. No React, and no server.
 
-**Private for now.** The visual style is FDTJ's design work. Talk to them before publishing anything that uses it.
+The look is based on Jakarta's wayfinding guidebook and FDTJ's Jakarta integration map, © 2026-12. If you use it, please credit them too: see [bunmo's attribution](../../apps/bunmo/README.md#attribution).
 
 ## Show a map
 

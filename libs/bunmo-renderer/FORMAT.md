@@ -50,7 +50,7 @@ Here is a small example, with two lines that share a station:
 
 `x` increases to the right, and `y` increases **down** the page. Both must be between -1,000,000 and 1,000,000.
 
-The grid step is 50 units, and nodes should sit on the grid. Texts and icons can also use half steps.
+The grid step is 50 units. Things should sit on the grid, or on half steps when they need finer placing.
 
 A unit has no physical size. [Measurements](#measurements) shows how wide a line is in units, which gives you a sense of scale.
 
@@ -402,7 +402,7 @@ If you want your engine to look like bunmo, these are the values to use. They're
 
 Everything else is in [`src/scene/style.ts`](src/scene/style.ts).
 
-**Caution:** the format is free for anyone to use, but the look isn't bunmo's to give away. These measurements come from FDTJ's integration map, so please talk to them before you publish an engine that copies it.
+**Credit:** the format is free for anyone to use. The measurements come from FDTJ's Jakarta integration map, © 2026-12, so please credit them if your engine copies the look. See [bunmo's attribution](../../apps/bunmo/README.md#attribution).
 
 ## Versions
 

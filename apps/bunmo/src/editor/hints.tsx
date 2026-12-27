@@ -1,6 +1,6 @@
 import { ArrowsOutCardinalIcon, MouseLeftClickIcon, MouseRightClickIcon, MouseScrollIcon, XIcon, type Icon } from '@phosphor-icons/react'
 import type { DraftPoint, Hit, MapDoc } from '@commute/bunmo-renderer/editor'
-import { canDrag, isSelectedEnd, lineLabel, set, type EditorState, type Selection } from './store'
+import { canDetach, canDrag, lineLabel, lineToExtend, set, type EditorState, type Selection } from './store'
 import { FLOATING } from './ui'
 
 /** What the pointer is over, or would do. */
@@ -19,7 +19,7 @@ export interface PointerState {
   boxing: boolean
 }
 
-type Input = 'click' | 'drag' | 'release' | 'right-drag' | 'scroll' | 'Space' | 'Shift' | 'Enter' | 'Esc' | 'Backspace' | 'Del' | 'A' | 'F' | 'L'
+type Input = 'click' | 'drag' | 'release' | 'right-drag' | 'scroll' | 'Space' | 'Shift' | 'Alt' | 'Enter' | 'Esc' | 'Backspace' | 'Del' | 'A' | 'F' | 'L'
 type Prompt = [inputs: Input[], action: string]
 
 const samePlace = (a: DraftPoint, b: DraftPoint) => a.x === b.x && a.y === b.y
@@ -29,6 +29,7 @@ function nameOf(doc: MapDoc, id: string): string {
 }
 
 const PAN: Prompt = [['right-drag'], 'Pan Map']
+const HALVES: Prompt = [['Shift'], 'Use Half Grid']
 const LEAVE: Prompt = [['Esc'], 'Exit Tool']
 
 /** Shared by lines and areas while they're drawn. */
@@ -52,19 +53,20 @@ function startingLine(state: EditorState, doc: MapDoc, pointer: Pointer | null):
   const on = pointer?.hit?.kind === 'node' && doc.nodes[pointer.hit.id].station ? nameOf(doc, pointer.hit.id) : null
   let click = on ? `Start at ${on}` : 'Start Line'
   if (main) click = on && pointer?.hit && main.path.includes(pointer.hit.id) ? `Branch at ${on}` : `Pick Junction on ${lineLabel(main)}`
-  else if (pointer && isSelectedEnd(state, pointer.spot)) click = 'Extend Line'
+  const extended = pointer && lineToExtend(state, pointer.spot)
+  if (extended) return [[['click'], `Extend ${extended.name || lineLabel(extended)}`], [['Alt', 'click'], 'Start Line'], PAN, LEAVE]
   return [[['click'], click], PAN, LEAVE]
 }
 
 function adding({ adding, outline }: EditorState, { pointer, boxing }: PointerState): Prompt[] {
   if (adding?.kind === 'icon') return [[['click'], 'Place Icon'], PAN, LEAVE]
   if (adding?.kind === 'text') return [[['click'], 'Place Text'], PAN, LEAVE]
-  if (adding?.area === 'connection') return boxing ? [[['release'], 'Finish Box']] : [[['drag'], 'Draw Box Around Stations'], PAN, LEAVE]
+  if (adding?.area === 'connection') return boxing ? [[['release'], 'Finish Box'], HALVES] : [[['drag'], 'Draw Box Around Stations'], HALVES, PAN, LEAVE]
   const name = adding?.area === 'river' ? 'River' : adding?.area === 'border' ? 'Border' : null
-  if (!outline) return [[['click'], `Start ${name ?? 'Area'}`], PAN, LEAVE]
+  if (!outline) return [[['click'], `Start ${name ?? 'Area'}`], HALVES, PAN, LEAVE]
   const spot = pointer?.spot
   const closes = spot && (samePlace(outline[outline.length - 1], spot) || samePlace(outline[0], spot))
-  return [[['click'], closes ? 'Finish' : name ? `Extend ${name}` : 'Add Corner'], ...DRAWING]
+  return [[['click'], closes ? 'Finish' : name ? `Extend ${name}` : 'Add Corner'], HALVES, ...DRAWING]
 }
 
 const KINDS: Record<Selection['kind'], string> = { node: 'Station', line: 'Line', link: 'Link', area: 'Area', text: 'Text', icon: 'Icon' }
@@ -79,6 +81,7 @@ function selecting({ selection }: EditorState, doc: MapDoc, pointer: Pointer | n
     const { station } = doc.nodes[hit.id]
     if (!chosen) pointed.push([['click'], station ? `Select ${nameOf(doc, hit.id)}` : 'Select Bend'])
     pointed.push(canDrag(doc, selection, hit) ? [['drag'], station ? 'Move Station' : 'Move Bend'] : pan)
+    if (canDetach(doc, selection, hit)) pointed.push([['Alt', 'drag'], 'Detach Line'])
   } else if (hit?.kind === 'line') {
     pointed.push([['click'], chosen ? 'Select Stretch' : `Select ${doc.lines.find(l => l.id === hit.id)?.name || 'Line'}`], pan)
   } else if (hit?.kind === 'link') {
@@ -105,12 +108,12 @@ function promptsFor(state: EditorState, now: PointerState): Prompt[] {
   const { tool, draft, linkFrom, history: { present: doc } } = state
   const { pointer } = now
   if (state.addMenu) return [[['click'], 'Pick Item'], [['Esc'], 'Close']]
-  if (state.preview) return [[['release'], 'Drop']]
+  if (state.preview) return [[['release'], 'Drop'], ...(state.selection?.kind === 'node' || state.selection?.kind === 'area' ? [HALVES] : [])]
   if (now.space) return [[['drag'], 'Pan Map']]
   if (tool === 'add') return adding(state, now)
   if (tool === 'line') return draft ? drawingLine(doc, draft.points, pointer) : startingLine(state, doc, pointer)
   if (tool === 'station') {
-    return [[['click'], pointer?.taken ? `Select ${nameOf(doc, pointer.taken)}` : pointer?.hit?.kind === 'line' ? 'Add Station to Line' : 'Add Station'], PAN, LEAVE]
+    return [[['click'], pointer?.taken ? `Select ${nameOf(doc, pointer.taken)}` : pointer?.hit?.kind === 'line' ? 'Add Station to Line' : 'Add Station'], HALVES, PAN, LEAVE]
   }
   if (tool === 'link') {
     const on = pointer?.hit?.kind === 'node' && doc.nodes[pointer.hit.id].station ? pointer.hit.id : null
