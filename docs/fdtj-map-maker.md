@@ -1,7 +1,7 @@
 # FDTJ-style map maker (preliminary)
 
-**Status:** v1 built 2026-12-23 in `apps/bunmo` (`@commute/bunmo`). Runs locally
-only (`pnpm dev`, port 5175); not deployed. The renderer is its own library,
+**Status:** v1 built 2026-12-23 in `apps/bunmo` (`@commute/bunmo`). Live at
+[bunmo.shiorilabs.id](https://bunmo.shiorilabs.id) since 2026-12-27, deployed from Git by Cloudflare. The renderer is its own library,
 `libs/bunmo-renderer`, so another app can show a map from its file. The file format is specified in
 `libs/bunmo-renderer/FORMAT.md`.
 

@@ -1,5 +1,5 @@
 import { parseMap } from '@commute/bunmo-renderer/editor'
-import { getState, replaceMap, set } from './store'
+import { getState, kept, replaceMap, set } from './store'
 
 interface Example {
   name: string
@@ -20,7 +20,9 @@ export async function openExample({ name, load }: Example, opened: () => void) {
     const { default: raw } = await load()
     // Not over something drawn or opened in the meantime.
     if (getState().history.present !== present) return
-    replaceMap(parseMap(raw))
+    const doc = parseMap(raw)
+    kept.add(doc)
+    replaceMap(doc)
     opened()
   } catch {
     set({ notice: `${name} couldn’t be loaded, so check your connection and try again` })
