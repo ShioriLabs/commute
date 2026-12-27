@@ -13,6 +13,13 @@
   font-weight: 700;
 }
 
+/* Too small for the panels: phones either way up. */
+@custom-variant cramped {
+  @media (width < 48rem) or (height < 26rem) {
+    @slot;
+  }
+}
+
 /* Copied from apps/web/app/app.css, except the colours. */
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;

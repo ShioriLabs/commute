@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import MapCanvas, { type CanvasHandle } from './canvas'
 import Panel from './panel'
+import SmallScreen from './small-screen'
 import { deleteSelection, dropDraftPoint, finishDraft, getState, pickTool, save, set, stepHistory, useEditor, type Tool } from './store'
 import Toolbar, { saveFile } from './toolbar'
 
@@ -68,12 +69,14 @@ export default function App() {
 
   return (
     <div className="relative h-dvh overflow-hidden text-slate-900">
-      <main>
+      <SmallScreen />
+      {/* Hidden, not removed, so the canvas keeps its size and the map survives a resize. */}
+      <main className="cramped:invisible">
         <h1 className="sr-only">bunmo! map editor</h1>
         <MapCanvas handleRef={canvas} />
         <Toolbar canvas={canvas} />
       </main>
-      <Panel canvas={canvas} />
+      <div className="cramped:invisible"><Panel canvas={canvas} /></div>
     </div>
   )
 }

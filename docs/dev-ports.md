@@ -8,6 +8,7 @@ Every app has a fixed local port. The Vite apps use `strictPort`, so if the port
 | `apps/opengraph` | `pnpm dev` (wrangler) | 3001 | 9231 |
 | `apps/shirase` | `pnpm dev` (wrangler) | 3002 | 9232 |
 | `apps/data-platform` | `pnpm start` (wrangler preview of the build) | 3003 | 9233 |
+| `apps/bunmo` | `pnpm start` (wrangler preview of the build) | 3004 | 9235 |
 | `apps/web` | `pnpm dev` (Vite + Cloudflare plugin) | 5173 | 9234 |
 | `apps/data-platform` | `pnpm dev` (Vite) | 5174 | none |
 | `apps/bunmo` | `pnpm dev` (Vite) | 5175 | none |
