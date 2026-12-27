@@ -1,0 +1,2008 @@
+{
+  "version": 0,
+  "name": "Kaohsiung",
+  "nodes": {
+    "nmxzncfju1": {
+      "id": "nmxzncfju1",
+      "x": 100,
+      "y": -1800,
+      "station": {
+        "name": "Xinzuoying (TRA)\nZuoying (HSR)",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzncfju2": {
+      "id": "nmxzncfju2",
+      "x": 100,
+      "y": -1900
+    },
+    "nmxzncfju3": {
+      "id": "nmxzncfju3",
+      "x": 450,
+      "y": -2250
+    },
+    "nmxzncfju4": {
+      "id": "nmxzncfju4",
+      "x": 450,
+      "y": -3900
+    },
+    "nmxzncfju5": {
+      "id": "nmxzncfju5",
+      "x": 50,
+      "y": -3900
+    },
+    "nmxzncfju6": {
+      "id": "nmxzncfju6",
+      "x": 50,
+      "y": -1700
+    },
+    "nmxzncfju7": {
+      "id": "nmxzncfju7",
+      "x": -600,
+      "y": -1050,
+      "station": {
+        "name": "Neiwei",
+        "label": "w",
+        "pinned": false
+      }
+    },
+    "nmxzncfju8": {
+      "id": "nmxzncfju8",
+      "x": -600,
+      "y": -450
+    },
+    "nmxzncfju9": {
+      "id": "nmxzncfju9",
+      "x": -500,
+      "y": -350
+    },
+    "nmxzncfjua": {
+      "id": "nmxzncfjua",
+      "x": 1650,
+      "y": -350
+    },
+    "nmxzncfjub": {
+      "id": "nmxzncfjub",
+      "x": 2350,
+      "y": -1050
+    },
+    "nmxzncfjvc": {
+      "id": "nmxzncfjvc",
+      "x": -650,
+      "y": 200
+    },
+    "nmxzncfjvd": {
+      "id": "nmxzncfjvd",
+      "x": -650,
+      "y": -850
+    },
+    "nmxzncfjve": {
+      "id": "nmxzncfjve",
+      "x": -550,
+      "y": -950
+    },
+    "nmxzncfjvf": {
+      "id": "nmxzncfjvf",
+      "x": 700,
+      "y": -950
+    },
+    "nmxzncfjvg": {
+      "id": "nmxzncfjvg",
+      "x": 850,
+      "y": -800
+    },
+    "nmxzncfjvh": {
+      "id": "nmxzncfjvh",
+      "x": 850,
+      "y": 850
+    },
+    "nmxzncfjvi": {
+      "id": "nmxzncfjvi",
+      "x": 700,
+      "y": 1000
+    },
+    "nmxzncfjvj": {
+      "id": "nmxzncfjvj",
+      "x": 150,
+      "y": 1000
+    },
+    "nmxzncfjvk": {
+      "id": "nmxzncfjvk",
+      "x": -600,
+      "y": 0,
+      "station": {
+        "name": "Hamasen",
+        "label": "slant-n",
+        "pinned": false
+      }
+    },
+    "nmxzncfjvl": {
+      "id": "nmxzncfjvl",
+      "x": 2100,
+      "y": 0,
+      "station": {
+        "name": "Daliao",
+        "label": "slant-n",
+        "pinned": false
+      }
+    },
+    "nmxzncfjvm": {
+      "id": "nmxzncfjvm",
+      "x": 0,
+      "y": -3750,
+      "station": {
+        "name": "Dahu",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzncfjvn": {
+      "id": "nmxzncfjvn",
+      "x": 0,
+      "y": 500
+    },
+    "nmxzncfjvo": {
+      "id": "nmxzncfjvo",
+      "x": 1150,
+      "y": 1650,
+      "station": {
+        "name": "Siaogang",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmxzncfjwp": {
+      "id": "nmxzncfjwp",
+      "x": 0,
+      "y": -3600,
+      "station": {
+        "name": "Luzhu",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzncfjxq": {
+      "id": "nmxzncfjxq",
+      "x": 0,
+      "y": -3500,
+      "station": {
+        "name": "Luzhu South",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzncfjxr": {
+      "id": "nmxzncfjxr",
+      "x": 0,
+      "y": -3400,
+      "station": {
+        "name": "Taiwan Steel University",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzncfjxs": {
+      "id": "nmxzncfjxs",
+      "x": 0,
+      "y": -3300,
+      "station": {
+        "name": "Kaohsiung Science Park",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzncfjyt": {
+      "id": "nmxzncfjyt",
+      "x": 0,
+      "y": -3200,
+      "station": {
+        "name": "Benjhou Industrial Park",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzncfjyu": {
+      "id": "nmxzncfjyu",
+      "x": 0,
+      "y": -3100,
+      "station": {
+        "name": "Gangshan Vocational High School",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzncfjyv": {
+      "id": "nmxzncfjyv",
+      "x": 0,
+      "y": -2950,
+      "station": {
+        "name": "Gangshan",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzncfjzw": {
+      "id": "nmxzncfjzw",
+      "x": 0,
+      "y": -2800,
+      "station": {
+        "name": "KMU Gangshan Hospital",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzncfjzx": {
+      "id": "nmxzncfjzx",
+      "x": 0,
+      "y": -2650,
+      "station": {
+        "name": "Ciaotou",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzncfjzy": {
+      "id": "nmxzncfjzy",
+      "x": 0,
+      "y": -2550,
+      "station": {
+        "name": "Ciaotou Sugar Refinery",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzncfjzz": {
+      "id": "nmxzncfjzz",
+      "x": 0,
+      "y": -2450,
+      "station": {
+        "name": "Cingpu",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzncfk010": {
+      "id": "nmxzncfk010",
+      "x": 0,
+      "y": -2350,
+      "station": {
+        "name": "Metropolitan Park",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzncfk011": {
+      "id": "nmxzncfk011",
+      "x": 0,
+      "y": -2250,
+      "station": {
+        "name": "Houjing",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzncfk012": {
+      "id": "nmxzncfk012",
+      "x": 0,
+      "y": -2150,
+      "station": {
+        "name": "Nanzih Technology Industrial Park",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzncfk013": {
+      "id": "nmxzncfk013",
+      "x": 0,
+      "y": -2050,
+      "station": {
+        "name": "Oil Refinery Elementary School",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzncfk214": {
+      "id": "nmxzncfk214",
+      "x": 0,
+      "y": -1950,
+      "station": {
+        "name": "World Games",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzncfk215": {
+      "id": "nmxzncfk215",
+      "x": 0,
+      "y": -1800,
+      "station": {
+        "name": "Zuoying",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmxzncfk316": {
+      "id": "nmxzncfk316",
+      "x": 0,
+      "y": -1550,
+      "station": {
+        "name": "Ecological District",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzncfk317": {
+      "id": "nmxzncfk317",
+      "x": 0,
+      "y": -1350,
+      "station": {
+        "name": "Kaohsiung Arena",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzncfk318": {
+      "id": "nmxzncfk318",
+      "x": 0,
+      "y": -1000,
+      "station": {
+        "name": "Aozihdi",
+        "label": "w",
+        "pinned": false
+      }
+    },
+    "nmxzncfk419": {
+      "id": "nmxzncfk419",
+      "x": 0,
+      "y": -600,
+      "station": {
+        "name": "Houyi",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmxzncfk41a": {
+      "id": "nmxzncfk41a",
+      "x": 0,
+      "y": 200,
+      "station": {
+        "name": "Central Park",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmxzncfk41b": {
+      "id": "nmxzncfk41b",
+      "x": 0,
+      "y": 400,
+      "station": {
+        "name": "Sanduo Shopping District",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmxzncfk41c": {
+      "id": "nmxzncfk41c",
+      "x": 200,
+      "y": 700,
+      "station": {
+        "name": "Shihjia",
+        "label": "ne",
+        "pinned": false
+      }
+    },
+    "nmxzncfk51d": {
+      "id": "nmxzncfk51d",
+      "x": 550,
+      "y": 1050,
+      "station": {
+        "name": "Kaisyuan",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzncfk51e": {
+      "id": "nmxzncfk51e",
+      "x": 700,
+      "y": 1200,
+      "station": {
+        "name": "Cianjhen Senior High School",
+        "label": "ne",
+        "pinned": false
+      }
+    },
+    "nmxzncfk51f": {
+      "id": "nmxzncfk51f",
+      "x": 850,
+      "y": 1350,
+      "station": {
+        "name": "Caoya",
+        "label": "ne",
+        "pinned": false
+      }
+    },
+    "nmxzncfk51g": {
+      "id": "nmxzncfk51g",
+      "x": 1000,
+      "y": 1500,
+      "station": {
+        "name": "Kaohsiung International Airport",
+        "label": "sw",
+        "pinned": false
+      }
+    },
+    "nmxzncfk61h": {
+      "id": "nmxzncfk61h",
+      "x": 0,
+      "y": 0,
+      "station": {
+        "name": "Formosa Boulevard",
+        "label": "se",
+        "pinned": false
+      }
+    },
+    "nmxzncfk61i": {
+      "id": "nmxzncfk61i",
+      "x": 0,
+      "y": -350,
+      "station": {
+        "name": "Kaohsiung Main Station",
+        "label": "sw",
+        "pinned": false
+      }
+    },
+    "nmxzncfk71j": {
+      "id": "nmxzncfk71j",
+      "x": 50,
+      "y": -3750,
+      "station": {
+        "name": "Dahu",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzncfk71k": {
+      "id": "nmxzncfk71k",
+      "x": 50,
+      "y": -3600,
+      "station": {
+        "name": "Luzhu",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzncfk81l": {
+      "id": "nmxzncfk81l",
+      "x": 50,
+      "y": -2950,
+      "station": {
+        "name": "Gangshan",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzncfk81m": {
+      "id": "nmxzncfk81m",
+      "x": 50,
+      "y": -2650,
+      "station": {
+        "name": "Qiaotou",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzncfk91n": {
+      "id": "nmxzncfk91n",
+      "x": 50,
+      "y": -2300,
+      "station": {
+        "name": "Nanzi",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzncfk91o": {
+      "id": "nmxzncfk91o",
+      "x": 50,
+      "y": -1800,
+      "station": {
+        "name": "",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmxzncfka1p": {
+      "id": "nmxzncfka1p",
+      "x": -350,
+      "y": -1300,
+      "station": {
+        "name": "Zuoying-Jiucheng",
+        "label": "nw",
+        "pinned": false
+      }
+    },
+    "nmxzncfka1q": {
+      "id": "nmxzncfka1q",
+      "x": -600,
+      "y": -750,
+      "station": {
+        "name": "",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmxzncfkb1r": {
+      "id": "nmxzncfkb1r",
+      "x": -600,
+      "y": -550,
+      "station": {
+        "name": "Gushan",
+        "label": "se",
+        "pinned": false
+      }
+    },
+    "nmxzncfkb1s": {
+      "id": "nmxzncfkb1s",
+      "x": -250,
+      "y": -350,
+      "station": {
+        "name": "Sankuaicuo",
+        "label": "se",
+        "pinned": false
+      }
+    },
+    "nmxzncfkc1t": {
+      "id": "nmxzncfkc1t",
+      "x": 400,
+      "y": -350,
+      "station": {
+        "name": "Minzu",
+        "label": "sw",
+        "pinned": false
+      }
+    },
+    "nmxzncfkc1u": {
+      "id": "nmxzncfkc1u",
+      "x": 1150,
+      "y": -350,
+      "station": {
+        "name": "Zhengyi",
+        "label": "n",
+        "pinned": false
+      }
+    },
+    "nmxzncfkc1v": {
+      "id": "nmxzncfkc1v",
+      "x": 1500,
+      "y": -350,
+      "station": {
+        "name": "Fengshan",
+        "label": "n",
+        "pinned": false
+      }
+    },
+    "nmxzncfkd1w": {
+      "id": "nmxzncfkd1w",
+      "x": 1750,
+      "y": -450,
+      "station": {
+        "name": "Houzhuang",
+        "label": "se",
+        "pinned": false
+      }
+    },
+    "nmxzncfkd1x": {
+      "id": "nmxzncfkd1x",
+      "x": 1900,
+      "y": -600,
+      "station": {
+        "name": "Jiuqutang",
+        "label": "se",
+        "pinned": false
+      }
+    },
+    "nmxzncfke1y": {
+      "id": "nmxzncfke1y",
+      "x": 2050,
+      "y": -750,
+      "station": {
+        "name": "Liukuaicuo",
+        "label": "se",
+        "pinned": false
+      }
+    },
+    "nmxzncfke1z": {
+      "id": "nmxzncfke1z",
+      "x": 2200,
+      "y": -900,
+      "station": {
+        "name": "Pingtung",
+        "label": "se",
+        "pinned": false
+      }
+    },
+    "nmxzncfkg20": {
+      "id": "nmxzncfkg20",
+      "x": -400,
+      "y": 0,
+      "station": {
+        "name": "Yanchengpu",
+        "label": "slant-n",
+        "pinned": false
+      }
+    },
+    "nmxzncfkh21": {
+      "id": "nmxzncfkh21",
+      "x": -200,
+      "y": 0,
+      "station": {
+        "name": "Cianjin",
+        "label": "slant-n",
+        "pinned": false
+      }
+    },
+    "nmxzncfkh22": {
+      "id": "nmxzncfkh22",
+      "x": 250,
+      "y": 0,
+      "station": {
+        "name": "Sinyi Elementary School",
+        "label": "n",
+        "pinned": false
+      }
+    },
+    "nmxzncfkh23": {
+      "id": "nmxzncfkh23",
+      "x": 550,
+      "y": 0,
+      "station": {
+        "name": "Cultural Center",
+        "label": "s",
+        "pinned": false
+      }
+    },
+    "nmxzncfki24": {
+      "id": "nmxzncfki24",
+      "x": 1000,
+      "y": 0,
+      "station": {
+        "name": "Wukuaicuo",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmxzncfki25": {
+      "id": "nmxzncfki25",
+      "x": 1150,
+      "y": 0,
+      "station": {
+        "name": "Lingya Sports Park",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmxzncfkj26": {
+      "id": "nmxzncfkj26",
+      "x": 1300,
+      "y": 0,
+      "station": {
+        "name": "Weiwuying",
+        "label": "slant-n",
+        "pinned": false
+      }
+    },
+    "nmxzncfkj27": {
+      "id": "nmxzncfkj27",
+      "x": 1450,
+      "y": 0,
+      "station": {
+        "name": "Fongshan West",
+        "label": "slant-n",
+        "pinned": false
+      }
+    },
+    "nmxzncfkj28": {
+      "id": "nmxzncfkj28",
+      "x": 1600,
+      "y": 0,
+      "station": {
+        "name": "Fongshan",
+        "label": "slant-n",
+        "pinned": false
+      }
+    },
+    "nmxzncfkk29": {
+      "id": "nmxzncfkk29",
+      "x": 1750,
+      "y": 0,
+      "station": {
+        "name": "Dadong",
+        "label": "slant-n",
+        "pinned": false
+      }
+    },
+    "nmxzncfkk2a": {
+      "id": "nmxzncfkk2a",
+      "x": 1900,
+      "y": 0,
+      "station": {
+        "name": "Fongshan Junior High School",
+        "label": "slant-n",
+        "pinned": false
+      }
+    },
+    "nmxzncfkl2b": {
+      "id": "nmxzncfkl2b",
+      "x": 800,
+      "y": 900,
+      "station": {
+        "name": "Lizihnei",
+        "label": "se",
+        "pinned": false
+      }
+    },
+    "nmxzncfkm2c": {
+      "id": "nmxzncfkm2c",
+      "x": 650,
+      "y": 1000,
+      "station": {
+        "name": "Kaisyuan Rueitian",
+        "label": "se",
+        "pinned": false
+      }
+    },
+    "nmxzncfkn2d": {
+      "id": "nmxzncfkn2d",
+      "x": 550,
+      "y": 1000,
+      "station": {
+        "name": "Cianjhen Star",
+        "label": "slant-n",
+        "pinned": false
+      }
+    },
+    "nmxzncfkn2e": {
+      "id": "nmxzncfkn2e",
+      "x": 400,
+      "y": 1000,
+      "station": {
+        "name": "Kaisyuan Jhonghua",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzncfko2f": {
+      "id": "nmxzncfko2f",
+      "x": 250,
+      "y": 1000,
+      "station": {
+        "name": "Dream Mall",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzncfkp2g": {
+      "id": "nmxzncfkp2g",
+      "x": 100,
+      "y": 950,
+      "station": {
+        "name": "Commerce and Trade Park",
+        "label": "sw",
+        "pinned": false
+      }
+    },
+    "nmxzncfkp2h": {
+      "id": "nmxzncfkp2h",
+      "x": 0,
+      "y": 850,
+      "station": {
+        "name": "Software Technology Park",
+        "label": "sw",
+        "pinned": false
+      }
+    },
+    "nmxzncfkq2i": {
+      "id": "nmxzncfkq2i",
+      "x": -100,
+      "y": 750,
+      "station": {
+        "name": "Kaohsiung Exhibition Center",
+        "label": "sw",
+        "pinned": false
+      }
+    },
+    "nmxzncfkr2j": {
+      "id": "nmxzncfkr2j",
+      "x": -200,
+      "y": 650,
+      "station": {
+        "name": "Cruise Terminal",
+        "label": "sw",
+        "pinned": false
+      }
+    },
+    "nmxzncfkr2k": {
+      "id": "nmxzncfkr2k",
+      "x": -300,
+      "y": 550,
+      "station": {
+        "name": "Glory Pier",
+        "label": "sw",
+        "pinned": false
+      }
+    },
+    "nmxzncfks2l": {
+      "id": "nmxzncfks2l",
+      "x": -400,
+      "y": 450,
+      "station": {
+        "name": "Love Pier",
+        "label": "sw",
+        "pinned": false
+      }
+    },
+    "nmxzncfkt2m": {
+      "id": "nmxzncfkt2m",
+      "x": -500,
+      "y": 350,
+      "station": {
+        "name": "Dayi Pier-2",
+        "label": "sw",
+        "pinned": false
+      }
+    },
+    "nmxzncfkt2n": {
+      "id": "nmxzncfkt2n",
+      "x": -600,
+      "y": 250,
+      "station": {
+        "name": "Penglai Pier-2",
+        "label": "sw",
+        "pinned": false
+      }
+    },
+    "nmxzncfku2o": {
+      "id": "nmxzncfku2o",
+      "x": -650,
+      "y": 0,
+      "station": {
+        "name": "",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmxzncfku2p": {
+      "id": "nmxzncfku2p",
+      "x": -650,
+      "y": -100,
+      "station": {
+        "name": "Shoushan Park",
+        "label": "w",
+        "pinned": false
+      }
+    },
+    "nmxzncfkv2q": {
+      "id": "nmxzncfkv2q",
+      "x": -650,
+      "y": -250,
+      "station": {
+        "name": "Wenwu Temple",
+        "label": "w",
+        "pinned": false
+      }
+    },
+    "nmxzncfkv2r": {
+      "id": "nmxzncfkv2r",
+      "x": -650,
+      "y": -400,
+      "station": {
+        "name": "Gushan District Office",
+        "label": "w",
+        "pinned": false
+      }
+    },
+    "nmxzncfkw2s": {
+      "id": "nmxzncfkw2s",
+      "x": -650,
+      "y": -550,
+      "station": {
+        "name": "",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmxzncfkx2t": {
+      "id": "nmxzncfkx2t",
+      "x": -650,
+      "y": -650,
+      "station": {
+        "name": "Makadao",
+        "label": "w",
+        "pinned": false
+      }
+    },
+    "nmxzncfkx2u": {
+      "id": "nmxzncfkx2u",
+      "x": -650,
+      "y": -750,
+      "station": {
+        "name": "TRA Museum of Fine Arts",
+        "label": "w",
+        "pinned": false
+      }
+    },
+    "nmxzncfky2v": {
+      "id": "nmxzncfky2v",
+      "x": -500,
+      "y": -950,
+      "station": {
+        "name": "Neiwei Arts Center",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmxzncfky2w": {
+      "id": "nmxzncfky2w",
+      "x": -400,
+      "y": -950,
+      "station": {
+        "name": "Museum of Fine Arts",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmxzncfkz2x": {
+      "id": "nmxzncfkz2x",
+      "x": -300,
+      "y": -950,
+      "station": {
+        "name": "United Hospital",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzncfl02y": {
+      "id": "nmxzncfl02y",
+      "x": -150,
+      "y": -950,
+      "station": {
+        "name": "Longhua Elementary School",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmxzncfl02z": {
+      "id": "nmxzncfl02z",
+      "x": 50,
+      "y": -950,
+      "station": {
+        "name": "Heart of Love River",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmxzncfl130": {
+      "id": "nmxzncfl130",
+      "x": 300,
+      "y": -950,
+      "station": {
+        "name": "Sinshang Elementary School",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmxzncfl231": {
+      "id": "nmxzncfl231",
+      "x": 500,
+      "y": -950,
+      "station": {
+        "name": "Dashun Minzu",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmxzncfl332": {
+      "id": "nmxzncfl332",
+      "x": 800,
+      "y": -850,
+      "station": {
+        "name": "Wanzihnei",
+        "label": "slant-n",
+        "pinned": false
+      }
+    },
+    "nmxzncfl433": {
+      "id": "nmxzncfl433",
+      "x": 850,
+      "y": -700,
+      "station": {
+        "name": "Kaohsiung Industrial High School",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmxzncfl534": {
+      "id": "nmxzncfl534",
+      "x": 850,
+      "y": -550,
+      "station": {
+        "name": "Shu-Te High School",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmxzncfl635": {
+      "id": "nmxzncfl635",
+      "x": 850,
+      "y": -200,
+      "station": {
+        "name": "St. Joseph Hospital",
+        "label": "w",
+        "pinned": false
+      }
+    },
+    "nmxzncfl736": {
+      "id": "nmxzncfl736",
+      "x": 850,
+      "y": -100,
+      "station": {
+        "name": "Kaisyuan Park",
+        "label": "w",
+        "pinned": false
+      }
+    },
+    "nmxzncfl737": {
+      "id": "nmxzncfl737",
+      "x": 850,
+      "y": 200,
+      "station": {
+        "name": "Department of Health",
+        "label": "w",
+        "pinned": false
+      }
+    },
+    "nmxzncfl838": {
+      "id": "nmxzncfl838",
+      "x": 850,
+      "y": 350,
+      "station": {
+        "name": "Wucyuan Elementary School",
+        "label": "w",
+        "pinned": false
+      }
+    },
+    "nmxzncfl939": {
+      "id": "nmxzncfl939",
+      "x": 850,
+      "y": 500,
+      "station": {
+        "name": "Kaisyuan Wuchang",
+        "label": "w",
+        "pinned": false
+      }
+    },
+    "nmxzncfla3a": {
+      "id": "nmxzncfla3a",
+      "x": 850,
+      "y": 650,
+      "station": {
+        "name": "Kaisyuan Ersheng",
+        "label": "w",
+        "pinned": false
+      }
+    },
+    "nmxzncflb3b": {
+      "id": "nmxzncflb3b",
+      "x": 850,
+      "y": 750,
+      "station": {
+        "name": "LRT Depot",
+        "label": "w",
+        "pinned": false
+      }
+    },
+    "nmxzncflb3c": {
+      "id": "nmxzncflb3c",
+      "x": 850,
+      "y": -350,
+      "station": {
+        "name": "Science and Technology Museum",
+        "label": "sw",
+        "pinned": false
+      }
+    }
+  },
+  "lines": [
+    {
+      "id": "hsr",
+      "code": "HSR",
+      "name": "Taiwan High Speed Rail",
+      "color": "#F25929",
+      "type": "rail",
+      "path": [
+        "nmxzncfju1",
+        "nmxzncfju2",
+        "nmxzncfju3",
+        "nmxzncfju4"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "end",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "besideAt": {}
+    },
+    {
+      "id": "tr",
+      "code": "TR",
+      "name": "Taiwan Railway",
+      "color": "#272C62",
+      "type": "rail",
+      "path": [
+        "nmxzncfju5",
+        "nmxzncfk71j",
+        "nmxzncfk71k",
+        "nmxzncfk81l",
+        "nmxzncfk81m",
+        "nmxzncfk91n",
+        "nmxzncfk91o",
+        "nmxzncfju6",
+        "nmxzncfka1p",
+        "nmxzncfju7",
+        "nmxzncfka1q",
+        "nmxzncfkb1r",
+        "nmxzncfju8",
+        "nmxzncfju9",
+        "nmxzncfkb1s",
+        "nmxzncfk61i",
+        "nmxzncfkc1t",
+        "nmxzncflb3c",
+        "nmxzncfkc1u",
+        "nmxzncfkc1v",
+        "nmxzncfjua",
+        "nmxzncfkd1w",
+        "nmxzncfkd1x",
+        "nmxzncfke1y",
+        "nmxzncfke1z",
+        "nmxzncfjub"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "both",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "besideAt": {}
+    },
+    {
+      "id": "c",
+      "code": "C",
+      "name": "Circular light rail",
+      "color": "#7CBD52",
+      "type": "rail",
+      "path": [
+        "nmxzncfjvc",
+        "nmxzncfku2o",
+        "nmxzncfku2p",
+        "nmxzncfkv2q",
+        "nmxzncfkv2r",
+        "nmxzncfkw2s",
+        "nmxzncfkx2t",
+        "nmxzncfkx2u",
+        "nmxzncfjvd",
+        "nmxzncfjve",
+        "nmxzncfky2v",
+        "nmxzncfky2w",
+        "nmxzncfkz2x",
+        "nmxzncfl02y",
+        "nmxzncfl02z",
+        "nmxzncfl130",
+        "nmxzncfl231",
+        "nmxzncfjvf",
+        "nmxzncfl332",
+        "nmxzncfjvg",
+        "nmxzncfl433",
+        "nmxzncfl534",
+        "nmxzncflb3c",
+        "nmxzncfl635",
+        "nmxzncfl736",
+        "nmxzncfl737",
+        "nmxzncfl838",
+        "nmxzncfl939",
+        "nmxzncfla3a",
+        "nmxzncflb3b",
+        "nmxzncfjvh",
+        "nmxzncfkl2b",
+        "nmxzncfjvi",
+        "nmxzncfkm2c",
+        "nmxzncfkn2d",
+        "nmxzncfkn2e",
+        "nmxzncfko2f",
+        "nmxzncfjvj",
+        "nmxzncfkp2g",
+        "nmxzncfkp2h",
+        "nmxzncfkq2i",
+        "nmxzncfkr2j",
+        "nmxzncfkr2k",
+        "nmxzncfks2l",
+        "nmxzncfkt2m",
+        "nmxzncfkt2n",
+        "nmxzncfjvc"
+      ],
+      "numbers": {
+        "nmxzncfkl2b": "1",
+        "nmxzncfkm2c": "2",
+        "nmxzncfkn2d": "3",
+        "nmxzncfkn2e": "4",
+        "nmxzncfko2f": "5",
+        "nmxzncfkp2g": "6",
+        "nmxzncfkp2h": "7",
+        "nmxzncfkq2i": "8",
+        "nmxzncfkr2j": "9",
+        "nmxzncfkr2k": "10",
+        "nmxzncfks2l": "11",
+        "nmxzncfkt2m": "12",
+        "nmxzncfkt2n": "13",
+        "nmxzncfku2o": "14",
+        "nmxzncfku2p": "15",
+        "nmxzncfkv2q": "16",
+        "nmxzncfkv2r": "17",
+        "nmxzncfkw2s": "18",
+        "nmxzncfkx2t": "19",
+        "nmxzncfkx2u": "20",
+        "nmxzncfky2v": "21A",
+        "nmxzncfky2w": "21",
+        "nmxzncfkz2x": "22",
+        "nmxzncfl02y": "23",
+        "nmxzncfl02z": "24",
+        "nmxzncfl130": "25",
+        "nmxzncfl231": "26",
+        "nmxzncfl332": "27",
+        "nmxzncfl433": "28",
+        "nmxzncfl534": "29",
+        "nmxzncfl635": "31",
+        "nmxzncfl736": "32",
+        "nmxzncfl737": "33",
+        "nmxzncfl838": "34",
+        "nmxzncfl939": "35",
+        "nmxzncfla3a": "36",
+        "nmxzncflb3b": "37",
+        "nmxzncflb3c": "30"
+      },
+      "skips": [],
+      "badges": "both",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "besideAt": {}
+    },
+    {
+      "id": "o",
+      "code": "O",
+      "name": "Orange line",
+      "color": "#FAA73F",
+      "type": "rail",
+      "path": [
+        "nmxzncfjvk",
+        "nmxzncfkg20",
+        "nmxzncfkh21",
+        "nmxzncfk61h",
+        "nmxzncfkh22",
+        "nmxzncfkh23",
+        "nmxzncfki24",
+        "nmxzncfki25",
+        "nmxzncfkj26",
+        "nmxzncfkj27",
+        "nmxzncfkj28",
+        "nmxzncfkk29",
+        "nmxzncfkk2a",
+        "nmxzncfjvl"
+      ],
+      "numbers": {
+        "nmxzncfk61h": "5",
+        "nmxzncfjvk": "1",
+        "nmxzncfkg20": "2",
+        "nmxzncfkh21": "4",
+        "nmxzncfkh22": "6",
+        "nmxzncfkh23": "7",
+        "nmxzncfki24": "8",
+        "nmxzncfki25": "9",
+        "nmxzncfkj26": "10",
+        "nmxzncfkj27": "11",
+        "nmxzncfkj28": "12",
+        "nmxzncfkk29": "13",
+        "nmxzncfkk2a": "14",
+        "nmxzncfjvl": "T1"
+      },
+      "skips": [],
+      "badges": "both",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "besideAt": {}
+    },
+    {
+      "id": "r",
+      "code": "R",
+      "name": "Red line",
+      "color": "#E20B65",
+      "type": "rail",
+      "path": [
+        "nmxzncfjvm",
+        "nmxzncfjwp",
+        "nmxzncfjxq",
+        "nmxzncfjxr",
+        "nmxzncfjxs",
+        "nmxzncfjyt",
+        "nmxzncfjyu",
+        "nmxzncfjyv",
+        "nmxzncfjzw",
+        "nmxzncfjzx",
+        "nmxzncfjzy",
+        "nmxzncfjzz",
+        "nmxzncfk010",
+        "nmxzncfk011",
+        "nmxzncfk012",
+        "nmxzncfk013",
+        "nmxzncfk214",
+        "nmxzncfk215",
+        "nmxzncfk316",
+        "nmxzncfk317",
+        "nmxzncfk318",
+        "nmxzncfk419",
+        "nmxzncfk61i",
+        "nmxzncfk61h",
+        "nmxzncfk41a",
+        "nmxzncfk41b",
+        "nmxzncfjvn",
+        "nmxzncfk41c",
+        "nmxzncfk51d",
+        "nmxzncfk51e",
+        "nmxzncfk51f",
+        "nmxzncfk51g",
+        "nmxzncfjvo"
+      ],
+      "numbers": {
+        "nmxzncfjvm": "K8",
+        "nmxzncfjwp": "K7",
+        "nmxzncfjxq": "K6",
+        "nmxzncfjxr": "K5",
+        "nmxzncfjxs": "K4",
+        "nmxzncfjyt": "K3",
+        "nmxzncfjyu": "K2",
+        "nmxzncfjyv": "K1",
+        "nmxzncfjzw": "24",
+        "nmxzncfjzx": "23",
+        "nmxzncfjzy": "22A",
+        "nmxzncfjzz": "22",
+        "nmxzncfk010": "21",
+        "nmxzncfk011": "20",
+        "nmxzncfk012": "19",
+        "nmxzncfk013": "18",
+        "nmxzncfk214": "17",
+        "nmxzncfk215": "16",
+        "nmxzncfk316": "15",
+        "nmxzncfk317": "14",
+        "nmxzncfk318": "13",
+        "nmxzncfk419": "12",
+        "nmxzncfk41a": "9",
+        "nmxzncfk41b": "8",
+        "nmxzncfk41c": "7",
+        "nmxzncfk51d": "6",
+        "nmxzncfk51e": "5",
+        "nmxzncfk51f": "4A",
+        "nmxzncfk51g": "4",
+        "nmxzncfjvo": "3",
+        "nmxzncfk61h": "10",
+        "nmxzncfk61i": "11"
+      },
+      "skips": [],
+      "badges": "both",
+      "badgesAt": {},
+      "sections": {
+        "nmxzncfjvm|nmxzncfjwp": "planned",
+        "nmxzncfjwp|nmxzncfjxq": "planned",
+        "nmxzncfjxq|nmxzncfjxr": "planned",
+        "nmxzncfjxr|nmxzncfjxs": "planned",
+        "nmxzncfjxs|nmxzncfjyt": "planned",
+        "nmxzncfjyt|nmxzncfjyu": "planned",
+        "nmxzncfjyu|nmxzncfjyv": "planned"
+      },
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "besideAt": {}
+    }
+  ],
+  "links": [
+    {
+      "id": "kmxzncflc3d",
+      "a": "nmxzncfjyv",
+      "b": "nmxzncfk81l"
+    },
+    {
+      "id": "kmxzncflc3e",
+      "a": "nmxzncfjzx",
+      "b": "nmxzncfk81m"
+    },
+    {
+      "id": "kmxzncflc3f",
+      "a": "nmxzncfk215",
+      "b": "nmxzncfk91o"
+    },
+    {
+      "id": "kmxzncflc3g",
+      "a": "nmxzncfk91o",
+      "b": "nmxzncfju1"
+    },
+    {
+      "id": "kmxzncflc3h",
+      "a": "nmxzncfk318",
+      "b": "nmxzncfl02z"
+    },
+    {
+      "id": "kmxzncflc3i",
+      "a": "nmxzncfkx2u",
+      "b": "nmxzncfka1q"
+    },
+    {
+      "id": "kmxzncflc3j",
+      "a": "nmxzncfkw2s",
+      "b": "nmxzncfkb1r"
+    },
+    {
+      "id": "kmxzncflc3k",
+      "a": "nmxzncfku2o",
+      "b": "nmxzncfjvk"
+    },
+    {
+      "id": "kmxzncflc3l",
+      "a": "nmxzncfk51d",
+      "b": "nmxzncfkn2d"
+    }
+  ],
+  "trackOrders": {},
+  "areas": [
+    {
+      "id": "amxzncfld3m",
+      "kind": "water",
+      "points": [
+        {
+          "x": -1800,
+          "y": -1700
+        },
+        {
+          "x": -1550,
+          "y": -1450
+        },
+        {
+          "x": -1550,
+          "y": 100
+        },
+        {
+          "x": -850,
+          "y": 100
+        },
+        {
+          "x": 900,
+          "y": 1850
+        },
+        {
+          "x": 900,
+          "y": 2100
+        },
+        {
+          "x": -1800,
+          "y": 2100
+        }
+      ],
+      "width": 40
+    },
+    {
+      "id": "amxzncfld3p",
+      "kind": "countryside",
+      "points": [
+        {
+          "x": -1500,
+          "y": -1000
+        },
+        {
+          "x": -1350,
+          "y": -1150
+        },
+        {
+          "x": -950,
+          "y": -1150
+        },
+        {
+          "x": -700,
+          "y": -900
+        },
+        {
+          "x": -700,
+          "y": -50
+        },
+        {
+          "x": -800,
+          "y": 50
+        },
+        {
+          "x": -1500,
+          "y": 50
+        }
+      ],
+      "width": 40
+    },
+    {
+      "id": "amxzncfld3t",
+      "kind": "river",
+      "points": [
+        {
+          "x": 150,
+          "y": -900
+        },
+        {
+          "x": -300,
+          "y": -450
+        },
+        {
+          "x": -300,
+          "y": 300
+        },
+        {
+          "x": -350,
+          "y": 350
+        },
+        {
+          "x": -350,
+          "y": 700
+        }
+      ],
+      "width": 40
+    },
+    {
+      "id": "amxzncfld3v",
+      "kind": "park",
+      "points": [
+        {
+          "x": -250,
+          "y": 100
+        },
+        {
+          "x": 0,
+          "y": 100
+        },
+        {
+          "x": 0,
+          "y": 350
+        },
+        {
+          "x": -250,
+          "y": 350
+        }
+      ],
+      "width": 40
+    },
+    {
+      "id": "amxzncfld3x",
+      "kind": "park",
+      "points": [
+        {
+          "x": 1100,
+          "y": 0
+        },
+        {
+          "x": 1550,
+          "y": 0
+        },
+        {
+          "x": 1550,
+          "y": 250
+        },
+        {
+          "x": 1450,
+          "y": 350
+        },
+        {
+          "x": 1100,
+          "y": 350
+        }
+      ],
+      "width": 40
+    },
+    {
+      "id": "amxzncfld40",
+      "kind": "park",
+      "points": [
+        {
+          "x": -550,
+          "y": -950
+        },
+        {
+          "x": -550,
+          "y": -1100
+        },
+        {
+          "x": -300,
+          "y": -1350
+        },
+        {
+          "x": -200,
+          "y": -1350
+        },
+        {
+          "x": -200,
+          "y": -950
+        }
+      ],
+      "width": 40
+    },
+    {
+      "id": "amxzncfld42",
+      "kind": "park",
+      "points": [
+        {
+          "x": -750,
+          "y": -1700
+        },
+        {
+          "x": -700,
+          "y": -1750
+        },
+        {
+          "x": -250,
+          "y": -1750
+        },
+        {
+          "x": -200,
+          "y": -1700
+        },
+        {
+          "x": -200,
+          "y": -1500
+        },
+        {
+          "x": -250,
+          "y": -1450
+        },
+        {
+          "x": -700,
+          "y": -1450
+        },
+        {
+          "x": -750,
+          "y": -1500
+        }
+      ],
+      "width": 40
+    },
+    {
+      "id": "amxzncfld43",
+      "kind": "water",
+      "points": [
+        {
+          "x": -700,
+          "y": -1700
+        },
+        {
+          "x": -300,
+          "y": -1700
+        },
+        {
+          "x": -250,
+          "y": -1650
+        },
+        {
+          "x": -250,
+          "y": -1550
+        },
+        {
+          "x": -300,
+          "y": -1500
+        },
+        {
+          "x": -700,
+          "y": -1500
+        }
+      ],
+      "width": 40
+    },
+    {
+      "id": "amxzncfld45",
+      "kind": "park",
+      "points": [
+        {
+          "x": -750,
+          "y": -2000
+        },
+        {
+          "x": 0,
+          "y": -2000
+        },
+        {
+          "x": 0,
+          "y": -1850
+        },
+        {
+          "x": -750,
+          "y": -1850
+        }
+      ],
+      "width": 40
+    },
+    {
+      "id": "amxzncfld48",
+      "kind": "park",
+      "points": [
+        {
+          "x": -500,
+          "y": -2400
+        },
+        {
+          "x": 0,
+          "y": -2400
+        },
+        {
+          "x": 0,
+          "y": -2300
+        },
+        {
+          "x": -500,
+          "y": -2300
+        }
+      ],
+      "width": 40
+    },
+    {
+      "id": "amxzncfld4a",
+      "kind": "park",
+      "points": [
+        {
+          "x": -600,
+          "y": -2600
+        },
+        {
+          "x": 0,
+          "y": -2600
+        },
+        {
+          "x": 0,
+          "y": -2500
+        },
+        {
+          "x": -600,
+          "y": -2500
+        }
+      ],
+      "width": 40
+    },
+    {
+      "id": "amxzncfld4c",
+      "kind": "park",
+      "points": [
+        {
+          "x": 1300,
+          "y": -1150
+        },
+        {
+          "x": 1350,
+          "y": -1200
+        },
+        {
+          "x": 1900,
+          "y": -1200
+        },
+        {
+          "x": 1950,
+          "y": -1150
+        },
+        {
+          "x": 1950,
+          "y": -900
+        },
+        {
+          "x": 1900,
+          "y": -850
+        },
+        {
+          "x": 1350,
+          "y": -850
+        },
+        {
+          "x": 1300,
+          "y": -900
+        }
+      ],
+      "width": 40
+    },
+    {
+      "id": "amxzncfld4d",
+      "kind": "water",
+      "points": [
+        {
+          "x": 1350,
+          "y": -1100
+        },
+        {
+          "x": 1400,
+          "y": -1150
+        },
+        {
+          "x": 1900,
+          "y": -1150
+        },
+        {
+          "x": 1900,
+          "y": -900
+        },
+        {
+          "x": 1350,
+          "y": -900
+        }
+      ],
+      "width": 40
+    },
+    {
+      "id": "amxzncfld4f",
+      "kind": "connection",
+      "points": [
+        {
+          "x": 800,
+          "y": -100
+        },
+        {
+          "x": 1000,
+          "y": -100
+        },
+        {
+          "x": 1000,
+          "y": 100
+        },
+        {
+          "x": 800,
+          "y": 100
+        }
+      ],
+      "width": 40
+    }
+  ],
+  "texts": [
+    {
+      "id": "tmxzncfld3n",
+      "x": -1300,
+      "y": 1300,
+      "text": "Taiwan Strait",
+      "style": "water",
+      "turn": 0
+    },
+    {
+      "id": "tmxzncfld3o",
+      "x": -500,
+      "y": 1200,
+      "text": "Kaohsiung Harbor",
+      "style": "water",
+      "turn": 0
+    },
+    {
+      "id": "tmxzncfld3q",
+      "x": -1300,
+      "y": -600,
+      "text": "Shoushan",
+      "style": "district",
+      "turn": 0
+    },
+    {
+      "id": "tmxzncfld3s",
+      "x": -1300,
+      "y": -175,
+      "text": "Shou Shan Zoo",
+      "style": "place",
+      "turn": 0
+    },
+    {
+      "id": "tmxzncfld3u",
+      "x": -200,
+      "y": -625,
+      "text": "Love River",
+      "style": "water",
+      "turn": 45
+    },
+    {
+      "id": "tmxzncfld3z",
+      "x": 1300,
+      "y": 240,
+      "text": "Weiwuying Arts Center\nand Metropolitan Park",
+      "style": "place",
+      "turn": 0
+    },
+    {
+      "id": "tmxzncfld44",
+      "x": -475,
+      "y": -1600,
+      "text": "Lotus Pond",
+      "style": "water",
+      "turn": 0
+    },
+    {
+      "id": "tmxzncfld47",
+      "x": -475,
+      "y": -1925,
+      "text": "Kaohsiung\nNational Stadium",
+      "style": "place",
+      "turn": 0
+    },
+    {
+      "id": "tmxzncfld4e",
+      "x": 1625,
+      "y": -1025,
+      "text": "Chengcing Lake",
+      "style": "water",
+      "turn": 0
+    }
+  ],
+  "icons": [
+    {
+      "id": "imxzncfld3r",
+      "x": -1300,
+      "y": -250,
+      "icon": "zoo"
+    },
+    {
+      "id": "imxzncfld3w",
+      "x": -125,
+      "y": 225,
+      "icon": "park"
+    },
+    {
+      "id": "imxzncfld3y",
+      "x": 1300,
+      "y": 150,
+      "icon": "park"
+    },
+    {
+      "id": "imxzncfld41",
+      "x": -225,
+      "y": -1075,
+      "icon": "museum"
+    },
+    {
+      "id": "imxzncfld46",
+      "x": -675,
+      "y": -1925,
+      "icon": "stadium"
+    },
+    {
+      "id": "imxzncfld49",
+      "x": -425,
+      "y": -2350,
+      "icon": "park"
+    },
+    {
+      "id": "imxzncfld4b",
+      "x": -500,
+      "y": -2550,
+      "icon": "museum"
+    },
+    {
+      "id": "imxzncfld4g",
+      "x": 1075,
+      "y": 1475,
+      "icon": "airport"
+    }
+  ],
+  "sheet": {
+    "shown": true,
+    "title": "Kaohsiung",
+    "subtitle": "Metro, light rail, Taiwan Railway and High Speed Rail"
+  }
+}

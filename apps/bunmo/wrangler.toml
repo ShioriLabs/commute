@@ -1,0 +1,15 @@
+# Only static files, no code. `pnpm run deploy` builds first; deploy by hand.
+name = "bunmo"
+compatibility_date = "2025-10-18"
+# For `pnpm start`. Fixed; see docs/dev-ports.md.
+dev.port = 3004
+dev.inspector_port = 9235
+
+# Keep this here, so every deploy keeps the domain.
+routes = [{ pattern = "bunmo.shiorilabs.id", custom_domain = true }]
+workers_dev = false
+
+[assets]
+directory = "./dist"
+# One page, so an unknown path is a 404.
+not_found_handling = "none"
