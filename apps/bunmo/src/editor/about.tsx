@@ -39,6 +39,7 @@ export default function About() {
             <div className="flex-1">
               <h2 id="about-title" className="text-xl font-extrabold">bunmo!</h2>
               <p className="text-sm text-slate-600">Make transit maps anywhere</p>
+              <p lang="ja" className="mt-1 text-xs font-bold text-deep">いつでも、どこまでも、bunmo!</p>
             </div>
             <button type="button" title="Close" aria-label="Close" onClick={close} className={`${SMALL} self-start`}><XIcon weight="bold" size={16} /></button>
           </div>
