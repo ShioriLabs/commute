@@ -170,6 +170,9 @@ export function edit(change: (doc: MapDoc) => MapDoc, tag = '') {
   set({ history: merge ? { ...history, present: next, future: [] } : commit(history, next), preview: null })
 }
 
+/** Maps as they were last saved to a file or opened, so there's nothing to lose. */
+export const kept = new WeakSet<MapDoc>()
+
 export function replaceMap(doc: MapDoc) {
   set({ history: commit(state.history, doc), branchFrom: null, preview: null, draft: null, adding: null, outline: null, linkFrom: null, selection: null, tool: doc.lines.length ? 'select' : 'line', notice: null })
 }
