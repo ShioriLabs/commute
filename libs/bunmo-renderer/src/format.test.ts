@@ -25,7 +25,7 @@ function closed(part: unknown): unknown {
 const complete = new Ajv().compile(closed(schema) as object)
 
 const files: [string, unknown][] = [
-  ...['taichung', 'taichung-raya', 'taichung-300', 'transjakarta-6', 'kaohsiung', 'taoyuan', 'new-york-ace', 'bart-locked-in', 'pyongyang', 'glasgow', 'galactic-railroad'].map((f): [string, unknown] => [f, json(`fixtures/${f}.json`)]),
+  ...['taichung', 'taichung-raya', 'taichung-300', 'transjakarta-6', 'kaohsiung', 'taoyuan', 'new-york-ace', 'bart-locked-in', 'pyongyang', 'glasgow', 'peachfield', 'galactic-railroad'].map((f): [string, unknown] => [f, json(`fixtures/${f}.json`)]),
   ['dukuh-atas', JSON.parse(JSON.stringify(dukuhAtas()))]
 ]
 

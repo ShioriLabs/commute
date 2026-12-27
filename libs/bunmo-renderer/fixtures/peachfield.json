@@ -1,0 +1,619 @@
+{
+  "version": 0,
+  "name": "Peachfield Transit",
+  "nodes": {
+    "nmy5rnqeox": {
+      "id": "nmy5rnqeox",
+      "x": 1000,
+      "y": 2250,
+      "station": {
+        "name": "Port",
+        "label": "ne",
+        "pinned": true
+      }
+    },
+    "nmy5rnqeoy": {
+      "id": "nmy5rnqeoy",
+      "x": 1000,
+      "y": 2100,
+      "station": {
+        "name": "San Pedro",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmy5rnqeoz": {
+      "id": "nmy5rnqeoz",
+      "x": 1000,
+      "y": 2000,
+      "station": {
+        "name": "LRT Depot",
+        "label": "ne",
+        "pinned": false
+      }
+    },
+    "nmy5rnqeo10": {
+      "id": "nmy5rnqeo10",
+      "x": 1000,
+      "y": 1900,
+      "station": {
+        "name": "Francis",
+        "label": "ne",
+        "pinned": false
+      }
+    },
+    "nmy5rnqeo11": {
+      "id": "nmy5rnqeo11",
+      "x": 1000,
+      "y": 1800,
+      "station": {
+        "name": "Yishun East",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmy5rnqeo12": {
+      "id": "nmy5rnqeo12",
+      "x": 1000,
+      "y": 1700,
+      "station": {
+        "name": "Yishun Central",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmy5rnqep13": {
+      "id": "nmy5rnqep13",
+      "x": 1000,
+      "y": 1600,
+      "station": {
+        "name": "Market",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmy5rnqep14": {
+      "id": "nmy5rnqep14",
+      "x": 1000,
+      "y": 1500,
+      "station": {
+        "name": "Peachfield Station",
+        "label": "se",
+        "pinned": true
+      }
+    },
+    "nmy5rpkvm17": {
+      "id": "nmy5rpkvm17",
+      "x": 1200,
+      "y": 2250,
+      "station": {
+        "name": "Refinery",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmy5rpkvm18": {
+      "id": "nmy5rpkvm18",
+      "x": 1400,
+      "y": 2250,
+      "station": {
+        "name": "Roxas",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmy5rqvun19": {
+      "id": "nmy5rqvun19",
+      "x": 800,
+      "y": 2250,
+      "station": {
+        "name": "Steel Mill",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmy5rqvun1a": {
+      "id": "nmy5rqvun1a",
+      "x": 650,
+      "y": 2250,
+      "station": {
+        "name": "Montgomery Terminal",
+        "label": "nw",
+        "pinned": false
+      }
+    },
+    "nmy5rqvun1b": {
+      "id": "nmy5rqvun1b",
+      "x": 550,
+      "y": 2250
+    },
+    "nmy5rqvun1c": {
+      "id": "nmy5rqvun1c",
+      "x": 450,
+      "y": 2350,
+      "station": {
+        "name": "Montgomery Beach",
+        "label": "nw",
+        "pinned": false
+      }
+    },
+    "nmy5rqvun1d": {
+      "id": "nmy5rqvun1d",
+      "x": 350,
+      "y": 2450,
+      "station": {
+        "name": "Bayview",
+        "label": "nw",
+        "pinned": false
+      }
+    },
+    "nmy5rqvun1e": {
+      "id": "nmy5rqvun1e",
+      "x": 250,
+      "y": 2550,
+      "station": {
+        "name": "Peachview End",
+        "label": "nw",
+        "pinned": false
+      }
+    },
+    "nmy5rsnha1g": {
+      "id": "nmy5rsnha1g",
+      "x": 850,
+      "y": 1500,
+      "station": {
+        "name": "Central",
+        "label": "n",
+        "pinned": false
+      }
+    },
+    "nmy5rsnha1h": {
+      "id": "nmy5rsnha1h",
+      "x": 700,
+      "y": 1500
+    },
+    "nmy5rsnha1i": {
+      "id": "nmy5rsnha1i",
+      "x": 650,
+      "y": 1550
+    },
+    "nmy5rsnha1j": {
+      "id": "nmy5rsnha1j",
+      "x": 650,
+      "y": 1650,
+      "station": {
+        "name": "Vespucci",
+        "label": "w",
+        "pinned": false
+      }
+    },
+    "nmy5rsnha1k": {
+      "id": "nmy5rsnha1k",
+      "x": 650,
+      "y": 1750,
+      "station": {
+        "name": "Hortensia Hospital",
+        "label": "w",
+        "pinned": false
+      }
+    },
+    "nmy5rsnha1l": {
+      "id": "nmy5rsnha1l",
+      "x": 650,
+      "y": 1850,
+      "station": {
+        "name": "Hortensia",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmy5rsnha1m": {
+      "id": "nmy5rsnha1m",
+      "x": 650,
+      "y": 1950,
+      "station": {
+        "name": "Rochefort",
+        "label": "w",
+        "pinned": false
+      }
+    },
+    "nmy5rsnha1n": {
+      "id": "nmy5rsnha1n",
+      "x": 650,
+      "y": 2050,
+      "station": {
+        "name": "Montgomery",
+        "label": "sw",
+        "pinned": true
+      }
+    },
+    "nbus24": {
+      "id": "nbus24",
+      "x": 1900,
+      "y": 1400,
+      "station": {
+        "name": "Ashford Terminal",
+        "label": "ne",
+        "pinned": false
+      }
+    },
+    "nbus25": {
+      "id": "nbus25",
+      "x": 1800,
+      "y": 1400,
+      "station": {
+        "name": "Ashford",
+        "label": "n",
+        "pinned": false
+      }
+    },
+    "nbus26": {
+      "id": "nbus26",
+      "x": 200,
+      "y": 2050,
+      "station": {
+        "name": "Providence Terminal",
+        "label": "w",
+        "pinned": false
+      }
+    },
+    "nbus27": {
+      "id": "nbus27",
+      "x": 1900,
+      "y": 1650,
+      "station": {
+        "name": "Grove",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nbus28": {
+      "id": "nbus28",
+      "x": 1300,
+      "y": 1900
+    },
+    "nbus29": {
+      "id": "nbus29",
+      "x": 850,
+      "y": 2050
+    },
+    "nbus30": {
+      "id": "nbus30",
+      "x": 500,
+      "y": 1900
+    },
+    "nbus31": {
+      "id": "nbus31",
+      "x": 350,
+      "y": 1900
+    },
+    "nbus32": {
+      "id": "nbus32",
+      "x": 1900,
+      "y": 1850
+    },
+    "nbus33": {
+      "id": "nbus33",
+      "x": 1750,
+      "y": 2000
+    },
+    "nbus34": {
+      "id": "nbus34",
+      "x": 1100,
+      "y": 1400
+    }
+  },
+  "lines": [
+    {
+      "id": "lmy5rnaonw",
+      "code": "Y",
+      "name": "Yishun Line",
+      "color": "#009FA6",
+      "type": "rail",
+      "path": [
+        "nmy5rnqeox",
+        "nmy5rnqeoy",
+        "nmy5rnqeoz",
+        "nmy5rnqeo10",
+        "nmy5rnqeo11",
+        "nmy5rnqeo12",
+        "nmy5rnqep13",
+        "nmy5rnqep14"
+      ],
+      "numbers": {
+        "nmy5rnqeox": "1",
+        "nmy5rnqeoy": "2",
+        "nmy5rnqeoz": "3",
+        "nmy5rnqeo10": "4",
+        "nmy5rnqeo11": "5",
+        "nmy5rnqeo12": "6",
+        "nmy5rnqep13": "6a",
+        "nmy5rnqep14": "7"
+      },
+      "skips": [],
+      "badges": "end",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "besideAt": {},
+      "badgeSpots": {
+        "nmy5rnqep14": [
+          {
+            "x": 505,
+            "y": 38
+          }
+        ]
+      }
+    },
+    {
+      "id": "lmy5rpicx16",
+      "code": "B",
+      "name": "Bayview Line",
+      "color": "#F9B233",
+      "type": "rail",
+      "path": [
+        "nmy5rqvun1e",
+        "nmy5rqvun1d",
+        "nmy5rqvun1c",
+        "nmy5rqvun1b",
+        "nmy5rqvun1a",
+        "nmy5rqvun19",
+        "nmy5rnqeox",
+        "nmy5rpkvm17",
+        "nmy5rpkvm18"
+      ],
+      "numbers": {
+        "nmy5rnqeox": "3",
+        "nmy5rpkvm17": "4",
+        "nmy5rpkvm18": "5",
+        "nmy5rqvun1a": "1",
+        "nmy5rqvun19": "2",
+        "nmy5rqvun1c": "b1",
+        "nmy5rqvun1d": "b2",
+        "nmy5rqvun1e": "b3"
+      },
+      "skips": [],
+      "badges": "start",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "besideAt": {}
+    },
+    {
+      "id": "lmy5rs5wa1f",
+      "code": "H",
+      "name": "Hortensia Line",
+      "color": "#B5532B",
+      "type": "rail",
+      "path": [
+        "nmy5rnqep14",
+        "nmy5rsnha1g",
+        "nmy5rsnha1h",
+        "nmy5rsnha1i",
+        "nmy5rsnha1j",
+        "nmy5rsnha1k",
+        "nmy5rsnha1l",
+        "nmy5rsnha1m",
+        "nmy5rsnha1n",
+        "nmy5rqvun1a"
+      ],
+      "numbers": {
+        "nmy5rnqep14": "1",
+        "nmy5rsnha1g": "2",
+        "nmy5rsnha1j": "3",
+        "nmy5rsnha1k": "4",
+        "nmy5rsnha1l": "5",
+        "nmy5rsnha1m": "6",
+        "nmy5rsnha1n": "7",
+        "nmy5rqvun1a": "8"
+      },
+      "skips": [],
+      "badges": "both",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "besideAt": {},
+      "badgeSpots": {
+        "nmy5rnqep14": [
+          {
+            "x": 405,
+            "y": 38
+          }
+        ]
+      }
+    },
+    {
+      "id": "lbus2",
+      "code": "2",
+      "name": "Ashford to Providence",
+      "color": "#E3122B",
+      "type": "bus",
+      "path": [
+        "nbus24",
+        "nbus25",
+        "nbus28",
+        "nmy5rnqeo10",
+        "nbus29",
+        "nmy5rsnha1n",
+        "nbus26"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "both",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "besideAt": {}
+    },
+    {
+      "id": "lbus5",
+      "code": "5",
+      "name": "Central to Providence",
+      "color": "#E07B28",
+      "type": "bus",
+      "path": [
+        "nmy5rnqep14",
+        "nmy5rsnha1g",
+        "nmy5rsnha1h",
+        "nmy5rsnha1i",
+        "nmy5rsnha1j",
+        "nmy5rsnha1k",
+        "nbus30",
+        "nbus31",
+        "nbus26"
+      ],
+      "numbers": {},
+      "skips": [
+        "nmy5rsnha1g"
+      ],
+      "badges": "both",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "besideAt": {},
+      "badgeSpots": {
+        "nmy5rnqep14": [
+          {
+            "x": 405,
+            "y": 114
+          }
+        ]
+      }
+    },
+    {
+      "id": "lbus7",
+      "code": "7",
+      "name": "Ashford to LRT Depot",
+      "color": "#27AE60",
+      "type": "bus",
+      "path": [
+        "nbus24",
+        "nbus27",
+        "nbus32",
+        "nbus33",
+        "nmy5rnqeoz"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "both",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "besideAt": {}
+    },
+    {
+      "id": "lbus11",
+      "code": "11",
+      "name": "Central to Ashford",
+      "color": "#4F7BF0",
+      "type": "bus",
+      "path": [
+        "nmy5rnqep14",
+        "nbus34",
+        "nbus25",
+        "nbus24"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "both",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "besideAt": {},
+      "badgeSpots": {
+        "nmy5rnqep14": [
+          {
+            "x": 505,
+            "y": 114
+          }
+        ]
+      }
+    }
+  ],
+  "links": [],
+  "trackOrders": {},
+  "areas": [
+    {
+      "id": "amy5rz1ir21",
+      "kind": "water",
+      "points": [
+        {
+          "x": 300,
+          "y": 2600
+        },
+        {
+          "x": 300,
+          "y": 2550
+        },
+        {
+          "x": 550,
+          "y": 2300
+        },
+        {
+          "x": 1450,
+          "y": 2300
+        },
+        {
+          "x": 1450,
+          "y": 2600
+        }
+      ],
+      "width": 40
+    }
+  ],
+  "texts": [
+    {
+      "id": "tmy5s0f4g22",
+      "x": 925,
+      "y": 2450,
+      "text": "Southern Sea",
+      "style": "water",
+      "turn": 0
+    }
+  ],
+  "icons": [
+    {
+      "id": "imy5s14xn23",
+      "x": 1000,
+      "y": 1425,
+      "icon": "train"
+    },
+    {
+      "id": "imy5s19fl24",
+      "x": 725,
+      "y": 1750,
+      "icon": "hospital"
+    },
+    {
+      "id": "imy5s1pkk25",
+      "x": 950,
+      "y": 2200,
+      "icon": "ferry"
+    },
+    {
+      "id": "imy5s2gpm26",
+      "x": 650,
+      "y": 2325,
+      "icon": "bus"
+    }
+  ],
+  "sheet": {
+    "shown": true,
+    "title": "",
+    "subtitle": ""
+  }
+}
