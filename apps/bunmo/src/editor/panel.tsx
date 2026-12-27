@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { ArrowDownIcon, ArrowUpIcon, CaretRightIcon, GitBranchIcon, TrashIcon, WarningIcon, XIcon } from '@phosphor-icons/react'
 import {
-  BADGES, branchHosts, buildCorridors, clearTrackOrder, dukuhAtas, familyOf, ICON_LABELS, ICON_NAMES, isClosed, isLoop, isRail, isStrip, joins, mainId, numberStations, PALETTE, restackArea, restackLine, segmentKey, setBadgesAt, setBesideAt, setBranch, setNumber, setOneWay, setSection, setSkips, setTrackOrder, SIDE_VECTOR, stretchAround,
+  BADGES, branchHosts, buildCorridors, clearTrackOrder, familyOf, ICON_LABELS, ICON_NAMES, isClosed, isLoop, isRail, isStrip, joins, mainId, numberStations, PALETTE, restackArea, restackLine, segmentKey, setBadgesAt, setBesideAt, setBranch, setNumber, setOneWay, setSection, setSkips, setTrackOrder, SIDE_VECTOR, stretchAround,
   unpinLabels, updateArea, updateIcon, updateLine, updateStation, updateText,
   type Area, type AreaKind, type Badges, type Crossing, type LabelAlign, type LabelSide, type Line, type LineType, type MapDoc, type MapIcon, type MapText, type SectionStyle, type Sheet, type TextStyle
 } from '@commute/bunmo-renderer/editor'
 import type { CanvasHandle } from './canvas'
+import { EXAMPLES, openExample } from './examples'
 import { MapGlyph } from './icons'
-import { crossingsOf, deleteSelection, edit, lineLabel, replaceMap, set, startBranch, useEditor } from './store'
-import { BUTTON, Check, Choice, Field, Fields, FLOATING, Hint, INPUT, PRIMARY, Roundel, Section, SMALL, TEXTAREA } from './ui'
+import { crossingsOf, deleteSelection, edit, lineLabel, set, startBranch, useEditor } from './store'
+import { BUTTON, Check, Choice, Field, Fields, FLOATING, Hint, INPUT, Roundel, Section, SMALL, TEXTAREA } from './ui'
 
 const RAIL_TYPES: [LineType, string][] = [['rail', 'Rail'], ['local', 'Local'], ['highspeed', 'HSR']]
 const BUS_TYPES: [LineType, string][] = [['brt', 'BRT'], ['bus', 'Bus']]
@@ -565,7 +566,7 @@ function SheetSection({ doc: { name, sheet } }: { doc: MapDoc }) {
   )
 }
 
-function MapPanel({ doc, warnings }: { doc: MapDoc, warnings: React.ReactNode }) {
+function MapPanel({ doc, warnings, canvas }: { doc: MapDoc, warnings: React.ReactNode, canvas: React.RefObject<CanvasHandle | null> }) {
   return (
     <>
       <Section title="Map">
@@ -590,12 +591,30 @@ function MapPanel({ doc, warnings }: { doc: MapDoc, warnings: React.ReactNode })
               </ul>
             )
           : (
-              <>
-                <Hint>Pick Draw Line and click where the stations go, or add the stations first and connect them</Hint>
-                {!Object.keys(doc.nodes).length && <button type="button" className={PRIMARY} onClick={() => replaceMap(dukuhAtas())}>Open Example</button>}
-              </>
+              <Hint>Pick Draw Line and click where the stations go, or add the stations first and connect them</Hint>
             )}
       </Section>
+      {!doc.lines.length && !Object.keys(doc.nodes).length && (
+        <Section title="Open an example">
+          <ul className={LIST}>
+            {EXAMPLES.map(example => (
+              <li key={example.name}>
+                <button
+                  type="button"
+                  onClick={() => void openExample(example, () => canvas.current?.fit())}
+                  className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-slate-800 hover:bg-stone-200/50 focus-visible:-outline-offset-2"
+                >
+                  <span className="grid min-w-0 flex-1">
+                    <span className="truncate text-sm font-bold">{example.name}</span>
+                    <span className="truncate text-xs text-slate-600">{example.about}</span>
+                  </span>
+                  <CaretRightIcon weight="bold" size={14} className="shrink-0 text-slate-600" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
     </>
   )
 }
@@ -635,7 +654,7 @@ export default function Panel({ canvas }: { canvas: React.RefObject<CanvasHandle
       {area && <AreaPanel doc={doc} area={area} />}
       {text && <TextPanel key={text.id} text={text} />}
       {icon && <IconPanel icon={icon} />}
-      {!selection && <MapPanel doc={doc} warnings={warnings()} />}
+      {!selection && <MapPanel doc={doc} warnings={warnings()} canvas={canvas} />}
     </aside>
   )
 }

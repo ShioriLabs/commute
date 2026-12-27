@@ -281,11 +281,11 @@ function nextBranch({ id, code, name, color, type }: Line): NewLine {
 /** The line that drawing from here carries on: the selected one, or the only one here, at a free end. */
 export function lineToExtend({ selection, branchFrom, history: { present: doc } }: EditorState, p: Point): Line | undefined {
   if (branchFrom) return undefined
-  const endsHere = (line: Line) => [line.path[0], line.path[line.path.length - 1]].some(id => !(line.branchOf && joins(doc, line, id)) && doc.nodes[id].x === p.x && doc.nodes[id].y === p.y)
+  const endsHere = (line: Line) => !isClosed(line) && [line.path[0], line.path[line.path.length - 1]].some(id => !(line.branchOf && joins(doc, line, id)) && doc.nodes[id].x === p.x && doc.nodes[id].y === p.y)
   const selected = selection?.kind === 'line' && doc.lines.find(l => l.id === selection.id)
   if (selected && endsHere(selected)) return selected
   const here = doc.lines.filter(l => l.path.some(id => doc.nodes[id].x === p.x && doc.nodes[id].y === p.y))
-  return here.length === 1 && !isClosed(here[0]) && endsHere(here[0]) ? here[0] : undefined
+  return here.length === 1 && endsHere(here[0]) ? here[0] : undefined
 }
 
 /** `fresh` starts a new line even where one could be carried on. */

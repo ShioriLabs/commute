@@ -22,9 +22,9 @@ The look is based on Jakarta's wayfinding guidebook ([Kepgub DKI Jakarta 31/2022
 pnpm --filter @commute/bunmo dev   # http://localhost:5175
 ```
 
-On an empty map, **Open Example** loads the area around Dukuh Atas. It needs a desktop browser with WebGL2.
+An empty map lists a few examples to open. It needs a desktop browser with WebGL2.
 
-For something bigger, open the Taichung or Kaohsiung map in [the renderer's fixtures](../../libs/bunmo-renderer/fixtures/README.md).
+There are more maps to open in [the renderer's fixtures](../../libs/bunmo-renderer/fixtures/README.md).
 
 ## Draw a map
 

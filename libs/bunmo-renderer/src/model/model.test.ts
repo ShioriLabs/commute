@@ -188,3 +188,44 @@ describe('IDs in the app', () => {
     expect(refs(moveNode(both, one.id, { x: 600, y: 0 }))).toHaveLength(1)
   })
 })
+
+describe('track a line runs back over', () => {
+  const places = (doc: MapDoc) => doc.lines[0].path.map(id => [doc.nodes[id].x / 50, doc.nodes[id].y / 50])
+  const row = (...stations: number[]) => stations.reduce((doc, x) => addStation(doc, { x: x * 50, y: 0 }).doc, mapOf(['a', 'rail', [[0, 0], [20, 0]]]))
+
+  it('goes when a station is dragged past others', () => {
+    const doc = row(4, 8, 12)
+    expect(places(moveNode(doc, at(doc, 4, 0), { x: 500, y: 0 }))).toEqual([[0, 0], [8, 0], [10, 0], [12, 0], [20, 0]])
+    expect(places(moveNode(doc, at(doc, 4, 0), { x: 800, y: 0 }))).toEqual([[0, 0], [8, 0], [12, 0], [16, 0], [20, 0]])
+    expect(places(moveNode(doc, at(doc, 12, 0), { x: 100, y: 0 }))).toEqual([[0, 0], [2, 0], [4, 0], [8, 0], [20, 0]])
+  })
+
+  it('goes when a station is dragged past the end', () => {
+    const doc = row(4, 8, 20)
+    const moved = moveNode(doc, at(doc, 8, 0), { x: 1200, y: 0 })
+    expect(places(moved)).toEqual([[0, 0], [4, 0], [20, 0], [24, 0]])
+    expectSound(moved)
+  })
+
+  it('is mended in saved maps', () => {
+    const doc = row(4, 8)
+    const [a, b, c, d] = doc.lines[0].path
+    const saved = { ...doc, lines: [{ ...doc.lines[0], path: [a, b, c, b, c, b, c, d] }] }
+    expect(parseMap(saved).lines[0].path).toEqual([a, b, c, d])
+  })
+
+  it('goes when a loop runs on past where it closes', () => {
+    const loop = mapOf(['a', 'rail', [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]])
+    const [first, second] = loop.lines[0].path
+    const saved = { ...loop, lines: [{ ...loop.lines[0], path: [...loop.lines[0].path, second] }] }
+    expect(parseMap(saved).lines[0].path).toEqual(loop.lines[0].path)
+    expect(loop.lines[0].path.at(-1)).toBe(first)
+  })
+
+  it('stays where the line reverses and goes on elsewhere, or ends in a loop', () => {
+    const reversing = mapOf(['a', 'rail', [[0, 0], [10, 0], [10, 5], [10, 0], [20, 0]]])
+    expect(places(reversing)).toEqual([[0, 0], [10, 0], [10, 5], [10, 0], [20, 0]])
+    const lollipop = mapOf(['a', 'rail', [[0, 0], [10, 0], [15, 5], [20, 0], [15, -5], [10, 0], [0, 0]]])
+    expect(places(lollipop)).toHaveLength(7)
+  })
+})

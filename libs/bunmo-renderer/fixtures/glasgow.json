@@ -1,0 +1,251 @@
+{
+  "version": 0,
+  "name": "Glasgow Subway",
+  "nodes": {
+    "nmy5meogebk": {
+      "id": "nmy5meogebk",
+      "x": 250,
+      "y": 750,
+      "station": {
+        "name": "Partick",
+        "label": "w",
+        "pinned": false
+      }
+    },
+    "nmy5mezn0bl": {
+      "id": "nmy5mezn0bl",
+      "x": 250,
+      "y": 950,
+      "station": {
+        "name": "Govan",
+        "label": "w",
+        "pinned": false
+      }
+    },
+    "nmy5mf3s0bm": {
+      "id": "nmy5mf3s0bm",
+      "x": 350,
+      "y": 1050,
+      "station": {
+        "name": "Ibrox",
+        "label": "sw",
+        "pinned": true
+      }
+    },
+    "nmy5mf8ujbn": {
+      "id": "nmy5mf8ujbn",
+      "x": 500,
+      "y": 1100,
+      "station": {
+        "name": "Cessnock",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmy5mfcjxbo": {
+      "id": "nmy5mfcjxbo",
+      "x": 650,
+      "y": 1100,
+      "station": {
+        "name": "Kinning Park",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmy5mfhjobp": {
+      "id": "nmy5mfhjobp",
+      "x": 800,
+      "y": 1100,
+      "station": {
+        "name": "Shields Road",
+        "label": "slant-s",
+        "pinned": true
+      }
+    },
+    "nmy5mfn4pbq": {
+      "id": "nmy5mfn4pbq",
+      "x": 1050,
+      "y": 950,
+      "station": {
+        "name": "Bridge Street",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmy5mfwdhbr": {
+      "id": "nmy5mfwdhbr",
+      "x": 1050,
+      "y": 750,
+      "station": {
+        "name": "St Enoch",
+        "label": "ne",
+        "pinned": false
+      }
+    },
+    "nmy5mg3clbs": {
+      "id": "nmy5mg3clbs",
+      "x": 950,
+      "y": 650,
+      "station": {
+        "name": "Buchanan Street",
+        "label": "ne",
+        "pinned": false
+      }
+    },
+    "nmy5mgbd5bt": {
+      "id": "nmy5mgbd5bt",
+      "x": 800,
+      "y": 600,
+      "station": {
+        "name": "Cowcaddens",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmy5mggbnbu": {
+      "id": "nmy5mggbnbu",
+      "x": 700,
+      "y": 600,
+      "station": {
+        "name": "St George's Cross",
+        "label": "slant-n",
+        "pinned": false
+      }
+    },
+    "nmy5mgq5vbv": {
+      "id": "nmy5mgq5vbv",
+      "x": 600,
+      "y": 600,
+      "station": {
+        "name": "Kelvinbridge",
+        "label": "slant-n",
+        "pinned": false
+      }
+    },
+    "nmy5mgus4bw": {
+      "id": "nmy5mgus4bw",
+      "x": 350,
+      "y": 650,
+      "station": {
+        "name": "Kelvinhall",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "nmy5mh0qwbx": {
+      "id": "nmy5mh0qwbx",
+      "x": 500,
+      "y": 600,
+      "station": {
+        "name": "Hillhead",
+        "label": "slant-n",
+        "pinned": false
+      }
+    },
+    "nmy5mi7f1c3": {
+      "id": "nmy5mi7f1c3",
+      "x": 950,
+      "y": 1050,
+      "station": {
+        "name": "West Street",
+        "label": "se",
+        "pinned": false
+      }
+    },
+    "nmy5mjcj1dn": {
+      "id": "nmy5mjcj1dn",
+      "x": 900,
+      "y": 1100
+    },
+    "nmy5mmfcqgi": {
+      "id": "nmy5mmfcqgi",
+      "x": 400,
+      "y": 1100
+    },
+    "nmy5moensiz": {
+      "id": "nmy5moensiz",
+      "x": 400,
+      "y": 600
+    },
+    "nmy5mrjz1jm": {
+      "id": "nmy5mrjz1jm",
+      "x": 900,
+      "y": 600
+    }
+  },
+  "lines": [
+    {
+      "id": "lmy5mh83yby",
+      "code": "S",
+      "name": "Glasgow Subway",
+      "color": "#F25929",
+      "type": "rail",
+      "path": [
+        "nmy5mh0qwbx",
+        "nmy5moensiz",
+        "nmy5mgus4bw",
+        "nmy5meogebk",
+        "nmy5mezn0bl",
+        "nmy5mf3s0bm",
+        "nmy5mmfcqgi",
+        "nmy5mf8ujbn",
+        "nmy5mfcjxbo",
+        "nmy5mfhjobp",
+        "nmy5mjcj1dn",
+        "nmy5mi7f1c3",
+        "nmy5mfn4pbq",
+        "nmy5mfwdhbr",
+        "nmy5mg3clbs",
+        "nmy5mrjz1jm",
+        "nmy5mgbd5bt",
+        "nmy5mggbnbu",
+        "nmy5mgq5vbv",
+        "nmy5mh0qwbx"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "none",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "besideAt": {}
+    }
+  ],
+  "links": [],
+  "trackOrders": {},
+  "areas": [
+    {
+      "id": "amy5mdknabg",
+      "kind": "river",
+      "points": [
+        {
+          "x": 100,
+          "y": 850
+        },
+        {
+          "x": 1250,
+          "y": 850
+        }
+      ],
+      "width": 80
+    }
+  ],
+  "texts": [
+    {
+      "id": "tmy5mds7bbh",
+      "x": 650,
+      "y": 850,
+      "text": "River Clyde",
+      "style": "water",
+      "turn": 0
+    }
+  ],
+  "icons": [],
+  "sheet": {
+    "shown": true,
+    "title": "",
+    "subtitle": "Strathclyde Partnership for Transport (Fan Recreation)"
+  }
+}

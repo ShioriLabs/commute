@@ -1,7 +1,6 @@
 import { edgeOf, isRail, textOn, type Line } from '@commute/bunmo-renderer/editor'
 
 export const BUTTON = 'flex items-center justify-center gap-1.5 rounded-xl border-2 border-stone-200/60 bg-white px-3 py-2 text-sm font-bold text-slate-800 transition-transform duration-150 ease-ios-spring hover:bg-stone-50 enabled:active:scale-[0.97] disabled:opacity-40'
-export const PRIMARY = 'flex items-center justify-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-slate-900 transition-transform duration-150 ease-ios-spring active:scale-[0.97]'
 export const SMALL = 'grid size-8 shrink-0 place-items-center rounded-full text-slate-600 enabled:hover:bg-stone-200/70 disabled:opacity-30'
 export const FLOATING = 'rounded-2xl bg-white/90 shadow-lg inset-ring inset-ring-black/5 backdrop-blur'
 /** Inside a Field, which draws the box around it. */

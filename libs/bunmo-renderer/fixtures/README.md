@@ -5,6 +5,7 @@ Maps drawn in bunmo. Open them with Open map file. The tests use them too.
 | File | Shows |
 | --- | --- |
 | `taichung.json` | Railways, the MRT Green line and six trunk bus lines. Lots of shared track and long columns of names. |
+| `taichung-raya.json` | Greater Taichung's railways, in Indonesian: TRA with a wye and two branches, HSR and the MRT Green line. Drawn by hand, with notes where lines go on past the map. |
 | `taichung-300.json` | Bus routes 300 to 310. Up to 11 lines side by side, with splits close together and one line kept on the grid along the trunk. |
 | `taiwan-boulevard.json` | Every bus on Taiwan Boulevard: 81 routes, up to 37 lines side by side, with stubs where they join and leave. |
 | `transjakarta-6.json` | Transjakarta corridor 6 and its family, 6A to 6W. BRT and ordinary buses together, with roadside stops beside the median stations, loops and one-way stops. |
@@ -13,6 +14,7 @@ Maps drawn in bunmo. Open them with Open map file. The tests use them too.
 | `new-york-ace.json` | The A, C and E trains, all in one blue. Branches, a branch off a branch, and express and local trains side by side. Every station has its MTA stop ID as its app ID. |
 | `bart-locked-in.json` | BART's daytime lines, with an imaginary ring around the bay to San José. A yellow line pale enough to need its edge, and lines that end one station apart. |
 | `pyongyang.json` | The Pyongyang Metro. Two lines, a closed station trains pass through, and planned ends on both lines. |
+| `glasgow.json` | The Glasgow Subway, one closed loop across the Clyde. Drawn by hand, with slanted names, a title and a legend. Schematic and not official. |
 | `galactic-railroad.json` | The route in Kenji Miyazawa's *Night on the Galactic Railroad*. Small, and every station has an app ID. |
 
 Taichung and Kaohsiung are schematic, and not official or complete. Some names are shortened, and Taichung leaves out most bus stops served only on the way back.

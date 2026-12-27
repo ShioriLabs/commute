@@ -214,6 +214,7 @@ function weld(doc: MapDoc) {
 /**
  * Takes out track a line runs back over, left by a node dragged past its neighbours: there, back and
  * there again is just there, and so is an end that turns back. Real reversals go on somewhere else.
+ * A loop that runs on over its own beginning stops where it closes.
  */
 function unfold(path: string[]): string[] {
   for (let turn = 1; turn < path.length - 1; turn++) {
@@ -226,6 +227,10 @@ function unfold(path: string[]): string[] {
       const there = path.slice(turn - k, turn + 1)
       if (there.every((id, i) => id === path[turn + k + i])) return unfold([...path.slice(0, turn), ...path.slice(turn + 2 * k)])
     }
+  }
+  for (let k = Math.floor((path.length - 1) / 2); k > 0; k--) {
+    const end = path.length - 1 - k
+    if (path.slice(end).every((id, i) => id === path[i])) return path.slice(0, end + 1)
   }
   return path
 }
