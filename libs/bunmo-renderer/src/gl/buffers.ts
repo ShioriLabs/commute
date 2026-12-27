@@ -2,7 +2,7 @@ import earcut from 'earcut'
 import { add, dot, sub, unit } from '../layout/path'
 import type { Point } from '../model/types'
 import type { Shape } from '../scene/build-scene'
-import { ATLAS_SIZE, DISTANCE_RANGE, layoutText } from '../scene/text'
+import { ATLAS_SIZE, DISTANCE_RANGE, haloRuns, layoutText, type TextShape } from '../scene/text'
 
 export interface Batch { kind: 'shape' | 'text', first: number, count: number }
 
@@ -103,7 +103,39 @@ export function buildBuffers(shapes: Shape[]): SceneBuffers {
     }
     si++
   }
-  for (const s of shapes) {
+  const glyphs = (s: TextShape, fill: number[], halo: number) => {
+    const [w, h] = ATLAS_SIZE
+    for (const g of texts.get(s)!) {
+      const [l, t] = [s.at.x + g.left, s.at.y + g.top]
+      const [r, b] = [l + g.width, t + g.height]
+      const corners = [l, t, r, t, l, b, r, b]
+      if (s.angle) {
+        const [cos, sin] = [Math.cos(s.angle), Math.sin(s.angle)]
+        for (let v = 0; v < 8; v += 2) {
+          const [x, y] = [corners[v] - s.at.x, corners[v + 1] - s.at.y]
+          corners[v] = s.at.x + x * cos - y * sin
+          corners[v + 1] = s.at.y + x * sin + y * cos
+        }
+      }
+      out.text.position.set(corners, ti * 8)
+      const [u0, v0, u1, v1] = [g.u / w, g.v / h, (g.u + g.uw) / w, (g.v + g.vh) / h]
+      out.text.uv.set([u0, v0, u1, v0, u0, v1, u1, v1], ti * 8)
+      const expand = Math.min(0.47, halo * (g.uw / g.width) / DISTANCE_RANGE)
+      for (let v = 0; v < 4; v++) {
+        out.text.color.set(fill, ti * 16 + v * 4)
+        out.text.expand[ti * 4 + v] = expand
+      }
+      ti++
+    }
+  }
+  for (const s of haloRuns(shapes)) {
+    if (Array.isArray(s)) {
+      const first = ti
+      for (const t of s) if (t.halo > 0) glyphs(t, [255, 255, 255, 255], t.halo)
+      for (const t of s) glyphs(t, rgba(t.color), 0)
+      extend('text', first, ti - first)
+      continue
+    }
     const color = rgba(s.color)
     if (s.kind === 'fill') {
       const first = si
@@ -140,40 +172,9 @@ export function buildBuffers(shapes: Shape[]): SceneBuffers {
         capsule(s.points[i - 1].x, s.points[i - 1].y, s.points[i].x, s.points[i].y, s.width / 2, 0, color)
       }
       extend('shape', first, si - first)
-    } else if (s.kind === 'disc') {
+    } else {
       capsule(s.at.x, s.at.y, s.at.x, s.at.y, s.radius, s.inner, color)
       extend('shape', si - 1, 1)
-    } else {
-      const first = ti
-      const glyphs = texts.get(s)!
-      const [w, h] = ATLAS_SIZE
-      // All halos before any letter, or each halo would eat into its neighbour.
-      const passes: [number[], number][] = s.halo > 0 ? [[[255, 255, 255, 255], s.halo], [color, 0]] : [[color, 0]]
-      for (const [fill, halo] of passes) {
-        for (const g of glyphs) {
-          const [l, t] = [s.at.x + g.left, s.at.y + g.top]
-          const [r, b] = [l + g.width, t + g.height]
-          const corners = [l, t, r, t, l, b, r, b]
-          if (s.angle) {
-            const [cos, sin] = [Math.cos(s.angle), Math.sin(s.angle)]
-            for (let v = 0; v < 8; v += 2) {
-              const [x, y] = [corners[v] - s.at.x, corners[v + 1] - s.at.y]
-              corners[v] = s.at.x + x * cos - y * sin
-              corners[v + 1] = s.at.y + x * sin + y * cos
-            }
-          }
-          out.text.position.set(corners, ti * 8)
-          const [u0, v0, u1, v1] = [g.u / w, g.v / h, (g.u + g.uw) / w, (g.v + g.vh) / h]
-          out.text.uv.set([u0, v0, u1, v0, u0, v1, u1, v1], ti * 8)
-          const expand = Math.min(0.47, halo * (g.uw / g.width) / DISTANCE_RANGE)
-          for (let v = 0; v < 4; v++) {
-            out.text.color.set(fill, ti * 16 + v * 4)
-            out.text.expand[ti * 4 + v] = expand
-          }
-          ti++
-        }
-      }
-      extend('text', first, ti - first)
     }
   }
   return out

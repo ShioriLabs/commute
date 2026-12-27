@@ -70,3 +70,13 @@ it('bends track and corners by their own radius', () => {
   const gap = (radius: number) => Math.min(...areaOutline({ id: 'a', kind: 'park', points, width: 40, radius }).map(p => Math.hypot(p.x - 400, p.y)))
   expect(gap(100)).toBeGreaterThan(gap(10))
 })
+
+it('leaves a corner sharp where an outline doubles back', () => {
+  const points = [{ x: 0, y: 0 }, { x: 0, y: 400 }, { x: 0, y: 300 }, { x: 400, y: 300 }]
+  for (const p of [...areaOutline({ id: 'a', kind: 'water', points, width: 40 }), ...areaOutline({ id: 'r', kind: 'river', points, width: 40 })]) {
+    expect(p.x).toBeGreaterThanOrEqual(-1e-6)
+    expect(p.x).toBeLessThanOrEqual(400)
+    expect(p.y).toBeGreaterThanOrEqual(-1e-6)
+    expect(p.y).toBeLessThanOrEqual(400)
+  }
+})

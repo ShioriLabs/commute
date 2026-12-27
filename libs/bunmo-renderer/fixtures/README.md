@@ -15,6 +15,8 @@ Maps drawn in bunmo. Open them with Open map file. The tests use them too.
 | `bart-locked-in.json` | BART's daytime lines, with an imaginary ring around the bay to San José. A yellow line pale enough to need its edge, and lines that end one station apart. |
 | `pyongyang.json` | The Pyongyang Metro. Two lines, a closed station trains pass through, and planned ends on both lines. |
 | `glasgow.json` | The Glasgow Subway, one closed loop across the Clyde. Drawn by hand, with slanted names, a title and a legend. Schematic and not official. |
+| `peachfield.json` | A made-up city from Cities: Skylines, with three rail lines and four of its buses. Buses ending at rail stations, one sharing track with a train, and badges placed by hand. |
+| `redwood.json` | Every rail line of another Cities: Skylines city, with a loop, a sea around it and rivers. All names placed by hand, two stations a line passes without stopping, and a walkway between stations. |
 | `galactic-railroad.json` | The route in Kenji Miyazawa's *Night on the Galactic Railroad*. Small, and every station has an app ID. |
 
 Taichung and Kaohsiung are schematic, and not official or complete. Some names are shortened, and Taichung leaves out most bus stops served only on the way back.

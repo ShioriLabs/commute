@@ -18,7 +18,8 @@ export function roundOutline(points: Point[], radius: number, closed: boolean): 
     const cos = dot(unit(sub(v, a)), unit(sub(b, v)))
     // tan of half the turn: how far rounding reaches along each side, per unit of radius.
     const reach = Math.sqrt(Math.max(0, 1 - cos) / Math.max(1e-9, 1 + cos))
-    if (reach < 1e-6) return [v]
+    // A corner that doubles back has no room to be round.
+    if (reach < 1e-6 || reach > 1e3) return [v]
     return roundCorner(a, v, b, Math.min(radius, Math.min(dist(a, v), dist(v, b)) / 2 / reach)).points
   })
 }
