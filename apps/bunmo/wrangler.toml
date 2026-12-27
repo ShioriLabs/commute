@@ -1,4 +1,4 @@
-# Only static files, no code. `pnpm run deploy` builds first; deploy by hand.
+# Only static files, no code. Cloudflare deploys it from Git; `pnpm run deploy` does it by hand.
 name = "bunmo"
 compatibility_date = "2025-10-18"
 # For `pnpm start`. Fixed; see docs/dev-ports.md.
