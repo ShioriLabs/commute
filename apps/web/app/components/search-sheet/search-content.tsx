@@ -8,7 +8,8 @@ import { useSearchables } from '~/hooks/use-searchables'
 import { MagnifyingGlassIcon, NavigationArrowIcon, PencilSimpleIcon, PushPinIcon, XCircleIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
 import { clearHistory, mergeHistory, readRecentRoutes, readRecents, recordRecent, type HistoryItem, type RecentEntry, type RecentRoute } from 'utils/recents'
-import { entryKey, isSavedRoute, readSavedEntries, readSavedStations, SAVED_ENTRIES_EVENT, toggleSavedRoute, toggleSavedStation } from 'utils/saved-stations'
+import { confirmUnsave } from 'utils/commute-places'
+import { entryKey, isRouteSaved, isSavedRoute, readSavedEntries, readSavedStations, SAVED_ENTRIES_EVENT, toggleSavedRoute, toggleSavedStation } from 'utils/saved-stations'
 import { haptic } from 'utils/haptics'
 import { LIST_STAGGER, staggerDelay } from 'utils/stagger'
 import FarePanel from '~/components/fare-sheet/fare-panel'
@@ -434,6 +435,7 @@ export default function SearchContent({ title, closeButton, inPane = false }: Pr
   }, [])
 
   const handleToggleSaveRoute = useCallback((route: RecentRoute) => {
+    if (isRouteSaved(route.from, route.to) && !confirmUnsave(route.from, route.to)) return
     haptic()
     toggleSavedRoute(route.from, route.to)
     setSavedRouteKeys(new Set(readSavedEntries().filter(isSavedRoute).map(entryKey)))

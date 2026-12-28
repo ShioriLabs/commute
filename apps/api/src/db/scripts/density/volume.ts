@@ -1,6 +1,7 @@
 import { RIDERSHIP_BY_STATION_ID, type RidershipAnchor } from '../../data/ridership'
 import { RELEASE_COUNTS_BY_STATION_ID, RELEASE_TRANSIT_BY_STATION_ID, type ReleaseCount, type ReleaseTransit } from '../../data/release-counts'
 import { boardingsPerDay, type CAPACITY, type VolumeSource } from './model'
+import { roleWeight, weekdayFactor } from './roles'
 
 // Weekday boardings per station. Prefer an annual anchor, then a press-release count, then the
 // station score scaled to KCI's total. Add release transfers last.
@@ -15,8 +16,8 @@ export const ORIGIN_SHARE_BEFORE_08 = 0.38
 /** KRL riders on a weekday, from KCI's Jan–May 2026 series. Gate entries only. */
 export const KCI_WEEKDAY_RIDERS = 1_080_000
 
-/** Ceiling for stations outside KCI's top five, half of the fifth's taps. */
-export const UNRANKED_MAX_GATE_BOARDINGS = 60_407 / 2
+/** Ceiling for stations outside KCI's top ten, half of the tenth's taps (Jakarta Kota). */
+export const UNRANKED_MAX_GATE_BOARDINGS = 42_538 / 2
 
 export interface Volume { boardings: number, source: VolumeSource }
 
@@ -24,6 +25,7 @@ export interface VolumeStation {
   id: string
   operator: keyof typeof CAPACITY
   score: number
+  rideMin?: number
   /** Served only by the airport line, which KCI's KRL total leaves out. */
   airportOnly: boolean
 }
@@ -47,13 +49,16 @@ export function resolveVolumes(
     const anchor = anchors.get(s.id)
     const release = releases.get(s.id)
     const inKrlTotal = s.operator === 'KCI' && !s.airportOnly
+    const toWeekday = weekdayFactor(roleWeight(s.id, 'SUN', s.rideMin))
     if (anchor) {
+      const gateFactor = anchor.weekdayOnly ? 1 : toWeekday
       // MRT Jakarta doesn't say whether its counts are in or in and out.
-      out.set(s.id, { boardings: boardingsPerDay(anchor, s.score), source: s.operator === 'MRTJ' ? 'anchoredMetricUnstated' : 'anchored' })
-      if (inKrlTotal) fixedGate += (anchor.gatePerDay ?? 0) / 2
+      out.set(s.id, { boardings: boardingsPerDay(anchor, s.score, gateFactor), source: s.operator === 'MRTJ' ? 'anchoredMetricUnstated' : 'anchored' })
+      if (inKrlTotal) fixedGate += (anchor.gatePerDay ?? 0) / 2 * gateFactor
     } else if (release) {
-      out.set(s.id, { boardings: releaseBoardings(release), source: 'release' })
-      if (inKrlTotal) fixedGate += releaseBoardings(release)
+      const boardings = releaseBoardings(release) * (release.cutoffHour === 24 && !release.weekdayOnly ? toWeekday : 1)
+      out.set(s.id, { boardings, source: 'release' })
+      if (inKrlTotal) fixedGate += boardings
     } else {
       out.set(s.id, { boardings: boardingsPerDay(undefined, s.score), source: 'scored' })
       if (inKrlTotal) scaled.push(s)

@@ -86,6 +86,12 @@ export function planToLeave(journeys: readonly OtwJourney[], from: number, minut
   }
 }
 
+/** The warning for a deadline. A late trip gets it even when nobody knows if a better one was missed. */
+export function deadlineNoticeOf({ missed, late }: { missed: boolean, late: boolean }): string | null {
+  if (late) return 'Udah gak keburu'
+  return missed ? 'Udah mepet' : null
+}
+
 /**
  * When to ask again for, once an answer has nothing left: the restart, or when the rider gets to the
  * station if that is later. By slot, so the request holds still.

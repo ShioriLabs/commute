@@ -25,9 +25,6 @@ export const STATION_IDS: Record<string, string> = {
 }
 const ID_OF = Object.fromEntries(Object.entries(STATION_IDS).map(([id, code]) => [code, id]))
 
-/** Stations trains don't call at yet, written as `Ls`. */
-export const NOT_CALLING = new Set(['KYM', 'MAT'])
-
 interface ApiStop { id: string, start_at: string | null, arrival_at: string | null }
 export interface ApiTrip { time_at: string, stop_detail: ApiStop[] }
 
@@ -48,7 +45,7 @@ export function tripsToCsv(dest: string, trips: ApiTrip[]): string {
       cells.set(code, unpad(time))
     }
     const ka = SYNTHETIC_KA_BASE + 2 * n + KA_PARITY[dest]!
-    lines.push([ka, n + 1, ...stations.map(s => (NOT_CALLING.has(s) ? 'Ls' : cells.get(s) ?? '-'))].join(','))
+    lines.push([ka, n + 1, ...stations.map(s => cells.get(s) ?? '-')].join(','))
   }
   return lines.join('\n') + '\n'
 }

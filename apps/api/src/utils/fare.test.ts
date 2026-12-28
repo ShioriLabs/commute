@@ -76,9 +76,18 @@ describe('promo days', () => {
     expect(fare('TJ', 0, 'X', 'Y', newYear)).toBe(1)
   })
 
-  it('leaves KRL and LRT Jabodebek at their normal fares', () => {
-    expect(fare('KCI', 10000, 'X', 'Y', newYear)).toBe(3000)
-    expect(fare('LRTJBDB', 0, 'DKA', 'PAN', newYear)).toBe(8500)
+  it('charges Rp1 on KRL and LRT Jabodebek at New Year, not at Christmas', () => {
+    const christmas = on('2026-12-25T12:00:00+07:00')
+    expect(fare('KCI', 60000, 'X', 'Y', newYear)).toBe(1)
+    expect(fare('LRTJBDB', 0, 'DKA', 'PAN', newYear)).toBe(1)
+    expect(fare('KCI', 10000, 'X', 'Y', christmas)).toBe(3000)
+    expect(fare('LRTJBDB', 0, 'DKA', 'PAN', christmas)).toBe(8500)
+  })
+
+  it('leaves the airport train at its normal fare', () => {
+    const airport = { operator: 'KCI' as const, lineCode: 'A', distanceM: 0, fromStationCode: 'MRI', toStationCode: 'BST' }
+    expect(calculateSegmentFare(airport, newYear)).toBe(calculateSegmentFare(airport, on('2026-12-30T12:00:00+07:00')))
+    expect(calculateSegmentFare(airport, newYear)).toBeGreaterThan(1)
   })
 
   it('runs from midnight to midnight in Jakarta, on the announced days only', () => {

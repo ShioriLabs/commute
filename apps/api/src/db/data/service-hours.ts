@@ -74,8 +74,8 @@ export const SERVICE_HOURS: Record<string, Partial<Record<ServiceDay, ServiceWin
   'B': { ALL: [13920, 4500] },
   // 05:12-23:41
   'BK': { ALL: [18720, 85260] },
-  // 04:10-01:06
-  'C': { ALL: [15000, 3960] },
+  // 04:10-01:05
+  'C': { ALL: [15000, 3900] },
   // 05:18-23:43
   'CB': { ALL: [19080, 85380] },
   // 05:58-23:54
@@ -86,8 +86,8 @@ export const SERVICE_HOURS: Record<string, Partial<Record<ServiceDay, ServiceWin
   'M': { ALL: [18000, 86260] },
   // 03:45-01:02
   'R': { ALL: [13500, 3720] },
-  // 05:30-22:48
-  'S': { ALL: [19800, 82080] },
+  // 05:30-22:56
+  'S': { ALL: [19800, 82560] },
   // 04:27-00:13
   'T': { ALL: [16020, 780] },
   // 05:00-21:14

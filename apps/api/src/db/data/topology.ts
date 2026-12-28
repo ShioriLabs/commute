@@ -307,11 +307,11 @@ export const TOPOLOGY: LineTopology[] = [
       { station: 'EQS', pos: 'S05' },
       { station: 'VEL', pos: 'S06' },
       // Phase 1B. KYM is now Matraman and MAT is Proklamasi; keep the codes, since ids depend on
-      // them. Neither is open yet.
+      // them.
       { station: 'RWM', pos: 'S07' },
       { station: 'PKA', pos: 'S08' },
-      { station: 'KYM', pos: 'S09', passThrough: true }, // Matraman
-      { station: 'MAT', pos: 'S10', passThrough: true }, // Proklamasi
+      { station: 'KYM', pos: 'S09' }, // Matraman
+      { station: 'MAT', pos: 'S10' }, // Proklamasi
       { station: 'MGI', pos: 'S11' }
     ]
   },

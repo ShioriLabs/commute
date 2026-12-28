@@ -28,24 +28,18 @@ export function withAmShare(c: Curve, amShare: number, splitHour = AM_SPLIT_HOUR
   return setShareBefore(c, splitHour, amShare)
 }
 
-/** Move the part before `splitHour` earlier by `hoursEarlier`. Fold anything before 00:00 into hour 0. */
+/**
+ * Move the part before `splitHour` earlier by `hoursEarlier`, keeping its total. Hold the edge hours'
+ * level past the ends, or the hour before the split empties or piles up.
+ */
 export function shiftAm(c: Curve, hoursEarlier: number, splitHour = AM_SPLIT_HOUR): Curve {
   const n = normalize(c)
-  const out = new Array(24).fill(0) as Curve
-  for (let h = 0; h < 24; h++) {
-    if (h >= splitHour) {
-      out[h] = out[h]! + n[h]!
-      continue
-    }
-    const target = h - hoursEarlier
-    const lo = Math.floor(target)
-    const frac = target - lo
-    const put = (bin: number, w: number) => {
-      const at = Math.min(Math.max(bin, 0), splitHour - 1)
-      out[at] = out[at]! + w
-    }
-    put(lo, n[h]! * (1 - frac))
-    if (frac > 0) put(lo + 1, n[h]! * frac)
-  }
-  return normalize(out)
+  const at = (h: number) => n[Math.min(Math.max(h, 0), splitHour - 1)]!
+  const head = n.slice(0, splitHour).map((_, h) => {
+    const from = h + hoursEarlier
+    const lo = Math.floor(from)
+    return at(lo) + (at(lo + 1) - at(lo)) * (from - lo)
+  })
+  const scale = total(head) === 0 ? 0 : total(n.slice(0, splitHour)) / total(head)
+  return [...head.map(x => x * scale), ...n.slice(splitHour)]
 }

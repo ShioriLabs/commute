@@ -64,6 +64,7 @@ function main() {
       id: String(s.id),
       operator: String(s.operator) as StationInput['operator'],
       score: Number(s.score ?? 0),
+      rideMin: ride.get(String(s.id)),
       airportOnly: [...linesAt.get(String(s.id)) ?? []].every(line => line === 'A')
     })))
   const lines: string[] = []

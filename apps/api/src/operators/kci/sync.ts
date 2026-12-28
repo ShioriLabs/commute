@@ -64,8 +64,8 @@ export function toTimetableRows(stationCode: string, json: any): NewSchedule[] |
   const timetable: NewSchedule[] = []
 
   for (const schedule of json.data) {
-    // The feed sometimes prefixes dest with "undefined ".
-    const dest = String(schedule.dest ?? '').replace(/^undefined\s+/i, '')
+    // The feed sometimes prefixes dest with "undefined ", and adds the route: "BEKASI VIA MRI".
+    const dest = String(schedule.dest ?? '').replace(/^undefined\s+/i, '').replace(/\s+VIA\s+\S+\s*$/i, '').trim()
     timetable.push({
       id: `${OPERATORS.KCI.code}-${stationCode}-${schedule.train_id}`,
       stationId: `${OPERATORS.KCI.code}-${stationCode}`,

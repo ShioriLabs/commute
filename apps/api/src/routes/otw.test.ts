@@ -73,7 +73,7 @@ const walksOf = (journey: OtwJourney) => journey.steps.filter(s => s.type === 'W
 
 describe('steps of a journey', () => {
   it('leaves Sudirman by one door and enters Dukuh Atas by another', () => {
-    expect(stepsOf('KCI-CUK', 'LRTJBDB-RAS', 'C.CUK-SUD~_DKA~BK.DKA-RAS')).toEqual([
+    expect(stepsOf('KCI-CUK', 'LRTJBDB-RAS', 'C.CUK-SUD~_DKA~CB.DKA-RAS')).toEqual([
       'ENTER KCI-CUK tap IN KCI#0',
       'BOARD KCI:C',
       'RIDE KCI-CUK KCI-SUD',
@@ -81,11 +81,18 @@ describe('steps of a journey', () => {
       'EXIT KCI-SUD C tap OUT KCI#0',
       'WALK KCI-SUD LRTJBDB-DKA',
       'ENTER LRTJBDB-DKA B tap IN LRTJBDB#1',
-      'BOARD LRTJBDB:BK',
+      'BOARD LRTJBDB:CB',
       'RIDE LRTJBDB-DKA LRTJBDB-RAS',
       'ALIGHT LRTJBDB-RAS',
       'EXIT LRTJBDB-RAS tap OUT LRTJBDB#1'
     ])
+  })
+
+  // The first train starts at Jakarta Kota, which our line C leaves out.
+  it('offers a train from its first stop on our map', () => {
+    const [journey] = ask('KCI-KPB', 'KCI-BKS', { at: '04:22' }).otw.journeys
+    const board = journey!.steps.find(s => s.type === 'BOARD')
+    expect(board).toMatchObject({ station: { id: 'KCI-KPB' }, at: expect.stringContaining('T04:') })
   })
 
   it('walks through KCI Sudirman on the paid corridor, charged on the way out', () => {

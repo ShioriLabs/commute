@@ -27,15 +27,17 @@ per stop. `fetchTimetable.ts` writes departures, so Velodrome's 1 min dwell show
   station matches our Pramuka rows minute for minute, both directions, including
   the 15 min evening stretch and the last trains (22:19 to Manggarai, 21:46...
   22:46 to Kelapa Gading). Intermediate stations are unchecked.
-- **Pramuka calls** (opened 2026-11-11). **Matraman (KYM) and Proklamasi (MAT)
-  do not**, though the API lists them: the entrance stairs are unfinished.
-  `fetchTimetable.ts` writes `Ls` for them (`NOT_CALLING`); drop them from it,
-  and `passThrough` in `db/data/topology.ts`, when each opens.
-- Snapshot 2026-11-11: every train is a full 27 min run, 05:30-22:00 from Kelapa
-  Gading (arrives Manggarai 22:27) and 05:32-22:38 from Manggarai (arrives 23:05),
-  every 12 min until about 20:30, then every 15. No evening shuttle.
-- Applying Pramuka's opening: `edges.sql` (regenerated), `lrtj_pramuka_open.sql`,
-  `lrtj_S_timetable.sql`, then deploy with an API_VERSION bump.
+- **Every station calls** since 2026-12-28, when Matraman (KYM) and Proklamasi
+  (MAT) opened. Pramuka opened 2026-11-11.
+- Snapshot 2026-12-28: every train is a full 29 min run, every 12 min all day.
+  05:30-22:30 from Kelapa Gading (arrives Manggarai 22:59) and 05:31-22:31 from
+  Manggarai (arrives 23:00). News reports say 05.00-00.20, perhaps only from
+  New Year, and the API doesn't show it: refetch then.
+- Applying the opening: `edges.sql` (regenerated),
+  `lrtj_matraman_proklamasi_open.sql`, `lrtj_S_timetable.sql`, then deploy with an
+  API_VERSION bump. The deploy must carry the regenerated `trips.ts`,
+  `headways.ts`, `service-hours.ts` and `trackShapes.generated.ts`. Pramuka's
+  opening left out `trips.ts`, and every ride lost its times.
 
 # The 17 Sep 2026 poster (superseded, kept for history)
 

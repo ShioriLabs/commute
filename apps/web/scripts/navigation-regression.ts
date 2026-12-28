@@ -17,7 +17,8 @@ type Check = (name: string, ok: boolean, detail?: unknown) => void
 async function scenario(browser: Browser, name: string, options: object, run: (page: Page, check: Check) => Promise<void>) {
   const context = await browser.newContext(options)
   await context.addInitScript((saved) => {
-    localStorage.setItem('saved-stations', saved)
+    // Only at first, so edits outlive a load.
+    if (!localStorage.getItem('saved-stations')) localStorage.setItem('saved-stations', saved)
     localStorage.setItem('is-install-banner-dismissed', 'true')
   }, JSON.stringify(SAVED))
   context.setDefaultTimeout(8000)
@@ -249,6 +250,186 @@ async function savedRoute(page: Page, check: Check) {
     page.locator('main h1 a', { hasText: 'Manggarai' }).first().click({ modifiers: ['ControlOrMeta'] })
   ])
   check('saved route: a new tab gets the shareable page', new URL(tab.url()).pathname === '/fare' || await tab.waitForURL(/\/fare\?/, { timeout: 5000 }).then(() => true, () => false), tab.url())
+}
+
+/** A card for now asks Temukan for now, whatever time is stored there. The stored one stays. */
+async function storedTime(page: Page, check: Check) {
+  const later = new Date(Date.now() + 26 * 3_600_000)
+  later.setMinutes(0, 0, 0)
+  const stored = later.toISOString()
+  await page.addInitScript((criteria) => {
+    if (!localStorage.getItem('fare-criteria')) localStorage.setItem('fare-criteria', criteria)
+  }, JSON.stringify({ fareTime: stored, timeMode: 'depart' }))
+  await openHomeWithRoute(page)
+  const storedNow = () => page.evaluate(() => (JSON.parse(localStorage.getItem('fare-criteria')!) as { fareTime: string }).fareTime)
+  const time = page.getByRole('button', { name: /^Berangkat / }).and(page.locator('[aria-haspopup=dialog]'))
+
+  const list = page.getByRole('list', { name: /^Keberangkatan berikutnya dari Manggarai/ })
+  await list.getByRole('button').first().evaluate((el: HTMLElement) => el.click())
+  await until(page, '/search')
+  await time.first().waitFor({ state: 'attached' })
+  check('stored time: the card asks for now', await time.first().getAttribute('aria-label') === 'Berangkat sekarang', await time.first().getAttribute('aria-label'))
+  check('stored time: stays stored', await storedNow() === stored, await storedNow())
+
+  // Picking a time, then going back to now, is the rider's choice.
+  await time.first().evaluate((el: HTMLElement) => el.click())
+  await page.getByRole('button', { name: '+1 jam' }).click()
+  await page.getByRole('button', { name: 'Atur', exact: true }).click()
+  await settle(page)
+  const picked = await storedNow()
+  check('stored time: a picked time is stored', picked !== stored && picked !== 'now', picked)
+  await time.first().evaluate((el: HTMLElement) => el.click())
+  await page.getByRole('button', { name: 'Sekarang', exact: true }).click()
+  await settle(page)
+  check('stored time: so is going back to now', await storedNow() === 'now', await storedNow())
+}
+
+const commuteCard = (page: Page) => page.locator('main article', { has: page.getByRole('button', { name: 'Balik arah' }) })
+
+/** The arrive-by request fails and the trip for now is late: the card still says so, and opens on now. */
+async function lateCommute(page: Page, check: Check) {
+  const wib = new Date(Date.now() + 7 * 3_600_000)
+  const startsAt = (wib.getUTCHours() * 60 + wib.getUTCMinutes() + 12) % 1440
+  await page.addInitScript((places) => {
+    localStorage.setItem('commute-places', places)
+    localStorage.setItem('fare-criteria', JSON.stringify({ fareTime: new Date(Date.now() + 26 * 3_600_000).toISOString(), timeMode: 'depart' }))
+  }, JSON.stringify({
+    home: { stationId: 'KCI-BOO', minutes: 5 },
+    other: { stationId: 'KCI-MRI', minutes: 5 },
+    startsAt,
+    endsAt: (startsAt + 480) % 1440,
+    days: [0, 1, 2, 3, 4, 5, 6],
+    holidays: true
+  }))
+  await page.route(/arriveBy=/, route => route.abort())
+  await openHome(page)
+  const plan = commuteCard(page).locator('button', { hasText: 'Tiba' })
+  await plan.waitFor()
+  const text = await plan.innerText()
+  check('late commute: warns', text.includes('Udah gak keburu'), text)
+  await plan.evaluate((el: HTMLElement) => el.click())
+  await until(page, '/search')
+  const time = page.locator('[aria-haspopup=dialog][aria-label^="Berangkat "]').first()
+  await time.waitFor({ state: 'attached' })
+  check('late commute: opens on now', await time.getAttribute('aria-label') === 'Berangkat sekarang', await time.getAttribute('aria-label'))
+}
+
+const pair = (from: string, to: string) => ({ type: 'ROUTE', from, to })
+const COMMUTE_SAVED = [pair('KCI-SUD', 'KCI-DP'), pair('KCI-XXX', 'KCI-DP'), pair('KCI-DP', 'KCI-SUD')]
+
+/** A commute set up before it saved its pairs. */
+async function seedCommute(page: Page, days: number[]) {
+  await page.addInitScript(([places, saved]) => {
+    if (localStorage.getItem('commute-places')) return
+    localStorage.setItem('commute-places', places!)
+    localStorage.setItem('saved-stations', saved!)
+  }, [JSON.stringify({
+    home: { stationId: 'KCI-CTA', minutes: 15 },
+    other: { stationId: 'KCI-SUD', minutes: 5 },
+    label: 'KANTOR',
+    days,
+    holidays: true
+  }), JSON.stringify(COMMUTE_SAVED)])
+}
+
+const savedList = (page: Page) => page.evaluate(() => localStorage.getItem('saved-stations'))
+const pulangRow = (page: Page) => page.getByRole('button', { name: /^Pulang/ })
+
+/** Open Pulang and pick Sudirman to Depok from the saved routes. Leaves the sheet open. */
+async function fillPulang(page: Page, check: Check) {
+  await pulangRow(page).click()
+  const sheet = page.getByRole('dialog').filter({ hasText: 'Atur' }).first()
+  await sheet.getByRole('button', { name: 'Isi dari rute tersimpan' }).click()
+  const list = page.getByRole('dialog').filter({ hasText: 'Rute tersimpan' }).last()
+  await list.getByRole('button', { name: 'Sudirman ke Depok' }).waitFor()
+  check('a missing station is not offered', await list.getByRole('listitem').count() === 4, await list.getByRole('listitem').count())
+  await list.getByRole('button', { name: 'Sudirman ke Depok' }).click()
+  await sheet.getByRole('button', { name: 'Ke Depok' }).waitFor()
+  await settle(page)
+  return sheet
+}
+
+/** The commute's pairs are saved routes: added, swapped, removed and brought back. */
+async function commuteRoutes(page: Page, check: Check) {
+  await seedCommute(page, [0, 1, 2, 3, 4, 5, 6])
+  const row = pulangRow(page)
+  await page.goto(`${BASE}/settings/commute-places`)
+  await row.filter({ hasText: 'Citayam' }).waitFor()
+  check('Pulang starts reversed', /Sudirman[^]*Citayam/.test(await row.innerText()), await row.innerText())
+  const upgraded = JSON.stringify([...COMMUTE_SAVED, pair('KCI-CTA', 'KCI-SUD'), pair('KCI-SUD', 'KCI-CTA')])
+  check('an older commute saves its pairs', await savedList(page) === upgraded, await savedList(page))
+
+  await fillPulang(page, check)
+  await page.keyboard.press('Escape')
+  await settle(page)
+  check('closing the sheet changes nothing', (await row.innerText()).includes('Citayam') && await savedList(page) === upgraded, await savedList(page))
+  await page.waitForTimeout(700)
+  await (await fillPulang(page, check)).getByRole('button', { name: 'Atur', exact: true }).click()
+  await row.filter({ hasText: 'Depok' }).waitFor()
+  const final = JSON.stringify([...COMMUTE_SAVED, pair('KCI-CTA', 'KCI-SUD')])
+  check('the reversed pair goes, the rest stays', await savedList(page) === final, await savedList(page))
+
+  const feed = page.locator('main li.home-enter')
+  const home = async () => {
+    await page.goto(BASE)
+    await feed.first().waitFor()
+    return { commute: await commuteCard(page).count(), items: await feed.count() }
+  }
+  let shown = await home()
+  check('home shows each trip once', shown.commute === 1 && shown.items === 3, shown)
+
+  await page.goto(`${BASE}/settings/saved-stations`)
+  const remove = page.getByRole('button', { name: 'Hapus rute Citayam ke Sudirman' })
+  await remove.waitFor()
+  check('Disimpan names the commute', await page.getByText('Rute Berangkat').count() === 1 && await page.getByText('Rute Pulang').count() === 1)
+  let asked = ''
+  page.once('dialog', (dialog) => {
+    asked = dialog.message()
+    void dialog.dismiss()
+  })
+  await remove.click()
+  check('removing asks first', asked.includes('Berangkat') && await remove.isVisible(), asked)
+  page.once('dialog', dialog => void dialog.accept())
+  await remove.click()
+  await page.getByRole('button', { name: /^Urungkan/ }).waitFor()
+  await page.getByRole('button', { name: 'Kembali' }).click()
+  await settle(page)
+  check('only that pair is removed', await savedList(page) === JSON.stringify(COMMUTE_SAVED), await savedList(page))
+  shown = await home()
+  check('without its pair, no commute card', shown.commute === 0 && shown.items === 3, shown)
+  check('a removed pair stays removed', await savedList(page) === JSON.stringify(COMMUTE_SAVED), await savedList(page))
+
+  await page.goto(`${BASE}/settings/commute-places`)
+  await page.getByRole('button', { name: /^Berangkat/ }).filter({ hasText: 'Udah dihapus dari Disimpan' }).click()
+  await page.getByRole('button', { name: 'Atur', exact: true }).click()
+  await settle(page)
+  check('Atur saves it again', await savedList(page) === final, await savedList(page))
+  shown = await home()
+  check('and the card is back', shown.commute === 1 && shown.items === 3, shown)
+
+  await page.evaluate(() => {
+    const places = JSON.parse(localStorage.getItem('commute-places')!) as object
+    localStorage.setItem('commute-places', JSON.stringify({ ...places, days: [] }))
+  })
+  shown = await home()
+  check('a day off shows both saved cards', shown.commute === 0 && shown.items === 4, shown)
+}
+
+/** Home stays mounted behind the pane, and hears the edit. */
+async function commutePane(page: Page, check: Check) {
+  await seedCommute(page, [])
+  await page.goto(BASE)
+  const feed = page.locator('main li.home-enter')
+  await feed.first().waitFor()
+  check('starts with the older pairs saved', await feed.count() === 5, await feed.count())
+  await page.locator('main').first().evaluate(el => el.setAttribute('data-nav-probe', ''))
+  await page.getByRole('button', { name: /^Pengaturan/ }).first().click()
+  await page.getByRole('link', { name: 'Rumah & Tujuan' }).click()
+  await until(page, '/settings/commute-places')
+  await pulangRow(page).filter({ hasText: 'Citayam' }).waitFor()
+  await (await fillPulang(page, check)).getByRole('button', { name: 'Atur', exact: true }).click()
+  await settle(page)
+  check('home follows the edit without a reload', await feed.count() === 4 && await page.locator('main[data-nav-probe]').count() === 1, await feed.count())
 }
 
 const consoleInput = (page: Page) => page.getByRole('combobox', { name: 'Cari stasiun, halte, lin, atau rute' })
@@ -516,6 +697,11 @@ async function main() {
     scenario(browser, 'desktop station ends', DESKTOP, stationEnds),
     scenario(browser, 'phone saved route', PHONE, savedRoute),
     scenario(browser, 'desktop saved route', DESKTOP, savedRoute),
+    scenario(browser, 'phone stored time', PHONE, storedTime),
+    scenario(browser, 'desktop stored time', DESKTOP, storedTime),
+    scenario(browser, 'late commute', PHONE, lateCommute),
+    scenario(browser, 'commute routes', PHONE, commuteRoutes),
+    scenario(browser, 'commute pane', DESKTOP, commutePane),
     scenario(browser, 'desktop console', DESKTOP, desktopConsole),
     scenario(browser, 'map hotkey', DESKTOP, mapHotkey),
     scenario(browser, 'escape order', DESKTOP, escapeOrder),

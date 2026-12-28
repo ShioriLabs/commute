@@ -144,7 +144,7 @@ export function summarizeFares(legs: RouteLeg[], context: FareContext): FareSumm
         fromStationCode: stationCode(fromStationId),
         toStationCode: stationCode(toStationId)
       }, context),
-      fareLabel: farePromoFor(first.operator, context)?.label
+      fareLabel: farePromoFor({ operator: first.operator as Operator, lineCode: first.lineCode }, context)?.label
     }
   }), context), context)
 

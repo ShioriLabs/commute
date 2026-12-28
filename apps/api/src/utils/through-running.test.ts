@@ -21,6 +21,13 @@ describe('applyThroughRunning', () => {
     expect(result.map(r => r.boundFor)).toEqual(['Cikarang', 'Kampung Bandan', 'Kampung Bandan'])
   })
 
+  it('follows altered trains, whose numbers end in A', async () => {
+    const altered = async (_: string, __: string, trips: string[]) =>
+      trips.includes('5572A') ? [{ tripNumber: '5572A', boundFor: 'Bekasi' }] : []
+    const result = await applyThroughRunning([row('5571A')], { operator: 'KCI', stationCode: 'AK', nameIndex, onward: altered })
+    expect(result[0]!.boundFor).toBe('Bekasi')
+  })
+
   it('leaves other stations alone', async () => {
     const result = await applyThroughRunning([row('5505')], { operator: 'KCI', stationCode: 'DU', nameIndex, onward })
     expect(result[0]!.boundFor).toBe('Kampung Bandan')

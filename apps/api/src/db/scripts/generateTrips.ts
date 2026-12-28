@@ -130,6 +130,8 @@ const trips: Trip[] = []
 /** KCI's terminus arrival per trip. Null when its rows disagree. */
 const feedArrivals = new Map<Trip, string | null>()
 const rejects: Reject[] = []
+/** Hops no edge serves, kept trips included. */
+const gapHops: string[] = []
 let wrapsRepaired = 0
 let trimmedStops = 0
 
@@ -192,10 +194,16 @@ for (const group of grouped.values()) {
     continue
   }
 
-  /** Reject trips with a hop no edge serves; rows are missing. */
-  const gap = stops.findIndex((stop, i) => i > 0 && !hasEdge(lineCode, stops[i - 1]!.stationId, stop.stationId))
-  if (gap > 0) {
-    reject('chain-gap', `${stops[gap - 1]!.stationId} -> ${stops[gap]!.stationId}`)
+  /**
+   * Keep a trip with a hop no edge serves: departures.ts never boards riders across one. Reject it
+   * only when no hop is left to ride.
+   */
+  const gaps = stops.slice(1)
+    .map((stop, i) => ({ from: stops[i]!.stationId, to: stop.stationId }))
+    .filter(hop => !hasEdge(lineCode, hop.from, hop.to))
+  for (const hop of gaps) gapHops.push(`${lineCode} ${hop.from} -> ${hop.to} (${tripNumber})`)
+  if (gaps.length === stops.length - 1) {
+    reject('chain-gap')
     continue
   }
 
@@ -295,14 +303,11 @@ for (const [reason, count] of [...countBy(rejects, r => r.reason)].sort((a, b) =
   console.log(`  ${reason.padEnd(18)}${String(count).padStart(6)}`)
 }
 
-/** List missing hops once each; they are feed problems to fix. */
-const gapHops = countBy(rejects.filter(r => r.reason === 'chain-gap'), r => `${r.lineCode} ${r.detail}`)
-if (gapHops.size > 0) {
-  console.log(`\nmissing hops behind chain-gap rejections (${gapHops.size} distinct):`)
-  for (const [hop, count] of [...gapHops].sort((a, b) => b[1] - a[1]).slice(0, 12)) {
-    console.log(`  ${String(count).padStart(4)}x  ${hop}`)
-  }
-  if (gapHops.size > 12) console.log(`  … and ${gapHops.size - 12} more`)
+/** Check these after an import: a few are trains that skip stops, many mean missing rows. */
+if (gapHops.length > 0) {
+  console.log(`\nhops no edge serves (${gapHops.length}):`)
+  for (const hop of gapHops.slice(0, 12)) console.log(`  ${hop}`)
+  if (gapHops.length > 12) console.log(`  … and ${gapHops.length - 12} more`)
 }
 
 // emit

@@ -211,6 +211,27 @@ Still unanswerable, and each for its own reason:
   journey-wide — a mixed journey shows the clock on its rail legs and the headway wording
   on its TJ ones, which is the UX answer to the question this section used to pose.
 
+### Later: trains that don't fit the line
+
+Noted 2026-12-28, not started. `generateTrips` keeps a train whose stops aren't all
+neighbours on the line, and lists the gaps when it runs. Riders can board it on
+either side of a gap, never across one. Two cases are left, in this order:
+
+1. **Jakarta Kota and the Cikarang line.** 5500, 5502 and 5504 leave Jakarta Kota at
+   04.20, 04.55 and 05.20; 6089, 6091 and 6093 arrive there at 22.05, 23.44 and 00.40.
+   Nobody is offered them directly. Bekasi → Jakarta Kota at 23.40 suggests the 00.17
+   and a change at Manggarai with no train to change to, while 6093 leaves at 23.47
+   and goes straight there. An edge alone would suggest the direct train all day, since
+   the search runs on headways. It needs an edge that only counts when its trains run.
+   This reverses the "never onto a once-nightly train" rule in `mcraptor.md`, so settle
+   that first. `generateTrips` also has to append the Jakarta Kota arrival.
+2. **Trains that skip stops.** 1607 (03.45 Parung Panjang → Tanah Abang) passes Jatake.
+   2114 (21.24 Duri → Tangerang) calls only at Rawa Buaya and Batu Ceper, so it is
+   still left out. `boardingIndexFor` in tsundere's `departures.ts` must match a leg
+   across passed stops, but never board or alight at one, and the app must not list
+   them as stops. Check `stopTimes`, which lines up with the leg's stops, on web and
+   Android.
+
 ## UX layer (go mode proper)
 
 - ~~Alternatives as cards: *fastest* · *fewest transfers* · *cheapest*~~ — **shipped**,

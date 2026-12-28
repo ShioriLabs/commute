@@ -1,28 +1,30 @@
 import { ArrowsLeftRightIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
 import { useState } from 'react'
-import { commuteOf, formatMinuteOfDay, nextCommute, PLACE_LABELS, useCommutePlaces, type CommuteDirection, type CommutePlaces } from 'utils/commute-places'
+import { commuteOf, DIRECTION_LABELS, formatMinuteOfDay, isCommuteSaved, nextCommute, useCommutePlaces, type CommuteDirection, type CommutePlaces } from 'utils/commute-places'
 import { formatDepartureLabel } from 'utils/departure-time'
 import { formatClock } from 'utils/format'
 import { haptic } from 'utils/haptics'
 import { boardingClock } from 'utils/journey-key'
 import { splitSponsor } from 'utils/labels'
+import { useSavedEntries } from 'utils/saved-stations'
 import { RideChain } from '~/components/fare-sheet/journey-chain'
 import { estimatedDurationOf } from '~/components/fare-sheet/journeys'
 import { ridesOf } from '~/components/fare-sheet/steps'
 import { useClock, useClockValue } from '~/hooks/clock'
 import { useNetworkStatus } from '~/hooks/network'
 import { useOpenRoute } from '~/hooks/open-route'
-import type { LeavePlan } from './leave-plan'
+import { deadlineNoticeOf, type LeavePlan } from './leave-plan'
 import { useLeavePlan } from './use-leave-plan'
 
 /** The direction the rider flipped away from. Kept until the app reopens or the time turns it. */
 let flippedFrom: CommuteDirection | null = null
 
-/** Whether the card has a trip to show: both places are set, and it isn't a day off. */
+/** Whether the card has a trip to show: both directions are set and saved, and it isn't a day off. */
 export function useHasCommute(): boolean {
   const places = useCommutePlaces()
-  return useClockValue(now => commuteOf(places, 'OUT') !== null && nextCommute(now, places) !== null)
+  const saved = isCommuteSaved(places, useSavedEntries())
+  return useClockValue(now => saved && nextCommute(now, places) !== null)
 }
 
 /** Home's commute card. See useHasCommute. */
@@ -45,7 +47,7 @@ export default function CommuteCard() {
   return (
     <article className="content-fade">
       <h1 className="px-8 pt-5 pb-3 flex items-center font-bold text-xl leading-6">
-        {`Ke ${direction === 'OUT' ? PLACE_LABELS[places.label] : 'Rumah'}`}
+        {DIRECTION_LABELS[direction]}
         <button
           type="button"
           onClick={flip}
@@ -109,13 +111,15 @@ function CommutePlan({ places, direction, at, commute: { from, to, minutes, minu
     )
   }
 
-  const place = direction === 'OUT' ? 'rumah' : PLACE_LABELS[places.label].toLowerCase()
-  const goal = at === null ? '' : direction === 'OUT' ? `, masuk ${formatMinuteOfDay(places.startsAt)}` : at > now ? `, pulang ${formatMinuteOfDay(places.endsAt)}` : ''
+  const goal = direction === 'OUT'
+    ? ` dari rumah${at === null ? '' : `, masuk ${formatMinuteOfDay(places.startsAt)}`}`
+    : at !== null && at > now ? ` setelah ${formatMinuteOfDay(places.endsAt)}` : ''
+  const notice = deadlineNoticeOf({ missed, late })
   const eyebrow = resumesAt
     ? `Udahan, mulai lagi ${formatDepartureLabel(resumesAt)}`
-    : missed
-      ? `${late ? 'Udah gak keburu' : 'Udah mepet'}, ini yang paling cepat`
-      : `${plan.leaveAt ? `Berangkat${plan.approx ? ' sekitar' : ''}` : 'Perjalanan'} dari ${place}${goal}`
+    : notice
+      ? `${notice}, ini yang paling cepat`
+      : `${plan.leaveAt ? `Berangkat${plan.approx ? ' sekitar' : ''}` : 'Perjalanan'}${goal}`
   return (
     <button
       type="button"
@@ -124,11 +128,12 @@ function CommutePlan({ places, direction, at, commute: { from, to, minutes, minu
         to,
         journey: plan.journey.key,
         ...(plan.boardsAt ? { boardsAt: boardingClock(plan.boardsAt) } : {}),
-        ...(when && when.fareTime !== 'now' ? { when } : {})
+        // Also for now, or Temukan uses the rider's stored time.
+        ...(when ? { when } : {})
       })}
       className="block w-[calc(100%-2rem)] mx-4 px-4 py-3 rounded-2xl bg-stone-100 shadow-lg text-left cursor-pointer"
     >
-      <span className={clsx('block text-xs font-bold', missed && !resumesAt ? 'text-amber-800' : 'text-slate-600')}>{eyebrow}</span>
+      <span className={clsx('block text-xs font-bold', notice && !resumesAt ? 'text-amber-800' : 'text-slate-600')}>{eyebrow}</span>
       <Lead plan={plan} now={now} />
       <Ride plan={plan} />
       {plan.others.length > 0
