@@ -6,8 +6,9 @@ export interface ReleaseCount {
   stationId: string
   /** Riders from the start of service up to this hour. */
   count: number
-  /** 24 is a whole day, used as published. */
+  /** 24 is a whole day, averaged over the week unless `weekdayOnly`. */
   cutoffHour: 8 | 11 | 13 | 24
+  weekdayOnly?: true
   /** Riders getting on (origin) or off (destination). */
   kind: 'boarding' | 'alighting'
   published: string
@@ -24,17 +25,6 @@ export const RELEASE_COUNTS: ReleaseCount[] = [
   // Normal day; ignore the 23,994 protest-day count.
   { stationId: 'KCI-PLM', count: 18_400, cutoffHour: 11, kind: 'alighting', published: '13.060 hingga 11.00 saat WFH (−29%), ~18,4 ribu hari normal' },
   {
-    // Monday 21 Sep 2026, a normal schedule.
-    stationId: 'KCI-BJD',
-    count: 11_220,
-    cutoffHour: 8,
-    kind: 'boarding',
-    published: 'Stasiun Bojonggede sebanyak 11.220 orang (naik, hingga pukul 08.00, Senin 21/9/2026)',
-    source: 'https://www.kci.id/informasi-publik/berita/layanan-commuter-line-jabodetabek-kembali-normal-1-065-perjalanan-tambah-4-perjalanan-commuter-line-bogor-hari-ini'
-  },
-  // An office-district arrival station, per KCI.
-  { stationId: 'KCI-TEB', count: 19_400, cutoffHour: 13, kind: 'alighting', published: '~19,4 ribu hingga 13.00 (rekonstruksi)' },
-  {
     // Gate-in only: 706,562 / 151 days (Jan–May 2026), weekends included.
     stationId: 'KCI-PSE',
     count: 4_700,
@@ -42,6 +32,24 @@ export const RELEASE_COUNTS: ReleaseCount[] = [
     kind: 'boarding',
     published: 'Stasiun Pasar Senen 1.509.193 pelanggan Commuter Line Januari–Mei 2026 (gate in 706.562, gate out 802.631)',
     source: 'https://rri.co.id/bisnis/2514896/stasiun-pasar-senen-layani-315-juta-pelanggan-ka-jarak-jauh'
+  },
+  {
+    // KRL only, without the Merak line. The end date is assumed: 332,000 / 23 days.
+    stationId: 'KCI-RK',
+    count: 14_400,
+    cutoffHour: 24,
+    kind: 'boarding',
+    published: 'sepanjang Desember 2026: naik 332 ribu lebih, turun 327 ribu lebih',
+    source: 'https://www.kci.id/informasi-publik/berita/jelang-libur-nataru-2026-layanan-commuter-line-sebagai-transportasi-andalan-di-wilayah-aglomerasi'
+  },
+  {
+    stationId: 'KCI-DU',
+    count: 14_500,
+    cutoffHour: 24,
+    weekdayOnly: true,
+    kind: 'boarding',
+    published: 'naik dan turun masing-masing 14-15 ribu orang per hari (Desember 2026)',
+    source: 'https://www.kci.id/informasi-publik/berita/akan-lakukan-peremajaan-fasiltas-eskalator-kai-commuter-bangun-akses-sementara-passenger-crossing-untuk-fasilitas-pengguna-transit'
   }
 ]
 
@@ -58,11 +66,11 @@ export interface ReleaseTransit {
 
 export const RELEASE_TRANSIT: ReleaseTransit[] = [
   {
-    // Tangerang line to loop, KCI's H1 2025 average.
+    // Tangerang line to loop, weekdays. Weekends are 77-80k.
     stationId: 'KCI-DU',
-    transitPerDay: 70_000,
-    published: 'Stasiun Duri rata-rata tercatat sebanyak 70 ribu orang per hari (transit, Semester I 2025)',
-    source: 'https://www.kci.id/informasi-publik/berita/meningkat-6-13-persen-kai-commuter-layani-166-4-juta-pengguna-commuter-line-jabodetabek-pada-semester-i-2025-jadi-dampak-positif-dari-1-063-perjalanan-commuter-line-jabodetabek-per-hari-di-gapeka-2025'
+    transitPerDay: 94_000,
+    published: 'transit 93-95 ribu orang per hari pada hari kerja (Desember 2026)',
+    source: 'https://www.kci.id/informasi-publik/berita/akan-lakukan-peremajaan-fasiltas-eskalator-kai-commuter-bangun-akses-sementara-passenger-crossing-untuk-fasilitas-pengguna-transit'
   },
   {
     // A floor: 16,327 by 13:30 on New Year's Day 2025.

@@ -45,8 +45,9 @@ const DEMAND_CEIL = 250_000
 /** KCI's share of weekday boardings before 10:00, from its 2026 releases. */
 const KCI_SHARE_BEFORE_10 = 0.35
 
-export function boardingsPerDay(anchor: RidershipAnchor | undefined, score: number): number {
-  if (anchor) return (anchor.gatePerDay ?? 0) / 2 + (anchor.transitPerDay ?? 0)
+/** `gateFactor` turns a seven-day average into a weekday. Transfers barely drop at weekends, so leave them. */
+export function boardingsPerDay(anchor: RidershipAnchor | undefined, score: number, gateFactor = 1): number {
+  if (anchor) return (anchor.gatePerDay ?? 0) / 2 * gateFactor + (anchor.transitPerDay ?? 0)
   const lo = Math.log(1 + DEMAND_FLOOR), hi = Math.log(1 + DEMAND_CEIL)
   return (Math.exp(lo + (score / 100) * (hi - lo)) - 1) / 2
 }

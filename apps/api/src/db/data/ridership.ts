@@ -9,6 +9,8 @@ export interface RidershipAnchor {
   gatePerDay?: number
   /** Riders changing trains per day. Absent for non-interchanges. */
   transitPerDay?: number
+  /** The gate figure leaves weekends out. */
+  weekdayOnly?: true
   /** Period the figure covers. */
   period: string
   /** The figure as printed. */
@@ -17,11 +19,14 @@ export interface RidershipAnchor {
 }
 
 const KCI_SOURCE = 'https://kumparan.com/kumparanbisnis/rata-rata-pengguna-krl-jabodetabek-tembus-951-ribu-orang-per-hari-26O4H93l5Bz'
+const KCI_H1_2026_SOURCE = 'https://www.antaranews.com/berita/5633775/stasiun-bogor-tertinggi-layani-pergerakan-pelanggan-krl-semester-i-2026-kai-siapkan-operasional-sf12-bogor-line'
 const MRTJ_SOURCE = 'https://koran-jakarta.com/2025-12-16/berikut-daftar-stasiun-mrt-jakarta-yang-paling-sibuk'
-const LRTJBDB_SOURCE = 'https://data.goodstats.id/statistic/pengguna-lrt-jabodebek-tembus-21-juta-stasiun-dukuh-atas-tersibuk-zVhhb'
+const MRTJ_2026_SOURCE = 'https://infoekonomi.id/2026/12/tembus-445-juta-pelanggan-angka-keterangkutan-mrt-jakarta-lampaui-target-pada-november-2026/'
+const LRTJBDB_Q3_SOURCE = 'https://www.antaranews.com/berita/5773000/pengguna-lrt-jabodebek-tumbuh-18-persen-pada-september-2026'
+const LRTJBDB_OCT_SOURCE = 'https://www.antaranews.com/berita/5831667/pengguna-lrt-jabodebek-tumbuh-176-persen-dukung-mobilitas-masyarakat-di-jabodebek'
 
 export const RIDERSHIP_ANCHORS: RidershipAnchor[] = [
-  // KCI, busiest by gate. Jan-Nov 2025, except Bogor (H1 2026).
+  // KCI's ten busiest by gate, plus Sudirman Baru and Manggarai.
   {
     stationId: 'KCI-BOO',
     gatePerDay: 101_942, // 18,451,462 / 181
@@ -31,79 +36,115 @@ export const RIDERSHIP_ANCHORS: RidershipAnchor[] = [
   },
   {
     stationId: 'KCI-THB',
-    gatePerDay: 89_126, // 29,768,022 / 334
+    gatePerDay: 95_533, // 17,291,480 / 181
     transitPerDay: 155_000, // 2nd-highest daily transfer volume, 2023
-    period: '2025-01/11',
-    published: '29.768.022 transaksi gate in-out (Jan-Nov 2025); 155.000 transit/hari (2023)',
-    source: KCI_SOURCE
+    period: '2026-01/06',
+    published: '17.291.480 pergerakan pelanggan (Jan-Jun 2026); 155.000 transit/hari (2023)',
+    source: KCI_H1_2026_SOURCE
   },
   {
     stationId: 'KCI-SUD',
-    gatePerDay: 67_543, // 22,559,386 / 334
-    period: '2025-01/11',
-    published: '22.559.386 transaksi gate in-out (Jan-Nov 2025)',
-    source: KCI_SOURCE
+    gatePerDay: 72_256, // 13,078,339 / 181
+    period: '2026-01/06',
+    published: '13.078.339 pergerakan pelanggan (Jan-Jun 2026)',
+    source: KCI_H1_2026_SOURCE
   },
   {
     stationId: 'KCI-CTA',
-    gatePerDay: 61_927, // 20,683,468 / 334
-    period: '2025-01/11',
-    published: '20.683.468 transaksi gate in-out (Jan-Nov 2025)',
-    source: KCI_SOURCE
+    gatePerDay: 63_346, // 11,465,614 / 181
+    period: '2026-01/06',
+    published: '11.465.614 pergerakan pelanggan (Jan-Jun 2026)',
+    source: KCI_H1_2026_SOURCE
   },
   {
     stationId: 'KCI-BKS',
-    gatePerDay: 60_407, // 20,176,011 / 334
+    gatePerDay: 63_126, // 11,425,878 / 181
+    period: '2026-01/06',
+    published: '11.425.878 pergerakan pelanggan (Jan-Jun 2026)',
+    source: KCI_H1_2026_SOURCE
+  },
+  {
+    stationId: 'KCI-DPB',
+    gatePerDay: 55_705, // 18,605,476 / 334
     period: '2025-01/11',
-    published: '20.176.011 transaksi gate in-out (Jan-Nov 2025)',
+    published: '18.605.476 transaksi gate in-out (Jan-Nov 2025)',
     source: KCI_SOURCE
   },
   {
-    // Refresh now that Karet's traffic has moved here.
+    stationId: 'KCI-BJD',
+    gatePerDay: 54_412, // 18,173,763 / 334
+    period: '2025-01/11',
+    published: '18.173.763 transaksi gate in-out (Jan-Nov 2025)',
+    source: KCI_SOURCE
+  },
+  {
+    stationId: 'KCI-TEB',
+    gatePerDay: 53_267, // 17,791,121 / 334
+    period: '2025-01/11',
+    published: '17.791.121 transaksi gate in-out (Jan-Nov 2025)',
+    source: KCI_SOURCE
+  },
+  {
+    stationId: 'KCI-CW',
+    gatePerDay: 45_554, // 15,215,193 / 334
+    period: '2025-01/11',
+    published: '15.215.193 transaksi gate in-out (Jan-Nov 2025)',
+    source: KCI_SOURCE
+  },
+  {
+    stationId: 'KCI-JAKK',
+    gatePerDay: 42_538, // 14,207,593 / 334
+    period: '2025-01/11',
+    published: '14.207.593 transaksi gate in-out (Jan-Nov 2025)',
+    source: KCI_SOURCE
+  },
+  {
+    // After taking over Karet's traffic on 1 Sep 2026.
     stationId: 'KCI-SUDB',
-    gatePerDay: 2_408, // 878,751 / 365
-    period: '2025',
-    published: '878.751 orang/tahun atau 2.408 orang/hari (studi MTI)',
-    source: 'https://mti.or.id/penataan-stasiun-karet-untuk-keselamatan-dan-kenyamanan/'
+    gatePerDay: 24_216, // 14,385 on + 9,831 off
+    weekdayOnly: true,
+    period: '2026-12',
+    published: 'rata-rata hari kerja 14.385 naik + 9.831 turun (Desember 2026)',
+    source: 'https://www.kci.id/informasi-publik/berita/tingkatkan-kenyamanan-pengguna-kai-commuter-bangun-sistem-ventilasi-udara-di-area-peron-stasiun-bni-city-tingkatkan-kenyamanan-pengguna-kai-commuter-bangun-sistem-ventilasi-udara-di-area-peron-stasiun-bni-city'
   },
   {
     // Transit is about 5x its own gate traffic.
     stationId: 'KCI-MRI',
-    gatePerDay: 29_699, // (5.55M in + 5.29M out) / 365
-    transitPerDay: 158_000, // 57.67M / 365; 166,587 weekday, 149,930 weekend
-    period: '2024',
-    published: '5,55 juta gate in + 5,29 juta gate out; 57,67 juta transit (2024)',
-    source: 'https://www.antaranews.com/berita/4810129/kai-memperkuat-fungsi-mobilitas-stasiun-manggarai-di-usia-107-tahun'
+    gatePerDay: 32_866, // 985,983 / 30
+    transitPerDay: 158_000, // 57.67M / 365 in 2024; 166,587 weekday, 149,930 weekend
+    period: '2026-09',
+    published: '500.934 gate in + 485.049 gate out (September 2026); 57,67 juta transit (2024)',
+    source: 'https://jambi.antaranews.com/rilis-pers/5791381/lrt-jakarta-sudah-sampai-manggarai-kai-dukung-penyelesaian-akses-langsung-ke-stasiun-kai-manggarai'
   },
 
-  // MRTJ, November 2025. The source doesn't state the metric.
+  // MRTJ, November 2026, except Istora (2025). The source doesn't state the metric.
   {
     stationId: 'MRTJ-DKA',
-    gatePerDay: 24_096, // 722,881 / 30
-    period: '2025-11',
-    published: '722.881 penumpang (November 2025)',
-    source: MRTJ_SOURCE
+    gatePerDay: 25_740, // 772,186 / 30
+    period: '2026-11',
+    published: '772.186 pelanggan (November 2026)',
+    source: MRTJ_2026_SOURCE
   },
   {
     stationId: 'MRTJ-BLM',
-    gatePerDay: 16_123, // 483,694 / 30
-    period: '2025-11',
-    published: '483.694 penumpang (November 2025)',
-    source: MRTJ_SOURCE
+    gatePerDay: 15_955, // 478,642 / 30
+    period: '2026-11',
+    published: '478.642 pelanggan (November 2026)',
+    source: MRTJ_2026_SOURCE
   },
   {
     stationId: 'MRTJ-LBB',
-    gatePerDay: 14_385, // 431,536 / 30
-    period: '2025-11',
-    published: '431.536 penumpang (November 2025)',
-    source: MRTJ_SOURCE
+    gatePerDay: 15_450, // 463,500 / 30
+    period: '2026-11',
+    published: '463.500 pelanggan (November 2026)',
+    source: MRTJ_2026_SOURCE
   },
   {
     stationId: 'MRTJ-BHI',
-    gatePerDay: 14_327, // 429,805 / 30
-    period: '2025-11',
-    published: '429.805 penumpang (November 2025)',
-    source: MRTJ_SOURCE
+    gatePerDay: 15_222, // 456,660 / 30
+    period: '2026-11',
+    published: '456.660 pelanggan (November 2026)',
+    source: MRTJ_2026_SOURCE
   },
   {
     stationId: 'MRTJ-IST',
@@ -113,34 +154,62 @@ export const RIDERSHIP_ANCHORS: RidershipAnchor[] = [
     source: MRTJ_SOURCE
   },
 
-  // LRTJBDB, gate in-out, Jan-Nov 2025.
+  // LRTJBDB, gate in-out.
   {
     stationId: 'LRTJBDB-DKA',
-    gatePerDay: 22_601, // 7,548,845 / 334
-    period: '2025-01/11',
-    published: '7.548.845 transaksi gate in-out (Jan-Nov 2025)',
-    source: LRTJBDB_SOURCE
+    gatePerDay: 25_744, // 7,028,018 / 273
+    period: '2026-01/09',
+    published: '3.773.510 masuk + 3.254.508 keluar (Jan-Sep 2026)',
+    source: LRTJBDB_Q3_SOURCE
   },
   {
     stationId: 'LRTJBDB-HAR',
-    gatePerDay: 18_089, // 6,041,570 / 334
-    period: '2025-01/11',
-    published: '6.041.570 transaksi gate in-out (Jan-Nov 2025)',
-    source: LRTJBDB_SOURCE
+    gatePerDay: 22_642, // 701,917 / 31
+    period: '2026-10',
+    published: '348.648 masuk + 353.269 keluar (Oktober 2026)',
+    source: LRTJBDB_OCT_SOURCE
   },
   {
     stationId: 'LRTJBDB-KUA',
-    gatePerDay: 14_156, // 4,727,984 / 334
-    period: '2025-01/11',
-    published: '4.727.984 transaksi gate in-out (Jan-Nov 2025)',
-    source: LRTJBDB_SOURCE
+    gatePerDay: 17_995, // 557,858 / 31
+    period: '2026-10',
+    published: '284.769 masuk + 273.089 keluar (Oktober 2026)',
+    source: LRTJBDB_OCT_SOURCE
   },
   {
     stationId: 'LRTJBDB-CKK',
-    gatePerDay: 12_546, // 4,190,204 / 334
+    gatePerDay: 14_562, // 3,975,290 / 273
+    period: '2026-01/09',
+    published: '1.998.624 masuk + 1.976.666 keluar (Jan-Sep 2026)',
+    source: LRTJBDB_Q3_SOURCE
+  },
+  {
+    stationId: 'LRTJBDB-PAN',
+    gatePerDay: 11_140, // 3,720,789 / 334
     period: '2025-01/11',
-    published: '4.190.204 transaksi gate in-out (Jan-Nov 2025)',
-    source: LRTJBDB_SOURCE
+    published: '3.720.789 transaksi gate in-out (Jan-Nov 2025)',
+    source: KCI_SOURCE
+  },
+  {
+    stationId: 'LRTJBDB-TMI',
+    gatePerDay: 6_957, // 1,899,222 / 273
+    period: '2026-01/09',
+    published: '993.066 masuk + 906.156 keluar (Jan-Sep 2026)',
+    source: LRTJBDB_Q3_SOURCE
+  },
+  {
+    stationId: 'LRTJBDB-KAM',
+    gatePerDay: 4_289, // 1,170,912 / 273
+    period: '2026-01/09',
+    published: '601.042 masuk + 569.870 keluar (Jan-Sep 2026)',
+    source: LRTJBDB_Q3_SOURCE
+  },
+  {
+    stationId: 'LRTJBDB-HAL',
+    gatePerDay: 2_543, // 694,281 / 273
+    period: '2026-01/09',
+    published: '372.735 masuk + 321.546 keluar (Jan-Sep 2026)',
+    source: LRTJBDB_Q3_SOURCE
   }
 ]
 
