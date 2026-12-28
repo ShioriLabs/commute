@@ -9,9 +9,9 @@ export interface TJTariff {
 }
 
 /**
- * TransJakarta tariffs for BRT and non-BRT, newest first. 1 January 2027 is still a Rp1 day.
- * PROVISIONAL: the 2027 row is from Dishub slides and a JakLingko trial handbook (2026-12-26). Check
- * it against the decree.
+ * TransJakarta tariffs for BRT and non-BRT, newest first. The 2027 fare and free transfers are from
+ * Pergub 31/2026, in force 1 January, which is still a Rp1 day.
+ * PROVISIONAL: `integratedAtGate` is from a JakLingko trial handbook. The decree doesn't cover it.
  */
 export const TJ_TARIFFS: readonly TJTariff[] = [
   { from: '2027-01-02', fare: 5000, freeTransfers: true, integratedAtGate: true },

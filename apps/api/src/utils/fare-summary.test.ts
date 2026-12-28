@@ -171,7 +171,7 @@ describe('summarizeFares: promo days', () => {
       ride('KCI', 'C', 'KCI-BKS', 'KCI-SUDB', 22000),
       walk('KCI-SUDB', 'MRTJ-DKA', 400),
       ride('MRTJ', 'M', 'MRTJ-DKA', 'MRTJ-BHI', 800)
-    ], { paymentMethod: 'STORED_VALUE', departureAt: new Date('2026-12-31T12:00:00+07:00') })
+    ], { paymentMethod: 'STORED_VALUE', departureAt: new Date('2026-12-25T12:00:00+07:00') })
     expect(s.segments.map(x => [x.fare, x.fareLabel])).toEqual([[3000, undefined], [1, 'Tarif khusus Natal dan Tahun Baru']])
     expect(s.totalFare).toBe(3001)
   })

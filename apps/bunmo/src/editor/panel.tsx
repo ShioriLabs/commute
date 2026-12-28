@@ -550,17 +550,14 @@ function SheetSection({ doc: { name, sheet } }: { doc: MapDoc }) {
     <Section title="Title and legend">
       <Check label="Show Title and Legend" checked={sheet.shown} onChange={shown => change({ shown })} />
       {sheet.shown && (
-        <>
-          <Fields>
-            <Field label="Title">
-              <input className={INPUT} value={sheet.title} placeholder={name} onChange={e => change({ title: e.target.value }, 'title')} />
-            </Field>
-            <Field label="Subtitle">
-              <input className={INPUT} value={sheet.subtitle} onChange={e => change({ subtitle: e.target.value }, 'subtitle')} />
-            </Field>
-          </Fields>
-          <Hint>The legend lists your lines and the symbols on the map, and exports include both</Hint>
-        </>
+        <Fields>
+          <Field label="Title">
+            <input className={INPUT} value={sheet.title} placeholder={name} onChange={e => change({ title: e.target.value }, 'title')} />
+          </Field>
+          <Field label="Subtitle">
+            <input className={INPUT} value={sheet.subtitle} onChange={e => change({ subtitle: e.target.value }, 'subtitle')} />
+          </Field>
+        </Fields>
       )}
     </Section>
   )

@@ -88,6 +88,13 @@ describe('steps of a journey', () => {
     ])
   })
 
+  // The first train starts at Jakarta Kota, which our line C leaves out.
+  it('offers a train from its first stop on our map', () => {
+    const [journey] = ask('KCI-KPB', 'KCI-BKS', { at: '04:22' }).otw.journeys
+    const board = journey!.steps.find(s => s.type === 'BOARD')
+    expect(board).toMatchObject({ station: { id: 'KCI-KPB' }, at: expect.stringContaining('T04:') })
+  })
+
   it('walks through KCI Sudirman on the paid corridor, charged on the way out', () => {
     const corridor = (fare: number) => [
       'ALIGHT LRTJBDB-DKA',

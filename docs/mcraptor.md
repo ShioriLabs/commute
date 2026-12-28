@@ -228,7 +228,9 @@ lives in the edges themselves (`utils/edgeChain.ts`):
 each way (TransJakarta corridors). `serves` is for one track with a stop served
 one way, and works on branches, where `pathReverse` cannot.
 
-The 3 remaining `JAKK → KPB` rejections are **correct**: Jakarta Kota is
+Since 2026-12-28 `generateTrips` keeps a trip with a gap, so the 3 `JAKK → KPB`
+trains are boarded from Kampung Bandan on; see "Later" in `go-mode.md`. The gap
+itself is **correct**: Jakarta Kota is
 deliberately absent from the routable Cikarang line, because only 1–2 late-night
 *sapu jagat* (sweeper) workings divert there, and trip planning must never route
 a passenger onto a once-nightly train. See the comment above `TOPOLOGY` in
