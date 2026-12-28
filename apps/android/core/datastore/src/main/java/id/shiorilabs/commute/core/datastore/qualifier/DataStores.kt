@@ -75,3 +75,11 @@ annotation class OnboardingDataStore
 @Qualifier
 @Retention(AnnotationRetention.RUNTIME)
 annotation class AppearanceDataStore
+
+/**
+ * Hilt [Qualifier] for the preferences [DataStore]<[Preferences]> backing where the rider lives and
+ * goes (Pengaturan → Rumah & Tujuan). A file of its own, so backup can leave it out.
+ */
+@Qualifier
+@Retention(AnnotationRetention.RUNTIME)
+annotation class CommutePlacesDataStore

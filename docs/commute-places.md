@@ -1,6 +1,6 @@
 # Rumah & Tujuan
 
-Status: **step 1 built 2026-12-27**, web only. A card on home that says when to leave for work or
+Status: **step 1 built 2026-12-27** on the web, 2026-12-28 on Android. A card on home that says when to leave for work or
 school, and when to leave for home.
 
 ## What the rider sets
@@ -40,11 +40,26 @@ Home shows nothing new until both stations are set.
 The code is `app/components/commute-card/`; the direction is `nextCommute` in
 `utils/commute-places.ts`.
 
+On Android the card is `presentation/commute/` in `:feature:journey:impl`, with `NextCommute.kt` and
+`LeavePlan.kt` in its `domain/`. The page is `presentation/commuteplaces/` in `:feature:settings:impl`.
+
+### Where Android differs
+
+The web still does the first of each:
+
+- **A tap when the card asked for now.** The web can open Temukan with a later time the rider picked
+  there before. Android always opens the trip page with what the card asked.
+- **Late, and the deadline's request failed.** The web doesn't mark the trip. Android still says
+  "Udah gak keburu".
+- **After the direction turns by itself.** A flip on the web comes back the next time the direction
+  is the one it was made in. On Android it is gone.
+
 ## Privacy
 
 Home and work together identify a person, so they stay on the device.
 
 - One `localStorage` key, `commute-places`. Cleared in the page itself or in Atur Data.
+- On Android, their own DataStore file, `commute_places`, left out of Google backup and device transfer.
 - The API gets what any route search sends: two stations and a time. Never the names, the minutes
   or which end is home. It doesn't log the time.
 - Never put them in a share link, a report or a log.

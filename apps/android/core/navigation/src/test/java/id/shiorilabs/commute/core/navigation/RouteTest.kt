@@ -56,6 +56,7 @@ class RouteTest {
             Route.Map(fromId = "KCI-SUD", toId = "MRTJ-LBB", journeyKey = "C.SUD-MRI", boardingClock = "2321"),
             Route.Settings,
             Route.SettingsSavedStations,
+            Route.SettingsCommutePlaces,
             Route.SettingsManageData,
             Route.SettingsLegal,
             Route.SettingsPrivacyPolicy,

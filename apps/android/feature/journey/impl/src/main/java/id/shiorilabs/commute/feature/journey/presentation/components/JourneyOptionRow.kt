@@ -363,10 +363,15 @@ private val GroupShape = RoundedCornerShape(16.dp)
 /** The lines ridden, in order, chevron-joined; a shared trunk is one chip ("1 / 6B"). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun RideChain(journey: Journey, lines: Map<String, LineInfo>, modifier: Modifier = Modifier) {
+internal fun RideChain(
+    journey: Journey,
+    lines: Map<String, LineInfo>,
+    modifier: Modifier = Modifier,
+    align: Alignment.Horizontal = Alignment.End,
+) {
     FlowRow(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+        horizontalArrangement = Arrangement.spacedBy(4.dp, align),
         verticalArrangement = Arrangement.spacedBy(4.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
@@ -387,7 +392,7 @@ internal fun RideChain(journey: Journey, lines: Map<String, LineInfo>, modifier:
                     } else {
                         Modifier
                     },
-                    horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp, align),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {

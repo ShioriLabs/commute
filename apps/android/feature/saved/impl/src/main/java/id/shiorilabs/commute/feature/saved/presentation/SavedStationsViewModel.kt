@@ -3,9 +3,11 @@ package id.shiorilabs.commute.feature.saved.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import id.shiorilabs.commute.core.datastore.CommutePlacesRepository
 import id.shiorilabs.commute.core.datastore.SavedEntry
 import id.shiorilabs.commute.core.datastore.SavedRepository
 import id.shiorilabs.commute.core.ext.WhileUiSubscribed
+import id.shiorilabs.commute.core.query.Refetched
 import id.shiorilabs.commute.core.time.ServiceDayName
 import id.shiorilabs.commute.core.time.serviceDayOf
 import id.shiorilabs.commute.core.type.UIState
@@ -39,6 +41,7 @@ class SavedStationsViewModel @Inject constructor(
     private val stationRepository: StationRepository,
     private val lineRepository: LineRepository,
     private val journeyRepository: JourneyRepository,
+    private val commutePlaces: CommutePlacesRepository,
     private val clock: Clock,
 ) : ViewModel() {
 
@@ -166,13 +169,21 @@ class SavedStationsViewModel @Inject constructor(
                                 is SavedEntry.Route -> journeyRepository.refresh(entry.fromId, entry.toId)
                             }
                         }
-                    }.awaitAll()
+                    }.plus(async { refreshCommute() }).awaitAll().filterNotNull()
                 }
                 notice = RefreshNotice.of(found)
             } finally {
                 pull.value = Pull(notice = notice)
             }
         }
+    }
+
+    /** The commute card's trips, either way: only what it has on screen is asked again. Null when that is nothing. */
+    private suspend fun refreshCommute(): Refetched? {
+        val places = commutePlaces.places.first()
+        val home = places.home?.stationId ?: return null
+        val other = places.other?.stationId ?: return null
+        return (journeyRepository.refresh(home, other) + journeyRepository.refresh(other, home)).takeIf { it != Refetched() }
     }
 
     /** The screen has shown the last refresh's notice. */

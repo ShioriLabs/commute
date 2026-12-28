@@ -77,6 +77,7 @@ import id.shiorilabs.commute.core.ui.time.rememberTimetableNow
 import id.shiorilabs.commute.core.ui.time.updatedAgoText
 import id.shiorilabs.commute.feature.card.api.CardRail
 import id.shiorilabs.commute.feature.card.api.CardTap
+import id.shiorilabs.commute.feature.journey.presentation.CommuteCard
 import id.shiorilabs.commute.feature.journey.presentation.SavedRouteCard
 import id.shiorilabs.commute.feature.map.presentation.MapCardThumbnail
 import id.shiorilabs.commute.feature.map.presentation.MapHome
@@ -107,6 +108,7 @@ import kotlinx.coroutines.launch
 fun SavedStationsScreen(
     innerPadding: PaddingValues,
     savedRouteCard: SavedRouteCard,
+    commuteCard: CommuteCard,
     cardTap: CardTap,
     /** Home on the map (Experimental): the feed goes into its sheet. Null for the list home. */
     mapHome: MapHome? = null,
@@ -124,10 +126,11 @@ fun SavedStationsScreen(
         nearbyViewModel.refresh()
         onPauseOrDispose {}
     }
+    val commuteShown = commuteCard.isShown()
     // The splash waits for the feed's first content rather than reveal its skeleton, and for the
     // stations near the rider, which would otherwise push the feed down as they land. The activity
     // caps it.
-    HoldStartupWhile(waiting = ((state as? UIState.Success)?.data?.isFirstContentLoading ?: true) || !nearbySettled)
+    HoldStartupWhile(waiting = ((state as? UIState.Success)?.data?.isFirstContentLoading ?: true) || !nearbySettled || commuteShown == null)
     val navigator = LocalNavigator.current
     val now = rememberTimetableNow()
     val offline by rememberIsOffline()
@@ -155,6 +158,7 @@ fun SavedStationsScreen(
                     onRouteClick = { fromId, toId -> navigator.goTo(Route.Otw(fromId = fromId, toId = toId)) },
                     onEditClick = { navigator.goTo(Route.SettingsSavedStations) },
                     savedRouteCard = savedRouteCard,
+                    commuteCard = commuteCard.takeIf { commuteShown == true },
                     cardTap = cardTap,
                     // The stations near the rider are the map's "Sekitar" here; only the card asking
                     // for location stays, which the map opens around too.
@@ -206,6 +210,7 @@ fun SavedStationsScreen(
         onRouteClick = { fromId, toId -> navigator.goTo(Route.Otw(fromId = fromId, toId = toId)) },
         onEditClick = { navigator.goTo(Route.SettingsSavedStations) },
         savedRouteCard = savedRouteCard,
+        commuteCard = commuteCard.takeIf { commuteShown == true },
         cardTap = cardTap,
         mapThumbnail = mapThumbnail,
         nearby = nearby,
@@ -231,6 +236,8 @@ private fun SavedStationsContent(
     onRouteClick: (fromId: String, toId: String) -> Unit = { _, _ -> },
     onEditClick: () -> Unit = {},
     savedRouteCard: SavedRouteCard = NoSavedRouteCard,
+    /** Null with no commute to show. */
+    commuteCard: CommuteCard? = null,
     cardTap: CardTap = NoCardTap,
     mapThumbnail: MapCardThumbnail? = null,
     /** The running trip's card, `null` while there is none. */
@@ -253,7 +260,7 @@ private fun SavedStationsContent(
             // and a spinner that short only reads as a flicker.
             is UIState.Idle, is UIState.Loading -> Unit
 
-            is UIState.Success -> if (state.data.entries.isEmpty()) {
+            is UIState.Success -> if (state.data.entries.isEmpty() && commuteCard == null) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -288,6 +295,7 @@ private fun SavedStationsContent(
                     onRouteClick = onRouteClick,
                     onEditClick = onEditClick,
                     savedRouteCard = savedRouteCard,
+                    commuteCard = commuteCard,
                     nearby = nearby,
                     raised = raised,
                     onNearbyPermission = onNearbyPermission,
@@ -385,6 +393,7 @@ private fun StationFeed(
     onRouteClick: (fromId: String, toId: String) -> Unit,
     onEditClick: () -> Unit,
     savedRouteCard: SavedRouteCard,
+    commuteCard: CommuteCard?,
     nearby: NearbyUiState,
     raised: List<String>,
     onNearbyPermission: (Boolean) -> Unit,
@@ -405,7 +414,9 @@ private fun StationFeed(
     // Offline, or a board shown that couldn't be refreshed when it was due: say how old they are.
     val noticeShown = offline || feed.isOutdated
     val listState = rememberLazyListState()
+    val commuteRows = if (commuteCard != null) 1 else 0
     listState.RevealInsertedTop(noticeShown)
+    listState.RevealInsertedTop(commuteCard != null)
     val hazeState = rememberHazeState()
     val density = LocalDensity.current
     // Off its rest position, the feed has something under the bar for the frost to blur.
@@ -418,7 +429,7 @@ private fun StationFeed(
     // row then its cards; one still loading, or failed, is a single placeholder row standing in for
     // its title. A pair is its title row then its card. Either way the first row of an entry is its
     // title row. The offline banner, while it shows, is first of all, as it speaks for every board
-    // under it; then what's pinned at the station the rider is at; then the stations near the rider
+    // under it; then the commute card; then what's pinned at the station the rider is at; then the stations near the rider
     // (a heading, then a title and a board each, or the card offering them); then the rest.
     val nearbyRows = when (nearby) {
         NearbyUiState.Hidden -> 0
@@ -432,7 +443,7 @@ private fun StationFeed(
     // reading moves, and a pill offers the way up to them.
     // Set on the list's first draw, which a held splash holds back: until then nothing is on screen.
     val firstDraw = remember { booleanArrayOf(false) }
-    val topKey = "offline-banner".takeIf { noticeShown } ?: ordered.front.firstOrNull()?.key ?: when (nearby) {
+    val topKey = "offline-banner".takeIf { noticeShown } ?: "commute".takeIf { commuteCard != null } ?: ordered.front.firstOrNull()?.key ?: when (nearby) {
         NearbyUiState.Hidden -> null
         NearbyUiState.Prompt -> "nearby-prompt"
         is NearbyUiState.Stations -> "nearby-heading"
@@ -455,8 +466,8 @@ private fun StationFeed(
     if (landedAbove) {
         landedLabel = landedName
     }
-    val titleRows = remember(ordered, noticeShown, nearbyRows) {
-        var row = if (noticeShown) 1 else 0
+    val titleRows = remember(ordered, noticeShown, commuteRows, nearbyRows) {
+        var row = (if (noticeShown) 1 else 0) + commuteRows
         fun rowsOf(entries: List<HomeEntry>) = entries.map { entry ->
             val titleRow = row
             row += when (entry) {
@@ -552,6 +563,15 @@ private fun StationFeed(
                     )
                 }
             }
+            if (commuteCard != null) {
+                item(key = "commute") {
+                    commuteCard.Content(
+                        Modifier
+                            .cardEntrance(0)
+                            .padding(bottom = StationGap),
+                    )
+                }
+            }
             // Between what's raised and the rest.
             val aboveRest: LazyListScope.() -> Unit = {
                 when (nearby) {
@@ -622,7 +642,7 @@ private fun StationFeed(
                             onLongClick = { editTitle(BarTitle.Pair(entry.fromId, entry.toId, entry.fromName, entry.toName)) },
                             modifier = Modifier
                                 .editSource(editingKey == "pair:${entry.fromId}:${entry.toId}" && !underBar())
-                                .cardEntrance(index)
+                                .cardEntrance(index + commuteRows)
                                 .graphicsLayer { alpha = if (underBar()) 0f else 1f },
                         )
                     }
@@ -631,7 +651,7 @@ private fun StationFeed(
                             fromId = entry.fromId,
                             toId = entry.toId,
                             modifier = Modifier
-                                .cardEntrance(index)
+                                .cardEntrance(index + commuteRows)
                                 .padding(bottom = StationGap),
                         )
                     }
@@ -651,7 +671,7 @@ private fun StationFeed(
                             onLongClick = { edit("station:${card.stationId}") },
                             modifier = Modifier
                                 .editSource(editingKey == "station:${card.stationId}" && !hidden)
-                                .cardEntrance(index)
+                                .cardEntrance(index + commuteRows)
                                 .graphicsLayer { alpha = if (hidden) 0f else 1f },
                         )
                     }
@@ -663,7 +683,7 @@ private fun StationFeed(
                             now = now,
                             onRetry = { onRetry(card.stationId) },
                             modifier = Modifier
-                                .cardEntrance(index)
+                                .cardEntrance(index + commuteRows)
                                 .padding(bottom = StationGap),
                         )
                     }
@@ -676,7 +696,7 @@ private fun StationFeed(
                             station = station,
                             onRetry = { onRetry(card.stationId) },
                             modifier = Modifier
-                                .cardEntrance(index)
+                                .cardEntrance(index + commuteRows)
                                 .padding(bottom = StationGap),
                         )
                     }

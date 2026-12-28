@@ -50,6 +50,16 @@ data class TimedLeg(
     val options: List<LegOption>,
 )
 
+/**
+ * The pick that boards the first ride at [clock] (a route's `boardingClock`), for a page opened on
+ * one of its later trains: an answer's own train is only its first. Empty when no train there says it.
+ */
+fun boardingPick(legs: List<JourneyLeg>, clock: String?): Map<Int, String> {
+    val first = legs.indexOfFirst { it is JourneyLeg.Ride }
+    val train = upcomingOf(legs.getOrNull(first)).firstOrNull { boardingClock(it.departureAt) == clock } ?: return emptyMap()
+    return mapOf(first to train.tripId)
+}
+
 private fun upcomingOf(leg: JourneyLeg?): List<LegDeparture> = (leg as? JourneyLeg.Ride)?.upcomingDepartures.orEmpty()
 
 /*

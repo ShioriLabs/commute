@@ -15,6 +15,14 @@ import androidx.compose.ui.unit.dp
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.android.ide.common.rendering.api.SessionParams.RenderingMode
+import id.shiorilabs.commute.core.datastore.CommutePlace
+import id.shiorilabs.commute.core.datastore.CommutePlaces
+import id.shiorilabs.commute.feature.journey.domain.Commute
+import id.shiorilabs.commute.feature.journey.domain.CommuteDirection
+import id.shiorilabs.commute.feature.journey.domain.LeavePlan
+import id.shiorilabs.commute.feature.journey.domain.LeaveTrip
+import id.shiorilabs.commute.feature.journey.presentation.commute.CommuteCardContent
+import id.shiorilabs.commute.feature.journey.presentation.commute.CommuteCardUiState
 import id.shiorilabs.commute.core.ui.theme.CommuteTheme
 import id.shiorilabs.commute.core.ui.theme.PageGround
 import id.shiorilabs.commute.core.ui.theme.ThemeLook
@@ -82,6 +90,31 @@ class JourneyScreenshotTest(private val look: ThemeLook, private val fontScale: 
                 FareOptions(listOf(train.copy(late = true, moreDepartures = emptyList())), lines, now, {}, arriveBy = at(10))
                 JourneySummary(journey = bus, lines = lines, now = now)
                 JourneySummary(journey = bus.copy(leaveBy = at(-9)), lines = lines, now = now)
+            }
+        }
+    }
+
+    /** Home's commute card, in each way it reads. */
+    @Test
+    fun commuteCard() = paparazzi.snapshot {
+        val places = CommutePlaces(home = CommutePlace("LRTJBDB-CUK", 15), other = CommutePlace("KCI-DU", 5))
+        fun shown(trip: LeaveTrip, direction: CommuteDirection = CommuteDirection.OUT, at: Instant? = at(70)) =
+            CommuteCardUiState.Shown(places, direction, at, Commute("A", "B", 15, 5), trip, JourneyCriteria(), lines)
+        val direct = journey(ride("KCI:C", sudirman, duri, 32, 12, "Angke"))
+        val plan = LeavePlan(direct, at(17), at(32), at(44), others = listOf(at(5), at(-7)))
+        val now = Departure.Now
+        CommuteTheme(look) {
+            Column(Modifier.fillMaxWidth().background(PageGround).padding(vertical = 16.dp)) {
+                listOf(
+                    shown(LeaveTrip(plan, now)),
+                    shown(LeaveTrip(plan.copy(journey = trip, leaveAt = at(-0), others = emptyList()), now, missed = true, late = true)),
+                    shown(LeaveTrip(LeavePlan(corridors.copy(estimate = JourneyEstimate(2_700, 0, listOf(2_700))), null), now), CommuteDirection.HOME, at = null),
+                    shown(LeaveTrip(LeavePlan(corridors, at(30), approx = true), now)),
+                    shown(LeaveTrip(plan.copy(leaveAt = at(560), boardsAt = at(575), arrivalAt = at(587), others = listOf(at(580))), now), CommuteDirection.HOME, at = at(550)),
+                    shown(LeaveTrip(answered = true, resumesAt = at(1_300)), CommuteDirection.HOME),
+                    shown(LeaveTrip(isOffline = true)),
+                    shown(LeaveTrip(isLoading = true)),
+                ).forEach { CommuteCardContent(it, Companion.now, {}, {}, { _, _ -> }) }
             }
         }
     }

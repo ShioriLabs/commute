@@ -122,6 +122,13 @@ private fun SettingsContent(
                 }
                 row {
                     SettingsItem(
+                        label = stringResource(R.string.settings_item_commute_places),
+                        icon = CommuteIcons.CommutePlaces,
+                        onClick = { onOpen(Route.SettingsCommutePlaces) },
+                    )
+                }
+                row {
+                    SettingsItem(
                         label = stringResource(R.string.settings_item_manage_data),
                         icon = CommuteIcons.ManageData,
                         onClick = { onOpen(Route.SettingsManageData) },

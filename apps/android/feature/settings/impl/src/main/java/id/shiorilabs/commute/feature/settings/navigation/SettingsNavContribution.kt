@@ -8,7 +8,9 @@ import id.shiorilabs.commute.core.navigation.NavGraphScope
 import id.shiorilabs.commute.core.navigation.Route
 import id.shiorilabs.commute.core.ui.morph.navCardMorphMetadata
 import id.shiorilabs.commute.core.ui.motion.pageTransitionMetadata
+import id.shiorilabs.commute.feature.journey.presentation.CommutePlaceSheets
 import id.shiorilabs.commute.feature.settings.presentation.about.AboutScreen
+import id.shiorilabs.commute.feature.settings.presentation.commuteplaces.CommutePlacesScreen
 import id.shiorilabs.commute.feature.settings.presentation.appearance.AppearanceScreen
 import id.shiorilabs.commute.feature.settings.presentation.experimental.ExperimentalScreen
 import id.shiorilabs.commute.feature.settings.presentation.home.SettingsScreen
@@ -32,6 +34,7 @@ import javax.inject.Inject
  */
 class SettingsNavContribution @Inject constructor(
     private val environment: Environment,
+    private val commutePlaceSheets: CommutePlaceSheets,
 ) : NavGraphContribution {
 
     override fun EntryProviderScope<NavKey>.addEntries(scope: NavGraphScope) {
@@ -40,6 +43,9 @@ class SettingsNavContribution @Inject constructor(
         }
         entry<Route.SettingsSavedStations>(metadata = pageTransitionMetadata()) {
             SavedStationsSettingsScreen(innerPadding = scope.screenPadding)
+        }
+        entry<Route.SettingsCommutePlaces>(metadata = pageTransitionMetadata()) {
+            CommutePlacesScreen(sheets = commutePlaceSheets, innerPadding = scope.screenPadding)
         }
         entry<Route.SettingsManageData>(metadata = pageTransitionMetadata()) {
             ManageDataScreen(innerPadding = scope.screenPadding)

@@ -2,14 +2,17 @@
 <!--
     What Android may copy off the phone (Android 12+). Everything but the trip log and the sensor
     recordings: they hold where the rider was, fix by fix, and leave only when the rider shares them.
+    Nor Rumah & Tujuan: it says where they live and work, and is promised to stay on this device.
 -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="trip_log.ndjson" />
         <exclude domain="file" path="sensors/" />
+        <exclude domain="file" path="datastore/commute_places.preferences_pb" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="trip_log.ndjson" />
         <exclude domain="file" path="sensors/" />
+        <exclude domain="file" path="datastore/commute_places.preferences_pb" />
     </device-transfer>
 </data-extraction-rules>

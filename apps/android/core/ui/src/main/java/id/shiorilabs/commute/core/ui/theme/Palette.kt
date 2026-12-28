@@ -93,6 +93,7 @@ val Rose200: Color @Composable get() = pick(Rose200Light, Color(0xFF6B1D36))
 val Rose300: Color @Composable get() = pick(Rose300Light, Rose300Light)
 val Rose500: Color @Composable get() = pick(Rose500Light, Rose500Light)
 val Rose700: Color @Composable get() = pick(Rose700Light, Rose300Light)
+val Rose800: Color @Composable get() = pick(Color(0xFF9F1239), Rose200Light)
 
 val Pink700: Color @Composable get() = pick(Color(0xFFBE185D), Rose300Light)
 val Pink800: Color @Composable get() = pick(Pink800Light, Rose300Light)

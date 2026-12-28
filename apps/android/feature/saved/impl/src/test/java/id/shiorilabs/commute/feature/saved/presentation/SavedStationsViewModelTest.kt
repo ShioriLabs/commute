@@ -3,6 +3,8 @@ package id.shiorilabs.commute.feature.saved.presentation
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
+import id.shiorilabs.commute.core.datastore.CommutePlace
+import id.shiorilabs.commute.core.datastore.CommutePlacesRepository
 import id.shiorilabs.commute.core.datastore.FakePreferencesDataStore
 import id.shiorilabs.commute.core.datastore.SavedRepository
 import id.shiorilabs.commute.core.query.Query
@@ -122,6 +124,7 @@ class SavedStationsViewModelTest {
         Clock.fixed(LocalDateTime.parse(iso).atZone(JAKARTA).toInstant(), JAKARTA)
 
     private val saved = SavedRepository(FakePreferencesDataStore())
+    private val places = CommutePlacesRepository(FakePreferencesDataStore())
     private val stations = FakeStationRepository()
     private val journeys = FakeJourneyRepository()
 
@@ -137,7 +140,7 @@ class SavedStationsViewModelTest {
 
     // A Wednesday morning: today and tomorrow both run the weekday board.
     private fun viewModel(clock: Clock = clockAt("2026-09-30T08:00:00")) =
-        SavedStationsViewModel(saved, stations, FakeLineRepository(), journeys, clock)
+        SavedStationsViewModel(saved, stations, FakeLineRepository(), journeys, places, clock)
 
     private suspend fun SavedStationsViewModel.loaded(): SavedStationsUiState =
         (state.first { it is UIState.Success && it.data.stationBoards.all { card -> card.timetable is UIState.Success } } as UIState.Success).data
@@ -198,6 +201,19 @@ class SavedStationsViewModelTest {
         stations.refreshAnswered.complete(Unit)
 
         assertFalse(viewModel.loaded().isRefreshing)
+    }
+
+    @Test
+    fun `a pull to refresh asks for the commute's trips again too`() = runTest {
+        places.update { it.copy(home = CommutePlace("KCI-DP"), other = CommutePlace("KCI-SUD")) }
+        journeys.found = Refetched(changed = 1)
+        val viewModel = viewModel()
+        viewModel.loaded()
+
+        viewModel.refresh()
+
+        assertEquals(listOf("KCI-DP" to "KCI-SUD", "KCI-SUD" to "KCI-DP"), journeys.refreshed)
+        assertEquals(RefreshNotice.Updated(1), viewModel.loaded().refreshNotice)
     }
 
     @Test

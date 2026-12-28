@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.shiorilabs.commute.core.ui.components.CommuteBottomSheet
+import id.shiorilabs.commute.core.ui.components.Segmented
 import id.shiorilabs.commute.core.ui.theme.Slate500
 import id.shiorilabs.commute.core.ui.theme.Slate900
 import id.shiorilabs.commute.feature.journey.R
@@ -173,43 +174,17 @@ internal fun DepartureSheet(departure: Departure, onSelect: (Departure) -> Unit,
                 }
             }
 
-            // One band behind both columns: they are one value, not two lists.
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Stone100Solid)
-                    .padding(vertical = 4.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .padding(horizontal = 12.dp)
-                        .fillMaxWidth()
-                        .height(RowHeight)
-                        .clip(RoundedCornerShape(8.dp))
-                        // White on stone; in dark Paper is the stone itself, so one step up.
-                        .background(if (LocalDarkTheme.current) MaterialTheme.colorScheme.surfaceContainerHighest else Paper),
+            // A wheel of its own per grid: its rows are not the other's.
+            key(mode) {
+                TimeWheels(
+                    hour = local.hour,
+                    minute = local.minute,
+                    minutes = minutes,
+                    hourLabel = stringResource(if (arriving) R.string.journey_arrival_hour else R.string.journey_departure_hour),
+                    minuteLabel = stringResource(if (arriving) R.string.journey_arrival_minute else R.string.journey_departure_minute),
+                    onHour = { draft = composeDeparture(local.toLocalDate(), it, local.minute) },
+                    onMinute = { draft = composeDeparture(local.toLocalDate(), local.hour, it) },
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                    WheelColumn(
-                        items = DEPARTURE_HOURS,
-                        selected = local.hour,
-                        onSettle = { draft = composeDeparture(local.toLocalDate(), DEPARTURE_HOURS[it], local.minute) },
-                        label = stringResource(if (arriving) R.string.journey_arrival_hour else R.string.journey_departure_hour),
-                        modifier = Modifier.width(64.dp),
-                    ) { hour -> hour.toString().padStart(2, '0') }
-                    // A wheel of its own per grid: its rows are not the other's.
-                    key(mode) {
-                        WheelColumn(
-                            items = minutes,
-                            selected = minutes.indexOf(local.minute).coerceAtLeast(0),
-                            onSettle = { draft = composeDeparture(local.toLocalDate(), local.hour, minutes[it]) },
-                            label = stringResource(if (arriving) R.string.journey_arrival_minute else R.string.journey_departure_minute),
-                            modifier = Modifier.width(64.dp),
-                        ) { minute -> minute.toString().padStart(2, '0') }
-                    }
-                }
             }
 
             // Nudges move by whole slots; a smaller step would move the label, not the answer.
@@ -226,32 +201,87 @@ internal fun DepartureSheet(departure: Departure, onSelect: (Departure) -> Unit,
                 Pill(stringResource(R.string.journey_departure_hour_later)) { nudge(60 / step) }
             }
 
-            Text(
-                text = stringResource(R.string.journey_departure_set),
-                modifier = Modifier
-                    .padding(top = 4.dp)
-                    .fillMaxWidth()
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary)
-                    .clickable(role = Role.Button) {
-                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                        onSelect(mode.at(draft))
-                        hide()
-                    }
-                    .padding(vertical = 14.dp),
-                fontSize = 16.sp,
-                lineHeight = 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                textAlign = TextAlign.Center,
-            )
+            SetButton {
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                onSelect(mode.at(draft))
+                hide()
+            }
         }
     }
 }
 
+/** The hour and the minute, side by side. The web's `TimeWheels`. */
+@Composable
+internal fun TimeWheels(
+    hour: Int,
+    minute: Int,
+    /** The minutes to offer. */
+    minutes: List<Int>,
+    hourLabel: String,
+    minuteLabel: String,
+    onHour: (Int) -> Unit,
+    onMinute: (Int) -> Unit,
+) {
+    // One band behind both columns: they are one value, not two lists.
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(Stone100Solid)
+            .padding(vertical = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(horizontal = 12.dp)
+                .fillMaxWidth()
+                .height(RowHeight)
+                .clip(RoundedCornerShape(8.dp))
+                // White on stone; in dark Paper is the stone itself, so one step up.
+                .background(if (LocalDarkTheme.current) MaterialTheme.colorScheme.surfaceContainerHighest else Paper),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+            WheelColumn(
+                items = DEPARTURE_HOURS,
+                selected = hour,
+                onSettle = { onHour(DEPARTURE_HOURS[it]) },
+                label = hourLabel,
+                modifier = Modifier.width(64.dp),
+            ) { it.toString().padStart(2, '0') }
+            WheelColumn(
+                items = minutes,
+                selected = minutes.indexOf(minute).coerceAtLeast(0),
+                onSettle = { onMinute(minutes[it]) },
+                label = minuteLabel,
+                modifier = Modifier.width(64.dp),
+            ) { it.toString().padStart(2, '0') }
+        }
+    }
+}
+
+/** "Atur": sets what the sheet holds. */
+@Composable
+internal fun SetButton(onClick: () -> Unit) {
+    Text(
+        text = stringResource(R.string.journey_departure_set),
+        modifier = Modifier
+            .padding(top = 4.dp)
+            .fillMaxWidth()
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primary)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 14.dp),
+        fontSize = 16.sp,
+        lineHeight = 24.sp,
+        fontWeight = FontWeight.Bold,
+        color = Color.White,
+        textAlign = TextAlign.Center,
+    )
+}
+
 /** `flex-1 rounded-full bg-stone-100 py-2 text-sm font-semibold text-slate-600`. */
 @Composable
-private fun RowScope.Pill(text: String, fill: Color = Stone100Solid, ink: Color = Slate600, onClick: () -> Unit) {
+internal fun RowScope.Pill(text: String, fill: Color = Stone100Solid, ink: Color = Slate600, onClick: () -> Unit) {
     Text(
         text = text,
         modifier = Modifier

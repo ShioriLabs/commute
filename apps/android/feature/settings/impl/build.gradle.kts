@@ -22,7 +22,9 @@ dependencies {
     implementation(project(":core:query"))
     // CommuteIcons, CommuteIconButton, CommuteButton, SkeletonBlock, CommutePreviewScaffold.
     implementation(project(":core:ui"))
-    // StationRepository — the saved stations page names each station.
+    // CommutePlaceSheets — Rumah & Tujuan's station picker and time wheels.
+    implementation(project(":feature:journey:api"))
+    // StationRepository — the saved stations and Rumah & Tujuan pages name each station.
     implementation(project(":feature:station:api"))
     // The trip log, sent on from Experimental.
     implementation(project(":feature:trip:api"))

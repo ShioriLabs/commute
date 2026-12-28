@@ -25,6 +25,7 @@ import id.shiorilabs.commute.feature.journey.domain.resolveTimedLegs
 import id.shiorilabs.commute.feature.journey.domain.retimeJourney
 import id.shiorilabs.commute.feature.journey.domain.tripStartFor
 import id.shiorilabs.commute.feature.journey.domain.fareShareUrl
+import id.shiorilabs.commute.feature.journey.domain.boardingPick
 import id.shiorilabs.commute.feature.journey.domain.findJourneyByKey
 import id.shiorilabs.commute.feature.journey.domain.toCriteria
 import id.shiorilabs.commute.feature.journey.domain.toLinkParams
@@ -83,7 +84,7 @@ class TripViewModel @AssistedInject constructor(
 
     /** [trip] as the rider's picks have retimed it; everything the page shows or starts reads this. */
     private val shown: StateFlow<TripPageState> = combine(trip, picks, minuteTicks()) { trip, picks, now ->
-        if (trip is TripPageState.Loaded) trip.retimed(picks, now) else trip
+        if (trip is TripPageState.Loaded) trip.retimed(boardingPick(trip.journey.legs, route.boardingClock) + picks, now) else trip
     }.stateIn(viewModelScope, WhileUiSubscribed, TripPageState.Loading)
 
     val state: StateFlow<TripUiState> = combine(shown, lines, criteria) { trip, lines, criteria ->

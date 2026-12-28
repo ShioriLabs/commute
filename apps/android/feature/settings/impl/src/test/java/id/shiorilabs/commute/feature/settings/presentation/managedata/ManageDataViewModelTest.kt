@@ -1,5 +1,7 @@
 package id.shiorilabs.commute.feature.settings.presentation.managedata
 
+import id.shiorilabs.commute.core.datastore.CommutePlace
+import id.shiorilabs.commute.core.datastore.CommutePlacesRepository
 import id.shiorilabs.commute.core.datastore.FakePreferencesDataStore
 import id.shiorilabs.commute.core.datastore.FarePreferencesRepository
 import id.shiorilabs.commute.core.datastore.RecentSearch
@@ -30,10 +32,11 @@ class ManageDataViewModelTest {
     private val saved = SavedRepository(FakePreferencesDataStore())
     private val fares = FarePreferencesRepository(FakePreferencesDataStore())
 
+    private val places = CommutePlacesRepository(FakePreferencesDataStore())
     private val offline = FakeQueryStore()
 
     private fun TestScope.viewModel() =
-        ManageDataViewModel(recents, saved, fares, testQueryClient(backgroundScope, store = offline))
+        ManageDataViewModel(recents, saved, fares, places, testQueryClient(backgroundScope, store = offline))
 
     @Before
     fun setUp() {
@@ -71,6 +74,18 @@ class ManageDataViewModelTest {
 
         viewModel.clearSavedStations()
         assertEquals(StoredData(recentSearches = 0, savedStations = 0), viewModel.counts())
+    }
+
+    @Test
+    fun `home and destination are cleared on their own`() = runTest {
+        places.update { it.copy(home = CommutePlace("KCI-DP")) }
+        saved.toggleStation("KCI-MRI")
+        val viewModel = viewModel()
+        assertEquals(StoredData(recentSearches = 0, savedStations = 1, hasCommutePlaces = true), viewModel.counts())
+
+        viewModel.clearCommutePlaces()
+
+        assertEquals(StoredData(recentSearches = 0, savedStations = 1), viewModel.counts())
     }
 
     @Test

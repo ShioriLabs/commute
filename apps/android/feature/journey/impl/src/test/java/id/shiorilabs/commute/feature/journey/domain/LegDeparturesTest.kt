@@ -243,6 +243,17 @@ class LegDeparturesTest {
         assertEquals(emptyList<JourneyDeparture>(), liveDeparturesOf(own, at("08:00")))
     }
 
+    @Test
+    fun `a page opened on a later train boards that one`() {
+        val legs = listOf(timedRide(listOf(train("a", "07:40", "08:20"), train("b", "07:52", "08:32"))))
+
+        assertEquals(mapOf(0 to "b"), boardingPick(legs, "0752"))
+        assertEquals(at("07:52"), resolveTimedLegs(legs, boardingPick(legs, "0752")).single().chosen.departureAt)
+        // Gone from the answer, or none named: the route's own train.
+        assertEquals(emptyMap<Int, String>(), boardingPick(legs, "0759"))
+        assertEquals(emptyMap<Int, String>(), boardingPick(legs, null))
+    }
+
     private fun walkLeg(distanceM: Int) = walk("B", "B2", distanceM = distanceM)
 
     @Test

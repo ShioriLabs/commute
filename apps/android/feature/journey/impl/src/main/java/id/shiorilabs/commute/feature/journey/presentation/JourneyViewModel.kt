@@ -251,9 +251,14 @@ class JourneyViewModel @AssistedInject constructor(
     }
 
     fun openPicker(end: PairEnd) {
+        resetPicker()
+        session.update { it.copy(picker = end) }
+    }
+
+    /** The picker starts over: nothing typed, nothing located. */
+    fun resetPicker() {
         pickerQuery.value = ""
         nearby.value = NearbyPicks.Idle
-        session.update { it.copy(picker = end) }
     }
 
     fun closePicker() {

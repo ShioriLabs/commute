@@ -203,7 +203,7 @@ internal fun FarePanel(
 
     state.picker?.let { end ->
         StationPickerSheet(
-            end = end,
+            title = stringResource(if (end == PairEnd.ORIGIN) R.string.journey_picker_from else R.string.journey_picker_to),
             picker = picker,
             text = pickerText,
             selectedId = if (end == PairEnd.ORIGIN) state.pair.fromId else state.pair.toId,

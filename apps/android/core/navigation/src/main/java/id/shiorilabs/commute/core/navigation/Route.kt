@@ -166,6 +166,10 @@ sealed interface Route : NavKey {
     @Serializable
     data object SettingsSavedStations : Route
 
+    /** Where the rider lives and goes, for home's commute card. */
+    @Serializable
+    data object SettingsCommutePlaces : Route
+
     /** What the app keeps on the device, and clearing it. */
     @Serializable
     data object SettingsManageData : Route

@@ -55,6 +55,7 @@ fun ManageDataScreen(
         onBack = { navigator.pop() },
         onClearRecentSearches = viewModel::clearRecentSearches,
         onClearSavedStations = viewModel::clearSavedStations,
+        onClearCommutePlaces = viewModel::clearCommutePlaces,
         onClearOfflineData = viewModel::clearOfflineData,
     )
 }
@@ -66,9 +67,11 @@ private fun ManageDataContent(
     onBack: () -> Unit = {},
     onClearRecentSearches: () -> Unit = {},
     onClearSavedStations: () -> Unit = {},
+    onClearCommutePlaces: () -> Unit = {},
     onClearOfflineData: () -> Unit = {},
 ) {
     var confirmingSavedStations by rememberSaveable { mutableStateOf(false) }
+    var confirmingCommutePlaces by rememberSaveable { mutableStateOf(false) }
     var confirmingOfflineData by rememberSaveable { mutableStateOf(false) }
 
     SettingsPage(
@@ -108,6 +111,14 @@ private fun ManageDataContent(
                 }
                 row {
                     DataEntry(
+                        title = stringResource(R.string.settings_places_title),
+                        subtitle = stringResource(if (data.hasCommutePlaces) R.string.settings_data_places_set else R.string.settings_data_places_empty),
+                        canClear = data.hasCommutePlaces,
+                        onClear = { confirmingCommutePlaces = true },
+                    )
+                }
+                row {
+                    DataEntry(
                         title = stringResource(R.string.settings_data_offline),
                         subtitle = if (data.offlineBytes > 0) {
                             stringResource(
@@ -133,6 +144,13 @@ private fun ManageDataContent(
             message = stringResource(R.string.settings_data_clear_saved_confirm),
             onConfirm = onClearSavedStations,
             onDismiss = { confirmingSavedStations = false },
+        )
+    }
+    if (confirmingCommutePlaces) {
+        ConfirmClearDialog(
+            message = stringResource(R.string.settings_data_clear_places_confirm),
+            onConfirm = onClearCommutePlaces,
+            onDismiss = { confirmingCommutePlaces = false },
         )
     }
     if (confirmingOfflineData) {

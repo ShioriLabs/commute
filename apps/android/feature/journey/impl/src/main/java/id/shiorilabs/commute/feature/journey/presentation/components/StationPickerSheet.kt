@@ -80,7 +80,6 @@ import id.shiorilabs.commute.core.ui.theme.Rose50
 import id.shiorilabs.commute.core.ui.theme.Slate400
 import id.shiorilabs.commute.core.ui.theme.Slate500
 import id.shiorilabs.commute.feature.journey.R
-import id.shiorilabs.commute.feature.journey.domain.PairEnd
 import id.shiorilabs.commute.feature.journey.domain.PickableStation
 import id.shiorilabs.commute.feature.journey.presentation.NearbyPicks
 import id.shiorilabs.commute.feature.journey.presentation.PickerUiState
@@ -104,13 +103,13 @@ private val FieldOutline: Color
     @Composable get() = themed(Color(0x66E7E5E4), StoneLineDark)
 
 /**
- * Choosing one end of the trip: a full-height sheet with a search field, the rider's recent and the
+ * Choosing a station, such as one end of the trip: a full-height sheet with a search field, the rider's recent and the
  * most-picked stations as quick picks, and every station ranked against what they type. The web's
  * `StationPickerDialog`.
  */
 @Composable
 internal fun StationPickerSheet(
-    end: PairEnd,
+    title: String,
     picker: PickerUiState,
     /** What the field shows: the typed text, never the ranked query, which arrives late. */
     text: String,
@@ -123,7 +122,7 @@ internal fun StationPickerSheet(
     onPickOnMap: (() -> Unit)? = null,
 ) {
     CommuteBottomSheet(
-        title = stringResource(if (end == PairEnd.ORIGIN) R.string.journey_picker_from else R.string.journey_picker_to),
+        title = title,
         closeDescription = stringResource(R.string.journey_picker_close),
         onDismiss = onDismiss,
         fullHeight = true,

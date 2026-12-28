@@ -13,6 +13,7 @@ import com.adamglin.phosphoricons.bold.ArrowRight
 import com.adamglin.phosphoricons.bold.ArrowSquareOut
 import com.adamglin.phosphoricons.bold.ArrowUp
 import com.adamglin.phosphoricons.bold.ArrowsDownUp
+import com.adamglin.phosphoricons.bold.ArrowsLeftRight
 import com.adamglin.phosphoricons.bold.BellSimple
 import com.adamglin.phosphoricons.bold.BellSimpleRinging
 import com.adamglin.phosphoricons.bold.BellSimpleSlash
@@ -71,8 +72,10 @@ import com.adamglin.phosphoricons.fill.Files
 import com.adamglin.phosphoricons.fill.Flask
 import com.adamglin.phosphoricons.fill.GearSix
 import com.adamglin.phosphoricons.fill.HandHeart
+import com.adamglin.phosphoricons.fill.House
 import com.adamglin.phosphoricons.fill.Info
 import com.adamglin.phosphoricons.fill.Lightning
+import com.adamglin.phosphoricons.fill.LockSimple
 import com.adamglin.phosphoricons.fill.MapPin
 import com.adamglin.phosphoricons.fill.MapTrifold
 import com.adamglin.phosphoricons.fill.MinusCircle
@@ -178,6 +181,9 @@ object CommuteIcons {
     /** Swaps the trip's two ends. */
     val Swap: ImageVector = PhosphorIcons.Bold.ArrowsDownUp
 
+    /** Turns the commute card the other way. */
+    val Flip: ImageVector = PhosphorIcons.Bold.ArrowsLeftRight
+
     /** The OTW panel before a pair is chosen. */
     val Pair: ImageVector = PhosphorIcons.Duotone.MapPin
 
@@ -231,6 +237,10 @@ object CommuteIcons {
 
     /* The settings page's rows, as the web's settings sheet draws them. */
     val SavedStations: ImageVector = PhosphorIcons.Fill.PushPinSimple
+    val CommutePlaces: ImageVector = PhosphorIcons.Fill.House
+
+    /** Kept on this device. */
+    val Private: ImageVector = PhosphorIcons.Fill.LockSimple
     val ManageData: ImageVector = PhosphorIcons.Fill.Archive
     val Location: ImageVector = PhosphorIcons.Fill.MapPin
     val Otw: ImageVector = PhosphorIcons.Fill.TrainSimple

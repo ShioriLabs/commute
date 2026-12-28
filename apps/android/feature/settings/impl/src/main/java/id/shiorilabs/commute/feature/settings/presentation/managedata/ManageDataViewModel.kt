@@ -3,6 +3,8 @@ package id.shiorilabs.commute.feature.settings.presentation.managedata
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import id.shiorilabs.commute.core.datastore.CommutePlaces
+import id.shiorilabs.commute.core.datastore.CommutePlacesRepository
 import id.shiorilabs.commute.core.datastore.FarePreferencesRepository
 import id.shiorilabs.commute.core.datastore.RecentSearchRepository
 import id.shiorilabs.commute.core.datastore.SavedRepository
@@ -25,6 +27,8 @@ data class StoredData(
     val savedStations: Int,
     /** Roughly how many bytes the copies kept for offline take: stations, timetables, routes. */
     val offlineBytes: Long = 0,
+    /** Rumah & Tujuan has anything set. */
+    val hasCommutePlaces: Boolean = false,
 )
 
 @HiltViewModel
@@ -32,6 +36,7 @@ class ManageDataViewModel @Inject constructor(
     private val recentSearchRepository: RecentSearchRepository,
     private val savedRepository: SavedRepository,
     private val farePreferences: FarePreferencesRepository,
+    private val commutePlaces: CommutePlacesRepository,
     private val queryClient: QueryClient,
 ) : ViewModel() {
 
@@ -43,12 +48,14 @@ class ManageDataViewModel @Inject constructor(
         farePreferences.recentRoutes,
         savedRepository.entries,
         offlineBytes,
-    ) { recents, recentRoutes, saved, offline ->
+        commutePlaces.places,
+    ) { recents, recentRoutes, saved, offline, places ->
         UIState.Success(
             StoredData(
                 recentSearches = recents.size + recentRoutes.size,
                 savedStations = saved.size,
                 offlineBytes = offline,
+                hasCommutePlaces = places != CommutePlaces(),
             ),
         ) as UIState<StoredData>
     }
@@ -73,6 +80,11 @@ class ManageDataViewModel @Inject constructor(
     /** Asked for only once the rider confirmed it, as on the web. */
     fun clearSavedStations() {
         viewModelScope.launch { savedRepository.clear() }
+    }
+
+    /** Asked for only once the rider confirmed it, as on the web. */
+    fun clearCommutePlaces() {
+        viewModelScope.launch { commutePlaces.clear() }
     }
 
     /** Without asking, like recent searches: the copies come back as stations are opened online. */
