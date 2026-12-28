@@ -1242,6 +1242,13 @@ export const TRIP_PATTERNS: TripPattern[] = [
   },
   {
     line: 'C',
+    stations: ['KCI-JAKK', 'KCI-KPB', 'KCI-RJW', 'KCI-KMO', 'KCI-GST', 'KCI-KMT', 'KCI-POK', 'KCI-JNG', 'KCI-KLD', 'KCI-BUA', 'KCI-KLDB', 'KCI-CUK', 'KCI-KRI', 'KCI-BKS'],
+    trips: [
+      { t: '5502', d: 7, f: 'Bekasi', s: [17700, 18060, 18240, 18540, 18900, 19050, 19230, 19560, 19800, 20010, 20190, 20340, 20580, 20760] }
+    ]
+  },
+  {
+    line: 'C',
     stations: ['KCI-BKS', 'KCI-KRI', 'KCI-CUK', 'KCI-KLDB', 'KCI-BUA', 'KCI-KLD', 'KCI-JNG', 'KCI-POK', 'KCI-KMT', 'KCI-GST', 'KCI-PSE', 'KCI-KMO', 'KCI-RJW', 'KCI-KPB'],
     trips: [
       { t: '6003', d: 7, f: 'Kampung Bandan', s: [19380, 19590, 19860, 20010, 20160, 20340, 20700, 20850, 21030, 21150, 21360, 21600, 21810, 22020] },
@@ -1409,6 +1416,14 @@ export const TRIP_PATTERNS: TripPattern[] = [
       { t: '5160', d: 7, f: 'Cikarang', s: [76140, 76380, 76740, 77040, 77130, 77700, 77910, 78180, 78420, 78630, 78810, 78960, 79230, 79800, 80040, 80340, 80580, 80760, 81060] },
       { t: '5176', d: 7, f: 'Cikarang', s: [85440, 85680, 86040, 86340, 86430, 86880, 87090, 87420, 87660, 87870, 88050, 88200, 88470, 88800, 89070, 89400, 89640, 89820, 90120] },
       { t: '5178', d: 7, f: 'Cikarang', s: [86100, 86340, 86820, 87120, 87210, 87720, 87930, 88140, 88380, 88560, 88710, 88860, 89130, 89340, 89580, 89880, 90120, 90300, 90600] }
+    ]
+  },
+  {
+    line: 'C',
+    stations: ['KCI-JAKK', 'KCI-KPB', 'KCI-RJW', 'KCI-KMO', 'KCI-GST', 'KCI-KMT', 'KCI-POK', 'KCI-JNG', 'KCI-KLD', 'KCI-BUA', 'KCI-KLDB', 'KCI-CUK', 'KCI-KRI', 'KCI-BKS', 'KCI-BKST', 'KCI-TB', 'KCI-CIT', 'KCI-TLM', 'KCI-CKR'],
+    trips: [
+      { t: '5500', d: 7, f: 'Cikarang', s: [15600, 15960, 16140, 16440, 16800, 16920, 17100, 17340, 17580, 17790, 17970, 18180, 18420, 18660, 18930, 19260, 19500, 19680, 19980] },
+      { t: '5504', d: 7, f: 'Cikarang', s: [19200, 19620, 19800, 20100, 20460, 20610, 20790, 20940, 21180, 21390, 21570, 21780, 22020, 22260, 22530, 22860, 23100, 23280, 23580] }
     ]
   },
   {
@@ -2625,6 +2640,13 @@ export const TRIP_PATTERNS: TripPattern[] = [
     trips: [
       { t: '1811', d: 7, f: 'Parung Panjang', s: [81360, 82140, 82680, 82890, 83160, 83430, 83760, 84000, 84480] },
       { t: '1815', d: 7, f: 'Parung Panjang', s: [84720, 85500, 86040, 86250, 86520, 86790, 87120, 87360, 87840] }
+    ]
+  },
+  {
+    line: 'R',
+    stations: ['KCI-PRP', 'KCI-CC', 'KCI-CSK', 'KCI-SRP', 'KCI-RU', 'KCI-SDM', 'KCI-JMU', 'KCI-PDJ', 'KCI-KBY', 'KCI-PLM', 'KCI-THB'],
+    trips: [
+      { t: '1607', d: 7, f: 'Tanah Abang', s: [13500, 13950, 14220, 14520, 14700, 15060, 15270, 15480, 15960, 16320, 16620] }
     ]
   },
   {
