@@ -260,6 +260,13 @@ export const FARE_PROMOS: readonly FarePromo[] = [
     fare: 1,
     label: 'Tarif khusus Natal dan Tahun Baru',
     qrisTap: true // announcements skip it, but riders do get it
+  },
+  {
+    dates: ['2026-12-31', '2027-01-01'],
+    operators: new Set(['KCI', 'LRTJBDB']),
+    fare: 1,
+    label: 'Tarif khusus Tahun Baru',
+    qrisTap: true
   }
 ]
 

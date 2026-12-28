@@ -48,11 +48,12 @@ export function tjTariffAt(date: Date): TJTariff {
   return tjTariffOn(wibDate(date))
 }
 
-/** The promo a rider gets on this operator, if any. */
-export function farePromoFor(operator: string, context: FareContext): FarePromo | undefined {
+/** The promo a rider gets on this ride, if any. KCI's promos leave out the airport train. */
+export function farePromoFor({ operator, lineCode }: Pick<FareSegmentInput, 'operator' | 'lineCode'>, context: FareContext): FarePromo | undefined {
+  if (operator === OPERATORS.KCI.code && lineCode === APT_CGK_LINE.lineCode) return undefined
   const date = wibDate(context.departureAt)
   return FARE_PROMOS.find(promo => promo.dates.includes(date)
-    && promo.operators.has(operator as Operator)
+    && promo.operators.has(operator)
     && (promo.qrisTap || context.paymentMethod !== 'QRIS_TAP'))
 }
 
@@ -114,7 +115,7 @@ export function atSecondsOfDay(on: Date, secondsS: number): Date {
 
 export function calculateSegmentFare(segment: FareSegmentInput, context: FareContext): number | null {
   const fare = normalSegmentFare(segment, context)
-  return fare === null ? null : farePromoFor(segment.operator, context)?.fare ?? fare
+  return fare === null ? null : farePromoFor(segment, context)?.fare ?? fare
 }
 
 function normalSegmentFare(segment: FareSegmentInput, context: FareContext): number | null {
