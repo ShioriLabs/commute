@@ -6,6 +6,17 @@ import type { TripPattern } from 'db/data/trips'
 const MAX_HAND_OVER_S = 15 * 60
 
 /**
+ * What train N may be called after it changes number: N+1, with or without the "A" KCI adds to an
+ * altered train. Empty for other numbers.
+ */
+export function onwardNumbers(tripNumber: string): string[] {
+  const number = /^(\d+)A?$/.exec(tripNumber)?.[1]
+  if (!number) return []
+  const next = String(Number(number) + 1)
+  return [next, `${next}A`]
+}
+
+/**
  * Trains that change number and carry on: trip N ends here and N+1 leaves within MAX_HAND_OVER_S.
  * See THROUGH_RUNNING.
  */
@@ -25,9 +36,9 @@ export function buildContinuations(patterns: readonly TripPattern[]): TripContin
     for (const pattern of onLine) {
       if (pattern.stations.at(-1) !== stationId) continue
       for (const trip of pattern.trips) {
-        if (!/^\d+$/.test(trip.t) || !config.prefixes.some(prefix => trip.t.startsWith(prefix))) continue
-        const next = String(Number(trip.t) + 1)
-        const onward = starting.get(next)
+        if (!config.prefixes.some(prefix => trip.t.startsWith(prefix))) continue
+        const next = onwardNumbers(trip.t).find(number => starting.has(number))
+        const onward = next && starting.get(next)
         if (!onward || (onward.d & trip.d) === 0) continue
         const arriveS = trip.a?.at(-1) ?? trip.s.at(-1)!
         const gapS = onward.departS - arriveS

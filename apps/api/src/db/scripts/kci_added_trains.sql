@@ -1,3 +1,5 @@
+-- SUPERSEDED by kci_timetable.sql from the 28 Dec 2026 dump, which has KCI's own times for these. Don't re-apply.
+--
 -- KRL trains KCI added after GAPEKA 2026, weekdays only (dayMask 4). Source: @commuterline and
 -- @keretaapikita, 5-7 Dec 2026. Only the first and last times are published, plus Manggarai for the
 -- Cikarang pair; the rest come from neighbouring trains.
