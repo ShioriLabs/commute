@@ -35,6 +35,8 @@ dependencies {
     // "Mulai perjalanan" asks for both in context, and the picker's "Pakai lokasi kamu".
     implementation(project(":core:location"))
     implementation(project(":core:notification"))
+    // The trip notifications' boarding icon, for "Ingatkan berangkat".
+    implementation(project(":core:tripcopy"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.runtime)

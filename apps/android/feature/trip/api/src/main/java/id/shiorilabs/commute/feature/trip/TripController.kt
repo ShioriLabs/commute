@@ -73,6 +73,9 @@ interface TripController {
     /** The running trip, or `null`; read back from storage when the app starts. */
     val active: StateFlow<ActiveTrip?>
 
+    /** [active] once it has been read back, for a process woken with no screen to wait for it. */
+    suspend fun awaitActive(): ActiveTrip? = active.value
+
     /**
      * Follows [plan] from now. Location is used if it is granted at this moment, the clock alone
      * otherwise; the trip says which.

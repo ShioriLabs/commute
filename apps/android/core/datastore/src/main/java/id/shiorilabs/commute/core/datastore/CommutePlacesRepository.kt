@@ -4,8 +4,10 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import id.shiorilabs.commute.core.datastore.qualifier.CommutePlacesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -47,6 +49,10 @@ data class CommutePlaces(
     val days: Set<DayOfWeek> = WORKDAYS,
     /** Go on public holidays too. */
     val holidays: Boolean = false,
+    /** Remind them when to leave home for the other place. Android only, as [remindHome]. */
+    val remindOut: Boolean = false,
+    /** Remind them when to leave the other place for home. */
+    val remindHome: Boolean = false,
 ) {
     /** Both ends set to one station: there is no trip between them. */
     val isSameStation: Boolean get() = home != null && home.stationId == other?.stationId
@@ -68,19 +74,33 @@ class CommutePlacesRepository @Inject constructor(
     @CommutePlacesDataStore private val dataStore: DataStore<Preferences>,
 ) {
 
-    val places: Flow<CommutePlaces> = dataStore.data.map { prefs -> parseCommutePlaces(prefs[PLACES_KEY]) }
+    val places: Flow<CommutePlaces> = dataStore.data.map { prefs -> parseCommutePlaces(prefs[PLACES_KEY]) }.distinctUntilChanged()
+
+    /** The commutes last reminded of, one each way as `DIRECTION:when`, so none is twice. */
+    val reminded: Flow<Set<String>> = dataStore.data.map { prefs -> prefs[REMINDED_KEY].orEmpty() }.distinctUntilChanged()
+
+    suspend fun setReminded(commute: String) {
+        dataStore.edit { prefs ->
+            val otherWay = prefs[REMINDED_KEY].orEmpty().filter { it.substringBefore(':') != commute.substringBefore(':') }
+            prefs[REMINDED_KEY] = (otherWay + commute).toSet()
+        }
+    }
 
     suspend fun update(change: (CommutePlaces) -> CommutePlaces) {
         dataStore.edit { prefs -> prefs[PLACES_KEY] = change(parseCommutePlaces(prefs[PLACES_KEY])).toJson() }
     }
 
     suspend fun clear() {
-        dataStore.edit { it.remove(PLACES_KEY) }
+        dataStore.edit {
+            it.remove(PLACES_KEY)
+            it.remove(REMINDED_KEY)
+        }
     }
 
     private companion object {
 
         val PLACES_KEY = stringPreferencesKey("commute_places")
+        val REMINDED_KEY = stringSetPreferencesKey("reminded")
     }
 }
 
@@ -97,7 +117,9 @@ internal fun parseCommutePlaces(raw: String?): CommutePlaces {
         days = (stored["days"] as? JsonArray)
             ?.mapNotNullTo(mutableSetOf()) { day -> (day as? JsonPrimitive)?.intOrNull?.takeIf { it in 1..7 }?.let(DayOfWeek::of) }
             ?: default.days,
-        holidays = (stored["holidays"] as? JsonPrimitive)?.booleanOrNull ?: default.holidays,
+        holidays = stored["holidays"].flag() ?: default.holidays,
+        remindOut = stored["remindOut"].flag() ?: default.remindOut,
+        remindHome = stored["remindHome"].flag() ?: default.remindHome,
     )
 }
 
@@ -109,6 +131,8 @@ private fun CommutePlaces.toJson(): String = buildJsonObject {
     put("endsAt", endsAt)
     put("days", JsonArray(days.sorted().map { JsonPrimitive(it.value) }))
     put("holidays", holidays)
+    put("remindOut", remindOut)
+    put("remindHome", remindHome)
 }.toString()
 
 private fun CommutePlace?.toJson(): JsonElement =
@@ -118,6 +142,8 @@ private fun CommutePlace?.toJson(): JsonElement =
     }
 
 private fun JsonElement?.text(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+private fun JsonElement?.flag(): Boolean? = (this as? JsonPrimitive)?.booleanOrNull
 
 private fun JsonElement?.minuteOfDay(): Int? = (this as? JsonPrimitive)?.intOrNull?.takeIf { it in 0 until DAY_MINUTES }
 

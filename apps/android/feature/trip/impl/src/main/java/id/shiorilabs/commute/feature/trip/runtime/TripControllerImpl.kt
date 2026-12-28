@@ -112,6 +112,11 @@ class TripControllerImpl @Inject constructor(
      */
     private val restored: CompletableJob = Job()
 
+    override suspend fun awaitActive(): ActiveTrip? {
+        restored.join()
+        return _active.value
+    }
+
     init {
         scope.launch {
             try {

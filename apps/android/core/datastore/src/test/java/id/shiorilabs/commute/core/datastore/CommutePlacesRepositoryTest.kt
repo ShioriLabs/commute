@@ -16,6 +16,7 @@ class CommutePlacesRepositoryTest {
         endsAt = 16 * 60,
         days = setOf(DayOfWeek.MONDAY, DayOfWeek.SUNDAY),
         holidays = true,
+        remindHome = true,
     )
 
     @Test
@@ -31,6 +32,23 @@ class CommutePlacesRepositoryTest {
 
         repository.clear()
         assertEquals(CommutePlaces(), repository.places.first())
+    }
+
+    @Test
+    fun `reminds of nothing in places stored before there were reminders`() {
+        val places = parseCommutePlaces("""{"home":{"stationId":"KCI-DP","minutes":15},"holidays":true}""")
+        assertEquals(CommutePlaces(home = CommutePlace("KCI-DP", 15), holidays = true), places)
+        assertEquals(false to false, places.remindOut to places.remindHome)
+    }
+
+    @Test
+    fun `keeps the last reminder each way, until cleared`() = runTest {
+        val repository = CommutePlacesRepository(FakePreferencesDataStore())
+        listOf("OUT:1", "HOME:2", "OUT:3").forEach { repository.setReminded(it) }
+        assertEquals(setOf("HOME:2", "OUT:3"), repository.reminded.first())
+
+        repository.clear()
+        assertEquals(emptySet<String>(), repository.reminded.first())
     }
 
     @Test

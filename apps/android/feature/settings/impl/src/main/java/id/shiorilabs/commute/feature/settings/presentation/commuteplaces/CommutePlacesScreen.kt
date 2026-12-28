@@ -1,5 +1,11 @@
 package id.shiorilabs.commute.feature.settings.presentation.commuteplaces
 
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -56,13 +63,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.ActivityCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.shiorilabs.commute.core.constants.splitSponsor
 import id.shiorilabs.commute.core.datastore.CommutePlace
 import id.shiorilabs.commute.core.datastore.CommutePlaces
 import id.shiorilabs.commute.core.datastore.PlaceLabel
 import id.shiorilabs.commute.core.navigation.LocalNavigator
+import id.shiorilabs.commute.core.notification.NotificationChannels
+import id.shiorilabs.commute.core.notification.rememberNotificationPermissionRequest
 import id.shiorilabs.commute.core.ui.components.Segmented
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
@@ -103,6 +114,24 @@ fun CommutePlacesScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
     var editing by rememberSaveable { mutableStateOf<Editing?>(null) }
+    val context = LocalContext.current
+    // Read again on coming back from the system's page, where the rider may have changed it.
+    var mayNotify by remember { mutableStateOf(NotificationChannels.allowed(context)) }
+    LifecycleResumeEffect(context) {
+        mayNotify = NotificationChannels.allowed(context)
+        onPauseOrDispose {}
+    }
+    /** Refused for good: Android doesn't ask again, so only its settings can turn notifications on. */
+    var refused by rememberSaveable { mutableStateOf(false) }
+    /** The switch waiting on the permission it asked for. */
+    var asking by rememberSaveable { mutableStateOf<Reminder?>(null) }
+    val askToNotify = rememberNotificationPermissionRequest { granted ->
+        mayNotify = NotificationChannels.allowed(context)
+        val reminder = asking
+        asking = null
+        refused = !granted && !canAskAgain(context)
+        if (granted && mayNotify && reminder != null) viewModel.update { reminder.set(it, true) }
+    }
 
     CommutePlacesContent(
         state = state,
@@ -111,6 +140,18 @@ fun CommutePlacesScreen(
         onEdit = { editing = it },
         onMinutes = viewModel::setMinutes,
         onChange = viewModel::update,
+        mayNotify = mayNotify,
+        refused = refused && !mayNotify,
+        onRemind = { reminder, on ->
+            when {
+                !on || mayNotify -> viewModel.update { reminder.set(it, on) }
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !refused -> {
+                    asking = reminder
+                    askToNotify()
+                }
+                else -> openNotificationSettings(context)
+            }
+        },
         onClear = viewModel::clear,
     )
 
@@ -148,6 +189,25 @@ fun CommutePlacesScreen(
     }
 }
 
+private fun canAskAgain(context: Context): Boolean =
+    context is Activity && ActivityCompat.shouldShowRequestPermissionRationale(context, Manifest.permission.POST_NOTIFICATIONS)
+
+private fun openNotificationSettings(context: Context) {
+    context.startActivity(
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
+}
+
+/** A way to be reminded of, each its own switch. */
+private enum class Reminder { OUT, HOME }
+
+private fun Reminder.isOn(places: CommutePlaces): Boolean = if (this == Reminder.OUT) places.remindOut else places.remindHome
+
+private fun Reminder.set(places: CommutePlaces, on: Boolean): CommutePlaces =
+    if (this == Reminder.OUT) places.copy(remindOut = on) else places.copy(remindHome = on)
+
 @StringRes
 private fun PlaceLabel.text(): Int = when (this) {
     PlaceLabel.KANTOR -> R.string.settings_places_kantor
@@ -164,6 +224,9 @@ private fun CommutePlacesContent(
     onMinutes: (PlaceEnd, Int) -> Unit = { _, _ -> },
     onChange: ((CommutePlaces) -> CommutePlaces) -> Unit = {},
     onClear: () -> Unit = {},
+    mayNotify: Boolean = true,
+    refused: Boolean = false,
+    onRemind: (Reminder, Boolean) -> Unit = { _, _ -> },
 ) {
     SettingsPage(
         title = stringResource(R.string.settings_places_title),
@@ -212,6 +275,27 @@ private fun CommutePlacesContent(
                 }
             }
             if (places.isSameStation) SameStation(other)
+            if (places.home != null && places.other != null && !places.isSameStation) {
+                SettingsGroup {
+                    Reminder.entries.forEach { reminder ->
+                        row {
+                            val on = reminder.isOn(places)
+                            SettingsSwitch(
+                                title = when (reminder) {
+                                    Reminder.OUT -> stringResource(R.string.settings_places_remind_out)
+                                    Reminder.HOME -> stringResource(R.string.settings_places_remind_home, other.lowercase())
+                                },
+                                subtitle = stringResource(
+                                    if (refused || (on && !mayNotify)) R.string.settings_places_remind_blocked else R.string.settings_places_remind_detail,
+                                ),
+                                // On in name only while notifications are off: a tap leads to turning them on.
+                                checked = on && mayNotify,
+                                onCheckedChange = { onRemind(reminder, it) },
+                            )
+                        }
+                    }
+                }
+            }
             PrivateNote()
             if (places != CommutePlaces()) {
                 SettingsGroup { row { ClearItem(onClear) } }

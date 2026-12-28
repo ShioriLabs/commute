@@ -18,6 +18,8 @@ dependencies {
     implementation(project(":core:datastore"))
     // The settings routes + the NavGraphContribution/NavGraphScope contract.
     implementation(project(":core:navigation"))
+    // Rumah & Tujuan's reminders ask to notify.
+    implementation(project(":core:notification"))
     // QueryClient — the offline copies, counted and cleared.
     implementation(project(":core:query"))
     // CommuteIcons, CommuteIconButton, CommuteButton, SkeletonBlock, CommutePreviewScaffold.

@@ -54,6 +54,33 @@ The web still does the first of each:
 - **After the direction turns by itself.** A flip on the web comes back the next time the direction
   is the one it was made in. On Android it is gone.
 
+## The reminder (Android)
+
+Two switches on the page, both off at first: "Ingatkan berangkat dari rumah" and "Ingatkan pulang
+dari kantor". Each sends a notification 10 minutes before leaving, with the app closed.
+
+- The leaving time is the card's. When a bus comes first on the way home there is no such time, so it
+  counts from Jam Pulang.
+- Once per direction per commute, and never after the leaving time. Quiet on days off, when Jam Masuk
+  can't be made, when nothing runs, and while a trip is running.
+- Offline it goes by the last answer held and says "sekitar". With none it tries again.
+- It shows clock times only, never a station or which place it is about. Android hides a private
+  notification on the lock screen only if the rider chose to hide sensitive ones.
+- A tap opens the trip page. The trip goes as an intent extra, never as a link.
+
+**The alarm.** It is inexact, as an exact one needs a permission granted by hand. Android may bring it
+late by up to 75% of the wait, at most an hour. So `alarmFor` aims early enough that the latest it
+can come is still on time, and an alarm that comes early sets the next one, nearer. Each one works
+the leaving time out again. The first is up to 5 hours before Jam Masuk, or 1 hour 45 before Jam Pulang.
+
+What it can't do:
+
+- Xiaomi's and similar battery savers can block it. A force stop ends it until the app is opened.
+- Android gives an app that is rarely opened fewer alarms, so the reminder may come late or not at all.
+- It doesn't know where the rider is, so it also reminds one who has left without starting a trip.
+
+The code is `domain/LeaveReminder.kt` and `reminder/` in `:feature:journey:impl`.
+
 ## Privacy
 
 Home and work together identify a person, so they stay on the device.
@@ -66,7 +93,6 @@ Home and work together identify a person, so they stay on the device.
 
 ## Not built
 
-- **A reminder while the app is closed.** A web app can't schedule its own notification. On Android
-  a local alarm can do it, with nothing leaving the phone. On the web it needs a server that knows
-  when to push, so it must be optional and encrypted.
+- **The reminder on the web.** A web app can't schedule its own notification. It needs a server that
+  knows when to push, so it must be optional and encrypted.
 - **Lite**, which has no Temukan.

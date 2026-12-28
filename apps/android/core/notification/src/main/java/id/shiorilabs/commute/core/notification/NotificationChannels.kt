@@ -6,7 +6,7 @@ import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationManagerCompat
 
 /**
- * The app's notification channels. All belong to trip mode: the rider can silence one without the
+ * The app's notification channels, all but [COMMUTE_LEAVE] trip mode's: the rider can silence one without the
  * others from the system settings, which is the point of having several.
  */
 object NotificationChannels {
@@ -29,6 +29,9 @@ object NotificationChannels {
      * vibrates as an alarm does, which goes through silent mode where a notification's wouldn't.
      */
     const val TRIP_WAKE = "trip_wake"
+
+    /** "10 menit lagi berangkat", from Rumah & Tujuan: a message's own sound. */
+    const val COMMUTE_LEAVE = "commute_leave"
 
     /** Two long and one short: distinct from a message, so the rider learns it means their stop. */
     val ALERT_VIBRATION = longArrayOf(0, 400, 200, 400, 200, 150)
@@ -63,6 +66,11 @@ object NotificationChannels {
                     .setDescription(context.getString(R.string.notification_channel_trip_wake_description))
                     .setSound(null, null)
                     .setVibrationEnabled(false)
+                    .build(),
+                NotificationChannelCompat.Builder(COMMUTE_LEAVE, NotificationManager.IMPORTANCE_HIGH)
+                    .setName(context.getString(R.string.notification_channel_commute_leave))
+                    .setDescription(context.getString(R.string.notification_channel_commute_leave_description))
+                    .setVibrationEnabled(true)
                     .build(),
             ),
         )

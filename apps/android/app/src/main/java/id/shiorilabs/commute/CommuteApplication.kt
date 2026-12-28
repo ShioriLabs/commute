@@ -7,6 +7,7 @@ import io.sentry.android.core.SentryAndroid
 import id.shiorilabs.commute.core.query.QueryClient
 import id.shiorilabs.commute.core.query.di.ApplicationScope
 import id.shiorilabs.commute.core.startup.StartupWarmup
+import id.shiorilabs.commute.feature.journey.reminder.LeaveReminder
 import id.shiorilabs.commute.shortcuts.AppShortcuts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -19,6 +20,9 @@ class CommuteApplication : Application() {
 
     @Inject
     lateinit var appShortcuts: AppShortcuts
+
+    @Inject
+    lateinit var leaveReminder: LeaveReminder
 
     @Inject
     lateinit var queryClient: QueryClient
@@ -35,6 +39,7 @@ class CommuteApplication : Application() {
         initCrashReporting()
         super.onCreate()
         appShortcuts.start()
+        leaveReminder.start()
         applicationScope.launch {
             // First thing, while the splash plays: read what the first screen shows into memory, so
             // it is there when the screen asks, rather than asked for once the screen has drawn.

@@ -8,4 +8,6 @@
     <string name="notification_channel_trip_alight_description">Getar pas kamu udah sampai, kalau nada pengingat nyala. Bel pintunya bunyi lewat volume media</string>
     <string name="notification_channel_trip_wake">Bangunkan Aku</string>
     <string name="notification_channel_trip_wake_description">Alarm sebelum turun, buat yang ketiduran di jalan. Getar terus sampai kamu bilang udah bangun</string>
+    <string name="notification_channel_commute_leave">Waktu berangkat</string>
+    <string name="notification_channel_commute_leave_description">Pengingat sebelum berangkat dan pulang, dari Rumah &amp; Tujuan</string>
 </resources>

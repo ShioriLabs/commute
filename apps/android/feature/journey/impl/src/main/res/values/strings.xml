@@ -90,6 +90,16 @@
     <string name="journey_commute_board">%1$s dari %2$s</string>
     <string name="journey_commute_board_bus">Bus tanpa jadwal dari %1$s</string>
 
+    <!-- "Ingatkan berangkat", a notification. Clock times only, never a place: it can show on the lock screen. -->
+    <string name="journey_reminder_title">%1$d menit lagi berangkat</string>
+    <string name="journey_reminder_title_now">Waktunya berangkat</string>
+    <string name="journey_reminder_leave">Berangkat %1$s</string>
+    <string name="journey_reminder_leave_about">Berangkat sekitar %1$s</string>
+    <string name="journey_reminder_train">naik kereta %1$s</string>
+    <!-- %1$s is a length, "±50 mnt". -->
+    <string name="journey_reminder_trip">perjalanan %1$s</string>
+    <string name="journey_reminder_hidden">Waktunya siap-siap berangkat</string>
+
     <!-- The station picker -->
     <string name="journey_picker_from">Dari Stasiun</string>
     <string name="journey_picker_to">Ke Stasiun</string>

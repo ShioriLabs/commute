@@ -63,6 +63,11 @@
     <string name="settings_places_ends_word">pulang</string>
     <string name="settings_places_days">Hari ke %1$s</string>
     <string name="settings_places_holidays">Tetap masuk di tanggal merah</string>
+    <string name="settings_places_remind_out">Ingatkan berangkat dari rumah</string>
+    <!-- %1$s is "kantor", "sekolah" or "kampus". -->
+    <string name="settings_places_remind_home">Ingatkan pulang dari %1$s</string>
+    <string name="settings_places_remind_detail">10 menit sebelumnya, walau aplikasinya ditutup</string>
+    <string name="settings_places_remind_blocked">Notifikasi Commute lagi mati, nyalain di pengaturan HP dulu ya</string>
     <string name="settings_places_same">Stasiun rumah sama %1$s kamu sama, pilih yang beda ya</string>
     <string name="settings_places_private">Rumah &amp; Tujuan Kamu cuma disimpan di perangkat ini dan gak disimpan di server Commute</string>
     <string name="settings_places_clear">Hapus Semua</string>

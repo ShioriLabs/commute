@@ -17,6 +17,7 @@ import id.shiorilabs.commute.core.datastore.DeveloperPreferencesRepository
 import id.shiorilabs.commute.core.datastore.OnboardingPreferencesRepository
 import id.shiorilabs.commute.core.navigation.Route
 import id.shiorilabs.commute.core.navigation.routeForLink
+import id.shiorilabs.commute.core.navigation.tripRoute
 import id.shiorilabs.commute.core.ui.startup.LocalStartupGate
 import id.shiorilabs.commute.core.ui.startup.StartupGate
 import id.shiorilabs.commute.feature.trip.ActiveTripBar
@@ -103,7 +104,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun Intent.linkRoute(): Route? =
-        dataString?.takeIf { action == Intent.ACTION_VIEW }?.let(::routeForLink)
+        tripRoute() ?: dataString?.takeIf { action == Intent.ACTION_VIEW }?.let(::routeForLink)
 }
 
 /**
