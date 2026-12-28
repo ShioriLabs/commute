@@ -2,7 +2,7 @@ import type { TrackShapes } from '@commute/schemas'
 
 /** GENERATED, re-run `pnpm --filter api generate:track-shapes`. See docs/track-shapes.md. */
 export const TRACK_SHAPES: TrackShapes = {
-  version: '371086b7',
+  version: '9495d071',
   attribution: 'Rail: © OpenStreetMap contributors, ODbL-1.0 (https://www.openstreetmap.org/copyright). TransJakarta: TransJakarta GTFS.',
   shapes: {
     'APCGK-SHIA>APCGK-T1': 'jukd@us}iSrPyEfAg@n@{@NcAE_Aq@{B',
@@ -200,9 +200,13 @@ export const TRACK_SHAPES: TrackShapes = {
     'LRTJ-BVU>LRTJ-PGD': '|~qd@{aokS}ZmPo@m@OgA`@yGf@cQRg@j@_@fCK',
     'LRTJ-EQS>LRTJ-PUM': 'pvvd@{elkScIm@}JeB}IkCsE_C',
     'LRTJ-EQS>LRTJ-VEL': 'pvvd@{elkSzLb@|NB~MMbIB',
-    'LRTJ-MGI>LRTJ-PKA': 'ds{d@{hckSj@uC@gBOaAWs@e@q@q@m@aEcByBe@gWmCu@YqBeD[s@y@mCoAwBmK{MuFcIyBgCaQwYoCgF{@uBm@gBmAoF_@oCWqD{Ao[',
+    'LRTJ-KYM>LRTJ-MAT': 'h~xd@yafkSxLnSxBfCtFbIlKzMnAvBx@lCr@vA',
+    'LRTJ-KYM>LRTJ-PKA': 'h~xd@yafkSwGoLiB}EmAoF_@oCWqD{Ao[',
+    'LRTJ-MAT>LRTJ-KYM': '~izd@cedkSs@wAy@mCoAwBmK{MuFcIyBgCyLoS',
+    'LRTJ-MAT>LRTJ-MGI': '~izd@cedkSnArBj@b@zWpCxBd@`EbBp@l@d@p@Vr@N`AAfBk@tC',
+    'LRTJ-MGI>LRTJ-MAT': 'ds{d@{hckSj@uC@gBOaAWs@e@q@q@m@aEcByBe@{WqCk@c@oAsB',
     'LRTJ-PGD>LRTJ-BVU': 'piqd@qtpkSgCJk@^Sf@g@bQa@xGNfAn@l@|ZlP',
-    'LRTJ-PKA>LRTJ-MGI': 'dkxd@idhkSzAn[VpD^nClAnFl@fBz@tBnCfF`QvYxBfCtFbIlKzMnAvBx@lCZr@pBdDt@XfWlCxBd@`EbBp@l@d@p@Vr@N`AAfBk@tC',
+    'LRTJ-PKA>LRTJ-KYM': 'dkxd@idhkSzAn[VpD^nClAnFhB|EvGnL',
     'LRTJ-PKA>LRTJ-RWM': 'dkxd@idhkSMuD@yDpBmYvB}c@',
     'LRTJ-PUM>LRTJ-BVS': '|nud@{rlkS}BsAgAgA_DyGyAaBgIaFsZkP',
     'LRTJ-PUM>LRTJ-EQS': '|nud@{rlkSrE~B|IjC|JdBbIl@',

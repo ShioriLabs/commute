@@ -73,15 +73,13 @@ describe('unbuilt stops', () => {
     expect(s.path.filter(p => p.unbuilt)).toEqual([])
   })
 
-  it('runs LRT Jakarta through S09-S10 without severing Pramuka from Manggarai', () => {
-    /** Matraman and Proklamasi aren't open yet. */
+  it('calls at every LRT Jakarta station', () => {
     const s = TOPOLOGY.find(l => l.operator === 'LRTJ' && l.lineCode === 'S')!
-    expect(s.path.filter(p => p.passThrough).map(p => p.pos)).toEqual(['S09', 'S10'])
+    expect(s.path.filter(p => p.passThrough)).toEqual([])
     const hops = chainHops(s.path)
     expect(hops.find(h => h.from.station === 'RWM')!.to.station).toBe('PKA')
-    const bridge = hops.find(h => h.from.station === 'PKA')!
-    expect(bridge.to.station).toBe('MGI')
-    expect(bridge.bothWays).toBe(true)
+    expect(hops.find(h => h.from.station === 'PKA')!.to.station).toBe('KYM')
+    expect(hops.find(h => h.from.station === 'MAT')!.to.station).toBe('MGI')
   })
 
   it('never places an unbuilt stop between two open ones', () => {
