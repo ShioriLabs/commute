@@ -1,0 +1,1333 @@
+{
+  "version": 0,
+  "name": "Redwood Metro",
+  "nodes": {
+    "n1": {
+      "id": "n1",
+      "x": 900,
+      "y": 0,
+      "station": {
+        "name": "Technology\nWest",
+        "label": "nw",
+        "pinned": true
+      }
+    },
+    "n2": {
+      "id": "n2",
+      "x": 900,
+      "y": 1100,
+      "station": {
+        "name": "Kings",
+        "label": "sw",
+        "pinned": true
+      }
+    },
+    "n3": {
+      "id": "n3",
+      "x": 1600,
+      "y": 1100,
+      "station": {
+        "name": "Place\nDu Bois",
+        "label": "sw",
+        "pinned": true
+      }
+    },
+    "n4": {
+      "id": "n4",
+      "x": 1800,
+      "y": 250,
+      "station": {
+        "name": "Estrella-del-mar",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "n5": {
+      "id": "n5",
+      "x": 2100,
+      "y": 250,
+      "station": {
+        "name": "Villa Estrella",
+        "label": "n",
+        "pinned": true
+      }
+    },
+    "n6": {
+      "id": "n6",
+      "x": 900,
+      "y": -450,
+      "station": {
+        "name": "Airport",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "n7": {
+      "id": "n7",
+      "x": 900,
+      "y": 500,
+      "station": {
+        "name": "Clearwater",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "n8": {
+      "id": "n8",
+      "x": 900,
+      "y": 600,
+      "station": {
+        "name": "2nd High School",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "n9": {
+      "id": "n9",
+      "x": 900,
+      "y": 700,
+      "station": {
+        "name": "Redwood\nMain Station",
+        "label": "ne",
+        "pinned": true
+      }
+    },
+    "n10": {
+      "id": "n10",
+      "x": 900,
+      "y": 850,
+      "station": {
+        "name": "Stadium",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "n11": {
+      "id": "n11",
+      "x": 900,
+      "y": 1250,
+      "station": {
+        "name": "Museum\nof Modern Arts",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "n12": {
+      "id": "n12",
+      "x": 900,
+      "y": 1350,
+      "station": {
+        "name": "Alexander Sq.",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "n13": {
+      "id": "n13",
+      "x": 900,
+      "y": 1550,
+      "station": {
+        "name": "Reisa Rapids",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "n14": {
+      "id": "n14",
+      "x": 900,
+      "y": 1850,
+      "station": {
+        "name": "Halliburton Terminal",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "n15": {
+      "id": "n15",
+      "x": 900,
+      "y": 2000,
+      "station": {
+        "name": "Halliburton",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "n16": {
+      "id": "n16",
+      "x": 900,
+      "y": 2050
+    },
+    "n17": {
+      "id": "n17",
+      "x": 850,
+      "y": 2100
+    },
+    "n18": {
+      "id": "n18",
+      "x": 700,
+      "y": 2100,
+      "station": {
+        "name": "Police\nAcademy",
+        "label": "s",
+        "pinned": true
+      }
+    },
+    "n19": {
+      "id": "n19",
+      "x": 500,
+      "y": 2100,
+      "station": {
+        "name": "Glade\nPlaza",
+        "label": "s",
+        "pinned": true
+      }
+    },
+    "n20": {
+      "id": "n20",
+      "x": 300,
+      "y": 2100,
+      "station": {
+        "name": "Coleman",
+        "label": "s",
+        "pinned": true
+      }
+    },
+    "n22": {
+      "id": "n22",
+      "x": 0,
+      "y": 2150
+    },
+    "n23": {
+      "id": "n23",
+      "x": 0,
+      "y": 2250,
+      "station": {
+        "name": "Coleman Commons",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "n24": {
+      "id": "n24",
+      "x": 0,
+      "y": 2350,
+      "station": {
+        "name": "Coleman Library",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "n25": {
+      "id": "n25",
+      "x": 0,
+      "y": 2450,
+      "station": {
+        "name": "Willowfield",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "n26": {
+      "id": "n26",
+      "x": 0,
+      "y": 2550,
+      "station": {
+        "name": "Glendale",
+        "label": "w",
+        "pinned": true
+      }
+    },
+    "n27": {
+      "id": "n27",
+      "x": 1600,
+      "y": 350
+    },
+    "n28": {
+      "id": "n28",
+      "x": 1600,
+      "y": 550,
+      "station": {
+        "name": "Mt. Kazus",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "n29": {
+      "id": "n29",
+      "x": 1600,
+      "y": 700,
+      "station": {
+        "name": "Mt. Kazus\nMemorial Park",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "n30": {
+      "id": "n30",
+      "x": 1600,
+      "y": 850,
+      "station": {
+        "name": "Devin Park",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "n31": {
+      "id": "n31",
+      "x": 1600,
+      "y": 1350,
+      "station": {
+        "name": "University Hospital",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "n32": {
+      "id": "n32",
+      "x": 1600,
+      "y": 1550
+    },
+    "n33": {
+      "id": "n33",
+      "x": 1450,
+      "y": 1700
+    },
+    "n34": {
+      "id": "n34",
+      "x": 1025,
+      "y": 1700,
+      "station": {
+        "name": "University",
+        "label": "n",
+        "pinned": true
+      }
+    },
+    "n35": {
+      "id": "n35",
+      "x": 500,
+      "y": 1700,
+      "station": {
+        "name": "Canal\nPoint",
+        "label": "n",
+        "pinned": true
+      }
+    },
+    "n36": {
+      "id": "n36",
+      "x": 300,
+      "y": 1700,
+      "station": {
+        "name": "Esmeralda",
+        "label": "n",
+        "pinned": true
+      }
+    },
+    "n37": {
+      "id": "n37",
+      "x": 0,
+      "y": 1700,
+      "station": {
+        "name": "Esmeralda\nPark",
+        "label": "n",
+        "pinned": true
+      }
+    },
+    "n38": {
+      "id": "n38",
+      "x": 500,
+      "y": 550,
+      "station": {
+        "name": "City Hall",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "n39": {
+      "id": "n39",
+      "x": 500,
+      "y": 850,
+      "station": {
+        "name": "Fairlight Expo",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "n40": {
+      "id": "n40",
+      "x": 500,
+      "y": 1000
+    },
+    "n41": {
+      "id": "n41",
+      "x": 600,
+      "y": 1100
+    },
+    "n42": {
+      "id": "n42",
+      "x": 1100,
+      "y": 1100,
+      "station": {
+        "name": "Kings\nSouth",
+        "label": "n",
+        "pinned": true
+      }
+    },
+    "n43": {
+      "id": "n43",
+      "x": 1300,
+      "y": 1100,
+      "station": {
+        "name": "Fairlight\nJunction",
+        "label": "ne",
+        "pinned": true
+      }
+    },
+    "n44": {
+      "id": "n44",
+      "x": 1900,
+      "y": 1100,
+      "station": {
+        "name": "Ward St.",
+        "label": "sw",
+        "pinned": true
+      }
+    },
+    "n45": {
+      "id": "n45",
+      "x": 2000,
+      "y": 1100
+    },
+    "n46": {
+      "id": "n46",
+      "x": 2100,
+      "y": 1000
+    },
+    "n47": {
+      "id": "n47",
+      "x": 2100,
+      "y": 850,
+      "station": {
+        "name": "Devin Flats\n4th ES",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "n48": {
+      "id": "n48",
+      "x": 0,
+      "y": 850,
+      "station": {
+        "name": "Industrial Park",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "n49": {
+      "id": "n49",
+      "x": 0,
+      "y": 700,
+      "station": {
+        "name": "Wood Processing",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "n50": {
+      "id": "n50",
+      "x": 0,
+      "y": 550,
+      "station": {
+        "name": "Garland Bridge",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "n51": {
+      "id": "n51",
+      "x": 0,
+      "y": 350
+    },
+    "n52": {
+      "id": "n52",
+      "x": 100,
+      "y": 250
+    },
+    "n53": {
+      "id": "n53",
+      "x": 200,
+      "y": 250,
+      "station": {
+        "name": "Benjamin\nHills",
+        "label": "n",
+        "pinned": true
+      }
+    },
+    "n54": {
+      "id": "n54",
+      "x": 500,
+      "y": 50,
+      "station": {
+        "name": "Pendleton\nBeach",
+        "label": "se",
+        "pinned": true
+      }
+    },
+    "n55": {
+      "id": "n55",
+      "x": 1400,
+      "y": 0,
+      "station": {
+        "name": "Technology\nNorth",
+        "label": "ne",
+        "pinned": true
+      }
+    },
+    "nmy5v34m72": {
+      "id": "nmy5v34m72",
+      "x": 1700,
+      "y": 250
+    },
+    "nmy5v5d04j": {
+      "id": "nmy5v5d04j",
+      "x": 1400,
+      "y": 200,
+      "station": {
+        "name": "Technology\nEast",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmy5v6gvok": {
+      "id": "nmy5v6gvok",
+      "x": 1300,
+      "y": -150,
+      "station": {
+        "name": "Technology Theater",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmy5v7u4zq": {
+      "id": "nmy5v7u4zq",
+      "x": 1100,
+      "y": -150,
+      "station": {
+        "name": "Technology College",
+        "label": "slant-n",
+        "pinned": true
+      }
+    },
+    "nmy5v8vv4t": {
+      "id": "nmy5v8vv4t",
+      "x": 1000,
+      "y": -150
+    },
+    "nmy5vadq7x": {
+      "id": "nmy5vadq7x",
+      "x": 900,
+      "y": 150,
+      "station": {
+        "name": "Technology\nWest Entrance",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmy5vbfetz": {
+      "id": "nmy5vbfetz",
+      "x": 900,
+      "y": 250,
+      "station": {
+        "name": "Clearwater\nRoundabout",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmy5vckvp17": {
+      "id": "nmy5vckvp17",
+      "x": 1100,
+      "y": 350,
+      "station": {
+        "name": "Arch",
+        "label": "se",
+        "pinned": true
+      }
+    },
+    "nmy5vcr4i18": {
+      "id": "nmy5vcr4i18",
+      "x": 1300,
+      "y": 350,
+      "station": {
+        "name": "Technology\nSouth",
+        "label": "se",
+        "pinned": true
+      }
+    },
+    "nmy5vd71k1i": {
+      "id": "nmy5vd71k1i",
+      "x": 1400,
+      "y": 250
+    },
+    "nmy5vduht1w": {
+      "id": "nmy5vduht1w",
+      "x": 1500,
+      "y": 0
+    },
+    "nmy5ve7bg1z": {
+      "id": "nmy5ve7bg1z",
+      "x": 1400,
+      "y": -150
+    },
+    "nmy5vgs4p3a": {
+      "id": "nmy5vgs4p3a",
+      "x": 300,
+      "y": 250
+    },
+    "nmy5vh8h23g": {
+      "id": "nmy5vh8h23g",
+      "x": 900,
+      "y": 350
+    },
+    "nmy5vita03m": {
+      "id": "nmy5vita03m",
+      "x": 550,
+      "y": 0
+    },
+    "nmy5vkg7n46": {
+      "id": "nmy5vkg7n46",
+      "x": 900,
+      "y": -50
+    },
+    "nmy5vwi136t": {
+      "id": "nmy5vwi136t",
+      "x": 1200,
+      "y": 700
+    },
+    "nmy5vwi136u": {
+      "id": "nmy5vwi136u",
+      "x": 1300,
+      "y": 800
+    },
+    "nmy5vwi136v": {
+      "id": "nmy5vwi136v",
+      "x": 1300,
+      "y": 1300
+    },
+    "nmy5vwi1370": {
+      "id": "nmy5vwi1370",
+      "x": 1150,
+      "y": 1550,
+      "station": {
+        "name": "Reisa Rapids",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmy5vy33f75": {
+      "id": "nmy5vy33f75",
+      "x": 1150,
+      "y": 1450
+    },
+    "nmy5vzrmh7d": {
+      "id": "nmy5vzrmh7d",
+      "x": 1150,
+      "y": 1850,
+      "station": {
+        "name": "Mt. Reisa Riverside",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmy5vzrmh7e": {
+      "id": "nmy5vzrmh7e",
+      "x": 1150,
+      "y": 2000,
+      "station": {
+        "name": "Mt. Reisa",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmy5vzrmh7f": {
+      "id": "nmy5vzrmh7f",
+      "x": 1050,
+      "y": 2550
+    },
+    "nmy5vzrmh7g": {
+      "id": "nmy5vzrmh7g",
+      "x": 900,
+      "y": 2550,
+      "station": {
+        "name": "Brandt Pass",
+        "label": "s",
+        "pinned": true
+      }
+    },
+    "nmy5vzrmh7h": {
+      "id": "nmy5vzrmh7h",
+      "x": 500,
+      "y": 2550,
+      "station": {
+        "name": "Crossing Field",
+        "label": "s",
+        "pinned": true
+      }
+    },
+    "nmy5w1nvn7s": {
+      "id": "nmy5w1nvn7s",
+      "x": 1150,
+      "y": 2450
+    },
+    "nmy5w2cd97y": {
+      "id": "nmy5w2cd97y",
+      "x": 50,
+      "y": 2100
+    },
+    "nmy5w5iph86": {
+      "id": "nmy5w5iph86",
+      "x": 1640,
+      "y": 1000,
+      "station": {
+        "name": "Devin Flats",
+        "label": "ne",
+        "pinned": true
+      }
+    },
+    "nmy5w5tug87": {
+      "id": "nmy5w5tug87",
+      "x": 2100,
+      "y": 1350,
+      "station": {
+        "name": "Old Town",
+        "label": "e",
+        "pinned": true
+      }
+    },
+    "nmy5w6lh38a": {
+      "id": "nmy5w6lh38a",
+      "x": 1950,
+      "y": 1000
+    },
+    "nmy5w6lh38b": {
+      "id": "nmy5w6lh38b",
+      "x": 2100,
+      "y": 1150
+    },
+    "nmy5w7b5c8x": {
+      "id": "nmy5w7b5c8x",
+      "x": 1500,
+      "y": 1000
+    },
+    "nmy5w7rbs8y": {
+      "id": "nmy5w7rbs8y",
+      "x": 1800,
+      "y": 2300,
+      "station": {
+        "name": "Green Point",
+        "label": "se",
+        "pinned": true
+      }
+    },
+    "nmy5w83zi8z": {
+      "id": "nmy5w83zi8z",
+      "x": 1350,
+      "y": 2550,
+      "station": {
+        "name": "Reisa Bay",
+        "label": "se",
+        "pinned": true
+      }
+    },
+    "nmy5w94vka0": {
+      "id": "nmy5w94vka0",
+      "x": 2100,
+      "y": 2000
+    },
+    "nmy5w9lyvb5": {
+      "id": "nmy5w9lyvb5",
+      "x": 1550,
+      "y": 2550
+    },
+    "nbend": {
+      "id": "nbend",
+      "x": 1750,
+      "y": 250
+    }
+  },
+  "lines": [
+    {
+      "id": "lP",
+      "code": "P",
+      "name": "Peninsular Line",
+      "color": "#CC0088",
+      "type": "rail",
+      "path": [
+        "n6",
+        "nmy5vkg7n46",
+        "n1",
+        "nmy5vadq7x",
+        "nmy5vbfetz",
+        "nmy5vh8h23g",
+        "n7",
+        "n8",
+        "n9",
+        "n10",
+        "n2",
+        "n11",
+        "n12",
+        "n13",
+        "n14",
+        "n15",
+        "n16",
+        "n17",
+        "n18",
+        "n19",
+        "n20",
+        "nmy5w2cd97y",
+        "n22",
+        "n23",
+        "n24",
+        "n25",
+        "n26"
+      ],
+      "numbers": {},
+      "skips": [
+        "nmy5vadq7x",
+        "nmy5vbfetz"
+      ],
+      "badges": "both",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "besideAt": {}
+    },
+    {
+      "id": "lU",
+      "code": "U",
+      "name": "University Line",
+      "color": "#FF7F00",
+      "type": "rail",
+      "path": [
+        "n5",
+        "n4",
+        "nbend",
+        "nmy5v34m72",
+        "n27",
+        "n28",
+        "n29",
+        "n30",
+        "n3",
+        "n31",
+        "n32",
+        "n33",
+        "n34",
+        "n35",
+        "n36",
+        "n37"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "both",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "besideAt": {}
+    },
+    {
+      "id": "lD",
+      "code": "D",
+      "name": "Downtown Line",
+      "color": "#0099FF",
+      "type": "rail",
+      "path": [
+        "n38",
+        "n39",
+        "n40",
+        "n41",
+        "n2",
+        "n42",
+        "n43",
+        "n3",
+        "n44",
+        "n45",
+        "n46",
+        "n47"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "both",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "besideAt": {}
+    },
+    {
+      "id": "lN",
+      "code": "N",
+      "name": "Northern Line",
+      "color": "#FF0000",
+      "type": "rail",
+      "path": [
+        "n48",
+        "n49",
+        "n50",
+        "n51",
+        "n52",
+        "n53",
+        "nmy5vgs4p3a",
+        "n54",
+        "nmy5vita03m",
+        "n1",
+        "n55",
+        "nmy5vduht1w",
+        "nbend",
+        "n4",
+        "n5"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "both",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "besideAt": {}
+    },
+    {
+      "id": "lmy5v6rlpl",
+      "code": "T",
+      "name": "Technology Loop",
+      "color": "#50C5F0",
+      "type": "rail",
+      "path": [
+        "n1",
+        "nmy5vkg7n46",
+        "nmy5v8vv4t",
+        "nmy5v7u4zq",
+        "nmy5v6gvok",
+        "nmy5ve7bg1z",
+        "n55",
+        "nmy5v5d04j",
+        "nmy5vd71k1i",
+        "nmy5vcr4i18",
+        "nmy5vckvp17",
+        "nmy5vh8h23g",
+        "nmy5vbfetz",
+        "nmy5vadq7x",
+        "n1"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "both",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "besideAt": {}
+    },
+    {
+      "id": "lmy5vvvi46r",
+      "code": "R",
+      "name": "Reisa Line",
+      "color": "#B5532B",
+      "type": "local",
+      "path": [
+        "n9",
+        "nmy5vwi136t",
+        "nmy5vwi136u",
+        "n43",
+        "nmy5vwi136v",
+        "nmy5vy33f75",
+        "nmy5vwi1370",
+        "nmy5vzrmh7d",
+        "nmy5vzrmh7e",
+        "nmy5w1nvn7s",
+        "nmy5vzrmh7f",
+        "nmy5vzrmh7g",
+        "nmy5vzrmh7h",
+        "n26"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "both",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "besideAt": {}
+    },
+    {
+      "id": "lmy5w69dh88",
+      "code": "C",
+      "name": "Coast Line",
+      "color": "#3DB851",
+      "type": "local",
+      "path": [
+        "n9",
+        "nmy5vwi136t",
+        "nmy5vwi136u",
+        "nmy5w7b5c8x",
+        "nmy5w5iph86",
+        "nmy5w6lh38a",
+        "nmy5w6lh38b",
+        "nmy5w5tug87",
+        "nmy5w94vka0",
+        "nmy5w7rbs8y",
+        "nmy5w9lyvb5",
+        "nmy5w83zi8z",
+        "nmy5vzrmh7f",
+        "nmy5vzrmh7g",
+        "nmy5vzrmh7h",
+        "n26"
+      ],
+      "numbers": {},
+      "skips": [],
+      "badges": "both",
+      "badgesAt": {},
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "besideAt": {}
+    }
+  ],
+  "links": [
+    {
+      "id": "kmy5w73rf8c",
+      "a": "nmy5w5iph86",
+      "b": "n3"
+    }
+  ],
+  "trackOrders": {},
+  "areas": [
+    {
+      "id": "asea",
+      "kind": "water",
+      "points": [
+        {
+          "x": -800,
+          "y": 2800
+        },
+        {
+          "x": -700,
+          "y": 2800
+        },
+        {
+          "x": -580,
+          "y": 2680
+        },
+        {
+          "x": -580,
+          "y": 2470
+        },
+        {
+          "x": -440,
+          "y": 2330
+        },
+        {
+          "x": -220,
+          "y": 2330
+        },
+        {
+          "x": -140,
+          "y": 2250
+        },
+        {
+          "x": -140,
+          "y": 2030
+        },
+        {
+          "x": -220,
+          "y": 1950
+        },
+        {
+          "x": -220,
+          "y": 1480
+        },
+        {
+          "x": -160,
+          "y": 1420
+        },
+        {
+          "x": 500,
+          "y": 1420
+        },
+        {
+          "x": 560,
+          "y": 1360
+        },
+        {
+          "x": 560,
+          "y": 1230
+        },
+        {
+          "x": 330,
+          "y": 1000
+        },
+        {
+          "x": -100,
+          "y": 1000
+        },
+        {
+          "x": -180,
+          "y": 920
+        },
+        {
+          "x": -180,
+          "y": 200
+        },
+        {
+          "x": -40,
+          "y": 60
+        },
+        {
+          "x": 300,
+          "y": 60
+        },
+        {
+          "x": 500,
+          "y": -140
+        },
+        {
+          "x": 700,
+          "y": -140
+        },
+        {
+          "x": 760,
+          "y": -200
+        },
+        {
+          "x": 760,
+          "y": -480
+        },
+        {
+          "x": 840,
+          "y": -560
+        },
+        {
+          "x": 1580,
+          "y": -560
+        },
+        {
+          "x": 1660,
+          "y": -480
+        },
+        {
+          "x": 1660,
+          "y": -200
+        },
+        {
+          "x": 1760,
+          "y": -100
+        },
+        {
+          "x": 2260,
+          "y": -100
+        },
+        {
+          "x": 2420,
+          "y": 60
+        },
+        {
+          "x": 2420,
+          "y": 640
+        },
+        {
+          "x": 2520,
+          "y": 740
+        },
+        {
+          "x": 2520,
+          "y": 980
+        },
+        {
+          "x": 2400,
+          "y": 1100
+        },
+        {
+          "x": 2400,
+          "y": 2160
+        },
+        {
+          "x": 2140,
+          "y": 2420
+        },
+        {
+          "x": 2140,
+          "y": 2640
+        },
+        {
+          "x": 1980,
+          "y": 2800
+        },
+        {
+          "x": 2750,
+          "y": 2800
+        },
+        {
+          "x": 2750,
+          "y": -750
+        },
+        {
+          "x": -800,
+          "y": -750
+        }
+      ],
+      "width": 40
+    },
+    {
+      "id": "ariver0",
+      "kind": "river",
+      "points": [
+        {
+          "x": -260,
+          "y": 1775
+        },
+        {
+          "x": 2460,
+          "y": 1775
+        }
+      ],
+      "width": 40
+    },
+    {
+      "id": "ariver1",
+      "kind": "river",
+      "points": [
+        {
+          "x": 440,
+          "y": 1360
+        },
+        {
+          "x": 440,
+          "y": 1775
+        }
+      ],
+      "width": 40
+    },
+    {
+      "id": "ariver2",
+      "kind": "river",
+      "points": [
+        {
+          "x": 440,
+          "y": 1150
+        },
+        {
+          "x": 440,
+          "y": 690
+        },
+        {
+          "x": 330,
+          "y": 580
+        },
+        {
+          "x": 330,
+          "y": 230
+        },
+        {
+          "x": 400,
+          "y": 160
+        },
+        {
+          "x": 400,
+          "y": -80
+        }
+      ],
+      "width": 34
+    },
+    {
+      "id": "amy5vvexn6q",
+      "kind": "connection",
+      "points": [
+        {
+          "x": 900,
+          "y": 1500
+        },
+        {
+          "x": 1150,
+          "y": 1500
+        },
+        {
+          "x": 1150,
+          "y": 1700
+        },
+        {
+          "x": 900,
+          "y": 1700
+        }
+      ],
+      "width": 40
+    }
+  ],
+  "texts": [],
+  "icons": [
+    {
+      "id": "i0",
+      "x": 825,
+      "y": -450,
+      "icon": "airport"
+    },
+    {
+      "id": "i1",
+      "x": 825,
+      "y": 700,
+      "icon": "train"
+    },
+    {
+      "id": "i2",
+      "x": 825,
+      "y": 850,
+      "icon": "stadium"
+    },
+    {
+      "id": "i3",
+      "x": 825,
+      "y": 1250,
+      "icon": "museum"
+    },
+    {
+      "id": "imy5w2y6981",
+      "x": 2100,
+      "y": 325,
+      "icon": "bus"
+    },
+    {
+      "id": "imy5w39ze82",
+      "x": 975,
+      "y": 1850,
+      "icon": "bus"
+    },
+    {
+      "id": "imy5w3egs83",
+      "x": 1075,
+      "y": 1850,
+      "icon": "bus"
+    },
+    {
+      "id": "imy5w3iwa84",
+      "x": 1525,
+      "y": 1350,
+      "icon": "hospital"
+    },
+    {
+      "id": "imy5w3oo685",
+      "x": 1025,
+      "y": 1575,
+      "icon": "university"
+    }
+  ],
+  "sheet": {
+    "shown": false,
+    "title": "",
+    "subtitle": ""
+  }
+}

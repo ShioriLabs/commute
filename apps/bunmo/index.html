@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>bunmo!</title>
+    <meta name="description" content="Make transit maps anywhere" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://bunmo.shiorilabs.id/" />
+    <meta property="og:title" content="bunmo!" />
+    <meta property="og:description" content="Make transit maps anywhere" />
+    <meta property="og:image" content="https://bunmo.shiorilabs.id/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A pixel train, a pixel bus and the word bun, each followed by mo!, next to a frowning conductor" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/src/assets/icon/16.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/src/assets/icon/32.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/src/assets/icon/48.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/src/assets/icon/192.png" />
+    <link rel="apple-touch-icon" href="/src/assets/icon/apple-touch.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap" />
+    <style>
+      /* Same timings as the boot splash in apps/web. The first letter waits 250ms, so a fast load never shows a half-drawn word. */
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 45;
+        display: grid;
+        place-items: center;
+        background: #f8feee;
+        pointer-events: none;
+      }
+      #splash.leave { opacity: 0; transition: opacity 200ms ease-out; }
+      #splash svg { width: 14rem; max-width: 60vw; height: auto; animation: breathe 1.8s ease-in-out 725ms infinite; }
+      #splash svg g { opacity: 0; transform-box: fill-box; animation: letter 300ms ease-out forwards; }
+      @keyframes letter {
+        from { opacity: 0; transform: translateY(8px); }
+        60% { opacity: 1; transform: translateY(-2px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      @keyframes breathe { 50% { opacity: 0.55; } }
+      @media (prefers-reduced-motion: reduce) {
+        #splash.leave { transition-duration: 1ms; }
+        #splash svg { animation: breathe-less 2.4s ease-in-out 725ms infinite; }
+        #splash svg g { animation-name: letter-fade; }
+      }
+      @keyframes letter-fade { to { opacity: 1; } }
+      @keyframes breathe-less { 50% { opacity: 0.75; } }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <div id="splash" role="status" aria-label="Loading bunmo!"><!--wordmark--></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

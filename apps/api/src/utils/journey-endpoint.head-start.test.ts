@@ -116,8 +116,15 @@ describe('handleJourneyRequest KV head start', () => {
   })
 
   it('replays a slow cached CLOSED as CLOSED', async () => {
-    kvGet.mockImplementation(() => after(SLOW_MS, { outcome: 'CLOSED', nextServiceAt: '2026-07-20T05:00:00+07:00' }))
+    kvGet.mockImplementation(() => after(SLOW_MS, { outcome: 'CLOSED', nextServiceAt: '2026-07-20T09:00:00+07:00' }))
     build.mockImplementation(() => after(SLOWER_MS, { from: 'build' }))
     expect(await run()).toMatchObject({ status: 404, code: 'CLOSED' })
+  })
+
+  // One slot can hold times on both sides of the reopening.
+  it('builds over a cached CLOSED once its reopening has come', async () => {
+    kvGet.mockResolvedValue({ outcome: 'CLOSED', nextServiceAt: '2026-07-20T08:00:00+07:00' })
+    expect(await run()).toMatchObject({ status: 200, from: 'build' })
+    expect(kvSet).toHaveBeenCalledTimes(1)
   })
 })

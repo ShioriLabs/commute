@@ -59,7 +59,7 @@ async function openHome(page: Page) {
   await page.waitForTimeout(200)
 }
 
-async function checkFeed(page: Page, check: Check, when: string, mounted = true) {
+async function checkFeed(page: Page, check: Check, when: string, mounted = true, scroll = FEED_SCROLL) {
   // The shrink back into the card.
   await page.locator('[role=dialog]').waitFor({ state: 'detached', timeout: 3000 }).catch(() => {})
   check(`${when}: at /`, path(page) === '/', path(page))
@@ -67,7 +67,7 @@ async function checkFeed(page: Page, check: Check, when: string, mounted = true)
   if (!mounted) return
   check(`${when}: home stayed mounted`, await page.locator('main[data-nav-probe]').count() === 1)
   const y = await page.evaluate(() => window.scrollY)
-  check(`${when}: feed scroll`, Math.abs(y - FEED_SCROLL) <= 1, y)
+  check(`${when}: feed scroll`, Math.abs(y - scroll) <= 1, y)
 }
 
 /** How many sizes the sheet takes while closing. One or two means it just vanished. */
@@ -183,6 +183,307 @@ async function desktopPane(page: Page, check: Check) {
   check('pane: back from Temukan', path(page) === '/', path(page))
 }
 
+/** Several options, so its detail has a way back to the list. */
+const ROUTE = { type: 'ROUTE', from: 'KCI-MRI', to: 'TJ-H00014P' }
+const answerShown = (page: Page) => page.getByRole('button', { name: 'Tutup rute' })
+
+async function openHomeWithRoute(page: Page) {
+  await page.addInitScript(saved => localStorage.setItem('saved-stations', saved), JSON.stringify([ROUTE, ...SAVED]))
+  await openHome(page)
+}
+
+/** Dari Sini and Ke Sini, on a station's page. Back returns to it. */
+async function stationEnds(page: Page, check: Check) {
+  for (const [label, filled, asked] of [['Dari Sini', 'Dari', 'Ke'], ['Ke Sini', 'Ke', 'Dari']]) {
+    await page.goto(`${BASE}/stations/KCI/CKI`)
+    await page.getByRole('button', { name: 'OTW', exact: true }).first().click()
+    await page.getByRole('link', { name: label }).click()
+    await until(page, '/search')
+    check(`${label}: opens Temukan`, path(page) === '/search', page.url())
+    // Once the station list is in.
+    await answerShown(page).waitFor().catch(() => {})
+    check(`${label}: fills ${filled}`, await page.getByRole('button', { name: new RegExp(`^${filled}[^]*Cikini`) }).count() === 1)
+    check(`${label}: asks for ${asked}`, await page.evaluate(() => document.activeElement?.closest('label')?.querySelector('span')?.textContent?.trim()) === asked)
+    await page.keyboard.type('sudirman')
+    await page.locator('section li button', { hasText: 'Sudirman' }).first().click()
+    const answer = page.getByRole('button', { name: 'Simpan ke beranda' })
+    await answer.waitFor().catch(() => {})
+    check(`${label}: shows the route`, await answer.isVisible())
+    await page.goBack()
+    await until(page, '/stations/KCI/CKI')
+    check(`${label}: back on the station`, path(page) === '/stations/KCI/CKI', path(page))
+  }
+}
+
+/** A saved route opens over home, on the train that was tapped. */
+async function savedRoute(page: Page, check: Check) {
+  await openHomeWithRoute(page)
+  const list = page.getByRole('list', { name: /^Keberangkatan berikutnya dari Manggarai/ })
+  await list.waitFor()
+  // Read at the tap. Desktop's feed can be too short for FEED_SCROLL, and shrinks while loading.
+  const scroll = await page.evaluate(() => window.scrollY)
+  check('saved route: starts scrolled', scroll > 0, scroll)
+  const boards = /\d{2}[.:]\d{2}/.exec(await list.getByRole('button').first().innerText())?.[0] ?? 'no time'
+  await list.getByRole('button').first().evaluate((el: HTMLElement) => el.click())
+  await until(page, '/search')
+  check('saved route: opens Temukan', path(page) === '/search', page.url())
+  const detail = page.locator('article', { hasText: 'Rincian perjalanan' }).last()
+  await detail.waitFor().catch(() => {})
+  check('saved route: on the tapped train', await detail.isVisible() && (await detail.innerText()).includes(boards), boards)
+  check('saved route: home stays mounted', await page.locator('main[data-nav-probe]').count() === 1)
+  await page.goBack()
+  await until(page, '/')
+  await checkFeed(page, check, 'saved route: back', true, scroll)
+
+  await page.locator('main h1 a', { hasText: 'Manggarai' }).first().evaluate((el: HTMLElement) => el.click())
+  await until(page, '/search')
+  const options = page.getByText(/pilihan rute/)
+  await options.waitFor().catch(() => {})
+  check('saved route: its title opens the options', path(page) === '/search' && await options.isVisible(), page.url())
+  await page.goBack()
+  await until(page, '/')
+  await checkFeed(page, check, 'saved route title: back', true, scroll)
+
+  const [tab] = await Promise.all([
+    page.context().waitForEvent('page'),
+    page.locator('main h1 a', { hasText: 'Manggarai' }).first().click({ modifiers: ['ControlOrMeta'] })
+  ])
+  check('saved route: a new tab gets the shareable page', new URL(tab.url()).pathname === '/fare' || await tab.waitForURL(/\/fare\?/, { timeout: 5000 }).then(() => true, () => false), tab.url())
+}
+
+const consoleInput = (page: Page) => page.getByRole('combobox', { name: 'Cari stasiun, halte, lin, atau rute' })
+
+async function openConsole(page: Page) {
+  await page.keyboard.press('Control+k')
+  await consoleInput(page).waitFor()
+}
+
+/** Ctrl+K: over any page, back where it was, and the map opens places in place. */
+async function desktopConsole(page: Page, check: Check) {
+  await openHome(page)
+  const scrollY = () => page.evaluate(() => window.scrollY)
+  const before = await scrollY()
+  const closed = async () => {
+    await settle(page)
+    return await consoleInput(page).count() === 0
+  }
+  await openConsole(page)
+  await page.keyboard.press('Control+k')
+  check('console: Ctrl+K closes it', await closed())
+  await openConsole(page)
+  await page.keyboard.type('blok')
+  await page.keyboard.press('Control+k')
+  await page.keyboard.press('Control+k')
+  await page.waitForTimeout(100)
+  check('console: reopened while closing, it starts empty', await consoleInput(page).inputValue() === '' && await consoleInput(page).evaluate(el => el === document.activeElement))
+  await page.mouse.click(640, 700)
+  check('console: a click outside closes it', await closed())
+  check('console: leaves the feed alone', path(page) === '/' && await scrollY() === before && await page.locator('main[data-nav-probe]').count() === 1)
+
+  await card(page, 'Mau ke mana?').click()
+  await until(page, '/search')
+  await openConsole(page)
+  await page.keyboard.press('Escape')
+  check('console: Escape leaves the pane open', await closed() && path(page) === '/search', path(page))
+
+  await openConsole(page)
+  // No pause, so Enter beats the deferred rows.
+  await page.keyboard.type('lin bogor')
+  await page.keyboard.press('Enter')
+  await until(page, '/lines/KCI/B')
+  check('console: opens a line', path(page) === '/lines/KCI/B', path(page))
+
+  const answer = page.getByRole('button', { name: 'Tutup rute' })
+  for (const [pair, where] of [['cikini gondangdia', 'from a page'], ['kcisud mrtblm', 'over an open route']]) {
+    await openConsole(page)
+    await page.keyboard.type(pair)
+    await page.keyboard.press('Enter')
+    await until(page, '/search')
+    check(`console: a route ${where} opens in Temukan`, path(page) === '/search' && await answer.isVisible(), path(page))
+  }
+  check('console: the second route replaces the first', await page.getByText('Blok M BCA').first().isVisible())
+  await page.goBack()
+  await until(page, '/lines/KCI/B')
+  check('console: back from a route', path(page) === '/lines/KCI/B', path(page))
+
+  await page.goto(`${BASE}/map`)
+  await page.waitForTimeout(4000)
+  for (const [name, cardName] of [['Blok M BCA', 'Detail stasiun'], ['Lin Bogor', 'Detail lin']]) {
+    await openConsole(page)
+    await page.keyboard.type(name)
+    await page.waitForTimeout(300)
+    await page.keyboard.press('Enter')
+    const opened = page.getByRole('dialog', { name: cardName })
+    await opened.waitFor({ timeout: 5000 }).catch(() => {})
+    check(`console on the map: opens ${name} there`, path(page) === '/map' && await opened.isVisible(), path(page))
+  }
+  await openConsole(page)
+  await page.keyboard.type('kcisud mrtblm')
+  await page.keyboard.press('Enter')
+  await settle(page)
+  check('console on the map: draws a route there', new URL(page.url()).pathname + new URL(page.url()).search === '/map?from=KCI-SUD&to=MRTJ-BLM', page.url())
+}
+
+/**
+ * Dialogs closed while sliding in. Headless UI misses the end when React commits a few frames late,
+ * so make it late. See hooks/dialog-key.ts.
+ */
+async function closedMidOpening(page: Page, check: Check) {
+  await page.addInitScript(`{
+    window.__late = 0
+    const post = MessagePort.prototype.postMessage
+    MessagePort.prototype.postMessage = function (...args) {
+      if (window.__late) setTimeout(() => post.apply(this, args), window.__late)
+      else post.apply(this, args)
+    }
+  }`)
+  // Not getByRole, which skips the page behind a stuck one.
+  const dialogs = page.locator('[role="dialog"]')
+  /** `open` runs in the page, for exact timing. */
+  const stuck = async (open: string) => {
+    const before = await dialogs.count()
+    let count = 0
+    for (const [wait, late] of [[25, 40], [50, 70], [100, 40], [125, 70], [175, 40], [200, 70]]) {
+      await page.evaluate(`(async () => {
+        const sleep = ms => new Promise(done => setTimeout(done, ms))
+        const press = (target, init) => target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }))
+        ;${open}
+        while (document.querySelectorAll('[role="dialog"]').length <= ${before}) await new Promise(requestAnimationFrame)
+        await sleep(${wait})
+        press(document.activeElement, { key: 'Escape', code: 'Escape' })
+        window.__late = ${late}
+        await sleep(500)
+        window.__late = 0
+      })()`)
+      await page.waitForTimeout(900)
+      if (await dialogs.count() > before) {
+        count++
+        await page.keyboard.press('Escape')
+        await settle(page)
+      }
+    }
+    return count
+  }
+  await page.goto(`${BASE}/fare`)
+  await page.waitForTimeout(2000)
+  for (const [name, button] of [
+    ['station picker', `[...document.querySelectorAll('button')].find(el => el.textContent.startsWith('Dari'))`],
+    ['route options', `document.querySelector('button[aria-haspopup="dialog"][aria-label^="Pengaturan tarif"]')`],
+    ['departure time', `document.querySelector('button[aria-haspopup="dialog"]:not([aria-label^="Pengaturan tarif"])')`]
+  ]) {
+    const count = await stuck(`${button}.click()`)
+    check(`${name}: closed while opening, it goes away`, count === 0, `${count} of 6 stuck`)
+  }
+  await page.setViewportSize(DESKTOP.viewport)
+  await page.goto(BASE)
+  await page.waitForTimeout(2500)
+  const count = await stuck(`press(document.body, { key: 'k', code: 'KeyK', ctrlKey: true })`)
+  check('console: closed while opening, it goes away', count === 0, `${count} of 6 stuck`)
+}
+
+/** One Escape closes one thing, the last opened. */
+async function escapeOrder(page: Page, check: Check) {
+  const options = page.locator('button[aria-haspopup="dialog"][aria-label^="Pengaturan tarif"]').first()
+  const dialogs = page.locator('[role="dialog"]')
+  const escape = async () => {
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(1000)
+  }
+
+  await openHome(page)
+  await card(page, 'Mau ke mana?').click()
+  await until(page, '/search')
+  await page.waitForTimeout(1000)
+  await openConsole(page)
+  await page.keyboard.type('cikini gondangdia')
+  await page.keyboard.press('Enter')
+  await options.click()
+  await settle(page)
+  await escape()
+  check('Esc: options over Temukan', path(page) === '/search' && await dialogs.count() === 0, path(page))
+  await escape()
+  check('Esc: then Temukan', path(page) === '/', path(page))
+
+  await page.goto(`${BASE}/map`)
+  await page.waitForTimeout(4000)
+  const otw = page.getByRole('dialog', { name: 'Cek tarif' })
+  await page.getByLabel('OTW: cek rute dan tarif').click()
+  await options.click()
+  await settle(page)
+  await escape()
+  check('Esc: options over OTW on the map', await otw.isVisible() && await dialogs.count() === 1, `${await dialogs.count()} dialogs`)
+  await escape()
+  check('Esc: then OTW', await dialogs.count() === 0)
+
+  await openConsole(page)
+  await page.keyboard.type('mrtblm')
+  await page.waitForTimeout(300)
+  await page.keyboard.press('Enter')
+  const station = page.getByRole('dialog', { name: 'Detail stasiun' })
+  await station.waitFor()
+  await settle(page)
+  const credits = page.getByLabel('Lihat atribusi peta')
+  await credits.click()
+  await settle(page)
+  await escape()
+  check('Esc: credits over a station', await station.isVisible() && await credits.getAttribute('aria-expanded') === 'false')
+  await escape()
+  check('Esc: then the station', await dialogs.count() === 0)
+}
+
+/** M: opens the map and closes it, back where it was. Never while typing or when off. */
+async function mapHotkey(page: Page, check: Check) {
+  await openHome(page)
+  await page.waitForTimeout(1500)
+  const press = async (to: string) => {
+    await page.keyboard.press('m')
+    await until(page, to)
+    await settle(page)
+    return path(page) === to
+  }
+  check('M: opens the map', await press('/map'), path(page))
+  await page.waitForTimeout(3000)
+  check('M: closes the map', await press('/'), path(page))
+
+  await openConsole(page)
+  await page.keyboard.type('m')
+  await settle(page)
+  check('M: types in the console', path(page) === '/' && await consoleInput(page).inputValue() === 'm', path(page))
+  await page.keyboard.press('Escape')
+  await settle(page)
+
+  await page.keyboard.down('m')
+  for (let i = 0; i < 20; i++) await page.keyboard.down('m')
+  await page.keyboard.up('m')
+  await until(page, '/map')
+  await page.waitForTimeout(3000)
+  check('M: held down, it opens once', path(page) === '/map', path(page))
+  check('M: closes it after that', await press('/'), path(page))
+
+  await openConsole(page)
+  await page.keyboard.type('lin bogor')
+  await page.keyboard.press('Enter')
+  await until(page, '/lines/KCI/B')
+  await settle(page)
+  check('M: opens the map from a pane', await press('/map'), path(page))
+  await page.waitForTimeout(3000)
+  check('M: goes back to the pane', await press('/lines/KCI/B'), path(page))
+
+  await page.goto(`${BASE}/map`)
+  await page.waitForTimeout(4000)
+  check('M: closes a map opened directly', await press('/'), path(page))
+
+  await page.goto(`${BASE}/settings/shortcuts`)
+  await page.getByRole('switch').uncheck()
+  await page.waitForTimeout(1500)
+  await page.keyboard.press('m')
+  await page.waitForTimeout(800)
+  check('M: does nothing when off', path(page) === '/settings/shortcuts', path(page))
+  await page.getByRole('switch').check()
+  // Focus stays on the switch, which is not a text field.
+  check('M: works again when on', await press('/map'), path(page))
+}
+
 /** With nothing behind it, the way out goes up. */
 const DIRECT = [
   { from: '/search', button: /^Tutup halaman/, to: '/' },
@@ -211,6 +512,14 @@ async function main() {
     scenario(browser, 'phone settings', PHONE, phoneSettings),
     scenario(browser, 'phone station', PHONE, phoneStation),
     scenario(browser, 'desktop pane', DESKTOP, desktopPane),
+    scenario(browser, 'phone station ends', PHONE, stationEnds),
+    scenario(browser, 'desktop station ends', DESKTOP, stationEnds),
+    scenario(browser, 'phone saved route', PHONE, savedRoute),
+    scenario(browser, 'desktop saved route', DESKTOP, savedRoute),
+    scenario(browser, 'desktop console', DESKTOP, desktopConsole),
+    scenario(browser, 'map hotkey', DESKTOP, mapHotkey),
+    scenario(browser, 'escape order', DESKTOP, escapeOrder),
+    scenario(browser, 'closed mid-opening', PHONE, closedMidOpening),
     scenario(browser, 'phone direct', PHONE, direct),
     scenario(browser, 'desktop direct', DESKTOP, direct)
   ])

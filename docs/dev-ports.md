@@ -1,6 +1,6 @@
 # Dev ports
 
-Every app has a fixed local port. The two Vite apps use `strictPort`, so if the port is taken the server fails to start instead of quietly moving to the next one. Before this, `apps/web` and `apps/data-platform` both defaulted to 5173, and whichever started second got 5174, so the ports swapped depending on start order.
+Every app has a fixed local port. The Vite apps use `strictPort`, so if the port is taken the server fails to start instead of quietly moving to the next one. Before this, `apps/web` and `apps/data-platform` both defaulted to 5173, and whichever started second got 5174, so the ports swapped depending on start order.
 
 | App | Command | HTTP | Debugger |
 | --- | --- | --- | --- |
@@ -8,8 +8,12 @@ Every app has a fixed local port. The two Vite apps use `strictPort`, so if the 
 | `apps/opengraph` | `pnpm dev` (wrangler) | 3001 | 9231 |
 | `apps/shirase` | `pnpm dev` (wrangler) | 3002 | 9232 |
 | `apps/data-platform` | `pnpm start` (wrangler preview of the build) | 3003 | 9233 |
+| `apps/bunmo` | `pnpm start` (wrangler preview of the build) | 3004 | 9235 |
 | `apps/web` | `pnpm dev` (Vite + Cloudflare plugin) | 5173 | 9234 |
 | `apps/data-platform` | `pnpm dev` (Vite) | 5174 | none |
+| `apps/bunmo` | `pnpm dev` (Vite) | 5175 | none |
+
+bunmo's port also serves `/viewer.html`, its renderer without the editor.
 
 Rules for these ports:
 

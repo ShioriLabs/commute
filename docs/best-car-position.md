@@ -93,7 +93,7 @@ from Jatinegara, heading for the Soekarno-Hatta airport line → probably `FRONT
 The exit is part of the key, so a hint only exists once a target exit is known:
 
 - **Journey continues on foot** (to a POI, or a walk transfer): the exit on the
-  final `ACCESS` leg, as above.
+  closing walk to a POI, as above.
 - **Journey ends at the station itself** (no POI picked): if the station has one
   exit (LRTJBDB Setiabudi has only `LRTJBDB-SET:A`), use it. With several exits,
   fall back to a curated per-station **default exit** (the one most riders use),
@@ -232,7 +232,7 @@ Public holidays count as weekends.
    on the RIDE leg.
 2. Resolution in the fare/trip response: for each ride leg, look up
    `${alightStation}:${line}:${prevHop}:${target}`, where the target is the next
-   leg's transfer, the exit on the journey's final `ACCESS` leg, or the station's
+   leg's transfer, the exit on the journey's closing walk to a POI, or the station's
    sole/default exit; if the value has windows, pick by estimated arrival time.
 3. Timeline rendering: label, train glyph, KRL women-only note.
 4. Field-check Manggarai's transfers, then the POI exits, then Setiabudi's

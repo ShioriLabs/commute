@@ -332,3 +332,19 @@ describe('buildSearchableIndex — line dictionary', () => {
     expect(entry?.operator).toBe('KCI')
   })
 })
+
+describe('buildSearchableIndex — nicknames', () => {
+  it('adds what riders call a station', () => {
+    const [item] = stationItems(buildSearchableIndex([station({ id: 'TJ-H00131P', name: 'Monumen Nasional', code: 'H00131P' })], []))
+    expect(item?.keywords).toContain('monas')
+  })
+
+  it('shortens common words', () => {
+    const items = stationItems(buildSearchableIndex([
+      station({ id: 'KCI-PSE', name: 'Pasar Senen', code: 'PSE', operator: 'KCI' }),
+      station({ id: 'KCI-TPK', name: 'Tanjung Priok', code: 'TPK', operator: 'KCI' })
+    ], []))
+    expect(items[0]?.keywords).toContain('ps senen')
+    expect(items[1]?.keywords).toEqual(expect.arrayContaining(['tj priok', 'tg priok']))
+  })
+})

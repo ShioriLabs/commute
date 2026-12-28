@@ -257,5 +257,8 @@ describe('scanner honeypot', () => {
 
     const real = await onRequest(ctx('/settings'))
     expect(await real.text()).toBe('shell')
+
+    const security = await onRequest(ctx('/.well-known/security.txt'))
+    expect(await security.text()).toContain('Contact: mailto:')
   })
 })

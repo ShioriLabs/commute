@@ -13,6 +13,7 @@ import {
 } from './criteria'
 import type { PlanInstrument } from './instrument'
 import { hopsToLegs, traceToHops, type Trace } from './materialise'
+import { withPlaceWalks, type PlaceWalk } from './place-walks'
 
 /**
  * In-station walking that surveyed transfers leave out, since they are gate to gate. A flat
@@ -78,6 +79,10 @@ export interface PlanOptions {
    */
   originIds?: ReadonlySet<string>
   targetIds?: ReadonlySet<string>
+  /** Walks from the origin, when it is a place and not a station. */
+  accessWalks?: readonly PlaceWalk[]
+  /** Walks to the destination, when it is a place and not a station. */
+  egressWalks?: readonly PlaceWalk[]
   scoreFare?: FareScorer
   /** Search counters. See PlanInstrument. */
   instrument?: PlanInstrument
@@ -151,13 +156,20 @@ export function plan(
     departureS,
     serviceHours,
     excludeLines,
+    accessWalks,
+    egressWalks,
     scoreFare,
     instrument
   } = options
   const originIds = [...(options.originIds ?? [fromStationId])]
   const targetIds = options.targetIds ?? new Set([toStationId])
 
-  const { adjacency, serviceBreaks, breakStops } = graph
+  const { adjacency, serviceBreaks, breakStops } = withPlaceWalks(graph, fromStationId, toStationId, accessWalks, egressWalks)
+  /**
+   * Between two places, a walk by way of a station isn't the real walk, so it is never an answer.
+   * Keep it in the bag until the end: it beats riding out and straight back.
+   */
+  const mustRide = Boolean(accessWalks?.length && egressWalks?.length)
   const origins = originIds.filter(id => adjacency.has(id))
   if (origins.length === 0 || ![...targetIds].some(id => adjacency.has(id))) return []
 
@@ -346,7 +358,8 @@ export function plan(
           if (targetIds.has(edge.to)) {
             if (instrument) instrument.destinationInserts++
             destinationBag.insert(next)
-            if (criteria.boardings < bestCompletedBoardings) bestCompletedBoardings = criteria.boardings
+            // A walk that can't be an answer must not cap the boardings.
+            if (criteria.boardings < bestCompletedBoardings && !(mustRide && criteria.boardings === 0)) bestCompletedBoardings = criteria.boardings
             continue
           }
 
@@ -373,7 +386,8 @@ export function plan(
    * Price whole journeys, never labels: fares aren't additive. So the cheapest here is the cheapest
    * of those that survived, not of all.
    */
-  const journeys: Journey[] = destinationBag.labels().map((label) => {
+  const finished = destinationBag.labels().filter(label => !mustRide || label.criteria.boardings > 0)
+  const journeys: Journey[] = finished.map((label) => {
     const legs = hopsToLegs(traceToHops(label.trace))
     return {
       legs,

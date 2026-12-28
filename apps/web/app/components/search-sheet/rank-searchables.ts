@@ -1,5 +1,5 @@
 import type { Searchable } from '@commute/schemas'
-import { filterBestTier, keywordScore, popularityTerm, SCORE_THRESHOLD } from 'utils/fuzzy-match'
+import { filterBestTier, isMidWord, keywordScore, popularityTerm, SCORE_THRESHOLD } from 'utils/fuzzy-match'
 
 /** Temukan's ranking, shared with the map's search bar. Empty under two characters. */
 export function rankSearchables(searchables: readonly Searchable[], rawQuery: string): Searchable[] {
@@ -11,6 +11,7 @@ export function rankSearchables(searchables: readonly Searchable[], rawQuery: st
     searchable: Searchable
     score: number
     matchScore: number
+    midWord: boolean
     sortNudge: number
   }[] = []
   for (const searchable of searchables) {
@@ -35,12 +36,13 @@ export function rankSearchables(searchables: readonly Searchable[], rawQuery: st
       searchable,
       score: finalScore,
       matchScore: score,
+      midWord: isMidWord(keywords, query, score),
       sortNudge
     })
   }
 
   // Typo matches only when nothing matches exactly.
   return filterBestTier(scoredStations, station => station.matchScore)
-    .sort((a, b) => (a.score + a.sortNudge) - (b.score + b.sortNudge) || a.searchable.title.localeCompare(b.searchable.title))
+    .sort((a, b) => Number(a.midWord) - Number(b.midWord) || (a.score + a.sortNudge) - (b.score + b.sortNudge) || a.searchable.title.localeCompare(b.searchable.title))
     .map(({ searchable }) => searchable)
 }

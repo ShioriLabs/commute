@@ -32,7 +32,7 @@ The same URL has three looks. `routes/home.tsx` picks one from `location.state`,
 - **Pages:** `usePageClose(fallback)` (`hooks/page-close.ts`) for every X and back chevron: back if this visit has history, else replace to the page's parent. Never a bare `history.back()`: loaded directly, there is nothing behind it.
 - **Pane:** the pane's own `close` / `back`.
 - **Phone sheet:** the Dialog's close. SheetButton shrinks the panel first and pops the entry after.
-- **`/fare`:** `resolveDismiss` (`lib/sheet-route-dismiss.ts`), which stays put when embedded. The TransportForJakarta embed broke on exactly this. `/fare` is a standalone page kept for old links, shared links and the embed; home's saved-route card and the station page's Dari Sini / Ke Sini still link to it.
+- **`/fare`:** `resolveDismiss` (`lib/sheet-route-dismiss.ts`), which stays put when embedded. The TransportForJakarta embed broke on exactly this. `/fare` is a standalone page kept for old links, shared links, the embed and Lite. Home's saved-route card and the station page's Dari Sini / Ke Sini open Temukan (`hooks/open-route.ts`, with the route in `location.state.route`), but their `href` stays `/fare`, for new tabs and copied links.
 
 ## Traps (all real bugs at some point)
 
@@ -63,7 +63,6 @@ Motion rules that made it feel right: the outgoing side fades fast (90ms) and th
 ## Left
 
 - **Map pane stack** (`components/pane-stack/`, desktop map cards) pushes its own entries, keeping `idx` right by hand, and `routes/map.tsx` mirrors the selection into the query with `replaceState`. It is self-contained on `/map`. Move it to routes only if it starts interacting with the rest.
-- **`/fare` links** on home's saved-route card and the station page: later, to Temukan.
 
 ## Verifying
 

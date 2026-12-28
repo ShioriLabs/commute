@@ -8,11 +8,13 @@ import lines from './routes/lines'
 import fares from './routes/fares'
 import operatorRoutes from './routes/operators'
 import internalRoutes from './routes/internal'
+import discord from './routes/discord'
 import uploads from './routes/uploads'
 import { cacheControl, MAX_AGE, noStoreByDefault } from './middleware/cache-control'
 import { rateLimit } from './middleware/rate-limit'
 import { requestLog } from './middleware/request-log'
 import { observedFlag } from './middleware/observed-flag'
+import { securityTxtResponse } from '@commute/constants'
 import { honeypot } from './middleware/honeypot'
 
 /**
@@ -32,6 +34,9 @@ export interface Bindings {
   RATE_LIMIT_FARE?: RateLimiter
   RATE_LIMIT_UPLOAD?: RateLimiter
   TRIP_LOGS: R2Bucket
+  DISCORD_PUBLIC_KEY?: string
+  /** Discord user IDs, separated by commas. */
+  DISCORD_ALLOWED_USERS?: string
 }
 
 const app = new Hono<{ Bindings: Bindings }>()
@@ -41,6 +46,7 @@ app.use('*', noStoreByDefault())
 
 // Answer scanner probes before anything costs a read.
 app.use('*', honeypot())
+app.use('*', async (c, next) => securityTxtResponse(c.req.path, c.req.method) ?? next())
 
 // Run early, so timing covers the whole request, 429s included.
 app.use('*', requestLog())
@@ -83,6 +89,9 @@ app.route('operators', operatorRoutes)
 
 // Never mount routes/sync.ts without a shared secret: it takes no credentials. To invalidate
 // caches, bump API_VERSION.
+
+// Disruption reports from Discord. Checks Discord's signature. See routes/discord.ts.
+app.route('_internal/discord', discord)
 // For our own web app only. See routes/internal.ts.
 app.route('_internal', internalRoutes)
 // Anonymous trip logs from Android. See routes/uploads.ts.

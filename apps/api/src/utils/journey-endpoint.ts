@@ -103,11 +103,13 @@ export async function handleJourneyRequest<T>(
   const kvRepository = new KVRepository(c.env.KV)
   const kvKey = journeyCacheKey(keyPrefix, fromId, toId, context, c.env.API_VERSION, scope?.(c))
 
-  // Treat a failed lookup as a miss.
-  const lookup = timing.measure('kv', () => kvRepository.get<JourneyOutcome<T>>(kvKey)).catch((error: unknown) => {
-    console.error(error)
-    return null
-  })
+  // Treat a failed lookup as a miss, and a CLOSED that has reopened by then: its slot starts earlier.
+  const lookup = timing.measure('kv', () => kvRepository.get<JourneyOutcome<T>>(kvKey))
+    .then(found => isClosed(found) && context.departureAt.getTime() >= Date.parse(found.nextServiceAt) ? null : found)
+    .catch((error: unknown) => {
+      console.error(error)
+      return null
+    })
   /** Skip the write when a slow lookup turns out to be a hit. */
   const save = async (value: JourneyOutcome<T>, ttl?: number) => {
     if (await lookup) return

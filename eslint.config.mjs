@@ -45,7 +45,7 @@ export default defineConfig([
     braceStyle: '1tbs'
   }),
   {
-    files: ['apps/web/app/**/*.{ts,tsx}'],
+    files: ['apps/web/app/**/*.{ts,tsx}', 'apps/bunmo/src/**/*.{ts,tsx}'],
     plugins: { 'react-hooks': reactHooks },
     rules: {
       'react-hooks/rules-of-hooks': 'error',

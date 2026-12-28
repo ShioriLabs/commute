@@ -14,6 +14,7 @@ import {
 } from './station-ranking'
 import HighlightMatch from '~/components/highlight-match'
 import LineRoundel from '~/components/line-roundel'
+import { useDialogKey } from '~/hooks/dialog-key'
 import { useIsEmbed } from '~/hooks/use-is-embed'
 
 /** Rows to mount first. The rest follow after the stagger. */
@@ -79,6 +80,7 @@ export default function StationPickerDialog({ open, title, stations, selectedId,
   onSelect: (station: PickableStation) => void
 }) {
   const [query, setQuery] = useState('')
+  const dialogKey = useDialogKey(open, 600)
   // Search on a deferred query, so typing stays fast.
   const deferredQuery = useDeferredValue(query)
   const [recentIds, setRecentIds] = useState<string[]>([])
@@ -130,7 +132,7 @@ export default function StationPickerDialog({ open, title, stations, selectedId,
   }, [onSelect, onClose])
 
   return (
-    <Dialog open={open} onClose={onClose} className="relative z-modal">
+    <Dialog key={dialogKey} open={open} onClose={onClose} className="relative z-modal">
       {/* Dark, to set the sheet apart from the page behind. */}
       <DialogBackdrop transition className="fixed inset-0 bg-slate-950/25 duration-300 ease-out data-closed:opacity-0" />
       <div className="fixed inset-0 flex w-screen items-end">
