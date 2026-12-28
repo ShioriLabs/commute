@@ -186,16 +186,13 @@ busiest member station.
   the table of why the two layers stay separate: habit is invisible to structure and shows up only
   in measurement. **Refresh if Karet closes** and its traffic is redirected here.
 
-  **Karet closed on 1 Sep 2026; refresh pending.** KCI's first-week figures for Sudirman Baru
-  are 13,450 boarding + 9,860 alighting a day (≈23,310 in+out, up more than 300% on ~8k
-  before the transfer). Day 1 was 13,856 + 10,829. Sudirman itself rose 11% for boarding and
-  7% for alighting, and Tanah Abang 9% for boarding. The 2,408 anchor in `ridership.ts` is now about
-  10x too low. Wait for a figure from after the transfer settles, not just the first week,
-  before replacing it. Sources: news copies of KCI's "Volume pengguna meningkat… Sudirman Baru"
-  release (idxchannel.com, koran-jakarta.com); kci.id returns 403 to non-browser clients.
+  **Karet closed on 1 Sep 2026.** Its traffic moved here, and the anchor is now KCI's December 2026
+  weekday average, 14,385 boarding + 9,831 alighting.
 
 ## Anchor refreshes
 
+- **All operators, 2026-12-28, scores NOT regenerated yet:** `ridership.ts` has 2026 figures and nine new
+  stations, but `station_scores.sql` and prod still hold the old scores. Regenerating it reorders search.
 - **Bogor, 2026-10-07:** 99,047 (Jan–Nov 2025) → **101,942** (Jan–Jun 2026: 9,371,057 gate in
   + 9,080,405 gate out over 181 days, Antara, 27 Jul 2026). Same in-out metric as before.
   The score moves 85 → 86. The same release gives the Bogor line at 392 trips a day (D1 has

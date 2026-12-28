@@ -46,6 +46,11 @@ export function dayLevel(b: number, day: DayBucket): number {
   return day === 'WD' ? 1 : 0.8 - 0.4 * b
 }
 
+/** Weekday volume relative to a seven-day average. Published counts are mostly the latter. */
+export function weekdayFactor(b: number): number {
+  return 7 / (5 * dayLevel(b, 'WD') + dayLevel(b, 'SAT') + dayLevel(b, 'SUN'))
+}
+
 /** How much earlier than average a station's morning runs. Assume 30 min is the average ride to the core. */
 export function amShiftHours(rideMin: number | undefined): number {
   if (rideMin === undefined) return 0

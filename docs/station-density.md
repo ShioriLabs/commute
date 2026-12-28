@@ -140,19 +140,24 @@ Departures are counted in trains of the operator's usual stock, so an airport-li
 departure counts as 0.15 of a KRL. Interchanges (Manggarai, Duri, Tanah Abang, Dukuh Atas MRT)
 carry a mixed role override.
 
-**Volumes without an annual anchor** (`db/scripts/density/volume.ts`). Best source first: an
-annual anchor (ridership.ts); otherwise a KCI press-release count (`db/data/release-counts.ts`:
-Tebet, Gondangdia, Juanda, Palmerah, Sudimara, Tangerang, Bekasi Timur), scaled from its cut-off
-to a day; otherwise the inverted score, which for KCI is rescaled (×2.45 as of 2026-10-09) so the
-network's gate boardings add up to the ~1.08M weekday median, with no score-only station above
-30.2k (half of Bekasi's 60,407 gate taps, fifth in KCI's top five, which none of them made). Without
-that ceiling Jakarta Kota came out at ~119k, above Bogor. Inverted as-is, an unanchored score
-had put Tebet at ~4.6k a day (Lengang all day) against ~19.4k arriving by 13:00. Release counts stay
-out of ridership.ts: they are one Friday's morning each, and there they would reorder search.
+**Volumes** (`db/scripts/density/volume.ts`). Best source first: a published anchor (ridership.ts);
+otherwise a KCI press-release count (`db/data/release-counts.ts`: Gondangdia, Juanda, Palmerah, Sudimara,
+Tangerang, Bekasi Timur, Pasar Senen, Rangkasbitung, Duri), scaled from its cut-off to a day; otherwise the
+inverted score, which for KCI is rescaled so the network's gate boardings add up to the ~1.08M weekday
+median, with no score-only station above 21.3k (half of Jakarta Kota's 42,538 gate taps, tenth in KCI's
+Jan–Nov 2025 list, which none of them made). Release counts stay out of ridership.ts: there they would
+reorder search.
+
+**Seven-day averages become weekdays (2026-12-28).** Most published counts divide a whole period by its days,
+weekends included. `weekdayFactor` raises the gate part by 7 / (5 + SAT level + SUN level), ×1.18 in the
+core and less at origins, unless the count is marked `weekdayOnly`. Check: MRT Jakarta's November 2026
+weekday average is 1.13× its all-day average (167,829 / 148,643). Transfers aren't raised, since they
+barely drop at weekends (Manggarai 0.90, Duri 0.84).
 
 **Remaining gap:** among score-only stations the score still decides who gets what share, and it
-barely tracks demand. Depok, Depok Baru, Pasar Minggu and UI all sit at score 47 and get ~11.4k each,
-which is likely low for Depok. More published counts are the fix; the queue is under "Press-release deep dive".
+barely tracks demand. Depok, Pasar Minggu and UI all sit at score 47 and get the same volume, about 11k,
+which is likely low for Depok: Depok Baru had the same score and measured ~28k. The queue is under
+"Press-release deep dive".
 
 ### Runbook
 
@@ -534,6 +539,9 @@ Station-level figures add roughly ±20–30% on top until station roles are mode
 ### Next data to look for
 
 #### Press-release deep dive (queued 2026-10-09)
+
+**Settled 2026-12-28:** Depok Baru, Jakarta Kota, Cawang, Bojonggede and Tebet (anchors), Rangkasbitung and
+Duri (releases). Their rows below show the old figures.
 
 Stations whose volume is still a guess, ranked by how much a wrong guess costs riders. "Now" is
 what `density/volume.ts` gives on a weekday as of 2026-10-09: score-only stations share what the
