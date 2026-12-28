@@ -66,7 +66,7 @@ The code is `app/components/commute-card/`; the direction is `nextCommute` in
 Home and work together identify a person, so they stay on the device.
 
 - Two `localStorage` keys. `commute-places` has the times, the minutes and which end is home, and is
-  cleared in the page itself or in Atur Data. The pairs are in `saved-stations`, as any saved route.
+  cleared in the page itself. The pairs are in `saved-stations`, as any saved route.
 - The API gets what any route search sends: two stations and a time. Never the names, the minutes
   or which end is home. It doesn't log the time.
 - Never put them in a share link, a report or a log.
