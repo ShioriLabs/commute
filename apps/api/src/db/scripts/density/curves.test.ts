@@ -49,6 +49,15 @@ describe('shiftAm', () => {
     c.slice(13).forEach((x, i) => expect(x).toBeCloseTo(evening[i]!, 12))
   })
 
+  it('neither empties nor piles up the hour before the split', () => {
+    const noon = normalize([...RIDER_CURVES.KCI])[12]!
+    for (const hours of [1, 0.5, -0.5]) {
+      const ratio = shiftAm([...RIDER_CURVES.KCI], hours)[12]! / noon
+      expect(ratio).toBeGreaterThan(0.85)
+      expect(ratio).toBeLessThan(1.15)
+    }
+  })
+
   it('interpolates fractional shifts and keeps the total', () => {
     const c = shiftAm([...RIDER_CURVES.KCI], 0.5)
     expect(sum(c)).toBeCloseTo(1, 6)
