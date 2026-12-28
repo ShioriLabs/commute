@@ -7,11 +7,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
@@ -26,7 +28,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
@@ -41,7 +42,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -50,7 +54,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.ui.platform.LocalContext
 import id.shiorilabs.commute.core.trip.TripLeg
+import id.shiorilabs.commute.core.trip.TripChangeHint
+import id.shiorilabs.commute.core.trip.TripCrossing
 import id.shiorilabs.commute.core.trip.TripPhase
+import id.shiorilabs.commute.core.trip.TripChangeStep
 import id.shiorilabs.commute.core.trip.scheduledAtStop
 import id.shiorilabs.commute.core.trip.seenAt
 import id.shiorilabs.commute.core.ui.color.lineStroke
@@ -66,18 +73,26 @@ import id.shiorilabs.commute.core.ui.ext.lineColorOf
 import id.shiorilabs.commute.core.ui.ext.themedTint
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
+import id.shiorilabs.commute.core.ui.theme.Amber700
 import id.shiorilabs.commute.core.ui.theme.Emerald700
-import id.shiorilabs.commute.core.ui.theme.Fixed
 import id.shiorilabs.commute.core.ui.theme.PageGround
 import id.shiorilabs.commute.core.ui.theme.Slate200
+import id.shiorilabs.commute.core.ui.theme.Rose700
 import id.shiorilabs.commute.core.ui.theme.Slate300
+import id.shiorilabs.commute.core.ui.theme.Slate400
 import id.shiorilabs.commute.core.ui.theme.Slate500
+import id.shiorilabs.commute.core.ui.theme.Slate600
 import id.shiorilabs.commute.core.ui.theme.Slate700
 import id.shiorilabs.commute.core.ui.theme.Slate900
 import id.shiorilabs.commute.core.ui.theme.Stone100
 import id.shiorilabs.commute.core.ui.theme.TABULAR
 import id.shiorilabs.commute.feature.station.domain.LineInfo
+import id.shiorilabs.commute.feature.station.domain.codeOfLineKey
 import id.shiorilabs.commute.feature.station.domain.formatPlatformCode
+import id.shiorilabs.commute.feature.station.presentation.components.CarPositionHint
+import id.shiorilabs.commute.feature.station.presentation.components.GateMark
+import id.shiorilabs.commute.feature.station.presentation.components.NextLine
+import id.shiorilabs.commute.feature.station.presentation.components.NextTrain
 import id.shiorilabs.commute.feature.station.presentation.components.LineRoundel
 import id.shiorilabs.commute.feature.trip.ActiveTrip
 import id.shiorilabs.commute.feature.trip.R
@@ -86,8 +101,8 @@ import id.shiorilabs.commute.core.tripcopy.R as CopyR
 
 /*
  * The running trip as steps on one rail, set as the trip details set them (`JourneyCards`): a card
- * in the line's tint per ride, the walks between on a dotted rail, the destination's pin last. Keep
- * the two in step. What's live is laid over it: the rail grey behind the rider, the rider as the
+ * in the line's tint per ride, the changes between (a mark for every gate, the rail dotted outside a
+ * station and solid grey in one), the destination's pin last. Keep the two in step. What's live is laid over it: the rail grey behind the rider, the rider as the
  * board's pink chevron (or a pink node at a stop), the stop they're making for yellow, each stop's
  * time against the timetable, and a long ride's stops that don't matter yet folded into one line.
  */
@@ -123,7 +138,9 @@ internal fun LazyListScope.tripSteps(trip: ActiveTrip, lines: Map<String, LineIn
             is TripLeg.Ride -> item(key = "ride-$index") {
                 val previous = legs.getOrNull(index - 1)
                 Column(modifier = inset) {
-                    if (isSameStationChange(previous, leg)) ChangeStep(bus = leg.isBus)
+                    if (isSameStationChange(previous, leg)) {
+                        SpotChange(leg, rail = stationRail(passed = marks.getValue(index).marks.first().reached))
+                    }
                     RideStep(
                         trip = trip,
                         legIndex = index,
@@ -132,11 +149,27 @@ internal fun LazyListScope.tripSteps(trip: ActiveTrip, lines: Map<String, LineIn
                         marks = marks.getValue(index),
                         now = now,
                         first = previous == null,
-                        last = index == legs.lastIndex,
+                        after = when {
+                            index == legs.lastIndex -> AfterRide.ENDS
+                            isSameStationChange(leg, legs[index + 1]) -> AfterRide.STAYS
+                            else -> AfterRide.LEAVES
+                        },
+                        wayOut = (legs.getOrNull(index + 1) as? TripLeg.Transfer)?.wayOut(),
+                        // Changed already once they're seen where the next ride leaves from.
+                        changed = trip.plan.nextRideAfter(index)?.let { marks.getValue(it).marks.first().reached } == true,
+                        next = trip.plan.nextRideAfter(index)?.let { nextTrain(trip.plan.ride(it), leg, lines) },
                     )
                 }
             }
-            is TripLeg.Transfer -> item(key = "walk-$index") { WalkStep(leg, modifier = inset) }
+            is TripLeg.Transfer -> item(key = "walk-$index") {
+                ChangeList(
+                    walk = leg,
+                    next = legs.getOrNull(index + 1) as? TripLeg.Ride,
+                    afterRide = legs.getOrNull(index - 1) is TripLeg.Ride,
+                    passed = trip.plan.nextRideAfter(index)?.let { marks.getValue(it).marks.first().reached } == true,
+                    modifier = inset,
+                )
+            }
         }
     }
     item(key = "destination") {
@@ -163,12 +196,42 @@ internal fun LazyListScope.tripSteps(trip: ActiveTrip, lines: Map<String, LineIn
 }
 
 /** Two rides back to back at one station: no walk between them, a change where they meet. */
-private fun isSameStationChange(previous: TripLeg?, ride: TripLeg.Ride): Boolean =
-    previous is TripLeg.Ride && previous.stops.last().id == ride.stops.first().id
+private fun isSameStationChange(previous: TripLeg?, next: TripLeg): Boolean =
+    previous is TripLeg.Ride && next is TripLeg.Ride && previous.stops.last().id == next.stops.first().id
+
+/** What the rail does under a ride's last stop, as the trip details' `AfterRide`. */
+private enum class AfterRide {
+    /** The trip is over: the line's colour runs into the pin. */
+    ENDS,
+
+    /** The next train leaves from this same station. */
+    STAYS,
+
+    /** Out of the station, on foot. */
+    LEAVES,
+}
+
+/** The rail between rides: grey, and paler once behind the rider. */
+@Composable
+private fun stationRail(passed: Boolean): Color = if (passed) Behind else Slate400
+
+/** A line the dictionary lacks still shows its code, on grey. */
+private const val LINE_COLOR_FALLBACK = "#888888"
+
+/** What the car position names as the train changed to. */
+private fun nextTrain(next: TripLeg.Ride, from: TripLeg.Ride, lines: Map<String, LineInfo>) = NextTrain(
+    operator = next.operator,
+    lines = next.lineKeys.map { key ->
+        val code = codeOfLineKey(key)
+        NextLine(code, lines[key]?.colorCode ?: LINE_COLOR_FALLBACK, lines[key]?.name ?: code)
+    },
+    sameLine = next.line == from.line,
+)
 
 /**
  * A ride: the line on the card's head, then where to board, the stops and where to get off under a
- * rule, down one rail. [first] and [last] in the trip decide what the rail meets at the card's ends.
+ * rule, down one rail, then the [wayOut] of that station: still inside it, so still on this card.
+ * [first] in the trip and what comes [after] decide what the rail meets at the card's ends.
  */
 @Composable
 private fun RideStep(
@@ -179,7 +242,10 @@ private fun RideStep(
     marks: RideMarks,
     now: Instant,
     first: Boolean,
-    last: Boolean,
+    after: AfterRide,
+    wayOut: TripChangeStep.Gate?,
+    changed: Boolean,
+    next: NextTrain?,
 ) {
     val ride = trip.plan.ride(legIndex)
     val color = lineColorOf(line?.colorCode)
@@ -188,14 +254,14 @@ private fun RideStep(
     val here = marks.marks.indexOf(StopMark.HERE).takeIf { it >= 0 }
     // The stop the board names: the next one riding; boarding while waiting, unless the rider is
     // seen there already and it's theirs as "Kamu di sini".
-    val next = when {
+    val nextStop = when {
         !current -> null
         trip.state.phase == TripPhase.RIDING -> marks.marks.indexOf(StopMark.UPCOMING).takeIf { it >= 0 }
         here == null -> 0
         else -> null
     }
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val rows = timelineRows(ride.stops.size, focus = if (current) here ?: marks.betweenAfter ?: next else null, expanded = expanded)
+    val rows = timelineRows(ride.stops.size, focus = if (current) here ?: marks.betweenAfter ?: nextStop else null, expanded = expanded)
     // The rail either side of stop i: grey once the rider is past it.
     @Composable fun railBefore(i: Int) = if (marks.marks[i].reached) Behind else stroke
     @Composable fun railAfter(i: Int) = if (marks.marks[i + 1].reached || marks.betweenAfter == i) Behind else stroke
@@ -215,7 +281,7 @@ private fun RideStep(
                     StopStep(
                         name = ride.stops[i].name,
                         mark = marks.marks[i],
-                        next = i == next,
+                        next = i == nextStop,
                         scheduled = trip.plan.scheduledAtStop(legIndex, i),
                         // Seen there, or still to come: a stop passed unseen keeps its timetable.
                         at = trip.state.seenAt(legIndex, i)
@@ -225,12 +291,15 @@ private fun RideStep(
                         alight = i == ride.lastIndex,
                         platform = ride.platformCode.takeIf { i == 0 },
                         top = railBefore(i),
-                        // Past getting off: on into the pin, or the next step's dots.
+                        // Past getting off: on into the pin, or grey on to the gates or the next
+                        // train, dotted where nothing says how the station is left.
                         bottom = when {
                             i < ride.lastIndex -> railAfter(i)
-                            last -> railBefore(i)
-                            else -> null
+                            after == AfterRide.ENDS -> railBefore(i)
+                            else -> stationRail(changed)
                         },
+                        bottomDotted = i == ride.lastIndex && after == AfterRide.LEAVES && wayOut == null,
+                        lastRow = i == ride.lastIndex && wayOut == null,
                         // border-t-2 between the head and the stops, under the rail.
                         modifier = if (i == 0) {
                             Modifier.drawBehind { drawRect(divider, size = Size(size.width, 2.dp.toPx())) }
@@ -238,6 +307,21 @@ private fun RideStep(
                             Modifier
                         },
                     )
+                    // Until they get off: aboard, there's still walking down the train to the spot.
+                    if (i == 0 && ride.carPosition != null && legIndex >= trip.state.legIndex && trip.state.phase != TripPhase.ARRIVED) {
+                        TimelineRow(rail = SolidColor(railAfter(0))) {
+                            CarPositionHint(
+                                carPosition = ride.carPosition,
+                                carPositionFor = ride.carPositionFor,
+                                operator = ride.operator,
+                                departureAt = ride.departureAt,
+                                arrivalAt = ride.arrivalAt,
+                                next = next,
+                                color = color,
+                                modifier = Modifier.padding(top = 4.dp, end = 16.dp, bottom = 4.dp),
+                            )
+                        }
+                    }
                     if (marks.betweenAfter == i) OnTheWayStep(next = ride.stops[i + 1].name, color = stroke)
                 }
                 is TimelineRow.Folded -> FoldedStep(
@@ -247,8 +331,18 @@ private fun RideStep(
                 )
             }
         }
+        if (wayOut != null) {
+            val rail = stationRail(changed)
+            ChangeRow(
+                rail = rail,
+                insideBefore = true,
+                insideAfter = false,
+                mark = { GateMark(out = true) },
+                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+            ) { GateTitle(wayOut) }
+        }
     }
-    if (last) RailGap(railBefore(ride.lastIndex))
+    if (after == AfterRide.ENDS) RailGap(railBefore(ride.lastIndex))
 }
 
 /** The card's head: the line's roundel on the rail, its name beside it, and which way it goes. */
@@ -296,6 +390,7 @@ private fun Toward(name: String, spoken: String, tint: Color, aura: Boolean = fa
 }
 
 /** A stop: hollow where to board, a white dot passed through, filled where to get off. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StopStep(
     name: String,
@@ -308,7 +403,9 @@ private fun StopStep(
     alight: Boolean,
     platform: String?,
     top: Color,
-    bottom: Color?,
+    bottom: Color,
+    bottomDotted: Boolean,
+    lastRow: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val passed = mark == StopMark.PASSED
@@ -317,8 +414,8 @@ private fun StopStep(
     val ink = if (passed) Slate500 else Slate900
     TimelineRow(
         top = SolidColor(top),
-        bottom = SolidColor(bottom ?: Fixed.Slate400),
-        bottomDotted = bottom == null,
+        bottom = SolidColor(bottom),
+        bottomDotted = bottomDotted,
         node = {
             when {
                 mark == StopMark.HERE -> TimelineNode(EndNode, fill = MaterialTheme.colorScheme.primary, ring = color)
@@ -333,54 +430,47 @@ private fun StopStep(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = if (board) 14.dp else 4.dp, end = 16.dp, bottom = if (alight) 12.dp else 4.dp)
+                .padding(top = if (board) 14.dp else 4.dp, end = 16.dp, bottom = if (lastRow) 12.dp else 4.dp)
                 .semantics(mergeDescendants = true) {},
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                TimelineStopName(
-                    text = if (alight) stringResource(R.string.trip_live_alight_at, name) else name,
-                    style = if (end) Body else Small,
-                    fontWeight = when {
-                        alight || next || mark == StopMark.HERE -> FontWeight.Bold
-                        board -> FontWeight.SemiBold
-                        else -> FontWeight.Normal
-                    },
-                    color = ink,
-                )
+            Column(modifier = Modifier.weight(1f).alignByBaseline()) {
+                val spokenPlatform = platform?.let { stringResource(CopyR.string.trip_platform, formatPlatformCode(it)) }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.Bottom) {
+                    TimelineStopName(
+                        text = if (alight) stringResource(R.string.trip_live_alight_at, name) else name,
+                        style = if (end) Body else Small,
+                        fontWeight = when {
+                            alight || next || mark == StopMark.HERE -> FontWeight.Bold
+                            board -> FontWeight.SemiBold
+                            else -> FontWeight.Normal
+                        },
+                        color = ink,
+                    )
+                    spokenPlatform?.let {
+                        Text(text = it, modifier = Modifier.padding(bottom = 3.dp), style = Tiny, fontWeight = FontWeight.SemiBold, color = ink)
+                    }
+                }
                 val label = when {
                     mark == StopMark.HERE -> R.string.trip_live_you_are_here
                     next -> R.string.trip_pids_next
                     else -> null
                 }
-                // Set apart by space and weight rather than a dot.
-                if (platform != null || label != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        platform?.let {
-                            Text(
-                                text = stringResource(CopyR.string.trip_platform, formatPlatformCode(it)),
-                                style = Tiny,
-                                fontWeight = FontWeight.SemiBold,
-                                color = ink,
-                            )
-                        }
-                        label?.let { Text(text = stringResource(it), style = Tiny, fontWeight = FontWeight.SemiBold, color = Slate700) }
-                    }
-                }
+                label?.let { Text(text = stringResource(it), style = Tiny, fontWeight = FontWeight.SemiBold, color = Slate700) }
             }
             StopTime(
                 scheduled = scheduled,
                 at = at,
                 color = ink,
                 weight = if (next) FontWeight.Bold else if (alight) FontWeight.SemiBold else FontWeight.Normal,
+                modifier = Modifier.alignByBaseline(),
             )
         }
     }
 }
 
 @Composable
-private fun StopTime(scheduled: Instant?, at: Instant?, color: Color, weight: FontWeight) {
+private fun StopTime(scheduled: Instant?, at: Instant?, color: Color, weight: FontWeight, modifier: Modifier = Modifier) {
     TimetableTime(
         scheduled = scheduled,
         actual = at,
@@ -390,6 +480,7 @@ private fun StopTime(scheduled: Instant?, at: Instant?, color: Color, weight: Fo
         late = MaterialTheme.colorScheme.primary,
         // Ahead of the timetable: the rare train that's early.
         early = Emerald700,
+        modifier = modifier,
     )
 }
 
@@ -445,29 +536,213 @@ private fun RailGap(rail: Color) {
     TimelineRow(rail = SolidColor(rail)) { Box(Modifier.height(StepGap)) }
 }
 
-/** A step off the cards: a mark on the dotted rail, and what to do beside it. */
+/**
+ * One thing to do between rides, its [mark] on the rail level with its first line. The rail is
+ * solid inside a station and dotted outside, either side of the mark; [top] false leaves it bare
+ * above, where the trip starts on foot. Dots or bar, it runs through [modifier]'s padding.
+ */
 @Composable
-private fun OffCardStep(
-    title: String,
+private fun ChangeRow(
+    rail: Color,
+    insideBefore: Boolean,
+    insideAfter: Boolean,
+    mark: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
-    mark: @Composable () -> Unit,
-    detail: @Composable () -> Unit = {},
+    top: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
-    val dots = SolidColor(Fixed.Slate400)
+    val brush = SolidColor(rail)
     TimelineRow(
-        top = dots,
-        bottom = dots,
-        topDotted = true,
-        bottomDotted = true,
-        node = { StepMark(Slate700, content = mark) },
-        modifier = modifier,
+        top = brush.takeIf { top },
+        bottom = brush,
+        topDotted = !insideBefore,
+        bottomDotted = !insideAfter,
+        node = mark,
+    ) { Column(modifier = modifier.padding(end = 16.dp), content = content) }
+}
+
+/** A change's words, bold, at least as tall as its mark. */
+@Composable
+private fun ChangeTitle(text: String) {
+    Box(Modifier.heightIn(min = StepNode), contentAlignment = Alignment.CenterStart) {
+        TimelineStopName(text = text, style = Small, fontWeight = FontWeight.Bold, color = Slate900)
+    }
+}
+
+/** What to do at a gate, and the signed door. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GateTitle(gate: TripChangeStep.Gate) {
+    FlowRow(
+        modifier = Modifier.heightIn(min = StepNode),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.Center,
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        // The gap to the card above, py-2, and the gap to the next.
-        Column(modifier = Modifier.padding(top = StepGap + 10.dp, end = 16.dp, bottom = StepGap + 8.dp)) {
-            TimelineStopName(text = title, style = Small, fontWeight = FontWeight.Bold, color = Slate900)
-            detail()
+        TimelineStopName(
+            text = stringResource(
+                when {
+                    gate.tap && gate.out -> R.string.trip_live_tap_out
+                    gate.tap -> R.string.trip_live_tap_in
+                    gate.out -> R.string.trip_live_exit_out
+                    else -> R.string.trip_live_exit_in
+                },
+            ),
+            style = Small,
+            fontWeight = FontWeight.Bold,
+            color = Slate900,
+        )
+        gate.door?.let { door ->
+            ExitBadge(code = door)
+            gate.doorName?.let { Text(it, style = Small, fontWeight = FontWeight.SemiBold, color = Slate600) }
         }
     }
+}
+
+/** What going through these gates costs, under them. */
+@Composable
+private fun FeeRow(fee: Int, label: String) {
+    Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.height(20.dp.textScaled()), contentAlignment = Alignment.Center) {
+            Icon(CommuteIcons.Ticket, contentDescription = null, modifier = Modifier.size(16.dp.textScaled()), tint = Rose700)
+        }
+        val charged = stringResource(R.string.trip_live_corridor_fare, rupiah(fee))
+        Text(
+            // One run of text, so the fare wraps along with a long name.
+            text = buildAnnotatedString {
+                append(label)
+                append(' ')
+                withStyle(SpanStyle(fontFeatureSettings = TABULAR)) { append(charged) }
+            },
+            style = Small,
+            fontWeight = FontWeight.SemiBold,
+            color = Rose700,
+        )
+    }
+}
+
+@Composable
+private fun walkTitle(walk: TripChangeStep.Walk): String = when {
+    walk.distanceM > 0 -> stringResource(R.string.trip_live_walk_metres, walk.distanceM)
+    walk.durationS > 0 -> stringResource(R.string.trip_live_walk_time, walkMinutes(walk.durationS))
+    else -> stringResource(R.string.trip_live_walk_unmeasured)
+}
+
+@Composable
+private fun crossTitle(via: TripCrossing, platformCode: String?): String {
+    val above = via == TripCrossing.CONCOURSE
+    val platform = platformCode
+        ?: return stringResource(if (above) R.string.trip_live_cross_above else R.string.trip_live_cross_tracks)
+    return stringResource(if (above) R.string.trip_live_cross_above_to else R.string.trip_live_cross_tracks_to, formatPlatformCode(platform))
+}
+
+/** The rider on foot. */
+@Composable
+private fun WalkMark() = StepMark(Slate700) {
+    Icon(CommuteIcons.WalkFilled, contentDescription = null, modifier = Modifier.size(14.dp), tint = PageGround)
+}
+
+/**
+ * Changing stations, in order: a mark for every gate and one for setting off on foot. The rail is
+ * dotted outside a station and solid grey while in one, switching at each gate. The way out of the
+ * station just ridden to is on that ride's card, not here.
+ */
+@Composable
+private fun ChangeList(walk: TripLeg.Transfer, next: TripLeg.Ride?, afterRide: Boolean, passed: Boolean, modifier: Modifier = Modifier) {
+    val rail = stationRail(passed)
+    val rows = walk.changeRows(afterRide)
+    val cross = next?.crossingVia
+    // py-2 and the gap to the card, the rail through both; 6 dp between steps.
+    @Composable fun spaced(index: Int, last: Boolean) =
+        Modifier.padding(top = if (index > 0) 3.dp else if (afterRide) StepGap + 8.dp else 8.dp, bottom = if (last) StepGap + 8.dp else 3.dp)
+    Column(modifier) {
+        rows.forEachIndexed { index, row ->
+            val step = row.step
+            ChangeRow(
+                rail = rail,
+                insideBefore = row.insideBefore,
+                insideAfter = row.insideAfter,
+                mark = when {
+                    step is TripChangeStep.Gate -> ({ GateMark(step.out) })
+                    row.setsOff -> ({ WalkMark() })
+                    else -> null
+                },
+                modifier = spaced(index, last = index == rows.lastIndex && cross == null),
+                top = afterRide || index > 0,
+            ) {
+                when (step) {
+                    is TripChangeStep.Gate -> {
+                        GateTitle(step)
+                        step.fee?.let { FeeRow(it, step.feeLabel.orEmpty()) }
+                    }
+                    is TripChangeStep.Walk -> {
+                        ChangeTitle(walkTitle(step))
+                        if (step.inside) {
+                            Text(
+                                text = stringResource(R.string.trip_live_walk_inside, step.toName),
+                                modifier = Modifier.padding(top = 2.dp),
+                                style = Small,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Slate900,
+                            )
+                        } else {
+                            Toward(name = step.toName, spoken = stringResource(R.string.trip_live_toward, step.toName), tint = Slate900)
+                        }
+                        // A trip from before the gates were kept names the corridor here instead.
+                        walk.corridorLabel?.takeIf { walk.steps.isEmpty() }?.let {
+                            Text(text = stringResource(R.string.trip_live_walk_corridor, it), modifier = Modifier.padding(top = 2.dp), style = Small, color = Slate900)
+                        }
+                    }
+                }
+            }
+        }
+        if (cross != null) {
+            val inside = rows.lastOrNull()?.insideAfter == true
+            ChangeRow(rail = rail, insideBefore = inside, insideAfter = inside, mark = null, modifier = spaced(rows.size, last = true)) {
+                ChangeTitle(crossTitle(cross, next.platformCode))
+                if (cross == TripCrossing.CONCOURSE) {
+                    Text(stringResource(R.string.trip_live_crossing_shut), modifier = Modifier.padding(top = 2.dp), style = Small, color = Amber700)
+                }
+            }
+        }
+    }
+}
+
+/** Changing vehicles without leaving the station: solid grey, inside all the way. */
+@Composable
+private fun SpotChange(ride: TripLeg.Ride, rail: Color) {
+    ChangeRow(
+        rail = rail,
+        insideBefore = true,
+        insideAfter = true,
+        mark = {
+            StepMark(Slate700) { TransferIcon(bus = ride.isBus, modifier = Modifier.size(14.dp), tint = PageGround, arrowsTint = Slate900) }
+        },
+        modifier = Modifier.padding(top = StepGap + 8.dp, bottom = StepGap + 8.dp),
+    ) {
+        ChangeTitle(stringResource(if (ride.isBus) R.string.trip_live_change_bus else R.string.trip_live_change_train))
+        ride.platformCode?.let {
+            val platform = stringResource(CopyR.string.trip_platform, formatPlatformCode(it))
+            Toward(name = platform, spoken = stringResource(R.string.trip_live_toward, platform), tint = Slate900)
+        }
+        if (ride.regates) SpotNote(stringResource(R.string.trip_live_regate), FontWeight.SemiBold)
+        ride.spotWalk?.let { SpotNote(stringResource(R.string.trip_live_walk_concourse, walkMinutes(it.durationS))) }
+        ride.changeHint?.let {
+            SpotNote(
+                stringResource(
+                    when (it) {
+                        TripChangeHint.ORIGIN_SEAT -> R.string.trip_live_change_hint_origin_seat
+                        TripChangeHint.SAME_PLATFORM -> R.string.trip_live_change_hint_same_platform
+                    },
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SpotNote(text: String, weight: FontWeight = FontWeight.Normal) {
+    Text(text = text, modifier = Modifier.padding(top = 4.dp), style = Small, fontWeight = weight, color = Slate900)
 }
 
 /** A step's mark on the rail: the walker, the change, the pin. */
@@ -482,42 +757,6 @@ private fun StepMark(fill: Color, size: Dp = StepNode, content: @Composable () -
     ) { content() }
 }
 
-/** Two rides through the same station: a change on the spot, set like a walk. */
-@Composable
-private fun ChangeStep(bus: Boolean) {
-    OffCardStep(
-        title = stringResource(if (bus) R.string.trip_live_change_bus else R.string.trip_live_change_train),
-        mark = { TransferIcon(bus = bus, modifier = Modifier.size(14.dp), tint = PageGround, arrowsTint = Slate900) },
-    )
-}
-
-/** A walk between rides: how far, where to, and the exit to leave by where one is on record. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun WalkStep(walk: TripLeg.Transfer, modifier: Modifier = Modifier) {
-    OffCardStep(
-        title = if (walk.distanceM > 0) stringResource(R.string.trip_live_walk_metres, walk.distanceM) else stringResource(R.string.trip_live_walk_unmeasured),
-        mark = { Icon(CommuteIcons.WalkFilled, contentDescription = null, modifier = Modifier.size(14.dp), tint = PageGround) },
-        modifier = modifier,
-    ) {
-        Toward(name = walk.to.name, spoken = stringResource(R.string.trip_live_toward, walk.to.name), tint = Slate900)
-        walk.corridorLabel?.let {
-            Text(text = stringResource(R.string.trip_live_walk_corridor, it), modifier = Modifier.padding(top = 2.dp), style = Small, color = Slate900)
-        }
-        walk.fromExit?.let { exit ->
-            FlowRow(
-                modifier = Modifier.padding(top = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(CommuteIcons.ExitOut, contentDescription = null, modifier = Modifier.size(16.dp).alpha(0.6f), tint = Slate900)
-                Text(text = stringResource(R.string.trip_live_exit_out), style = Small, color = Slate900)
-                ExitBadge(code = exit)
-            }
-        }
-    }
-}
-
 /** The end of the trip: the rail ([rail], or a walk's dots) running into the pin on its card. */
 @Composable
 private fun DestinationStep(name: String, rail: Color?, modifier: Modifier = Modifier, time: @Composable () -> Unit) {
@@ -529,7 +768,7 @@ private fun DestinationStep(name: String, rail: Color?, modifier: Modifier = Mod
             .border(2.dp, Slate200.copy(alpha = 0.4f), ActionShape),
     ) {
         TimelineRow(
-            top = SolidColor(rail ?: Fixed.Slate400),
+            top = SolidColor(rail ?: Slate400),
             bottom = null,
             topDotted = rail == null,
             node = {
@@ -570,3 +809,7 @@ private fun TripStepsRidingPreview() = StepsPreview(TripPreviewData.riding())
 @Preview(showBackground = true, heightDp = 1000)
 @Composable
 private fun TripStepsWalkingPreview() = StepsPreview(TripPreviewData.walking())
+
+@Preview(showBackground = true, heightDp = 1600)
+@Composable
+private fun TripStepsChangesPreview() = StepsPreview(TripPreviewData.changes())

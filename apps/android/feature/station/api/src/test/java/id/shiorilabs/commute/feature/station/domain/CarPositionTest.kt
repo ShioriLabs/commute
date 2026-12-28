@@ -1,4 +1,4 @@
-package id.shiorilabs.commute.feature.journey.domain
+package id.shiorilabs.commute.feature.station.domain
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -13,7 +13,7 @@ class CarPositionTest {
     private fun on(day: String, clock: String) = OffsetDateTime.parse("2026-12-${day}T$clock:00+07:00").toInstant()
 
     private fun ends(line: String, position: Int, at: java.time.Instant? = null, arrivesAt: java.time.Instant? = null) =
-        womenOnlyCars(ride(line, "A", "B", departureAt = at, arrivalAt = arrivesAt).copy(carPosition = position))?.ends ?: 0
+        womenOnlyCars(line.substringBefore(':'), position, at, arrivesAt)?.ends ?: 0
 
     private val front = CarThird.FRONT
     private val middle = CarThird.MIDDLE
@@ -42,7 +42,7 @@ class CarPositionTest {
         assertEquals(0, ends("LRTJBDB:BK", back, on("27", "12:00")))
         // Christmas, a Friday
         assertEquals(0, ends("LRTJBDB:BK", back, on("25", "12:00")))
-        assertTrue(womenOnlyCars(ride("LRTJBDB:BK", "A", "B", departureAt = on("28", "12:00")).copy(carPosition = back))!!.lastOnly)
+        assertTrue(womenOnlyCars("LRTJBDB", back, on("28", "12:00"), null)!!.lastOnly)
     }
 
     @Test

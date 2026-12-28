@@ -118,6 +118,19 @@ sealed interface TripLeg {
          * line between its stops.
          */
         val hopShapes: List<String?> = emptyList(),
+        /** Boarded across the station's tracks: which way round. `null` everywhere else, or where it can't be told. */
+        val crossingVia: TripCrossing? = null,
+        /** Changed into on the spot, but out of one set of gates and into the next (KRL to KA Bandara). */
+        val regates: Boolean = false,
+        /** The walk between platforms to change into it on the spot, where it is known. */
+        val spotWalk: TripSpotWalk? = null,
+        val changeHint: TripChangeHint? = null,
+        /** The thirds of the train to board for a short way at the last stop: 1 front, 2 middle, 4 back, added up. */
+        val carPosition: Int? = null,
+        /** What [carPosition] is close to: a door (`LRTJBDB-SET:A`) or a change (`transfer:B`). */
+        val carPositionFor: String? = null,
+        /** [carPosition] is for this train alone: the best car here changes with the hour. */
+        val carPositionVaries: Boolean = false,
     ) : TripLeg {
 
         init {
@@ -168,6 +181,8 @@ sealed interface TripLeg {
         val fromExit: String? = null,
         /** That exit's board, its entries as printed; empty until transcribed, or on a trip stored before this was kept. */
         val fromExitSigns: List<TripExitSign> = emptyList(),
+        /** Everything done on the way, gates included, in order; empty on a trip stored before this was kept. */
+        val steps: List<TripChangeStep> = emptyList(),
     ) : TripLeg
 }
 

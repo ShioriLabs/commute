@@ -1,7 +1,6 @@
 package id.shiorilabs.commute.core.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +33,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import id.shiorilabs.commute.core.ui.ext.ringedCircle
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.theme.PageGround
 import id.shiorilabs.commute.core.ui.theme.Slate500
@@ -98,13 +98,17 @@ fun TimelineRow(
             placeable[TimelineAnchor].takeIf { it != AlignmentLine.Unspecified }
         }
         val center = (anchor?.let { contentY + it } ?: (height / 2)).coerceIn(0, height)
-        val railTop = topMeasurables.map { it.measure(Constraints.fixed(line, center)) }
-        val railBottom = bottomMeasurables.map { it.measure(Constraints.fixed(line, height - center)) }
+        // A bar runs on under the node; dots stop at its edges, so none shows half from under it.
+        val nodeHalf = (nodes.maxOfOrNull { it.height } ?: 0) / 2
+        val topEnd = (if (topDotted) center - nodeHalf else center).coerceAtLeast(0)
+        val bottomStart = (if (bottomDotted) center + nodeHalf else center).coerceAtMost(height)
+        val railTop = topMeasurables.map { it.measure(Constraints.fixed(line, topEnd)) }
+        val railBottom = bottomMeasurables.map { it.measure(Constraints.fixed(line, height - bottomStart)) }
 
         layout(width, height) {
             val railX = centre - line / 2
             railTop.forEach { it.place(railX, 0) }
-            railBottom.forEach { it.place(railX, center) }
+            railBottom.forEach { it.place(railX, bottomStart) }
             nodes.forEach { it.place(centre - it.width / 2, center - it.height / 2) }
             contents.forEach { it.place(start, contentY) }
         }
@@ -152,31 +156,19 @@ private val WalkDotRadius = 2.75.dp
 
 /**
  * A walk's rail: dots in [brush] rather than a bar, because a bar says a line runs here and none
- * does. Only whole dots, the first and last flush with the ends and the gaps between them even, as
- * the web lays them with `background-repeat: space`, so the two halves either side of a node still
- * line up with a walk's own.
+ * does. Whole dots, evenly apart; stretches that meet carry on in step, half a space each side.
  */
 private fun Modifier.walkDots(brush: Brush): Modifier = drawBehind {
-    val pitch = WalkDotPitch.toPx()
-    val count = maxOf(1, (size.height / pitch).toInt())
-    val gap = if (count > 1) (size.height - count * pitch) / (count - 1) else 0f
-    val x = size.width / 2
-    repeat(count) { i ->
-        val y = if (count > 1) pitch / 2 + i * (pitch + gap) else size.height / 2
-        drawCircle(brush = brush, radius = WalkDotRadius.toPx(), center = Offset(x, y))
-    }
+    val count = (size.height / WalkDotPitch.toPx()).roundToInt()
+    if (count <= 0) return@drawBehind
+    val step = size.height / count
+    repeat(count) { drawCircle(brush = brush, radius = WalkDotRadius.toPx(), center = Offset(size.width / 2, step * (it + 0.5f))) }
 }
 
 /** A stop on the rail: a disc of [fill] ringed in [ring]. */
 @Composable
 fun TimelineNode(size: Dp, fill: Color, ring: Color, ringWidth: Dp = 3.dp) {
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(fill)
-            .border(ringWidth, ring, CircleShape),
-    )
+    Box(Modifier.size(size).ringedCircle(fill, ring, ringWidth))
 }
 
 /** A vehicle with the swap arrows on it: a change, by train or by bus. The web's `TransferIcon`. */

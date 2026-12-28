@@ -291,20 +291,6 @@
     <!-- The same where there is nothing to tap, always followed by the door's badge -->
     <string name="journey_exit_out">Keluar lewat</string>
     <string name="journey_exit_in">Masuk lewat</string>
-    <!-- Where on the train to board (the web's car-position-hint.tsx) -->
-    <string name="journey_car_front">Depan</string>
-    <string name="journey_car_middle">Tengah</string>
-    <string name="journey_car_back">Belakang</string>
-    <!-- Spoken for the drawing. %1$s is "depan" or "tengah atau belakang"; then what it is close to -->
-    <string name="journey_car_spoken">Naik di gerbong %1$s</string>
-    <string name="journey_car_or">" atau "</string>
-    <!-- %1$s is the door's signed name -->
-    <string name="journey_car_spoken_exit">, dekat pintu %1$s</string>
-    <!-- %1$s is the next line's name -->
-    <string name="journey_car_spoken_change">, buat pindah ke %1$s</string>
-    <string name="journey_car_spoken_change_train">, buat pindah kereta</string>
-    <string name="journey_car_women_ends">Gerbong paling ujung khusus wanita</string>
-    <string name="journey_car_women_back">Gerbong paling belakang khusus wanita</string>
     <string name="journey_change_hint_origin_seat">Keretanya berangkat dari sini</string>
     <string name="journey_change_hint_same_platform">Keretanya bakal berangkat dari peron kamu</string>
     <string name="journey_fold">Lipat</string>

@@ -1,4 +1,4 @@
-package id.shiorilabs.commute.feature.journey.presentation.components
+package id.shiorilabs.commute.feature.station.presentation.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -52,15 +52,13 @@ import id.shiorilabs.commute.core.ui.theme.Paper
 import id.shiorilabs.commute.core.ui.theme.Slate400
 import id.shiorilabs.commute.core.ui.theme.Slate600
 import id.shiorilabs.commute.core.ui.theme.Slate900
-import id.shiorilabs.commute.feature.journey.R
-import id.shiorilabs.commute.feature.journey.domain.CarPositionReason
-import id.shiorilabs.commute.feature.journey.domain.CarThird
-import id.shiorilabs.commute.feature.journey.domain.JourneyLeg
-import id.shiorilabs.commute.feature.journey.domain.WomenOnlyCars
-import id.shiorilabs.commute.feature.journey.domain.carPositionReason
-import id.shiorilabs.commute.feature.journey.domain.womenOnlyCars
-import id.shiorilabs.commute.feature.journey.presentation.JourneyPreviewData
-import id.shiorilabs.commute.feature.station.domain.LineInfo
+import id.shiorilabs.commute.feature.station.api.R
+import id.shiorilabs.commute.feature.station.domain.CarPositionReason
+import id.shiorilabs.commute.feature.station.domain.CarThird
+import id.shiorilabs.commute.feature.station.domain.WomenOnlyCars
+import id.shiorilabs.commute.feature.station.domain.carPositionReason
+import id.shiorilabs.commute.feature.station.domain.womenOnlyCars
+import java.time.Instant
 
 /*
  * Where on the train to board so the way out, or the next train, is close: the web's
@@ -69,27 +67,37 @@ import id.shiorilabs.commute.feature.station.domain.LineInfo
 
 /** Back to front: positions are relative to the way the train runs, drawn to the right. */
 private val THIRDS = listOf(
-    CarThird.BACK to R.string.journey_car_back,
-    CarThird.MIDDLE to R.string.journey_car_middle,
-    CarThird.FRONT to R.string.journey_car_front,
+    CarThird.BACK to R.string.car_position_back,
+    CarThird.MIDDLE to R.string.car_position_middle,
+    CarThird.FRONT to R.string.car_position_front,
 )
 
+/** One line the next train may be: its code and colour, for its roundel, and its name. */
+data class NextLine(val code: String, val color: String, val name: String)
+
+/** The train changed to. [sameLine] as the one boarded: then its name tells nothing. */
+data class NextTrain(val operator: String, val lines: List<NextLine>, val sameLine: Boolean)
+
+/** [carPosition] and [carPositionFor] are the ride's, as the API gives them; draws nothing without a car to advise. */
 @Composable
-internal fun CarPositionHint(
-    ride: JourneyLeg.Ride,
-    next: JourneyLeg.Ride?,
+fun CarPositionHint(
+    carPosition: Int?,
+    carPositionFor: String?,
+    operator: String,
+    departureAt: Instant?,
+    arrivalAt: Instant?,
+    next: NextTrain?,
     color: Color,
-    lines: Map<String, LineInfo>,
     modifier: Modifier = Modifier,
 ) {
-    val mask = ride.carPosition ?: return
+    val mask = carPosition ?: return
     val lit = THIRDS.indices.filter { mask and THIRDS[it].first != 0 }
     if (lit.isEmpty()) return
-    val reason = carPositionReason(ride.carPositionFor)
-    val nextLines = next?.let { legLines(it, lines) }.orEmpty()
-    val womenOnly = womenOnlyCars(ride)
+    val reason = carPositionReason(carPositionFor)
+    val nextLines = next?.lines.orEmpty()
+    val womenOnly = womenOnlyCars(operator, mask, departureAt, arrivalAt)
     val stroke = color.lineStroke()
-    val spoken = spokenHint(lit, reason, next, nextLines.firstOrNull()?.name?.takeIf { next?.line != ride.line })
+    val spoken = spokenHint(lit, reason, next)
 
     Column(modifier) {
         Column(
@@ -160,7 +168,7 @@ internal fun CarPositionHint(
             ) {
                 Box(Modifier.size(width = 10.dp, height = 4.dp).background(MaterialTheme.colorScheme.primary))
                 Text(
-                    text = stringResource(if (womenOnly.lastOnly) R.string.journey_car_women_back else R.string.journey_car_women_ends),
+                    text = stringResource(if (womenOnly.lastOnly) R.string.car_position_women_back else R.string.car_position_women_ends),
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
                     color = Slate600,
                 )
@@ -171,20 +179,21 @@ internal fun CarPositionHint(
 
 /** "Naik di gerbong tengah atau belakang, buat pindah ke Lin Bogor": front first, as it is said. */
 @Composable
-private fun spokenHint(lit: List<Int>, reason: CarPositionReason?, next: JourneyLeg.Ride?, nextLine: String?): String {
+private fun spokenHint(lit: List<Int>, reason: CarPositionReason?, next: NextTrain?): String {
+    val nextLine = next?.takeIf { !it.sameLine }?.lines?.firstOrNull()?.name
     val names = lit.reversed().map { stringResource(THIRDS[it].second).lowercase() }
-    val where = stringResource(R.string.journey_car_spoken, names.joinToString(stringResource(R.string.journey_car_or)))
+    val where = stringResource(R.string.car_position_spoken, names.joinToString(stringResource(R.string.car_position_or)))
     return where + when {
-        reason is CarPositionReason.Exit -> stringResource(R.string.journey_car_spoken_exit, reason.ref)
+        reason is CarPositionReason.Exit -> stringResource(R.string.car_position_spoken_exit, reason.ref)
         reason == null || next == null -> ""
-        nextLine != null -> stringResource(R.string.journey_car_spoken_change, nextLine)
-        else -> stringResource(R.string.journey_car_spoken_change_train)
+        nextLine != null -> stringResource(R.string.car_position_spoken_change, nextLine)
+        else -> stringResource(R.string.car_position_spoken_change_train)
     }
 }
 
 /** A station's gate on the rail, white like the line roundels. */
 @Composable
-internal fun GateMark(out: Boolean, modifier: Modifier = Modifier) {
+fun GateMark(out: Boolean, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .size(24.dp)
@@ -263,20 +272,25 @@ private fun DrawScope.window(x: Float, glass: Color) =
 @Preview(showBackground = true)
 @Composable
 private fun CarPositionHintPreview() {
-    val rides = JourneyPreviewData.journey.legs.filterIsInstance<JourneyLeg.Ride>()
     CommutePreviewScaffold {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             CarPositionHint(
-                ride = rides[0].copy(carPosition = 6, carPositionFor = "transfer:C"),
-                next = rides[1],
+                carPosition = 6,
+                carPositionFor = "transfer:C",
+                operator = "KCI",
+                departureAt = null,
+                arrivalAt = null,
+                next = NextTrain("KCI", listOf(NextLine("C", "#00A9E0", "Lin Cikarang")), sameLine = false),
                 color = parseHexColor("#E4002B"),
-                lines = JourneyPreviewData.lines,
             )
             CarPositionHint(
-                ride = rides[1].copy(carPosition = 1, carPositionFor = "KCI-SUD:C"),
+                carPosition = 1,
+                carPositionFor = "KCI-SUD:C",
+                operator = "KCI",
+                departureAt = null,
+                arrivalAt = null,
                 next = null,
                 color = parseHexColor("#00A9E0"),
-                lines = JourneyPreviewData.lines,
             )
         }
     }

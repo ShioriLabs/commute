@@ -139,10 +139,31 @@
     <!-- %1$d is metres walked -->
     <string name="trip_live_walk_metres">Jalan %1$d m</string>
     <string name="trip_live_walk_unmeasured">Pindah</string>
-    <string name="trip_live_exit_out">keluar</string>
+    <!-- %1$d is minutes, for a walk nobody has measured -->
+    <string name="trip_live_walk_time">Jalan ±%1$d mnt</string>
+    <!-- %1$s is the station walked through, between its gates -->
+    <string name="trip_live_walk_inside">Lewat dalam %1$s</string>
+    <!-- After a paid corridor's name; %1$s is the fare, as Rp3.500 -->
+    <string name="trip_live_corridor_fare">· %1$s</string>
+    <!-- A station's gates; the door's badge follows where one is known -->
+    <string name="trip_live_tap_out">Tap keluar</string>
+    <string name="trip_live_tap_in">Tap masuk</string>
+    <!-- The same where there is nothing to tap, always followed by the door's badge -->
+    <string name="trip_live_exit_out">Keluar lewat</string>
+    <string name="trip_live_exit_in">Masuk lewat</string>
+    <!-- Across the station's tracks to the platform -->
+    <string name="trip_live_cross_tracks">Nyebrang rel</string>
+    <string name="trip_live_cross_tracks_to">Nyebrang rel ke Peron %1$s</string>
+    <string name="trip_live_cross_above">Lewat atas</string>
+    <string name="trip_live_cross_above_to">Lewat atas ke Peron %1$s</string>
+    <string name="trip_live_crossing_shut">Perlintasan ditutup</string>
     <!-- Two rides through one station: a change on the spot, not a walk. -->
     <string name="trip_live_change_train">Pindah kereta</string>
     <string name="trip_live_change_bus">Pindah bus</string>
+    <string name="trip_live_regate">Tap keluar, terus tap masuk lagi</string>
+    <string name="trip_live_walk_concourse">Lewat concourse, jalan ±%1$d mnt</string>
+    <string name="trip_live_change_hint_origin_seat">Keretanya berangkat dari sini</string>
+    <string name="trip_live_change_hint_same_platform">Keretanya bakal berangkat dari peron kamu</string>
     <string name="trip_live_walk_corridor">Lewat %1$s</string>
     <string name="trip_live_no_location">Tanpa izin lokasi, posisi kamu diperkirakan dari jadwal aja.</string>
     <string name="trip_live_location_off">Posisi akurat saat OTW lagi dimatikan di Pengaturan, jadi posisi kamu diperkirakan dari jadwal aja.</string>

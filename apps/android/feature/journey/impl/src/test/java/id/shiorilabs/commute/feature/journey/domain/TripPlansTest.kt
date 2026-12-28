@@ -1,9 +1,13 @@
 package id.shiorilabs.commute.feature.journey.domain
 
 import id.shiorilabs.commute.core.navigation.Route
+import id.shiorilabs.commute.core.trip.TripChangeHint
+import id.shiorilabs.commute.core.trip.TripCrossing
 import id.shiorilabs.commute.core.trip.TripDeparture
 import id.shiorilabs.commute.core.trip.TripExitSign
 import id.shiorilabs.commute.core.trip.TripLeg
+import id.shiorilabs.commute.core.trip.TripSpotWalk
+import id.shiorilabs.commute.core.trip.TripChangeStep
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -50,6 +54,38 @@ class TripPlansTest {
         val plan = journey(ride("KCI:B", "KCI-MRI", "KCI-SUD"), leg, ride("MRTJ:M", "MRTJ-DKA", "MRTJ-BHI")).toTripPlan()
 
         assertEquals(listOf(TripExitSign("MRT Dukuh Atas BNI", "MRTJ-DKA")), (plan.legs[1] as TripLeg.Transfer).fromExitSigns)
+    }
+
+    @Test
+    fun `a change's steps, crossing and best car go into the plan with it`() {
+        val walk = walk("KCI-SUD", "MRTJ-DKA").copy(
+            steps = listOf(
+                ChangeStep.Gate(out = true, tap = true, door = ExitDoor("B", "JPM"), fee = Fee(1, "Koridor")),
+                ChangeStep.Walk(JourneyStop("KCI-SUD", "Sudirman"), JourneyStop("KCI-SUD", "Sudirman"), 140, 117),
+                ChangeStep.Walk(JourneyStop("KCI-SUD", "Sudirman"), JourneyStop("MRTJ-DKA", "Dukuh Atas"), 90, 75),
+            ),
+        )
+        val ride = ride("MRTJ:M", "MRTJ-DKA", "MRTJ-BHI").copy(
+            crossingVia = CrossingVia.CROSSING, regates = true, spotWalk = SpotWalk(CrossingVia.CONCOURSE, 175),
+            changeHint = ChangeHint.SAME_PLATFORM, carPosition = 3, carPositionFor = "transfer:A", carPositionVaries = true,
+        )
+        val plan = journey(walk, ride).toTripPlan()
+
+        assertEquals(
+            listOf(
+                TripChangeStep.Gate(out = true, tap = true, door = "B", doorName = "JPM", fee = 1, feeLabel = "Koridor"),
+                TripChangeStep.Walk("Sudirman", 140, 117, inside = true),
+                TripChangeStep.Walk("Dukuh Atas", 90, 75),
+            ),
+            (plan.legs[0] as TripLeg.Transfer).steps,
+        )
+        with(plan.ride(1)) {
+            assertEquals(TripCrossing.TRACKS, crossingVia)
+            assertEquals(true, regates)
+            assertEquals(TripSpotWalk(TripCrossing.CONCOURSE, 175), spotWalk)
+            assertEquals(TripChangeHint.SAME_PLATFORM, changeHint)
+            assertEquals(Triple(3, "transfer:A", true), Triple(carPosition, carPositionFor, carPositionVaries))
+        }
     }
 
     @Test

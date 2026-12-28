@@ -55,4 +55,19 @@
     <string name="station_no_schedule_title">Jadwal Tidak Tersedia</string>
     <string name="station_no_schedule_message">Lihat papan keberangkatan atau tanyakan pramusapa</string>
     <string name="station_no_schedule_illustration_description">Gambar petugas TransJakarta membungkuk di depan papan keberangkatan yang kosong</string>
+
+    <!-- Where on the train to board (the web's car-position-hint.tsx) -->
+    <string name="car_position_front">Depan</string>
+    <string name="car_position_middle">Tengah</string>
+    <string name="car_position_back">Belakang</string>
+    <!-- Spoken for the drawing. %1$s is "depan" or "tengah atau belakang"; then what it is close to -->
+    <string name="car_position_spoken">Naik di gerbong %1$s</string>
+    <string name="car_position_or">" atau "</string>
+    <!-- %1$s is the door's signed name -->
+    <string name="car_position_spoken_exit">, dekat pintu %1$s</string>
+    <!-- %1$s is the next line's name -->
+    <string name="car_position_spoken_change">, buat pindah ke %1$s</string>
+    <string name="car_position_spoken_change_train">, buat pindah kereta</string>
+    <string name="car_position_women_ends">Gerbong paling ujung khusus wanita</string>
+    <string name="car_position_women_back">Gerbong paling belakang khusus wanita</string>
 </resources>

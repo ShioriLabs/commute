@@ -134,6 +134,10 @@ import id.shiorilabs.commute.feature.station.domain.codeOfLineKey
 import id.shiorilabs.commute.feature.station.domain.formatPlatformCode
 import id.shiorilabs.commute.feature.station.domain.joinLabels
 import id.shiorilabs.commute.feature.station.domain.shortStationName
+import id.shiorilabs.commute.feature.station.presentation.components.CarPositionHint
+import id.shiorilabs.commute.feature.station.presentation.components.GateMark
+import id.shiorilabs.commute.feature.station.presentation.components.NextLine
+import id.shiorilabs.commute.feature.station.presentation.components.NextTrain
 import java.time.Duration
 import java.time.Instant
 import kotlin.math.roundToInt
@@ -813,7 +817,18 @@ private fun RideCard(
                     )
                 }
                 if (leg.carPosition != null) {
-                    CarPositionHint(leg, next, color, lines, Modifier.padding(start = StepTextStart, end = 16.dp))
+                    CarPositionHint(
+                        carPosition = leg.carPosition,
+                        carPositionFor = leg.carPositionFor,
+                        operator = leg.operator,
+                        departureAt = leg.departureAt,
+                        arrivalAt = leg.arrivalAt,
+                        next = next?.let { ride ->
+                            NextTrain(ride.operator, legLines(ride, lines).map { NextLine(it.code, it.color, it.name) }, sameLine = ride.line == leg.line)
+                        },
+                        color = color,
+                        modifier = Modifier.padding(start = StepTextStart, end = 16.dp),
+                    )
                 }
                 Box(Modifier.padding(start = StepTextStart, end = 16.dp)) {
                     if (intermediate.isNotEmpty()) {

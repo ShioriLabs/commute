@@ -3,6 +3,8 @@ plugins {
     // TripControllerImpl (@Binds), the nav contribution (@IntoSet), the service's injection.
     alias(libs.plugins.commute.android.hilt)
     alias(libs.plugins.commute.kotlin.serialization)
+    // TripStepsScreenshotTest: `recordPaparazziDebug` draws them into src/test/snapshots.
+    alias(libs.plugins.paparazzi)
 }
 
 android {

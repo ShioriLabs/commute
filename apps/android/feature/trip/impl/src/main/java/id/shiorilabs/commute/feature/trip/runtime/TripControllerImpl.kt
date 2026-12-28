@@ -17,6 +17,7 @@ import id.shiorilabs.commute.core.trip.TripEngine
 import id.shiorilabs.commute.core.trip.TripLeg
 import id.shiorilabs.commute.core.trip.TripPhase
 import id.shiorilabs.commute.core.trip.TripState
+import id.shiorilabs.commute.core.trip.boardedAfter
 import id.shiorilabs.commute.core.trip.expectedAlightingAt
 import id.shiorilabs.commute.core.trip.leftAt
 import id.shiorilabs.commute.core.trip.missedFrom
@@ -26,6 +27,7 @@ import id.shiorilabs.commute.core.trip.plannedReadyAt
 import id.shiorilabs.commute.core.trip.scheduledAtStop
 import id.shiorilabs.commute.core.trip.seenAt
 import id.shiorilabs.commute.core.trip.walkEndsAt
+import id.shiorilabs.commute.core.trip.withoutTrainBoundSteps
 import id.shiorilabs.commute.core.trip.TripEvent
 import id.shiorilabs.commute.core.trip.TripPlan
 import id.shiorilabs.commute.core.trip.TripStep
@@ -359,7 +361,7 @@ class TripControllerImpl @Inject constructor(
             tripId = null,
             nextDepartures = ride.nextDepartures.filter { it.isAfter(took) },
         )
-        val plan = TripPlan(trip.plan.legs.toMutableList().also { it[leg] = shifted })
+        val plan = TripPlan(trip.plan.legs.toMutableList().also { it[leg] = shifted }).withoutTrainBoundSteps(leg)
         log.event("later", mapOf("leg" to leg, "planned" to planned, "took" to took, "boarded" to boardedAt))
         // The boarding again, from before it, on the new plan: lateness, alerts and wake all read against it.
         return trip.copy(plan = plan) to TripEngine.step(plan, before.state, event)
@@ -605,7 +607,7 @@ class TripControllerImpl @Inject constructor(
                     replannedFor = null
                     return@withLock
                 }
-                val plan = TripPlan(current.plan.legs.take(legIndex) + onward.legs)
+                val plan = TripPlan(current.plan.legs.take(legIndex) + onward.boardedAfter(ride).legs)
                 val told = tells(current.plan, state, now)
                 val aboard = state.phase == TripPhase.RIDING
                 // The first train lost and not yet told of, while riding on: told of when it's near.

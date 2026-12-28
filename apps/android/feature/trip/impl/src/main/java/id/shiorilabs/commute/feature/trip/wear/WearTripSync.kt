@@ -111,16 +111,25 @@ class WearTripSync @Inject constructor(
             val color = runCatching { line.colorCode.toColorInt() }.getOrNull() ?: return@mapNotNull null
             key to WearLine(line.name, color)
         }.toMap()
-        return WearTrip(plan.withoutShapes(), state.forWatch(), names, finished)
+        return WearTrip(plan.forWatch(), state.forWatch(), names, finished)
     }
 
-    /** The watch only draws the trip; the hops' shapes are for placing fixes, on the phone alone. */
-    private fun TripPlan.withoutShapes(): TripPlan =
+    /** The watch only draws the trip; the hops' shapes are for placing fixes, and a change's steps for its timeline, on the phone alone. */
+    private fun TripPlan.forWatch(): TripPlan =
         TripPlan(
             legs.map { leg ->
                 when (leg) {
-                    is TripLeg.Ride -> leg.copy(hopShapes = emptyList())
-                    is TripLeg.Transfer -> leg.copy(fromExitSigns = emptyList())
+                    is TripLeg.Ride -> leg.copy(
+                        hopShapes = emptyList(),
+                        crossingVia = null,
+                        regates = false,
+                        spotWalk = null,
+                        changeHint = null,
+                        carPosition = null,
+                        carPositionFor = null,
+                        carPositionVaries = false,
+                    )
+                    is TripLeg.Transfer -> leg.copy(fromExitSigns = emptyList(), steps = emptyList())
                 }
             },
         )

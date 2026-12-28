@@ -80,7 +80,7 @@ fun TripPlan.ontoEarlierTrain(legIndex: Int, leftAt: Instant): TripPlan? {
         moved[index] = before
         beforeIndex = index
     }
-    return TripPlan(moved)
+    return TripPlan(moved).withoutTrainBoundSteps(legIndex)
 }
 
 /**

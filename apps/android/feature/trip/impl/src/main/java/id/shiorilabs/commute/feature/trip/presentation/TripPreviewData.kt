@@ -2,11 +2,15 @@ package id.shiorilabs.commute.feature.trip.presentation
 
 import id.shiorilabs.commute.core.navigation.Route
 import id.shiorilabs.commute.core.trip.FinishReason
+import id.shiorilabs.commute.core.trip.TripChangeHint
+import id.shiorilabs.commute.core.trip.TripCrossing
 import id.shiorilabs.commute.core.trip.TripEngine
 import id.shiorilabs.commute.core.trip.TripExitSign
 import id.shiorilabs.commute.core.trip.TripLeg
 import id.shiorilabs.commute.core.trip.TripPhase
 import id.shiorilabs.commute.core.trip.TripPlan
+import id.shiorilabs.commute.core.trip.TripSpotWalk
+import id.shiorilabs.commute.core.trip.TripChangeStep
 import id.shiorilabs.commute.core.trip.TripStop
 import id.shiorilabs.commute.feature.station.domain.LineInfo
 import id.shiorilabs.commute.feature.trip.ActiveTrip
@@ -19,6 +23,8 @@ internal object TripPreviewData {
     val lines = mapOf(
         "KCI:BOO" to LineInfo("Commuter Line Bogor", "B", "#E4002B", "KCI"),
         "KCI:CKR" to LineInfo("Commuter Line Cikarang", "C", "#00A9E0", "KCI"),
+        "KCI:A" to LineInfo("Commuter Line Bandara", "A", "#0066B3", "KCI"),
+        "LRTJBDB:BK" to LineInfo("LRT Jabodebek Lin Bekasi", "BK", "#0F9D58", "LRTJBDB"),
     )
 
     val stationLines = mapOf(
@@ -78,6 +84,43 @@ internal object TripPreviewData {
         return trip.copy(
             plan = trip.plan.copy(legs = legs),
             state = trip.state.copy(legIndex = 2, phase = TripPhase.WAITING_TO_BOARD, walkingSince = now),
+        )
+    }
+
+    /**
+     * Every kind of change, as the trip details' own sample has them: a door out and in, a shut
+     * crossing, one on the spot. Waiting for the first train, or with [leg] and [position], further on.
+     */
+    fun changes(now: Instant = Instant.now(), leg: Int = 0, position: Double? = null): ActiveTrip {
+        fun at(minutes: Long) = now.plusSeconds(minutes * 60)
+        fun ride(line: String, headsign: String, names: List<String>, from: Long, each: Long) = TripLeg.Ride(
+            line = line,
+            operator = line.substringBefore(':'),
+            headsign = headsign,
+            stops = names.mapIndexed { k, name -> stop("${line.substringBefore(':')}-$name", name, k, at(from + k * each)) },
+            departureAt = at(from),
+            arrivalAt = at(from + (names.size - 1) * each),
+        )
+        val lrt = ride("LRTJBDB:BK", "Dukuh Atas Bank Syariah Indonesia", listOf("Cikoko", "Pancoran", "Kuningan", "Rasuna Said", "Setiabudi", "Dukuh Atas Bank Syariah Indonesia"), 4, 3)
+            .copy(carPosition = 4, carPositionFor = "LRTJBDB-DKA:B")
+        val loop = ride("KCI:CKR", "Angke", listOf("Sudirman", "Karet", "Tanah Abang", "Duri"), 32, 4)
+            .copy(platformCode = "2", crossingVia = TripCrossing.CONCOURSE, carPosition = 3, carPositionFor = "transfer:A")
+        val airport = ride("KCI:A", "Bandara Soekarno-Hatta", listOf("Duri", "Rawa Buaya", "Batu Ceper", "Bandara Soekarno-Hatta"), 52, 10)
+            .copy(platformCode = "5", regates = true, spotWalk = TripSpotWalk(TripCrossing.CONCOURSE, 175), changeHint = TripChangeHint.ORIGIN_SEAT)
+        val walk = TripLeg.Transfer(
+            lrt.stops.last(), loop.stops.first(), distanceM = 310, fromExit = "B",
+            steps = listOf(
+                TripChangeStep.Gate(out = true, tap = true, door = "B", doorName = "JPM Dukuh Atas"),
+                TripChangeStep.Walk("Sudirman", 310, 259),
+                TripChangeStep.Gate(out = false, tap = true, door = "C"),
+            ),
+        )
+        val plan = TripPlan(listOf(lrt, walk, loop, airport))
+        val state = TripEngine.start(plan, now, hasLocation = true).state
+        return ActiveTrip(
+            plan,
+            if (position == null) state.copy(legIndex = leg) else state.copy(legIndex = leg, phase = TripPhase.RIDING, position = position, confirmedPosition = position),
+            origin,
         )
     }
 

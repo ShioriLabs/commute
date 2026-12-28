@@ -1,4 +1,4 @@
-package id.shiorilabs.commute.feature.journey.domain
+package id.shiorilabs.commute.feature.station.domain
 
 import id.shiorilabs.commute.core.time.JAKARTA
 import id.shiorilabs.commute.core.time.ServiceDayName
@@ -56,12 +56,15 @@ data class WomenOnlyCars(
     val lastOnly: Boolean,
 )
 
-/** The women-only cars [ride]'s advice includes while the rider is on board; `null` when none, or when there is no time to tell. */
-fun womenOnlyCars(ride: JourneyLeg.Ride): WomenOnlyCars? {
-    val rule = WOMEN_ONLY[ride.operator] ?: return null
-    val ends = (ride.carPosition ?: 0) and rule.ends
+/**
+ * The women-only cars among [carPosition]'s on [operator]'s train while the rider is on board, from
+ * [departureAt] to [arrivalAt]; `null` when none, or when there is no time to tell.
+ */
+fun womenOnlyCars(operator: String, carPosition: Int, departureAt: Instant?, arrivalAt: Instant?): WomenOnlyCars? {
+    val rule = WOMEN_ONLY[operator] ?: return null
+    val ends = carPosition and rule.ends
     if (ends == 0) return null
-    if (rule.weekdays && listOfNotNull(ride.departureAt, ride.arrivalAt).none { rule.applies(it) }) return null
+    if (rule.weekdays && listOfNotNull(departureAt, arrivalAt).none { rule.applies(it) }) return null
     return WomenOnlyCars(ends, rule.share, lastOnly = rule.ends == CarThird.BACK)
 }
 

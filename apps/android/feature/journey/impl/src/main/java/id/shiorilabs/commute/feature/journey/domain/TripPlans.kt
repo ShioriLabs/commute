@@ -1,11 +1,15 @@
 package id.shiorilabs.commute.feature.journey.domain
 
 import id.shiorilabs.commute.core.navigation.Route
+import id.shiorilabs.commute.core.trip.TripChangeHint
+import id.shiorilabs.commute.core.trip.TripCrossing
 import id.shiorilabs.commute.core.trip.TripDeparture
 import id.shiorilabs.commute.core.trip.TripExitSign
 import id.shiorilabs.commute.core.trip.TripLeg
 import id.shiorilabs.commute.core.trip.TripPlan
 import id.shiorilabs.commute.core.trip.TripServiceLine
+import id.shiorilabs.commute.core.trip.TripSpotWalk
+import id.shiorilabs.commute.core.trip.TripChangeStep
 import id.shiorilabs.commute.core.trip.TripStop
 import java.time.Duration
 import java.time.Instant
@@ -38,6 +42,17 @@ fun Journey.toTripPlan(): TripPlan = TripPlan(
                     .takeIf { services -> services.any { it.line != leg.line } }
                     ?.map { TripServiceLine(it.line, it.headsign) }
                     .orEmpty(),
+                crossingVia = leg.crossingVia?.toTrip(),
+                regates = leg.regates,
+                spotWalk = leg.spotWalk?.let { TripSpotWalk(it.via.toTrip(), it.durationS) },
+                changeHint = when (leg.changeHint) {
+                    ChangeHint.ORIGIN_SEAT -> TripChangeHint.ORIGIN_SEAT
+                    ChangeHint.SAME_PLATFORM -> TripChangeHint.SAME_PLATFORM
+                    null -> null
+                },
+                carPosition = leg.carPosition,
+                carPositionFor = leg.carPositionFor,
+                carPositionVaries = leg.carPositionVaries,
             )
             is JourneyLeg.Transfer -> TripLeg.Transfer(
                 from = leg.from.toTripStop(),
@@ -46,6 +61,7 @@ fun Journey.toTripPlan(): TripPlan = TripPlan(
                 corridorLabel = leg.corridorLabel,
                 fromExit = leg.fromExit,
                 fromExitSigns = leg.fromExitSigns.map { TripExitSign(it.text, it.stationId) },
+                steps = leg.steps.mapNotNull { it.toTrip() },
             )
         }
     },
@@ -64,6 +80,18 @@ private fun earlierOf(leg: JourneyLeg.Ride): List<TripDeparture> {
         .sortedBy { it.departureAt }
         .takeLast(EARLIER_DEPARTURES_KEPT)
         .map { TripDeparture(it.departureAt, it.arrivalAt, it.tripId, it.headsign, it.connectBy) }
+}
+
+private fun CrossingVia.toTrip() = when (this) {
+    CrossingVia.CROSSING -> TripCrossing.TRACKS
+    CrossingVia.CONCOURSE -> TripCrossing.CONCOURSE
+}
+
+private fun ChangeStep.toTrip(): TripChangeStep? = when (this) {
+    is ChangeStep.Gate -> TripChangeStep.Gate(out, tap, door?.ref, door?.name, fee?.fare, fee?.label)
+    is ChangeStep.Walk -> TripChangeStep.Walk(to.name, distanceM, durationS, inside = from.id == to.id)
+    // The next ride's, not the walk's (`changeStepsOf`).
+    is ChangeStep.Cross -> null
 }
 
 private fun JourneyStop.toTripStop(scheduledAt: Instant? = null) =
