@@ -251,6 +251,66 @@ async function savedRoute(page: Page, check: Check) {
   check('saved route: a new tab gets the shareable page', new URL(tab.url()).pathname === '/fare' || await tab.waitForURL(/\/fare\?/, { timeout: 5000 }).then(() => true, () => false), tab.url())
 }
 
+/** A card for now asks Temukan for now, whatever time is stored there. The stored one stays. */
+async function storedTime(page: Page, check: Check) {
+  const later = new Date(Date.now() + 26 * 3_600_000)
+  later.setMinutes(0, 0, 0)
+  const stored = later.toISOString()
+  await page.addInitScript((criteria) => {
+    if (!localStorage.getItem('fare-criteria')) localStorage.setItem('fare-criteria', criteria)
+  }, JSON.stringify({ fareTime: stored, timeMode: 'depart' }))
+  await openHomeWithRoute(page)
+  const storedNow = () => page.evaluate(() => (JSON.parse(localStorage.getItem('fare-criteria')!) as { fareTime: string }).fareTime)
+  const time = page.getByRole('button', { name: /^Berangkat / }).and(page.locator('[aria-haspopup=dialog]'))
+
+  const list = page.getByRole('list', { name: /^Keberangkatan berikutnya dari Manggarai/ })
+  await list.getByRole('button').first().evaluate((el: HTMLElement) => el.click())
+  await until(page, '/search')
+  await time.first().waitFor({ state: 'attached' })
+  check('stored time: the card asks for now', await time.first().getAttribute('aria-label') === 'Berangkat sekarang', await time.first().getAttribute('aria-label'))
+  check('stored time: stays stored', await storedNow() === stored, await storedNow())
+
+  // Picking a time, then going back to now, is the rider's choice.
+  await time.first().evaluate((el: HTMLElement) => el.click())
+  await page.getByRole('button', { name: '+1 jam' }).click()
+  await page.getByRole('button', { name: 'Atur', exact: true }).click()
+  await settle(page)
+  const picked = await storedNow()
+  check('stored time: a picked time is stored', picked !== stored && picked !== 'now', picked)
+  await time.first().evaluate((el: HTMLElement) => el.click())
+  await page.getByRole('button', { name: 'Sekarang', exact: true }).click()
+  await settle(page)
+  check('stored time: so is going back to now', await storedNow() === 'now', await storedNow())
+}
+
+/** The arrive-by request fails and the trip for now is late: the card still says so, and opens on now. */
+async function lateCommute(page: Page, check: Check) {
+  const wib = new Date(Date.now() + 7 * 3_600_000)
+  const startsAt = (wib.getUTCHours() * 60 + wib.getUTCMinutes() + 12) % 1440
+  await page.addInitScript((places) => {
+    localStorage.setItem('commute-places', places)
+    localStorage.setItem('fare-criteria', JSON.stringify({ fareTime: new Date(Date.now() + 26 * 3_600_000).toISOString(), timeMode: 'depart' }))
+  }, JSON.stringify({
+    home: { stationId: 'KCI-BOO', minutes: 5 },
+    other: { stationId: 'KCI-MRI', minutes: 5 },
+    startsAt,
+    endsAt: (startsAt + 480) % 1440,
+    days: [0, 1, 2, 3, 4, 5, 6],
+    holidays: true
+  }))
+  await page.route(/arriveBy=/, route => route.abort())
+  await openHome(page)
+  const plan = page.locator('main article', { hasText: 'Ke Kantor' }).locator('button', { hasText: 'Tiba' })
+  await plan.waitFor()
+  const text = await plan.innerText()
+  check('late commute: warns', text.includes('Udah gak keburu'), text)
+  await plan.evaluate((el: HTMLElement) => el.click())
+  await until(page, '/search')
+  const time = page.locator('[aria-haspopup=dialog][aria-label^="Berangkat "]').first()
+  await time.waitFor({ state: 'attached' })
+  check('late commute: opens on now', await time.getAttribute('aria-label') === 'Berangkat sekarang', await time.getAttribute('aria-label'))
+}
+
 const consoleInput = (page: Page) => page.getByRole('combobox', { name: 'Cari stasiun, halte, lin, atau rute' })
 
 async function openConsole(page: Page) {
@@ -516,6 +576,9 @@ async function main() {
     scenario(browser, 'desktop station ends', DESKTOP, stationEnds),
     scenario(browser, 'phone saved route', PHONE, savedRoute),
     scenario(browser, 'desktop saved route', DESKTOP, savedRoute),
+    scenario(browser, 'phone stored time', PHONE, storedTime),
+    scenario(browser, 'desktop stored time', DESKTOP, storedTime),
+    scenario(browser, 'late commute', PHONE, lateCommute),
     scenario(browser, 'desktop console', DESKTOP, desktopConsole),
     scenario(browser, 'map hotkey', DESKTOP, mapHotkey),
     scenario(browser, 'escape order', DESKTOP, escapeOrder),

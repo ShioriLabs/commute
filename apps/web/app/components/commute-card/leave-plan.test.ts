@@ -1,7 +1,7 @@
 import type { OtwJourney } from '@commute/schemas'
 import { describe, expect, it } from 'vitest'
 import { otwJourney } from '~/components/fare-sheet/steps.fixture'
-import { nextAskAt, planToArrive, planToLeave } from './leave-plan'
+import { deadlineNoticeOf, nextAskAt, planToArrive, planToLeave } from './leave-plan'
 
 const at = (hhmm: string, day = 28) => `2026-12-${day}T${hhmm}:00+07:00`
 const ms = (hhmm: string, day = 28) => Date.parse(at(hhmm, day))
@@ -13,6 +13,18 @@ const train = (line: string, first: Run, ...more: Run[]): OtwJourney => ({
   departures: { byBoard: [], more: more.map(run) }
 })
 const bus = (over: Partial<OtwJourney> = {}): OtwJourney => ({ ...otwJourney([{ line: 'TJ:1' }]), ...over })
+
+describe('deadlineNoticeOf', () => {
+  it('warns about a late trip, even when the arrive-by request failed', () => {
+    expect(deadlineNoticeOf({ missed: false, late: true })).toBe('Udah gak keburu')
+    expect(deadlineNoticeOf({ missed: true, late: true })).toBe('Udah gak keburu')
+  })
+
+  it('says a missed deadline is tight when the trip still makes it', () => {
+    expect(deadlineNoticeOf({ missed: true, late: false })).toBe('Udah mepet')
+    expect(deadlineNoticeOf({ missed: false, late: false })).toBeNull()
+  })
+})
 
 describe('planToLeave', () => {
   it('takes the trip that arrives first, not the one that leaves first', () => {

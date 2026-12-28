@@ -86,8 +86,8 @@ export const SERVICE_HOURS: Record<string, Partial<Record<ServiceDay, ServiceWin
   'M': { ALL: [18000, 86260] },
   // 03:45-01:02
   'R': { ALL: [13500, 3720] },
-  // 05:30-22:48
-  'S': { ALL: [19800, 82080] },
+  // 05:30-22:56
+  'S': { ALL: [19800, 82560] },
   // 04:27-00:13
   'T': { ALL: [16020, 780] },
   // 05:00-21:14

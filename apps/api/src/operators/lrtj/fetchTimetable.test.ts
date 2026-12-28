@@ -16,9 +16,9 @@ const southbound: ApiTrip = {
 }
 
 describe('tripsToCsv', () => {
-  it('prints departures, the terminus arrival, and Ls for the stations that are not open', () => {
+  it('prints departures and the terminus arrival', () => {
     const csv = tripsToCsv('MGI', [southbound])
-    expect(csv.split('\n')[1]).toBe('2000,1,5:30,5:35,5:37,5:39,5:41,5:44,5:47,5:49,Ls,Ls,5:57')
+    expect(csv.split('\n')[1]).toBe('2000,1,5:30,5:35,5:37,5:39,5:41,5:44,5:47,5:49,5:51,5:54,5:57')
   })
 
   it('numbers trips even Manggarai-bound and odd Kelapa Gading-bound, clear of the poster\'s 1xxx', () => {
@@ -28,10 +28,10 @@ describe('tripsToCsv', () => {
     expect(tripsToCsv('PGD', [north]).split('\n')[1]!.split(',')[0]).toBe('2001')
   })
 
-  it('round-trips through the generator\'s validation, Pramuka calling', () => {
+  it('round-trips through the generator\'s validation, every station calling', () => {
     const { trips, errors } = parseTimetable('MGI', tripsToCsv('MGI', [southbound]))
     expect(errors).toEqual([])
-    expect(trips[0]!.departures.map(d => d.station)).toEqual(['PGD', 'BVU', 'BVS', 'PUM', 'EQS', 'VEL', 'RWM', 'PKA'])
+    expect(trips[0]!.departures.map(d => d.station)).toEqual(['PGD', 'BVU', 'BVS', 'PUM', 'EQS', 'VEL', 'RWM', 'PKA', 'KYM', 'MAT'])
   })
 
   it('refuses a station id it does not know', () => {

@@ -99,7 +99,14 @@ export default function SavedRouteCard({ from, to, onSelect, flush = false }: { 
   const openRoute = useOpenRoute()
   const select = (row: UpcomingRow) => onSelect
     ? onSelect()
-    : openRoute({ from, to, journey: row.journey.key, boardsAt: row.departures[0] ? boardingClock(row.departures[0].departureAt) : undefined })
+    : openRoute({
+        from,
+        to,
+        journey: row.journey.key,
+        boardsAt: row.departures[0] ? boardingClock(row.departures[0].departureAt) : undefined,
+        // The time these rows were asked with, never the rider's stored one.
+        when: rows.length === 0 && resumesAt ? { fareTime: resumesAt, timeMode: 'depart' } : LEAVE_NOW
+      })
 
   if (trip.isLoading || (!named && nextTrip.isLoading)) {
     return (

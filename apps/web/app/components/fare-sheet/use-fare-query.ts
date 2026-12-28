@@ -159,8 +159,11 @@ export function useFareQuery({
   /** Declared here, since it reports the current pair. */
   const setCriteria = useCallback((next: FareCriteria) => {
     setCriteriaState(next)
-    // Store what the rider chose, never what the URL set.
-    const { fareTime, timeMode } = next.fareTime === askedTime.current?.fareTime ? readFareCriteria() : next
+    // Another time is the rider's own. Forget the asked one, or going back to it isn't stored.
+    const asked = askedTime.current
+    if (asked && (next.fareTime !== asked.fareTime || next.timeMode !== asked.timeMode)) askedTime.current = null
+    // Store what the rider chose, never what the URL or askFor set.
+    const { fareTime, timeMode } = askedTime.current ? readFareCriteria() : next
     writeFareCriteria(criteriaToPersist({ ...next, fareTime, timeMode }, criteriaFromUrl.current))
     onStateChange?.(origin?.id ?? null, destination?.id ?? null, next)
   }, [onStateChange, origin?.id, destination?.id])
@@ -173,6 +176,8 @@ export function useFareQuery({
 
     const refresh = () => {
       if (!isStaleDeparture(fareTime, new Date(), stepOf(timeMode))) return false
+      // Still not the rider's choice, so keep theirs stored.
+      if (askedTime.current) askedTime.current = LEAVE_NOW
       setCriteria({ ...criteria, ...LEAVE_NOW })
       return true
     }

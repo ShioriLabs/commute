@@ -36,6 +36,7 @@ Home shows nothing new until both stations are set.
 - The flip button shows the other direction for now, ignoring the set times. It lasts until the app
   reopens or the direction turns by itself.
 - A tap opens Temukan on the same train, with the same time asked. That time is never stored.
+- A trip that arrives too late always says "Udah gak keburu", even when the arrive-by request failed.
 
 The code is `app/components/commute-card/`; the direction is `nextCommute` in
 `utils/commute-places.ts`.
