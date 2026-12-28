@@ -6,6 +6,12 @@ import id.shiorilabs.commute.feature.station.domain.LineInfo
 import id.shiorilabs.commute.feature.station.domain.StationBoard
 import java.time.Instant
 
+/** The feed without the [routes] the commute card stands for. */
+internal fun UIState<SavedStationsUiState>.withoutRoutes(routes: Set<Pair<String, String>>): UIState<SavedStationsUiState> {
+    if (this !is UIState.Success || routes.isEmpty()) return this
+    return copy(data = data.copy(entries = data.entries.filterNot { it is HomeEntry.RouteEntry && it.fromId to it.toId in routes }))
+}
+
 /** Something on the home feed: a pinned station's board, or a pinned Dari→Ke pair. */
 sealed interface HomeEntry {
 

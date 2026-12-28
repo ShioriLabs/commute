@@ -1,5 +1,7 @@
 package id.shiorilabs.commute.feature.journey.domain
 
+import id.shiorilabs.commute.core.datastore.CommuteDirection
+import id.shiorilabs.commute.core.datastore.commuteOf
 import id.shiorilabs.commute.core.datastore.CommutePlaces
 import id.shiorilabs.commute.core.time.JAKARTA
 import java.time.Duration

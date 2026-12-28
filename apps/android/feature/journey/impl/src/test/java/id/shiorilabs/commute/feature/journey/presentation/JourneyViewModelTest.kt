@@ -3,10 +3,12 @@ package id.shiorilabs.commute.feature.journey.presentation
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
+import id.shiorilabs.commute.core.datastore.CommutePlacesRepository
 import id.shiorilabs.commute.core.datastore.FakePreferencesDataStore
 import id.shiorilabs.commute.core.datastore.FarePreferencesRepository
 import id.shiorilabs.commute.core.datastore.LocationPreferencesRepository
 import id.shiorilabs.commute.core.datastore.RecentRoute
+import id.shiorilabs.commute.core.datastore.RoutePins
 import id.shiorilabs.commute.core.datastore.SavedEntry
 import id.shiorilabs.commute.core.datastore.SavedRepository
 import id.shiorilabs.commute.core.datastore.StoredFareCriteria
@@ -138,7 +140,7 @@ class JourneyViewModelTest {
     }
 
     private fun TestScope.viewModel(seed: Route.Otw = Route.Otw()): JourneyViewModel {
-        val viewModel = JourneyViewModel(seed, journeys, FakeSearchRepository(), FakeLineRepository(), preferences, saved, clock, location, directory, locationPreferences)
+        val viewModel = JourneyViewModel(seed, journeys, FakeSearchRepository(), FakeLineRepository(), preferences, saved, RoutePins(saved, CommutePlacesRepository(FakePreferencesDataStore(), saved)), clock, location, directory, locationPreferences)
         // WhileSubscribed: the state only flows while someone collects it, as the screen does.
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }
         return viewModel

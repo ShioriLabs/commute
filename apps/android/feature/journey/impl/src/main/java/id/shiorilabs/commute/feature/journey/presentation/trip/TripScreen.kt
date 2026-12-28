@@ -4,6 +4,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineBreak
 import id.shiorilabs.commute.core.ui.color.lineStroke
+import id.shiorilabs.commute.core.ui.components.ConfirmUnpinDialog
 import id.shiorilabs.commute.core.ui.ext.arrowAura
 import id.shiorilabs.commute.core.ui.ext.textScaled
 import id.shiorilabs.commute.core.ui.ext.parseHexColor
@@ -131,7 +132,9 @@ fun TripScreen(
     val navigator = LocalNavigator.current
     val context = LocalContext.current
     val shareTitle = stringResource(R.string.journey_share_title)
+    val unpinAsked by viewModel.unpinAsked.collectAsStateWithLifecycle()
 
+    ConfirmUnpinDialog(unpinAsked, onConfirm = viewModel::onConfirmUnpin, onDismiss = viewModel::onDismissUnpin)
     TripContent(
         state = state,
         innerPadding = innerPadding,

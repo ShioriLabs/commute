@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -52,10 +53,13 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.shiorilabs.commute.core.constants.OPERATOR_NAMES
 import id.shiorilabs.commute.core.constants.splitSponsor
+import id.shiorilabs.commute.core.datastore.CommuteDirection
 import id.shiorilabs.commute.core.navigation.LocalNavigator
 import id.shiorilabs.commute.core.type.UIState
 import id.shiorilabs.commute.core.ui.components.CommuteIconButton
+import id.shiorilabs.commute.core.ui.components.ConfirmUnpinDialog
 import id.shiorilabs.commute.core.ui.components.LineRoundel
+import id.shiorilabs.commute.core.ui.components.label
 import id.shiorilabs.commute.core.ui.components.RoundelSize
 import id.shiorilabs.commute.core.ui.components.SkeletonBlock
 import id.shiorilabs.commute.core.ui.ext.arrowAura
@@ -90,6 +94,8 @@ fun SavedStationsSettingsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val lines by viewModel.lines.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
+    val unpinAsked by viewModel.unpinAsked.collectAsStateWithLifecycle()
+    ConfirmUnpinDialog(unpinAsked, onConfirm = viewModel::onConfirmUnpin, onDismiss = viewModel::onDismissUnpin)
 
     SavedStationsSettingsContent(
         state = state,
@@ -208,7 +214,7 @@ private fun SavedStationRowItem(
     EditableRow(
         row = row,
         name = station.name,
-        removedName = place,
+        removedName = { RemovedName(place) },
         onToggle = onToggle,
         onMove = onMove,
     ) {
@@ -247,16 +253,15 @@ private fun SavedRouteRowItem(
         return
     }
     if (from == null || to == null) {
-        val fallback = "${row.fromId} → ${row.toId}"
         EditableRow(
             row = row,
             name = stringResource(R.string.settings_saved_route_name, row.fromId, row.toId),
-            removedName = fallback,
+            removedName = { RemovedPair(row.fromId, row.toId) },
             onToggle = onToggle,
             onMove = onMove,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = fallback, style = NameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                InlinePair(row.fromId, row.toId, NameStyle)
                 Text(text = stringResource(R.string.settings_saved_route_missing), style = SettingsRowDetail)
             }
         }
@@ -267,7 +272,7 @@ private fun SavedRouteRowItem(
     EditableRow(
         row = row,
         name = stringResource(R.string.settings_saved_route_name, from.name, to.name),
-        removedName = "$fromName → $toName",
+        removedName = { RemovedPair(fromName, toName) },
         onToggle = onToggle,
         onMove = onMove,
     ) {
@@ -285,10 +290,44 @@ private fun SavedRouteRowItem(
                 )
                 Text(text = toName, style = NameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text(text = stringResource(R.string.settings_saved_route), style = SettingsRowDetail)
+            Text(
+                text = row.use?.let { stringResource(R.string.settings_saved_route_commute, stringResource(it.label)) }
+                    ?: stringResource(R.string.settings_saved_route),
+                style = SettingsRowDetail,
+            )
         }
     }
 }
+
+/** A pair on one line, each name cut short on its own. */
+@Composable
+private fun InlinePair(from: String, to: String, style: TextStyle, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(from, modifier = Modifier.weight(1f, fill = false), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(
+            imageVector = CommuteIcons.ArrowRight,
+            contentDescription = stringResource(R.string.settings_saved_route_to),
+            modifier = Modifier.size(16.dp),
+            tint = style.color,
+        )
+        Text(to, modifier = Modifier.weight(1f, fill = false), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun RowScope.RemovedName(name: String) =
+    Text(name, modifier = Modifier.weight(1f, fill = false), style = RemovedStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+
+@Composable
+private fun RowScope.RemovedPair(from: String, to: String) =
+    InlinePair(from, to, RemovedStyle, Modifier.weight(1f, fill = false))
+
+private val RemovedStyle
+    @Composable get() = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, color = Slate600)
 
 /** A station's name without its sponsor, as the pair rows and the removed line show it. */
 private fun placeOf(station: Station): String = splitSponsor(station.name).first
@@ -311,7 +350,7 @@ private val NameStyle
 private fun EditableRow(
     row: SavedRow,
     name: String,
-    removedName: String,
+    removedName: @Composable RowScope.() -> Unit,
     onToggle: () -> Unit,
     onMove: (offset: Int) -> Unit,
     content: @Composable RowScope.() -> Unit,
@@ -326,15 +365,14 @@ private fun EditableRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (!row.isSaved) {
-            Text(
-                text = stringResource(R.string.settings_saved_removed, removedName),
+            Row(
                 modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = Slate600,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                removedName()
+                Text(stringResource(R.string.settings_saved_removed), style = RemovedStyle, maxLines = 1)
+            }
             val undo = stringResource(R.string.settings_saved_undo_description, name)
             Text(
                 text = stringResource(R.string.settings_saved_undo),
@@ -496,6 +534,7 @@ private fun SavedStationsSettingsContentPreview() {
                         toId = "MRTJ-BHI",
                         from = UIState.Success(manggarai),
                         to = UIState.Success(bundaranHi),
+                        use = CommuteDirection.OUT,
                         isFirst = false,
                         isLast = false,
                     ),

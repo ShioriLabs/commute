@@ -1,6 +1,5 @@
 package id.shiorilabs.commute.feature.journey.presentation.commute
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,13 +41,14 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.shiorilabs.commute.core.constants.splitSponsor
 import id.shiorilabs.commute.core.datastore.CommutePlaces
-import id.shiorilabs.commute.core.datastore.PlaceLabel
+import id.shiorilabs.commute.core.datastore.commuteRoutesOf
 import id.shiorilabs.commute.core.navigation.LocalNavigator
 import id.shiorilabs.commute.core.time.JAKARTA
 import id.shiorilabs.commute.core.time.formatClock
 import id.shiorilabs.commute.core.ui.components.CommuteIconButton
 import id.shiorilabs.commute.core.ui.components.ProblemPanel
 import id.shiorilabs.commute.core.ui.components.SkeletonBlock
+import id.shiorilabs.commute.core.ui.components.label
 import id.shiorilabs.commute.core.ui.ext.shadowLg
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
@@ -61,8 +62,8 @@ import id.shiorilabs.commute.core.ui.theme.Stone100
 import id.shiorilabs.commute.core.ui.theme.TABULAR
 import id.shiorilabs.commute.core.ui.time.rememberTimetableNow
 import id.shiorilabs.commute.feature.journey.R
-import id.shiorilabs.commute.feature.journey.domain.Commute
-import id.shiorilabs.commute.feature.journey.domain.CommuteDirection
+import id.shiorilabs.commute.core.datastore.Commute
+import id.shiorilabs.commute.core.datastore.CommuteDirection
 import id.shiorilabs.commute.feature.journey.domain.Departure
 import id.shiorilabs.commute.feature.journey.domain.JourneyCriteria
 import id.shiorilabs.commute.feature.journey.domain.LeavePlan
@@ -86,7 +87,7 @@ private const val LIVE_MINUTES = 60L
 class CommuteCardImpl @Inject constructor() : CommuteCard {
 
     @Composable
-    override fun isShown(): Boolean? {
+    override fun shownRoutes(): Set<Pair<String, String>>? {
         val viewModel = hiltViewModel<CommuteCardViewModel>()
         val state by viewModel.state.collectAsStateWithLifecycle()
         // Ticked here, not in the card, which has to come and go by the clock itself.
@@ -94,10 +95,12 @@ class CommuteCardImpl @Inject constructor() : CommuteCard {
         LaunchedEffect(viewModel, now) {
             viewModel.onClockTick(now)
         }
-        return when (state) {
+        return when (val card = state) {
             CommuteCardUiState.Loading -> null
-            CommuteCardUiState.Hidden -> false
-            is CommuteCardUiState.Shown -> true
+            CommuteCardUiState.Hidden -> emptySet()
+            is CommuteCardUiState.Shown -> remember(card.places) {
+                commuteRoutesOf(card.places).mapTo(mutableSetOf()) { it.fromId to it.toId }
+            }
         }
     }
 
@@ -133,13 +136,6 @@ class CommuteCardImpl @Inject constructor() : CommuteCard {
     }
 }
 
-@StringRes
-private fun PlaceLabel.text(): Int = when (this) {
-    PlaceLabel.KANTOR -> R.string.journey_commute_kantor
-    PlaceLabel.SEKOLAH -> R.string.journey_commute_sekolah
-    PlaceLabel.KAMPUS -> R.string.journey_commute_kampus
-}
-
 @Composable
 internal fun CommuteCardContent(
     state: CommuteCardUiState.Shown,
@@ -149,20 +145,16 @@ internal fun CommuteCardContent(
     onOpen: (LeavePlan, Departure) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val other = stringResource(state.places.label.text())
-    val home = stringResource(R.string.journey_commute_home)
-    val outward = state.direction == CommuteDirection.OUT
     val trip = state.trip
     val inset = Modifier.padding(horizontal = 16.dp).fillMaxWidth()
     Column(modifier.fillMaxWidth()) {
-        CommuteTitle(stringResource(R.string.journey_commute_to, if (outward) other else home), onFlip)
+        CommuteTitle(stringResource(state.direction.label), onFlip)
         val plan = trip.plan
         val departure = trip.departure
         when {
             plan != null && departure != null -> PlanBox(
                 state = state,
                 plan = plan,
-                place = (if (outward) home else other).lowercase(),
                 now = now,
                 onClick = { onOpen(plan, departure) },
                 modifier = inset,
@@ -228,7 +220,6 @@ private fun CommuteTitle(title: String, onFlip: () -> Unit) {
 private fun PlanBox(
     state: CommuteCardUiState.Shown,
     plan: LeavePlan,
-    place: String,
     now: Instant,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -245,7 +236,7 @@ private fun PlanBox(
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Text(
-            text = eyebrow(state, plan, place, now),
+            text = eyebrow(state, plan, now),
             fontSize = 12.sp,
             lineHeight = 16.sp,
             fontWeight = FontWeight.Bold,
@@ -271,15 +262,14 @@ private fun PlanBox(
 }
 
 @Composable
-private fun eyebrow(state: CommuteCardUiState.Shown, plan: LeavePlan, place: String, now: Instant): String {
+private fun eyebrow(state: CommuteCardUiState.Shown, plan: LeavePlan, now: Instant): String {
     val trip = state.trip
     val at = state.at
     return when {
         trip.resumesAt != null ->
             stringResource(R.string.journey_saved_route_resumes, formatDepartureLabel(Departure.At(trip.resumesAt), now))
 
-        // Said of any trip past the deadline, even when asking for one that makes it failed. The web
-        // stays quiet there.
+        // Said of any trip past the deadline, even when asking for one that makes it failed.
         trip.late -> stringResource(R.string.journey_commute_late)
         trip.missed -> stringResource(R.string.journey_commute_missed)
         else -> {
@@ -289,13 +279,12 @@ private fun eyebrow(state: CommuteCardUiState.Shown, plan: LeavePlan, place: Str
                     plan.approx -> R.string.journey_commute_leave_about
                     else -> R.string.journey_commute_leave
                 },
-                place,
             )
-            leaves + when {
-                at == null -> ""
-                state.direction == CommuteDirection.OUT -> stringResource(R.string.journey_commute_starts, formatClock(at))
-                at > now -> stringResource(R.string.journey_commute_ends, formatClock(at))
-                else -> ""
+            when {
+                state.direction == CommuteDirection.OUT && at == null -> stringResource(R.string.journey_commute_from_home, leaves)
+                state.direction == CommuteDirection.OUT && at != null -> stringResource(R.string.journey_commute_starts, leaves, formatClock(at))
+                at != null && at > now -> stringResource(R.string.journey_commute_ends, leaves, formatClock(at))
+                else -> leaves
             }
         }
     }

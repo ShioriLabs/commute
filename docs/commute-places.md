@@ -1,6 +1,6 @@
 # Rumah & Tujuan
 
-Status: **built 2026-12-27** on the web, 2026-12-28 on Android. Separate routes each way **2026-12-29**, web only.
+Status: **built 2026-12-27** on the web, 2026-12-28 on Android. Separate routes each way **2026-12-29**, on both.
 A card on home that says when to leave for work or school, and when to leave for home.
 
 ## What the rider sets
@@ -63,6 +63,8 @@ The code is `app/components/commute-card/`; the direction is `nextCommute` in
 
 On Android the card is `presentation/commute/` in `:feature:journey:impl`, with `NextCommute.kt` and
 `LeavePlan.kt` in its `domain/`. The page is `presentation/commuteplaces/` in `:feature:settings:impl`.
+The rules for the two routes are `CommuteRoutes.kt` in `:core:datastore`, and the question before
+removing a pair is `RoutePins.kt` there.
 
 ### Where Android differs
 
@@ -70,15 +72,14 @@ The web still does the first of each:
 
 - **A tap when the card asked for now.** The web can open Temukan with a later time the rider picked
   there before. Android always opens the trip page with what the card asked.
-- **Late, and the deadline's request failed.** The web doesn't mark the trip. Android still says
-  "Udah gak keburu".
 - **After the direction turns by itself.** A flip on the web comes back the next time the direction
   is the one it was made in. On Android it is gone.
 
 ## The reminder (Android)
 
-Two switches on the page, both off at first: "Ingatkan berangkat dari rumah" and "Ingatkan pulang
-dari kantor". Each sends a notification 10 minutes before leaving, with the app closed.
+Two switches on the page, both off at first: "Ingatkan berangkat dari rumah" and "Ingatkan pulang".
+Each sends a notification 10 minutes before leaving, with the app closed. They show while both pairs
+are set and saved, and without that nothing is sent.
 
 - The leaving time is the card's. When a bus comes first on the way home there is no such time, so it
   counts from Jam Pulang.
@@ -108,7 +109,9 @@ Home and work together identify a person, so they stay on the device.
 
 - Two `localStorage` keys. `commute-places` has the times, the minutes and which end is home, and is
   cleared in the page itself. The pairs are in `saved-stations`, as any saved route.
-- On Android, their own DataStore file, `commute_places`, left out of Google backup and device transfer.
+- On Android, `commute_places` is its own DataStore file, left out of Google backup and device
+  transfer. The pairs are also in `commute_saved`, which is backed up, as any saved route: they don't
+  say which end is home.
 - The API gets what any route search sends: two stations and a time. Never the names, the minutes
   or which end is home. It doesn't log the time.
 - Never put them in a share link, a report or a log.

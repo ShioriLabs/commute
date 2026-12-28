@@ -38,6 +38,7 @@ import id.shiorilabs.commute.core.navigation.LocalNavigator
 import id.shiorilabs.commute.core.navigation.Route
 import id.shiorilabs.commute.core.time.JAKARTA
 import id.shiorilabs.commute.core.ui.components.CommuteIconButton
+import id.shiorilabs.commute.core.ui.components.ConfirmUnpinDialog
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.theme.PageGround
 import id.shiorilabs.commute.core.ui.time.rememberJakartaNow
@@ -74,6 +75,8 @@ internal fun FareScreen(
     // A link carries the route being looked at; with no option open, that is the first.
     val firstJourney = (state.trip as? TripState.Loaded)?.answer?.journeys?.firstOrNull()
     val shareUrl = fareShareUrl(state.pair.fromId, state.pair.toId, state.criteria, firstJourney?.let(::journeyKey))
+    val unpinAsked by viewModel.unpinAsked.collectAsStateWithLifecycle()
+    ConfirmUnpinDialog(unpinAsked, onConfirm = viewModel::onConfirmUnpin, onDismiss = viewModel::onDismissUnpin)
 
     // Boxes sit at 16dp and the panel insets its own text by another 16, so the title row, being
     // text, takes both.

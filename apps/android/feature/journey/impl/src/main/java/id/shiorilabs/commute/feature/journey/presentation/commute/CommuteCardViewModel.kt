@@ -10,14 +10,14 @@ import id.shiorilabs.commute.core.datastore.StoredFareCriteria
 import id.shiorilabs.commute.core.query.toUIState
 import id.shiorilabs.commute.core.type.UIState
 import id.shiorilabs.commute.feature.journey.data.JourneyRepository
-import id.shiorilabs.commute.feature.journey.domain.Commute
-import id.shiorilabs.commute.feature.journey.domain.CommuteDirection
+import id.shiorilabs.commute.core.datastore.Commute
+import id.shiorilabs.commute.core.datastore.CommuteDirection
 import id.shiorilabs.commute.feature.journey.domain.DEPARTURE_SLOT_MINUTES
 import id.shiorilabs.commute.feature.journey.domain.Departure
 import id.shiorilabs.commute.feature.journey.domain.JourneyCriteria
 import id.shiorilabs.commute.feature.journey.domain.LeaveTrip
 import id.shiorilabs.commute.feature.journey.domain.TripAnswer
-import id.shiorilabs.commute.feature.journey.domain.commuteOf
+import id.shiorilabs.commute.core.datastore.commuteOf
 import id.shiorilabs.commute.feature.journey.domain.leaveTripOf
 import id.shiorilabs.commute.feature.journey.domain.minusMinutes
 import id.shiorilabs.commute.feature.journey.domain.nextCommute
@@ -41,7 +41,7 @@ sealed interface CommuteCardUiState {
     /** The places aren't read yet. */
     data object Loading : CommuteCardUiState
 
-    /** Nothing set up, or a day off. */
+    /** Not set up, a pair of it no longer saved, or a day off. */
     data object Hidden : CommuteCardUiState
 
     data class Shown(
@@ -75,7 +75,8 @@ class CommuteCardViewModel @Inject constructor(
     /** One request: a pair under full criteria. */
     private data class Ask(val fromId: String, val toId: String, val criteria: JourneyCriteria)
 
-    private data class Settings(val places: CommutePlaces, val criteria: StoredFareCriteria?)
+    /** [places] is null while there is no commute to show. */
+    private data class Settings(val places: CommutePlaces?, val criteria: StoredFareCriteria?)
 
     private var settings: Settings? = null
     private var now: Instant = clock.instant()
@@ -95,7 +96,7 @@ class CommuteCardViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            combine(placesRepository.places, farePreferences.criteria, ::Settings).collect {
+            combine(placesRepository.commute, farePreferences.criteria, ::Settings).collect {
                 settings = it
                 refresh()
             }
@@ -119,7 +120,7 @@ class CommuteCardViewModel @Inject constructor(
 
     /** Shows the other direction, for now. */
     fun flip() {
-        val next = settings?.let { nextCommute(now, it.places) } ?: return
+        val next = settings?.places?.let { nextCommute(now, it) } ?: return
         flippedFrom = if (flippedFrom == next.direction) null else next.direction
         refresh()
     }
@@ -133,13 +134,13 @@ class CommuteCardViewModel @Inject constructor(
     /** Works the card out again, asking for what it turns out to need. */
     private fun refresh() {
         val (places, stored) = settings ?: return
-        val next = nextCommute(now, places)
+        val next = places?.let { nextCommute(now, it) }
         // Turned by itself, or a day off: the flip was for the direction before.
         if (next?.direction != flippedFrom) flippedFrom = null
         val flipped = flippedFrom != null
         val direction = next?.let { if (flipped) it.direction.other else it.direction }
-        val commute = direction?.let { commuteOf(places, it) }
-        if (next == null || direction == null || commute == null) {
+        val commute = if (places == null || direction == null) null else commuteOf(places, direction)
+        if (places == null || next == null || direction == null || commute == null) {
             keepAsking(emptySet())
             mutableState.value = CommuteCardUiState.Hidden
             return

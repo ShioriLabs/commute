@@ -3,10 +3,12 @@ package id.shiorilabs.commute.feature.search.presentation
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
+import id.shiorilabs.commute.core.datastore.CommutePlacesRepository
 import id.shiorilabs.commute.core.datastore.FakePreferencesDataStore
 import id.shiorilabs.commute.core.datastore.FarePreferencesRepository
 import id.shiorilabs.commute.core.datastore.RecentSearch
 import id.shiorilabs.commute.core.datastore.RecentSearchRepository
+import id.shiorilabs.commute.core.datastore.RoutePins
 import id.shiorilabs.commute.core.datastore.SavedRepository
 import id.shiorilabs.commute.core.type.Failure
 import id.shiorilabs.commute.core.type.UIState
@@ -56,7 +58,7 @@ class SearchViewModelTest {
     }
 
     private fun viewModel(repository: SearchRepository) =
-        SearchViewModel(repository, recents, saved, fares)
+        SearchViewModel(repository, recents, saved, RoutePins(saved, CommutePlacesRepository(FakePreferencesDataStore(), saved)), fares)
 
     private suspend fun SearchViewModel.settled() = state.first { it !is UIState.Loading && it !is UIState.Idle }
 

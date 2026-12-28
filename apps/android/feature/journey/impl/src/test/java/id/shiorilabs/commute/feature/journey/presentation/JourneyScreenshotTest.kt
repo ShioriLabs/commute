@@ -17,8 +17,8 @@ import app.cash.paparazzi.Paparazzi
 import com.android.ide.common.rendering.api.SessionParams.RenderingMode
 import id.shiorilabs.commute.core.datastore.CommutePlace
 import id.shiorilabs.commute.core.datastore.CommutePlaces
-import id.shiorilabs.commute.feature.journey.domain.Commute
-import id.shiorilabs.commute.feature.journey.domain.CommuteDirection
+import id.shiorilabs.commute.core.datastore.Commute
+import id.shiorilabs.commute.core.datastore.CommuteDirection
 import id.shiorilabs.commute.feature.journey.domain.LeavePlan
 import id.shiorilabs.commute.feature.journey.domain.LeaveTrip
 import id.shiorilabs.commute.feature.journey.presentation.commute.CommuteCardContent

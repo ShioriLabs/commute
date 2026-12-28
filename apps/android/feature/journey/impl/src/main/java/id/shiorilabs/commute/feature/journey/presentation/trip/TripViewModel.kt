@@ -9,6 +9,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import id.shiorilabs.commute.core.datastore.FarePreferencesRepository
 import id.shiorilabs.commute.core.datastore.DeveloperPreferencesRepository
 import id.shiorilabs.commute.core.datastore.LocationPreferencesRepository
+import id.shiorilabs.commute.core.datastore.CommuteUnpin
+import id.shiorilabs.commute.core.datastore.RoutePins
 import id.shiorilabs.commute.core.datastore.SavedEntry
 import id.shiorilabs.commute.core.datastore.SavedRepository
 import id.shiorilabs.commute.core.ext.WhileUiSubscribed
@@ -62,6 +64,7 @@ class TripViewModel @AssistedInject constructor(
     private val lineRepository: LineRepository,
     private val farePreferences: FarePreferencesRepository,
     private val savedRepository: SavedRepository,
+    private val pins: RoutePins,
     private val clock: Clock,
     private val tripController: TripController,
     locationPreferences: LocationPreferencesRepository,
@@ -155,8 +158,17 @@ class TripViewModel @AssistedInject constructor(
         if (route.fromId == route.toId) {
             return
         }
-        viewModelScope.launch { savedRepository.toggleRoute(route.fromId, route.toId) }
+        viewModelScope.launch { pins.toggle(route.fromId, route.toId) }
     }
+
+    /** The pair whose unpinning has to be confirmed, as the commute uses it. */
+    val unpinAsked: StateFlow<CommuteUnpin?> = pins.asking
+
+    fun onConfirmUnpin() {
+        viewModelScope.launch { pins.confirm() }
+    }
+
+    fun onDismissUnpin() = pins.dismiss()
 
     /** Rides [tripId] on the leg at [legIndex]; the legs after it are retimed to connect. */
     fun onPickDeparture(legIndex: Int, tripId: String) {

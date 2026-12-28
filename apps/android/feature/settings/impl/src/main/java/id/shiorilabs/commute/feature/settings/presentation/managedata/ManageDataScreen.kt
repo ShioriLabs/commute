@@ -30,7 +30,7 @@ import id.shiorilabs.commute.core.ui.components.CommuteIconButton
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 import id.shiorilabs.commute.feature.settings.R
-import id.shiorilabs.commute.feature.settings.presentation.components.ConfirmClearDialog
+import id.shiorilabs.commute.core.ui.components.ConfirmClearDialog
 import id.shiorilabs.commute.feature.settings.presentation.components.SettingsGroup
 import id.shiorilabs.commute.feature.settings.presentation.components.SettingsPage
 import id.shiorilabs.commute.feature.settings.presentation.components.SettingsRemoveRed
@@ -55,7 +55,6 @@ fun ManageDataScreen(
         onBack = { navigator.pop() },
         onClearRecentSearches = viewModel::clearRecentSearches,
         onClearSavedStations = viewModel::clearSavedStations,
-        onClearCommutePlaces = viewModel::clearCommutePlaces,
         onClearOfflineData = viewModel::clearOfflineData,
     )
 }
@@ -67,11 +66,9 @@ private fun ManageDataContent(
     onBack: () -> Unit = {},
     onClearRecentSearches: () -> Unit = {},
     onClearSavedStations: () -> Unit = {},
-    onClearCommutePlaces: () -> Unit = {},
     onClearOfflineData: () -> Unit = {},
 ) {
     var confirmingSavedStations by rememberSaveable { mutableStateOf(false) }
-    var confirmingCommutePlaces by rememberSaveable { mutableStateOf(false) }
     var confirmingOfflineData by rememberSaveable { mutableStateOf(false) }
 
     SettingsPage(
@@ -111,14 +108,6 @@ private fun ManageDataContent(
                 }
                 row {
                     DataEntry(
-                        title = stringResource(R.string.settings_places_title),
-                        subtitle = stringResource(if (data.hasCommutePlaces) R.string.settings_data_places_set else R.string.settings_data_places_empty),
-                        canClear = data.hasCommutePlaces,
-                        onClear = { confirmingCommutePlaces = true },
-                    )
-                }
-                row {
-                    DataEntry(
                         title = stringResource(R.string.settings_data_offline),
                         subtitle = if (data.offlineBytes > 0) {
                             stringResource(
@@ -141,16 +130,15 @@ private fun ManageDataContent(
 
     if (confirmingSavedStations) {
         ConfirmClearDialog(
-            message = stringResource(R.string.settings_data_clear_saved_confirm),
+            message = stringResource(
+                if ((state as? UIState.Success)?.data?.hasCommute == true) {
+                    R.string.settings_data_clear_saved_commute_confirm
+                } else {
+                    R.string.settings_data_clear_saved_confirm
+                },
+            ),
             onConfirm = onClearSavedStations,
             onDismiss = { confirmingSavedStations = false },
-        )
-    }
-    if (confirmingCommutePlaces) {
-        ConfirmClearDialog(
-            message = stringResource(R.string.settings_data_clear_places_confirm),
-            onConfirm = onClearCommutePlaces,
-            onDismiss = { confirmingCommutePlaces = false },
         )
     }
     if (confirmingOfflineData) {

@@ -7,6 +7,8 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import id.shiorilabs.commute.core.datastore.FarePreferencesRepository
+import id.shiorilabs.commute.core.datastore.CommuteUnpin
+import id.shiorilabs.commute.core.datastore.RoutePins
 import id.shiorilabs.commute.core.datastore.SavedEntry
 import id.shiorilabs.commute.core.datastore.SavedRepository
 import id.shiorilabs.commute.core.ext.WhileUiSubscribed
@@ -71,6 +73,7 @@ class JourneyViewModel @AssistedInject constructor(
     private val lineRepository: LineRepository,
     private val farePreferences: FarePreferencesRepository,
     private val savedRepository: SavedRepository,
+    private val pins: RoutePins,
     private val clock: Clock,
     private val location: LocationClient,
     private val directory: StationDirectory,
@@ -357,7 +360,7 @@ class JourneyViewModel @AssistedInject constructor(
         if (fromId == toId) {
             return
         }
-        viewModelScope.launch { savedRepository.toggleRoute(fromId, toId) }
+        viewModelScope.launch { pins.toggle(fromId, toId) }
     }
 
     /** A recent pair, asked for here in place of whatever pair was on screen. */
@@ -367,8 +370,17 @@ class JourneyViewModel @AssistedInject constructor(
 
     /** A recent pair's pin. */
     fun onToggleRecentRoute(route: RecentRouteRow) {
-        viewModelScope.launch { savedRepository.toggleRoute(route.fromId, route.toId) }
+        viewModelScope.launch { pins.toggle(route.fromId, route.toId) }
     }
+
+    /** The pair whose unpinning has to be confirmed, as the commute uses it. */
+    val unpinAsked: StateFlow<CommuteUnpin?> = pins.asking
+
+    fun onConfirmUnpin() {
+        viewModelScope.launch { pins.confirm() }
+    }
+
+    fun onDismissUnpin() = pins.dismiss()
 
     /** The "Hapus" beside "Rute terakhir". */
     fun onClearRecentRoutes() {

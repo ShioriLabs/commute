@@ -117,7 +117,7 @@ fun SavedStationsScreen(
     viewModel: SavedStationsViewModel = hiltViewModel(),
     nearbyViewModel: NearbyViewModel = hiltViewModel(),
 ) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
+    val loaded by viewModel.state.collectAsStateWithLifecycle()
     val nearby by nearbyViewModel.state.collectAsStateWithLifecycle()
     val raised by nearbyViewModel.raised.collectAsStateWithLifecycle()
     val nearbySettled by nearbyViewModel.settled.collectAsStateWithLifecycle()
@@ -126,11 +126,13 @@ fun SavedStationsScreen(
         nearbyViewModel.refresh()
         onPauseOrDispose {}
     }
-    val commuteShown = commuteCard.isShown()
+    val commuteRoutes = commuteCard.shownRoutes()
+    val shownCommute = commuteCard.takeIf { !commuteRoutes.isNullOrEmpty() }
+    val state = remember(loaded, commuteRoutes) { loaded.withoutRoutes(commuteRoutes.orEmpty()) }
     // The splash waits for the feed's first content rather than reveal its skeleton, and for the
     // stations near the rider, which would otherwise push the feed down as they land. The activity
     // caps it.
-    HoldStartupWhile(waiting = ((state as? UIState.Success)?.data?.isFirstContentLoading ?: true) || !nearbySettled || commuteShown == null)
+    HoldStartupWhile(waiting = ((state as? UIState.Success)?.data?.isFirstContentLoading ?: true) || !nearbySettled || commuteRoutes == null)
     val navigator = LocalNavigator.current
     val now = rememberTimetableNow()
     val offline by rememberIsOffline()
@@ -158,7 +160,7 @@ fun SavedStationsScreen(
                     onRouteClick = { fromId, toId -> navigator.goTo(Route.Otw(fromId = fromId, toId = toId)) },
                     onEditClick = { navigator.goTo(Route.SettingsSavedStations) },
                     savedRouteCard = savedRouteCard,
-                    commuteCard = commuteCard.takeIf { commuteShown == true },
+                    commuteCard = shownCommute,
                     cardTap = cardTap,
                     // The stations near the rider are the map's "Sekitar" here; only the card asking
                     // for location stays, which the map opens around too.
@@ -210,7 +212,7 @@ fun SavedStationsScreen(
         onRouteClick = { fromId, toId -> navigator.goTo(Route.Otw(fromId = fromId, toId = toId)) },
         onEditClick = { navigator.goTo(Route.SettingsSavedStations) },
         savedRouteCard = savedRouteCard,
-        commuteCard = commuteCard.takeIf { commuteShown == true },
+        commuteCard = shownCommute,
         cardTap = cardTap,
         mapThumbnail = mapThumbnail,
         nearby = nearby,

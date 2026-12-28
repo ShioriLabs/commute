@@ -83,6 +83,11 @@ class SavedRepository @Inject constructor(
         prefs[ENTRIES_KEY] = encode(entries.distinct())
     }
 
+    /** Changes the list as it is stored now, in one write. */
+    suspend fun edit(change: (List<SavedEntry>) -> List<SavedEntry>) = write { prefs ->
+        prefs[ENTRIES_KEY] = encode(change(decode(prefs[ENTRIES_KEY])).distinct())
+    }
+
     /** Forgets every pin. */
     suspend fun clear() = write { prefs ->
         prefs.remove(ENTRIES_KEY)

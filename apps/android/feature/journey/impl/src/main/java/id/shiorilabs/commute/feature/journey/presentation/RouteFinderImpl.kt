@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.shiorilabs.commute.core.navigation.LocalNavigator
 import id.shiorilabs.commute.core.time.JAKARTA
+import id.shiorilabs.commute.core.ui.components.ConfirmUnpinDialog
 import id.shiorilabs.commute.core.ui.ext.lineColorOf
 import id.shiorilabs.commute.core.ui.icons.CommuteIcons
 import id.shiorilabs.commute.core.ui.theme.StoneLineDark
@@ -175,6 +176,8 @@ class RouteFinderImpl @Inject constructor() : RouteFinder {
         val shareTitle = stringResource(R.string.journey_share_title)
         val fromId = journey.pair.fromId
         val toId = journey.pair.toId
+        val unpinAsked by viewModel.unpinAsked.collectAsStateWithLifecycle()
+        ConfirmUnpinDialog(unpinAsked, onConfirm = viewModel::onConfirmUnpin, onDismiss = viewModel::onDismissUnpin)
 
         FarePanel(
             state = journey,

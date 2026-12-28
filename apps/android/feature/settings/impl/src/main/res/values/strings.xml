@@ -33,42 +33,57 @@
     <string name="settings_saved_loading">Memuat data...</string>
     <string name="settings_saved_empty">Tidak ada stasiun atau rute disimpan</string>
     <string name="settings_saved_route">Rute</string>
+    <!-- %1$s is "Berangkat" or "Pulang". -->
+    <string name="settings_saved_route_commute">Rute %1$s</string>
+    <!-- Read out for the arrow between a pair's two names. -->
+    <string name="settings_saved_route_to">ke</string>
     <string name="settings_saved_route_name">rute %1$s ke %2$s</string>
     <string name="settings_saved_route_missing">Stasiun tidak ditemukan</string>
     <string name="settings_saved_move_up">Naikkan %1$s</string>
     <string name="settings_saved_move_down">Turunkan %1$s</string>
     <string name="settings_saved_remove">Hapus %1$s</string>
-    <!-- A removed row, until the page is left. %1$s is the name without its sponsor. -->
-    <string name="settings_saved_removed">%1$s dihapus</string>
+    <!-- A removed row, until the page is left: after its name. -->
+    <string name="settings_saved_removed">dihapus</string>
     <string name="settings_saved_undo">Urungkan</string>
     <string name="settings_saved_undo_description">Urungkan hapus %1$s</string>
 
-    <!-- Home and the other place, for home's commute card. %1$s is a place, lowercased where it sits in a sentence. -->
+    <!-- Home and the other place, for home's commute card. -->
     <string name="settings_places_title">Rumah &amp; Tujuan</string>
-    <string name="settings_places_home">Rumah</string>
-    <string name="settings_places_destination">Tujuan</string>
-    <string name="settings_places_kantor">Kantor</string>
-    <string name="settings_places_sekolah">Sekolah</string>
-    <string name="settings_places_kampus">Kampus</string>
-    <string name="settings_places_station">Stasiun dekat %1$s</string>
     <string name="settings_places_pick">Pilih stasiun</string>
-    <!-- %2$s is the station, or the word below until one is picked. -->
-    <string name="settings_places_minutes">Waktu dari %1$s ke %2$s</string>
-    <string name="settings_places_minutes_station">stasiun</string>
+    <!-- The first two are read out before a station; %1$s of the last two is "Berangkat" or "Pulang". -->
+    <string name="settings_places_from">Dari</string>
+    <string name="settings_places_to">Ke</string>
+    <string name="settings_places_pick_from">%1$s dari</string>
+    <string name="settings_places_pick_to">%1$s ke</string>
+    <!-- One direction at a glance. %1$d is minutes. -->
+    <string name="settings_places_from_home">%1$d mnt dari rumah</string>
+    <string name="settings_places_to_other">%1$d mnt ke tujuan</string>
+    <string name="settings_places_to_station">%1$d mnt ke stasiun</string>
+    <string name="settings_places_same_short">Stasiunnya sama, pilih yang beda ya</string>
+    <string name="settings_places_deleted">Udah dihapus dari Disimpan</string>
+    <!-- %1$s is a station. -->
+    <string name="settings_places_minutes_home">Waktu dari rumah ke %1$s</string>
+    <string name="settings_places_minutes_other">Waktu dari tujuan ke %1$s</string>
+    <string name="settings_places_minutes_after">Waktu dari %1$s ke tujuan</string>
     <string name="settings_places_minutes_detail">Hitung sampai peron ya</string>
     <string name="settings_places_minutes_unit">mnt</string>
     <string name="settings_places_starts">Jam Masuk</string>
     <string name="settings_places_starts_word">masuk</string>
     <string name="settings_places_ends">Jam Pulang</string>
     <string name="settings_places_ends_word">pulang</string>
-    <string name="settings_places_days">Hari ke %1$s</string>
-    <string name="settings_places_holidays">Tetap masuk di tanggal merah</string>
+    <string name="settings_places_same">Stasiun awal dan tujuan kamu sama, pilih yang beda ya</string>
+    <string name="settings_places_fill">Isi dari rute tersimpan</string>
+    <string name="settings_places_saved_routes">Rute tersimpan</string>
+    <string name="settings_places_set">Atur</string>
+    <!-- %1$s is a sheet's title. -->
+    <string name="settings_places_close">Tutup %1$s</string>
+    <string name="settings_places_days">Hari Berangkat</string>
+    <string name="settings_places_holidays">Tanggal Merah Juga Masuk</string>
+    <!-- The app's own: the web can't remind. -->
     <string name="settings_places_remind_out">Ingatkan berangkat dari rumah</string>
-    <!-- %1$s is "kantor", "sekolah" or "kampus". -->
-    <string name="settings_places_remind_home">Ingatkan pulang dari %1$s</string>
+    <string name="settings_places_remind_home">Ingatkan pulang</string>
     <string name="settings_places_remind_detail">10 menit sebelumnya, walau aplikasinya ditutup</string>
     <string name="settings_places_remind_blocked">Notifikasi Commute lagi mati, nyalain di pengaturan HP dulu ya</string>
-    <string name="settings_places_same">Stasiun rumah sama %1$s kamu sama, pilih yang beda ya</string>
     <string name="settings_places_private">Rumah &amp; Tujuan Kamu cuma disimpan di perangkat ini dan gak disimpan di server Commute</string>
     <string name="settings_places_clear">Hapus Semua</string>
 
@@ -80,18 +95,14 @@
     <string name="settings_data_saved">Disimpan</string>
     <string name="settings_data_saved_count">%1$d item</string>
     <string name="settings_data_saved_empty">Tidak ada stasiun atau rute disimpan</string>
-    <string name="settings_data_places_set">Cuma ada di perangkat ini</string>
-    <string name="settings_data_places_empty">Belum diisi</string>
     <string name="settings_data_offline">Data Offline</string>
     <string name="settings_data_offline_size">Sekitar %1$s jadwal &amp; rute tersimpan</string>
     <string name="settings_data_offline_empty">Belum ada jadwal tersimpan untuk offline</string>
     <string name="settings_data_clear">Hapus %1$s</string>
     <string name="settings_data_clear_saved_confirm">Yakin mau hapus semua stasiun dan rute disimpan?</string>
-    <string name="settings_data_clear_places_confirm">Yakin mau hapus rumah dan tujuan kamu?</string>
+    <string name="settings_data_clear_saved_commute_confirm">Rute Berangkat dan Pulang kamu juga akan ikut kehapus, lanjut hapus?</string>
     <!-- The web's cache confirmation, naming the row as the app does. -->
     <string name="settings_data_clear_offline_confirm">Yakin mau hapus data offline? Loading berikutnya bakal sedikit lebih lambat</string>
-    <string name="settings_data_confirm">Hapus</string>
-    <string name="settings_data_cancel">Batal</string>
 
     <!-- Location: what the app may use the rider's location for. -->
     <string name="settings_location_title">Lokasi</string>

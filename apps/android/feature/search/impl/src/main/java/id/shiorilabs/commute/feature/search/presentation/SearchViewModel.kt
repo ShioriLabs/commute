@@ -6,6 +6,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import id.shiorilabs.commute.core.datastore.FarePreferencesRepository
 import id.shiorilabs.commute.core.datastore.RecentSearch
 import id.shiorilabs.commute.core.datastore.RecentSearchRepository
+import id.shiorilabs.commute.core.datastore.CommuteUnpin
+import id.shiorilabs.commute.core.datastore.RoutePins
 import id.shiorilabs.commute.core.datastore.SavedEntry
 import id.shiorilabs.commute.core.datastore.SavedRepository
 import id.shiorilabs.commute.core.datastore.mergeHistory
@@ -35,6 +37,7 @@ class SearchViewModel @Inject constructor(
     private val searchRepository: SearchRepository,
     private val recentSearchRepository: RecentSearchRepository,
     private val savedRepository: SavedRepository,
+    private val pins: RoutePins,
     private val farePreferences: FarePreferencesRepository,
 ) : ViewModel() {
 
@@ -126,9 +129,18 @@ class SearchViewModel @Inject constructor(
     /** A recent pair's pin: puts the pair on home, or takes it off. */
     fun onToggleSaveRoute(fromId: String, toId: String) {
         viewModelScope.launch {
-            savedRepository.toggleRoute(fromId, toId)
+            pins.toggle(fromId, toId)
         }
     }
+
+    /** The pair whose unpinning has to be confirmed, as the commute uses it. */
+    val unpinAsked: StateFlow<CommuteUnpin?> = pins.asking
+
+    fun onConfirmUnpin() {
+        viewModelScope.launch { pins.confirm() }
+    }
+
+    fun onDismissUnpin() = pins.dismiss()
 
     /** The "Hapus" beside "Terakhir Dicari": places and pairs both, the web's `clearHistory`. */
     fun onClearHistory() {

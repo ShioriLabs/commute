@@ -9,7 +9,7 @@ import id.shiorilabs.commute.core.query.di.ApplicationScope
 import id.shiorilabs.commute.core.query.toUIState
 import id.shiorilabs.commute.core.type.UIState
 import id.shiorilabs.commute.feature.journey.data.JourneyRepository
-import id.shiorilabs.commute.feature.journey.domain.CommuteDirection
+import id.shiorilabs.commute.core.datastore.CommuteDirection
 import id.shiorilabs.commute.feature.journey.domain.Departure
 import id.shiorilabs.commute.feature.journey.domain.DueReminder
 import id.shiorilabs.commute.feature.journey.domain.JourneyCriteria
@@ -19,7 +19,7 @@ import id.shiorilabs.commute.feature.journey.domain.ReminderStep
 import id.shiorilabs.commute.feature.journey.domain.TripAnswer
 import id.shiorilabs.commute.feature.journey.domain.alarmFor
 import id.shiorilabs.commute.feature.journey.domain.boardsAtOf
-import id.shiorilabs.commute.feature.journey.domain.commuteOf
+import id.shiorilabs.commute.core.datastore.commuteOf
 import id.shiorilabs.commute.feature.journey.domain.leaveTripOf
 import id.shiorilabs.commute.feature.journey.domain.minusMinutes
 import id.shiorilabs.commute.feature.journey.domain.nextReminder
@@ -73,10 +73,10 @@ class LeaveReminder @Inject constructor(
     /** An alarm, a changed setting and the app opening can all come at once. */
     private val mutex = Mutex()
 
-    /** Sets the alarm now and whenever Rumah & Tujuan changes. Call once. */
+    /** Sets the alarm now and whenever the commute or its saved pairs change. Call once. */
     fun start() {
         scope.launch {
-            places.places.collectLatest {
+            places.commute.collectLatest {
                 try {
                     check()
                 } catch (cancelled: CancellationException) {
@@ -90,10 +90,12 @@ class LeaveReminder @Inject constructor(
 
     /** Reminds the rider if it is time, and sets the alarm for whatever comes next. */
     suspend fun check() = mutex.withLock {
+        // An update starts here, by its broadcast, before the app is opened.
+        places.backOnce()
         while (true) {
-            val stored = places.places.first()
+            val stored = places.commute.first()
             val now = clock.instant()
-            val due = nextReminder(now, stored, places.reminded.first())
+            val due = stored?.let { nextReminder(now, it, places.reminded.first()) }
             if (due == null) {
                 alarm.cancel()
                 return@withLock

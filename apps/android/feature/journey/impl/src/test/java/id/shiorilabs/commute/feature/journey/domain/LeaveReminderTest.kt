@@ -1,6 +1,7 @@
 package id.shiorilabs.commute.feature.journey.domain
 
 import id.shiorilabs.commute.core.datastore.CommutePlace
+import id.shiorilabs.commute.core.datastore.CommuteDirection
 import id.shiorilabs.commute.core.datastore.CommutePlaces
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

@@ -5,6 +5,7 @@ import id.shiorilabs.commute.core.datastore.CommutePlace
 import id.shiorilabs.commute.core.datastore.CommutePlacesRepository
 import id.shiorilabs.commute.core.datastore.FakePreferencesDataStore
 import id.shiorilabs.commute.core.datastore.FarePreferencesRepository
+import id.shiorilabs.commute.core.datastore.SavedRepository
 import id.shiorilabs.commute.core.navigation.Route
 import id.shiorilabs.commute.core.query.Query
 import id.shiorilabs.commute.core.query.Resource
@@ -88,7 +89,8 @@ class LeaveReminderRunTest {
     }
 
     private val clock = MovingClock(at("07:22"))
-    private val places = CommutePlacesRepository(FakePreferencesDataStore())
+    private val saved = SavedRepository(FakePreferencesDataStore())
+    private val places = CommutePlacesRepository(FakePreferencesDataStore(), saved)
     private val alarm = FakeAlarm()
     private val notice = FakeNotice()
     private val trips = FakeTrips()
@@ -110,7 +112,7 @@ class LeaveReminderRunTest {
     }
 
     private suspend fun TestScope.reminder(out: Boolean = true, home: Boolean = true): LeaveReminder {
-        places.update {
+        places.save {
             it.copy(home = CommutePlace("KCI-DP", 15), other = CommutePlace("KCI-SUD", 5), remindOut = out, remindHome = home)
         }
         return LeaveReminder(places, FarePreferencesRepository(FakePreferencesDataStore()), journeys, trips, alarm, notice, clock, backgroundScope)
@@ -173,6 +175,26 @@ class LeaveReminderRunTest {
         reminder(out = false, home = false).check()
         assertNull(alarm.at)
         assertTrue(journeys.asked.isEmpty())
+    }
+
+    @Test
+    fun `goes quiet once a pair of the commute is no longer saved`() = runTest {
+        val reminder = reminder()
+        saved.toggleRoute("KCI-SUD", "KCI-DP")
+        clock.now = at("07:27")
+        reminder.check()
+        assertNull(alarm.at)
+        assertTrue(journeys.asked.isEmpty())
+    }
+
+    @Test
+    fun `an older commute is saved before it is looked at`() = runTest {
+        val reminder = reminder()
+        saved.clear()
+        places.update { it.copy(added = null) }
+        clock.now = at("06:32")
+        reminder.check()
+        assertTrue(alarm.at != null)
     }
 
     @Test

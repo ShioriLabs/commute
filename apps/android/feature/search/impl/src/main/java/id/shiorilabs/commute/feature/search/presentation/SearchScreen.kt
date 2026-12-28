@@ -51,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.shiorilabs.commute.core.navigation.LocalNavigator
 import id.shiorilabs.commute.core.navigation.Route
 import id.shiorilabs.commute.core.type.UIState
+import id.shiorilabs.commute.core.ui.components.ConfirmUnpinDialog
 import id.shiorilabs.commute.core.ui.ext.rowEntrance
 import id.shiorilabs.commute.core.ui.layout.collapseSnapTarget
 import id.shiorilabs.commute.core.ui.morph.NAV_CARD_MORPH_MILLIS
@@ -103,9 +104,12 @@ fun SearchScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
+    val unpinAsked by viewModel.unpinAsked.collectAsStateWithLifecycle()
     val routeState = routeFinder.rememberState()
     val navigator = LocalNavigator.current
     val focusManager = LocalFocusManager.current
+
+    ConfirmUnpinDialog(unpinAsked, onConfirm = viewModel::onConfirmUnpin, onDismiss = viewModel::onDismissUnpin)
 
     // Opened by the home screen's accent card, so this gathers back into its colour.
     NavCardMorphTarget(

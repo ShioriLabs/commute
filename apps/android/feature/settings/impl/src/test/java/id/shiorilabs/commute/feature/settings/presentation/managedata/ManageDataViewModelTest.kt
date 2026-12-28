@@ -32,7 +32,7 @@ class ManageDataViewModelTest {
     private val saved = SavedRepository(FakePreferencesDataStore())
     private val fares = FarePreferencesRepository(FakePreferencesDataStore())
 
-    private val places = CommutePlacesRepository(FakePreferencesDataStore())
+    private val places = CommutePlacesRepository(FakePreferencesDataStore(), saved)
     private val offline = FakeQueryStore()
 
     private fun TestScope.viewModel() =
@@ -77,15 +77,14 @@ class ManageDataViewModelTest {
     }
 
     @Test
-    fun `home and destination are cleared on their own`() = runTest {
-        places.update { it.copy(home = CommutePlace("KCI-DP")) }
-        saved.toggleStation("KCI-MRI")
+    fun `clearing what is saved takes the commute with it`() = runTest {
+        places.save { it.copy(home = CommutePlace("KCI-DP"), other = CommutePlace("KCI-SUD")) }
         val viewModel = viewModel()
-        assertEquals(StoredData(recentSearches = 0, savedStations = 1, hasCommutePlaces = true), viewModel.counts())
+        assertEquals(StoredData(recentSearches = 0, savedStations = 2, hasCommute = true), viewModel.counts())
 
-        viewModel.clearCommutePlaces()
+        viewModel.clearSavedStations()
 
-        assertEquals(StoredData(recentSearches = 0, savedStations = 1), viewModel.counts())
+        assertEquals(StoredData(recentSearches = 0, savedStations = 0), viewModel.counts())
     }
 
     @Test

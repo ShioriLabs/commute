@@ -6,11 +6,12 @@ import id.shiorilabs.commute.core.datastore.CommutePlace
 import id.shiorilabs.commute.core.datastore.CommutePlacesRepository
 import id.shiorilabs.commute.core.datastore.FakePreferencesDataStore
 import id.shiorilabs.commute.core.datastore.FarePreferencesRepository
+import id.shiorilabs.commute.core.datastore.SavedRepository
 import id.shiorilabs.commute.core.query.Query
 import id.shiorilabs.commute.core.query.Resource
 import id.shiorilabs.commute.core.type.Failure
 import id.shiorilabs.commute.feature.journey.data.JourneyRepository
-import id.shiorilabs.commute.feature.journey.domain.CommuteDirection
+import id.shiorilabs.commute.core.datastore.CommuteDirection
 import id.shiorilabs.commute.feature.journey.domain.Departure
 import id.shiorilabs.commute.feature.journey.domain.Journey
 import id.shiorilabs.commute.feature.journey.domain.JourneyCriteria
@@ -84,7 +85,8 @@ class CommuteCardViewModelTest {
 
     private fun answered(journey: Journey) = Query(TripAnswer(stop("KCI-DP"), stop("KCI-SUD"), listOf(journey)))
 
-    private val places = CommutePlacesRepository(FakePreferencesDataStore())
+    private val saved = SavedRepository(FakePreferencesDataStore())
+    private val places = CommutePlacesRepository(FakePreferencesDataStore(), saved)
     private val journeys = FakeJourneyRepository()
 
     private val toWork = Asked("KCI-DP", "KCI-SUD", Departure.ArriveBy(at("08:55")))
@@ -102,7 +104,7 @@ class CommuteCardViewModelTest {
     }
 
     private suspend fun setUpPlaces() =
-        places.update { it.copy(home = CommutePlace("KCI-DP", 15), other = CommutePlace("KCI-SUD", 5)) }
+        places.save { it.copy(home = CommutePlace("KCI-DP", 15), other = CommutePlace("KCI-SUD", 5)) }
 
     private fun viewModel(now: Instant) = CommuteCardViewModel(
         places,
@@ -123,6 +125,18 @@ class CommuteCardViewModelTest {
         setUpPlaces()
         assertTrue(viewModel.shown.trip.isLoading)
         assertEquals(listOf(toWork), journeys.observed)
+    }
+
+    @Test
+    fun `goes with either of its pairs, and comes back with it`() = runTest {
+        setUpPlaces()
+        val viewModel = viewModel(at("07:00"))
+        saved.toggleRoute("KCI-SUD", "KCI-DP")
+        assertEquals(CommuteCardUiState.Hidden, viewModel.state.value)
+        assertTrue(journeys.observed.isEmpty())
+
+        saved.toggleRoute("KCI-SUD", "KCI-DP")
+        assertEquals(CommuteDirection.OUT, viewModel.shown.direction)
     }
 
     @Test

@@ -1,6 +1,6 @@
 package id.shiorilabs.commute.feature.journey.domain
 
-import id.shiorilabs.commute.core.datastore.CommutePlace
+import id.shiorilabs.commute.core.datastore.CommuteDirection
 import id.shiorilabs.commute.core.datastore.CommutePlaces
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -61,14 +61,5 @@ class NextCommuteTest {
     fun `skips public holidays unless they go anyway`() {
         assertNull(nextCommute(at(25, "07:00"), day))
         assertEquals(out(at(25, "09:00")), nextCommute(at(25, "07:00"), day.copy(holidays = true)))
-    }
-
-    @Test
-    fun `a commute takes the minutes at each end, between two different stations`() {
-        val places = CommutePlaces(home = CommutePlace("KCI-DP", 15), other = CommutePlace("KCI-SUD", 5))
-        assertEquals(Commute("KCI-DP", "KCI-SUD", 15, 5), commuteOf(places, CommuteDirection.OUT))
-        assertEquals(Commute("KCI-SUD", "KCI-DP", 5, 15), commuteOf(places, CommuteDirection.HOME))
-        assertNull(commuteOf(places.copy(other = null), CommuteDirection.OUT))
-        assertNull(commuteOf(places.copy(other = places.home), CommuteDirection.OUT))
     }
 }

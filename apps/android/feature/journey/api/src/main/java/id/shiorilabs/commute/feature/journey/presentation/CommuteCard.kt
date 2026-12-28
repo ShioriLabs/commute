@@ -10,11 +10,12 @@ import androidx.compose.ui.Modifier
 interface CommuteCard {
 
     /**
-     * Whether there is a trip to show: both places are set (Pengaturan → Rumah & Tujuan), and it
-     * isn't a day off. Null until the places are read.
+     * The pairs the card stands for, from and to, which home then leaves out of its feed. Empty when
+     * there is no trip to show: both ways aren't set (Pengaturan → Rumah & Tujuan) and saved, or it
+     * is a day off. Null until that is known.
      */
     @Composable
-    fun isShown(): Boolean?
+    fun shownRoutes(): Set<Pair<String, String>>?
 
     /** The card under its own title. */
     @Composable

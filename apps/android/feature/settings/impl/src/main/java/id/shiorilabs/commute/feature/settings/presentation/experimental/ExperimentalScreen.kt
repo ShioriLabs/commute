@@ -30,7 +30,7 @@ import id.shiorilabs.commute.core.navigation.Route
 import id.shiorilabs.commute.core.ui.preview.CommutePreviewScaffold
 import id.shiorilabs.commute.core.ui.theme.Slate600
 import id.shiorilabs.commute.feature.settings.R
-import id.shiorilabs.commute.feature.settings.presentation.components.ConfirmClearDialog
+import id.shiorilabs.commute.core.ui.components.ConfirmClearDialog
 import id.shiorilabs.commute.feature.settings.presentation.components.SettingsGroup
 import id.shiorilabs.commute.feature.settings.presentation.components.SettingsGroupGap
 import id.shiorilabs.commute.feature.settings.presentation.components.SettingsGutter

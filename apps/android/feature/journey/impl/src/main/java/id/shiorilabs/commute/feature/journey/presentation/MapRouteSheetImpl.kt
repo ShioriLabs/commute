@@ -25,6 +25,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import id.shiorilabs.commute.core.ui.components.ConfirmUnpinDialog
 import id.shiorilabs.commute.core.ui.components.rememberLineInk
 import id.shiorilabs.commute.core.ui.ext.insetRing
 import id.shiorilabs.commute.core.ui.theme.Paper
@@ -141,6 +142,8 @@ class MapRouteSheetImpl @Inject constructor(private val cardFareCheck: CardFareC
         }
         val state by viewModel.state.collectAsStateWithLifecycle()
         val answeredPair by viewModel.answeredPair.collectAsStateWithLifecycle()
+        val unpinAsked by viewModel.unpinAsked.collectAsStateWithLifecycle()
+        ConfirmUnpinDialog(unpinAsked, onConfirm = viewModel::onConfirmUnpin, onDismiss = viewModel::onDismissUnpin)
 
         if (journey == null) {
             // The first option, once the answer on screen is this pair's.
@@ -371,6 +374,8 @@ class MapRouteSheetImpl @Inject constructor(private val cardFareCheck: CardFareC
         val navigator = LocalNavigator.current
         val context = LocalContext.current
         val shareTitle = stringResource(R.string.journey_share_title)
+        val unpinAsked by viewModel.unpinAsked.collectAsStateWithLifecycle()
+        ConfirmUnpinDialog(unpinAsked, onConfirm = viewModel::onConfirmUnpin, onDismiss = viewModel::onDismissUnpin)
 
         val journey = (state.trip as? TripPageState.Loaded)?.journey
         val reported = MapRouteShown(route.fromId, route.toId, fromName, toName, journey)

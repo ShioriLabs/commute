@@ -67,19 +67,15 @@
     <string name="journey_failed">Gagal memuat tarif, coba lagi nanti</string>
     <string name="journey_retry">Coba lagi</string>
 
-    <!-- Home's commute card, as the web's commute-card. %1$s is where they leave from: "rumah", "kantor". -->
-    <string name="journey_commute_to">Ke %1$s</string>
-    <string name="journey_commute_home">Rumah</string>
-    <string name="journey_commute_kantor">Kantor</string>
-    <string name="journey_commute_sekolah">Sekolah</string>
-    <string name="journey_commute_kampus">Kampus</string>
+    <!-- Home's commute card, as the web's commute-card. -->
     <string name="journey_commute_flip">Balik arah</string>
-    <string name="journey_commute_leave">Berangkat dari %1$s</string>
-    <string name="journey_commute_leave_about">Berangkat sekitar dari %1$s</string>
-    <string name="journey_commute_trip">Perjalanan dari %1$s</string>
-    <!-- After one of the three above. %1$s is a clock time. -->
-    <string name="journey_commute_starts">, masuk %1$s</string>
-    <string name="journey_commute_ends">, pulang %1$s</string>
+    <string name="journey_commute_leave">Berangkat</string>
+    <string name="journey_commute_leave_about">Berangkat sekitar</string>
+    <string name="journey_commute_trip">Perjalanan</string>
+    <!-- %1$s is one of the three above, %2$s a clock time. -->
+    <string name="journey_commute_from_home">%1$s dari rumah</string>
+    <string name="journey_commute_starts">%1$s dari rumah, masuk %2$s</string>
+    <string name="journey_commute_ends">%1$s setelah %2$s</string>
     <string name="journey_commute_late">Udah gak keburu, ini yang paling cepat</string>
     <string name="journey_commute_missed">Udah mepet, ini yang paling cepat</string>
     <string name="journey_commute_untimed">Tanpa jadwal</string>

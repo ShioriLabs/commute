@@ -3,7 +3,6 @@ package id.shiorilabs.commute.feature.saved.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import id.shiorilabs.commute.core.datastore.CommutePlacesRepository
 import id.shiorilabs.commute.core.datastore.SavedEntry
 import id.shiorilabs.commute.core.datastore.SavedRepository
 import id.shiorilabs.commute.core.ext.WhileUiSubscribed
@@ -41,7 +40,6 @@ class SavedStationsViewModel @Inject constructor(
     private val stationRepository: StationRepository,
     private val lineRepository: LineRepository,
     private val journeyRepository: JourneyRepository,
-    private val commutePlaces: CommutePlacesRepository,
     private val clock: Clock,
 ) : ViewModel() {
 
@@ -166,24 +164,17 @@ class SavedStationsViewModel @Inject constructor(
                         async {
                             when (entry) {
                                 is SavedEntry.Station -> stationRepository.refresh(entry.stationId)
-                                is SavedEntry.Route -> journeyRepository.refresh(entry.fromId, entry.toId)
+                                // Nothing asked is no answer: the commute card shows one of its two pairs.
+                                is SavedEntry.Route -> journeyRepository.refresh(entry.fromId, entry.toId).takeIf { it != Refetched() }
                             }
                         }
-                    }.plus(async { refreshCommute() }).awaitAll().filterNotNull()
+                    }.awaitAll().filterNotNull()
                 }
                 notice = RefreshNotice.of(found)
             } finally {
                 pull.value = Pull(notice = notice)
             }
         }
-    }
-
-    /** The commute card's trips, either way: only what it has on screen is asked again. Null when that is nothing. */
-    private suspend fun refreshCommute(): Refetched? {
-        val places = commutePlaces.places.first()
-        val home = places.home?.stationId ?: return null
-        val other = places.other?.stationId ?: return null
-        return (journeyRepository.refresh(home, other) + journeyRepository.refresh(other, home)).takeIf { it != Refetched() }
     }
 
     /** The screen has shown the last refresh's notice. */

@@ -3,8 +3,13 @@ package id.shiorilabs.commute.feature.settings.presentation.savedstations
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import id.shiorilabs.commute.core.datastore.CommuteDirection
+import id.shiorilabs.commute.core.datastore.CommutePlaces
+import id.shiorilabs.commute.core.datastore.CommutePlacesRepository
+import id.shiorilabs.commute.core.datastore.CommuteUnpin
 import id.shiorilabs.commute.core.datastore.SavedEntry
 import id.shiorilabs.commute.core.datastore.SavedRepository
+import id.shiorilabs.commute.core.datastore.commuteUseOf
 import id.shiorilabs.commute.core.ext.WhileUiSubscribed
 import id.shiorilabs.commute.core.type.UIState
 import id.shiorilabs.commute.feature.station.data.LineRepository
@@ -12,7 +17,9 @@ import id.shiorilabs.commute.feature.station.data.StationRepository
 import id.shiorilabs.commute.feature.station.domain.LineInfo
 import id.shiorilabs.commute.feature.station.domain.Station
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
@@ -46,6 +53,8 @@ sealed interface SavedRow {
         val toId: String,
         val from: UIState<Station>,
         val to: UIState<Station>,
+        /** The way of the commute that uses the pair. */
+        val use: CommuteDirection?,
         override val isFirst: Boolean,
         override val isLast: Boolean,
     ) : SavedRow
@@ -62,6 +71,7 @@ sealed interface SavedRow {
 class SavedStationsSettingsViewModel @Inject constructor(
     private val savedRepository: SavedRepository,
     private val stationRepository: StationRepository,
+    commutePlaces: CommutePlacesRepository,
     lineRepository: LineRepository,
 ) : ViewModel() {
 
@@ -71,8 +81,14 @@ class SavedStationsSettingsViewModel @Inject constructor(
     /** The rows being edited; `null` until the saved list has been read. */
     private val rows = MutableStateFlow<List<EditableEntry>?>(null)
     private val stations = MutableStateFlow<Map<String, UIState<Station>>>(emptyMap())
+    private val places: StateFlow<CommutePlaces?> = commutePlaces.places.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val state: StateFlow<UIState<List<SavedRow>>> = combine(rows.filterNotNull(), stations) { rows, stations ->
+    private val mutableUnpinAsked = MutableStateFlow<CommuteUnpin?>(null)
+
+    /** The pair whose removal has to be confirmed, as the commute uses it. */
+    val unpinAsked: StateFlow<CommuteUnpin?> = mutableUnpinAsked.asStateFlow()
+
+    val state: StateFlow<UIState<List<SavedRow>>> = combine(rows.filterNotNull(), stations, places.filterNotNull()) { rows, stations, places ->
         UIState.Success(
             rows.mapIndexedNotNull { index, row ->
                 val isFirst = index == 0
@@ -94,6 +110,7 @@ class SavedStationsSettingsViewModel @Inject constructor(
                         toId = entry.toId,
                         from = stations[entry.fromId] ?: UIState.Loading,
                         to = stations[entry.toId] ?: UIState.Loading,
+                        use = commuteUseOf(places, entry.fromId, entry.toId),
                         isFirst = isFirst,
                         isLast = isLast,
                     )
@@ -125,7 +142,23 @@ class SavedStationsSettingsViewModel @Inject constructor(
     }
 
     fun onToggle(key: String) {
+        val removed = rows.value?.firstOrNull { it.key == key && it.isSaved }?.entry as? SavedEntry.Route
+        val use = removed?.let { pair -> places.value?.let { commuteUseOf(it, pair.fromId, pair.toId) } }
+        if (removed != null && use != null) {
+            mutableUnpinAsked.value = CommuteUnpin(removed, use)
+            return
+        }
         rows.update { it?.toggle(key) }
+    }
+
+    fun onConfirmUnpin() {
+        val asked = mutableUnpinAsked.value ?: return
+        onDismissUnpin()
+        rows.update { it?.toggle(asked.route.key) }
+    }
+
+    fun onDismissUnpin() {
+        mutableUnpinAsked.value = null
     }
 
     /** Moves the row one place up ([offset] -1) or down (+1). */
