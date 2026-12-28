@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react'
+
 const STORAGE_KEY = 'saved-stations'
 
 /**
@@ -44,6 +46,35 @@ export const SAVED_ENTRIES_EVENT = 'saved-entries-change'
 export function writeSavedEntries(entries: readonly SavedEntry[]): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(entries))
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(SAVED_ENTRIES_EVENT))
+}
+
+/** The last read, so readers get the same list until it changes. */
+let cached: { raw: string | null, entries: SavedEntry[] } = { raw: null, entries: [] }
+
+function readCachedEntries(): SavedEntry[] {
+  let raw: string | null
+  try {
+    raw = localStorage.getItem(STORAGE_KEY)
+  } catch {
+    return cached.entries
+  }
+  if (raw !== cached.raw) cached = { raw, entries: readSavedEntries() }
+  return cached.entries
+}
+
+function subscribe(listener: () => void) {
+  window.addEventListener(SAVED_ENTRIES_EVENT, listener)
+  // Other tabs.
+  window.addEventListener('storage', listener)
+  return () => {
+    window.removeEventListener(SAVED_ENTRIES_EVENT, listener)
+    window.removeEventListener('storage', listener)
+  }
+}
+
+/** The whole list, live. */
+export function useSavedEntries(): SavedEntry[] {
+  return useSyncExternalStore(subscribe, readCachedEntries, readCachedEntries)
 }
 
 /** Only the stations. */

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { PushPinIcon } from '@phosphor-icons/react'
 import { IS_LITE } from '~/lib/build-mode'
+import { confirmUnsave } from 'utils/commute-places'
 import { isRouteSaved, toggleSavedRoute } from 'utils/saved-stations'
 
 interface Props {
@@ -29,7 +30,9 @@ export default function SaveRouteButton({ fromId, toId, className, labelled = fa
   return (
     <button
       type="button"
-      onClick={() => setSaved(toggleSavedRoute(fromId, toId))}
+      onClick={() => {
+        if (!saved || confirmUnsave(fromId, toId)) setSaved(toggleSavedRoute(fromId, toId))
+      }}
       aria-label={labelled ? undefined : saved ? 'Hapus rute ini dari beranda' : 'Simpan rute ini ke beranda'}
       aria-pressed={saved}
       data-saved={saved ? '' : undefined}

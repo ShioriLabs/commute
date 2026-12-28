@@ -11,6 +11,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import clsx from 'clsx'
 import type { Route } from './+types/root'
 import './app.css'
+import { backCommuteOnce } from 'utils/commute-places'
 import fontLatin from './fonts/plus-jakarta-sans-latin.woff2?url'
 import { InstallableProvider } from './contexts/installable'
 import Wordmark from './components/wordmark'
@@ -30,6 +31,7 @@ import { THEME_BOOT_SOURCE, THEME_BOOT_STYLE, applyTheme, watchTheme } from './l
 import { IS_LITE, OG_IMAGE_URL, SITE_DESCRIPTION, SITE_ORIGIN, SITE_TITLE } from './lib/build-mode'
 
 keepServedTitle()
+if (!IS_LITE) backCommuteOnce()
 
 declare global {
   interface Window {

@@ -1,9 +1,10 @@
 import { OPERATORS } from '@commute/constants'
-import { ArrowCircleRightIcon, CaretDownIcon, CaretUpIcon, MinusCircleIcon } from '@phosphor-icons/react'
+import { ArrowCircleRightIcon, ArrowRightIcon, CaretDownIcon, CaretUpIcon, MinusCircleIcon } from '@phosphor-icons/react'
 import type { StandardResponse } from '@schema/response'
 import type { Station } from '@commute/schemas'
 import { useState, useEffect, type ReactNode } from 'react'
 import useSWR from 'swr'
+import { commuteUseOf, confirmUnsave, DIRECTION_LABELS, useCommutePlaces } from 'utils/commute-places'
 import { fetcher } from 'utils/fetcher'
 import { entryKey, isSavedRoute, moveEntry, readSavedEntries, writeSavedEntries, type SavedEntry, type SavedRoute } from 'utils/saved-stations'
 import { useSearchables } from '~/hooks/use-searchables'
@@ -52,13 +53,16 @@ function RowSkeleton() {
 /** The text, then move and remove. A removed row offers undo until the page is left. */
 function ItemRow({ label, removedLabel, id, isSaved, isFirst, isLast, onMove, onSaveButtonClick, children }: ItemProps & {
   label: string
-  removedLabel: string
+  removedLabel: ReactNode
   children: ReactNode
 }) {
   if (!isSaved) {
     return (
       <li className="pl-4 pr-2 py-3 flex items-center gap-3 min-h-16">
-        <span className="flex-1 min-w-0 truncate text-sm font-semibold text-slate-600">{`${removedLabel} dihapus`}</span>
+        <span className="flex-1 min-w-0 flex items-center gap-1 text-sm font-semibold text-slate-600">
+          <span className="min-w-0 truncate">{removedLabel}</span>
+          <span className="shrink-0">dihapus</span>
+        </span>
         <button
           type="button"
           onClick={() => onSaveButtonClick(id)}
@@ -128,19 +132,32 @@ function SavedStationItem(props: ItemProps) {
   )
 }
 
+/** A pair on one line. */
+function InlinePair({ from, to }: { from: string, to: string }) {
+  return (
+    <span className="flex items-center gap-1 min-w-0">
+      <span className="truncate">{from}</span>
+      <ArrowRightIcon weight="bold" aria-hidden className="w-4 h-4 shrink-0" />
+      <span className="sr-only">ke</span>
+      <span className="truncate">{to}</span>
+    </span>
+  )
+}
+
 /** Names come from the search index, already cached. */
 function SavedRouteItem({ route, ...props }: ItemProps & { route: SavedRoute }) {
   const { searchables, isLoading } = useSearchables()
   const lookup = (stationId: string) => searchables.find(item => item.type === 'STATION' && item.data?.['station-id'] === stationId)
+  const use = commuteUseOf(useCommutePlaces(), route.from, route.to)
   const from = lookup(route.from)
   const to = lookup(route.to)
 
   if (!from || !to) {
     if (isLoading) return <RowSkeleton />
     // Fall back to the ids, so a closed station can still be removed.
-    const fallback = `${route.from} → ${route.to}`
+    const fallback = <InlinePair from={route.from} to={route.to} />
     return (
-      <ItemRow {...props} label={`rute ${fallback}`} removedLabel={fallback}>
+      <ItemRow {...props} label={`rute ${route.from} ke ${route.to}`} removedLabel={fallback}>
         <div className="flex-1 min-w-0 flex flex-col">
           <span className="font-bold text-base leading-5 truncate">{fallback}</span>
           <span className="text-xs font-semibold text-slate-600">Stasiun tidak ditemukan</span>
@@ -152,14 +169,14 @@ function SavedRouteItem({ route, ...props }: ItemProps & { route: SavedRoute }) 
   const fromName = splitSponsor(from.title).name
   const toName = splitSponsor(to.title).name
   return (
-    <ItemRow {...props} label={`rute ${from.title} ke ${to.title}`} removedLabel={`${fromName} → ${toName}`}>
+    <ItemRow {...props} label={`rute ${from.title} ke ${to.title}`} removedLabel={<InlinePair from={fromName} to={toName} />}>
       <div className="flex-1 min-w-0 flex flex-col">
         <span className="font-bold text-base leading-5 truncate">{fromName}</span>
         <span className="flex items-center gap-1.5 font-bold text-base leading-5 min-w-0">
           <ArrowCircleRightIcon weight="fill" aria-hidden className="w-5 h-5 shrink-0 text-brand" />
           <span className="truncate">{toName}</span>
         </span>
-        <span className="text-xs font-semibold text-slate-600">Rute</span>
+        <span className="text-xs font-semibold text-slate-600">{use ? `Rute ${DIRECTION_LABELS[use]}` : 'Rute'}</span>
       </div>
     </ItemRow>
   )
@@ -185,6 +202,8 @@ export default function SavedStationsSettingsPage() {
   }, [isDirty, stations])
 
   const handleSaveStationButton = (id: string) => {
+    const removed = stations.find(station => station.id === id && station.isSaved)?.entry
+    if (removed && isSavedRoute(removed) && !confirmUnsave(removed.from, removed.to)) return
     setStations(prevStations =>
       prevStations.map(station =>
         station.id === id

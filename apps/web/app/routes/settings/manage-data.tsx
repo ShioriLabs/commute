@@ -3,7 +3,8 @@ import { get, keys as getAllKeys, clear } from 'idb-keyval'
 import { useMemo } from 'react'
 import { TrashIcon } from '@phosphor-icons/react'
 import { clearRecentRoutes, clearRecents, readRecentRoutes, readRecents } from 'utils/recents'
-import { clearCommutePlaces, NO_PLACES, useCommutePlaces } from 'utils/commute-places'
+import { isCommuteSaved, useCommutePlaces } from 'utils/commute-places'
+import { useSavedEntries, writeSavedEntries } from 'utils/saved-stations'
 import { cacheStore } from '~/lib/idb-cache-provider'
 import BackTitlePage from '~/components/back-title-page'
 import PageMain from '../../components/page-main'
@@ -69,32 +70,17 @@ async function clearSWRCache() {
 export default function ManageDataSettingsPage() {
   const handleBack = usePageClose('/settings')
   const [recentlySearchedCount, setRecentlySearchedCount] = useState(0)
-  const [savedStationsCount, setSavedStationsCount] = useState(0)
-  const hasPlaces = useCommutePlaces() !== NO_PLACES
+  const entries = useSavedEntries()
+  const savedStationsCount = entries.length
+  const hasCommute = isCommuteSaved(useCommutePlaces(), entries)
   const [cacheSize, setCacheSize] = useState(0)
   const [isCacheSizeLoading, setIsCacheSizeLoading] = useState(true)
 
   useEffect(() => {
-    const savedStationsRaw = localStorage.getItem('saved-stations')
-
     setRecentlySearchedCount(readRecents().length + readRecentRoutes().length)
 
-    if (savedStationsRaw) {
-      try {
-        const parsedSavedStations: string[] = JSON.parse(savedStationsRaw)
-        if (parsedSavedStations.length) {
-          setSavedStationsCount(parsedSavedStations.length)
-        }
-      } catch {
-        localStorage.setItem('saved-stations', JSON.stringify([]))
-      }
-    }
-
     loadCacheSize()
-  }, [
-    setRecentlySearchedCount,
-    setSavedStationsCount
-  ])
+  }, [setRecentlySearchedCount])
 
   const loadCacheSize = async () => {
     const size = await getSWRCacheSize()
@@ -114,12 +100,13 @@ export default function ManageDataSettingsPage() {
   }, [setRecentlySearchedCount])
 
   const handleClearSavedStation = useCallback(() => {
-    const confirmed = confirm('Yakin mau hapus semua stasiun dan rute disimpan?')
+    const confirmed = confirm(hasCommute
+      ? 'Rute Berangkat dan Pulang kamu juga akan ikut kehapus, lanjut hapus?'
+      : 'Yakin mau hapus semua stasiun dan rute disimpan?')
     if (confirmed) {
-      localStorage.setItem('saved-stations', JSON.stringify([]))
-      setSavedStationsCount(0)
+      writeSavedEntries([])
     }
-  }, [setSavedStationsCount])
+  }, [hasCommute])
 
   const handleClearCache = useCallback(async () => {
     const confirmed = confirm('Yakin mau hapus cache? Loading berikutnya bakal sedikit lebih lambat')
@@ -147,14 +134,6 @@ export default function ManageDataSettingsPage() {
               subtitle={savedStationsCount > 0 ? `${savedStationsCount} item` : 'Tidak ada stasiun atau rute disimpan'}
               onClearButtonClick={handleClearSavedStation}
               showClearButton={savedStationsCount > 0}
-            />
-            <DataEntryItem
-              title="Rumah & Tujuan"
-              subtitle={hasPlaces ? 'Cuma ada di perangkat ini' : 'Belum diisi'}
-              onClearButtonClick={() => {
-                if (confirm('Yakin mau hapus rumah dan tujuan kamu?')) clearCommutePlaces()
-              }}
-              showClearButton={hasPlaces}
             />
             <DataEntryItem
               title="Cache"
