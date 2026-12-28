@@ -77,7 +77,7 @@ The web still does the first of each:
 
 ## The reminder (Android)
 
-Two switches on the page, both off at first: "Ingatkan berangkat dari rumah" and "Ingatkan pulang".
+Two switches on the page, both off at first: "Pengingat Berangkat" and "Pengingat Pulang".
 Each sends a notification 10 minutes before leaving, with the app closed. They show while both pairs
 are set and saved, and without that nothing is sent.
 

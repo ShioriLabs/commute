@@ -80,9 +80,10 @@
     <string name="settings_places_days">Hari Berangkat</string>
     <string name="settings_places_holidays">Tanggal Merah Juga Masuk</string>
     <!-- The app's own: the web can't remind. -->
-    <string name="settings_places_remind_out">Ingatkan berangkat dari rumah</string>
-    <string name="settings_places_remind_home">Ingatkan pulang</string>
-    <string name="settings_places_remind_detail">10 menit sebelumnya, walau aplikasinya ditutup</string>
+    <string name="settings_places_remind_out">Pengingat Berangkat</string>
+    <string name="settings_places_remind_home">Pengingat Pulang</string>
+    <string name="settings_places_remind_out_detail">10 mnt sebelum berangkat</string>
+    <string name="settings_places_remind_home_detail">10 mnt sebelum pulang</string>
     <string name="settings_places_remind_blocked">Notifikasi Commute lagi mati, nyalain di pengaturan HP dulu ya</string>
     <string name="settings_places_private">Rumah &amp; Tujuan Kamu cuma disimpan di perangkat ini dan gak disimpan di server Commute</string>
     <string name="settings_places_clear">Hapus Semua</string>

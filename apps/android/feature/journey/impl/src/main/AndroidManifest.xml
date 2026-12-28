@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- "Ingatkan berangkat": alarms don't outlive a restart, so they are set again after one. -->
+    <!-- "Pengingat Berangkat": alarms don't outlive a restart, so they are set again after one. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application>

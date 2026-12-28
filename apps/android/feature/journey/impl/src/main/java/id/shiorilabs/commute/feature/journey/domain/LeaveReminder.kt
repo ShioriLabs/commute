@@ -8,7 +8,7 @@ import java.time.Duration
 import java.time.Instant
 
 /*
- * When to tell a rider it is nearly time to leave ("Ingatkan berangkat"), with the app closed. All
+ * When to tell a rider it is nearly time to leave ("Pengingat Berangkat"), with the app closed. All
  * of it is worked out on the device. See `docs/commute-places.md`.
  */
 

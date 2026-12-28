@@ -204,7 +204,11 @@ private fun CommutePlacesContent(
                                     if (reminder == Reminder.OUT) R.string.settings_places_remind_out else R.string.settings_places_remind_home,
                                 ),
                                 subtitle = stringResource(
-                                    if (refused || (on && !mayNotify)) R.string.settings_places_remind_blocked else R.string.settings_places_remind_detail,
+                                    when {
+                                        refused || (on && !mayNotify) -> R.string.settings_places_remind_blocked
+                                        reminder == Reminder.OUT -> R.string.settings_places_remind_out_detail
+                                        else -> R.string.settings_places_remind_home_detail
+                                    },
                                 ),
                                 // On in name only while notifications are off: a tap leads to turning them on.
                                 checked = on && mayNotify,

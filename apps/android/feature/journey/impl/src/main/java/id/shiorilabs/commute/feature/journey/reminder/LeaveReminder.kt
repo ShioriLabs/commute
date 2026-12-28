@@ -54,7 +54,7 @@ interface ReminderNotice {
 }
 
 /**
- * "Ingatkan berangkat": each alarm works out again when to leave, then reminds the rider or sets the
+ * "Pengingat Berangkat": each alarm works out again when to leave, then reminds the rider or sets the
  * next one, nearer the time. Home and work stay on the device: only a route search goes out, as the
  * card on home does.
  */
