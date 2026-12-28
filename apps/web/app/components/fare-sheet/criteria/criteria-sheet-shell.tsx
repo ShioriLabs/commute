@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Dialog, DialogBackdrop, DialogPanel } from '@headlessui/react'
+import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react'
 import { XIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
 import { useDialogKey } from '~/hooks/dialog-key'
@@ -35,7 +35,7 @@ export default function CriteriaSheetShell({ open, title, onClose, children }: P
           <div className="max-w-3xl mx-auto">
             <div className="flex justify-center pt-2" aria-hidden><span className="w-10 h-1 rounded-full bg-slate-300" /></div>
             <div className="px-6 pt-3 pb-4 flex gap-3 items-center justify-between">
-              <h2 className="font-bold text-xl">{ title }</h2>
+              <DialogTitle className="font-bold text-xl">{ title }</DialogTitle>
               <button
                 type="button"
                 onClick={onClose}

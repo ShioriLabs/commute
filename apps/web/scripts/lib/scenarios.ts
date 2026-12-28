@@ -83,6 +83,16 @@ export const SCENARIOS: Scenario[] = [
   { name: 'search-route', viewports: ['phone'], path: '/search', open: pickRoute },
   { name: 'settings', viewports: BOTH, path: '/settings' },
   ...settingsPages.map(sub => ({ name: `settings/${sub}`, viewports: BOTH, path: `/settings/${sub}` })),
+  {
+    name: 'commute-route-sheet',
+    viewports: BOTH,
+    path: '/settings/commute-places',
+    open: async (page) => {
+      await page.getByRole('button', { name: /^Berangkat/ }).click()
+      await page.waitForTimeout(900)
+    },
+    scope: '[role=dialog]'
+  },
   ...([['console', 'manggarai'], ['console-route', 'cikini ke']] as const).map(([name, query]): Scenario => ({
     name,
     viewports: ['desktop'],
@@ -167,7 +177,7 @@ export const SCENARIOS: Scenario[] = [
 ]
 
 const fareCriteria = (now: Date) => ({ paymentMethod: 'STORED_VALUE', fareTime: departureToday(9, now), modes: 'all', walking: 'AVERAGE' })
-const PLACES = { home: { stationId: 'KCI-DP', minutes: 15 }, other: { stationId: 'MRTJ-SNY', minutes: 5 }, label: 'KANTOR', startsAt: 540, endsAt: 1020, days: [0, 1, 2, 3, 4, 5, 6], holidays: true }
+const PLACES = { home: { stationId: 'KCI-DP', minutes: 15 }, other: { stationId: 'MRTJ-SNY', minutes: 5 }, startsAt: 540, endsAt: 1020, days: [0, 1, 2, 3, 4, 5, 6], holidays: true }
 const SAVED = ['KCI-MRI', 'MRTJ-DKA', { type: 'ROUTE', from: 'KCI-MRI', to: 'KCI-BOO' }]
 
 const viewports = new WeakMap<Page, Viewport>()

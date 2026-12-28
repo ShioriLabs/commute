@@ -1,15 +1,15 @@
-import { CaretRightIcon, LockSimpleIcon } from '@phosphor-icons/react'
+import { ArrowCircleRightIcon, CaretRightIcon, LockSimpleIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
 import { useMemo, useState } from 'react'
-import { clampMinutes, clearCommutePlaces, formatMinuteOfDay, NO_PLACES, PLACE_LABELS, useCommutePlaces, writeCommutePlaces, type CommutePlace, type CommutePlaces, type PlaceLabel } from 'utils/commute-places'
+import { clearCommutePlaces, commuteEndsOf, DIRECTION_LABELS, formatMinuteOfDay, NO_PLACES, useCommutePlaces, writeCommutePlaces, type CommuteDirection, type CommutePlaces } from 'utils/commute-places'
 import { haptic } from 'utils/haptics'
 import { splitSponsor } from 'utils/labels'
+import { isSavedRoute, readSavedEntries } from 'utils/saved-stations'
 import BackTitlePage from '~/components/back-title-page'
-import Segmented from '~/components/fare-sheet/criteria/segmented'
-import TimeOfDaySheet from '~/components/fare-sheet/criteria/time-of-day-sheet'
-import { resolveStationId, toPickableStations } from '~/components/fare-sheet/pickable-station'
-import StationPickerDialog from '~/components/fare-sheet/station-picker'
+import { resolveStationId, toPickableStations, type PickableStation } from '~/components/fare-sheet/pickable-station'
+import type { PickableRoute } from '~/components/fare-sheet/saved-route-sheet'
 import PageMain from '~/components/page-main'
+import CommuteRouteSheet from '~/components/settings-sheet/commute-route-sheet'
 import { SettingsGroup } from '~/components/settings-sheet/settings-item'
 import { usePageClose } from '~/hooks/page-close'
 import { useSearchables } from '~/hooks/use-searchables'
@@ -18,25 +18,6 @@ export function meta() {
   return [
     { title: 'Rumah & Tujuan - Commute' }
   ]
-}
-
-type End = 'home' | 'other'
-
-const LABELS = Object.entries(PLACE_LABELS).map(([value, label]) => ({ value: value as PlaceLabel, label }))
-
-const ROW = 'px-4 py-3 min-h-14 flex items-center gap-3'
-const FIELD = 'h-10 rounded-lg bg-ground text-center font-bold figure focus:outline-2 focus:outline-brand/60'
-
-function TimeRow({ label, value, onPick }: { label: string, value: number, onPick: () => void }) {
-  return (
-    <li>
-      <button type="button" onClick={onPick} className={`${ROW} w-full text-left cursor-pointer`}>
-        <span className="flex-1 min-w-0 text-base font-semibold leading-5">{label}</span>
-        <span className="text-base font-bold figure">{formatMinuteOfDay(value)}</span>
-        <CaretRightIcon weight="bold" className="w-4 h-4 shrink-0 text-slate-500" />
-      </button>
-    </li>
-  )
 }
 
 /** Monday first. `day` is as in Date. */
@@ -81,56 +62,36 @@ function DaysRow({ label, value, onChange }: { label: string, value: number[], o
   )
 }
 
-function PlaceRows({ label, place, name, onPick, onMinutes }: {
-  label: string
-  place: CommutePlace | null
-  name: string | null
-  onPick: () => void
-  onMinutes: (minutes: number) => void
-}) {
-  /** What is being typed, which may be empty. */
-  const [draft, setDraft] = useState<string | null>(null)
-  const minutesLabel = `Waktu dari ${label} ke ${name ? splitSponsor(name).name : 'stasiun'}`
+/** One direction at a glance. A tap edits it. */
+function RouteRow({ direction, places, stations, onEdit }: { direction: CommuteDirection, places: CommutePlaces, stations: PickableStation[], onEdit: () => void }) {
+  const { from, to, minutes } = commuteEndsOf(places, direction)
+  const nameOf = (id: string | null) => (id ? splitSponsor(resolveStationId(stations, id)?.name ?? id).name : 'Pilih stasiun')
+  const detail = direction === 'HOME'
+    ? from && `${minutes} mnt ke stasiun`
+    : [from && `${minutes} mnt dari rumah`, places.other && `${places.other.minutes} mnt ke tujuan`].filter(Boolean).join(', ')
   return (
-    <>
-      <li>
-        <button type="button" onClick={onPick} className={`${ROW} w-full text-left cursor-pointer`}>
-          <span className="flex-1 min-w-0 flex flex-col">
-            <span className="text-xs font-semibold text-slate-600">{`Stasiun dekat ${label.toLowerCase()}`}</span>
-            <span className="text-base font-semibold leading-5 truncate">{place ? name ?? place.stationId : 'Pilih stasiun'}</span>
-          </span>
-          <CaretRightIcon weight="bold" className="w-4 h-4 shrink-0 text-slate-500" />
-        </button>
-      </li>
-      {place
-        ? (
-            <li>
-              <label className={ROW}>
-                <span className="flex-1 min-w-0 flex flex-col">
-                  <span className="text-base font-semibold leading-5">{minutesLabel}</span>
-                  <span className="text-xs font-semibold text-slate-600">Hitung sampai peron ya</span>
+    <li>
+      <button type="button" onClick={onEdit} className="w-full px-4 py-3 flex items-center gap-3 text-left cursor-pointer">
+        <span className="flex-1 min-w-0 flex flex-col">
+          <span className="text-xs font-semibold text-slate-600">{DIRECTION_LABELS[direction]}</span>
+          <span className="text-base font-bold leading-5 truncate">{nameOf(from)}</span>
+          {from || to
+            ? (
+                <span className="flex items-center gap-1.5 text-base font-bold leading-5">
+                  <ArrowCircleRightIcon weight="fill" aria-hidden className="w-5 h-5 shrink-0 text-brand" />
+                  <span className="sr-only">ke</span>
+                  <span className="truncate">{nameOf(to)}</span>
                 </span>
-                <span className="shrink-0 flex items-center gap-2 text-base font-semibold">
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={2}
-                    value={draft ?? place.minutes}
-                    onChange={(event) => {
-                      const digits = event.target.value.replace(/\D/g, '')
-                      setDraft(digits)
-                      if (digits !== '') onMinutes(clampMinutes(Number(digits)))
-                    }}
-                    onBlur={() => setDraft(null)}
-                    className={`${FIELD} w-16`}
-                  />
-                  mnt
-                </span>
-              </label>
-            </li>
-          )
-        : null}
-    </>
+              )
+            : null}
+          {detail ? <span className="mt-1 text-xs font-semibold text-slate-600">{detail}</span> : null}
+          {from && from === to ? <span className="mt-1 text-xs font-bold text-amber-800">Stasiunnya sama, pilih yang beda ya</span> : null}
+        </span>
+        <span className="sr-only">{direction === 'OUT' ? 'Jam Masuk' : 'Jam Pulang'}</span>
+        <span className="text-base font-bold figure">{formatMinuteOfDay(direction === 'OUT' ? places.startsAt : places.endsAt)}</span>
+        <CaretRightIcon weight="bold" className="w-4 h-4 shrink-0 text-slate-500" />
+      </button>
+    </li>
   )
 }
 
@@ -139,50 +100,42 @@ export default function CommutePlacesSettingsPage() {
   const places = useCommutePlaces()
   const { searchables } = useSearchables()
   const stations = useMemo(() => toPickableStations(searchables), [searchables])
-  const [picking, setPicking] = useState<End>('home')
-  const [pickerOpen, setPickerOpen] = useState(false)
   // Kept while the sheet closes, or its title changes on the way out.
-  const [time, setTime] = useState<'startsAt' | 'endsAt'>('startsAt')
-  const [timeOpen, setTimeOpen] = useState(false)
-  const openTime = (which: typeof time) => {
-    setTime(which)
-    setTimeOpen(true)
-  }
+  const [editing, setEditing] = useState<CommuteDirection>('OUT')
+  const [editOpen, setEditOpen] = useState(false)
+  // Read once; nothing here changes the list.
+  const [savedRoutes] = useState(() => readSavedEntries().filter(isSavedRoute))
+  const routes = useMemo(() => savedRoutes.flatMap((route): PickableRoute[] => {
+    const from = resolveStationId(stations, route.from)
+    const to = resolveStationId(stations, route.to)
+    return from && to ? [{ from, to }] : []
+  }), [savedRoutes, stations])
 
   const update = (change: Partial<CommutePlaces>) => writeCommutePlaces({ ...places, ...change })
-  const nameOf = (place: CommutePlace | null) => (place ? resolveStationId(stations, place.stationId)?.name ?? null : null)
-  const label = PLACE_LABELS[places.label]
-  const same = places.home && places.other && places.home.stationId === places.other.stationId
-
-  const rowsOf = (end: End, name: string) => (
-    <PlaceRows
-      label={name}
-      place={places[end]}
-      name={nameOf(places[end])}
-      onPick={() => {
-        setPicking(end)
-        setPickerOpen(true)
-      }}
-      onMinutes={minutes => update({ [end]: { ...places[end], minutes } })}
-    />
-  )
 
   return (
     <PageMain className="bg-ground w-full min-h-screen pb-8">
       <BackTitlePage title="Rumah & Tujuan" onBack={handleBack}>
         <div className="max-w-3xl mx-auto flex flex-col gap-4">
-          <SettingsGroup>{rowsOf('home', 'Rumah')}</SettingsGroup>
-          <div className="mx-4">
-            <Segmented label="Tujuan" options={LABELS} value={places.label} onChange={value => update({ label: value })} />
-          </div>
           <SettingsGroup>
-            {rowsOf('other', label)}
-            <TimeRow label="Jam Masuk" value={places.startsAt} onPick={() => openTime('startsAt')} />
-            <TimeRow label="Jam Pulang" value={places.endsAt} onPick={() => openTime('endsAt')} />
-            <DaysRow label={`Hari ke ${label}`} value={places.days} onChange={days => update({ days })} />
+            {(['OUT', 'HOME'] as const).map(direction => (
+              <RouteRow
+                key={direction}
+                direction={direction}
+                places={places}
+                stations={stations}
+                onEdit={() => {
+                  setEditing(direction)
+                  setEditOpen(true)
+                }}
+              />
+            ))}
+          </SettingsGroup>
+          <SettingsGroup>
+            <DaysRow label="Hari Berangkat" value={places.days} onChange={days => update({ days })} />
             <li>
-              <label className={`${ROW} text-base font-semibold cursor-pointer`}>
-                <span className="flex-1 min-w-0">Tetap masuk di tanggal merah</span>
+              <label className="px-4 py-3 min-h-14 flex items-center gap-3 text-base font-semibold cursor-pointer">
+                <span className="flex-1 min-w-0">Tanggal Merah Juga Masuk</span>
                 <input
                   type="checkbox"
                   role="switch"
@@ -193,9 +146,6 @@ export default function CommutePlacesSettingsPage() {
               </label>
             </li>
           </SettingsGroup>
-          {same
-            ? <p role="alert" className="mx-4 p-4 rounded-2xl bg-amber-50 text-amber-950 text-sm font-semibold">{`Stasiun rumah sama ${label.toLowerCase()} kamu sama, pilih yang beda ya`}</p>
-            : null}
           <p className="px-8 flex items-start gap-2 text-xs font-semibold text-slate-600">
             <span className="h-lh flex items-center shrink-0"><LockSimpleIcon weight="fill" aria-hidden className="w-4 h-4" /></span>
             Rumah & Tujuan Kamu cuma disimpan di perangkat ini dan gak disimpan di server Commute
@@ -216,21 +166,14 @@ export default function CommutePlacesSettingsPage() {
             : null}
         </div>
       </BackTitlePage>
-      <StationPickerDialog
-        open={pickerOpen}
-        title={`Stasiun dekat ${picking === 'home' ? 'rumah' : label.toLowerCase()}`}
+      <CommuteRouteSheet
+        open={editOpen}
+        direction={editing}
+        places={places}
         stations={stations}
-        selectedId={places[picking]?.stationId ?? null}
-        onClose={() => setPickerOpen(false)}
-        onSelect={station => update({ [picking]: { stationId: station.id, minutes: clampMinutes(places[picking]?.minutes ?? Number.NaN) } })}
-      />
-      <TimeOfDaySheet
-        open={timeOpen}
-        title={time === 'startsAt' ? 'Jam Masuk' : 'Jam Pulang'}
-        word={time === 'startsAt' ? 'masuk' : 'pulang'}
-        value={places[time]}
-        onSelect={value => update({ [time]: value })}
-        onClose={() => setTimeOpen(false)}
+        routes={routes}
+        onSave={writeCommutePlaces}
+        onClose={() => setEditOpen(false)}
       />
     </PageMain>
   )

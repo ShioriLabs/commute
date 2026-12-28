@@ -1,21 +1,31 @@
 # Rumah & Tujuan
 
-Status: **step 1 built 2026-12-27**, web only. A card on home that says when to leave for work or
-school, and when to leave for home.
+Status: **built 2026-12-27**, separate routes each way **2026-12-29**, web only.
+A card on home that says when to leave for work or school, and when to leave for home.
 
 ## What the rider sets
 
 In Pengaturan, "Rumah & Tujuan" (`app/routes/settings/commute-places.tsx`):
 
-- A station near home and one near the other place, called Kantor, Sekolah or Kampus.
-- The minutes from each place to its platform, 0 to 90. We add no hidden margin.
+- **Berangkat**, from a station near home to one near the other place. It has no
+  name, since it can be an office, a market or a hospital. With the minutes from home to the first platform and from the last one to the other place,
+  0 to 90. We add no hidden margin.
+- **Pulang**, Berangkat reversed until they change it. Each field follows Berangkat on its own, so a
+  new office moves both. It can end elsewhere: one station may have the later train in the morning,
+  another be nearer going home. There are no minutes at the end, since the card has no use for them.
+- Either can be filled from a saved route. That copies the two stations; removing the saved route
+  later changes nothing here.
 - **Jam Masuk**, when to be there, and **Jam Pulang**, when they can leave. Default 09.00 and 17.00.
   Pulang may be earlier than Masuk, for a night shift.
-- **Hari ke Kantor**, the days they go. Default Monday to Friday. Public holidays (`HOLIDAYS`) are
-  days off unless they turn on "Tetap masuk di tanggal merah". Cuti bersama isn't, since many
+- **Hari Berangkat**, the days they go. Default Monday to Friday. Public holidays (`HOLIDAYS`) are
+  days off unless they turn on "Tanggal Merah Juga Masuk". Cuti bersama isn't, since many
   still work.
 
-Home shows nothing new until both stations are set.
+The page shows each route as one summary row; a tap edits it in a sheet
+(`settings-sheet/commute-route-sheet.tsx`), and nothing changes until Atur.
+
+Home shows nothing new until both routes have two different stations. While the card shows, home
+hides the saved cards for exactly these two routes. They come back on a day off.
 
 ## What the card says
 
@@ -26,8 +36,8 @@ Home shows nothing new until both stations are set.
 | Until Jam Pulang | Home | Of the trips after Jam Pulang, the one that arrives first |
 | From Jam Pulang to halfway to the next Jam Masuk | Home | Of the trips from now, the one that arrives first |
 
-- The minutes at both ends count. For Masuk 09.00 and 5 minutes from the station, trains must be in
-  by 08.55, rounded down to 5 minutes.
+- The minutes at both ends count on the way there. For Masuk 09.00 and 5 minutes from the station,
+  trains must be in by 08.55, rounded down to 5 minutes.
 - Leaving time = boarding time − minutes. A train the rider can't reach is never shown.
 - When a bus comes first there is no timetable. With a deadline the card says "Berangkat sekitar",
   from `leaveBy` (see `arrive-by.md`). Without one it shows the trip's length and no countdown.

@@ -1,15 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextCommute, parseCommutePlaces, readCommutePlaces, writeCommutePlaces, clearCommutePlaces, commuteOf, clampMinutes, NO_PLACES, type CommutePlaces } from './commute-places'
+import { backOf, nextCommute, parseCommutePlaces, readCommutePlaces, writeCommutePlaces, clearCommutePlaces, commuteOf, clampMinutes, NO_PLACES, withBack, withoutCommute, withRoute, type CommutePlaces } from './commute-places'
 
 const saved: CommutePlaces = {
   home: { stationId: 'KCI-DP', minutes: 15 },
   other: { stationId: 'KCI-SUD', minutes: 5 },
-  label: 'KANTOR',
+  back: { from: null, to: null, minutes: null },
   startsAt: 8 * 60,
   endsAt: 16 * 60,
   days: [1, 2, 4],
   holidays: true
 }
+const kranji: CommutePlaces = { ...saved, back: { from: null, to: 'KCI-KRI', minutes: null } }
 
 describe('parseCommutePlaces', () => {
   it('reads what was written', () => {
@@ -21,7 +22,7 @@ describe('parseCommutePlaces', () => {
   })
 
   it('drops only the bad fields', () => {
-    expect(parseCommutePlaces(JSON.stringify({ ...saved, other: { stationId: 7 }, label: 'GYM', startsAt: 5000, endsAt: '17', days: 'WD', holidays: 1 })))
+    expect(parseCommutePlaces(JSON.stringify({ ...saved, other: { stationId: 7 }, startsAt: 5000, endsAt: '17', days: 'WD', holidays: 1 })))
       .toEqual({ ...NO_PLACES, home: saved.home })
   })
 
@@ -120,11 +121,63 @@ describe('nextCommute', () => {
 describe('commuteOf', () => {
   it('takes the minutes at each end', () => {
     expect(commuteOf(saved, 'OUT')).toEqual({ from: 'KCI-DP', to: 'KCI-SUD', minutes: 15, minutesAfter: 5 })
-    expect(commuteOf(saved, 'HOME')).toEqual({ from: 'KCI-SUD', to: 'KCI-DP', minutes: 5, minutesAfter: 15 })
+    expect(commuteOf(saved, 'HOME')).toEqual({ from: 'KCI-SUD', to: 'KCI-DP', minutes: 5, minutesAfter: 0 })
   })
 
   it('needs two different stations', () => {
     expect(commuteOf({ ...saved, other: null }, 'OUT')).toBeNull()
     expect(commuteOf({ ...saved, other: saved.home }, 'OUT')).toBeNull()
+  })
+})
+
+describe('Pulang', () => {
+  it('is Berangkat reversed for places saved before it existed', () => {
+    const { back, ...old } = saved
+    expect(parseCommutePlaces(JSON.stringify(old)).back).toEqual(back)
+    expect(backOf(saved)).toEqual({ from: 'KCI-SUD', to: 'KCI-DP', minutes: 5 })
+  })
+
+  it('can end somewhere else', () => {
+    expect(commuteOf(kranji, 'OUT')).toEqual({ from: 'KCI-DP', to: 'KCI-SUD', minutes: 15, minutesAfter: 5 })
+    expect(commuteOf(kranji, 'HOME')).toEqual({ from: 'KCI-SUD', to: 'KCI-KRI', minutes: 5, minutesAfter: 0 })
+  })
+
+  it('follows Berangkat in what it does not change', () => {
+    expect(commuteOf({ ...kranji, other: { stationId: 'KCI-THB', minutes: 8 } }, 'HOME')).toEqual({ from: 'KCI-THB', to: 'KCI-KRI', minutes: 8, minutesAfter: 0 })
+  })
+
+  it('follows again when set back to the same value', () => {
+    expect(withBack(kranji, { to: 'KCI-DP' }).back).toEqual(saved.back)
+    expect(withBack(saved, { minutes: 5 }).back.minutes).toBeNull()
+    expect(withBack(saved, { minutes: 0 }).back.minutes).toBe(0)
+  })
+
+  it('has no trip between one station and itself', () => {
+    expect(commuteOf(withBack(saved, { to: 'KCI-SUD' }), 'HOME')).toBeNull()
+  })
+
+  it('drops only the bad fields', () => {
+    expect(parseCommutePlaces(JSON.stringify({ ...saved, back: { from: 7, to: 'KCI-KRI', minutes: 'x' } })).back).toEqual(kranji.back)
+    expect(parseCommutePlaces(JSON.stringify({ ...saved, back: 'x' })).back).toEqual(NO_PLACES.back)
+  })
+})
+
+describe('withRoute', () => {
+  it('fills the stations and keeps the minutes', () => {
+    expect(withRoute(kranji, 'OUT', 'KCI-CUK', 'KCI-THB'))
+      .toEqual({ ...kranji, home: { stationId: 'KCI-CUK', minutes: 15 }, other: { stationId: 'KCI-THB', minutes: 5 } })
+    expect(withRoute(saved, 'HOME', 'KCI-SUD', 'KCI-KRI')).toEqual(kranji)
+  })
+
+  it('starts at 10 minutes when nothing was set', () => {
+    expect(withRoute(NO_PLACES, 'OUT', 'KCI-CUK', 'KCI-SUD').home).toEqual({ stationId: 'KCI-CUK', minutes: 10 })
+  })
+})
+
+describe('withoutCommute', () => {
+  it('drops only the two routes of the commute', () => {
+    const route = (from: string, to: string) => ({ type: 'ROUTE' as const, from, to })
+    const others = ['KCI-DP', route('KCI-DP', 'KCI-KRI'), route('KCI-SUD', 'KCI-DP'), route('KCI-KRI', 'KCI-SUD')]
+    expect(withoutCommute([route('KCI-DP', 'KCI-SUD'), ...others, route('KCI-SUD', 'KCI-KRI')], kranji)).toEqual(others)
   })
 })

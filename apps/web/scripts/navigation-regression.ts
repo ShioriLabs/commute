@@ -283,6 +283,8 @@ async function storedTime(page: Page, check: Check) {
   check('stored time: so is going back to now', await storedNow() === 'now', await storedNow())
 }
 
+const commuteCard = (page: Page) => page.locator('main article', { has: page.getByRole('button', { name: 'Balik arah' }) })
+
 /** The arrive-by request fails and the trip for now is late: the card still says so, and opens on now. */
 async function lateCommute(page: Page, check: Check) {
   const wib = new Date(Date.now() + 7 * 3_600_000)
@@ -300,7 +302,7 @@ async function lateCommute(page: Page, check: Check) {
   }))
   await page.route(/arriveBy=/, route => route.abort())
   await openHome(page)
-  const plan = page.locator('main article', { hasText: 'Ke Kantor' }).locator('button', { hasText: 'Tiba' })
+  const plan = commuteCard(page).locator('button', { hasText: 'Tiba' })
   await plan.waitFor()
   const text = await plan.innerText()
   check('late commute: warns', text.includes('Udah gak keburu'), text)
@@ -309,6 +311,65 @@ async function lateCommute(page: Page, check: Check) {
   const time = page.locator('[aria-haspopup=dialog][aria-label^="Berangkat "]').first()
   await time.waitFor({ state: 'attached' })
   check('late commute: opens on now', await time.getAttribute('aria-label') === 'Berangkat sekarang', await time.getAttribute('aria-label'))
+}
+
+/** The two commute routes: Pulang follows Berangkat until filled, and home shows each trip once. */
+async function commuteRoutes(page: Page, check: Check) {
+  const saved = JSON.stringify([
+    { type: 'ROUTE', from: 'KCI-SUD', to: 'KCI-DP' },
+    { type: 'ROUTE', from: 'KCI-XXX', to: 'KCI-DP' },
+    { type: 'ROUTE', from: 'KCI-DP', to: 'KCI-SUD' }
+  ])
+  await page.addInitScript(([places, saved]) => {
+    localStorage.setItem('saved-stations', saved!)
+    if (!localStorage.getItem('commute-places')) localStorage.setItem('commute-places', places!)
+  }, [JSON.stringify({
+    home: { stationId: 'KCI-CTA', minutes: 15 },
+    other: { stationId: 'KCI-SUD', minutes: 5 },
+    days: [0, 1, 2, 3, 4, 5, 6],
+    holidays: true
+  }), saved])
+  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('commute-places')!) as { home: { stationId: string }, back?: unknown })
+
+  await page.goto(`${BASE}/settings/commute-places`)
+  const row = page.getByRole('button', { name: /^Pulang/ })
+  await row.filter({ hasText: 'Citayam' }).waitFor()
+  check('Pulang starts reversed', /Sudirman[^]*Citayam/.test(await row.innerText()), await row.innerText())
+
+  const sheet = page.getByRole('dialog').filter({ hasText: 'Atur' }).first()
+  const fill = async () => {
+    await row.click()
+    await sheet.getByRole('button', { name: 'Isi dari rute tersimpan' }).click()
+    const list = page.getByRole('dialog').filter({ hasText: 'Rute tersimpan' }).last()
+    await list.getByRole('button', { name: 'Sudirman ke Depok' }).waitFor()
+    check('a missing station is not offered', await list.getByRole('listitem').count() === 2, await list.getByRole('listitem').count())
+    await list.getByRole('button', { name: 'Sudirman ke Depok' }).click()
+    await sheet.getByRole('button', { name: 'Ke Depok' }).waitFor()
+    await settle(page)
+  }
+  await fill()
+  await page.keyboard.press('Escape')
+  await settle(page)
+  check('closing the sheet changes nothing', (await row.innerText()).includes('Citayam') && (await stored()).back === undefined, await stored())
+  await page.waitForTimeout(700)
+  await fill()
+  await sheet.getByRole('button', { name: 'Atur', exact: true }).click()
+  await row.filter({ hasText: 'Depok' }).waitFor()
+  const places = await stored()
+  check('filling Pulang changes only Pulang', places.home.stationId === 'KCI-CTA' && JSON.stringify(places.back) === JSON.stringify({ from: null, to: 'KCI-DP', minutes: null }), places)
+  check('the saved list is untouched', await page.evaluate(() => localStorage.getItem('saved-stations')) === saved)
+
+  const feed = page.locator('main li.home-enter')
+  await page.goto(BASE)
+  await commuteCard(page).waitFor()
+  check('home shows the trip once', await feed.count() === 3, await feed.count())
+  await page.evaluate(() => {
+    const places = JSON.parse(localStorage.getItem('commute-places')!) as object
+    localStorage.setItem('commute-places', JSON.stringify({ ...places, days: [] }))
+  })
+  await page.reload()
+  await feed.first().waitFor()
+  check('the saved card is back on a day off', await feed.count() === 3 && await commuteCard(page).count() === 0, await feed.count())
 }
 
 const consoleInput = (page: Page) => page.getByRole('combobox', { name: 'Cari stasiun, halte, lin, atau rute' })
@@ -579,6 +640,7 @@ async function main() {
     scenario(browser, 'phone stored time', PHONE, storedTime),
     scenario(browser, 'desktop stored time', DESKTOP, storedTime),
     scenario(browser, 'late commute', PHONE, lateCommute),
+    scenario(browser, 'commute routes', PHONE, commuteRoutes),
     scenario(browser, 'desktop console', DESKTOP, desktopConsole),
     scenario(browser, 'map hotkey', DESKTOP, mapHotkey),
     scenario(browser, 'escape order', DESKTOP, escapeOrder),

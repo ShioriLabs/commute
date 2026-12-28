@@ -1,12 +1,10 @@
 import { HOLIDAYS } from '@commute/constants'
 import { useSyncExternalStore } from 'react'
+import { entryKey, type SavedEntry } from './saved-stations'
 
 // Where the rider lives and goes. Stays on the device: never put it in a URL, a request or a log.
 
 const STORAGE_KEY = 'commute-places'
-
-export const PLACE_LABELS = { KANTOR: 'Kantor', SEKOLAH: 'Sekolah', KAMPUS: 'Kampus' } as const
-export type PlaceLabel = keyof typeof PLACE_LABELS
 
 export interface CommutePlace {
   stationId: string
@@ -14,10 +12,18 @@ export interface CommutePlace {
   minutes: number
 }
 
+/** What the way home changes. Null follows the way there. */
+export interface CommuteBack {
+  from: string | null
+  to: string | null
+  /** From the other place to `from`. */
+  minutes: number | null
+}
+
 export interface CommutePlaces {
   home: CommutePlace | null
   other: CommutePlace | null
-  label: PlaceLabel
+  back: CommuteBack
   /** When to be at the other place, as a minute of the day. */
   startsAt: number
   /** When they can leave it. Before `startsAt` on a night shift. */
@@ -30,13 +36,14 @@ export interface CommutePlaces {
 
 /** `OUT` is from home to the other place. */
 export type CommuteDirection = 'OUT' | 'HOME'
+export const DIRECTION_LABELS: Record<CommuteDirection, string> = { OUT: 'Berangkat', HOME: 'Pulang' }
 
 const DEFAULT_MINUTES = 10
 export const MAX_MINUTES = 90
 const DAY = 24 * 60
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6]
 
-export const NO_PLACES: CommutePlaces = { home: null, other: null, label: 'KANTOR', startsAt: 9 * 60, endsAt: 17 * 60, days: [1, 2, 3, 4, 5], holidays: false }
+export const NO_PLACES: CommutePlaces = { home: null, other: null, back: { from: null, to: null, minutes: null }, startsAt: 9 * 60, endsAt: 17 * 60, days: [1, 2, 3, 4, 5], holidays: false }
 
 export function clampMinutes(minutes: number): number {
   return Number.isFinite(minutes) ? Math.min(MAX_MINUTES, Math.max(0, Math.round(minutes))) : DEFAULT_MINUTES
@@ -47,6 +54,16 @@ function parsePlace(raw: unknown): CommutePlace | null {
   const { stationId, minutes } = raw as Partial<CommutePlace>
   if (typeof stationId !== 'string' || !stationId) return null
   return { stationId, minutes: clampMinutes(typeof minutes === 'number' ? minutes : Number.NaN) }
+}
+
+function parseBack(raw: unknown): CommuteBack {
+  if (typeof raw !== 'object' || raw === null) return NO_PLACES.back
+  const { from, to, minutes } = raw as Partial<CommuteBack>
+  return {
+    from: typeof from === 'string' && from ? from : null,
+    to: typeof to === 'string' && to ? to : null,
+    minutes: typeof minutes === 'number' ? clampMinutes(minutes) : null
+  }
 }
 
 const isMinuteOfDay = (raw: unknown): raw is number => Number.isInteger(raw) && (raw as number) >= 0 && (raw as number) < DAY
@@ -60,11 +77,11 @@ export function parseCommutePlaces(raw: string | null): CommutePlaces {
     return NO_PLACES
   }
   if (typeof parsed !== 'object' || parsed === null) return NO_PLACES
-  const { home, other, label, startsAt, endsAt, days, holidays } = parsed as Record<string, unknown>
+  const { home, other, back, startsAt, endsAt, days, holidays } = parsed as Record<string, unknown>
   return {
     home: parsePlace(home),
     other: parsePlace(other),
-    label: typeof label === 'string' && Object.hasOwn(PLACE_LABELS, label) ? label as PlaceLabel : NO_PLACES.label,
+    back: parseBack(back),
     startsAt: isMinuteOfDay(startsAt) ? startsAt : NO_PLACES.startsAt,
     endsAt: isMinuteOfDay(endsAt) ? endsAt : NO_PLACES.endsAt,
     days: Array.isArray(days) ? ALL_DAYS.filter(day => days.includes(day)) : NO_PLACES.days,
@@ -146,9 +163,59 @@ export function nextCommute(now: number, { startsAt, endsAt, days, holidays }: P
   return { direction: 'HOME', at: at(shift) }
 }
 
-/** The trip, with the minutes at each end. Null until both places are set. */
-export function commuteOf({ home, other }: CommutePlaces, direction: CommuteDirection): { from: string, to: string, minutes: number, minutesAfter: number } | null {
-  if (!home || !other || home.stationId === other.stationId) return null
-  const [start, end] = direction === 'OUT' ? [home, other] : [other, home]
-  return { from: start.stationId, to: end.stationId, minutes: start.minutes, minutesAfter: end.minutes }
+/** The way home, with what it takes from the way there. */
+export function backOf({ home, other, back }: Pick<CommutePlaces, 'home' | 'other' | 'back'>): CommuteBack {
+  return {
+    from: back.from ?? other?.stationId ?? null,
+    to: back.to ?? home?.stationId ?? null,
+    minutes: back.minutes ?? other?.minutes ?? null
+  }
+}
+
+/** Change the way home. A value the way there already has follows it again. */
+export function withBack(places: CommutePlaces, change: Partial<CommuteBack>): CommutePlaces {
+  const there = backOf({ ...places, back: NO_PLACES.back })
+  const { from, to, minutes } = { ...places.back, ...change }
+  return {
+    ...places,
+    back: {
+      from: from === there.from ? null : from,
+      to: to === there.to ? null : to,
+      minutes: minutes === there.minutes ? null : minutes
+    }
+  }
+}
+
+/** Set both stations of one direction. The minutes stay. */
+export function withRoute(places: CommutePlaces, direction: CommuteDirection, from: string, to: string): CommutePlaces {
+  if (direction === 'HOME') return withBack(places, { from, to })
+  return {
+    ...places,
+    home: { stationId: from, minutes: places.home?.minutes ?? DEFAULT_MINUTES },
+    other: { stationId: to, minutes: places.other?.minutes ?? DEFAULT_MINUTES }
+  }
+}
+
+/** One direction as set so far. `minutes` is to `from`. */
+export function commuteEndsOf(places: CommutePlaces, direction: CommuteDirection): { from: string | null, to: string | null, minutes: number } {
+  const { from, to, minutes } = direction === 'HOME'
+    ? backOf(places)
+    : { from: places.home?.stationId ?? null, to: places.other?.stationId ?? null, minutes: places.home?.minutes }
+  return { from, to, minutes: minutes ?? DEFAULT_MINUTES }
+}
+
+/** The trip, with the minutes at each end; none at home, where nothing needs them. Null until it has two different stations. */
+export function commuteOf(places: CommutePlaces, direction: CommuteDirection): { from: string, to: string, minutes: number, minutesAfter: number } | null {
+  const { from, to, minutes } = commuteEndsOf(places, direction)
+  if (!from || !to || from === to) return null
+  return { from, to, minutes, minutesAfter: direction === 'OUT' ? places.other?.minutes ?? 0 : 0 }
+}
+
+/** The saved list without the commute's own two routes. */
+export function withoutCommute(entries: readonly SavedEntry[], places: CommutePlaces): SavedEntry[] {
+  const own = (['OUT', 'HOME'] as const).map((direction) => {
+    const commute = commuteOf(places, direction)
+    return commute && entryKey({ type: 'ROUTE', from: commute.from, to: commute.to })
+  })
+  return entries.filter(entry => !own.includes(entryKey(entry)))
 }
