@@ -7,14 +7,13 @@ A card on home that says when to leave for work or school, and when to leave for
 
 In Pengaturan, "Rumah & Tujuan" (`app/routes/settings/commute-places.tsx`):
 
-- **Berangkat**, from a station near home to one near the other place. It has no
-  name, since it can be an office, a market or a hospital. With the minutes from home to the first platform and from the last one to the other place,
-  0 to 90. We add no hidden margin.
+- **Berangkat**, from a station near home to one near the other place. That place has no name, since
+  it can be an office, a market or a hospital. With the minutes from home to the first platform and
+  from the last one to the other place, 0 to 90. We add no hidden margin.
 - **Pulang**, Berangkat reversed until they change it. Each field follows Berangkat on its own, so a
   new office moves both. It can end elsewhere: one station may have the later train in the morning,
   another be nearer going home. There are no minutes at the end, since the card has no use for them.
-- Either can be filled from a saved route. That copies the two stations; removing the saved route
-  later changes nothing here.
+- Either can be filled from a saved route.
 - **Jam Masuk**, when to be there, and **Jam Pulang**, when they can leave. Default 09.00 and 17.00.
   Pulang may be earlier than Masuk, for a night shift.
 - **Hari Berangkat**, the days they go. Default Monday to Friday. Public holidays (`HOLIDAYS`) are
@@ -24,8 +23,19 @@ In Pengaturan, "Rumah & Tujuan" (`app/routes/settings/commute-places.tsx`):
 The page shows each route as one summary row; a tap edits it in a sheet
 (`settings-sheet/commute-route-sheet.tsx`), and nothing changes until Atur.
 
-Home shows nothing new until both routes have two different stations. While the card shows, home
-hides the saved cards for exactly these two routes. They come back on a day off.
+## Backed by saved routes
+
+Both pairs live in the saved list (`saved-stations`). `commute-places` only points at them, and a
+direction counts while its pair is there, so home shows the card once both are set and saved.
+
+- **Atur** adds a missing pair to the end of the list (`syncCommuteRoutes`).
+- **Changing Berangkat** leaves its old pair as a normal saved route. A Pulang that only followed it
+  is swapped in place, if the commute added it.
+- **Removing a pair** anywhere asks first, then the card goes. The times and minutes stay, and saving
+  the pair again brings the card back.
+- **Hapus Semua** also removes the pairs the commute added (`added`), never the rider's own.
+- While the card shows, home hides the saved cards for these two routes. They are back on a day off.
+- Commutes from before this save their pairs once, on opening the app (`backCommuteOnce`).
 
 ## What the card says
 
@@ -55,7 +65,8 @@ The code is `app/components/commute-card/`; the direction is `nextCommute` in
 
 Home and work together identify a person, so they stay on the device.
 
-- One `localStorage` key, `commute-places`. Cleared in the page itself or in Atur Data.
+- Two `localStorage` keys. `commute-places` has the times, the minutes and which end is home, and is
+  cleared in the page itself or in Atur Data. The pairs are in `saved-stations`, as any saved route.
 - The API gets what any route search sends: two stations and a time. Never the names, the minutes
   or which end is home. It doesn't log the time.
 - Never put them in a share link, a report or a log.

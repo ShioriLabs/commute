@@ -4,6 +4,7 @@ import type { StandardResponse } from '@schema/response'
 import type { Station } from '@commute/schemas'
 import { useState, useEffect, type ReactNode } from 'react'
 import useSWR from 'swr'
+import { commuteUseOf, confirmUnsave, DIRECTION_LABELS, useCommutePlaces } from 'utils/commute-places'
 import { fetcher } from 'utils/fetcher'
 import { entryKey, isSavedRoute, moveEntry, readSavedEntries, writeSavedEntries, type SavedEntry, type SavedRoute } from 'utils/saved-stations'
 import { useSearchables } from '~/hooks/use-searchables'
@@ -132,6 +133,7 @@ function SavedStationItem(props: ItemProps) {
 function SavedRouteItem({ route, ...props }: ItemProps & { route: SavedRoute }) {
   const { searchables, isLoading } = useSearchables()
   const lookup = (stationId: string) => searchables.find(item => item.type === 'STATION' && item.data?.['station-id'] === stationId)
+  const use = commuteUseOf(useCommutePlaces(), route.from, route.to)
   const from = lookup(route.from)
   const to = lookup(route.to)
 
@@ -159,7 +161,7 @@ function SavedRouteItem({ route, ...props }: ItemProps & { route: SavedRoute }) 
           <ArrowCircleRightIcon weight="fill" aria-hidden className="w-5 h-5 shrink-0 text-brand" />
           <span className="truncate">{toName}</span>
         </span>
-        <span className="text-xs font-semibold text-slate-600">Rute</span>
+        <span className="text-xs font-semibold text-slate-600">{use ? `Rute ${DIRECTION_LABELS[use]}` : 'Rute'}</span>
       </div>
     </ItemRow>
   )
@@ -185,6 +187,8 @@ export default function SavedStationsSettingsPage() {
   }, [isDirty, stations])
 
   const handleSaveStationButton = (id: string) => {
+    const removed = stations.find(station => station.id === id && station.isSaved)?.entry
+    if (removed && isSavedRoute(removed) && !confirmUnsave(removed.from, removed.to)) return
     setStations(prevStations =>
       prevStations.map(station =>
         station.id === id

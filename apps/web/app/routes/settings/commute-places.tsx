@@ -1,10 +1,10 @@
 import { ArrowCircleRightIcon, CaretRightIcon, LockSimpleIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
 import { useMemo, useState } from 'react'
-import { clearCommutePlaces, commuteEndsOf, DIRECTION_LABELS, formatMinuteOfDay, NO_PLACES, useCommutePlaces, writeCommutePlaces, type CommuteDirection, type CommutePlaces } from 'utils/commute-places'
+import { clearCommutePlaces, commuteEndsOf, DIRECTION_LABELS, formatMinuteOfDay, NO_PLACES, saveCommute, useCommutePlaces, writeCommutePlaces, type CommuteDirection, type CommutePlaces } from 'utils/commute-places'
 import { haptic } from 'utils/haptics'
 import { splitSponsor } from 'utils/labels'
-import { isSavedRoute, readSavedEntries } from 'utils/saved-stations'
+import { entryKey, isSavedRoute, useSavedEntries } from 'utils/saved-stations'
 import BackTitlePage from '~/components/back-title-page'
 import { resolveStationId, toPickableStations, type PickableStation } from '~/components/fare-sheet/pickable-station'
 import type { PickableRoute } from '~/components/fare-sheet/saved-route-sheet'
@@ -63,8 +63,15 @@ function DaysRow({ label, value, onChange }: { label: string, value: number[], o
 }
 
 /** One direction at a glance. A tap edits it. */
-function RouteRow({ direction, places, stations, onEdit }: { direction: CommuteDirection, places: CommutePlaces, stations: PickableStation[], onEdit: () => void }) {
+function RouteRow({ direction, places, stations, savedKeys, onEdit }: {
+  direction: CommuteDirection
+  places: CommutePlaces
+  stations: PickableStation[]
+  savedKeys: ReadonlySet<string>
+  onEdit: () => void
+}) {
   const { from, to, minutes } = commuteEndsOf(places, direction)
+  const deleted = from && to && from !== to && !savedKeys.has(entryKey({ type: 'ROUTE', from, to }))
   const nameOf = (id: string | null) => (id ? splitSponsor(resolveStationId(stations, id)?.name ?? id).name : 'Pilih stasiun')
   const detail = direction === 'HOME'
     ? from && `${minutes} mnt ke stasiun`
@@ -86,6 +93,7 @@ function RouteRow({ direction, places, stations, onEdit }: { direction: CommuteD
             : null}
           {detail ? <span className="mt-1 text-xs font-semibold text-slate-600">{detail}</span> : null}
           {from && from === to ? <span className="mt-1 text-xs font-bold text-amber-800">Stasiunnya sama, pilih yang beda ya</span> : null}
+          {deleted ? <span className="mt-1 text-xs font-bold text-amber-800">Udah dihapus dari Disimpan</span> : null}
         </span>
         <span className="sr-only">{direction === 'OUT' ? 'Jam Masuk' : 'Jam Pulang'}</span>
         <span className="text-base font-bold figure">{formatMinuteOfDay(direction === 'OUT' ? places.startsAt : places.endsAt)}</span>
@@ -103,13 +111,13 @@ export default function CommutePlacesSettingsPage() {
   // Kept while the sheet closes, or its title changes on the way out.
   const [editing, setEditing] = useState<CommuteDirection>('OUT')
   const [editOpen, setEditOpen] = useState(false)
-  // Read once; nothing here changes the list.
-  const [savedRoutes] = useState(() => readSavedEntries().filter(isSavedRoute))
-  const routes = useMemo(() => savedRoutes.flatMap((route): PickableRoute[] => {
+  const entries = useSavedEntries()
+  const savedKeys = useMemo(() => new Set(entries.map(entryKey)), [entries])
+  const routes = useMemo(() => entries.filter(isSavedRoute).flatMap((route): PickableRoute[] => {
     const from = resolveStationId(stations, route.from)
     const to = resolveStationId(stations, route.to)
     return from && to ? [{ from, to }] : []
-  }), [savedRoutes, stations])
+  }), [entries, stations])
 
   const update = (change: Partial<CommutePlaces>) => writeCommutePlaces({ ...places, ...change })
 
@@ -124,6 +132,7 @@ export default function CommutePlacesSettingsPage() {
                 direction={direction}
                 places={places}
                 stations={stations}
+                savedKeys={savedKeys}
                 onEdit={() => {
                   setEditing(direction)
                   setEditOpen(true)
@@ -172,7 +181,7 @@ export default function CommutePlacesSettingsPage() {
         places={places}
         stations={stations}
         routes={routes}
-        onSave={writeCommutePlaces}
+        onSave={saveCommute}
         onClose={() => setEditOpen(false)}
       />
     </PageMain>

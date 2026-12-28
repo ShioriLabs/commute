@@ -1,8 +1,9 @@
 import { HOLIDAYS } from '@commute/constants'
 import { useSyncExternalStore } from 'react'
-import { entryKey, type SavedEntry } from './saved-stations'
+import { entryKey, readSavedEntries, writeSavedEntries, type SavedEntry } from './saved-stations'
 
 // Where the rider lives and goes. Stays on the device: never put it in a URL, a request or a log.
+// Each direction's pair is a saved route, and only counts while it is in that list.
 
 const STORAGE_KEY = 'commute-places'
 
@@ -32,6 +33,8 @@ export interface CommutePlaces {
   days: number[]
   /** Go on public holidays too. */
   holidays: boolean
+  /** Keys of the saved routes the commute added itself. Null when set up before it did. */
+  added: string[] | null
 }
 
 /** `OUT` is from home to the other place. */
@@ -43,7 +46,7 @@ export const MAX_MINUTES = 90
 const DAY = 24 * 60
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6]
 
-export const NO_PLACES: CommutePlaces = { home: null, other: null, back: { from: null, to: null, minutes: null }, startsAt: 9 * 60, endsAt: 17 * 60, days: [1, 2, 3, 4, 5], holidays: false }
+export const NO_PLACES: CommutePlaces = { home: null, other: null, back: { from: null, to: null, minutes: null }, startsAt: 9 * 60, endsAt: 17 * 60, days: [1, 2, 3, 4, 5], holidays: false, added: null }
 
 export function clampMinutes(minutes: number): number {
   return Number.isFinite(minutes) ? Math.min(MAX_MINUTES, Math.max(0, Math.round(minutes))) : DEFAULT_MINUTES
@@ -77,7 +80,7 @@ export function parseCommutePlaces(raw: string | null): CommutePlaces {
     return NO_PLACES
   }
   if (typeof parsed !== 'object' || parsed === null) return NO_PLACES
-  const { home, other, back, startsAt, endsAt, days, holidays } = parsed as Record<string, unknown>
+  const { home, other, back, startsAt, endsAt, days, holidays, added } = parsed as Record<string, unknown>
   return {
     home: parsePlace(home),
     other: parsePlace(other),
@@ -85,7 +88,8 @@ export function parseCommutePlaces(raw: string | null): CommutePlaces {
     startsAt: isMinuteOfDay(startsAt) ? startsAt : NO_PLACES.startsAt,
     endsAt: isMinuteOfDay(endsAt) ? endsAt : NO_PLACES.endsAt,
     days: Array.isArray(days) ? ALL_DAYS.filter(day => days.includes(day)) : NO_PLACES.days,
-    holidays: holidays === true
+    holidays: holidays === true,
+    added: Array.isArray(added) ? added.filter(key => typeof key === 'string') : null
   }
 }
 
@@ -114,7 +118,10 @@ export function writeCommutePlaces(places: CommutePlaces): void {
   notify()
 }
 
+/** Forget the commute and the routes it saved. The rider's own stay. */
 export function clearCommutePlaces(): void {
+  const { added } = readCommutePlaces()
+  if (added?.length) writeEntries(readSavedEntries().filter(entry => !added.includes(entryKey(entry))))
   try {
     window.localStorage.removeItem(STORAGE_KEY)
   } catch {
@@ -211,11 +218,86 @@ export function commuteOf(places: CommutePlaces, direction: CommuteDirection): {
   return { from, to, minutes, minutesAfter: direction === 'OUT' ? places.other?.minutes ?? 0 : 0 }
 }
 
+const routeOf = (places: CommutePlaces, direction: CommuteDirection): SavedEntry | null => {
+  const commute = commuteOf(places, direction)
+  return commute && { type: 'ROUTE', from: commute.from, to: commute.to }
+}
+
+const routesOf = (places: CommutePlaces) => [routeOf(places, 'OUT'), routeOf(places, 'HOME')].filter(route => route !== null)
+
 /** The saved list without the commute's own two routes. */
 export function withoutCommute(entries: readonly SavedEntry[], places: CommutePlaces): SavedEntry[] {
-  const own = (['OUT', 'HOME'] as const).map((direction) => {
-    const commute = commuteOf(places, direction)
-    return commute && entryKey({ type: 'ROUTE', from: commute.from, to: commute.to })
-  })
+  const own = routesOf(places).map(entryKey)
   return entries.filter(entry => !own.includes(entryKey(entry)))
+}
+
+/** Whether both directions are set and still in the saved list. */
+export function isCommuteSaved(places: CommutePlaces, entries: readonly SavedEntry[]): boolean {
+  const keys = entries.map(entryKey)
+  const routes = routesOf(places)
+  return routes.length === 2 && routes.every(route => keys.includes(entryKey(route)))
+}
+
+/** The direction that uses a pair, if any. */
+export function commuteUseOf(places: CommutePlaces, from: string, to: string): CommuteDirection | null {
+  const key = entryKey({ type: 'ROUTE', from, to })
+  return (['OUT', 'HOME'] as const).find((direction) => {
+    const route = routeOf(places, direction)
+    return route !== null && entryKey(route) === key
+  }) ?? null
+}
+
+/** Ask before removing a pair the commute uses. True for any other pair. */
+export function confirmUnsave(from: string, to: string): boolean {
+  const direction = commuteUseOf(readCommutePlaces(), from, to)
+  return direction === null || confirm(`Rute ini dipakai buat ${DIRECTION_LABELS[direction]}, tetap hapus?`)
+}
+
+/**
+ * The saved list with the pairs of `after`. A way home that only followed the way there is swapped
+ * in place, if the commute added it. Every other entry stays.
+ */
+export function syncCommuteRoutes(entries: readonly SavedEntry[], before: CommutePlaces, after: CommutePlaces): { entries: SavedEntry[], added: string[] } {
+  const next = [...entries]
+  const indexOf = (key: string) => next.findIndex(entry => entryKey(entry) === key)
+  const added = new Set(before.added?.filter(key => indexOf(key) !== -1))
+  const routes = routesOf(after)
+
+  const oldHome = routeOf(before, 'HOME')
+  const newHome = routeOf(after, 'HOME')
+  const followed = before.back.from === null && before.back.to === null
+  if (followed && oldHome && newHome && added.has(entryKey(oldHome)) && !routes.map(entryKey).includes(entryKey(oldHome))) {
+    const isNew = indexOf(entryKey(newHome)) === -1
+    next.splice(indexOf(entryKey(oldHome)), 1, ...(isNew ? [newHome] : []))
+    added.delete(entryKey(oldHome))
+    if (isNew) added.add(entryKey(newHome))
+  }
+
+  for (const route of routes) {
+    if (indexOf(entryKey(route)) !== -1) continue
+    next.push(route)
+    added.add(entryKey(route))
+  }
+  return { entries: next, added: [...added] }
+}
+
+function writeEntries(entries: SavedEntry[]): void {
+  try {
+    writeSavedEntries(entries)
+  } catch {
+    // Storage is blocked.
+  }
+}
+
+/** Store the commute, with its pairs in the saved list. */
+export function saveCommute(places: CommutePlaces, before = readCommutePlaces()): void {
+  const { entries, added } = syncCommuteRoutes(readSavedEntries(), before, places)
+  writeEntries(entries)
+  writeCommutePlaces({ ...places, added })
+}
+
+/** Save the pairs of a commute set up before it did so. Once, or a pair deleted later comes back. */
+export function backCommuteOnce(): void {
+  const places = readCommutePlaces()
+  if (places.added === null && routesOf(places).length > 0) saveCommute(places)
 }

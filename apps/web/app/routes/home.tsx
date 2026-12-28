@@ -22,7 +22,7 @@ import clsx from 'clsx'
 import CommuteCard, { useHasCommute } from '~/components/commute-card'
 import SavedRouteCard from '~/components/saved-route-card'
 import { useCommutePlaces, withoutCommute } from 'utils/commute-places'
-import { entryKey, isSavedRoute, readSavedEntries, type SavedEntry } from 'utils/saved-stations'
+import { entryKey, isSavedRoute, useSavedEntries } from 'utils/saved-stations'
 import { HOME_PAGE_DESCRIPTION, HOME_PAGE_TITLE } from '~/lib/page-titles'
 import { splitSponsor } from 'utils/labels'
 import Masonry from '~/components/masonry'
@@ -418,7 +418,7 @@ export default function Home() {
 }
 
 function HomePage({ outlet }: { outlet: ReactNode }) {
-  const [entries] = useState<SavedEntry[]>(readSavedEntries)
+  const entries = useSavedEntries()
   const places = useCommutePlaces()
   const hasCommute = useHasCommute()
   const networkStatus = useNetworkStatus()

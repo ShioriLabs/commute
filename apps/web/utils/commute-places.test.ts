@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { backOf, nextCommute, parseCommutePlaces, readCommutePlaces, writeCommutePlaces, clearCommutePlaces, commuteOf, clampMinutes, NO_PLACES, withBack, withoutCommute, withRoute, type CommutePlaces } from './commute-places'
+import { backCommuteOnce, backOf, commuteUseOf, isCommuteSaved, nextCommute, saveCommute, syncCommuteRoutes, parseCommutePlaces, readCommutePlaces, writeCommutePlaces, clearCommutePlaces, commuteOf, clampMinutes, NO_PLACES, withBack, withoutCommute, withRoute, type CommutePlaces } from './commute-places'
+import { readSavedEntries, writeSavedEntries, type SavedEntry } from './saved-stations'
 
 const saved: CommutePlaces = {
   home: { stationId: 'KCI-DP', minutes: 15 },
@@ -8,9 +9,14 @@ const saved: CommutePlaces = {
   startsAt: 8 * 60,
   endsAt: 16 * 60,
   days: [1, 2, 4],
-  holidays: true
+  holidays: true,
+  added: []
 }
 const kranji: CommutePlaces = { ...saved, back: { from: null, to: 'KCI-KRI', minutes: null } }
+const route = (from: string, to: string) => ({ type: 'ROUTE' as const, from, to })
+const there = route('KCI-DP', 'KCI-SUD')
+const home = route('KCI-SUD', 'KCI-DP')
+const toKranji = route('KCI-SUD', 'KCI-KRI')
 
 describe('parseCommutePlaces', () => {
   it('reads what was written', () => {
@@ -22,7 +28,7 @@ describe('parseCommutePlaces', () => {
   })
 
   it('drops only the bad fields', () => {
-    expect(parseCommutePlaces(JSON.stringify({ ...saved, other: { stationId: 7 }, startsAt: 5000, endsAt: '17', days: 'WD', holidays: 1 })))
+    expect(parseCommutePlaces(JSON.stringify({ ...saved, other: { stationId: 7 }, startsAt: 5000, endsAt: '17', days: 'WD', holidays: 1, added: 'x' })))
       .toEqual({ ...NO_PLACES, home: saved.home })
   })
 
@@ -46,13 +52,13 @@ describe('storage', () => {
   const store = new Map<string, string>()
   beforeEach(() => {
     store.clear()
-    vi.stubGlobal('window', Object.assign(new EventTarget(), {
-      localStorage: {
-        getItem: (key: string) => store.get(key) ?? null,
-        setItem: (key: string, value: string) => void store.set(key, value),
-        removeItem: (key: string) => void store.delete(key)
-      }
-    }))
+    const localStorage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+      removeItem: (key: string) => void store.delete(key)
+    }
+    vi.stubGlobal('localStorage', localStorage)
+    vi.stubGlobal('window', Object.assign(new EventTarget(), { localStorage }))
   })
   afterEach(() => vi.unstubAllGlobals())
 
@@ -68,6 +74,96 @@ describe('storage', () => {
   it('gives the same object until it changes', () => {
     writeCommutePlaces(saved)
     expect(readCommutePlaces()).toBe(readCommutePlaces())
+  })
+
+  it('saves its pairs, and clearing removes only those', () => {
+    writeSavedEntries(['KCI-MRI', there])
+    saveCommute(kranji)
+    expect(readSavedEntries()).toEqual(['KCI-MRI', there, toKranji])
+    expect(readCommutePlaces().added).toEqual(['ROUTE:KCI-SUD>KCI-KRI'])
+    clearCommutePlaces()
+    expect(readSavedEntries()).toEqual(['KCI-MRI', there])
+  })
+
+  it('upgrades both older formats once', () => {
+    const { added, back, ...old } = saved
+    expect(added && back).toBeTruthy()
+    for (const places of [{ ...old, label: 'KANTOR' }, { ...old, back }]) {
+      store.clear()
+      store.set('commute-places', JSON.stringify(places))
+      writeSavedEntries(['KCI-MRI'])
+      backCommuteOnce()
+      expect(readSavedEntries()).toEqual(['KCI-MRI', there, home])
+      // Deleted later: stays deleted.
+      writeSavedEntries(['KCI-MRI'])
+      backCommuteOnce()
+      expect(readSavedEntries()).toEqual(['KCI-MRI'])
+    }
+  })
+
+  it('leaves a device without a commute alone', () => {
+    writeCommutePlaces({ ...NO_PLACES, days: [1] })
+    const before = [...store]
+    backCommuteOnce()
+    expect([...store]).toEqual(before)
+  })
+
+  it('survives a corrupt list', () => {
+    store.set('saved-stations', '{not json')
+    saveCommute(saved)
+    expect(readSavedEntries()).toEqual([there, home])
+  })
+})
+
+describe('syncCommuteRoutes', () => {
+  const others: SavedEntry[] = ['KCI-MRI', route('KCI-BOO', 'KCI-DP'), 'MRTJ-DKA']
+  const thamrin = { stationId: 'KCI-THB', minutes: 5 }
+
+  it('adds what is missing to the end, once', () => {
+    const first = syncCommuteRoutes(others, NO_PLACES, saved)
+    expect(first).toEqual({ entries: [...others, there, home], added: ['ROUTE:KCI-DP>KCI-SUD', 'ROUTE:KCI-SUD>KCI-DP'] })
+    expect(syncCommuteRoutes(first.entries, { ...saved, added: first.added }, saved)).toEqual(first)
+  })
+
+  it('leaves saved pairs where they are', () => {
+    const entries = [home, ...others, there]
+    expect(syncCommuteRoutes(entries, NO_PLACES, saved)).toEqual({ entries, added: [] })
+  })
+
+  it('keeps the old way there, and swaps a way home that followed it', () => {
+    const { entries, added } = syncCommuteRoutes([...others], NO_PLACES, saved)
+    expect(syncCommuteRoutes([...entries, 'KCI-CKI'], { ...saved, added }, { ...saved, other: thamrin }).entries)
+      .toEqual([...others, there, route('KCI-THB', 'KCI-DP'), 'KCI-CKI', route('KCI-DP', 'KCI-THB')])
+    expect(syncCommuteRoutes(entries, { ...saved, added }, kranji).entries).toEqual([...others, there, toKranji])
+  })
+
+  it('never removes a pair the rider saved', () => {
+    expect(syncCommuteRoutes([there, home], saved, { ...saved, other: thamrin }).entries)
+      .toEqual([there, home, route('KCI-DP', 'KCI-THB'), route('KCI-THB', 'KCI-DP')])
+  })
+
+  it('keeps the old way home when the rider chose its stations', () => {
+    const { entries, added } = syncCommuteRoutes([], NO_PLACES, kranji)
+    expect(syncCommuteRoutes(entries, { ...kranji, added }, { ...kranji, other: thamrin }).entries).toContainEqual(toKranji)
+  })
+
+  it('adds nothing without two different stations', () => {
+    expect(syncCommuteRoutes(others, NO_PLACES, { ...saved, other: null }).entries).toEqual(others)
+    expect(syncCommuteRoutes(others, NO_PLACES, { ...saved, other: saved.home }).entries).toEqual(others)
+  })
+})
+
+describe('isCommuteSaved', () => {
+  it('needs both pairs in the list', () => {
+    expect(isCommuteSaved(kranji, ['KCI-MRI', toKranji, there])).toBe(true)
+    expect(isCommuteSaved(kranji, [there, home])).toBe(false)
+    expect(isCommuteSaved(NO_PLACES, [there, home])).toBe(false)
+  })
+
+  it('says which direction uses a pair', () => {
+    expect(commuteUseOf(kranji, 'KCI-DP', 'KCI-SUD')).toBe('OUT')
+    expect(commuteUseOf(kranji, 'KCI-SUD', 'KCI-KRI')).toBe('HOME')
+    expect(commuteUseOf(kranji, 'KCI-SUD', 'KCI-DP')).toBeNull()
   })
 })
 
@@ -176,7 +272,6 @@ describe('withRoute', () => {
 
 describe('withoutCommute', () => {
   it('drops only the two routes of the commute', () => {
-    const route = (from: string, to: string) => ({ type: 'ROUTE' as const, from, to })
     const others = ['KCI-DP', route('KCI-DP', 'KCI-KRI'), route('KCI-SUD', 'KCI-DP'), route('KCI-KRI', 'KCI-SUD')]
     expect(withoutCommute([route('KCI-DP', 'KCI-SUD'), ...others, route('KCI-SUD', 'KCI-KRI')], kranji)).toEqual(others)
   })

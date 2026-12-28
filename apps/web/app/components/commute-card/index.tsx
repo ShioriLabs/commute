@@ -1,12 +1,13 @@
 import { ArrowsLeftRightIcon } from '@phosphor-icons/react'
 import clsx from 'clsx'
 import { useState } from 'react'
-import { commuteOf, DIRECTION_LABELS, formatMinuteOfDay, nextCommute, useCommutePlaces, type CommuteDirection, type CommutePlaces } from 'utils/commute-places'
+import { commuteOf, DIRECTION_LABELS, formatMinuteOfDay, isCommuteSaved, nextCommute, useCommutePlaces, type CommuteDirection, type CommutePlaces } from 'utils/commute-places'
 import { formatDepartureLabel } from 'utils/departure-time'
 import { formatClock } from 'utils/format'
 import { haptic } from 'utils/haptics'
 import { boardingClock } from 'utils/journey-key'
 import { splitSponsor } from 'utils/labels'
+import { useSavedEntries } from 'utils/saved-stations'
 import { RideChain } from '~/components/fare-sheet/journey-chain'
 import { estimatedDurationOf } from '~/components/fare-sheet/journeys'
 import { ridesOf } from '~/components/fare-sheet/steps'
@@ -19,10 +20,11 @@ import { useLeavePlan } from './use-leave-plan'
 /** The direction the rider flipped away from. Kept until the app reopens or the time turns it. */
 let flippedFrom: CommuteDirection | null = null
 
-/** Whether the card has a trip to show: both directions are set, and it isn't a day off. */
+/** Whether the card has a trip to show: both directions are set and saved, and it isn't a day off. */
 export function useHasCommute(): boolean {
   const places = useCommutePlaces()
-  return useClockValue(now => commuteOf(places, 'OUT') !== null && commuteOf(places, 'HOME') !== null && nextCommute(now, places) !== null)
+  const saved = isCommuteSaved(places, useSavedEntries())
+  return useClockValue(now => saved && nextCommute(now, places) !== null)
 }
 
 /** Home's commute card. See useHasCommute. */
