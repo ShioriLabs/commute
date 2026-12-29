@@ -21,6 +21,8 @@ export function bendBetween(a: Point, b: Point, diagonalFirst: boolean): Point |
 }
 
 function between(p: Point, a: Point, b: Point): boolean {
+  // Most points are nowhere near, and this is far quicker than measuring.
+  if ((p.x < a.x - 1 && p.x < b.x - 1) || (p.x > a.x + 1 && p.x > b.x + 1) || (p.y < a.y - 1 && p.y < b.y - 1) || (p.y > a.y + 1 && p.y > b.y + 1)) return false
   const abx = b.x - a.x
   const aby = b.y - a.y
   const l2 = abx * abx + aby * aby
@@ -185,7 +187,17 @@ export function startsDiagonal(before: Point | null, a: Point, b: Point): boolea
 }
 
 function weld(doc: MapDoc) {
-  const nodes = Object.values(doc.nodes)
+  const nodes = Object.values(doc.nodes).sort((m, n) => m.x - n.x)
+  /** Where nodes at `x` or further right start. */
+  const startAt = (x: number) => {
+    let [low, high] = [0, nodes.length]
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (nodes[middle].x < x) low = middle + 1
+      else high = middle
+    }
+    return low
+  }
   const splits = new Map<string, string[]>()
   for (const line of doc.lines) {
     const path = [line.path[0]]
@@ -195,7 +207,7 @@ function weld(doc: MapDoc) {
       let inside = splits.get(key)
       if (!inside) {
         const [a, b] = key.split('|').map(id => doc.nodes[id])
-        inside = nodes
+        inside = nodes.slice(startAt(Math.min(a.x, b.x) - 1), startAt(Math.max(a.x, b.x) + 1))
           .filter(n => n.id !== a.id && n.id !== b.id && between(n, a, b))
           .sort((m, n) => Math.hypot(m.x - a.x, m.y - a.y) - Math.hypot(n.x - a.x, n.y - a.y))
           .map(n => n.id)

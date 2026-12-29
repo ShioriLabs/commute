@@ -19,6 +19,7 @@ export function createObstacles() {
     }
   }
   function stroke(points: Point[], radius: number, owner = '', weight = 1) {
+    const own = owner ? owned.get(owner) ?? owned.set(owner, []).get(owner)! : null
     for (let i = 1; i < points.length; i++) {
       const pieces = Math.max(1, Math.ceil(dist(points[i - 1], points[i]) / CELL))
       const step = sub(points[i], points[i - 1])
@@ -27,7 +28,7 @@ export function createObstacles() {
         visit(Math.min(o.a.x, o.b.x) - radius, Math.min(o.a.y, o.b.y) - radius, Math.max(o.a.x, o.b.x) + radius, Math.max(o.a.y, o.b.y) + radius, (key) => {
           const cell = cells.get(key) ?? cells.set(key, []).get(key)!
           cell.push(o)
-          if (owner) (owned.get(owner) ?? owned.set(owner, []).get(owner)!).push({ cell, o })
+          own?.push({ cell, o })
         })
       }
     }

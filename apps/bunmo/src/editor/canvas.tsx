@@ -7,7 +7,7 @@ import {
 import { dismissSplash } from '../splash'
 import { easeFlight, FLIGHT_MS, PANEL_PX, reveal } from './flight'
 import Hints from './hints'
-import { addDraftPoint, addOutlinePoint, canDetach, canDrag, crossingsOf, edit, finishDraft, PLACEHOLDER, putBox, putDecor, routeTo, sceneOf, set, shownDoc, useEditor, type EditorState, type Selection } from './store'
+import { addDraftPoint, addOutlinePoint, canDetach, canDrag, crossingsOf, edit, finishDraft, getState, PLACEHOLDER, putBox, putDecor, routeTo, sceneOf, set, shownDoc, useEditor, type EditorState, type Selection } from './store'
 
 const ACCENT = '#2F7BF6'
 const GLOW = '#A9CBFF'
@@ -145,13 +145,19 @@ type Drag =
   /** `click` is what gets selected if it turns out not to be a drag. */
   | { kind: 'pan', from: Point, camera: Camera, moved: boolean, click?: { hit: Hit | null } }
   /** With `line`, only that line moves, off the track it shares. */
-  | { kind: 'node', id: string, line?: string, from: Point, to: Point, base: MapDoc, at: Point, start: Point, moved: boolean }
+  | { kind: 'node', id: string, line?: string, from: Point, to: Point, base: MapDoc, at: Point, start: Point, moved: boolean, slow?: boolean }
   /** An area, text or icon; or, with `corner`, one corner of an area. */
-  | { kind: 'decor', ref: DecorRef, corner?: number, from: Point, to: Point, base: MapDoc, at: Point, start: Point, moved: boolean }
+  | { kind: 'decor', ref: DecorRef, corner?: number, from: Point, to: Point, base: MapDoc, at: Point, start: Point, moved: boolean, slow?: boolean }
   | { kind: 'box', start: Point }
   | { kind: 'put' }
 
 type Moving = Extract<Drag, { kind: 'node' | 'decor' }>
+
+/** Placing names takes longer than this only on huge maps. */
+const SLOW_MS = 30
+/** How long the pointer rests before names find their places. Longer than a slow step takes, or they would mid-drag. */
+const REST_MS = 300
+let resting = 0
 
 /** Puts the dragged thing on the grid point nearest the pointer. */
 function dragOn(d: Moving, halves: boolean) {
@@ -160,7 +166,16 @@ function dragOn(d: Moving, halves: boolean) {
   if (to.x === d.at.x && to.y === d.at.y) return
   d.at = to
   // Always from where the drag began, so bends don't pile up along the way.
-  set({ preview: placeLabels(dropped(d)) })
+  const preview = dropped(d)
+  clearTimeout(resting)
+  if (d.slow) {
+    set({ preview })
+    resting = window.setTimeout(() => getState().preview === preview && set({ preview: placeLabels(preview) }), REST_MS)
+    return
+  }
+  const start = performance.now()
+  set({ preview: placeLabels(preview) })
+  d.slow = performance.now() - start > SLOW_MS
 }
 
 /** The map with the dragged thing where it is now. */
