@@ -78,8 +78,9 @@ export const TEXT: Record<TextStyle, { font: FontName, size: number, leading: nu
 export const ICON = { size: 62, radius: 7, glyph: 50, color: '#051C2C' }
 
 export const ICON_LABELS: Record<IconName, string> = {
-  bus: 'Bus terminal',
-  train: 'Intercity rail',
+  bus: 'Bus Terminal',
+  train: 'Intercity Rail',
+  lrt: 'Light Rail',
   airport: 'Airport',
   ferry: 'Ferry',
   stadium: 'Stadium',

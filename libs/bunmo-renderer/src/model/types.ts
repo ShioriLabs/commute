@@ -147,7 +147,7 @@ export interface MapText {
   font?: TextFont
 }
 
-export const ICON_NAMES = ['bus', 'train', 'airport', 'ferry', 'stadium', 'park', 'museum', 'monument', 'hospital', 'university', 'shopping', 'zoo'] as const
+export const ICON_NAMES = ['bus', 'train', 'lrt', 'airport', 'ferry', 'stadium', 'park', 'museum', 'monument', 'hospital', 'university', 'shopping', 'zoo'] as const
 export type IconName = typeof ICON_NAMES[number]
 
 export interface MapIcon {

@@ -6,7 +6,7 @@ import { writeFileSync } from 'node:fs'
 import path from 'node:path'
 import {
   AirplaneTiltIcon, BankIcon, BoatIcon, BusIcon, CastleTurretIcon, GraduationCapIcon, HospitalIcon,
-  PawPrintIcon, ShoppingBagIcon, SoccerBallIcon, TrainIcon, TreeIcon
+  PawPrintIcon, ShoppingBagIcon, SoccerBallIcon, TrainIcon, TramIcon, TreeIcon
 } from '@phosphor-icons/react'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -16,6 +16,7 @@ const ICONS: Record<IconName, typeof BusIcon> = {
   bus: BusIcon,
   airport: AirplaneTiltIcon,
   train: TrainIcon,
+  lrt: TramIcon,
   ferry: BoatIcon,
   stadium: SoccerBallIcon,
   park: TreeIcon,

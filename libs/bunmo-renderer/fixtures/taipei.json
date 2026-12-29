@@ -98,7 +98,7 @@
       "y": 2300,
       "station": {
         "name": "Longshan\nTemple",
-        "label": "n",
+        "label": "slant-s",
         "pinned": false
       }
     },
@@ -492,36 +492,6 @@
         "pinned": false
       }
     },
-    "nmy6081h1k2": {
-      "id": "nmy6081h1k2",
-      "x": -50,
-      "y": 2550,
-      "station": {
-        "name": "Xinpu",
-        "label": "e",
-        "pinned": false
-      }
-    },
-    "nmy609pr0k4": {
-      "id": "nmy609pr0k4",
-      "x": -50,
-      "y": 2850,
-      "station": {
-        "name": "Banqiao",
-        "label": "e",
-        "pinned": false
-      }
-    },
-    "nmy60a8juk5": {
-      "id": "nmy60a8juk5",
-      "x": -50,
-      "y": 2300,
-      "station": {
-        "name": "Xinpu\nMinsheng",
-        "label": "w",
-        "pinned": false
-      }
-    },
     "nmy60c06bk8": {
       "id": "nmy60c06bk8",
       "x": 800,
@@ -568,7 +538,7 @@
       "y": 1200,
       "station": {
         "name": "Taipei Brg",
-        "label": "w",
+        "label": "ne",
         "pinned": false
       }
     },
@@ -578,7 +548,7 @@
       "y": 1450,
       "station": {
         "name": "Cailiao",
-        "label": "w",
+        "label": "ne",
         "pinned": false
       }
     },
@@ -599,11 +569,11 @@
     },
     "nmy60iaxrkq": {
       "id": "nmy60iaxrkq",
-      "x": -150,
+      "x": -50,
       "y": 1750,
       "station": {
         "name": "New Taipei\nIndustrial Pk",
-        "label": "w",
+        "label": "nw",
         "pinned": false
       }
     },
@@ -629,7 +599,7 @@
     },
     "nmy60ke8tkv": {
       "id": "nmy60ke8tkv",
-      "x": -50,
+      "x": 50,
       "y": 2150,
       "station": {
         "name": "Touqianzhuang",
@@ -653,13 +623,13 @@
       "y": 1650,
       "station": {
         "name": "Sanchong",
-        "label": "w",
+        "label": "ne",
         "pinned": false
       }
     },
     "nmy60ovvflj": {
       "id": "nmy60ovvflj",
-      "x": -50,
+      "x": 50,
       "y": 2000,
       "station": {
         "name": "Xingfu",
@@ -669,7 +639,7 @@
     },
     "nmy60p93kll": {
       "id": "nmy60p93kll",
-      "x": -50,
+      "x": 50,
       "y": 1650,
       "station": {
         "name": "New Taipei\nIndustrial Pk",
@@ -693,7 +663,7 @@
       "y": 2550,
       "station": {
         "name": "Fu Jen\nUniversity",
-        "label": "e",
+        "label": "w",
         "pinned": false
       }
     },
@@ -713,7 +683,7 @@
       "y": 2850,
       "station": {
         "name": "Danfeng",
-        "label": "e",
+        "label": "w",
         "pinned": false
       }
     },
@@ -795,10 +765,10 @@
     "nmy6177zmoc": {
       "id": "nmy6177zmoc",
       "x": -50,
-      "y": 3150,
+      "y": 3000,
       "station": {
         "name": "Fuzhong",
-        "label": "e",
+        "label": "w",
         "pinned": false
       }
     },
@@ -808,19 +778,9 @@
       "y": 3000,
       "station": {
         "name": "Banxin",
-        "label": "n",
+        "label": "s",
         "pinned": false
       }
-    },
-    "nmy6181dqoe": {
-      "id": "nmy6181dqoe",
-      "x": -50,
-      "y": 2900
-    },
-    "nmy6181dqof": {
-      "id": "nmy6181dqof",
-      "x": 50,
-      "y": 3000
     },
     "nmy618jofog": {
       "id": "nmy618jofog",
@@ -873,8 +833,9 @@
       "y": 3300,
       "station": {
         "name": "Nanshijiao",
-        "label": "e",
-        "pinned": false
+        "label": "s",
+        "pinned": true,
+        "align": "right"
       }
     },
     "nmy61b8r6oo": {
@@ -980,50 +941,50 @@
     "nmy61r0kjur": {
       "id": "nmy61r0kjur",
       "x": -50,
-      "y": 3300,
+      "y": 3150,
       "station": {
         "name": "Far Eastern\nHospital",
-        "label": "e",
+        "label": "w",
         "pinned": false
       }
     },
     "nmy61siv8ut": {
       "id": "nmy61siv8ut",
       "x": -50,
-      "y": 3450,
+      "y": 3300,
       "station": {
         "name": "Haishan",
-        "label": "e",
+        "label": "w",
         "pinned": false
       }
     },
     "nmy61sozbuu": {
       "id": "nmy61sozbuu",
-      "x": -250,
-      "y": 3600,
+      "x": -50,
+      "y": 3450,
       "station": {
         "name": "Tucheng",
-        "label": "slant-n",
+        "label": "w",
         "pinned": false
       }
     },
     "nmy61t4jpux": {
       "id": "nmy61t4jpux",
-      "x": -400,
+      "x": -200,
       "y": 3600,
       "station": {
         "name": "Yongning",
-        "label": "slant-n",
+        "label": "se",
         "pinned": false
       }
     },
     "nmy61tvnhuy": {
       "id": "nmy61tvnhuy",
-      "x": -550,
+      "x": -300,
       "y": 3600,
       "station": {
         "name": "Dingpu",
-        "label": "slant-n",
+        "label": "w",
         "pinned": false
       }
     },
@@ -1036,16 +997,6 @@
       "id": "nmy61ulz8vr",
       "x": -400,
       "y": 3000
-    },
-    "nmy61vabzw7": {
-      "id": "nmy61vabzw7",
-      "x": -100,
-      "y": 3600
-    },
-    "nmy61vchawf": {
-      "id": "nmy61vchawf",
-      "x": -50,
-      "y": 3550
     },
     "nmy62234cya": {
       "id": "nmy62234cya",
@@ -1248,7 +1199,7 @@
       "y": 3450,
       "station": {
         "name": "Xiaobitan",
-        "label": "w",
+        "label": "s",
         "pinned": false
       }
     },
@@ -1676,6 +1627,106 @@
       "id": "nmy63ou9jgg",
       "x": 900,
       "y": 2250
+    },
+    "nmy6vcnua37": {
+      "id": "nmy6vcnua37",
+      "x": -50,
+      "y": 2300
+    },
+    "nmy6vcz4u39": {
+      "id": "nmy6vcz4u39",
+      "x": -50,
+      "y": 2550,
+      "station": {
+        "name": "Xinpu",
+        "label": "w",
+        "pinned": false
+      }
+    },
+    "nmy6vd6dm3a": {
+      "id": "nmy6vd6dm3a",
+      "x": 50,
+      "y": 2500,
+      "station": {
+        "name": "Xinpu\nMinsheng",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmy6vddrd3b": {
+      "id": "nmy6vddrd3b",
+      "x": -50,
+      "y": 2850,
+      "station": {
+        "name": "Banqiao",
+        "label": "w",
+        "pinned": false
+      }
+    },
+    "nmy6vdel63c": {
+      "id": "nmy6vdel63c",
+      "x": 50,
+      "y": 2850,
+      "station": {
+        "name": "Banqiao",
+        "label": "e",
+        "pinned": false
+      }
+    },
+    "nmy6ve36x3q": {
+      "id": "nmy6ve36x3q",
+      "x": 50,
+      "y": 3000
+    },
+    "nmy85dry81": {
+      "id": "nmy85dry81",
+      "x": -550,
+      "y": 1750
+    },
+    "nmy85inyim": {
+      "id": "nmy85inyim",
+      "x": -50,
+      "y": 3600
+    },
+    "nmy85jksyp": {
+      "id": "nmy85jksyp",
+      "x": -300,
+      "y": 3550,
+      "station": {
+        "name": "Dingpu",
+        "label": "n",
+        "pinned": true
+      }
+    },
+    "nmy85k48gs": {
+      "id": "nmy85k48gs",
+      "x": -550,
+      "y": 3550
+    },
+    "nmy86j1n31b": {
+      "id": "nmy86j1n31b",
+      "x": 1650,
+      "y": 3200,
+      "station": {
+        "name": "Shisizhang",
+        "label": "slant-s",
+        "pinned": false
+      }
+    },
+    "nmy86jhfe1d": {
+      "id": "nmy86jhfe1d",
+      "x": 1550,
+      "y": 3200
+    },
+    "nmy86jhfe1e": {
+      "id": "nmy86jhfe1e",
+      "x": 1450,
+      "y": 3300
+    },
+    "nmy86jhfe1f": {
+      "id": "nmy86jhfe1f",
+      "x": 1450,
+      "y": 3600
     }
   },
   "lines": [
@@ -1709,23 +1760,19 @@
         "nmy5yzqxff6",
         "nmy5yzgmtf4",
         "nmy6069ejju",
-        "nmy60a8juk5",
-        "nmy6081h1k2",
-        "nmy609pr0k4",
-        "nmy6181dqoe",
+        "nmy6vcnua37",
+        "nmy6vcz4u39",
+        "nmy6vddrd3b",
         "nmy6177zmoc",
         "nmy61r0kjur",
         "nmy61siv8ut",
-        "nmy61vchawf",
-        "nmy61vabzw7",
         "nmy61sozbuu",
+        "nmy85inyim",
         "nmy61t4jpux",
         "nmy61tvnhuy"
       ],
       "numbers": {},
-      "skips": [
-        "nmy60a8juk5"
-      ],
+      "skips": [],
       "badges": "both",
       "badgesAt": {},
       "sections": {},
@@ -1956,11 +2003,9 @@
         "nmy60p93kll",
         "nmy60ovvflj",
         "nmy60ke8tkv",
-        "nmy60a8juk5",
-        "nmy6081h1k2",
-        "nmy609pr0k4",
-        "nmy6181dqoe",
-        "nmy6181dqof",
+        "nmy6vd6dm3a",
+        "nmy6vdel63c",
+        "nmy6ve36x3q",
         "nmy617k8iod",
         "nmy62jyp61n",
         "nmy62jl4a1k",
@@ -1976,9 +2021,7 @@
         "nmy623wo1yi"
       ],
       "numbers": {},
-      "skips": [
-        "nmy6081h1k2"
-      ],
+      "skips": [],
       "badges": "both",
       "badgesAt": {},
       "sections": {
@@ -2000,7 +2043,8 @@
         "nmy5ywaqweq",
         "nmy60ga0gkn",
         "nmy60lbluky",
-        "nmy60iaxrkq"
+        "nmy60iaxrkq",
+        "nmy85dry81"
       ],
       "numbers": {},
       "skips": [
@@ -2024,7 +2068,8 @@
         "nmy5ywaqweq",
         "nmy60ga0gkn",
         "nmy60lbluky",
-        "nmy60iaxrkq"
+        "nmy60iaxrkq",
+        "nmy85dry81"
       ],
       "numbers": {},
       "skips": [],
@@ -2067,8 +2112,6 @@
       "name": "Xiaobitan Branch",
       "color": "#8CC63F",
       "type": "rail",
-      "badges": "none",
-      "badgesAt": {},
       "path": [
         "nmy62ievh1a",
         "nmy62inf71c",
@@ -2077,6 +2120,8 @@
       ],
       "numbers": {},
       "skips": [],
+      "badges": "none",
+      "badgesAt": {},
       "sections": {},
       "oneWay": {},
       "beside": false,
@@ -2089,8 +2134,6 @@
       "name": "Xinbeitou Branch",
       "color": "#fe8bc8",
       "type": "rail",
-      "badges": "none",
-      "badgesAt": {},
       "path": [
         "nmy62qn8k38",
         "nmy62rh2v3e",
@@ -2098,6 +2141,8 @@
       ],
       "numbers": {},
       "skips": [],
+      "badges": "none",
+      "badgesAt": {},
       "sections": {},
       "oneWay": {},
       "beside": false,
@@ -2110,8 +2155,6 @@
       "name": "Danhai LRT",
       "color": "#fe7348",
       "type": "rail",
-      "badges": "end",
-      "badgesAt": {},
       "path": [
         "nmy6374xfdl",
         "nmy63bfh7e5",
@@ -2129,6 +2172,8 @@
       ],
       "numbers": {},
       "skips": [],
+      "badges": "end",
+      "badgesAt": {},
       "sections": {},
       "oneWay": {},
       "beside": false,
@@ -2141,8 +2186,6 @@
       "name": "Danhai LRT branch",
       "color": "#fe7348",
       "type": "rail",
-      "badges": "none",
-      "badgesAt": {},
       "path": [
         "nmy63eh2gec",
         "nmy63ihaien",
@@ -2154,6 +2197,8 @@
       ],
       "numbers": {},
       "skips": [],
+      "badges": "none",
+      "badgesAt": {},
       "sections": {
         "nmy62x7pm44|nmy63ihajeq": "planned"
       },
@@ -2162,6 +2207,48 @@
       "besideText": "",
       "besideAt": {},
       "branchOf": "lmy637wf6do"
+    },
+    {
+      "id": "lmy85k1xyr",
+      "code": "LB",
+      "name": "Sanying Line",
+      "color": "#50C5F0",
+      "type": "rail",
+      "badges": "end",
+      "badgesAt": {},
+      "path": [
+        "nmy85jksyp",
+        "nmy85k48gs"
+      ],
+      "numbers": {},
+      "skips": [],
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "besideAt": {}
+    },
+    {
+      "id": "lmy86jagk1c",
+      "code": "K",
+      "name": "Angkeng Line",
+      "color": "#b5532b",
+      "type": "rail",
+      "badges": "end",
+      "badgesAt": {},
+      "path": [
+        "nmy86j1n31b",
+        "nmy86jhfe1d",
+        "nmy86jhfe1e",
+        "nmy86jhfe1f"
+      ],
+      "numbers": {},
+      "skips": [],
+      "sections": {},
+      "oneWay": {},
+      "beside": false,
+      "besideText": "",
+      "besideAt": {}
     }
   ],
   "links": [
@@ -2189,23 +2276,24 @@
       "id": "kmy637aeedm",
       "a": "nmy62wfsb41",
       "b": "nmy6374xfdl"
+    },
+    {
+      "id": "kmy6vdoze3d",
+      "a": "nmy6vdel63c",
+      "b": "nmy6vddrd3b"
+    },
+    {
+      "id": "kmy85jupoq",
+      "a": "nmy61tvnhuy",
+      "b": "nmy85jksyp"
+    },
+    {
+      "id": "kmy86l46c1i",
+      "a": "nmy61gsaqrk",
+      "b": "nmy86j1n31b"
     }
   ],
   "trackOrders": {
-    "nmy6081h1k2|nmy60a8juk5": {
-      "order": [
-        "lmy60amn4k6",
-        "lmy5yuguzei"
-      ],
-      "anchor": "lmy5yuguzei"
-    },
-    "nmy6081h1k2|nmy609pr0k4": {
-      "order": [
-        "lmy5yuguzei",
-        "lmy60amn4k6"
-      ],
-      "anchor": "lmy5yuguzei"
-    },
     "nmy5z1yakfe|nmy5zcc3jgw": {
       "order": [
         "lmy5ywm6yer",
@@ -2220,13 +2308,6 @@
       ],
       "anchor": "lmy5ywm6yer"
     },
-    "nmy609pr0k4|nmy6181dqoe": {
-      "order": [
-        "lmy5yuguzei",
-        "lmy60amn4k6"
-      ],
-      "anchor": "lmy5yuguzei"
-    },
     "nmy5yupytem|nmy63ni4hfe": {
       "order": [
         "lmy5yuguzei",
@@ -2240,6 +2321,27 @@
         "lmy5yuguzei"
       ],
       "anchor": "lmy5yuguzei"
+    },
+    "nmy617k8iod|nmy6ve36x3q": {
+      "order": [
+        "lmy60amn4k6",
+        "lmy5yuguzei"
+      ],
+      "anchor": "lmy60amn4k6"
+    },
+    "nmy6vdel63c|nmy6ve36x3q": {
+      "order": [
+        "lmy5yuguzei",
+        "lmy60amn4k6"
+      ],
+      "anchor": "lmy60amn4k6"
+    },
+    "nmy6vd6dm3a|nmy6vdel63c": {
+      "order": [
+        "lmy5yuguzei",
+        "lmy60amn4k6"
+      ],
+      "anchor": "lmy60amn4k6"
     }
   },
   "areas": [
@@ -2248,26 +2350,51 @@
       "kind": "connection",
       "points": [
         {
-          "x": -100,
-          "y": 2300
+          "x": -50,
+          "y": 2450
         },
         {
           "x": 50,
-          "y": 2300
+          "y": 2450
         },
         {
           "x": 50,
-          "y": 2550
+          "y": 2600
         },
         {
-          "x": -100,
-          "y": 2550
+          "x": -50,
+          "y": 2600
         }
       ],
       "width": 40
     }
   ],
-  "texts": [],
+  "texts": [
+    {
+      "id": "tmy85eerm2",
+      "x": -300,
+      "y": 1850,
+      "text": "ke Bandara Internasional Taiwan Taoyuan\ndan Zhongli",
+      "style": "note",
+      "turn": 0
+    },
+    {
+      "id": "tmy85lwdi10",
+      "x": -500,
+      "y": 3500,
+      "text": "ke Yingge",
+      "style": "note",
+      "turn": 0
+    },
+    {
+      "id": "tmy86kqic1h",
+      "x": 1325,
+      "y": 3600,
+      "text": "ke Shuangcheng",
+      "style": "note",
+      "turn": 0
+    }
+  ],
   "icons": [
     {
       "id": "imy626r3xyo",
