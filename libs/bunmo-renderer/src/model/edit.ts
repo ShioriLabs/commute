@@ -443,6 +443,33 @@ export function deleteLine(doc: MapDoc, id: string): MapDoc {
   return normalize(next)
 }
 
+const stopsAt = (line: Line, node: string) => line.path.includes(node) && !line.skips.includes(node)
+
+/** Stations on a line where no other line stops. */
+export function ownStations(doc: MapDoc, id: string): string[] {
+  const line = doc.lines.find(l => l.id === id)
+  return [...new Set(line?.path)].filter(n => doc.nodes[n].station && !doc.lines.some(l => l.id !== id && stopsAt(l, n)))
+}
+
+export function deleteLineAndStations(doc: MapDoc, id: string): MapDoc {
+  const next = clone(doc)
+  for (const node of ownStations(doc, id)) delete next.nodes[node].station
+  next.lines = next.lines.filter(l => l.id !== id)
+  return normalize(next)
+}
+
+/** The next stop after a station, or the one before it at the end of the line. Follows `along` if it stops there. */
+export function nextStation(doc: MapDoc, id: string, along?: string): { id: string, line: string } | null {
+  const lines = doc.lines.filter(l => stopsAt(l, id))
+  const line = lines.find(l => l.id === along) ?? lines[0]
+  if (!line) return null
+  const loop = isLoop(line.path)
+  const stops = (loop ? line.path.slice(1) : line.path).filter(n => doc.nodes[n].station && stopsAt(line, n))
+  const i = stops.indexOf(id)
+  const next = stops[i + 1] ?? (loop ? stops[0] : stops[i - 1])
+  return next && next !== id ? { id: next, line: line.id } : null
+}
+
 export function updateLine(doc: MapDoc, id: string, change: Partial<Pick<Line, 'code' | 'name' | 'color' | 'type' | 'badges' | 'beside' | 'besideText'>>): MapDoc {
   const line = doc.lines.find(l => l.id === id)
   if (!line) return doc
