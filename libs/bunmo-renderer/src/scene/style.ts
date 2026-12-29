@@ -105,5 +105,7 @@ export const PALETTE = [
 export const SHEET = {
   margin: 120, pad: 90, bar: '#051C2C', subtitle: '#C6D0D6', panel: '#F3F5F6',
   title: { least: 90, most: 220 },
-  row: 78, sample: 118, text: 42, heading: 50, gap: 90
+  row: 78, sample: 118, middle: 46, text: 42, heading: 50, gap: 90,
+  /** How large a map is, as the side of a square, when all this starts growing with it. */
+  grows: 5500
 }

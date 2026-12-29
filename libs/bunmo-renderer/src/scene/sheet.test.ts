@@ -30,6 +30,19 @@ describe('title and legend', () => {
     expect(sheetTexts(dukuhAtas())).toEqual(expect.arrayContaining(['Bus', 'Planned', 'Express section', 'Interchange', 'Stops this way only', 'Park']))
   })
 
+  it('grows with a large map, and only then', () => {
+    const size = (across: number) => {
+      const doc = mapOf(['A', 'rail', [[0, 0], [across, 0]]], ['B', 'rail', [[0, 0], [0, across]]])
+      const own = buildScene(shown(doc, 'Title')).shapes.slice(buildScene(doc).shapes.length)
+      const sizes = own.flatMap(s => s.kind === 'text' && ['Title', 'Rail station'].includes(s.text) ? [s.size] : [])
+      const dot = Math.max(...own.flatMap(s => s.kind === 'disc' ? [s.radius] : []))
+      return [...sizes, dot]
+    }
+    const [small, large] = [size(100), size(440)]
+    expect(size(90)[1]).toBeCloseTo(small[1])
+    for (const i of small.keys()) expect(large[i] / small[i]).toBeCloseTo(4, 0)
+  })
+
   it('lists a line drawn in two parts once', () => {
     const doc = mapOf(['A', 'rail', [[0, 0], [10, 0]]], ['B', 'rail', [[0, 5], [10, 5]]])
     const twins = { ...doc, lines: doc.lines.map(l => ({ ...l, code: 'A', name: 'Main' })) }
