@@ -40,7 +40,8 @@ export function createMapView(canvas: HTMLCanvasElement, initial: MapDoc, { onTa
   let selected: string | null = null
   let frame = 0
 
-  const view = (): Camera => camera ?? (scene.bounds && size.width ? fit(scene.bounds, size) : { x: 0, y: 0, zoom: 0.6 })
+  const whole = (): Camera => scene.bounds && size.width ? fit(scene.bounds, size) : { x: 0, y: 0, zoom: 0.6 }
+  const view = (): Camera => camera ?? whole()
 
   function redraw() {
     frame ||= requestAnimationFrame(() => {
@@ -108,7 +109,7 @@ export function createMapView(canvas: HTMLCanvasElement, initial: MapDoc, { onTa
     const before = grip()
     fingers.set(e.pointerId, at)
     const after = grip()
-    const zoomed = before.spread && after.spread ? zoomAt(view(), size, before.at, after.spread / before.spread) : view()
+    const zoomed = before.spread && after.spread ? zoomAt(view(), size, before.at, after.spread / before.spread, whole().zoom) : view()
     move({ ...zoomed, x: zoomed.x - (after.at.x - before.at.x) / zoomed.zoom, y: zoomed.y - (after.at.y - before.at.y) / zoomed.zoom })
   }
 
@@ -124,7 +125,7 @@ export function createMapView(canvas: HTMLCanvasElement, initial: MapDoc, { onTa
 
   function wheel(e: WheelEvent) {
     e.preventDefault()
-    move(zoomAt(view(), size, local(e), wheelFactor(e)))
+    move(zoomAt(view(), size, local(e), wheelFactor(e), whole().zoom))
   }
 
   const { touchAction } = canvas.style
@@ -146,7 +147,7 @@ export function createMapView(canvas: HTMLCanvasElement, initial: MapDoc, { onTa
       camera = null
       redraw()
     },
-    zoomBy: factor => move(zoomAt(view(), size, { x: size.width / 2, y: size.height / 2 }, factor)),
+    zoomBy: factor => move(zoomAt(view(), size, { x: size.width / 2, y: size.height / 2 }, factor, whole().zoom)),
     select(id) {
       selected = id && doc.nodes[id]?.station ? id : null
       uploadSelection()

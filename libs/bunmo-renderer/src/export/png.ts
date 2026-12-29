@@ -1,25 +1,31 @@
 import type { Renderer } from '../gl/renderer'
 import type { Scene } from '../scene/build-scene'
 
-// Chrome's limits for a 2D canvas.
-const MAX_SIDE = 16384
-const MAX_AREA = 16384 * 16384
+/** The longest side Chrome's 2D canvas allows. A square this size is also its largest area. */
+export const MAX_SIDE = 16384
 
 export function exportSize(scene: Scene, scale: number): { width: number, height: number } | null {
   if (!scene.page) return null
   const { minX, minY, maxX, maxY } = scene.page
-  return { width: Math.ceil((maxX - minX) * scale), height: Math.ceil((maxY - minY) * scale) }
+  // Rounded first, or the largest scale could end up a pixel over.
+  const pixels = (length: number) => Math.ceil(Number((length * scale).toFixed(3)))
+  return { width: pixels(maxX - minX), height: pixels(maxY - minY) }
 }
 
-export function fitsCanvas({ width, height }: { width: number, height: number }): boolean {
-  return width <= MAX_SIDE && height <= MAX_SIDE && width * height <= MAX_AREA
+/** The usual scales, up to the one where the longest side reaches the limit. */
+export function exportScales(scene: Scene): number[] {
+  if (!scene.page) return []
+  const { minX, minY, maxX, maxY } = scene.page
+  const largest = MAX_SIDE / Math.max(maxX - minX, maxY - minY)
+  const usual = [1, 2, 4].filter(scale => scale <= largest)
+  return usual.length < 3 && usual.at(-1) !== largest ? [...usual, largest] : usual
 }
 
 /** Draws the map in tiles, so its size isn't limited by the GPU. */
 export async function exportPng(renderer: Renderer, scene: Scene, scale: number): Promise<Blob> {
   const size = exportSize(scene, scale)
   if (!size) throw new Error('There is nothing to export yet')
-  if (!fitsCanvas(size)) throw new Error('The map is too large at this scale')
+  if (Math.max(size.width, size.height) > MAX_SIDE) throw new Error('The map is too large at this scale')
   const canvas = document.createElement('canvas')
   canvas.width = size.width
   canvas.height = size.height

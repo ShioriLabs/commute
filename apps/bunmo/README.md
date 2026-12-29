@@ -88,7 +88,7 @@ With nothing selected, turn on **Show Title and Legend** in the side panel. The 
 
 The map autosaves in the browser, one map at a time. Save a `.bunmofile` to keep a copy or work on several. It's plain JSON, and [its format is documented](../../libs/bunmo-renderer/FORMAT.md), though still a draft. Older `.json` saves still open.
 
-- **PNG** at 1x, 2x or 4x. A scale is greyed out when the image would be too large for the browser.
+- **PNG** at 1x, 2x or 4x. Scales that would be too large for the browser are replaced by **Max**, 16,384 pixels on the longest side.
 - **SVG** for editing in Figma or Illustrator, and **PDF** for printing. Both stay sharp at any size.
 
 Text in SVG and PDF files is saved as shapes. It looks the same without PT Sans installed, but it can't be edited as text.

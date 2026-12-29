@@ -317,7 +317,7 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
       },
       zoom: (factor) => {
         land()
-        setCamera(zoomAt(view, size, { x: (size.width - PANEL_PX) / 2, y: size.height / 2 }, factor))
+        setCamera(zoomAt(view, size, { x: (size.width - PANEL_PX) / 2, y: size.height / 2 }, factor, framed(scene, size).zoom))
       },
       show: (node) => {
         const at = scene.spots.get(node)?.[0].at
@@ -340,12 +340,12 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
       e.preventDefault()
       land()
       const box = el.getBoundingClientRect()
-      setCamera(c => zoomAt(c ?? view, size, { x: e.clientX - box.left, y: e.clientY - box.top }, wheelFactor(e)))
+      setCamera(c => zoomAt(c ?? view, size, { x: e.clientX - box.left, y: e.clientY - box.top }, wheelFactor(e), framed(scene, size).zoom))
     }
     // React's own wheel listener is passive and can't stop the page zooming.
     el.addEventListener('wheel', wheel, { passive: false })
     return () => el.removeEventListener('wheel', wheel)
-  }, [view, size])
+  }, [view, size, scene])
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
