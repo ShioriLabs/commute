@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { at, mapOf } from '../test-map'
-import { addLink, addStation, deleteLine, deleteNode, drawLine, isOctilinear, moveNode, numberStations, setOneWay, setSection, setTrackOrder, stationsAlong, stretchAround, updateLine, updateStation } from './edit'
+import { addLink, addStation, deleteLine, deleteLineAndStations, deleteNode, drawLine, isOctilinear, moveNode, nextStation, numberStations, ownStations, setOneWay, setSection, setTrackOrder, stationsAlong, stretchAround, updateLine, updateStation } from './edit'
 import { parseMap } from './file'
 import { emptyMap, segmentKey, type MapDoc } from './types'
 
@@ -49,6 +49,91 @@ describe('stations', () => {
     const linked = addLink(two.doc, one.id, two.id)
     expect(addLink(linked, two.id, one.id).links).toHaveLength(1)
     expect(deleteNode(linked, one.id).links).toHaveLength(0)
+  })
+})
+
+describe('deleting along a line', () => {
+  const stops = (doc: MapDoc, ...spots: [number, number][]) => spots.reduce((d, [x, y]) => addStation(d, { x: x * 50, y: y * 50 }).doc, doc)
+  const follow = (doc: MapDoc, x: number, y: number, along?: string) => nextStation(doc, at(doc, x, y), along)
+  const cross = stops(mapOf(['a', 'rail', [[0, 0], [20, 0]]], ['b', 'rail', [[10, -10], [10, 10]]]), [0, 0], [10, 0], [20, 0], [10, -10], [10, 10])
+
+  it('goes on to the next stop, and back at the end', () => {
+    const doc = stops(mapOf(['a', 'rail', [[0, 0], [10, 0], [10, 10]]]), [0, 0], [5, 0], [10, 10])
+    expect(follow(doc, 0, 0)).toEqual({ id: at(doc, 5, 0), line: 'a' })
+    // Past the bend.
+    expect(follow(doc, 5, 0)?.id).toBe(at(doc, 10, 10))
+    expect(follow(doc, 10, 10)?.id).toBe(at(doc, 5, 0))
+  })
+
+  it('passes stations the line skips', () => {
+    const doc = structuredClone(cross)
+    doc.lines[0].skips = [at(doc, 10, 0)]
+    expect(follow(doc, 0, 0)?.id).toBe(at(doc, 20, 0))
+    expect(follow(doc, 10, 0)?.line).toBe('b')
+  })
+
+  it('stays on its line at an interchange', () => {
+    expect(follow(cross, 10, 0)).toEqual({ id: at(cross, 20, 0), line: 'a' })
+    expect(follow(cross, 10, 0, 'b')).toEqual({ id: at(cross, 10, 10), line: 'b' })
+    expect(follow(cross, 0, 0, 'b')?.line).toBe('a')
+  })
+
+  it('goes around a loop', () => {
+    const doc = stops(mapOf(['a', 'rail', [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]]), [0, 0], [10, 0], [0, 10])
+    const seen = [at(doc, 0, 0)]
+    for (let i = 0; i < 3; i++) seen.push(nextStation(doc, seen[i])!.id)
+    expect(new Set(seen).size).toBe(3)
+    expect(seen[3]).toBe(seen[0])
+  })
+
+  it('has nowhere to go from a loose or last station', () => {
+    const doc = stops(mapOf(['a', 'rail', [[0, 0], [10, 0]]]), [5, 0], [5, 5])
+    expect(follow(doc, 5, 0)).toBeNull()
+    expect(follow(doc, 5, 5)).toBeNull()
+  })
+
+  it('clears a line station by station', () => {
+    let doc = stops(mapOf(['a', 'rail', [[0, 0], [10, 0], [10, 10]]]), [0, 0], [5, 0], [8, 0], [10, 5], [10, 10])
+    let now: string | undefined = at(doc, 5, 0)
+    let presses = 0
+    while (now) {
+      const next: string | undefined = nextStation(doc, now, 'a')?.id
+      doc = deleteNode(doc, now)
+      expectSound(doc)
+      now = next && doc.nodes[next] ? next : undefined
+      presses++
+    }
+    expect(presses).toBe(5)
+    expect(Object.values(doc.nodes).filter(n => n.station)).toHaveLength(0)
+  })
+
+  it('deletes a line with the stations only it stops at', () => {
+    const linked = addLink(stops(cross, [30, 30]), at(cross, 0, 0), at(cross, 10, 10))
+    const before = structuredClone(linked)
+    const gone = deleteLineAndStations(linked, 'a')
+    expectSound(gone)
+    expect(linked).toEqual(before)
+    expect(gone.lines.map(l => l.id)).toEqual(['b'])
+    expect(gone.links).toHaveLength(0)
+    expect(Object.keys(gone.nodes).sort()).toEqual([at(linked, 10, 0), at(linked, 10, -10), at(linked, 10, 10), at(linked, 30, 30)].sort())
+  })
+
+  it('takes a station another line only passes, but not its track', () => {
+    const doc = structuredClone(cross)
+    doc.lines[1].skips = [at(doc, 10, 0)]
+    expect(ownStations(doc, 'a')).toContain(at(doc, 10, 0))
+    const gone = deleteLineAndStations(doc, 'a')
+    expectSound(gone)
+    expect(gone.lines[0].path).toEqual([at(doc, 10, -10), at(doc, 10, 10)])
+    expect(gone.lines[0].skips).toEqual([])
+  })
+
+  it('leaves the stations of its branch', () => {
+    const doc = stops(mapOf(['a', 'rail', [[0, 0], [20, 0]]], ['b', 'rail', [[10, 0], [10, 10]]]), [0, 0], [10, 0], [20, 0], [10, 10])
+    doc.lines[1].branchOf = 'a'
+    const gone = deleteLineAndStations(doc, 'a')
+    expect(gone.lines.map(l => [l.id, l.branchOf])).toEqual([['b', undefined]])
+    expect(Object.keys(gone.nodes).sort()).toEqual([at(doc, 10, 0), at(doc, 10, 10)].sort())
   })
 })
 

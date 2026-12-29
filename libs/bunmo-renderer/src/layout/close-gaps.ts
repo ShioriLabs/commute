@@ -18,9 +18,6 @@ const SWEEPS = 4
 // Lines looked at while trying orders. Counted, not timed, so a map comes out the same everywhere.
 const MOST_WORK = 1.5e7
 
-/** One line on one stretch of straight track, however many pieces that takes. */
-interface Run { line: number, lane: number }
-
 /**
  * Reorders lines so they stay straight with no wide gaps between them, even if
  * they cross a few more others for it. Orders that are already tight, or set by
@@ -43,7 +40,7 @@ function search(strands: Strand[], pieces: Piece[], joins: Join[], { wishes, tog
   const index = new Map(lines.map((id, i) => [id, i]))
   const orders = strands.map(s => s.order.map(id => index.get(id)!))
 
-  // Runs, and which one each line of each piece belongs to.
+  // Runs, and which one each line of each piece belongs to. A run is one line on one stretch of straight track, however many pieces that takes.
   const parent: number[] = []
   const find = (i: number): number => parent[i] === i ? i : (parent[i] = find(parent[i]))
   const slotOf = pieces.map(({ strand }) => {
@@ -54,71 +51,73 @@ function search(strands: Strand[], pieces: Piece[], joins: Join[], { wishes, tog
   for (const { a, b } of joins) {
     parent[find(slotOf[a.piece][index.get(a.line)!])] = find(slotOf[b.piece][index.get(b.line)!])
   }
-  const runs: Run[] = []
+  let count = 0
   const runAt = new Map<number, number>()
   const runOf = pieces.map(({ strand }, p) => {
     const own = new Int32Array(n).fill(-1)
     for (const line of orders[strand]) {
       const root = find(slotOf[p][line])
-      if (!runAt.has(root)) runAt.set(root, runs.push({ line, lane: 0 }) - 1)
+      if (!runAt.has(root)) runAt.set(root, count++)
       own[line] = runAt.get(root)!
     }
     return own
   })
+  // A line on its own has no gaps, so only shared track counts.
+  const shared = pieces.flatMap(({ strand }, p) => orders[strand].length > 1 ? [p] : [])
+  const busy = [...new Set(shared.flatMap(p => orders[pieces[p].strand].map(line => runOf[p][line])))].sort((a, b) => a - b)
   const piecesOf = strands.map(() => [] as number[])
   pieces.forEach((p, i) => piecesOf[p.strand].push(i))
   const weights = pieces.map(p => MISSING * Math.min(1, p.length / LONG))
 
   const read = (key: string) => key.split(' ').map(id => index.get(id)!) as [number, number]
-  // Positive: the first of the pair wants to be on the left.
-  const wants = wishes.map(w => Float64Array.from([...w].flatMap(([key, want]) => want ? [...read(key), want] : [])))
-  const pairs = together.map((t, i) => Int32Array.from([...t].flatMap(([key, list]) => list.filter(o => o.strand > i).flatMap(o => [...read(key), o.strand, o.sense]))))
+  // Strand, two lines, and how much the first wants to be on the left.
+  const wants = wishes.flatMap((w, i) => [...w].flatMap(([key, want]) => want ? [[i, ...read(key), want]] : []))
+  // Strand, two lines, the other strand, and whether that runs the same way.
+  const pairs = together.flatMap((t, i) => [...t].flatMap(([key, list]) => list.filter(o => o.strand > i).map(o => [i, ...read(key), o.strand, o.sense])))
   const place = orders.map((order) => {
     const at = new Int32Array(n)
     order.forEach((line, i) => at[line] = i)
     return at
   })
 
-  const crossings = () => {
+  /** Counts the crossings in some of `wants` and `pairs`, run together. */
+  const crossings = (own: Float64Array, both: Int32Array) => {
     let cost = 0
-    for (let i = 0; i < strands.length; i++) {
-      const [at, own, shared] = [place[i], wants[i], pairs[i]]
-      for (let k = 0; k < own.length; k += 3) if ((at[own[k + 1]] - at[own[k]]) * own[k + 2] < 0) cost += Math.abs(own[k + 2])
-      for (let k = 0; k < shared.length; k += 4) {
-        const there = place[shared[k + 2]]
-        if ((at[shared[k + 1]] - at[shared[k]]) * (there[shared[k + 1]] - there[shared[k]]) * shared[k + 3] < 0) cost++
-      }
+    for (let k = 0; k < own.length; k += 4) {
+      const at = place[own[k]]
+      if ((at[own[k + 2]] - at[own[k + 1]]) * own[k + 3] < 0) cost += Math.abs(own[k + 3])
+    }
+    for (let k = 0; k < both.length; k += 5) {
+      const [at, there] = [place[both[k]], place[both[k + 3]]]
+      if ((at[both[k + 2]] - at[both[k + 1]]) * (there[both[k + 2]] - there[both[k + 1]]) * both[k + 4] < 0) cost++
     }
     return cost
   }
 
   // Neighbouring runs, one entry for each pair, chained by the run on their left and on their right.
-  const count = runs.length
   const most = pieces.reduce((sum, p) => sum + orders[p.strand].length, 0)
   const [from, to, nextOf, beforeOf] = [new Int32Array(most), new Int32Array(most), new Int32Array(most), new Int32Array(most)]
   const weight = new Float64Array(most)
   const [firstNext, firstBefore, waiting, queue] = [new Int32Array(count), new Int32Array(count), new Int32Array(count), new Int32Array(count)]
-  const known = new Map<number, number>()
-  /** Gives every run a lane, and says how bad the steps and gaps are. */
-  const spread = () => {
-    known.clear()
+  const lane = new Int32Array(count)
+  /** Gives every run a lane, and says how bad the steps and gaps are. Gives up once that reaches `limit`. */
+  const spread = (limit = Infinity) => {
     firstNext.fill(-1)
     firstBefore.fill(-1)
     waiting.fill(0)
-    for (const run of runs) run.lane = 0
+    lane.fill(0)
     let edges = 0
-    for (let p = 0; p < pieces.length; p++) {
+    for (const p of shared) {
       const order = orders[pieces[p].strand]
       const own = runOf[p]
       for (let i = 1; i < order.length; i++) {
         const [a, b] = [own[order[i - 1]], own[order[i]]]
-        const pair = a * count + b
-        const e = known.get(pair)
-        if (e !== undefined) {
+        let e = firstNext[a]
+        while (e >= 0 && to[e] !== b) e = nextOf[e]
+        if (e >= 0) {
           weight[e] += weights[p]
           continue
         }
-        known.set(pair, edges)
         from[edges] = a
         to[edges] = b
         weight[edges] = weights[p]
@@ -131,28 +130,28 @@ function search(strands: Strand[], pieces: Piece[], joins: Join[], { wishes, tog
       }
     }
     let queued = 0
-    for (let r = 0; r < count; r++) if (!waiting[r]) queue[queued++] = r
+    for (const r of busy) if (!waiting[r]) queue[queued++] = r
     for (let q = 0; q < queued; q++) {
-      const run = runs[queue[q]]
       for (let e = firstNext[queue[q]]; e >= 0; e = nextOf[e]) {
-        runs[to[e]].lane = Math.max(runs[to[e]].lane, run.lane + 1)
+        lane[to[e]] = Math.max(lane[to[e]], lane[queue[q]] + 1)
         if (!--waiting[to[e]]) queue[queued++] = to[e]
       }
     }
     // Lines that swap sides somewhere on straight track never get their turn: one has to step.
-    let cost = (count - queued) * STEP
+    let cost = (busy.length - queued) * STEP
+    if (cost >= limit) return cost
     for (let q = queued - 1; q >= 0; q--) {
       const r = queue[q]
       let [slack, right, left] = [Infinity, 0, 0]
       for (let e = firstNext[r]; e >= 0; e = nextOf[e]) {
-        slack = Math.min(slack, runs[to[e]].lane - runs[r].lane - 1)
+        slack = Math.min(slack, lane[to[e]] - lane[r] - 1)
         right += weight[e]
       }
       for (let e = firstBefore[r]; e >= 0; e = beforeOf[e]) left += weight[e]
-      if (slack > 0 && slack < Infinity && right > left) runs[r].lane += slack
+      if (slack > 0 && slack < Infinity && right > left) lane[r] += slack
     }
     for (let e = 0; e < edges; e++) {
-      const missing = runs[to[e]].lane - runs[from[e]].lane - 1
+      const missing = lane[to[e]] - lane[from[e]] - 1
       if (missing > 0) cost += Math.min(missing, MOST_MISSING) * weight[e]
       if (missing > MOST_MISSING) cost += STEP
     }
@@ -162,7 +161,7 @@ function search(strands: Strand[], pieces: Piece[], joins: Join[], { wishes, tog
   if (spread() < MISSING * SQUARE / LONG) return
 
   /** Puts a line beside another in all of `set`, or level with it where the other isn't there. */
-  const move = (line: number, beside: number, side: 0 | 1, set: number[], lanes: Float64Array) => {
+  const move = (line: number, beside: number, side: 0 | 1, set: number[], lanes: Int32Array) => {
     for (const i of set) {
       const order = orders[i]
       const from = place[i][line]
@@ -204,18 +203,28 @@ function search(strands: Strand[], pieces: Piece[], joins: Join[], { wishes, tog
     })
     const straight = [...byRun.values()].map(s => [...s])
     const all = [...new Set(straight.flat())]
-    return straight.some(s => s.length === all.length) ? straight : [all, ...straight]
+    const [wanted, paired] = [wants, pairs].map(list => list.filter(([, a, b]) => a === l || b === l))
+    return (straight.some(s => s.length === all.length) ? straight : [all, ...straight])
+      // With what a move there can change: the others stay in the same order.
+      .map(set => ({
+        set,
+        own: Float64Array.from(wanted.filter(([i]) => set.includes(i)).flat()),
+        both: Int32Array.from(paired.filter(([i, , , j]) => set.includes(i) || set.includes(j)).flat())
+      }))
   })
 
-  let best = crossings() + spread()
+  let crossedAll = crossings(Float64Array.from(wants.flat()), Int32Array.from(pairs.flat()))
+  let best = crossedAll + spread()
   let work = 0
   for (let sweep = 0; sweep < SWEEPS; sweep++) {
     let moved = false
     for (let line = 0; line < n; line++) {
-      for (const set of sets[line]) {
+      for (const { set, own, both } of sets[line]) {
         if (work > MOST_WORK) break
         const kept = set.map(i => [...orders[i]])
-        const lanes = Float64Array.from(runs, r => r.lane)
+        const lanes = lane.slice()
+        // What everything out of this move's reach costs is the same for all of them.
+        const rest = crossedAll - crossings(own, both)
         const restore = (to: number[][]) => set.forEach((i, k) => {
           orders[i].splice(0, Infinity, ...to[k])
           to[k].forEach((l, at) => place[i][l] = at)
@@ -235,10 +244,11 @@ function search(strands: Strand[], pieces: Piece[], joins: Join[], { wishes, tog
               }
               tried.add(where)
               work += most
-              const crossed = crossings()
-              const cost = crossed < best ? crossed + spread() : crossed
+              const crossed = rest + crossings(own, both)
+              const cost = crossed < best ? crossed + spread(best - crossed) : crossed
               if (cost < best - 1e-6) {
                 best = cost
+                crossedAll = crossed
                 found = set.map(i => [...orders[i]])
               }
               restore(kept)
@@ -248,8 +258,8 @@ function search(strands: Strand[], pieces: Piece[], joins: Join[], { wishes, tog
         if (found) {
           restore(found)
           moved = true
-        }
-        spread()
+          spread()
+        } else lane.set(lanes)
       }
     }
     if (!moved) break

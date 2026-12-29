@@ -4,7 +4,7 @@ import {
   FloppyDiskIcon, FolderOpenIcon, ImageIcon, LinkSimpleIcon, MapPinPlusIcon, MinusIcon, PathIcon, PlusIcon, ShapesIcon, type Icon
 } from '@phosphor-icons/react'
 import { emptyMap, ICON_LABELS, ICON_NAMES, parseMap, type MapDoc } from '@commute/bunmo-renderer/editor'
-import { exportPng, exportSize, exportVector, fitsCanvas } from '@commute/bunmo-renderer/export'
+import { exportPng, exportScales, exportSize, exportVector } from '@commute/bunmo-renderer/export'
 import About from './about'
 import type { CanvasHandle } from './canvas'
 import { MapGlyph } from './icons'
@@ -170,6 +170,8 @@ function AddMenu() {
 const EXPORT_ROW = 'flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm text-slate-800 enabled:hover:bg-stone-100 disabled:opacity-40'
 const VECTORS: ['svg' | 'pdf', string, string][] = [['svg', 'SVG', 'For editing'], ['pdf', 'PDF', 'For printing']]
 
+const scaleName = (scale: number) => Number.isInteger(scale) ? `${scale}x` : 'Max'
+
 function ExportMenu({ canvas }: { canvas: React.RefObject<CanvasHandle | null> }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -182,7 +184,7 @@ function ExportMenu({ canvas }: { canvas: React.RefObject<CanvasHandle | null> }
     try {
       if (typeof kind === 'number') {
         if (!renderer) return
-        download(await exportPng(renderer, scene, kind), `${fileName(name)}@${kind}x.png`)
+        download(await exportPng(renderer, scene, kind), `${fileName(name)}@${scaleName(kind).toLowerCase()}.png`)
       } else {
         download(await exportVector(kind, scene, (sheet.shown && sheet.title.trim()) || name), `${fileName(name)}.${kind}`)
       }
@@ -199,19 +201,12 @@ function ExportMenu({ canvas }: { canvas: React.RefObject<CanvasHandle | null> }
       <IconButton label="Export" icon={ImageIcon} aria-expanded={open} disabled={!mapHasContent(history.present)} onClick={() => setOpen(!open)} />
       {open && (
         <div className="menu-in absolute -left-1.5 top-13 w-60 rounded-2xl bg-white p-1.5 shadow-lg">
-          {[1, 2, 4].map((scale) => {
-            const size = canvas.current && exportSize(canvas.current.scene, scale)
-            const ok = !!size && fitsCanvas(size)
+          {canvas.current && exportScales(canvas.current.scene).map((scale) => {
+            const { width, height } = exportSize(canvas.current!.scene, scale)!
             return (
-              <button
-                key={scale}
-                type="button"
-                disabled={!ok || busy}
-                onClick={() => run(scale)}
-                className={EXPORT_ROW}
-              >
-                <span className="font-bold">{`PNG ${scale}x`}</span>
-                <span className="tabular-nums text-slate-600">{!size ? '' : ok ? `${size.width} × ${size.height}` : 'Too large'}</span>
+              <button key={scale} type="button" disabled={busy} onClick={() => run(scale)} className={EXPORT_ROW}>
+                <span className="font-bold">{`PNG ${scaleName(scale)}`}</span>
+                <span className="tabular-nums text-slate-600">{`${width} × ${height}`}</span>
               </button>
             )
           })}

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import {
-  addArea, addIcon, addText, bendBetween, boxBetween, buildScene, closeOutline, deleteCorner, deleteDecor, deleteLine, deleteLink, deleteNode, drawLine, emptyMap, findCrossings, isClosed, isRail, isStrip, joins, newId, PALETTE, parseMap, placeLabels, startsDiagonal, straighten,
+  addArea, addIcon, addText, bendBetween, boxBetween, buildScene, closeOutline, deleteCorner, deleteDecor, deleteLine, deleteLineAndStations, deleteLink, deleteNode, drawLine, emptyMap, findCrossings, isClosed, isRail, isStrip, joins, newId, nextStation, PALETTE, parseMap, placeLabels, startsDiagonal, straighten,
   type AreaKind, type Crossing, type DraftPoint, type Hit, type IconName, type Line, type LineType, type MapDoc, type NewLine, type Point, type Scene, type TextStyle
 } from '@commute/bunmo-renderer/editor'
 import { begin, commit, redo, undo, type History } from './history'
@@ -12,7 +12,8 @@ export type Adding =
   | { kind: 'text', style: TextStyle }
   | { kind: 'icon', icon: IconName }
 export type Selection =
-  | { kind: 'node', id: string }
+  /** `along` is the line being followed while its stations are deleted one by one. */
+  | { kind: 'node', id: string, along?: string }
   | { kind: 'link', id: string }
   /** `segment` is the stretch that was clicked, for its side-by-side order. */
   | { kind: 'line', id: string, segment?: [string, string] }
@@ -341,9 +342,11 @@ export function finishDraft() {
 
 export const lineLabel = ({ code, name }: Pick<Line, 'code' | 'name'>) => code || name || 'the line'
 
-export function deleteSelection() {
+/** `next` moves on to the next station along the line. */
+export function deleteSelection({ next = false } = {}) {
   const { selection } = state
   if (!selection) return
+  const following = next && selection.kind === 'node' ? nextStation(state.history.present, selection.id, selection.along) : null
   const { id } = selection
   const corner = selection.kind === 'area' ? selection.corner : undefined
   edit((doc) => {
@@ -352,5 +355,13 @@ export function deleteSelection() {
     if (selection.kind === 'node') return deleteNode(doc, id)
     return corner === undefined ? deleteDecor(doc, { kind: selection.kind, id }) : deleteCorner(doc, id, corner)
   })
-  set({ selection: corner === undefined ? null : stillThere(state.history.present, { kind: 'area', id }) })
+  const after: Selection | null = following
+    ? { kind: 'node', id: following.id, along: following.line }
+    : corner === undefined ? null : { kind: 'area', id }
+  set({ selection: stillThere(state.history.present, after) })
+}
+
+export function deleteWithStations(line: string) {
+  edit(doc => deleteLineAndStations(doc, line))
+  set({ selection: null })
 }

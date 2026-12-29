@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { ArrowDownIcon, ArrowUpIcon, CaretRightIcon, GitBranchIcon, TrashIcon, WarningIcon, XIcon } from '@phosphor-icons/react'
 import {
-  BADGES, branchHosts, buildCorridors, clearTrackOrder, familyOf, ICON_LABELS, ICON_NAMES, isClosed, isLoop, isRail, isStrip, joins, mainId, numberStations, PALETTE, restackArea, restackLine, segmentKey, setBadgesAt, setBesideAt, setBranch, setNumber, setOneWay, setSection, setSkips, setTrackOrder, SIDE_VECTOR, stretchAround,
+  BADGES, branchHosts, buildCorridors, clearTrackOrder, familyOf, ICON_LABELS, ICON_NAMES, isClosed, isLoop, isRail, isStrip, joins, mainId, numberStations, ownStations, PALETTE, restackArea, restackLine, segmentKey, setBadgesAt, setBesideAt, setBranch, setNumber, setOneWay, setSection, setSkips, setTrackOrder, SIDE_VECTOR, stretchAround,
   unpinLabels, updateArea, updateIcon, updateLine, updateStation, updateText,
   type Area, type AreaKind, type Badges, type Crossing, type LabelAlign, type LabelSide, type Line, type LineType, type MapDoc, type MapIcon, type MapText, type SectionStyle, type Sheet, type TextStyle
 } from '@commute/bunmo-renderer/editor'
 import type { CanvasHandle } from './canvas'
 import { EXAMPLES, openExample } from './examples'
 import { MapGlyph } from './icons'
-import { crossingsOf, deleteSelection, edit, lineLabel, set, startBranch, useEditor } from './store'
+import { crossingsOf, deleteSelection, deleteWithStations, edit, lineLabel, set, startBranch, useEditor } from './store'
 import { BUTTON, Check, Choice, Field, Fields, FLOATING, Hint, INPUT, Roundel, Section, SMALL, TEXTAREA } from './ui'
 
 const RAIL_TYPES: [LineType, string][] = [['rail', 'Rail'], ['local', 'Local'], ['highspeed', 'HSR']]
@@ -149,7 +149,10 @@ function LinePanel({ doc, line, segment, warnings }: { doc: MapDoc, line: Line, 
         </div>
       </Section>
       {segment && <TrackPanel doc={doc} segment={segment} />}
-      <DeleteButton label="Delete Line" />
+      <div className="grid gap-2">
+        <DeleteButton label="Delete Line" />
+        {ownStations(doc, line.id).length > 0 && <DeleteButton label="Delete Line and Stations" onPress={() => deleteWithStations(line.id)} />}
+      </div>
     </>
   )
 }
@@ -530,9 +533,10 @@ function IconPanel({ icon }: { icon: MapIcon }) {
 }
 
 /** `whole` deletes an area even while one of its corners is chosen. */
-function DeleteButton({ label, whole }: { label: string, whole?: boolean }) {
+function DeleteButton({ label, whole, onPress }: { label: string, whole?: boolean, onPress?: () => void }) {
   const { selection } = useEditor()
   const press = () => {
+    if (onPress) return onPress()
     if (whole && selection?.kind === 'area') set({ selection: { kind: 'area', id: selection.id } })
     deleteSelection()
   }

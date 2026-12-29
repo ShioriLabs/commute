@@ -5,15 +5,14 @@ import {
   type Area, type Camera, type DecorRef, type DraftPoint, type Hit, type MapDoc, type Point, type Rect, type Renderer, type Scene, type Shape, type Size
 } from '@commute/bunmo-renderer/editor'
 import { dismissSplash } from '../splash'
+import { easeFlight, FLIGHT_MS, PANEL_PX, reveal } from './flight'
 import Hints from './hints'
-import { addDraftPoint, addOutlinePoint, canDetach, canDrag, crossingsOf, edit, finishDraft, PLACEHOLDER, putBox, putDecor, routeTo, sceneOf, set, shownDoc, useEditor, type EditorState, type Selection } from './store'
+import { addDraftPoint, addOutlinePoint, canDetach, canDrag, crossingsOf, edit, finishDraft, getState, PLACEHOLDER, putBox, putDecor, routeTo, sceneOf, set, shownDoc, useEditor, type EditorState, type Selection } from './store'
 
 const ACCENT = '#2F7BF6'
 const GLOW = '#A9CBFF'
 const WARNING = '#F59E0B'
 const DRAG_PX = 4
-/** The side panel and its margin, which cover the canvas's right. */
-const PANEL_PX = 348
 /** What the toolbar and the hints cover beyond the margin of a fitted map. */
 const BARS_PX = 40
 /** Close enough to see which dot is meant. */
@@ -26,6 +25,8 @@ export interface CanvasHandle {
   zoom(factor: number): void
   /** Brings a station to the middle. */
   show(node: string): void
+  /** Flies to a station that's off screen or under the panel. */
+  reveal(node: string): void
 }
 
 const snap = (p: Point, step = GRID): Point => ({ x: Math.round(p.x / step) * step, y: Math.round(p.y / step) * step })
@@ -144,13 +145,19 @@ type Drag =
   /** `click` is what gets selected if it turns out not to be a drag. */
   | { kind: 'pan', from: Point, camera: Camera, moved: boolean, click?: { hit: Hit | null } }
   /** With `line`, only that line moves, off the track it shares. */
-  | { kind: 'node', id: string, line?: string, from: Point, to: Point, base: MapDoc, at: Point, start: Point, moved: boolean }
+  | { kind: 'node', id: string, line?: string, from: Point, to: Point, base: MapDoc, at: Point, start: Point, moved: boolean, slow?: boolean }
   /** An area, text or icon; or, with `corner`, one corner of an area. */
-  | { kind: 'decor', ref: DecorRef, corner?: number, from: Point, to: Point, base: MapDoc, at: Point, start: Point, moved: boolean }
+  | { kind: 'decor', ref: DecorRef, corner?: number, from: Point, to: Point, base: MapDoc, at: Point, start: Point, moved: boolean, slow?: boolean }
   | { kind: 'box', start: Point }
   | { kind: 'put' }
 
 type Moving = Extract<Drag, { kind: 'node' | 'decor' }>
+
+/** Placing names takes longer than this only on huge maps. */
+const SLOW_MS = 30
+/** How long the pointer rests before names find their places. Longer than a slow step takes, or they would mid-drag. */
+const REST_MS = 300
+let resting = 0
 
 /** Puts the dragged thing on the grid point nearest the pointer. */
 function dragOn(d: Moving, halves: boolean) {
@@ -159,7 +166,16 @@ function dragOn(d: Moving, halves: boolean) {
   if (to.x === d.at.x && to.y === d.at.y) return
   d.at = to
   // Always from where the drag began, so bends don't pile up along the way.
-  set({ preview: placeLabels(dropped(d)) })
+  const preview = dropped(d)
+  clearTimeout(resting)
+  if (d.slow) {
+    set({ preview })
+    resting = window.setTimeout(() => getState().preview === preview && set({ preview: placeLabels(preview) }), REST_MS)
+    return
+  }
+  const start = performance.now()
+  set({ preview: placeLabels(preview) })
+  d.slow = performance.now() - start > SLOW_MS
 }
 
 /** The map with the dragged thing where it is now. */
@@ -184,6 +200,7 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
   const [space, setSpace] = useState(false)
   const [shift, setShift] = useState(false)
   const drag = useRef<Drag | null>(null)
+  const flight = useRef<{ to: Camera, frame: number } | null>(null)
   const [panning, setPanning] = useState(false)
   const [boxFrom, setBoxFrom] = useState<Point | null>(null)
 
@@ -207,6 +224,11 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
     // The first view follows the map until the camera is moved.
     [camera, scene, size]
   )
+  const land = () => {
+    if (flight.current) cancelAnimationFrame(flight.current.frame)
+    flight.current = null
+  }
+  useEffect(() => land, [])
   const slack = 6 / view.zoom
   const { tool, draft, flipped, adding, outline } = state
   const step = shift ? FINE : GRID
@@ -287,30 +309,58 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
   }, [renderer, scene, overlay, view, size, state.grid, halves])
 
   useEffect(() => {
+    const flyTo = (to: Camera) => {
+      land()
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        setCamera(to)
+        return
+      }
+      const start = performance.now()
+      const step = (now: number) => {
+        const t = easeFlight((now - start) / FLIGHT_MS)
+        setCamera({ x: view.x + (to.x - view.x) * t, y: view.y + (to.y - view.y) * t, zoom: to.zoom })
+        flight.current = t < 1 ? { to, frame: requestAnimationFrame(step) } : null
+      }
+      flight.current = { to, frame: requestAnimationFrame(step) }
+    }
     handleRef.current = {
       renderer,
       scene,
-      fit: () => setCamera(null),
-      zoom: factor => setCamera(zoomAt(view, size, { x: (size.width - PANEL_PX) / 2, y: size.height / 2 }, factor)),
+      fit: () => {
+        land()
+        setCamera(null)
+      },
+      zoom: (factor) => {
+        land()
+        setCamera(zoomAt(view, size, { x: (size.width - PANEL_PX) / 2, y: size.height / 2 }, factor, framed(scene, size).zoom))
+      },
       show: (node) => {
         const at = scene.spots.get(node)?.[0].at
         const zoom = Math.max(view.zoom, SHOW_ZOOM)
+        land()
         if (at) setCamera({ x: at.x + PANEL_PX / 2 / zoom, y: at.y, zoom })
+      },
+      reveal: (node) => {
+        const at = scene.spots.get(node)?.[0].at
+        // A map that still fits itself always shows everything. Mid-flight, what counts is where it lands.
+        const to = camera && at && reveal(flight.current?.to ?? view, size, at)
+        if (to) flyTo(to)
       }
     }
-  }, [handleRef, renderer, scene, view, size])
+  }, [handleRef, renderer, scene, camera, view, size])
 
   useEffect(() => {
     const el = canvas.current!
     const wheel = (e: WheelEvent) => {
       e.preventDefault()
+      land()
       const box = el.getBoundingClientRect()
-      setCamera(c => zoomAt(c ?? view, size, { x: e.clientX - box.left, y: e.clientY - box.top }, wheelFactor(e)))
+      setCamera(c => zoomAt(c ?? view, size, { x: e.clientX - box.left, y: e.clientY - box.top }, wheelFactor(e), framed(scene, size).zoom))
     }
     // React's own wheel listener is passive and can't stop the page zooming.
     el.addEventListener('wheel', wheel, { passive: false })
     return () => el.removeEventListener('wheel', wheel)
-  }, [view, size])
+  }, [view, size, scene])
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -344,6 +394,7 @@ export default function MapCanvas({ handleRef }: { handleRef: React.RefObject<Ca
 
   function down(e: React.PointerEvent<HTMLCanvasElement>) {
     if (drag.current) return
+    land()
     if (state.addMenu) set({ addMenu: false })
     ;(document.activeElement as HTMLElement | null)?.blur()
     e.currentTarget.setPointerCapture(e.pointerId)

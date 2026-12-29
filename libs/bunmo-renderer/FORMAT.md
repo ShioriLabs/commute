@@ -255,7 +255,7 @@ A `river` or `border` is a line, so its points run along its middle, and two are
 | `x`, `y` | number | **required** | The center of the icon. |
 | `icon` | string | **required** | The picture. The values are listed below. |
 
-The values of `icon` are: `bus`, `train`, `airport`, `ferry`, `stadium`, `park`, `museum`, `monument`, `hospital`, `university`, `shopping` and `zoo`.
+The values of `icon` are: `bus`, `train`, `lrt`, `airport`, `ferry`, `stadium`, `park`, `museum`, `monument`, `hospital`, `university`, `shopping` and `zoo`.
 
 ### Sheet
 

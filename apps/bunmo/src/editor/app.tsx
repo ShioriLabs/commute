@@ -50,7 +50,12 @@ export default function App() {
       } else if (k === 'delete' || k === 'backspace') {
         e.preventDefault()
         if (draft) dropDraftPoint()
-        else deleteSelection()
+        // One press, one deletion, so holding the key can't clear a whole line.
+        else if (!e.repeat) {
+          deleteSelection({ next: true })
+          const { selection } = getState()
+          if (selection?.kind === 'node') canvas.current?.reveal(selection.id)
+        }
       } else if (k === 'f' && draft) set({ flipped: !flipped })
       else if (k === 'a') set({ addMenu: !addMenu })
       else if (k === 'g') set({ grid: !grid })

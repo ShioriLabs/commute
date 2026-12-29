@@ -136,7 +136,8 @@ export function drawSheet(doc: MapDoc, geometry: MapGeometry, map: Shape[], draw
     { title: 'Bus', entries: lineEntries(doc.lines.filter(l => !isRail(l.type))) },
     { title: 'Legend', entries: symbolEntries(doc, geometry, map) }
   ].filter(g => g.entries.length)
-  const { margin, pad, row, sample, text, heading, gap } = SHEET
+  const scale = Math.max(1, Math.sqrt((drawn.maxX - drawn.minX) * (drawn.maxY - drawn.minY)) / SHEET.grows)
+  const [margin, pad, row, sample, middle, text, heading, gap] = [SHEET.margin, SHEET.pad, SHEET.row, SHEET.sample, SHEET.middle, SHEET.text, SHEET.heading, SHEET.gap].map(size => size * scale)
 
   const wide = Math.max(0, ...groups.flatMap(g => [textWidth(g.title, 'narrow-bold', heading) - sample, ...g.entries.map(e => textWidth(e.text, 'narrow', text))])) + sample
   const width = Math.max(drawn.maxX - drawn.minX + margin * 2, wide + pad * 2, 1000)
@@ -157,7 +158,7 @@ export function drawSheet(doc: MapDoc, geometry: MapGeometry, map: Shape[], draw
 
   const title = doc.sheet.title.trim() || doc.name.trim()
   const subtitle = doc.sheet.subtitle.trim()
-  const titleSize = Math.max(SHEET.title.least, Math.min(SHEET.title.most, width * 0.05))
+  const titleSize = Math.max(SHEET.title.least, Math.min(SHEET.title.most * scale, width * 0.05))
   const mapTop = drawn.minY - margin
   const shapes: Shape[] = []
   let top = mapTop
@@ -192,7 +193,7 @@ export function drawSheet(doc: MapDoc, geometry: MapGeometry, map: Shape[], draw
         write(entry.heading, at.x, 'narrow-bold', heading)
         return
       }
-      shapes.push(...entry.sample.map(s => placed(s, { x: at.x + 46, y: at.y })))
+      shapes.push(...entry.sample.map(s => placed(s, { x: at.x + middle, y: at.y }, scale)))
       write(entry.text, at.x + sample, 'narrow', text)
     }))
   }

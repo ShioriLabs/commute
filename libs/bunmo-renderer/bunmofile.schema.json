@@ -550,6 +550,7 @@
           "enum": [
             "bus",
             "train",
+            "lrt",
             "airport",
             "ferry",
             "stadium",

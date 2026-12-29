@@ -176,7 +176,7 @@ export function layoutLines(doc: MapDoc, corridors: Corridors): LineLayout[] {
     if (d.loop) points.push(points[0])
     // A bend can reach past the next stop, which then has to find its line again.
     for (const stop of d.stops) {
-      if (nearest(points, stop.at).distance < 1) continue
+      if (touches(points, stop.at)) continue
       const { at, direction } = level(points, stop.at, stop.direction) ?? nearest(points, doc.nodes[stop.node])
       Object.assign(stop, { at, direction })
     }
@@ -184,6 +184,17 @@ export function layoutLines(doc: MapDoc, corridors: Corridors): LineLayout[] {
   })
   attachBranches(doc, layouts)
   return layouts
+}
+
+/** Whether the line passes within 1 of `p`. */
+function touches(points: Point[], p: Point): boolean {
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]]
+    // Most track is nowhere near, and this is far quicker than measuring.
+    if (Math.min(a.x, b.x) > p.x + 1 || Math.max(a.x, b.x) < p.x - 1 || Math.min(a.y, b.y) > p.y + 1 || Math.max(a.y, b.y) < p.y - 1) continue
+    if (distanceToSegment(p, a, b).distance < 1) return true
+  }
+  return false
 }
 
 function nearest(points: Point[], p: Point) {
